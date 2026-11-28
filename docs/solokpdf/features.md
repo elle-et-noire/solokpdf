@@ -34,6 +34,8 @@ Debug and prerelease builds also show Debug.
 - In the Favorites sidebar and tab, **Remove from favorites** deletes the
   chosen favorite, including a search result. A document group offers
   **Remove all favorites for this document**.
+- Right-click toolbar buttons with a drop-down to open it. Right-click a
+  custom color swatch for **Remove this color**.
 
 ## Portable identity
 

@@ -1059,10 +1059,8 @@ static void OnToolbarButtonClicked(MainWindow* win, VirtMouseEvent* ev) {
     }
     // right-click: the drop-down, not the button's command
     if (ev->button == 1) {
-        if (ShowToolbarButtonDropdown(win, cmdId)) {
-            ev->didHandle = true;
-            return;
-        }
+        ev->didHandle = ShowToolbarButtonDropdown(win, cmdId);
+        return;
     }
     if (!w->IsEnabled()) {
         return;
@@ -2702,6 +2700,7 @@ static void BuildToolbarLayout(MainWindow* win) {
         }
         if (bi.cmdId != 0 && bi.cmdId != PageInfoId) {
             w->onClick = MkFunc1(OnToolbarButtonClicked, win);
+            w->onRightClick = w->onClick;
         }
         VecAppend(tb->items, w);
         box->AddChild(w);
@@ -2734,6 +2733,7 @@ static void BuildToolbarLayout(MainWindow* win) {
         }
         if (bi.cmdId != 0) {
             w->onClick = MkFunc1(OnToolbarButtonClicked, win);
+            w->onRightClick = w->onClick;
         }
         VecAppend(tb->annotationItems, w);
         annotationBox->AddChild(w);

@@ -256,7 +256,7 @@ bool VirtCtrl::OnMouseDown(VirtMouseEvent& ev) {
         return ev.didHandle;
     }
     // clickable by default: swallow press so a parent does not steal the click
-    return onClick.IsValid();
+    return (ev.button == 0 && onClick.IsValid()) || (ev.button == 1 && onRightClick.IsValid());
 }
 
 bool VirtCtrl::OnMouseUp(VirtMouseEvent& ev) {
@@ -265,7 +265,12 @@ bool VirtCtrl::OnMouseUp(VirtMouseEvent& ev) {
         onMouseUp.Call(&ev);
         return ev.didHandle;
     }
-    if (onClick.IsValid()) {
+    if (ev.button == 1 && onRightClick.IsValid()) {
+        ev.didHandle = false;
+        onRightClick.Call(&ev);
+        return ev.didHandle;
+    }
+    if (ev.button == 0 && onClick.IsValid()) {
         onClick.Call(&ev);
         return true;
     }
@@ -2277,6 +2282,9 @@ void VirtListBox::PaintScrollbar(VirtPaintCtx& ctx) {
 }
 
 void VirtListBox::OnMouseDown(VirtMouseEvent* ev) {
+    if (ev->button != 0 && onContextMenu.IsValid()) {
+        return;
+    }
     Rect thumb = ThumbRectLocal();
     if (!thumb.IsEmpty() && thumb.Contains(ev->pt)) {
         draggingThumb = true;
@@ -2325,6 +2333,9 @@ void VirtListBox::OnMouseMove(VirtMouseEvent* ev) {
 }
 
 void VirtListBox::OnMouseUp(VirtMouseEvent* ev) {
+    if (ev->button != 0 && onContextMenu.IsValid()) {
+        return;
+    }
     draggingThumb = false;
     ev->didHandle = true;
     return;
@@ -4660,12 +4671,15 @@ void VirtFixedLinesText::SetText(Str s) {
 }
 
 void VirtRichText::OnMouseDown(VirtMouseEvent* ev) {
-    if (LinkAt(ev->pt)) {
+    if (ev->button == 0 && LinkAt(ev->pt)) {
         ev->didHandle = true;
     }
 }
 
 void VirtRichText::OnMouseUp(VirtMouseEvent* ev) {
+    if (ev->button != 0) {
+        return;
+    }
     TipLink* link = LinkAt(ev->pt);
     if (!link) {
         if (onClick.IsValid()) {

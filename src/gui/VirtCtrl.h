@@ -222,8 +222,9 @@ struct VirtCtrl : ILayout {
     void SetRoot(VirtRoot*);
 
     // input / focus / cursor (wire with MkMethod1 in ctors; paint stays virtual)
-    // high-level click: if set and onMouseUp is not, mouse down/up call this
+    // High-level button clicks, used when there is no onMouseUp handler.
     VirtMouseHandler onClick;
+    VirtMouseHandler onRightClick;
     VirtMouseHandler onMouseDown;
     VirtMouseHandler onMouseUp;
     VirtMouseHandler onMouseMove;

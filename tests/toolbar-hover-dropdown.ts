@@ -15,7 +15,16 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlClient, ControlCommand } from "./control.ts";
-import { assemblePdf, cmdId, runStandalone, SLOW_BUILD_FACTOR, tmpPath, USE_NG, SETTINGS_FILE } from "./util.ts";
+import {
+  assemblePdf,
+  cmdId,
+  pollUntil,
+  runStandalone,
+  SLOW_BUILD_FACTOR,
+  tmpPath,
+  USE_NG,
+  SETTINGS_FILE,
+} from "./util.ts";
 import {
   captureWindowToPng,
   getWorkArea,
@@ -331,6 +340,21 @@ async function rightClickToolbar(client: ControlClient, toolbar: number, x: numb
   const lp = packCoords(x, y);
   sendMessage(toolbar, WM_RBUTTONDOWN, MK_RBUTTON, lp);
   sendMessage(toolbar, WM_RBUTTONUP, 0, lp);
+}
+
+async function checkOpenButton(client: ControlClient, toolbar: number): Promise<void> {
+  const open = (await mainButtons(client)).find((b) => b.cmd === cmdId("CmdOpenFile") && !b.hidden && b.dx > 0);
+  if (!open) throw new Error("toolbar-hover-dropdown: no Open button");
+  const x = open.x + Math.floor(open.dx / 2);
+  const y = open.y + Math.floor(open.dy / 2);
+  const pickerOpen = async () => (await client.request(ControlCommand.TestNavFiles, []))[0] === 0;
+  await rightClickToolbar(client, toolbar, x, y);
+  if (await pickerOpen()) throw new Error("toolbar-hover-dropdown: right-click on Open launched the file picker");
+  await clickAt(toolbar, x, y, 0, 0, client);
+  await pollUntil(pickerOpen, Boolean, {
+    error: "toolbar-hover-dropdown: left-click on Open did not launch the picker",
+  });
+  await client.request(ControlCommand.TestNavFiles, ["close"]);
 }
 
 // Keep the test cursor on a button until its drop-down is up.
@@ -780,7 +804,7 @@ export async function testit(): Promise<void> {
   mkdirSync(appdata);
   writeFileSync(
     join(appdata, SETTINGS_FILE),
-    "UiLanguage = en\nRestoreSession = false\nShowStartPage = false\nCheckForUpdates = false\n",
+    "UiLanguage = en\nRestoreSession = false\nShowStartPage = false\nCheckForUpdates = false\nFilePicker = sumatrapdf\n",
   );
 
   const { proc, client, frame } = await launchControlled([
@@ -798,6 +822,8 @@ export async function testit(): Promise<void> {
     await client.waitForRenderIdle();
     await client.setNotificationsEnabled(false);
     const pid = proc.pid!;
+    const toolbar = toolbarOf(frame);
+    if (!USE_NG) await checkOpenButton(client, toolbar);
     sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
 
     const save = await waitAnnotButton(client, cmdId("CmdSaveAnnotations"), "no Save button on the Edit PDF toolbar");
@@ -805,7 +831,6 @@ export async function testit(): Promise<void> {
       throw new Error("toolbar-hover-dropdown: Save to a new PDF is still its own toolbar button");
     }
 
-    const toolbar = toolbarOf(frame);
     if (await menuShowing(client, pid)) {
       throw new Error("toolbar-hover-dropdown: the drop-down was up before anything was hovered");
     }

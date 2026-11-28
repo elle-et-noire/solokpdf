@@ -69,6 +69,7 @@ struct ChangeColorWnd : WindowBase {
     // how many of customColors are defined; the swatch at this index is the
     // single empty slot for defining the next color
     int nCustom = 0;
+    u64 customColorsRevision = 0;
     bool customColorsChanged = false;
     int selectedCustomIdx = -1;
     bool previewSelected = true;
@@ -191,6 +192,7 @@ void ChangeColorWnd::LoadColors() {
     } else if (gSettings) {
         ParseColorList(gSettings->customColors, colors, kMaxCustomColors);
     }
+    customColorsRevision++;
     nCustom = 0;
     customColorsChanged = false;
     for (Color col : colors) {
@@ -299,6 +301,7 @@ void ChangeColorWnd::SetCustomColor(int idx, Color col) {
         return;
     }
     customColors[idx] = col;
+    customColorsRevision++;
     customColorsChanged = true;
     if (idx < nCustom) {
         return;
@@ -315,6 +318,7 @@ void ChangeColorWnd::RemoveCustom(int idx) {
         customColors[i] = customColors[i + 1];
     }
     nCustom--;
+    customColorsRevision++;
     customColorsChanged = true;
     SelectPreview();
     UpdateSwatchVis();
@@ -483,8 +487,19 @@ void ChangeColorWnd::OnSwatchContext(VirtMouseEvent* ev) {
     if (idx >= nCustom) {
         return;
     }
-    RemoveCustom(idx);
     ev->didHandle = true;
+
+    constexpr int kRemoveColor = 1;
+    const u64 revision = customColorsRevision;
+    const HWND owner = hwnd;
+    const Point pt = HwndClientToScreen(owner, ev->ptWindow);
+    HMENU menu = CreatePopupMenu();
+    AppendMenuW(menu, MF_STRING, kRemoveColor, CWStrTemp(Tr("Remove this color")));
+    int cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, owner, nullptr);
+    DestroyMenu(menu);
+    if (cmd == kRemoveColor && gChangeColorWnd == this && hwnd == owner && customColorsRevision == revision) {
+        RemoveCustom(idx);
+    }
 }
 
 static void PaintColorArea(ChangeColorWnd* wnd, VirtPaintCtx* ctx) {

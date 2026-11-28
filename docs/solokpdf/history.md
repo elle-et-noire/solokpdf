@@ -5375,3 +5375,15 @@ space with a selected row. Hidden-desktop Debug and ASan passed
 `ad-hoc-home-context-menu` in both Home views. The margin and heading offered
 no file removal. The keyboard menu opened beside Alpha and removed Alpha
 from history after the selection moved to Beta. Both files stayed on disk.
+
+## B80 virtual buttons and custom colors (2026-11-29)
+
+The toolbar's Open button originally launched the file picker on right-button
+release. Ordinary virtual buttons now act on left-click. The toolbar keeps
+its right-click drop-downs. The color dialog opens **Remove this color** from
+a custom swatch. Esc retains the colors. Choosing the item removes the
+clicked color.
+
+Hidden-desktop Debug passed `toolbar-hover-dropdown`, `annot-color-dropdown`,
+`ad-hoc-toolbar-dropdown`, `ad-hoc-color-context-menu`,
+`ad-hoc-virtual-tree-focus` and `find-history-alt-down`.
