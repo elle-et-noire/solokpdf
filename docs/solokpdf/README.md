@@ -50,7 +50,8 @@ Read [agents.md](../../agents.md), [readme.md](../../readme.md), this file and
 [backlog.md](backlog.md), then the documentation for the area at hand.
 
 - For design work, read the [current architecture](architecture.md), including
-  its review criteria and structural notes.
+  its review criteria and structural notes. Record lasting decisions using the
+  [ADR guide and template](adr/README.md).
 - For a code change, select the affected tests in [testing.md](testing.md).
   Run full suites only when explicitly requested.
 
@@ -90,7 +91,7 @@ Responsibilities, state and API contracts are in [architecture.md](architecture.
 
 Keep current behavior in `features.md` and `limitations.md`, open work in
 `backlog.md`, dated results in `history.md`, responsibilities and contracts in
-`architecture.md`, and test procedures in `testing.md`.
+`architecture.md`, design rationale in `adr/`, and test procedures in `testing.md`.
 Move closed items to [history.md](history.md#completed-backlog).
 When a plan finishes, update the current docs and record the results, then
 remove the plan. Keep detailed evidence in [review reports](archive/README.md).

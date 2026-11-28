@@ -6,6 +6,8 @@ For local SolokPDF GUI tests, follow `docs/solokpdf/testing.md`.
 SolokPDF Release builds run only in GitHub Actions; do not build Release locally.
 Use Debug and, when needed, ASan for local validation.
 
+For lasting SolokPDF design decisions, use the [ADR guide](docs/solokpdf/adr/README.md) to write and review the record.
+
 We don't use STL but our own string / helper / container functions implemented in src\base directory
 
 Assume that Visual Studio command-line tools are available in the PATH environment variable (cl.exe, msbuild.exe etc.)
