@@ -3,12 +3,14 @@
 This is the live work scope. Completed results are in [history.md](history.md#completed-backlog).
 Record new failures here with a trigger, observable outcome and acceptance
 check. Add behavior changes to [features.md](features.md) or
-[limitations.md](limitations.md). Next free IDs are B80, C2, D17, E159 and F4.
+[limitations.md](limitations.md). Next free IDs are B81, C2, D17, E159 and F4.
 For code changes, select affected tests from [testing.md](testing.md).
 
 ## Open
 
-No open items.
+- B80. Fix incorrect context-menu targets and add actions where users need them.
+  Start with Favorites deletion, Home hit testing and toolbar clicks, then add
+  the F12 bookmark highlight toggle. [Implementation plan](context-menu-plan.md)
 
 ## Not planned
 
