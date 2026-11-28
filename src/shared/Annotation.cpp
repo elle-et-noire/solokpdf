@@ -160,6 +160,42 @@ bool AnnotationIsLiveForEdit(Annotation* annot) {
     return annot && annot->pdfannot && IsAnnotationInEngine(annot->engine, annot, MupdfLockWait::Editing);
 }
 
+// Targets are captured on the UI thread and never retain the annotation object.
+AnnotationTarget CaptureAnnotationTarget(Annotation* annot) {
+    if (!AnnotationIsLive(annot)) {
+        return {};
+    }
+    static u64 nextId = 0;
+    if (annot->targetId == 0) {
+        annot->targetId = ++nextId;
+    }
+    return {annot->pageNo, annot->targetId};
+}
+
+Annotation* ResolveAnnotationTarget(EngineBase* engine, AnnotationTarget target) {
+    if (target.id == 0 || !engine) {
+        return nullptr;
+    }
+    EngineMupdf* edit = AnnotEngineMupdf(engine, EditorLoad::IfLoaded);
+    if (!edit || target.pageNo < 1 || target.pageNo > edit->PageCount()) {
+        return nullptr;
+    }
+    ScopedMupdfEditLock lock(edit, &edit->pagesLock, MupdfLockWait::Normal);
+    FzPageInfo* page = edit->PageInfoByPageNo(target.pageNo);
+    if (!page) {
+        return nullptr;
+    }
+    const Vec<Annotation*>* lists[] = {&page->annotations, &page->widgets};
+    for (const auto* items : lists) {
+        for (Annotation* annot : *items) {
+            if (annot->targetId == target.id && annot->pdfannot) {
+                return annot;
+            }
+        }
+    }
+    return nullptr;
+}
+
 struct AnnotAccess {
     fz_context* ctx;
     pdf_annot* annot;

@@ -57,10 +57,11 @@ SolokPDF Win32 の右クリックを、押した行・ページ・タブの操�
       プレゼンテーションのページ送りなど、専用に割り当てられた動作を確認する。
       [共通入力](../../src/gui/VirtCtrl.cpp) · [ツールバー](../../src/Toolbar.cpp) ·
       [検証結果](history.md#b80-virtual-buttons-and-custom-colors-2026-11-29)
-- [ ] **本文の注釈。** 別の注釈が選択中でも、切り取り・コピー・削除は右クリックで指定した注釈だけに
+- [x] **本文の注釈。** 別の注釈が選択中でも、切り取り・コピー・削除は右クリックで指定した注釈だけに
       作用する。余白、コピー非対応の注釈、対象が消えた場合も確認する。キーバインドで呼ぶ既存操作は
       その経路の対象規則を保つ。注釈一覧でポップアップ中に一覧が更新された場合も同様に確かめる。
-      [本文の実行処理](../../src/SumatraPDF.cpp) · [注釈一覧](../../src/AnnotFilterToolbar.cpp)
+      [本文の実行処理](../../src/SumatraPDF.cpp) · [注釈一覧](../../src/AnnotFilterToolbar.cpp) ·
+      [検証結果](history.md#b80-annotation-context-menus-2026-11-29)
 - [x] **カスタム色見本。** 右クリックで開くメニューに「この色を削除」を置く。Esc で閉じても色が
       残り、項目を選ぶと押した色だけ消えることを確認する。 [色見本](../../src/ChangeColorDialog.cpp) ·
       [検証結果](history.md#b80-virtual-buttons-and-custom-colors-2026-11-29)

@@ -8922,8 +8922,7 @@ static Annotation* GetAnnotionUnderCursor(WindowTab* tab, Annotation* annot, LPA
     if (!dm) return nullptr;
     Point pt = HwndGetCursorPos(tab->win->hwndCanvas);
     if (lp != 0) {
-        // sent from the context menu: the right-click position is encoded in lp
-        // (the live cursor is now over the menu, not the annotation)
+        // The caller supplied a canvas position.
         pt.x = GET_X_LPARAM(lp);
         pt.y = GET_Y_LPARAM(lp);
     }
@@ -9664,24 +9663,38 @@ static bool CopiedAnnotationIsFresh() {
     return ClipboardSequence() == gAnnotClipboardSeqNo;
 }
 
-// Copy or cut the annotation the command targets: the one that was
-// right-clicked when it came from the context menu (right-click doesn't
-// select), otherwise the selected one.
+static void NotifyAnnotationCut(WindowTab* tab) {
+    if (tab->win) {
+        // a cut annotation stays on the page until the paste removes it, so
+        // without this Ctrl+X looks like it did nothing
+        ShowTemporaryNotification(tab->win, Tr("Annotation cut. Paste to move it."), 3000);
+    }
+}
+
 static bool CopyOrCutAnnotationInTab(WindowTab* tab, LPARAM lp, bool cut) {
     if (!tab || !HasPermission(Perm::CopySelection)) {
         return false;
     }
     Annotation* annot = GetAnnotionUnderCursor(tab, nullptr, lp);
-    bool ok = CopyAnnotationToClipboard(annot, cut);
-    if (!ok) {
-        ok = CopyAnnotationToClipboard(tab->selectedAnnotation, cut);
-    }
-    if (ok && cut && tab->win) {
-        // a cut annotation stays on the page until the paste removes it, so
-        // without this Ctrl+X looks like it did nothing
-        ShowTemporaryNotification(tab->win, Tr("Annotation cut. Paste to move it."), 3000);
+    bool ok = CopyAnnotationToClipboard(annot, cut) || CopyAnnotationToClipboard(tab->selectedAnnotation, cut);
+    if (ok && cut) {
+        NotifyAnnotationCut(tab);
     }
     return ok;
+}
+
+void RunContextAnnotCommand(WindowTab* tab, Annotation* annot, int cmdId) {
+    if (!tab || !annot) {
+        return;
+    }
+    if (cmdId == CmdDeleteAnnotation) {
+        DeleteAnnotationAndUpdateUI(tab, annot);
+    } else if (HasPermission(Perm::CopySelection)) {
+        bool cut = cmdId == CmdCutAnnotation;
+        if (CopyAnnotationToClipboard(annot, cut) && cut) {
+            NotifyAnnotationCut(tab);
+        }
+    }
 }
 
 // TODO: rather arbitrary divide of responsibility between this and CopySelectionToClipboard()

@@ -13,16 +13,21 @@ import {
   clientToScreen,
   findTopWindow,
   getPopupMenuHandle,
+  packCoords,
   postMessage,
   readMenuTree,
+  sendMessage,
   sleep,
+  MK_RBUTTON,
   VK_DOWN,
   VK_ESCAPE,
   VK_RETURN,
   WM_KEYDOWN,
+  WM_RBUTTONDOWN,
+  WM_RBUTTONUP,
 } from "./winapi.ts";
 import { canTestClipboard, clearTestClipboard, getTestClipboardText } from "./test-clipboard.ts";
-import { killAndWait, launchControlled, openContextMenu, waitForContextMenu } from "./win-automation.ts";
+import { clickAt, killAndWait, launchControlled, moveTestCursor, waitForContextMenu } from "./win-automation.ts";
 
 const FLOAT_CLASS = "SUMATRA_ANNOT_FILTER_WND";
 const NOTE = "first note";
@@ -90,8 +95,12 @@ function origMenu(pid: number, client: ControlClient): RowMenu {
       if (!hwnd) {
         throw new Error("issue-6365: no Annotations window");
       }
-      const pt = clientToScreen(hwnd, 24, s.listY + Math.floor(s.itemDy / 2));
-      openContextMenu(hwnd, pt.x, pt.y);
+      const y = s.listY + Math.floor(s.itemDy / 2);
+      const pt = clientToScreen(hwnd, 24, y);
+      await moveTestCursor(pt.x, pt.y, client);
+      const lp = packCoords(24, y);
+      sendMessage(hwnd, WM_RBUTTONDOWN, MK_RBUTTON, lp);
+      postMessage(hwnd, WM_RBUTTONUP, 0, lp);
       popup = await waitForContextMenu(3000);
       if (!popup) {
         throw new Error("issue-6365: right-click on a row showed no menu");
@@ -189,8 +198,23 @@ export async function testit(): Promise<void> {
     }
 
     await menu.open();
+    if (!USE_NG) {
+      await client.request(ControlCommand.TestAnnotFilter, ["set", "second"]);
+      const filtered = await state(client);
+      const list = findTopWindow(proc.pid!, FLOAT_CLASS);
+      await clickAt(list, 24, filtered.listY + Math.floor(filtered.itemDy / 2), 0, 0, client);
+    }
     await menu.pick(2);
     await waitFor(client, "Delete Annotation did not delete", (st) => st.nAll === 1);
+
+    if (!USE_NG) {
+      await client.request(ControlCommand.TestAnnotFilter, ["set", ""]);
+      await menu.open();
+      await menu.pick(0);
+      const remaining = await getTestClipboardText(client);
+      if (remaining !== "second note")
+        throw new Error(`issue-6365: remaining note is '${remaining}', want 'second note'`);
+    }
 
     await menu.open();
     await menu.pick(1);

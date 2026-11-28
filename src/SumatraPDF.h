@@ -80,6 +80,9 @@ struct RenderCache;
 struct WindowTab;
 struct SessionData;
 struct Flags;
+struct Annotation;
+
+void RunContextAnnotCommand(WindowTab*, Annotation*, int cmdId);
 
 // all defined in SumatraPDF.cpp
 extern Flags* gCli;

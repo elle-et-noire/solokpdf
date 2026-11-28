@@ -11,25 +11,33 @@ import { assemblePdf, cmdId, runStandalone, SETTINGS_FILE, shortcutLabel, tmpPat
 import {
   clientToScreen,
   getClientRect,
+  getMenuItemCount,
+  getMenuItemId,
   getPopupMenuHandle,
+  getSubMenu,
   packCoords,
   postMessage,
   readMenuTree,
   sendMessage,
   sleep,
+  MK_RBUTTON,
   VK_ESCAPE,
   WM_COMMAND,
   WM_KEYDOWN,
   WM_MOUSEMOVE,
+  WM_RBUTTONDOWN,
+  WM_RBUTTONUP,
   type MenuItem,
 } from "./winapi.ts";
 import {
+  choosePopupCommand,
   moveTestCursor,
   clickAt,
   findCanvas,
   killAndWait,
   launchControlled,
   openContextMenu,
+  openPopupSubmenu,
   pressKey,
   sendCommandSync,
   waitForContextMenu,
@@ -38,14 +46,21 @@ import {
 type Square = { x: number; y: number; dx: number; dy: number };
 type MarkupState = { raw: string; selected: boolean; annotations: number; squares: Square[] };
 
-function makePdf(): string {
+function makePdf(extra?: "highlight"): string {
+  const annotationRefs = extra ? "4 0 R 5 0 R" : "4 0 R";
   const objs = [
     "<< /Type /Catalog /Pages 2 0 R >>",
     "<< /Type /Pages /Count 1 /Kids [3 0 R] >>",
-    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Annots [4 0 R] >>",
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Annots [${annotationRefs}] >>`,
     "<< /Type /Annot /Subtype /Square /P 3 0 R /Rect [72 420 192 540] /C [1 0 0] /IC [1 1 0.6] /BS << /W 2 >> " +
       "/T (Ada) /M (D:20200101000000Z) >>",
   ];
+  if (extra) {
+    objs.push(
+      "<< /Type /Annot /Subtype /Highlight /P 3 0 R /Rect [280 450 350 470] /C [1 1 0] " +
+        "/QuadPoints [280 470 350 470 280 450 350 450] >>",
+    );
+  }
   return assemblePdf(objs);
 }
 
@@ -191,6 +206,24 @@ async function contextMenuAt(client: ControlClient, canvas: number, x: number, y
   return items;
 }
 
+async function editMenuAt(client: ControlClient, canvas: number, x: number, y: number, cmd: number): Promise<number> {
+  const pt = clientToScreen(canvas, x, y);
+  await moveTestCursor(pt.x, pt.y, client);
+  const lp = packCoords(x, y);
+  sendMessage(canvas, WM_RBUTTONDOWN, MK_RBUTTON, lp);
+  postMessage(canvas, WM_RBUTTONUP, 0, lp);
+  const popup = await waitForContextMenu(3000);
+  const menu = getPopupMenuHandle(popup);
+  for (let i = 0; i < getMenuItemCount(menu); i++) {
+    if (getMenuItemId(menu, i) === cmd) return popup;
+    const sub = getSubMenu(menu, i);
+    for (let j = 0; j < getMenuItemCount(sub); j++) {
+      if (getMenuItemId(sub, j) === cmd) return openPopupSubmenu(popup, i);
+    }
+  }
+  throw new Error(`annot-cut-paste: command ${cmd} was missing from the annotation menu`);
+}
+
 function findMenuItem(items: MenuItem[], text: string): MenuItem | null {
   for (const it of items) {
     if (it.text === text) {
@@ -250,6 +283,34 @@ function requireEnabled(items: MenuItem[], text: string): void {
   }
 }
 
+function requireUnavailable(items: MenuItem[], text: string, where: string): void {
+  const item = findMenuItem(items, text);
+  if (item && !item.disabled) throw new Error(`annot-cut-paste: ${text} targeted the selection from ${where}`);
+}
+
+async function checkHighlightTarget(dir: string, appdata: string): Promise<void> {
+  const pdf = join(dir, "square-and-highlight.pdf");
+  writeFileSync(pdf, makePdf("highlight"), "latin1");
+  const { proc, frame, client } = await launchControlled(["-appdata", appdata, "-zoom", "fit page", pdf]);
+  try {
+    await client.waitForRenderIdle();
+    sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+    const canvas = findCanvas(frame);
+    const { state } = await selectSquare(client, canvas);
+    const highlight = /type=Highlight[^\n]*\n[^\n]*\n[^\n]*\nscreen=(-?\d+),(-?\d+),(\d+),(\d+)/.exec(state.raw);
+    if (!highlight) throw new Error(`annot-cut-paste: no highlight bounds\n${state.raw}`);
+    const x = +highlight[1]! + Math.floor(+highlight[3]! / 2);
+    const y = +highlight[2]! + Math.floor(+highlight[4]! / 2);
+    const menu = await contextMenuAt(client, canvas, x, y);
+    requireUnavailable(menu, "Cut Annotation", "a highlight");
+    requireUnavailable(menu, "Copy Annotation", "a highlight");
+    requireEnabled(menu, "Delete Annotation");
+  } finally {
+    client.close();
+    await killAndWait(proc);
+  }
+}
+
 export async function testit(): Promise<void> {
   const dir = tmpPath("annot-cut-paste");
   rmSync(dir, { recursive: true, force: true });
@@ -291,6 +352,12 @@ export async function testit(): Promise<void> {
     requireAccel(menu, "Cut Annotation", shortcutLabel("Ctrl + X"));
     requireAccel(menu, "Copy Annotation", shortcutLabel("Ctrl + C"));
     requireAccel(menu, "Paste Annotation", shortcutLabel("Ctrl + V"));
+    if (!USE_NG) {
+      const margin = await contextMenuAt(client, canvas, mid.x, original.y + original.dy + 20);
+      for (const action of ["Cut Annotation", "Copy Annotation", "Delete Annotation"]) {
+        requireUnavailable(margin, action, "blank space");
+      }
+    }
     for (const name of ["Apply Redactions", "Save changes", "Save to new file", "Discard changes"]) {
       if (!findMenuItem(menu, name)) {
         throw new Error(`annot-cut-paste: "${name}" is not in the Annotations submenu`);
@@ -391,12 +458,39 @@ export async function testit(): Promise<void> {
     await waitForAnnotCount(client, 1, "discarding changes must restore the file's single annotation");
     sendMessage(frame, WM_COMMAND, cmdId("CmdPasteAnnotation"), packCoords(paste.x, paste.y));
     await client.waitForRenderIdle();
-    await waitForAnnotCount(client, 2, "paste after a reload must copy");
+    state = await waitForAnnotCount(client, 2, "paste after a reload must copy");
+
+    if (!USE_NG) {
+      const [clicked, keep] = state.squares;
+      const x = clicked!.x + Math.floor(clicked!.dx / 2);
+      const y = clicked!.y + Math.floor(clicked!.dy / 2);
+      await clickAt(canvas, keep!.x + Math.floor(keep!.dx / 2), keep!.y + Math.floor(keep!.dy / 2), 0);
+      if (!(await markupState(client)).selected) throw new Error("annot-cut-paste: second square was not selected");
+      const cmd = cmdId("CmdDeleteAnnotation");
+      const popup = await editMenuAt(client, canvas, x, y, cmd);
+      sendMessage(frame, WM_COMMAND, cmd, packCoords(x, y));
+      await waitForAnnotCount(client, 1, "could not delete the clicked annotation while the menu was open");
+      if (!choosePopupCommand(popup, cmd)) throw new Error("annot-cut-paste: could not pick Delete Annotation");
+      await client.waitForRenderIdle();
+      const live = await waitForAnnotCount(client, 1, "the stale Delete Annotation command removed the selection");
+      const remaining = live.squares[0]!;
+      const livePopup = await editMenuAt(
+        client,
+        canvas,
+        remaining.x + Math.floor(remaining.dx / 2),
+        remaining.y + Math.floor(remaining.dy / 2),
+        cmd,
+      );
+      if (!choosePopupCommand(livePopup, cmd))
+        throw new Error("annot-cut-paste: could not delete the remaining square");
+      await waitForAnnotCount(client, 0, "Delete Annotation did not remove the clicked annotation");
+    }
   } finally {
     client.close();
     await killAndWait(proc);
   }
 
+  if (!USE_NG) await checkHighlightTarget(dir, appdata);
   console.log("annot-cut-paste: OK");
 }
 

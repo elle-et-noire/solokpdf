@@ -36,6 +36,8 @@ Debug and prerelease builds also show Debug.
   **Remove all favorites for this document**.
 - Right-click toolbar buttons with a drop-down to open it. Right-click a
   custom color swatch for **Remove this color**.
+- Annotation context menus keep the clicked annotation as their target. The
+  annotation list keeps the original set when deleting multiple annotations.
 
 ## Portable identity
 

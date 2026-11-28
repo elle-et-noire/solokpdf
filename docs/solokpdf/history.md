@@ -5387,3 +5387,21 @@ clicked color.
 Hidden-desktop Debug passed `toolbar-hover-dropdown`, `annot-color-dropdown`,
 `ad-hoc-toolbar-dropdown`, `ad-hoc-color-context-menu`,
 `ad-hoc-virtual-tree-focus` and `find-history-alt-down`.
+A Debug probe opened Read Aloud with the right button and turned back a page
+with the right button in presentation mode.
+
+## B80 annotation context menus (2026-11-29)
+
+The page menu uses the clicked annotation. Blank space cannot act on the
+selection. Highlight annotations offer Delete but have no Cut or Copy action.
+Deleting the clicked annotation while its menu is open cancels the pending
+action. The annotation list captures its target set when it opens the menu.
+
+Debug reproduced Cut targeting the selection from blank space and Delete
+targeting the newly selected row after filtering the annotation list. The
+final `annot-cut-paste` and `issue-6365` tests passed with actual right-button
+messages. `issue-5933`, `ctx-menu-reload` and `solok-menu-layout` also passed.
+
+The final ASan build passed `annot-cut-paste`, `issue-6365`,
+`ad-hoc-favorites-context-menu`, `ad-hoc-home-context-menu` and
+`ad-hoc-color-context-menu` on the hidden desktop with PDFium and MuPDF.

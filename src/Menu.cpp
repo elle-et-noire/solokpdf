@@ -1584,6 +1584,8 @@ void OnWindowContextMenu(MainWindow* win, int x, int y) {
 
     auto* ctx = NewBuildMenuCtx(tab, cursorPos);
     AutoDelete delCtx(ctx);
+    ctx->selectedAnnotation = nullptr;
+    AnnotationTarget annotTarget = CaptureAnnotationTarget(ctx->annotationUnderCursor);
     HMENU popup = BuildMenuFromDef(menuDefContext, CreatePopupMenu(), ctx);
 
     bool isFullScreen = win->IsFullScreenOrPresentation();
@@ -1793,6 +1795,11 @@ void OnWindowContextMenu(MainWindow* win, int x, int y) {
         return;
     }
 
+    if (cmdId == CmdCutAnnotation || cmdId == CmdCopyAnnotation || cmdId == CmdDeleteAnnotation) {
+        RunContextAnnotCommand(tab, ResolveAnnotationTarget(engine, annotTarget), cmdId);
+        return;
+    }
+
     // handle in FrameOnCommand() in SumatraPDF.cpp
     if (CommandUsesContextMenuPoint(cmdId)) {
         LPARAM lpArg = MAKELPARAM(x, y);
@@ -1874,7 +1881,7 @@ void OnWindowContextMenu(MainWindow* win, int x, int y) {
             return;
         };
         case CmdShowAnnotationText: {
-            Annotation* annot = ctx->annotationUnderCursor;
+            Annotation* annot = ResolveAnnotationTarget(engine, annotTarget);
             if (annot) {
                 ShowAnnotationTextPopup(win, annot);
             }
@@ -1883,10 +1890,14 @@ void OnWindowContextMenu(MainWindow* win, int x, int y) {
 
         case CmdCopyComment: {
             Str comment = value;
-            if (ctx->annotationUnderCursor) {
+            if (annotTarget.id != 0) {
+                Annotation* annot = ResolveAnnotationTarget(engine, annotTarget);
+                if (!annot) {
+                    return;
+                }
                 // The page element's value is hover text. For FreeText that is
                 // only the author because the contents are already on the page.
-                comment = Contents(ctx->annotationUnderCursor);
+                comment = Contents(annot);
             }
             if (!str::IsEmptyOrWhiteSpace(comment)) {
                 CopyTextToClipboard(comment);

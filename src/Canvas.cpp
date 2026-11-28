@@ -2297,11 +2297,6 @@ static void OnMouseRightButtonDown(MainWindow* win, int x, int y) {
     if (AnnotationPlacementOnRightDown(win)) {
         return;
     }
-    // while an annotation is selected, only it has a context menu
-    Annotation* locked = AnnotationLockingMouse(win);
-    if (locked && win->AsFixed() && win->AsFixed()->GetAnnotationAtPos(Point{x, y}, locked) != locked) {
-        return;
-    }
     if (MouseAction::Scrolling == win->mouseAction) {
         StopAutoScroll(win);
     } else if (win->mouseAction != MouseAction::None) {

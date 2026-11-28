@@ -534,34 +534,23 @@ static void PositionAnnotFilterWindow(AnnotFilterWindow* w) {
     SetWindowPos(w->hwnd, AppWindowZOrder(w->hwnd, HWND_TOP), r.x, r.y, r.dx, r.dy, SWP_NOACTIVATE);
 }
 
-static void DeleteFloatSelected(AnnotFilterWindow* w) {
-    if (!w || !w->win || !w->listBox) {
-        return;
-    }
-    WindowTab* tab = w->win->CurrentTab();
-    AnnotFilterToolbar* f = w->win->annotFilterToolbar;
-    if (!tab || !f) {
-        return;
-    }
+static void CollectSelectedAnnots(AnnotFilterToolbar* f, VirtListBox* lb, Vec<Annotation*>& annots) {
     Vec<int> idxs;
-    w->listBox->GetSelectedIndices(idxs);
+    lb->GetSelectedIndices(idxs);
     if (len(idxs) == 0) {
-        int idx = w->listBox->GetCurrentSelection();
+        int idx = lb->GetCurrentSelection();
         if (idx >= 0) {
             VecAppend(idxs, idx);
         }
     }
-    Vec<Annotation*> toDelete;
     for (int idx : idxs) {
         if (Annotation* a = VisibleAnnotAt(f, idx)) {
-            VecAppend(toDelete, a);
+            VecAppend(annots, a);
         }
     }
-    if (len(toDelete) == 0) {
-        if (tab->selectedAnnotation) {
-            VecAppend(toDelete, tab->selectedAnnotation);
-        }
-    }
+}
+
+static void DeleteFloatAnnots(MainWindow* win, WindowTab* tab, const Vec<Annotation*>& toDelete) {
     if (len(toDelete) == 0) {
         return;
     }
@@ -575,9 +564,26 @@ static void DeleteFloatSelected(AnnotFilterWindow* w) {
     }
     RefreshAnnotationLists(tab);
     SetSelectedAnnotation(tab, keepSelected);
-    if (IsMainWindowValidAndNotClosing(w->win)) {
-        MainWindowRerender(w->win);
+    if (IsMainWindowValidAndNotClosing(win)) {
+        MainWindowRerender(win);
     }
+}
+
+static void DeleteFloatSelected(AnnotFilterWindow* w) {
+    if (!w || !w->win || !w->listBox) {
+        return;
+    }
+    WindowTab* tab = w->win->CurrentTab();
+    AnnotFilterToolbar* f = w->win->annotFilterToolbar;
+    if (!tab || !f) {
+        return;
+    }
+    Vec<Annotation*> toDelete;
+    CollectSelectedAnnots(f, w->listBox, toDelete);
+    if (len(toDelete) == 0 && tab->selectedAnnotation) {
+        VecAppend(toDelete, tab->selectedAnnotation);
+    }
+    DeleteFloatAnnots(w->win, tab, toDelete);
 }
 
 static void OnFloatDelete(AnnotFilterWindow* w, VirtMouseEvent*) {
@@ -604,19 +610,40 @@ static void OnListContextMenu(AnnotFilterToolbar* f, VirtMouseEvent* ev) {
         lb->SetCurrentSelection(idx);
         ApplySelectionNow(f);
     }
-    int nSel = std::max(lb->SelectedCount(), 1);
+    AnnotationTarget picked = CaptureAnnotationTarget(annot);
+    Vec<Annotation*> selected;
+    CollectSelectedAnnots(f, lb, selected);
+    if (len(selected) == 0) {
+        VecAppend(selected, annot);
+    }
+    Vec<AnnotationTarget> targets;
+    for (Annotation* a : selected) {
+        VecAppend(targets, CaptureAnnotationTarget(a));
+    }
+    MainWindow* win = f->win;
+    DisplayModel* dm = tab->AsFixed();
+    HWND owner = w->hwnd;
 
     Vec<AnnotListMenuItem> items;
-    AnnotListMenuItems(f->win, annot, nSel, items);
+    AnnotListMenuItems(win, annot, len(targets), items);
     HMENU menu = CreatePopupMenu();
     for (const AnnotListMenuItem& it : items) {
         UINT flags = MF_STRING | (it.disabled ? MF_GRAYED : 0);
         AppendMenuW(menu, flags, (UINT)it.id, ToWStrTemp(it.title).s);
     }
 
-    Point pt = HwndClientToScreen(w->hwnd, ev->ptWindow);
-    int cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON, pt.x, pt.y, 0, w->hwnd, nullptr);
+    Point pt = HwndClientToScreen(owner, ev->ptWindow);
+    int cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON, pt.x, pt.y, 0, owner, nullptr);
     DestroyMenu(menu);
+    if (cmd == 0 || !IsMainWindowValidAndNotClosing(win) || win->annotFilterToolbar != f || f->floatWnd != w ||
+        w->hwnd != owner || win->CurrentTab() != tab || win->AsFixed() != dm || !dm) {
+        return;
+    }
+    EngineBase* engine = dm->GetEngine();
+    annot = ResolveAnnotationTarget(engine, picked);
+    if (!annot) {
+        return;
+    }
 
     switch ((AnnotListMenu)cmd) {
         case AnnotListMenu::CopyComment:
@@ -624,11 +651,20 @@ static void OnListContextMenu(AnnotFilterToolbar* f, VirtMouseEvent* ev) {
             break;
         case AnnotListMenu::Edit:
             SetSelectedAnnotation(tab, annot);
-            uitask::Post(MkFunc0(StartSelectedAnnotContentsEdit, f->win), "StartAnnotContentsEdit");
+            uitask::Post(MkFunc0(StartSelectedAnnotContentsEdit, win), "StartAnnotContentsEdit");
             break;
-        case AnnotListMenu::Delete:
-            DeleteFloatSelected(w);
+        case AnnotListMenu::Delete: {
+            Vec<Annotation*> toDelete;
+            for (AnnotationTarget target : targets) {
+                Annotation* a = ResolveAnnotationTarget(engine, target);
+                if (!a) {
+                    return;
+                }
+                VecAppend(toDelete, a);
+            }
+            DeleteFloatAnnots(win, tab, toDelete);
             break;
+        }
     }
 }
 

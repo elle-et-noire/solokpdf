@@ -9,8 +9,8 @@ For code changes, select affected tests from [testing.md](testing.md).
 ## Open
 
 - B80. Fix incorrect context-menu targets and add actions where users need them.
-  Start with Favorites deletion, Home hit testing and toolbar clicks, then add
-  the F12 bookmark highlight toggle. [Implementation plan](context-menu-plan.md)
+  Step 1 is implemented. Step 2 starts with the F12 bookmark highlight toggle.
+  Japanese labels still need verification with translation data. [Implementation plan](context-menu-plan.md)
 
 ## Not planned
 

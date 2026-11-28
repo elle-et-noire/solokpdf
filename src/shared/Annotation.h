@@ -81,6 +81,7 @@ struct Annotation {
 
     EngineMupdf* engine = nullptr;
     pdf_annot* pdfannot = nullptr; // not owned
+    u64 targetId = 0;
 
     ~Annotation() {
         if (this == gPendingCutAnnotation) {
@@ -88,6 +89,14 @@ struct Annotation {
         }
     }
 };
+
+struct AnnotationTarget {
+    int pageNo = 0;
+    u64 id = 0;
+};
+
+AnnotationTarget CaptureAnnotationTarget(Annotation*);
+Annotation* ResolveAnnotationTarget(EngineBase*, AnnotationTarget);
 
 struct AnnotCreateArgs {
     AnnotationType annotType = AnnotationType::Unknown;
