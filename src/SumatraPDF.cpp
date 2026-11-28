@@ -15486,6 +15486,20 @@ static bool MaybeTranslateAccelerator(MSG& msg) {
     if (isChordKey) {
         gIgnoreRepeatKey = 0;
     }
+    // Route bookmark context keys before the system-key path takes F10 to the menu bar.
+    TreeView* bookmarks = countWin ? countWin->tocTreeView : nullptr;
+    if (bookmarks && (msg.hwnd == bookmarks->hwnd || msg.hwnd == bookmarks->FocusHwnd()) && !IsCtrlPressed() &&
+        !IsAltPressed() && (msg.wParam == VK_APPS || (msg.wParam == VK_F10 && IsShiftPressed()))) {
+        if (msg.message == WM_KEYDOWN || msg.message == WM_SYSKEYDOWN) {
+            if ((msg.lParam & (1L << 30)) == 0) {
+                PostMessageW(bookmarks->hwnd, WM_CONTEXTMENU, (WPARAM)msg.hwnd, -1);
+            }
+            return true;
+        }
+        if (msg.message == WM_KEYUP || msg.message == WM_SYSKEYUP) {
+            return true;
+        }
+    }
     // Alt+<mnemonic> / F10 open the menu bar, but those aren't in the accelerator
     // tables; when focus is on a child pane (TOC tree / edit box) the control
     // would swallow them. Retarget the system-key messages to the frame so its

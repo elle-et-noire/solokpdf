@@ -168,6 +168,13 @@ document's `Scrollbars` setting. Long titles scroll horizontally;
 page numbers, title wrapping, and search-match text highlighting are not shown.
 `ShowTocPageNumbers` and `TocWrapText` do not affect the Windows tree.
 
+The F12 bookmark row menu navigates to the clicked bookmark, copies its title
+and offers actions for its destination. The Menu key and Shift+F10 use the
+focused tree's selected row. Blank space offers whole-tree expansion, depth,
+the current page's bookmark and search. Clearing an active search restores
+the full tree. The current-item highlight toggle is available from the row,
+blank space and header.
+
 A hovered toolbar or sidebar button is filled halfway from its surface to the
 selection color (`ThemeHoverColorOn`), so hover and toggled-on read as two
 steps of one color; a toggled-on button keeps the selection color under the

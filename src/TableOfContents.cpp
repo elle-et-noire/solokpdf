@@ -34,6 +34,7 @@
 #include "Translations.h"
 #include "Tabs.h"
 #include "Menu.h"
+#include "MenuCommon.h"
 #include "Accelerators.h"
 #include "Theme.h"
 #include "FilterHighlightDraw.h"
@@ -44,7 +45,8 @@
 #include "LayersUI.h"
 #include "TableOfContents.h"
 #include "TableOfContentsCommon.h"
-#include "MenuDefs.h"
+
+static void FocusTocFilterEdit(MainWindow* win);
 
 // set tooltip for this item but only if the text isn't fully shown
 // TODO: I might have lost something in translation
@@ -170,6 +172,11 @@ void GoToTocLink(GoToTocLinkData* d) {
     }
 }
 
+static void SetTocModel(MainWindow* win, TocTree* model) {
+    ++win->tocModelGeneration;
+    win->tocTreeView->SetTreeModel(model);
+}
+
 void ClearTocBox(MainWindow* win) {
     if (!win->tocLoaded) {
         return;
@@ -180,7 +187,7 @@ void ClearTocBox(MainWindow* win) {
     // and we need it to bail out early
     win->tocLoaded = false;
 
-    win->tocTreeView->Clear();
+    SetTocModel(win, nullptr);
     VecReset(win->tocMatchingItems);
 
     // clear filter state
@@ -363,19 +370,8 @@ static void SaveAttachment(WindowTab* tab, Str fileName, int attachmentNo) {
     str::Free(data);
 }
 
-static void OpenEmbeddedFile(WindowTab* tab, IPageDestination* dest) {
-    ReportIf(!tab || !dest);
-    if (!tab || !dest) {
-        return;
-    }
-    MainWindow* win = tab->win;
-    PageDestinationFile* destFile = (PageDestinationFile*)dest;
-    Str path = destFile->path;
-    Str tabPath = tab->filePath;
-    if (!str::StartsWith(path, tabPath)) {
-        return;
-    }
-    LoadArgs args(path, win);
+static void OpenEmbeddedFile(WindowTab* tab, Str path) {
+    LoadArgs args(path, tab->win);
     args.activateExisting = true;
     args.activateExistingInWindow = true;
     LoadDocument(&args);
@@ -426,16 +422,56 @@ static void TocSetChapterExpanded(TreeView* tv, TreeItem ti, TreeExpansion expan
     }
 }
 
-constexpr int kTocHighlightOnly = 1;
+enum TocMenuAction {
+    kTocHighlightOnly = 1,
+    kTocGoToBookmark,
+    kTocCopyTitle,
+    kTocOpenLink,
+    kTocFocusSearch,
+    kTocClearSearch,
+};
+
+static MenuDef tocRowMenu[] = {
+    {TrN("Copy Link &Address"), CmdCopyLinkTarget},
+    {TrN("Open Embedded PDF"), CmdOpenEmbeddedPDF},
+    {TrN("Save Embedded File..."), CmdSaveEmbeddedFile},
+    {TrN("Open Attachment"), CmdOpenAttachment},
+    {TrN("Save Attachment..."), CmdSaveAttachment},
+    {StrL("Add to favorites"), CmdFavoriteAdd},
+    {StrL("Remove from favorites"), CmdFavoriteDel},
+    {TrN("Expand Chapter"), CmdTocExpandChapter},
+    {TrN("Collapse Chapter"), CmdTocCollapseChapter},
+    {TrN("Collapse Same Level"), CmdTocCollapseSameLevel},
+    {},
+};
+
+static MenuDef tocPanelMenu[] = {
+    {TrN("Expand All"), CmdExpandAll},
+    {TrN("Collapse All"), CmdCollapseAll},
+    {TrN("Expand to Level 1"), CmdTocExpandToLevel1},
+    {TrN("Expand to Level 2"), CmdTocExpandToLevel2},
+    {TrN("Expand to Level 3"), CmdTocExpandToLevel3},
+    {TrN("Expand to Current Page"), CmdExpandToCurrentPage},
+    {},
+};
+
+static void AppendTocAction(HMENU menu, TocMenuAction action, Str title, Str japanese, UINT flags = MF_STRING) {
+    if (str::Eq(trans::GetCurrentLangCode(), StrL("ja"))) {
+        title = japanese;
+    }
+    AppendMenuW(menu, flags, action, CWStrTemp(title));
+}
 
 static int TrackTocMenu(MainWindow* win, HMENU popup, Point pt) {
+    if (!popup) {
+        return 0;
+    }
     if (GetMenuItemCount(popup) > 0) {
         AppendMenuW(popup, MF_SEPARATOR, 0, nullptr);
     }
-    Str title = str::Eq(trans::GetCurrentLangCode(), StrL("ja")) ? StrL("現在の項目だけをハイライト")
-                                                                 : Tr("Highlight Only the Current Item");
     uint flags = MF_STRING | (gSettings->tocHighlightAllMatches ? MF_UNCHECKED : MF_CHECKED);
-    AppendMenuW(popup, flags, kTocHighlightOnly, CWStrTemp(title));
+    AppendTocAction(popup, kTocHighlightOnly, Tr("Highlight Only the Current Item"), StrL("現在の項目だけをハイライト"),
+                    flags);
 
     int cmd = TrackPopupMenu(popup, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, win->hwndFrame, nullptr);
     DestroyMenu(popup);
@@ -451,13 +487,37 @@ void ShowTocSettingsMenu(MainWindow* win, Point screen) {
     TrackTocMenu(win, CreatePopupMenu(), screen);
 }
 
+static void SetTocFavoritesMenu(HMENU popup, DocController* ctrl, int pageNo) {
+    if (pageNo < 1 || !CanAccessDisk() || !HasPermission(Perm::SavePreferences)) {
+        MenuRemove(popup, CmdFavoriteAdd);
+        MenuRemove(popup, CmdFavoriteDel);
+        return;
+    }
+
+    bool isFavorite = IsPageInFavorites(ctrl->GetFilePath(), pageNo, ctrl);
+    TempStr title;
+    if (ctrl->HasChapters()) {
+        Location loc = ctrl->LocationFromPageNo(pageNo);
+        Str label =
+            isFavorite ? Tr("Remove chapter %d page %d from favorites") : Tr("Add chapter %d page %d to favorites");
+        title = fmt(label.s, loc.chapter, loc.page);
+    } else {
+        Str label = isFavorite ? Tr("Remove page %s from favorites") : Tr("Add page %s to favorites");
+        title = fmt(label.s, ctrl->GetPageLabeTemp(pageNo));
+    }
+    int cmd = isFavorite ? CmdFavoriteDel : CmdFavoriteAdd;
+    MenuRemove(popup, isFavorite ? CmdFavoriteAdd : CmdFavoriteDel);
+    MenuSetText(popup, cmd, AppendAccelKeyToMenuStringTemp(title, cmd));
+}
+
 static void TocContextMenu(ContextMenuEvent* ev) {
     MainWindow* win = FindMainWindowByHwnd(ev->w->hwnd);
-    if (!win || !win->ctrl) {
+    if (!win || !win->ctrl || !win->tocLoaded) {
         return;
     }
     DocController* ctrl = win->ctrl;
-    Str filePath = ctrl->GetFilePath();
+    WindowTab* tab = win->CurrentTab();
+    u64 generation = win->tocModelGeneration;
 
     Point pt = ev->mouseScreen;
     auto* tree = win->tocTreeView;
@@ -470,96 +530,99 @@ static void TocContextMenu(ContextMenuEvent* ev) {
     } else {
         ti = tree->GetItemAt(ev->mouseWindow.x, ev->mouseWindow.y);
     }
-    int pageNo = 0;
-    TocItem* dti = (TocItem*)ti;
-    IPageDestination* dest = dti ? dti->dest : nullptr;
-    if (dest) {
-        pageNo = PageDestGetPageNo(dti->dest);
-    }
-
-    WindowTab* tab = win->CurrentTab();
-    HMENU popup = BuildMenuFromDef(menuDefContextToc, CreatePopupMenu(), nullptr);
-    if (!dti || !dti->child) {
-        MenuRemove(popup, CmdTocExpandChapter);
-        MenuRemove(popup, CmdTocCollapseChapter);
-    }
-
-    Str path;
-    Str fileName;
+    auto* item = (TocItem*)ti;
+    IPageDestination* dest = item ? item->dest : nullptr;
     Kind destKind = dest ? dest->GetKind() : nullptr;
+    bool link = PageDestHasAddress(dest);
+    bool attachment = destKind == kindDestinationAttachment;
+    bool embedded = destKind == kindDestinationLaunchEmbedded;
+    int pageNo = 0;
+    if (item && !link && !attachment && !embedded) {
+        int destPage = dest ? PageDestGetPageNo(dest) : 0;
+        pageNo = destPage > 0 ? destPage : item->pageNo;
+    }
 
-    // TODO: this is pontentially not used at all
-    if (destKind == kindDestinationLaunchEmbedded) {
-        auto* embeddedFile = (PageDestinationFile*)dest;
-        // this is a path to a file on disk, e.g. a path to opened PDF
-        // with the embedded stream number
-        path = embeddedFile->path;
-        // this is name of the file as set inside PDF file
-        fileName = dest->GetName();
-        bool canOpenEmbedded = str::EndsWithI(fileName, StrL(".pdf"));
-        if (!canOpenEmbedded) {
+    Str embeddedPath = embedded ? dest->GetValue() : Str{};
+    Str fileName = attachment || embedded ? dest->GetName() : Str{};
+    bool diskAccess = CanAccessDisk();
+    bool canCopy = HasPermission(Perm::CopySelection);
+    int attachmentNo = attachment ? ((PageDestination*)dest)->attachmentNo : -1;
+    bool canSaveAttachment = diskAccess && attachmentNo >= 0 && tab->AsFixed() && len(fileName) > 0;
+    bool canSaveEmbedded = diskAccess && len(fileName) > 0 && str::StartsWith(embeddedPath, tab->filePath) &&
+                           ParseEmbeddedPdfName(embeddedPath).streamNoStr;
+    bool pdf = str::EndsWithI(fileName, StrL(".pdf"));
+
+    HMENU popup = CreatePopupMenu();
+    if (!popup) {
+        return;
+    }
+    if (item) {
+        if (!link && !attachment && !embedded && (pageNo > 0 || (dest && dest->loc.chapter >= 1))) {
+            AppendTocAction(popup, kTocGoToBookmark, Tr("Go to Bookmark"), StrL("この項目へ移動"));
+        }
+        if (link && (diskAccess || (gPluginMode && destKind == kindDestinationLaunchURL))) {
+            AppendTocAction(popup, kTocOpenLink, Tr("Open Link"), StrL("リンクを開く"));
+        }
+        if (canCopy && len(item->title) > 0) {
+            AppendTocAction(popup, kTocCopyTitle, Tr("Copy Bookmark Title"), StrL("見出しをコピー"));
+        }
+        BuildMenuFromDef(tocRowMenu, popup, nullptr);
+        if (!canCopy || !link) {
+            MenuRemove(popup, CmdCopyLinkTarget);
+        }
+        if (!canSaveEmbedded) {
+            MenuRemove(popup, CmdSaveEmbeddedFile);
+        }
+        if (!canSaveEmbedded || !pdf) {
             MenuRemove(popup, CmdOpenEmbeddedPDF);
         }
-    } else {
-        // TODO: maybe move this to BuildMenuFromMenuDef
-        MenuRemove(popup, CmdSaveEmbeddedFile);
-        MenuRemove(popup, CmdOpenEmbeddedPDF);
-    }
-
-    int attachmentNo = -1;
-    if (destKind == kindDestinationAttachment) {
-        auto* attachment = (PageDestination*)dest;
-        // this is a path to a file on disk, e.g. a path to opened PDF
-        // with the embedded stream number
-        path = attachment->value;
-        // this is name of the file as set inside PDF file
-        fileName = dest->GetName();
-        attachmentNo = attachment->attachmentNo;
-        bool canOpenEmbedded = str::EndsWithI(fileName, StrL(".pdf"));
-        if (!canOpenEmbedded) {
+        if (!canSaveAttachment) {
+            MenuRemove(popup, CmdSaveAttachment);
+        }
+        if (!canSaveAttachment || !pdf) {
             MenuRemove(popup, CmdOpenAttachment);
         }
-    } else {
-        // TODO: maybe move this to BuildMenuFromMenuDef
-        MenuRemove(popup, CmdSaveAttachment);
-        MenuRemove(popup, CmdOpenAttachment);
+        if (!item->child) {
+            MenuRemove(popup, CmdTocExpandChapter);
+            MenuRemove(popup, CmdTocCollapseChapter);
+        }
+        SetTocFavoritesMenu(popup, ctrl, pageNo);
+        AppendMenuW(popup, MF_SEPARATOR, 0, nullptr);
+    }
+    if (tree->treeModel) {
+        BuildMenuFromDef(tocPanelMenu, popup, nullptr);
+    }
+    if (win->tocFilterEdit) {
+        AppendTocAction(popup, kTocFocusSearch, Tr("Search Bookmarks"), StrL("目次を検索"));
+        if (len(win->tocFilterEdit->GetTextTemp()) > 0) {
+            AppendTocAction(popup, kTocClearSearch, Tr("Clear Bookmark Search"), StrL("目次検索を解除"));
+        }
     }
 
-    if (pageNo > 0) {
-        bool isBookmarked = IsPageInFavorites(filePath, pageNo, win->ctrl);
-
-        TempStr addText;
-        TempStr delText;
-        if (win->ctrl->HasChapters()) {
-            Location loc = win->ctrl->LocationFromPageNo(pageNo);
-            addText = fmt(Tr("Add chapter %d page %d to favorites").s, loc.chapter, loc.page);
-            delText = fmt(Tr("Remove chapter %d page %d from favorites").s, loc.chapter, loc.page);
-        } else {
-            TempStr pageLabel = win->ctrl->GetPageLabeTemp(pageNo);
-            addText = fmt(Tr("Add page %s to favorites").s, pageLabel);
-            delText = fmt(Tr("Remove page %s from favorites").s, pageLabel);
-        }
-
-        if (isBookmarked) {
-            MenuRemove(popup, CmdFavoriteAdd);
-            MenuSetText(popup, CmdFavoriteDel, delText);
-        } else {
-            MenuRemove(popup, CmdFavoriteDel);
-            TempStr s = AppendAccelKeyToMenuStringTemp(addText, CmdFavoriteAdd);
-            MenuSetText(popup, CmdFavoriteAdd, s);
-        }
-    } else {
-        MenuRemove(popup, CmdFavoriteAdd);
-        MenuRemove(popup, CmdFavoriteDel);
-    }
-    RemoveBadMenuSeparators(popup);
     int cmd = TrackTocMenu(win, popup, pt);
-    // the menu runs a message loop: DDE or a reload can close or replace the
-    // document meanwhile, freeing filePath, dti, dest and tab
-    if (!IsMainWindowValidAndNotClosing(win) || win->ctrl != ctrl || win->CurrentTab() != tab) {
+    // The popup runs a message loop. A filter change or document reload can free the clicked row.
+    if (!cmd || !IsMainWindowValidAndNotClosing(win) || win->ctrl != ctrl || win->CurrentTab() != tab ||
+        win->tocModelGeneration != generation || !IsSidebarViewShown(win, SidebarView::Bookmarks)) {
         return;
     }
     switch (cmd) {
+        case kTocGoToBookmark:
+        case kTocOpenLink:
+            tree->SelectItem(ti);
+            GoToTocTreeItem(win, item, true);
+            break;
+        case kTocCopyTitle:
+            CopyTextToClipboard(item->title);
+            break;
+        case CmdCopyLinkTarget:
+            CopyTextToClipboard(CleanupURLForClipbardCopyTemp(dest->GetValue()));
+            break;
+        case kTocFocusSearch:
+            FocusTocFilterEdit(win);
+            break;
+        case kTocClearSearch:
+            win->tocFilterEdit->SetText(StrL(""));
+            break;
         case CmdExpandAll:
             win->tocTreeView->ExpandAll();
             break;
@@ -588,17 +651,16 @@ static void TocContextMenu(ContextMenuEvent* ev) {
             ExpandTocToCurrentPage(win);
             break;
         case CmdFavoriteAdd:
-            AddFavoriteFromToc(win, dti);
+            AddFavoriteWithLabelAndName(win, pageNo, ctrl->GetPageLabeTemp(pageNo), item->title);
             break;
         case CmdFavoriteDel:
-            DelFavorite(filePath, pageNo, win->ctrl);
+            DelFavorite(ctrl->GetFilePath(), pageNo, ctrl);
             break;
         case CmdSaveEmbeddedFile: {
-            SaveEmbeddedFile(tab, path, fileName);
+            SaveEmbeddedFile(tab, embeddedPath, fileName);
         } break;
         case CmdOpenEmbeddedPDF:
-            // TODO: maybe also allow for a fileName hint
-            OpenEmbeddedFile(tab, dest);
+            OpenEmbeddedFile(tab, embeddedPath);
             break;
         case CmdSaveAttachment: {
             SaveAttachment(tab, fileName, attachmentNo);
@@ -669,7 +731,7 @@ void LoadTocTree(MainWindow* win) {
     treeView->onGetItemFont = MkFunc1Void(OnTocItemFont);
     treeView->onGetItemStyle = MkFunc1Void(OnTocItemStyle);
     treeView->SetWrapText(false);
-    treeView->SetTreeModel(tocTree);
+    SetTocModel(win, tocTree);
     if (SidebarPanel* p = SidebarPanelShowing(win, SidebarView::Bookmarks)) {
         RelayoutSidebarPanel(p);
     }
@@ -689,7 +751,7 @@ void RefreshTocTreeIfNeeded(MainWindow* win) {
     if (!p || HwndClientRect(p->hwnd).IsEmpty() || !HwndIsVisible(p->hwnd)) {
         return;
     }
-    win->tocTreeView->SetTreeModel(tab->currToc);
+    SetTocModel(win, tab->currToc);
 }
 
 // The controller swapped in a different TocTree (the markdown / html TOC is
@@ -906,7 +968,6 @@ static void ApplyTocFilter(MainWindow* win, Str filter) {
     delete win->tocFilteredTree;
     win->tocFilteredTree = nullptr;
 
-    TreeView* treeView = win->tocTreeView;
     TocTree* origTree = tab->currToc;
 
     StrVec words;
@@ -916,13 +977,13 @@ static void ApplyTocFilter(MainWindow* win, Str filter) {
     if (len(words) == 0) {
         // restore original tree
         SetInitialExpandState(origTree->root, tab->tocState);
-        treeView->SetTreeModel(origTree);
+        SetTocModel(win, origTree);
         return;
     }
 
     TocItem* filteredItems = FilterTocItemRec(origTree->root, words);
     if (!filteredItems) {
-        treeView->Clear();
+        SetTocModel(win, nullptr);
         return;
     }
     // TreeView populates Root()'s children only (the root itself is invisible).
@@ -935,7 +996,7 @@ static void ApplyTocFilter(MainWindow* win, Str filter) {
     }
     auto* filteredTree = new TocTree(wrapRoot);
     win->tocFilteredTree = filteredTree;
-    treeView->SetTreeModel(filteredTree);
+    SetTocModel(win, filteredTree);
 }
 
 void TocFilterChanged(MainWindow* win) {

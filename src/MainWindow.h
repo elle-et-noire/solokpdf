@@ -312,6 +312,7 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
     // PageInfoLocation = bottom / bottom-overlay
     PageInfoBar* pageInfoBar = nullptr;
     TocTree* tocFilteredTree = nullptr;
+    u64 tocModelGeneration = 0;
 
     // whether the current tab's ToC has been loaded into the tree
     bool tocLoaded = false;

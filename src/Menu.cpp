@@ -574,25 +574,6 @@ static MenuDef solokTab[] = {
     {},
 };
 
-static MenuDef solokTocExpand[] = {
-    {TrN("Expand All"), CmdExpandAll},
-    {TrN("Collapse All"), CmdCollapseAll},
-    {TrN("Expand to Level 1"), CmdTocExpandToLevel1},
-    {TrN("Expand to Level 2"), CmdTocExpandToLevel2},
-    {TrN("Expand to Level 3"), CmdTocExpandToLevel3},
-    {TrN("Collapse Same Level"), CmdTocCollapseSameLevel},
-    {TrN("Expand to Current Page"), CmdExpandToCurrentPage},
-    {},
-};
-
-static MenuDef solokToc[] = {
-    {TrN("Expand Chapter"), CmdTocExpandChapter},   {TrN("Collapse Chapter"), CmdTocCollapseChapter},
-    {TrN("Open Embedded PDF"), CmdOpenEmbeddedPDF}, {TrN("Save Embedded File..."), CmdSaveEmbeddedFile},
-    {TrN("Open Attachment"), CmdOpenAttachment},    {TrN("Save Attachment..."), CmdSaveAttachment},
-    {StrL("Add to favorites"), CmdFavoriteAdd},     {StrL("Remove from favorites"), CmdFavoriteDel},
-    {TrN("Expand"), (UINT_PTR)solokTocExpand},      {},
-};
-
 static MenuDef solokFavorite[] = {
     {TrN("Edit Favorites..."), CmdEditFavorites},
     {TrN("Remove from favorites"), CmdFavoriteDel},
@@ -636,7 +617,6 @@ static Str SolokMenuTitle(Str title) {
             {StrL("Replace &Image..."), StrL("画像を置換…(&I)")},
             {StrL("Close Multiple Tabs"), StrL("まとめて閉じる")},
             {StrL("Tab Details"), StrL("タブの詳細")},
-            {StrL("Expand"), StrL("展開")},
         };
         for (const auto& label : labels) {
             if (str::Eq(title, label.en)) {
@@ -907,8 +887,6 @@ HMENU BuildMenuFromDef(MenuDef* menuDef, HMENU menu, BuildMenuCtx* ctx) {
         menuDef = solokContext;
     } else if (menuDef == menuDefContextTab) {
         menuDef = solokTab;
-    } else if (menuDef == menuDefContextToc) {
-        menuDef = solokToc;
     } else if (menuDef == menuDefContextFav) {
         menuDef = solokFavorite;
     } else if (menuDef == menuDefContextStart) {

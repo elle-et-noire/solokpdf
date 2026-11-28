@@ -5424,3 +5424,26 @@ after restarting with disposable app data.
 Debug also passed `toc-highlight-all`, `toc-expand-chapter`,
 `ad-hoc-virtual-tree-focus` and `command-palette-settings`. The local build
 used English because it had no translation catalog.
+
+## B80 bookmark row and blank-space menus (2026-11-29)
+
+With another row selected, the Win32 popup copied the clicked bookmark's
+title, navigated to its page and removed its favorite. The chapter commands
+and **Collapse Same Level** used the clicked row. Blank space offered
+whole-tree expansion and collapse, levels 1–3, the current page's bookmark
+and bookmark search. The search command focused the edit box. Clearing the
+search restored the tree, including from zero matches. Changing the search
+while a row menu was open canceled the old row action.
+
+The Menu key and Shift+F10 used the selected row in the focused tree. The URL
+copied correctly and Open Link reached the test shell-launch block. The text
+attachment saved byte-for-byte and the PDF attachment opened in the app.
+
+Hidden-desktop `ad-hoc-toc-context-menu` passed in Debug and ASan with PDFium
+and MuPDF. Debug also passed `ad-hoc-toc-highlight-menu` in both engines,
+including switching the highlight from the row, blank space and header.
+`toc-expand-chapter`, `ad-hoc-virtual-tree-focus` and `keyboard-input-targets`
+passed with both engines.
+
+The local build had no Japanese translation catalog. Bookmark page numbers
+and title wrapping need virtual-tree rendering support. [B81](backlog.md#open)

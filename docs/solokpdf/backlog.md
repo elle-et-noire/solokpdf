@@ -3,15 +3,20 @@
 This is the live work scope. Completed results are in [history.md](history.md#completed-backlog).
 Record new failures here with a trigger, observable outcome and acceptance
 check. Add behavior changes to [features.md](features.md) or
-[limitations.md](limitations.md). Next free IDs are B81, C2, D17, E159 and F4.
+[limitations.md](limitations.md). Next free IDs are B82, C2, D17, E159 and F4.
 For code changes, select affected tests from [testing.md](testing.md).
 
 ## Open
 
 - B80. Fix incorrect context-menu targets and add actions where users need them.
-  Step 1 and the F12 bookmark highlight toggle are implemented. Next are the
-  bookmark row and blank-space actions.
+  Step 1 and the F12 bookmark menus are implemented. Thumbnail menus are next.
   Japanese labels still need verification with translation data. [Implementation plan](context-menu-plan.md)
+- B81. Render bookmark page numbers and wrapped titles in the virtual tree.
+  With `ShowTocPageNumbers` or `TocWrapText` enabled, open a PDF with long,
+  nested bookmarks and varied page labels. Verify that the tree renders the
+  enabled options and that scrolling, hit testing and keyboard navigation
+  still land on the correct rows. Expose each option in the F12 menu once its
+  display works. [Current tree behavior](features.md#virtual-sidebar-trees)
 
 ## Not planned
 
