@@ -5,17 +5,19 @@ SolokPDF Win32 版のエンジンの役割分担、文書の所有権、互換�
 
 ## 一覧
 
-| ADR                                                                                     | 状態     |
-| --------------------------------------------------------------------------------------- | -------- |
-| [ADR-001 PDFium を標準の PDF 描画エンジンにする](001-pdfium-default-renderer.md)        | Accepted |
-| [ADR-002 未保存の PDF 編集を破棄から守る](002-protect-unsaved-pdf-edits.md)             | Accepted |
-| [ADR-003 全体保存では完成した PDF だけを公開する](003-publish-complete-pdf-saves.md)    | Accepted |
-| [ADR-004 墨消し適用後の内容を出力に反映する](004-preserve-applied-redactions.md)        | Accepted |
-| [ADR-005 PDFium で開いた PDF の入力実体を保持する](005-retain-open-pdf-source.md)       | Accepted |
-| [ADR-006 PDF ツールは既定で入力の暗号化を維持する](006-preserve-pdf-tool-encryption.md) | Accepted |
-| [ADR-007 SolokPDF のアプリ識別子を分離する](007-separate-solokpdf-identity.md)          | Accepted |
-| [ADR-008 PDF の読み取りで許す待機を用途で決める](008-scope-pdf-read-waits.md)           | Accepted |
-| [ADR-009 PDF 署名の準備を一つの編集として扱う](009-preserve-prepared-signatures.md)     | Accepted |
+| ADR                                                                                            | 状態     |
+| ---------------------------------------------------------------------------------------------- | -------- |
+| [ADR-001 PDFium を標準の PDF 描画エンジンにする](001-pdfium-default-renderer.md)               | Accepted |
+| [ADR-002 未保存の PDF 編集を破棄から守る](002-protect-unsaved-pdf-edits.md)                    | Accepted |
+| [ADR-003 全体保存では完成した PDF だけを公開する](003-publish-complete-pdf-saves.md)           | Accepted |
+| [ADR-004 墨消し適用後の内容を出力に反映する](004-preserve-applied-redactions.md)               | Accepted |
+| [ADR-005 PDFium で開いた PDF の入力実体を保持する](005-retain-open-pdf-source.md)              | Accepted |
+| [ADR-006 PDF ツールは既定で入力の暗号化を維持する](006-preserve-pdf-tool-encryption.md)        | Accepted |
+| [ADR-007 SolokPDF のアプリ識別子を分離する](007-separate-solokpdf-identity.md)                 | Accepted |
+| [ADR-008 PDF の読み取りで許す待機を用途で決める](008-scope-pdf-read-waits.md)                  | Accepted |
+| [ADR-009 PDF 署名の準備を一つの編集として扱う](009-preserve-prepared-signatures.md)            | Accepted |
+| [ADR-010 暗号化 PDF のページを含む結合結果は暗号化する](010-prevent-unencrypted-pdf-merges.md) | Proposed |
+| [ADR-011 Explorer 拡張の登録を製品ごとに管理する](011-own-explorer-handler-registrations.md)   | Proposed |
 
 既存判断の根拠、見送り理由、次の調査順は[設計判断の棚卸し](inventory.md)を参照してください。
 
@@ -24,6 +26,8 @@ SolokPDF Win32 版のエンジンの役割分担、文書の所有権、互換�
 1. [テンプレート](template.md)をコピーし、`NNN-short-title.md` として保存します。番号は既存の最大番号の次を使います。`date` は初回の記録日です。
 2. 新規の判断は `Proposed` でレビューに出し、一覧にも追加します。既存の判断を遡って記録する場合は、採用記録と現行実装を照合できたものを `Accepted` とし、確認日と根拠を添えます。確認が必要な判断は `Proposed` にします。
 3. 採用が確認できたら `Accepted` にします。後継の ADR があれば旧記録を `Superseded` にして相互にリンクします。後継を設けず撤回した場合は `Deprecated` と理由を記録します。旧記録は一覧に残します。
+
+採用理由を推定する場合は、確認できた事実と推定を本文で区別します。
 
 ### 設計変更 PR のレビュー
 
