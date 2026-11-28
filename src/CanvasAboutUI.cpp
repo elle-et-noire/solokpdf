@@ -73,7 +73,7 @@ static void OnMouseRightButtonUpAbout(MainWindow* win, int x, int y, WPARAM /*ke
     if (isDrag) {
         return;
     }
-    OnAboutContextMenu(win, x, y);
+    OnAboutContextMenu(win, {x, y}, HomeMenuInput::Mouse);
 }
 
 static LRESULT OnSetCursorAbout(MainWindow* win, HWND hwnd) {
@@ -176,9 +176,15 @@ LRESULT WndProcCanvasAbout(MainWindow* win, HWND hwnd, UINT msg, WPARAM wp, LPAR
             }
             return DefWindowProc(hwnd, msg, wp, lp);
 
-        case WM_CONTEXTMENU:
-            OnAboutContextMenu(win, 0, 0);
+        case WM_CONTEXTMENU: {
+            if (x == -1 && y == -1) {
+                OnAboutContextMenu(win, {}, HomeMenuInput::Keyboard);
+            } else {
+                Point pt = HwndMapWindowPoint(HWND_DESKTOP, hwnd, {x, y});
+                OnAboutContextMenu(win, pt, HomeMenuInput::Mouse);
+            }
             return 0;
+        }
 
         case WM_PAINT:
             if (gRedrawLog) {

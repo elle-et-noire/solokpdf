@@ -1441,26 +1441,28 @@ static void MenuUpdateStateForWindow(MainWindow* win, HMENU menu) {
     MenuSetChecked(menu, CmdToggleFilePicker, gSettings && str::EqI(gSettings->filePicker, StrL("sumatrapdf")));
 }
 
-void OnAboutContextMenu(MainWindow* win, int x, int y) {
+void OnAboutContextMenu(MainWindow* win, Point pt, HomeMenuInput input) {
     if (!HasPermission(Perm::SavePreferences | Perm::DiskAccess) || !SettingsRememberOpenedFiles() ||
         !gSettings->showStartPage) {
         return;
     }
 
-    // Prefer the file under the click; keyboard/context-menu key falls back to
-    // the keyboard-selected home entry.
-    TempStr path = HomePageFilePathAtTemp(win, x, y);
-    bool fromClick = path && path::IsAbsolute(path);
-    if (!fromClick) {
-        path = str::DupTemp(HomePageSelectedFilePathTemp(win));
-    }
-    if (len(path) == 0 || !path::IsAbsolute(path)) {
+    bool fromMouse = input == HomeMenuInput::Mouse;
+    Str target = fromMouse ? HomePageFilePathAtTemp(win, pt.x, pt.y) : HomePageSelectedFilePathTemp(win);
+    if (len(target) == 0 || !path::IsAbsolute(target)) {
         return;
     }
+    // The selected file and history entry can change in the popup's message loop.
+    Str path = str::Dup(target);
+    defer {
+        str::Free(path);
+    };
 
-    // Keep keyboard selection in sync with the right-clicked thumbnail
-    if (fromClick) {
-        HomePageSelectAt(win, x, y);
+    if (fromMouse) {
+        HomePageSelectAt(win, pt.x, pt.y);
+    } else {
+        Rect row = HomeSelectedEntryRect(win);
+        pt = {row.x, row.y + row.dy};
     }
 
     FileState* fs = FileHistoryFindByPath(path);
@@ -1476,19 +1478,17 @@ void OnAboutContextMenu(MainWindow* win, int x, int y) {
     // Del is home-page-only (not a global accelerator), so AppendAccelKey won't
     // pick it up — show it next to Remove From History explicitly
     MenuSetText(popup, CmdForgetSelectedDocument, str::JoinTemp(Tr("&Remove From History"), StrL("\tDel")));
-    Point pt = HwndMapWindowPoint(win->hwndCanvas, HWND_DESKTOP, {x, y});
-    // keyboard menu (no hit under the cursor): place at cursor or near the frame
-    if (!fromClick) {
-        Point cursor = GetCursorPosition();
-        if (!cursor.IsEmpty()) {
-            pt = cursor;
-        } else {
-            Rect rc = HwndWindowRect(win->hwndFrame);
-            pt = Point(rc.x + 40, rc.y + 80);
-        }
-    }
-    INT cmd = TrackPopupMenu(popup, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, win->hwndFrame, nullptr);
+    pt = HwndMapWindowPoint(win->hwndCanvas, HWND_DESKTOP, pt);
+    HWND frame = win->hwndFrame;
+    INT cmd = TrackPopupMenu(popup, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, frame, nullptr);
     DestroyMenu(popup);
+    if (cmd == 0 || !IsMainWindowValidAndNotClosing(win) || win->hwndFrame != frame || !win->IsCurrentTabAbout()) {
+        return;
+    }
+    fs = FileHistoryFindByPath(path);
+    if (!fs) {
+        return;
+    }
 
     if (CmdOpenSelectedDocument == cmd) {
         LoadArgs args(path, win);
@@ -1507,20 +1507,18 @@ void OnAboutContextMenu(MainWindow* win, int x, int y) {
         if (!CanAccessDisk() || gPluginMode) {
             return;
         }
-        // own the path: delete closes tabs and rewrites history
-        TempStr pathOwned = str::DupTemp(path);
-        if (file::Exists(pathOwned)) {
-            WindowTab* tab = FindTabByFilePath(pathOwned);
+        if (file::Exists(path)) {
+            WindowTab* tab = FindTabByFilePath(path);
             if (tab) {
                 if (!MaybeSaveAnnotations(tab)) {
                     return;
                 }
                 CloseTab(tab, false);
             }
-            DeleteFileFromDiskAndHistory(pathOwned);
+            DeleteFileFromDiskAndHistory(path);
         } else {
             // missing file: still drop it from history
-            ForgetFileFromFrequentlyRead(win, pathOwned);
+            ForgetFileFromFrequentlyRead(win, path);
             return;
         }
         if (IsMainWindowValidAndNotClosing(win)) {

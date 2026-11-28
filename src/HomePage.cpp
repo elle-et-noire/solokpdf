@@ -3579,6 +3579,15 @@ Str HomePageSelectedFilePathTemp(MainWindow* win) {
     return str::DupTemp(fs->filePath);
 }
 
+Rect HomeSelectedEntryRect(MainWindow* win) {
+    auto& c = HomeLayout(win);
+    int idx = win->homePageSelIdx;
+    if (!c.valid || idx < 0 || idx >= len(c.thumbs)) {
+        return {};
+    }
+    return HomeEntryRect(c.thumbs[idx]).Intersect(c.rcThumbsArea);
+}
+
 MainWindow* FindHomeUiaWindow(HWND canvas, SumatraUIAutomationProvider* root) {
     MainWindow* win = FindMainWindowByHwnd(canvas);
     return IsMainWindowValidAndNotClosing(win) && win->hwndCanvas == canvas && win->uiaProvider == root ? win : nullptr;

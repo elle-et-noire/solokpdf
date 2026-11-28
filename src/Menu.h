@@ -15,7 +15,11 @@ HMENU BuildMenuFromDef(MenuDef* menuDefs, HMENU menu, BuildMenuCtx* ctx);
 void RemoveBadMenuSeparators(HMENU menu);
 HMENU BuildMenu(MainWindow* win);
 void OnWindowContextMenu(MainWindow* win, int x, int y);
-void OnAboutContextMenu(MainWindow* win, int x, int y);
+enum class HomeMenuInput {
+    Mouse,
+    Keyboard
+};
+void OnAboutContextMenu(MainWindow* win, Point pt, HomeMenuInput input);
 bool CommandUsesContextMenuPoint(int cmdId);
 void ForgetFileFromFrequentlyRead(MainWindow* win, Str filePath);
 int CmdIdFromVirtualZoom(float virtualZoom);

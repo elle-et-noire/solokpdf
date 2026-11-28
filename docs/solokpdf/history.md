@@ -5367,3 +5367,11 @@ the stale removal. Reopening the menu removes the current group.
 Hidden-desktop `ad-hoc-favorites-context-menu` passed in Debug with PDFium and
 in ASan with PDFium and MuPDF. Debug also passed `ad-hoc-favorites-filter-scroll`
 and `edit-favorites`. The local build had no Japanese translation data.
+
+## B80 Home context menu (2026-11-29)
+
+The Debug regression test reproduced file removal commands on blank Home
+space with a selected row. Hidden-desktop Debug and ASan passed
+`ad-hoc-home-context-menu` in both Home views. The margin and heading offered
+no file removal. The keyboard menu opened beside Alpha and removed Alpha
+from history after the selection moved to Beta. Both files stayed on disk.

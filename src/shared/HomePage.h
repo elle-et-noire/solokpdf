@@ -63,6 +63,7 @@ void HomePageOnWindowActivate(MainWindow* win, bool active);
 bool HomePageOnHover(MainWindow* win, int x, int y);
 void HomePageSelectAt(MainWindow* win, int x, int y);
 Str HomePageFilePathAtTemp(MainWindow* win, int x, int y);
+Rect HomeSelectedEntryRect(MainWindow* win);
 void HomePageClearActiveEntry(MainWindow* win);
 #if !defined(SUMATRA_NG)
 TempStr AboutLinksResultTemp();
