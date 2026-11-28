@@ -4,6 +4,14 @@ E21 の色方針、E19 の描画結果、E22 のキャッシュ、E18 の読み�
 初回点検は [レビュー結果](archive/full-review-results.md)、評価基準は [下記](#レビューの評価観点)、
 実装・検証は [履歴](history.md#e21-color-stage-policy-2026-11-10)を参照する。
 
+## SumatraPDF との共存
+
+SolokPDF の Win32 ビルドは `SolokPDF.exe`、`SOLOK_PDF_FRAME`、DDE サービス `SOLOKPDF`（トピック `control`）を使う。通常のインスタンス再利用はアプリ名と実行ファイル・設定ディレクトリの組で前のプロセスを特定する。`-reuse-instance` と `-dde` はフレームクラスで宛先を探す。 [ADR-007 の決定](adr/007-separate-solokpdf-identity.md#決定)
+
+設定は `SolokPDF-settings.txt` に保存する。インストール版の既定は `%LOCALAPPDATA%\SolokPDF`、ポータブル版は書き込み可能な実行ファイルのディレクトリ。`-appdata` で上書きできる。ログなどのビルド別データは `%LOCALAPPDATA%\SolokPDF-data` に置く。インストーラーが旧 Roaming からコピーする設定も SolokPDF のファイル名に限り、コピー先に設定があれば保持する。上流の更新確認・適用は無効にし、設定形式は維持する。
+
+既定アプリ候補の登録、Open With、アンインストール情報にはアプリ名を使う。QuickLook のクラス・ミューテックス・自動起動名、プレビューのログも SolokPDF 用。Explorer のプレビュー、サムネイル、検索フィルターの登録には共通の CLSID や拡張子キーが残る。 [機能](features.md#portable-identity) · [共存の照合と未確認点](adr/inventory.md#sumatrapdf-との共存の照合)
+
 ## PDF エンジンの役割
 
 標準描画、編集、代替経路の採用理由は [ADR-001 の決定](adr/001-pdfium-default-renderer.md#決定)を参照する。
@@ -195,6 +203,12 @@ Reload はパスと engine を保持し、対象が変われば新 controller �
 小さい DjVu は元パス消失後も保持データを保存できるが、Clone は元パスを優先する。
 確認した入力条件と実行結果は[非 PDF の確認結果](archive/full-review-results.md#非-pdf-の元パス依存実行確認)を参照する。
 
+### 署名の保存と Undo
+
+PDFium と MuPDF は同じ MuPDF 編集処理で署名を準備する。準備は一つの Undo 操作で、失敗時は対象の変更と追加した署名者を取り消し、既存編集と署名を保持する。保存先の選択を取り消すか、出力を開けずに失敗したときは、既存編集も準備済み署名も保存待ちのまま残り、保存を再試行できる。署名値は保存時に計算する。 [ADR-009 の決定](adr/009-preserve-prepared-signatures.md#決定)
+
+準備済み署名を Undo すると、署名欄の変更と対応する署名者が取り除かれる。その署名の Redo は無効で、再署名には準備からやり直す。保存済み署名を取り除く Undo も無効。 [署名仕様](forms.md#digital-signing) · [署名の照合と未確認点](adr/inventory.md#署名の保存と-undo-の照合)
+
 ### 確認したロックの入れ子
 
 | 経路                     | 取得順・境界                                                                                                              |
@@ -214,7 +228,7 @@ PDFium のフォームコールバックは無処理または固定値を返し�
 
 ## 読み取り API の契約
 
-UI の hover・paint は、検索などの完全な読み取りと待機・編集エンジン生成の条件が異なる。
+UI の hover・paint、先読み、明示操作で許す待機と編集エンジン生成を分ける。 [ADR-008 の決定](adr/008-scope-pdf-read-waits.md#決定)
 `EditorLoad::IfLoaded` と `EditorLoad::Load` が生成の可否を指定する。
 `IfLoaded` は生成中の編集エンジンも待たず、公開済みのポインターだけを借りる。
 `Load` は生成を直列化し、失敗後は同じエンジン内で再生成しない。
@@ -234,13 +248,13 @@ UI の hover・paint は、検索などの完全な読み取りと待機・編�
 | `TryExtractPageText`                 | ロック競合や編集生成前のテキスト不足は `Pending`。既存編集へ委譲できる         | 保留・取得失敗は再試行する                                                   |
 | `GetElements`                        | 完全な要素取得。必要なら編集エンジンを生成し、添付先を解決する                 | 編集・ページ取得失敗時は PDFium 側の要素を使う                               |
 | `TryGetElements`                     | PDFium ロック競合は `false`。生成せず、利用できる要素を返す                    | `true` は全要素の完了を保証しない。paint・リンク再計算で再取得する           |
-| `GetElementAtPos`                    | hover 用。PDFium と生成済み編集エンジンを参照する                              | ロック競合は今回のヒットを見送る。添付先は追跡時に解決する                   |
+| `DisplayModel::TryElementAtPos`      | hover 用。PDFium と生成済み編集エンジンを参照する                              | ロック競合は保留として再試行する。添付先は追跡時に解決する                   |
 | `TryHasPageAnnotations`              | ロック競合も注釈なしも `false`                                                 | 不在の確定値として保存しない                                                 |
 | `TryFormWidgetAt`                    | `Ready` は空を含む判定済み、ロック競合は `Pending`、編集生成済みは `UseEditor` | hover は新規生成せず、後続のイベントで再取得する                             |
 | `TryFormHighlightRects`              | paint 用。ロック競合は `Pending`、署名状態不明・編集生成済みは `UseEditor`     | 既存編集エンジンがなければ今回は描かない。paint から生成しない               |
 | フォーム・注釈の操作                 | 明示操作は `EditorLoad::Load` を許す。フォーム外のクリックは PDFium で除外する | 生成失敗・ページ未取得は既存の null / 空結果を保つ                           |
 
-部分テキストは hover にだけ利用でき、検索・選択は必ず `GetTextForPage` の再抽出を通る。
+部分テキストは hover と操作時の文字の当たり判定で使える。完全なテキストを必要とする検索や選択は `GetTextForPage` を使う。
 取得済みの空ページと、保留・部分取得を区別する。編集生成失敗後も不完全な文字列を完成扱いにしない。
 ページやテキストの取得失敗は `PageText::failed` で区別し、キャッシュを完成させずに後で再試行する。
 `TryGetElements` の要素はエンジン所有、テキスト抽出結果は呼び出し側所有。
@@ -252,9 +266,11 @@ TryLock は待機回避であり、初回ページ解析の実行時間を制限
 PDFium のリンク hover とアウトラインは、ロック取得後に初回のリンクと画像要素を解析できる。
 MuPDF のアウトラインとスクロール中のリンクヒントは読み込み済みページを利用する。
 テキスト hover はキャッシュを使い、未取得ページはワーカーへ先読みを依頼する。
-明示的なクリックとリンクヒントの開始は、競合時の描画中断と完全な読み取りを許す。
+明示的なクリック、フォーム間の移動、リンクヒントの開始は、競合時に同じロックを使う中断可能な描画を取り消し、待機して照会する。スクロール時のリンクヒントの更新は競合したページを保留する。
+`TextForAction` による文字の当たり判定や PDFium のリンクヒント一覧は、待機しても編集エンジンを生成しない。完全なテキストの抽出、フォーム編集、添付先の解決は必要なら生成する。
 非 PDF エンジンの基底 `TryExtractPageText`・`TryGetElements` は従来どおり blocking API に委譲する。
 ng も共有の基底実装とフォーム結果の呼び出し側を使う。全 API の非待機化は E18 の対象ではない。
+競合の再現と計測の範囲は[読み取りの照合](adr/inventory.md#読み取りで許す待機の照合)を参照する。
 
 ## UI と入力
 

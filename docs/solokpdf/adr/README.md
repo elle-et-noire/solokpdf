@@ -13,6 +13,9 @@ SolokPDF Win32 版のエンジンの役割分担、文書の所有権、互換�
 | [ADR-004 墨消し適用後の内容を出力に反映する](004-preserve-applied-redactions.md)        | Accepted |
 | [ADR-005 PDFium で開いた PDF の入力実体を保持する](005-retain-open-pdf-source.md)       | Accepted |
 | [ADR-006 PDF ツールは既定で入力の暗号化を維持する](006-preserve-pdf-tool-encryption.md) | Accepted |
+| [ADR-007 SolokPDF のアプリ識別子を分離する](007-separate-solokpdf-identity.md)          | Accepted |
+| [ADR-008 PDF の読み取りで許す待機を用途で決める](008-scope-pdf-read-waits.md)           | Accepted |
+| [ADR-009 PDF 署名の準備を一つの編集として扱う](009-preserve-prepared-signatures.md)     | Accepted |
 
 既存判断の根拠、見送り理由、次の調査順は[設計判断の棚卸し](inventory.md)を参照してください。
 

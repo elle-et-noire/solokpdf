@@ -65,8 +65,10 @@ Failed signature preparation restores the field, lock/certification settings,
 Undo/Redo history, pending signers and loaded widgets. Existing edits and
 signatures survive. Certificate and image inputs are read before editing;
 preparation requires an idle Undo journal. A successful preparation is one
-Undo step. Canceling or failing the subsequent save keeps that signature dirty.
-`tests/sign-rollback.ts` covers both Windows engines.
+Undo step. Canceling the save dialog or failing to open the output keeps the
+prepared signature and its signer pending. Undo removes both and disables
+Redo for that signature. A saved signature cannot be undone. The regression
+coverage and later save failure cases are in the [signature audit](adr/inventory.md#署名の保存と-undo-の照合).
 
 `tests/ad-hoc-pdfium-signing.ts` signs and certifies through both engines,
 verifies the saved bytes, and reopens the result. `tests/issue-5964.ts` covers
