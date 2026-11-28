@@ -80,7 +80,7 @@ Responsibilities, state and API contracts are in [architecture.md](architecture.
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Current behavior   | [features.md](features.md), [limitations.md](limitations.md), [annotations.md](annotations.md), [forms.md](forms.md)                               |
 | Work status        | [Open work and scope exclusions](backlog.md)                                                                                                       |
-| Design             | [Current architecture, review criteria and structural notes](architecture.md)                                                                      |
+| Design             | [Current architecture and review criteria](architecture.md), [ADRs and review guide](adr/README.md), [decision inventory](adr/inventory.md)        |
 | Keyboard input     | [Current routing and results](keyboard-investigation.md)                                                                                           |
 | Test procedures    | [Local automated tests](testing.md#local-windows-runs), [physical tree checks](testing.md#physical-tree-checks), [ASan shutdown](asan-shutdown.md) |
 | Historical results | [History navigation](history.md#navigation), [upstream merges](upstream-merges.md)                                                                 |
