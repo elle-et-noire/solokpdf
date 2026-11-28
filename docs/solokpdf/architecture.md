@@ -28,6 +28,18 @@ PDFium と MuPDF は文書全体で排他的に切り替わるものではない
 PDF の署名有無は各エンジンの署名 API で判定する。署名がある PDFium 文書だけ照会用の MuPDF 文書を取得し、
 ワーカーが検証を終えるまで元のエンジンの参照を保持する。OFD は自身の署名一覧と信頼設定で検証する。
 
+### PDF ツール出力の暗号化
+
+Bake、Compress、Decompress、Extract Pages、Delete Pages、Save Trimmed Pages As は入力 PDF の暗号化を引き継ぐ。Encrypt PDF は指定パスワードで開く AES-256 のコピーを、Decrypt PDF は暗号化のないコピーを作る。Extract Text はテキストを、Convert to Images は画像を出力する。 [ADR-006 の決定](adr/006-preserve-pdf-tool-encryption.md#決定) · [機能と制約](limitations.md#pdf-tools)
+
+`PdfToolDialog::GetPdfInput` は、未保存の編集があれば暗号化を維持した一時 PDF と、暗号化されている場合はそのキーを使う。編集がなければパスから開き直す。`EngineMupdfToolPasswordTemp` がキーを渡す条件は、エンジンのパスが一致し、読み込み時のファイルサイズと更新時刻が一致すること。PDFium のメモリ入力から遅延編集エンジンを作る場合は、保持したバイト列とディスクの内容が一致したときだけ、その版を記録する。 [PdfTools.cpp](../../src/PdfTools.cpp) · [EngineMupdf.cpp](../../src/shared/EngineMupdf.cpp)
+
+Decrypt PDF はダイアログを開く時点で利用できる資格情報を確認する。実行時に `GetPdfInput` が復号キーを取得できなかった場合も、未編集なら入力パスはツールに渡る。差し替え先がパスワードを要求する PDF なら開けず、パスワードを要求しない PDF なら処理され得る。 [PdfTools.cpp](../../src/PdfTools.cpp) · [pdf-clean-file.c](../../ext/mupdf/source/pdf/pdf-clean-file.c)
+
+履歴の MuPDF キーは入力の指紋が一致すれば再利用できる。PDFium は指紋にひも付いた DPAPI 保護済みパスワードで開き、遅延編集エンジンからツール用のキーを得る。履歴のキーで解除できてもパスワードが得られない場合は MuPDF で開く。 [パスワードの扱い](limitations.md#opening-files) · [EnginePdfium.cpp](../../src/solokpdf/EnginePdfium.cpp) · [HwndPasswordUI](../../src/SumatraPDF.cpp)
+
+Save Trimmed Pages As は編集エンジンのコピーを使う。Merge PDF は起点タブの PDF を基準文書とし、ページを並べ替えても出力全体はその基準の暗号化に従う。暗号化されていない基準に暗号化 PDF のページを追加すると、追加ページを含めて暗号化のない出力になる。Merge は入力ごとの資格情報を追加時に保持し、保存ではパスまたは起点タブの編集済みコピーを開く。保存時には元パスの版を再照合しない。 [EngineMupdf.cpp](../../src/shared/EngineMupdf.cpp) · [MergePdf.cpp](../../src/MergePdf.cpp) · [未確認点](adr/inventory.md#暗号化-pdf-の出力の照合)
+
 ## 描画と色処理
 
 `CapturePageColors` がプレビューを含む有効モードを一度取得し、[Theme.cpp](../../src/shared/Theme.cpp) の
