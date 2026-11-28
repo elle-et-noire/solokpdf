@@ -4731,9 +4731,9 @@ shadow.
 
 ## Win32 menu reorganization (2026-11-20)
 
-The baseline was `82f8882c1`. The starting HEAD, `5822a840c`, added the
-implementation plan and backlog entry. The migration table and native menu
-trees are in the ignored `.work/menu-plan/` directory.
+The baseline was `82f8882c1`. Git retains the original plan at `5822a840c`.
+The migration table and native menu trees are in the ignored
+`.work/menu-plan/` directory.
 
 | Surface        | Before                                                                    | After                                                                                                       |
 | -------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
@@ -4824,8 +4824,6 @@ and AES-256 output to verify page count, text order, and annotation contents.
 The original password opened the encrypted output, the source bytes were
 unchanged, and the plain source tab retained its dirty and Undo state.
 
-The [review plan](design-review-plan.md) continues with R02.
-
 ### R02 Applied redactions in tool output
 
 At `17f4c84d2`, PDFium testing found five tools that reopened the saved PDF
@@ -4854,8 +4852,6 @@ and decoded PDF streams. It also checked the unchanged source bytes and dirty
 state, then restored the marker with Undo. The print bitmap, remembered-key
 decryption and crop geometry tests passed in Debug.
 
-The [review plan](design-review-plan.md) continues with R03.
-
 ### R03 Save As input selection
 
 Started at `d3c056b50` with `CmdSaveAs` and `TestSaveFileAs`.
@@ -4875,8 +4871,6 @@ ASan passed `ad-hoc-pdfium-memory` and `ad-hoc-pdfium-source-lifetime`.
 `dialog-target-reentry` passed twice consecutively after its first run failed
 to find the password edit control during MuPDF reload.
 
-The [review plan](design-review-plan.md) continues with R04.
-
 ### R04 Page image export failures
 
 Started at `42b542440` with `CmdConvertPdfToImages` and the conversion,
@@ -4892,8 +4886,6 @@ Hidden-desktop Debug and ASan verified full success, partial success and
 total failure with PDFium and MuPDF. The tests checked the warning text and
 the output files. Debug also passed `issue-5991`, `issue-6422`, `issue-6424`,
 `issue-6439` and `issue-6505`.
-
-The [review plan](design-review-plan.md) continues with R05.
 
 ### R05 PDF tool source tabs
 
@@ -4915,8 +4907,6 @@ Debug also passed `pdf-tools-encrypted` on both engines, `dialog-target-reentry`
 `issue-6439`, `issue-6505`, `issue-6127`, `convert-epub-to-pdf`, `issue-1930`
 and `issue-6459`.
 
-The [review plan](design-review-plan.md) continues with R06.
-
 ### R06 PDF tool pending input
 
 Started at `4b6587c5d` with Bake and Extract Pages and the existing
@@ -4936,8 +4926,6 @@ closure during commit and a pending choice in another window.
 
 Debug also passed `pdf-tools-encrypted` on both engines and
 `convert-images-partial`.
-
-The [review plan](design-review-plan.md) continues with R07.
 
 ### R07 R08 R29 PDF tool output
 
@@ -4968,8 +4956,6 @@ Hidden-desktop Debug passed all 28 cases of `atomic-pdf-save`,
 PDF tool cases and `pdf-tools-pending-input` on both engines. The ASan
 run completed after Debug released the shared test directory.
 
-The [review plan](design-review-plan.md) continues with R18.
-
 ### R18 R19 palette and trimmed pages
 
 Started at `fd02533ca`. The PDFium palette test reproduced R18 on an annotated
@@ -4990,8 +4976,6 @@ Debug build.
   MuPDF. It checked the menu checkmark, command availability and whether a
   file was written. [The export test](../../tests/issue-6520.ts) reopened
   the output on each engine and verified both pages' crop dimensions.
-
-The [review plan](design-review-plan.md) continues with R15.
 
 ### R15 R30 R31 R32 reload CI and decrypt
 
@@ -5024,8 +5008,6 @@ The product and runner changes landed in `b7d3dcd82`.
   passed. A pinned Home tab in the initial build directory invalidated the
   encrypted-tools test's tab-zero assumption. [The encrypted-tools test](../../tests/pdf-tools-encrypted.ts)
   passed on both engines from a clean Debug stage.
-
-The [review plan](design-review-plan.md) continues with R09.
 
 ### R09 R10 signature lookup and redacted page bounds
 
@@ -5112,7 +5094,6 @@ keyboard input targets. R11 and R16 landed together in `298659fed`.
 
 The Debug batch passed all 14 invocations. The ASan batch passed all five
 after the Debug run released the shared test staging directory.
-Next is [R20](design-review-plan.md#4-ウィンドウ編集設定の状態).
 
 ### R20 settings across windows
 
@@ -5235,7 +5216,8 @@ left the manual and PDF examples unverified locally.
 
 ### E157 closure
 
-Rechecked the remaining items at `aadc657b1`.
+Rechecked the remaining items at `aadc657b1`. Git retains the completed
+review plan at `77cbdd1ee`.
 
 - R12 retains the existing hover and paint reads. They skip a busy lock.
   PDFium's first link lookup can do page analysis on the calling thread.
@@ -5270,8 +5252,18 @@ Hidden-desktop ASan passed `convert-images-partial` on both engines.
 
 ## E158 reader review
 
-At `38b0a3ccd`, all six findings in the [review](reader-review-2026-11.md)
-still applied to the Windows code.
+The review examined Windows revision `91f27f5d9`. At `38b0a3ccd`, all six
+findings still applied. Git retains the original report at `38b0a3ccd`.
+
+The baseline PDFium Debug run completed 314 rounds in two minutes on the
+hidden desktop. Each round opened two small PDFs, zoomed, scrolled, searched,
+switched tabs and closed all tabs. Across 12 samples at 10-second intervals,
+GDI objects stayed at 262 and handles fell from 517 to 514. Private bytes
+passed the test's growth check. Long sessions and shutdown resource release
+were outside this check. [Repeat test](../../tests/ad-hoc-pdfium-leak.ts)
+
+At 750 px wide, the baseline menu checks passed link copying, image saving,
+zoom changes and opening a file from Home. [Menu test](../../tests/solok-menu-layout.ts)
 
 | Item | Commit      |
 | ---- | ----------- |

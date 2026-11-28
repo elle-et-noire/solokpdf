@@ -22,6 +22,9 @@ theme (owner, 2026-11-17); record the difference in [features.md](features.md).
 
 [Backlog](backlog.md) is the source of truth for open and excluded
 work. Completed results are in [history.md](history.md#completed-backlog).
+See the [menu reorganization](history.md#win32-menu-reorganization-2026-11-20),
+the [E157 design review](history.md#e157-closure) and the
+[E158 reader review](history.md#e158-reader-review).
 Current behavior and its limits are in [features.md](features.md) and
 [limitations.md](limitations.md). The last upstream merge incorporated
 `b1a8e2257` (D14). [Merge record](upstream-merges.md#current-status-2026-11-15)

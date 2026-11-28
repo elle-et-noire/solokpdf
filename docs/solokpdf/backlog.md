@@ -8,8 +8,7 @@ For code changes, select affected tests from [testing.md](testing.md).
 
 ## Open
 
-No open items. The [E158 reader review](history.md#e158-reader-review) is complete.
-The [previous design review](history.md#e157-closure) is closed.
+No open items.
 
 ## Not planned
 
