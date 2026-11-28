@@ -207,6 +207,9 @@ fixed page numbers or search-match highlighting. The scroll area reaches the
 document area's bottom, with 4 DIP padding below the last row.
 `TocHighlightAllMatches = false` highlights only the current bookmark, as in 3.6
 (upstream: every bookmark on the current page and its parents, always).
+To switch modes, right-click a row, blank space or the Bookmarks header and
+choose **Highlight Only the Current Item**. The checkmark follows the setting
+in Advanced Settings and the `=` palette.
 Always-visible overlay bars reserve room in the tree's viewport so a revealed
 row or title stays clear of the bars.
 Rows are measured when first shown, so collapsed branches of a large outline

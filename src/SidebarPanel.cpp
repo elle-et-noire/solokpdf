@@ -470,6 +470,14 @@ static LRESULT CALLBACK WndProcSidebarPanel(HWND hwnd, UINT msg, WPARAM wp, LPAR
         return 0;
     }
 
+    if (msg == WM_CONTEXTMENU && (HWND)wp == hwnd && p->hosted && p->view == SidebarView::Bookmarks) {
+        Point pt{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
+        if (pt != Point{-1, -1}) {
+            ShowTocSettingsMenu(win, pt);
+            return 0;
+        }
+    }
+
     // the header and the thumbnails are virtual controls, so this window paints
     // them and hands them their input
     if (VirtHostOnMessage(hwnd, p->root, msg, wp, lp, res, ThemeSidebarColor())) {

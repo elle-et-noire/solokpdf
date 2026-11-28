@@ -5405,3 +5405,22 @@ messages. `issue-5933`, `ctx-menu-reload` and `solok-menu-layout` also passed.
 The final ASan build passed `annot-cut-paste`, `issue-6365`,
 `ad-hoc-favorites-context-menu`, `ad-hoc-home-context-menu` and
 `ad-hoc-color-context-menu` on the hidden desktop with PDFium and MuPDF.
+
+## B80 bookmark highlight menu (2026-11-29)
+
+The F12 Bookmarks row, blank space and header menus offer **Highlight Only
+the Current Item**. The checkmark reads `TocHighlightAllMatches = false`.
+The command uses the settings apply path shared with Advanced Settings and
+the `=` palette.
+
+On the hidden desktop, Debug `ad-hoc-toc-highlight-menu` passed with PDFium
+and MuPDF. Selecting the real popup item in both directions removed and
+restored the ancestor and same-page peer fills in both open windows. The
+current row stayed highlighted. Page position, expanded and collapsed rows,
+and the bookmark query stayed in place after menu, settings and palette
+changes. Both saved values produced the matching checkmark and row fills
+after restarting with disposable app data.
+
+Debug also passed `toc-highlight-all`, `toc-expand-chapter`,
+`ad-hoc-virtual-tree-focus` and `command-palette-settings`. The local build
+used English because it had no translation catalog.

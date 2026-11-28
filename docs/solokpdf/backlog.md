@@ -9,7 +9,8 @@ For code changes, select affected tests from [testing.md](testing.md).
 ## Open
 
 - B80. Fix incorrect context-menu targets and add actions where users need them.
-  Step 1 is implemented. Step 2 starts with the F12 bookmark highlight toggle.
+  Step 1 and the F12 bookmark highlight toggle are implemented. Next are the
+  bookmark row and blank-space actions.
   Japanese labels still need verification with translation data. [Implementation plan](context-menu-plan.md)
 
 ## Not planned

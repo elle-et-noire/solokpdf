@@ -426,6 +426,31 @@ static void TocSetChapterExpanded(TreeView* tv, TreeItem ti, TreeExpansion expan
     }
 }
 
+constexpr int kTocHighlightOnly = 1;
+
+static int TrackTocMenu(MainWindow* win, HMENU popup, Point pt) {
+    if (GetMenuItemCount(popup) > 0) {
+        AppendMenuW(popup, MF_SEPARATOR, 0, nullptr);
+    }
+    Str title = str::Eq(trans::GetCurrentLangCode(), StrL("ja")) ? StrL("現在の項目だけをハイライト")
+                                                                 : Tr("Highlight Only the Current Item");
+    uint flags = MF_STRING | (gSettings->tocHighlightAllMatches ? MF_UNCHECKED : MF_CHECKED);
+    AppendMenuW(popup, flags, kTocHighlightOnly, CWStrTemp(title));
+
+    int cmd = TrackPopupMenu(popup, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, win->hwndFrame, nullptr);
+    DestroyMenu(popup);
+    if (cmd == kTocHighlightOnly && IsMainWindowValidAndNotClosing(win)) {
+        SetSettingsValueFromStr(StrL("TocHighlightAllMatches"),
+                                gSettings->tocHighlightAllMatches ? StrL("false") : StrL("true"));
+        return 0;
+    }
+    return cmd;
+}
+
+void ShowTocSettingsMenu(MainWindow* win, Point screen) {
+    TrackTocMenu(win, CreatePopupMenu(), screen);
+}
+
 static void TocContextMenu(ContextMenuEvent* ev) {
     MainWindow* win = FindMainWindowByHwnd(ev->w->hwnd);
     if (!win || !win->ctrl) {
@@ -434,11 +459,16 @@ static void TocContextMenu(ContextMenuEvent* ev) {
     DocController* ctrl = win->ctrl;
     Str filePath = ctrl->GetFilePath();
 
-    Point pt{};
-
-    TreeItem ti = GetOrSelectTreeItemAtPos(ev, pt);
-    if (ti == TreeModel::kNullItem) {
-        pt = {ev->mouseScreen.x, ev->mouseScreen.y};
+    Point pt = ev->mouseScreen;
+    auto* tree = win->tocTreeView;
+    TreeItem ti;
+    if (ev->mouseWindow == Point{-1, -1}) {
+        ti = GetOrSelectTreeItemAtPos(ev, pt);
+        if (pt == Point{-1, -1}) {
+            pt = HwndClientToScreen(tree->hwnd, {});
+        }
+    } else {
+        ti = tree->GetItemAt(ev->mouseWindow.x, ev->mouseWindow.y);
     }
     int pageNo = 0;
     TocItem* dti = (TocItem*)ti;
@@ -523,9 +553,7 @@ static void TocContextMenu(ContextMenuEvent* ev) {
         MenuRemove(popup, CmdFavoriteDel);
     }
     RemoveBadMenuSeparators(popup);
-    uint flags = TPM_RETURNCMD | TPM_RIGHTBUTTON;
-    int cmd = TrackPopupMenu(popup, flags, pt.x, pt.y, 0, win->hwndFrame, nullptr);
-    DestroyMenu(popup);
+    int cmd = TrackTocMenu(win, popup, pt);
     // the menu runs a message loop: DDE or a reload can close or replace the
     // document meanwhile, freeing filePath, dti, dest and tab
     if (!IsMainWindowValidAndNotClosing(win) || win->ctrl != ctrl || win->CurrentTab() != tab) {
