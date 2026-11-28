@@ -5356,3 +5356,14 @@ filtered entry and selection intact.
 
 The visual checks used English. Japanese UI and screen-reader speech were
 outside this verification, as were ng and hosted Release.
+
+## B80 Favorites context menu (2026-11-29)
+
+The Debug regression test reproduced the deletion of both Alpha and Beta from
+Alpha's filtered row. The revised menu removes Alpha alone. The document group
+has its own removal label. Adding a favorite while that menu is open cancels
+the stale removal. Reopening the menu removes the current group.
+
+Hidden-desktop `ad-hoc-favorites-context-menu` passed in Debug with PDFium and
+in ASan with PDFium and MuPDF. Debug also passed `ad-hoc-favorites-filter-scroll`
+and `edit-favorites`. The local build had no Japanese translation data.

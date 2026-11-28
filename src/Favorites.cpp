@@ -486,6 +486,31 @@ static void FavTreeKeyDown(TreeView::KeyDownEvent* ev) {
     TocTreeKeyDown2(ev);
 }
 
+static TempStr FavMenuKeyTemp(Favorite* fav) {
+    // The search-start favorite can share a page with a saved favorite.
+    return fmt("%d:%d:%s%s", (int)fav->isTemporary, len(fav->pageNo), fav->pageNo, fav->name);
+}
+
+static void CollectFavMenuKeys(FileState* fs, StrVec& keys) {
+    for (Favorite* fav : *fs->favorites) {
+        keys.Append(FavMenuKeyTemp(fav));
+    }
+    Sort(&keys);
+}
+
+static Favorite* FindFavMenuItem(FileState* fs, Str key) {
+    Favorite* match = nullptr;
+    for (Favorite* fav : *fs->favorites) {
+        if (str::Eq(key, FavMenuKeyTemp(fav))) {
+            if (match) {
+                return nullptr;
+            }
+            match = fav;
+        }
+    }
+    return match;
+}
+
 static void FavTreeContextMenu(ContextMenuEvent* ev) {
     MainWindow* win = FindMainWindowByHwnd(ev->w->hwnd);
     if (!win) {
@@ -497,50 +522,78 @@ static void FavTreeContextMenu(ContextMenuEvent* ev) {
     if (!ti) {
         pt = {ev->mouseScreen.x, ev->mouseScreen.y};
     }
-    HMENU popup = BuildMenuFromDef(menuDefContextFav, CreatePopupMenu(), nullptr);
-    MenuSetChecked(popup, CmdToggleFavoritesSort, gSettings->sortFavoritesByName);
     auto* item = (FavTreeItem*)ti;
     Favorite* favorite = item ? item->favorite : nullptr;
-    bool isChild = item && item->parent;
-    if (!favorite) {
-        // Sort By Name works with no selection; Remove needs a favorite row.
+    FileState* fs = favorite ? GetByFavorite(favorite) : nullptr;
+    bool isGroup = fs && len(item->children) > 0;
+
+    // Own the target across the popup's message loop, where the tree can rebuild.
+    Str path = fs ? str::Dup(fs->filePath) : Str{};
+    Str key = fs ? str::Dup(FavMenuKeyTemp(favorite)) : Str{};
+    defer {
+        str::Free(path);
+        str::Free(key);
+    };
+    StrVec groupKeys;
+    if (isGroup) {
+        CollectFavMenuKeys(fs, groupKeys);
+    }
+
+    HMENU popup = BuildMenuFromDef(menuDefContextFav, CreatePopupMenu(), nullptr);
+    MenuSetChecked(popup, CmdToggleFavoritesSort, gSettings->sortFavoritesByName);
+    if (isGroup) {
+        MenuSetText(popup, CmdFavoriteDel, Tr("Remove all favorites for this document"));
+    } else if (!fs) {
         MenuRemove(popup, CmdFavoriteDel);
         MenuRemove(popup, CmdEditFavorites);
         RemoveBadMenuSeparators(popup);
     }
+    HWND frame = win->hwndFrame;
     uint flags = TPM_RETURNCMD | TPM_RIGHTBUTTON;
-    int cmd = TrackPopupMenu(popup, flags, pt.x, pt.y, 0, win->hwndFrame, nullptr);
+    int cmd = TrackPopupMenu(popup, flags, pt.x, pt.y, 0, frame, nullptr);
     DestroyMenu(popup);
-    if (!IsMainWindowValidAndNotClosing(win)) {
+    if (!IsMainWindowValidAndNotClosing(win) || win->hwndFrame != frame) {
         return;
     }
 
-    // TODO: it would be nice to have a system for undo-ing things, like in Gmail,
-    // so that we can do destructive operations without asking for permission via
-    // invasive model dialog boxes but also allow reverting them if were done
-    // by mistake
-    if (CmdToggleFavoritesSort == cmd) {
+    if (cmd == CmdToggleFavoritesSort) {
         ToggleSortFavoritesByName();
         return;
     }
-    if (!favorite || (cmd != CmdFavoriteDel && cmd != CmdEditFavorites)) {
+    if (len(path) == 0 || (cmd != CmdFavoriteDel && cmd != CmdEditFavorites)) {
         return;
     }
-    FileState* f = GetByFavorite(favorite);
-    if (!f) {
+    fs = GetFavByFilePath(path);
+    if (!fs || !fs->favorites) {
+        return;
+    }
+
+    if (cmd == CmdFavoriteDel && isGroup) {
+        if (len(*fs->favorites) != len(groupKeys)) {
+            return;
+        }
+        StrVec currentKeys;
+        CollectFavMenuKeys(fs, currentKeys);
+        for (int i = 0; i < len(groupKeys); i++) {
+            if (!str::Eq(groupKeys[i], currentKeys[i])) {
+                return;
+            }
+        }
+        RememberFavTreeExpansionStateForAllWindows();
+        RemoveAllFavForFile(path);
+        UpdateFavoritesTreeForAllWindows();
+        ScheduleSaveSettings();
+        return;
+    }
+
+    favorite = FindFavMenuItem(fs, key);
+    if (!favorite) {
         return;
     }
     if (cmd == CmdEditFavorites) {
         ShowEditFavoritesDialog(win, favorite);
     } else {
-        if (isChild) {
-            DelFavorite(f, favorite);
-        } else {
-            RememberFavTreeExpansionStateForAllWindows();
-            RemoveAllFavForFile(f->filePath);
-            UpdateFavoritesTreeForAllWindows();
-            ScheduleSaveSettings();
-        }
+        DelFavorite(fs, favorite);
     }
 }
 

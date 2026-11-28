@@ -30,6 +30,9 @@ Debug and prerelease builds also show Debug.
   groups the bulk actions. The bookmarks menu starts with chapter or embedded
   file actions when available. On Home, Remove From History and Delete File are
   separate actions.
+- In the Favorites sidebar and tab, **Remove from favorites** deletes the
+  chosen favorite, including a search result. A document group offers
+  **Remove all favorites for this document**.
 
 ## Portable identity
 
