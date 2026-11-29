@@ -82,6 +82,11 @@ Debug and prerelease builds also show Debug.
   settings. The selection toolbar also offers visibility and button settings.
 - The compact find bar's menu offers search history, search options and the
   floating Find window. Right-click a match there to go to it or copy its excerpt.
+  The bar groups the query, count, match arrows and window button. Switching
+  between the bar and window keeps the query and matches.
+- The Edit PDF toolbar groups markup and notes, with Save set apart from the
+  editing tools. The Save tooltip names the document it writes to. Shape
+  tools are available under **Tools → Annotations → Shapes**.
 - Annotation context menus keep the clicked annotation as their target. The
   annotation list offers **Go to Annotation Page** and shows how many selected
   annotations will be deleted.

@@ -1009,14 +1009,13 @@ static void PositionFindWindow(FindWindowWnd* w) {
     SetWindowPos(w->hwnd, AppWindowZOrder(w->hwnd, HWND_TOP), r.x, r.y, r.dx, r.dy, SWP_NOACTIVATE);
 }
 
-void ShowFindWindow(MainWindow* win) {
+void ShowFindWindow(MainWindow* win, const Str* query) {
     // one find UI at a time: SearchUIFloating can change while the bar is up.
     // Hiding the bar aborts its search; one still running (-search) runs again in the window.
     bool wasFinding = false;
-    bool wasCounting = false;
+    bool wasCounting = win->findCountThread != nullptr;
     if (IsFindBarVisible(win)) {
         wasFinding = win->findThread != nullptr;
-        wasCounting = win->findCountThread != nullptr;
         HideFindBar(win);
     }
     // Capture before we re-point findEdit at this window's (possibly empty) edit.
@@ -1032,9 +1031,9 @@ void ShowFindWindow(MainWindow* win) {
     FindWindowWnd* w = win->findWindow;
     win->findEdit = w->edit; // make this the active find edit
     win->findPagesEdit = w->editPages;
-    if (len(term) > 0 && CbGetTextLen(win->findEdit) == 0) {
+    if (query || (len(term) > 0 && CbGetTextLen(win->findEdit) == 0)) {
         w->suppressTextChanged = true;
-        win->findEdit->SetText(term);
+        win->findEdit->SetText(query ? *query : term);
         w->suppressTextChanged = false;
     }
     w->UpdatePagesLabel();
@@ -1053,7 +1052,7 @@ void ShowFindWindow(MainWindow* win) {
     CbEditSelectAll(win->findEdit);
     // populate the results list: show what's cached, and (re)run the search for
     // the current term so snippets get built now that the window is visible
-    w->RefreshResults();
+    w->RefreshResults(query == nullptr);
     // a CLI/DDE search still running fills the list itself: FindEndTask ->
     // UpdateMatchCount requests snippets now that the window is visible
     if (CbGetTextLen(win->findEdit) == 0 || win->findThread) {
@@ -1072,7 +1071,7 @@ void ShowFindWindow(MainWindow* win) {
     }
 }
 
-void HideFindWindow(MainWindow* win) {
+void HideFindWindow(MainWindow* win, FindWindowDismissal dismissal) {
     if (!win->findWindow) {
         return;
     }
@@ -1080,15 +1079,16 @@ void HideFindWindow(MainWindow* win) {
     // Cancel any deferred GoToFindMatch so it cannot run after the document/tab
     // that owned these matches is gone (issue #5807).
     AtomicIntInc(&win->findWindow->pendingNavEpoch);
-    ClearFindMatches(win);
-    // drop the active TextSearch hit so closing find clears the highlight;
-    // F3 still works (FindNext re-searches) and paints the new hit (#5802)
-    if (DisplayModel* dm = win->AsFixed()) {
-        if (dm->textSearch) {
-            dm->textSearch->Reset();
+    if (dismissal == FindWindowDismissal::Close) {
+        ClearFindMatches(win);
+        // F3 can start again after closing the search and its highlights.
+        if (DisplayModel* dm = win->AsFixed()) {
+            if (dm->textSearch) {
+                dm->textSearch->Reset();
+            }
         }
+        AbortFinding(win, true);
     }
-    AbortFinding(win, true);
     // the focus in the window goes to the frame; one elsewhere stays
     HwndMoveFocus(win->findWindow->hwnd, win->hwndFrame);
     ShowWindow(win->findWindow->hwnd, SW_HIDE);

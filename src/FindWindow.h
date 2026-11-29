@@ -7,8 +7,12 @@ struct DropDown;
 
 FindWindowWnd* CreateFindWindow(MainWindow* win);
 void DeleteFindWindow(MainWindow* win);
-void ShowFindWindow(MainWindow* win);
-void HideFindWindow(MainWindow* win);
+enum class FindWindowDismissal {
+    Close,
+    Switch,
+};
+void ShowFindWindow(MainWindow* win, const Str* query = nullptr);
+void HideFindWindow(MainWindow* win, FindWindowDismissal dismissal = FindWindowDismissal::Close);
 bool IsFindWindowVisible(MainWindow* win);
 void FindWindowSetStatus(MainWindow* win, Str s, int totalHits = -1);
 void FindWindowSetMatchCaseChecked(MainWindow* win, bool checked);

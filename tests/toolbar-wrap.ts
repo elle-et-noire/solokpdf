@@ -91,6 +91,16 @@ async function measure(dx: number, png: string, custom = false): Promise<{ dy: n
     await client.waitForRenderIdle();
     await sleep(200);
     const editDy = await toolbarDy(client);
+    if (APP_NAME === "SolokPDF") {
+      const raw = String((await client.request(ControlCommand.TestToolbarButtons, []))[1]);
+      const save = new RegExp(
+        `^annotation-idx=\\d+ cmd=${cmdId("CmdSaveAnnotations")} hidden=0 enabled=\\d rect=(\\d+),(\\d+),(\\d+),(\\d+).* tip=.*zlib\\.3\\.pdf`,
+        "m",
+      ).exec(raw);
+      if (!save || +save[3]! > getClientRect(hwnd).right || +save[4]! > editDy) {
+        throw new Error(`The annotation save button is clipped or lacks its destination: ${raw}`);
+      }
+    }
     return { dy, editDy };
   } finally {
     client.close();

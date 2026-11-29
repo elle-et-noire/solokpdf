@@ -29,7 +29,7 @@ Review the proposed decisions before implementing the steps below in order.
    under View. Keep the sidebar close control visible and use the existing title
    wrapping support for the narrow outline. Verify that page arrows move one
    page and that page, zoom, search and print controls are reachable at both widths.
-4. **Search and annotations.** Group the query, match count, match navigation
+4. **Search and annotations (done).** Group the query, match count, match navigation
    and results-window action in the find bar. Verify switching views keeps the
    query and matches. Group frequently used markup and comment actions together,
    move less used shapes to a menu, and separate saving from editing tools.

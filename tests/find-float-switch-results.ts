@@ -6,22 +6,22 @@
 
 import { resolve } from "node:path";
 import { ControlCommand, withControlledSumatra, type ControlClient } from "./control.ts";
-import { EXE, runStandalone, SLOW_BUILD_FACTOR } from "./util.ts";
+import { APP_NAME, EXE, runStandalone, SLOW_BUILD_FACTOR } from "./util.ts";
 import { sleep } from "./winapi.ts";
 
 const PDF = resolve("ext/a-zlib/zlib.3.pdf");
 const TERM = "the";
 
-type UiState = { compact: number; floating: number; matches: number; busy: number };
+type UiState = { compact: number; floating: number; queryLength: number; matches: number; busy: number };
 
 async function uiState(client: ControlClient, action = "state"): Promise<UiState> {
   const res = await client.request(ControlCommand.TestFindUiState, [action]);
   const raw = String(res[1] ?? "");
-  const m = /compact=(\d+) floating=(\d+) firstTextLen=-?\d+ matches=(\d+) hitPage=\d+ busy=(\d)/.exec(raw);
+  const m = /compact=(\d+) floating=(\d+) firstTextLen=(-?\d+) matches=(\d+) hitPage=\d+ busy=(\d)/.exec(raw);
   if (res[0] !== 0 || !m) {
     throw new Error(`find-float-switch-results: TestFindUiState ${action}: ${raw.trim()}`);
   }
-  return { compact: +m[1]!, floating: +m[2]!, matches: +m[3]!, busy: +m[4]! };
+  return { compact: +m[1]!, floating: +m[2]!, queryLength: +m[3]!, matches: +m[4]!, busy: +m[5]! };
 }
 
 async function waitUi(client: ControlClient, what: string, pred: (s: UiState) => boolean): Promise<UiState> {
@@ -76,9 +76,15 @@ export async function testit(): Promise<void> {
         throw new Error(`find-float-switch-results: the list has ${n} rows, the bar found ${nMatches}: ${out}`);
       }
 
-      // and back (the bar's highlights are not rebuilt on docking; not checked)
       await uiState(client, "toggle-first");
-      s = await waitUi(client, "the compact bar did not come back", (st) => st.compact === 1 && !st.busy);
+      s = await waitUi(
+        client,
+        "the compact bar did not restore the query and matches",
+        (st) =>
+          st.compact === 1 &&
+          !st.busy &&
+          (APP_NAME !== "SolokPDF" || (st.queryLength === TERM.length && st.matches === nMatches)),
+      );
       console.log(`find-float-switch-results: OK (${nMatches} matches)`);
     },
     ["-search", TERM, PDF],

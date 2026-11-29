@@ -450,9 +450,29 @@ static MenuDef solokMeasure[] = {
     {},
 };
 
+static MenuDef solokAnnotShapes[] = {
+    {TrN("Line"), CmdCreateAnnotLine},       {TrN("Polyline"), CmdCreateAnnotPolyLine},
+    {TrN("Square"), CmdCreateAnnotSquare},   {TrN("Circle"), CmdCreateAnnotCircle},
+    {TrN("Polygon"), CmdCreateAnnotPolygon}, {},
+};
+
+static MenuDef solokAnnotations[] = {
+    {TrN("Shapes"), (UINT_PTR)solokAnnotShapes},
+    {TrN("Stamp"), CmdCreateAnnotStamp},
+    {TrN("Caret"), CmdCreateAnnotCaret},
+    {TrN("File Attachment"), CmdCreateAnnotFileAttachment},
+    {StrL(kMenuSeparator)},
+    {TrN("Redact"), CmdCreateAnnotRedact},
+    {TrN("Apply Redactions"), CmdApplyRedactions},
+    {StrL(kMenuSeparator)},
+    {TrN("Find Annotation"), CmdFindAnnotation},
+    {},
+};
+
 static MenuDef solokTools[] = {
     {TrN("Command Palette"), CmdCommandPalette},
     {TrN("Edit PDF"), CmdToggleEditPDF},
+    {TrN("Annotations"), (UINT_PTR)solokAnnotations},
     {TrN("S&election"), (UINT_PTR)menuDefMainSelection},
     {TrN("Read Aloud"), (UINT_PTR)menuDefReadAloud},
     {TrN("PDF Operations"), (UINT_PTR)menuDefDocumentOperations},
@@ -1494,6 +1514,7 @@ static void MenuUpdateStateForWindow(MainWindow* win, HMENU menu) {
 #ifdef SOLOKPDF_PDFIUM
     MenuSetChecked(menu, CmdShowSignatures, IsSidebarViewShown(win, SidebarView::Signatures));
     MenuSetChecked(menu, CmdToggleLayers, IsSidebarViewShown(win, SidebarView::Layers));
+    MenuSetChecked(menu, CmdToggleEditPDF, win->pdfAnnotationsToolbarEnabled);
 #endif
     // CmdChangeScrollbar doesn't need a check mark - it opens a dialog
     MenuUpdateDisplayMode(win, menu);

@@ -481,6 +481,14 @@ export async function testit(): Promise<void> {
       if (i === 4) {
         check(ids[0] === cmdId("CmdCommandPalette"), "Tools begins with Command Palette");
         check(ids.includes(cmdId("CmdToggleEditPDF")), "Tools offers Edit PDF");
+        const annotations = submenuWith(menu, cmdId("CmdCreateAnnotStamp"));
+        const annotationsMenu = annotations === undefined ? 0n : getSubMenu(menu, annotations);
+        const shapes = annotationsMenu ? submenuWith(annotationsMenu, cmdId("CmdCreateAnnotSquare")) : undefined;
+        check(
+          shapes !== undefined &&
+            directIds(getSubMenu(annotationsMenu, shapes)).includes(cmdId("CmdCreateAnnotCircle")),
+          "Tools groups Square and Circle under Annotations and Shapes",
+        );
         check(
           items.some((item) => item.items?.some((child) => child.text === "Menu Lookup" && child.disabled)),
           "Tools shows the custom handler disabled without a selection",

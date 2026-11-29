@@ -2715,6 +2715,10 @@ static void BuildToolbarLayout(MainWindow* win) {
     annotationBox->alignMain = MainAxisAlign::MainCenter;
     annotationBox->alignCross = CrossAxisAlign::CrossCenter;
     annotationBox->rtl = box->rtl;
+    int annotIconPad = iconPad;
+#if defined(SOLOKPDF_PDFIUM)
+    annotIconPad = DpiScale(2);
+#endif
     for (int pi = 0; pi < kPdfAnnotationButtonsCount; pi++) {
         const ToolbarButtonInfo& bi = gPdfAnnotationButtons[pi];
         VirtCtrl* w = nullptr;
@@ -2722,7 +2726,7 @@ static void BuildToolbarLayout(MainWindow* win) {
             w = MakeToolbarSeparator(tb->rowDy);
         } else {
             auto* ib = new VirtIconButton();
-            ib->padding = {cyPad, iconPad, cyPad, iconPad};
+            ib->padding = {cyPad, annotIconPad, cyPad, annotIconPad};
             ib->pixmap = GetCachedPixmapForSvg(Str(bi.icon), tb->iconSize, tb->iconSize, fg, TbBgColor());
             ib->pixmapDisabled = GetCachedPixmapForSvg(Str(bi.icon), tb->iconSize, tb->iconSize, dis, TbBgColor());
             Color selBg = ThemeSelectionBg(TbBgColor());
