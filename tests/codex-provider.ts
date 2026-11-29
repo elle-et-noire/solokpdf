@@ -1,11 +1,14 @@
 import { homedir } from "node:os";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { ptr } from "bun:ffi";
 import { delimiter, join } from "node:path";
 import { ControlCommand, withControlledSumatra } from "./control.ts";
 import {
+  APP_NAME,
+  assemblePdf,
   cmdId,
   EXE,
+  makeTopBottomPdf,
   pollUntil,
   ROOT,
   runStandalone,
@@ -45,6 +48,46 @@ const CB_GETLBTEXT = 0x0148;
 const CB_GETCOUNT = 0x0146;
 const CB_SETCURSEL = 0x014e;
 const DDE_COPYDATA = 0x44646557;
+const BM_GETCHECK = 0x00f0;
+const BM_CLICK = 0x00f5;
+
+type ChatWindow = { frame: number; panel: number; input: number; log: string };
+
+function findPageOption(panel: number, prefix: string): number {
+  let page = 0;
+  enumChildWindows(panel, (hwnd) => {
+    if (!getControlText(hwnd).startsWith(prefix)) return true;
+    page = hwnd;
+    return false;
+  });
+  return page;
+}
+
+async function checkPagePrompt(run: ChatWindow, expected: string): Promise<string> {
+  sendText(run.input, "check page context");
+  sendMessage(run.input, WM_KEYDOWN, VK_RETURN, 0);
+  return pollUntil(
+    () => readFileSync(run.log, "utf8"),
+    (log) => isWindowEnabled(run.input) && log.includes(`<<< text: ${expected}`),
+    { error: `Codex did not receive ${expected}` },
+  );
+}
+
+async function checkCodexPage(run: ChatWindow): Promise<void> {
+  const page = findPageOption(run.panel, "Page 1 text");
+  if (!page || sendMessage(page, BM_GETCHECK, 0, 0) !== 1n) {
+    throw new Error("Current-page attachment must be selected by default");
+  }
+  sendCommandSync(run.frame, cmdId("CmdGoToNextPage"));
+  await pollUntil(
+    () => getControlText(page),
+    (text) => text === "Page 2 text · a.pdf",
+  );
+  await checkPagePrompt(run, "page 2 only");
+  sendMessage(page, BM_CLICK, 0, 0);
+  if (sendMessage(page, BM_GETCHECK, 0, 0) !== 0n) throw new Error("Could not remove the page attachment");
+  await checkPagePrompt(run, "question only");
+}
 
 function comboItems(combo: number): string[] {
   return Array.from({ length: Number(sendMessage(combo, CB_GETCOUNT, 0, 0)) }, (_, i) => {
@@ -95,7 +138,7 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
   mkdirSync(appdata);
   writeFileSync(join(appdata, SETTINGS_FILE), "RestoreSession = false\nReuseInstance = false\n");
   const docs = ["a.pdf", "b.pdf"].map((name) => join(root, name));
-  for (const doc of docs) copyFileSync(join(ROOT, "ext/a-zlib/zlib.3.pdf"), doc);
+  for (const doc of docs) writeFileSync(doc, makeTopBottomPdf(2));
   const cache = join(root, "models_cache.json");
   const updateCatalog = (smallEfforts: string[]) =>
     writeFileSync(
@@ -127,9 +170,9 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
   const pathKey = Object.keys(process.env).find((key) => key.toLowerCase() === "path") ?? "Path";
   const env = { [pathKey]: mockDir + delimiter + process.env[pathKey], CODEX_HOME: root };
   let launch = 0;
-  const open = async (doc: string) => {
+  const open = async (doc: string, args: string[] = []) => {
     const log = join(root, `gui-${++launch}.log`);
-    const run = await launchControlled(["-appdata", appdata, "-log-to-file", log, doc], {
+    const run = await launchControlled(["-appdata", appdata, "-log-to-file", log, ...args, doc], {
       saveSettings: true,
       env,
     });
@@ -306,9 +349,73 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
         Boolean,
         { error: "Codex did not resume the selected folder session" },
       );
-      if (i === 0) await checkStops(run);
+      if (i === 0) {
+        if (APP_NAME === "SolokPDF") await checkCodexPage(run);
+        await checkStops(run);
+      }
     } finally {
       await close(run);
+    }
+  }
+  if (APP_NAME === "SolokPDF") {
+    const doc = join(root, "redaction.pdf");
+    const text = "BT /F1 18 Tf 30 160 Td (TEXT_TO_REDACT) Tj ET";
+    writeFileSync(
+      doc,
+      assemblePdf([
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 250 200] /Resources << /Font << /F1 4 0 R >> >> " +
+          "/Contents 5 0 R /Annots [6 0 R] >>",
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        `<< /Length ${text.length} >>\nstream\n${text}\nendstream`,
+        "<< /Type /Annot /Subtype /Redact /P 3 0 R /Rect [20 140 230 190] >>",
+      ]),
+    );
+    const run = await open(doc);
+    try {
+      await checkPagePrompt(run, "original page text");
+      const readAnnotations = () => run.client.request(ControlCommand.TestMarkupAnnots, []);
+      await pollUntil(readAnnotations, ([status, state]) => status === 0 && /\bannotations=1\b/.test(String(state)), {
+        error: ([, state]) => `The PDF redaction mark is missing: ${state}`,
+      });
+      sendCommandSync(run.frame, cmdId("CmdApplyRedactions"));
+      await pollUntil(readAnnotations, ([status, state]) => status === 0 && /\bannotations=0\b/.test(String(state)), {
+        error: ([, state]) => `The PDF redaction was not applied: ${state}`,
+      });
+      const log = await checkPagePrompt(run, "question only");
+      if (!log.includes("Page 1 text could not be read. Sending the question only.")) {
+        throw new Error("Missing status for a PDF page with no extractable text after redaction");
+      }
+    } finally {
+      await close(run);
+    }
+
+    const restricted = join(root, "restricted.pdf");
+    const clean = Bun.spawnSync([
+      EXE,
+      "clean",
+      "-E",
+      "aes-256",
+      "-U",
+      "user",
+      "-O",
+      "owner",
+      "-P",
+      "0",
+      docs[0],
+      restricted,
+    ]);
+    if (clean.exitCode !== 0) throw new Error(clean.stderr.toString());
+    const blocked = await open(restricted, ["-pwd", "user"]);
+    try {
+      const page = findPageOption(blocked.panel, "Page text: copy restricted");
+      if (!page || isWindowEnabled(page) || sendMessage(page, BM_GETCHECK, 0, 0) !== 0n) {
+        throw new Error("Copy-restricted PDF exposed the page attachment");
+      }
+      await checkPagePrompt(blocked, "question only");
+    } finally {
+      await close(blocked);
     }
   }
 }

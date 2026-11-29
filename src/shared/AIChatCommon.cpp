@@ -797,7 +797,8 @@ void AIChatCloseProcess(HANDLE* processHandle, bool terminateIfRunning) {
     CloseHandle(h);
 }
 
-static bool AIChatLaunchWithPipe(Str cmdLine, Str cwd, HANDLE job, AIChatProcessLaunchResult* out) {
+static bool AIChatLaunchWithPipe(Str cmdLine, Str cwd, HANDLE job, AIChatPromptMode mode,
+                                 AIChatProcessLaunchResult* out) {
     if (!out || len(cmdLine) == 0) {
         return false;
     }
@@ -819,10 +820,24 @@ static bool AIChatLaunchWithPipe(Str cmdLine, Str cwd, HANDLE job, AIChatProcess
         return false;
     }
 
+    HANDLE promptRead = nullptr;
+    HANDLE promptWrite = nullptr;
+    defer {
+        SafeCloseHandle(&promptRead);
+        SafeCloseHandle(&promptWrite);
+    };
+    if (mode == AIChatPromptMode::Stdin && (!CreatePipe(&promptRead, &promptWrite, &sa, 0) ||
+                                            !SetHandleInformation(promptWrite, HANDLE_FLAG_INHERIT, 0))) {
+        CloseHandle(hReadPipe);
+        CloseHandle(hWritePipe);
+        return false;
+    }
+
     STARTUPINFOW si = {};
     si.cb = sizeof(si);
     si.hStdOutput = hWritePipe;
     si.hStdError = hWritePipe;
+    si.hStdInput = promptRead;
     si.dwFlags = STARTF_USESTDHANDLES;
 
     PROCESS_INFORMATION pi = {};
@@ -852,17 +867,19 @@ static bool AIChatLaunchWithPipe(Str cmdLine, Str cwd, HANDLE job, AIChatProcess
     out->hReadPipe = hReadPipe;
     out->processId = pi.dwProcessId;
     out->hJob = job;
+    out->hWritePipe = promptWrite;
+    promptWrite = nullptr;
     return true;
 }
 
 bool AIChatLaunchProcessWithStdoutPipe(Str cmdLine, Str cwd, AIChatProcessLaunchResult* out) {
-    return AIChatLaunchWithPipe(cmdLine, cwd, nullptr, out);
+    return AIChatLaunchWithPipe(cmdLine, cwd, nullptr, AIChatPromptMode::Argument, out);
 }
 
-bool AIChatLaunchTurnProcess(Str cmdLine, Str cwd, AIChatProcessLaunchResult* out) {
+bool AIChatLaunchTurnProcess(Str cmdLine, Str cwd, AIChatPromptMode mode, AIChatProcessLaunchResult* out) {
     HANDLE job = CreateJobObjectW(nullptr, nullptr);
     if (!job) return false;
-    if (AIChatLaunchWithPipe(cmdLine, cwd, job, out)) return true;
+    if (AIChatLaunchWithPipe(cmdLine, cwd, job, mode, out)) return true;
     CloseHandle(job);
     return false;
 }

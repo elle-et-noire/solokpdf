@@ -26,6 +26,9 @@ void ShutdownAIChatForMainWindow(MainWindow* win);
 
 void OnAIChatToggle(MainWindow* win, int providerId);
 void OnAIChatTabChanged(MainWindow* win);
+#if !defined(SUMATRA_NG)
+void AIChatPageChanged(MainWindow* win, int pageNo);
+#endif
 void UpdateAIChatTheme(MainWindow* win);
 void UpdateAIChatDpi(MainWindow* win, int dpi);
 void RelayoutAIChatPanel(MainWindow* win);

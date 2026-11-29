@@ -24,6 +24,7 @@
 #include "Settings.h"
 #include "DocController.h"
 #include "EngineBase.h"
+#include "DisplayModel.h"
 #include "AppSettings.h"
 #include "MainWindow.h"
 #include "AIChatTypes.h"
@@ -454,6 +455,33 @@ static Str SyncAIChatSettingsFromUI(MainWindow* win, AIChatProvider* p, StrVec& 
 
 // --- Working state ---
 
+static bool UsesCodexPageContext(MainWindow* win) {
+#if defined(SOLOKPDF_PDFIUM)
+    return win->aiChatProvider == (int)AIChatBackend::Codex;
+#else
+    return false;
+#endif
+}
+
+static bool CanAttachPage(EngineBase* engine) {
+    return engine && HasPermission(Perm::CopySelection) && engine->allowsCopyingText;
+}
+
+void AIChatPageChanged(MainWindow* win, int pageNo) {
+    if (!win->aiChatAttachPage || !UsesCodexPageContext(win)) return;
+    WindowTab* tab = win->CurrentTab();
+    DisplayModel* dm = tab ? tab->AsFixed() : nullptr;
+    if (!dm || !dm->ValidPageNo(pageNo)) return;
+    Str label = CanAttachPage(dm->GetEngine()) ? fmt("Page %d text · %s", pageNo, path::GetBaseNameTemp(tab->filePath))
+                                               : StrL("Page text: copy restricted");
+    win->aiChatAttachPage->SetText(label);
+}
+
+static void SetCodexPageOption(MainWindow* win) {
+    AIChatTabState* st = GetTabState(win->CurrentTab(), (int)AIChatBackend::Codex);
+    if (st) st->codexOmitPage = !win->aiChatAttachPage->IsChecked();
+}
+
 void UpdateAIChatPanelForCurrentTab(MainWindow* win) {
     if (!win || !win->hwndAiChatBox) {
         return;
@@ -493,6 +521,17 @@ void UpdateAIChatPanelForCurrentTab(MainWindow* win) {
     }
     if (win->aiChatCheckbox) {
         EnableWindow(win->aiChatCheckbox->hwnd, enableInput);
+    }
+    if (win->aiChatAttachPage) {
+        DisplayModel* dm = tab ? tab->AsFixed() : nullptr;
+        bool show = UsesCodexPageContext(win) && supported && dm;
+        win->aiChatAttachPage->SetIsVisible(show);
+        if (show) {
+            bool allowed = CanAttachPage(dm->GetEngine());
+            win->aiChatAttachPage->SetIsChecked(allowed && st && !st->codexOmitPage);
+            EnableWindow(win->aiChatAttachPage->hwnd, enableInput && allowed);
+            AIChatPageChanged(win, dm->CurrentPageNo());
+        }
     }
     if (win->aiChatStopBtn) {
         win->aiChatStopBtn->SetIsVisible(working);
@@ -793,6 +832,72 @@ bool RunAIChatSync(AIChatBackend backend, Str filePath, Str message, Str& outTex
 
 // --- Sending a message ---
 
+struct CodexPromptWrite {
+    HANDLE pipe;
+    AIChatStreamCtx stream;
+    Str question;
+    Str document;
+    EngineBase* engine = nullptr;
+    int pageNo = 0;
+    int textGeneration = 0;
+};
+
+static Str CodexPageTextTemp(CodexPromptWrite* ctx, bool& shortened) {
+    EngineBase* engine = ctx->engine;
+    if (engine->TextGeneration() != ctx->textGeneration) return {};
+    PageText page = engine->ExtractPageText(ctx->pageNo);
+    defer {
+        FreePageText(&page);
+    };
+    if (page.failed || page.partial || engine->TextGeneration() != ctx->textGeneration) return {};
+    Str text = page.text;
+    str::TrimWsBoth(text);
+    constexpr int kPageTextLimit = 32000;
+    if (len(text) > kPageTextLimit) {
+        int end = kPageTextLimit;
+        while (((u8)text.s[end] & 0xc0) == 0x80) end--;
+        text = Str(text.s, end);
+        shortened = true;
+    }
+    return str::DupTemp(text);
+}
+
+static void FreeCodexPrompt(CodexPromptWrite* ctx) {
+    CloseHandle(ctx->pipe);
+    str::Free(ctx->question);
+    str::Free(ctx->document);
+    if (ctx->engine) ctx->engine->Release();
+    delete ctx;
+}
+
+static void WriteCodexPrompt(CodexPromptWrite* ctx) {
+    defer {
+        FreeCodexPrompt(ctx);
+    };
+    Str prompt = ctx->question;
+    if (ctx->engine) {
+        bool shortened = false;
+        Str text = CodexPageTextTemp(ctx, shortened);
+        ctx->engine->ReleaseThreadContext();
+        ctx->engine->Release();
+        ctx->engine = nullptr;
+        Str status = fmt("Page %d attached as text.", ctx->pageNo);
+        if (len(text) == 0) {
+            status = fmt("Page %d text could not be read. Sending the question only.", ctx->pageNo);
+        } else {
+            if (shortened) {
+                status = fmt("Page %d text shortened to fit. Sending the beginning only.", ctx->pageNo);
+            }
+            prompt = CodexPagePromptTemp(ctx->question, ctx->document, ctx->pageNo, text);
+        }
+        AIChatPostUpdate(&ctx->stream, AIChatUpdateType::Tool, status);
+    }
+    DWORD written;
+    if (!WriteFile(ctx->pipe, prompt.s, len(prompt), &written, nullptr) || written != (DWORD)len(prompt)) {
+        AIChatPostUpdate(&ctx->stream, AIChatUpdateType::Error, StrL("Could not send the question to Codex."));
+    }
+}
+
 static void SendAIChatMessage(MainWindow* win) {
     AIChatProvider* p = CurrentProvider(win);
     if (!p || !win->aiChatInput) {
@@ -870,12 +975,13 @@ static void SendAIChatMessage(MainWindow* win) {
     args.option = optionIdx;
     args.flag = p->GetFlag();
     args.isNewSession = isNewSession;
+    if (UsesCodexPageContext(win)) args.promptMode = AIChatPromptMode::Stdin;
     TempStr cmdLine = p->BuildCmdLineTemp(args);
 
     AIChatLog(p->logger, StrL(">>> cmd"), cmdLine);
 
     AIChatProcessLaunchResult launch;
-    if (!AIChatLaunchTurnProcess(cmdLine, dir, &launch)) {
+    if (!AIChatLaunchTurnProcess(cmdLine, dir, args.promptMode, &launch)) {
         AIChatLog(p->logger, StrL("error"), fmt("Failed to launch %s process", p->exeName));
         WebViewAddError(win, fmt("Failed to launch %s. Is it installed and in PATH?", p->exeName));
         SetAIChatWorking(win, false);
@@ -897,6 +1003,30 @@ static void SendAIChatMessage(MainWindow* win) {
     ctx->stream.sessionId = str::Dup(st->sessionId ? st->sessionId : kAIChatPendingSessionId());
     st->turnId = AIChatNewTurnId();
     ctx->stream.turnId = st->turnId;
+    if (launch.hWritePipe) {
+        auto* write = new CodexPromptWrite();
+        write->pipe = launch.hWritePipe;
+        write->stream.hwndFrame = ctx->stream.hwndFrame;
+        write->stream.providerId = ctx->stream.providerId;
+        write->stream.turnId = ctx->stream.turnId;
+        write->question = str::Dup(input);
+        DisplayModel* dm = tab->AsFixed();
+        EngineBase* engine = dm ? dm->GetEngine() : nullptr;
+        if (!st->codexOmitPage && CanAttachPage(engine) && dm->ValidPageNo(dm->CurrentPageNo())) {
+            write->document = str::Dup(path::GetBaseNameTemp(filePath));
+            write->pageNo = dm->CurrentPageNo();
+            write->textGeneration = engine->TextGeneration();
+            engine->AddRef();
+            write->engine = engine;
+        }
+        ThreadHandle writer = StartThread(MkFunc0(WriteCodexPrompt, write), StrL("WriteCodexPrompt"));
+        if (writer) {
+            SafeCloseThreadHandle(&writer);
+        } else {
+            FreeCodexPrompt(write);
+            WebViewAddError(win, StrL("Could not send the question to Codex."));
+        }
+    }
     SetAIChatWorking(win, true);
     RunAsync(MkFunc0(AIChatReadThread, ctx), StrL("AIChatReadThread"));
 }
@@ -1174,6 +1304,7 @@ void UpdateAIChatTheme(MainWindow* win) {
     if (win->aiChatCheckbox) {
         win->aiChatCheckbox->SetColors(txtCol, bgCol);
     }
+    if (win->aiChatAttachPage) win->aiChatAttachPage->SetColors(txtCol, bgCol);
     // the panel is created after the frame-wide dark mode pass, so its
     // controls (e.g. the checkbox) need their own subclass + theme pass
     DarkModeApplyToChildControls(win->hwndAiChatBox);
@@ -1292,6 +1423,16 @@ void CreateAIChatPanel(MainWindow* win) {
 
     // input box
     {
+        Checkbox::CreateArgs args;
+        args.parent = win->hwndAiChatBox;
+        args.font = font;
+        win->aiChatAttachPage = new Checkbox();
+        win->aiChatAttachPage->Create(args);
+        win->aiChatAttachPage->SetIsVisible(false);
+        win->aiChatAttachPage->onStateChanged = MkFunc0(SetCodexPageOption, win);
+    }
+
+    {
         Edit::CreateArgs args;
         args.parent = win->hwndAiChatBox;
         args.isMultiLine = true;
@@ -1344,6 +1485,7 @@ void CreateAIChatPanel(MainWindow* win) {
         vbox->AddChild(sessionRow);
         win->aiChatWebViewSlot = new Spacer(0, 0);
         vbox->AddChild(win->aiChatWebViewSlot, 1);
+        vbox->AddChild(win->aiChatAttachPage);
         vbox->AddChild(inputRow);
         vbox->AddChild(new Spacer(0, 4));
         vbox->AddChild(modelRow);
@@ -1372,6 +1514,7 @@ void UpdateAIChatDpi(MainWindow* win, int dpi) {
     win->aiChatEffortCombo->SetFont(font);
     win->aiChatOptionCombo->SetFont(font);
     win->aiChatCheckbox->SetFont(font);
+    win->aiChatAttachPage->SetFont(font);
     win->aiChatInput->SetFont(font);
     win->aiChatStopBtn->font = font;
     int padY = DpiScaleByDpi(dpi, 5);
@@ -1550,6 +1693,7 @@ void DestroyAIChatPanel(MainWindow* win) {
     win->aiChatOptionsRow = nullptr;
     win->aiChatOptionCombo = nullptr;
     win->aiChatCheckbox = nullptr;
+    win->aiChatAttachPage = nullptr;
     win->aiChatStopBtn = nullptr;
     win->aiChatInput = nullptr;
 

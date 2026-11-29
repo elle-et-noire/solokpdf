@@ -88,6 +88,7 @@ struct AIChatTabState {
     Str codexNewDocument;
     Str codexNewQuestion;
     bool codexSessionChosen = false;
+    bool codexOmitPage = false;
     void* processJob = nullptr;
     u64 stopDeadline = 0;
     bool stopStreamFinished = false;

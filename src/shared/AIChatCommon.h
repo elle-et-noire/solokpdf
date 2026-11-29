@@ -56,7 +56,13 @@ struct AIChatProcessLaunchResult {
     u32 processId = 0;
 #if !defined(SUMATRA_NG)
     void* hJob = nullptr;
+    void* hWritePipe = nullptr;
 #endif
+};
+
+enum class AIChatPromptMode {
+    Argument,
+    Stdin,
 };
 
 #if !defined(SUMATRA_NG)
@@ -65,9 +71,10 @@ enum class AIChatJobState {
     Exited,
     Unknown
 };
-bool AIChatLaunchTurnProcess(Str cmdLine, Str cwd, AIChatProcessLaunchResult* out);
+bool AIChatLaunchTurnProcess(Str cmdLine, Str cwd, AIChatPromptMode mode, AIChatProcessLaunchResult* out);
 bool AIChatStopJob(void* job);
 AIChatJobState AIChatGetJobState(void* job);
+TempStr CodexPagePromptTemp(Str question, Str document, int pageNo, Str pageText);
 #endif
 
 // updates flowing from a provider (reader thread or history parsing)
@@ -106,6 +113,7 @@ struct AIChatCmdArgs {
     // Raw user input (not pre-escaped). Providers must pass it through
     // QuoteCmdLineArgTemp when embedding it in a CreateProcessW command line.
     Str escapedInput;
+    AIChatPromptMode promptMode = AIChatPromptMode::Argument;
     int option = 0;    // effort / sandbox index
     bool flag = false; // skip permissions / always approve / skip sandbox
     bool isNewSession = false;

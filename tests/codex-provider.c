@@ -36,6 +36,26 @@ int main(int argc, char** argv) {
         return 1;
     }
     const char* prompt = argc > 1 ? argv[argc - 1] : "";
+    static char input[256 * 1024];
+    if (strcmp(prompt, "-") == 0) {
+        size_t bytes = fread(input, 1, sizeof(input) - 1, stdin);
+        input[bytes] = 0;
+        prompt = input;
+    }
+    if (strstr(prompt, "check page context")) {
+        const char* result = "invalid PDF context";
+        if (strcmp(prompt, "check page context") == 0) {
+            result = "question only";
+        } else if (strstr(prompt, "\"document\":\"a.pdf\",\"page\":2") &&
+                   strstr(prompt, "page 2 top") && !strstr(prompt, "page 1 top")) {
+            result = "page 2 only";
+        } else if (strstr(prompt, "\"document\":\"redaction.pdf\",\"page\":1") &&
+                   strstr(prompt, "TEXT_TO_REDACT")) {
+            result = "original page text";
+        }
+        printf("{\"type\":\"item.completed\",\"item\":{\"type\":\"agent_message\",\"text\":\"%s\"}}\n", result);
+        return 0;
+    }
     if (strstr(prompt, "hold-turn A")) return hold_turn('A');
     if (strstr(prompt, "hold-turn B")) return hold_turn('B');
     if (strstr(prompt, "First question about A")) {
