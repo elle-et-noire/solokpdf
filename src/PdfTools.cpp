@@ -879,7 +879,7 @@ void ShowPdfDecompressDialog(MainWindow* win) {
 // --- Delete Pages From PDF dialog ---
 
 struct PdfDeletePageDialog : PdfPagesDialog {
-    bool Create(MainWindow* win, WindowTab* tab, bool isExtract);
+    bool Create(MainWindow* win, WindowTab* tab, bool isExtract, int pageNo);
     void DoIt(VirtMouseEvent* ev = nullptr) override;
     void PreTranslate(WindowBase::PreTranslateEvent* ev);
 };
@@ -988,7 +988,7 @@ void PdfDeletePageDialog::PreTranslate(WindowBase::PreTranslateEvent* ev) {
     ev->didHandle = true;
 }
 
-bool PdfDeletePageDialog::Create(MainWindow* w, WindowTab* tab, bool isExtractArg) {
+bool PdfDeletePageDialog::Create(MainWindow* w, WindowTab* tab, bool isExtractArg, int pageNo) {
     isExtract = isExtractArg;
     // from XPS, EPUB, ... the pages go to a new PDF next to the document
     bool toNewPdf = isExtract && IsMupdfNonPdfDoc(tab);
@@ -996,9 +996,8 @@ bool PdfDeletePageDialog::Create(MainWindow* w, WindowTab* tab, bool isExtractAr
     if (!CreateToolDialog(w, tab, title)) {
         return false;
     }
-    pageCount = w->ctrl ? w->ctrl->PageCount() : 0;
-    int currentPage = w->ctrl ? w->ctrl->CurrentPageNo() : 1;
-    AddPagesLine(fmt("%d", currentPage));
+    pageCount = tab->ctrl->PageCount();
+    AddPagesLine(fmt("%d", pageNo));
     TempStr destPath = toNewPdf ? DefaultPdfDestPathTemp(srcPath) : MakeUniqueFilePathTemp(srcPath);
     AddFilesBlock(destPath, L"PDF Files\0*.pdf\0All Files\0*.*\0", L"pdf");
 
@@ -1015,7 +1014,12 @@ bool PdfDeletePageDialog::Create(MainWindow* w, WindowTab* tab, bool isExtractAr
     return true;
 }
 
-void ShowPdfPageRangeDialog(MainWindow* win, bool isExtract) {
+bool CanExtractPage(WindowTab* tab) {
+    return CanAccessDisk() && tab && len(tab->filePath) > 0 && tab->ctrl && tab->ctrl->PageCount() >= 2 &&
+           (IsPdfDoc(tab) || IsMupdfNonPdfDoc(tab));
+}
+
+static void ShowPageRangeDialog(MainWindow* win, bool isExtract, int pageNo) {
     if (!win || !win->IsDocLoaded()) {
         return;
     }
@@ -1029,16 +1033,29 @@ void ShowPdfPageRangeDialog(MainWindow* win, bool isExtract) {
         return;
     }
 
-    int pageCount = win->ctrl ? win->ctrl->PageCount() : 0;
-    if (pageCount < 2) {
+    DocController* ctrl = tab->ctrl;
+    int pageCount = ctrl ? ctrl->PageCount() : 0;
+    if (pageCount < 2 || !ctrl->ValidPageNo(pageNo)) {
         return;
     }
     logf("ShowPdfPageRangeDialog: opening %s dialog for '%s', %d pages\n", Str(isExtract ? "extract" : "delete"),
          tab->filePath, pageCount);
 
     auto* dlg = new PdfDeletePageDialog();
-    if (!dlg->Create(win, tab, isExtract)) {
+    if (!dlg->Create(win, tab, isExtract, pageNo)) {
         delete dlg;
+    }
+}
+
+void ShowPdfPageRangeDialog(MainWindow* win, bool isExtract) {
+    if (win && win->ctrl) {
+        ShowPageRangeDialog(win, isExtract, win->ctrl->CurrentPageNo());
+    }
+}
+
+void ShowPdfExtractPageDialog(MainWindow* win, int pageNo) {
+    if (CanExtractPage(win->CurrentTab())) {
+        ShowPageRangeDialog(win, true, pageNo);
     }
 }
 
@@ -2017,6 +2034,15 @@ void ShowConvertPdfToImagesDialog(MainWindow* win) {
     }
 }
 
+static Str SaveImageTitle(ImageSaveTarget target) {
+    return target == ImageSaveTarget::Page ? Tr("Save Page As Image") : Tr("Save Selection As Image");
+}
+
+static Str SaveImageError(ImageSaveTarget target) {
+    return target == ImageSaveTarget::Page ? Tr("Failed to save a file")
+                                           : StrL("Failed to save the selection as an image.");
+}
+
 void FinishSaveSelImg(SaveSelImgWork* d) {
     if (IsWindow(d->hwndCanvas)) {
         RemoveNotificationsForGroup(d->hwndCanvas, kNotifSaveSelectionAsImage);
@@ -2032,7 +2058,7 @@ void FinishSaveSelImg(SaveSelImgWork* d) {
         if (IsMainWindowValidAndNotClosing(d->win)) {
             parent = d->win->hwndFrame;
         }
-        MessageBoxWarning(parent, StrL("Failed to save the selection as an image."), Tr("Save Selection As Image"));
+        MessageBoxWarning(parent, SaveImageError(d->target), SaveImageTitle(d->target));
     }
     str::Free(d->destPath);
     delete d;
@@ -2040,11 +2066,12 @@ void FinishSaveSelImg(SaveSelImgWork* d) {
 
 struct SaveSelectionAsImageDialog : PdfToolDialog {
     int pageNo = 0;
+    ImageSaveTarget target = ImageSaveTarget::Selection;
     RectF selRect;
     DropDown* dropDpi = nullptr;
     int dpi = kSaveSelectionDefaultDpi; // 0 if what's typed is not a DPI
 
-    bool Create(MainWindow* win, WindowTab* tab);
+    bool Create(MainWindow* win, WindowTab* tab, int page);
     void DoIt(VirtMouseEvent* ev = nullptr) override;
     void OnBrowseDest(VirtMouseEvent* ev = nullptr);
     void OnDpiPicked();
@@ -2135,7 +2162,7 @@ void SaveSelectionAsImageDialog::DoIt(VirtMouseEvent*) {
     }
     TempStr withExt = WithDefaultImageExtTemp(destPath);
     if (len(withExt) == 0) {
-        MessageBoxWarning(hwnd, StrL("Unsupported image format."), Tr("Save Selection As Image"));
+        MessageBoxWarning(hwnd, StrL("Unsupported image format."), SaveImageTitle(target));
         return;
     }
     // the box may have been filled without a change notification
@@ -2145,11 +2172,12 @@ void SaveSelectionAsImageDialog::DoIt(VirtMouseEvent*) {
     }
     Pixmap* px = RenderSelectionPixmap(engine, dm->GetRotation(), pageNo, selRect, (float)dpi);
     if (!px) {
-        MessageBoxWarning(hwnd, StrL("Failed to save the selection as an image."), Tr("Save Selection As Image"));
+        MessageBoxWarning(hwnd, SaveImageError(target), SaveImageTitle(target));
         return;
     }
 
     auto* work = new SaveSelImgWork();
+    work->target = target;
     work->px = px;
     work->destPath = str::Dup(withExt);
     work->hwndCanvas = win->hwndCanvas;
@@ -2166,18 +2194,18 @@ void SaveSelectionAsImageDialog::DoIt(VirtMouseEvent*) {
     RunAsync(MkFunc0(SaveSelImgThread, work), StrL("SaveSelImg"));
 }
 
-bool SaveSelectionAsImageDialog::Create(MainWindow* w, WindowTab* tab) {
-    if (!tab || !tab->selectionOnPage || len(*tab->selectionOnPage) == 0) {
-        return false;
+bool SaveSelectionAsImageDialog::Create(MainWindow* w, WindowTab* tab, int page) {
+    if (page > 0) {
+        target = ImageSaveTarget::Page;
+        pageNo = page;
+        selRect = tab->GetEngine()->PageMediabox(pageNo);
+    } else if (tab->selectionOnPage && len(*tab->selectionOnPage) > 0) {
+        const SelectionOnPage& sel = (*tab->selectionOnPage)[0];
+        pageNo = sel.pageNo;
+        selRect = sel.rect;
     }
-    SelectionOnPage& sel = (*tab->selectionOnPage)[0];
-    if (sel.rect.IsEmpty()) {
-        return false;
-    }
-    pageNo = sel.pageNo;
-    selRect = sel.rect;
 
-    if (!CreateToolDialog(w, tab, Tr("Save Selection As Image"))) {
+    if (selRect.IsEmpty() || !CreateToolDialog(w, tab, SaveImageTitle(target))) {
         return false;
     }
 
@@ -2189,7 +2217,8 @@ bool SaveSelectionAsImageDialog::Create(MainWindow* w, WindowTab* tab) {
     AddLineMeta();
 
     TempStr noExt = path::GetPathNoExtTemp(srcPath);
-    TempStr pngPath = MakeUniqueFilePathTemp(str::JoinTemp(noExt, StrL("-sel.png")));
+    Str suffix = target == ImageSaveTarget::Page ? fmt("-%d.png", pageNo) : StrL("-sel.png");
+    TempStr pngPath = MakeUniqueFilePathTemp(str::JoinTemp(noExt, suffix));
     AddFilesBlock(pngPath, {}, {}, true);
     browseBtn->onClick =
         MkMethod1<SaveSelectionAsImageDialog, VirtMouseEvent*, &SaveSelectionAsImageDialog::OnBrowseDest>(this);
@@ -2216,7 +2245,22 @@ void ShowSaveSelectionAsImageDialog(MainWindow* win) {
     logf("ShowSaveSelectionAsImageDialog: opening for '%s'\n", tab->filePath);
 
     auto* dlg = new SaveSelectionAsImageDialog();
-    if (!dlg->Create(win, tab)) {
+    if (!dlg->Create(win, tab, 0)) {
+        delete dlg;
+    }
+}
+
+bool CanSavePageAsImage(WindowTab* tab) {
+    return tab && tab->AsFixed() && CanAccessDisk() && HasPermission(Perm::CopySelection);
+}
+
+void ShowSavePageAsImageDialog(MainWindow* win, int pageNo) {
+    WindowTab* tab = win->CurrentTab();
+    if (!CanSavePageAsImage(tab) || !tab->ctrl->ValidPageNo(pageNo)) {
+        return;
+    }
+    auto* dlg = new SaveSelectionAsImageDialog();
+    if (!dlg->Create(win, tab, pageNo)) {
         delete dlg;
     }
 }

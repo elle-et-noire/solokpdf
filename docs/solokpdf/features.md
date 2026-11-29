@@ -34,6 +34,12 @@ Debug and prerelease builds also show Debug.
 - In the Favorites sidebar and tab, **Remove from favorites** deletes the
   chosen favorite, including a search result. A document group offers
   **Remove all favorites for this document**.
+- The sidebar thumbnails and thumbnail navigation share a page menu. Right-click
+  a thumbnail to go to its page, add or remove its favorite, save the page as an
+  image, or start PDF extraction with that page prefilled. The Menu key and
+  Shift+F10 use the selected thumbnail. Blank space offers **Close**. The menu
+  applies disk, copy and preference permissions and the extraction tool's format
+  and page-count limits.
 - Right-click toolbar buttons with a drop-down to open it. Right-click a
   custom color swatch for **Remove this color**.
 - Annotation context menus keep the clicked annotation as their target. The

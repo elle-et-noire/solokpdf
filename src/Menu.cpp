@@ -1542,6 +1542,20 @@ void ForgetFileFromFrequentlyRead(MainWindow* win, Str filePath) {
     win->RedrawAll(true);
 }
 
+bool PostContextMenuKey(const MSG& msg, HWND owner) {
+    if (!owner || IsCtrlPressed() || IsAltPressed() ||
+        (msg.wParam != VK_APPS && (msg.wParam != VK_F10 || !IsShiftPressed()))) {
+        return false;
+    }
+    if (msg.message == WM_KEYDOWN || msg.message == WM_SYSKEYDOWN) {
+        if ((msg.lParam & (1L << 30)) == 0) {
+            PostMessageW(owner, WM_CONTEXTMENU, (WPARAM)msg.hwnd, -1);
+        }
+        return true;
+    }
+    return msg.message == WM_KEYUP || msg.message == WM_SYSKEYUP;
+}
+
 void OnWindowContextMenu(MainWindow* win, int x, int y) {
     TraceTestMenu(StrL("context-menu-dispatch"), win->hwndCanvas, MAKELPARAM(x, y));
     DisplayModel* dm = win->AsFixed();

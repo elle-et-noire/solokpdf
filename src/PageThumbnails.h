@@ -34,8 +34,7 @@ struct PageThumbnailsCtrl : VirtListBox {
     int gap = 0;
     int rowGap = 0;
     bool active = false;
-    // palette: after going to a page on Enter or double click
-    Func0 onPageOpened;
+    Func0 onDismiss;
 
     PageThumbnailsCtrl(MainWindow*, PlatformFont*, int dpi, ThumbnailsHost);
     ~PageThumbnailsCtrl() override;
@@ -47,12 +46,14 @@ struct PageThumbnailsCtrl : VirtListBox {
     void OnThumbMouseMove(VirtMouseEvent*);
     void OnThumbMouseWheel(VirtMouseEvent*);
     void OnThumbDoubleClick(VirtMouseEvent*);
+    void OnThumbContextMenu(VirtMouseEvent*);
     void OnThumbKeyDown(VirtKeyEvent*);
     void OnThumbMouseLeave();
     void ShowFocusRing(bool show);
     void Activate();
     void Deactivate();
     void HandleKey(int vkey);
+    void ShowSelectedMenu();
     void StartRendering();
     void Refresh();
     void RefreshPage(int pageNo);
@@ -69,7 +70,8 @@ struct PageThumbnailsCtrl : VirtListBox {
     Rect TrackRectLocal() override;
     void PaintScrollbar(VirtPaintCtx&) override;
     int PageAtPoint(Point);
-    void OpenSelectedPage();
+    void OpenPage(int pageNo);
+    void ShowPageMenu(int pageNo, Point screen);
     void ResetCache();
 
   private:

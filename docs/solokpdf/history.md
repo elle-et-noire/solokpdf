@@ -5447,3 +5447,32 @@ passed with both engines.
 
 The local build had no Japanese translation catalog. Bookmark page numbers
 and title wrapping need virtual-tree rendering support. [B81](backlog.md#open)
+
+## B80 thumbnail context menus (2026-11-29)
+
+On the hidden desktop in Debug, PDFium and MuPDF both used thumbnail 2
+while page 1 was displayed, in the sidebar and thumbnail navigation.
+**Go to Page** opened page 2. Adding and removing Beta affected page 2 and
+kept the page 1 favorite. The PNG was 900 × 600 with the green page 2
+content. The extraction dialog started at page 2 and wrote a one-page
+PDF containing `PAGE BETA`. The source PDF bytes matched the original.
+
+**Close** in blank space dismissed the sidebar view or the navigation
+window. The Menu key and Shift+F10 targeted the selected thumbnail while
+the pointer was over another page. Changing the current page with the
+popup open kept the clicked page as its target. Switching tabs canceled
+the previous document's action. Hit testing uses the visible thumbnail
+bounds, including when the trailing row gap is clipped in the grid.
+
+The menu offered image export for a single-page PDF and a CBZ. It offered
+extraction for a multi-page EPUB handled by MuPDF. In restricted mode the
+PDF row offered **Go to Page** only. Japanese labels remain unverified
+because the local build had no translation catalog.
+
+The thumbnail menu regression passed on the hidden desktop in Debug
+and ASan with both engines.
+Debug also passed `sidebar-thumbnails`, `sidebar-thumbnails-wheel`,
+`command-palette-thumbnails`, `ad-hoc-toc-context-menu`,
+`pdf-tools-pending-input`, `pdf-tools-encrypted` and `issue-6509`.
+
+[Regression test](../../tests/ad-hoc-thumbnail-context-menu.ts)

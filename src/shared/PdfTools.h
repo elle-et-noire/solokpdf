@@ -30,6 +30,13 @@ TempStr ExtractPdfPagesResultTemp(Str destPath, Str pagesSpec, int annotsOnly, i
 void ShowConvertPdfToImagesDialog(MainWindow* win);
 TempStr ConvertPagesToImagesResultTemp(Str templatePath, Str pagesSpec, int dpi, int* exitCodeOut);
 void ShowSaveSelectionAsImageDialog(MainWindow* win);
+#if !defined(SUMATRA_NG)
+struct WindowTab;
+bool CanExtractPage(WindowTab* tab);
+bool CanSavePageAsImage(WindowTab* tab);
+void ShowPdfExtractPageDialog(MainWindow* win, int pageNo);
+void ShowSavePageAsImageDialog(MainWindow* win, int pageNo);
+#endif
 TempStr SaveSelectionAsImageResultTemp(Str destPath, int dpi, int pageNo, int x, int y, int dx, int dy,
                                        int* exitCodeOut);
 

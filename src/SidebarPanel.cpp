@@ -470,6 +470,10 @@ static LRESULT CALLBACK WndProcSidebarPanel(HWND hwnd, UINT msg, WPARAM wp, LPAR
         return 0;
     }
 
+    if (msg == WM_CONTEXTMENU && thumbs && (HWND)wp == hwnd && lp == -1) {
+        win->pageThumbs->ShowSelectedMenu();
+        return 0;
+    }
     if (msg == WM_CONTEXTMENU && (HWND)wp == hwnd && p->hosted && p->view == SidebarView::Bookmarks) {
         Point pt{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
         if (pt != Point{-1, -1}) {

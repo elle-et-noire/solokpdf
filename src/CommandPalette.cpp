@@ -110,6 +110,7 @@ struct CommandPaletteWnd : WindowBase, PaletteSources {
     bool deleteScheduled = false;
 
     void PreTranslate(WindowBase::PreTranslateEvent*);
+    void OnWndProc(WindowBase::WndProcEvent*);
     void OnKeyDown(KeyEvent*);
     void OnActivate(WindowBase::ActivateEvent*);
     void OnCommand(WindowBase::CommandEvent*);
@@ -223,7 +224,7 @@ static FileState* gFavFsToGoToOnClose = nullptr;
 static Favorite* gFavToGoToOnClose = nullptr;
 
 // the palette's thumbnails went to a page: the palette's job is done
-static void ClosePaletteAfterThumbnail() {
+static void DismissThumbnailPalette() {
     ScheduleDeleteAndExecCommand();
 }
 
@@ -730,11 +731,22 @@ bool CommandPaletteWnd::MoveSelection(int vkey) {
 // smart-tab releases Ctrl after the palette is open; key-downs go via onKeyDown
 void CommandPaletteWnd::PreTranslate(WindowBase::PreTranslateEvent* ev) {
     MSG& msg = *ev->msg;
+    if (thumbnailMode && PostContextMenuKey(msg, hwnd)) {
+        ev->didHandle = true;
+        return;
+    }
     if (smartTabMode && msg.message == WM_KEYUP && msg.wParam == VK_CONTROL) {
         if (!stickyMode) {
             ExecuteCurrentSelection();
         }
         ev->didHandle = true;
+    }
+}
+
+void CommandPaletteWnd::OnWndProc(WindowBase::WndProcEvent* ev) {
+    if (thumbnailMode && ev->msg == WM_CONTEXTMENU && ev->lparam == -1) {
+        ev->didHandle = true;
+        thumbnailCtrl->ShowSelectedMenu();
     }
 }
 
@@ -1065,7 +1077,7 @@ bool CommandPaletteWnd::Create(MainWindow* win, Str prefix, int smartTabAdvance)
 
         if (win->AsFixed()) {
             thumbnailCtrl = new PageThumbnailsCtrl(win, font, GetDpi(), ThumbnailsHost::Palette);
-            thumbnailCtrl->onPageOpened = MkFunc0Void(ClosePaletteAfterThumbnail);
+            thumbnailCtrl->onDismiss = MkFunc0Void(DismissThumbnailPalette);
             thumbnailCtrl->SetIsVisible(false);
             overlay->AddChild(thumbnailCtrl);
         }
@@ -1163,6 +1175,7 @@ void RunCommandPalette(MainWindow* win, Str prefix, int smartTabAdvance) {
     wnd->onActivate = MkMethod1<CommandPaletteWnd, WindowBase::ActivateEvent*, &CommandPaletteWnd::OnActivate>(wnd);
     wnd->onCommand = MkMethod1<CommandPaletteWnd, WindowBase::CommandEvent*, &CommandPaletteWnd::OnCommand>(wnd);
     wnd->onKeyDown = MkMethod1<CommandPaletteWnd, KeyEvent*, &CommandPaletteWnd::OnKeyDown>(wnd);
+    wnd->onWndProc = MkMethod1<CommandPaletteWnd, WindowBase::WndProcEvent*, &CommandPaletteWnd::OnWndProc>(wnd);
     wnd->onPreTranslate =
         MkMethod1<CommandPaletteWnd, WindowBase::PreTranslateEvent*, &CommandPaletteWnd::PreTranslate>(wnd);
     wnd->SetFont(GetAppBiggerFont());
@@ -1304,6 +1317,10 @@ TempStr CommandPaletteStateTemp(int* exitCodeOut) {
             nAnnots, annotPage, annotsDone));
     out.Append(fmt("bg=%06x editBg=%06x raised=%06x ", (unsigned)wnd->bgColor, (unsigned)wnd->editQuery->bgColor,
                    (unsigned)ThemeRaisedColor()));
+    if (wnd->thumbnailMode) {
+        Rect r = wnd->thumbnailCtrl->PageRect(thumbPage);
+        out.Append(fmt("thumbRect=%d,%d,%d,%d ", r.x, r.y, r.dx, r.dy));
+    }
     out.Append(fmt("hwnd=%p edit=%p settingHelp=%d selValue=%s selText=%s\n", (void*)wnd->hwnd,
                    (void*)wnd->editQuery->hwnd, (int)helpShown, selValue, selText));
     return finish(0);

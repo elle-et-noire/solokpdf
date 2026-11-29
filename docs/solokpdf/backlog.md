@@ -9,7 +9,8 @@ For code changes, select affected tests from [testing.md](testing.md).
 ## Open
 
 - B80. Fix incorrect context-menu targets and add actions where users need them.
-  Step 1 and the F12 bookmark menus are implemented. Thumbnail menus are next.
+  Step 1, the F12 bookmark menus and thumbnail menus are implemented.
+  Favorites and sidebar headers are next.
   Japanese labels still need verification with translation data. [Implementation plan](context-menu-plan.md)
 - B81. Render bookmark page numbers and wrapped titles in the virtual tree.
   With `ShowTocPageNumbers` or `TocWrapText` enabled, open a PDF with long,

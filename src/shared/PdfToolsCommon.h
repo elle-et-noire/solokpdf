@@ -80,7 +80,13 @@ void ShowPdfPageRangeDialog(MainWindow* win, bool isExtract);
 
 bool ExtractTextViaEngine(MainWindow* win, Str destPath, Str pages);
 
+enum class ImageSaveTarget {
+    Selection,
+    Page
+};
+
 struct SaveSelImgWork {
+    ImageSaveTarget target = ImageSaveTarget::Selection;
     Pixmap* px = nullptr;
     Str destPath;
     // orig drops its notification by canvas

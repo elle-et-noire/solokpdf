@@ -28,6 +28,10 @@
 #include "AIChatTypes.h"
 #include "WindowTab.h"
 #include "SumatraPDF.h"
+#include "Favorites.h"
+#include "PdfTools.h"
+#include "SidebarPanel.h"
+#include "Translations.h"
 #include "PagePosition.h"
 #include "PageThumbnails.h"
 
@@ -289,6 +293,7 @@ PageThumbnailsCtrl::PageThumbnailsCtrl(MainWindow* win, PlatformFont* font, int 
         MkMethod1<PageThumbnailsCtrl, VirtMouseEvent*, &PageThumbnailsCtrl::OnThumbMouseWheel>(this);
     VirtCtrl::onDoubleClick =
         MkMethod1<PageThumbnailsCtrl, VirtMouseEvent*, &PageThumbnailsCtrl::OnThumbDoubleClick>(this);
+    onContextMenu = MkMethod1<PageThumbnailsCtrl, VirtMouseEvent*, &PageThumbnailsCtrl::OnThumbContextMenu>(this);
     VirtCtrl::onKeyDown = MkMethod1<PageThumbnailsCtrl, VirtKeyEvent*, &PageThumbnailsCtrl::OnThumbKeyDown>(this);
     onMouseLeave = MkMethod0<PageThumbnailsCtrl, &PageThumbnailsCtrl::OnThumbMouseLeave>(this);
 
@@ -530,14 +535,16 @@ Rect PageThumbnailsCtrl::PageRect(int pageNo) {
     if (pageNo < 1 || pageNo > pageCount) {
         return {};
     }
-    Rect rowRect = ItemRect((pageNo - 1) / cols);
-    if (rowRect.IsEmpty()) {
-        return {};
-    }
+    // A visible thumbnail can fit even when its row's trailing gap is clipped.
+    Rect content = ContentRectInWindow();
+    content.dx -= ScrollbarDx();
+    content.dy = UsableDy();
     int gridDx = (cols * thumbDx) + ((cols - 1) * gap);
-    int left = rowRect.x + std::max(0, (rowRect.dx - gridDx) / 2);
+    int left = content.x + std::max(0, (content.dx - gridDx) / 2);
     int col = (pageNo - 1) % cols;
-    return {left + (col * (thumbDx + gap)), rowRect.y, thumbDx, thumbDy};
+    int row = (pageNo - 1) / cols;
+    Rect thumb{left + col * (thumbDx + gap), content.y + row * itemDy - scrollY, thumbDx, thumbDy};
+    return thumb.Intersect(content);
 }
 
 void PageThumbnailsCtrl::DrawRow(DrawItemEvent* ev) {
@@ -612,27 +619,19 @@ int PageThumbnailsCtrl::PageAtPoint(Point pt) {
     if (row < 0) {
         return -1;
     }
-    Rect rowRect = ItemRect(row);
-    if (rowRect.IsEmpty()) {
-        return -1;
-    }
     Point origin = OriginInWindow();
-    rowRect.Offset(-origin.x, -origin.y);
-    int gridDx = (cols * thumbDx) + ((cols - 1) * gap);
-    int left = rowRect.x + std::max(0, (rowRect.dx - gridDx) / 2);
-    if (pt.x < left || pt.y < rowRect.y || pt.y >= rowRect.y + thumbDy) {
+    Point windowPt{pt.x + origin.x, pt.y + origin.y};
+    int firstPage = row * cols + 1;
+    Rect firstThumb = PageRect(firstPage);
+    if (firstThumb.IsEmpty() || windowPt.x < firstThumb.x) {
         return -1;
     }
-    int col = (pt.x - left) / (thumbDx + gap);
-    if (col < 0 || col >= cols) {
+    int col = (windowPt.x - firstThumb.x) / (thumbDx + gap);
+    if (col >= cols) {
         return -1;
     }
-    int cellX = left + (col * (thumbDx + gap));
-    if (pt.x >= cellX + thumbDx) {
-        return -1;
-    }
-    int pageNo = (row * cols) + col + 1;
-    return pageNo <= pageCount ? pageNo : -1;
+    int pageNo = firstPage + col;
+    return PageRect(pageNo).Contains(windowPt) ? pageNo : -1;
 }
 
 void PageThumbnailsCtrl::SelectPage(int pageNo) {
@@ -657,16 +656,15 @@ void PageThumbnailsCtrl::SetCurrentPage(int pageNo) {
     SelectPage(pageNo);
 }
 
-void PageThumbnailsCtrl::OpenSelectedPage() {
+void PageThumbnailsCtrl::OpenPage(int pageNo) {
     DisplayModel* dm = CurrentDoc(this);
-    if (!dm) {
+    if (!dm || !dm->ValidPageNo(pageNo)) {
         return;
     }
     // Facing and book view report the row's first page, which clears this highlight.
-    int pageNo = selectedPage;
     dm->GoToPage(pageNo, 0, true);
     SelectPage(pageNo);
-    onPageOpened.Call();
+    onDismiss.Call();
 }
 
 // The dotted ring is for the keyboard, as in win32: a click that gave the
@@ -682,20 +680,16 @@ void PageThumbnailsCtrl::ShowFocusRing(bool show) {
 }
 
 void PageThumbnailsCtrl::OnThumbMouseDown(VirtMouseEvent* ev) {
+    if (ev->button != 0) {
+        return;
+    }
     ShowFocusRing(false);
     int pageNo = PageAtPoint(ev->pt);
-    if (pageNo > 0 && host == ThumbnailsHost::Palette) {
-        SelectPage(pageNo);
-        ev->didHandle = true;
-        return;
-    }
-    if (pageNo > 0 && ev->button == 0) {
-        SelectPage(pageNo);
-        OpenSelectedPage();
-        ev->didHandle = true;
-        return;
-    }
     if (pageNo > 0) {
+        SelectPage(pageNo);
+        if (host == ThumbnailsHost::Sidebar) {
+            OpenPage(pageNo);
+        }
         ev->didHandle = true;
         return;
     }
@@ -748,7 +742,121 @@ void PageThumbnailsCtrl::OnThumbDoubleClick(VirtMouseEvent* ev) {
         return;
     }
     SelectPage(pageNo);
-    OpenSelectedPage();
+    OpenPage(pageNo);
+}
+
+enum class ThumbAction : UINT {
+    Go = 1,
+    AddFavorite,
+    RemoveFavorite,
+    SaveImage,
+    Extract,
+    Close,
+};
+
+static bool CanEditPageFavorites() {
+    return CanAccessDisk() && HasPermission(Perm::SavePreferences);
+}
+
+void PageThumbnailsCtrl::ShowPageMenu(int pageNo, Point screen) {
+    DisplayModel* ctrl = CurrentDoc(this);
+    if (!ctrl || ctrl != dm || !root || !active) {
+        return;
+    }
+    HWND owner = root->hwnd;
+    WindowBase* ownerWindow = WindowBaseFromHwnd(owner);
+    MainWindow* w = win;
+    WindowTab* source = tab;
+    u64 loadId = source->documentLoadId;
+    bool sidebar = host == ThumbnailsHost::Sidebar;
+
+    HMENU menu = CreatePopupMenu();
+    if (!menu) {
+        return;
+    }
+    auto append = [&](ThumbAction action, Str title) {
+        AppendMenuW(menu, MF_STRING, (UINT_PTR)action, CWStrTemp(title));
+    };
+    if (ctrl->ValidPageNo(pageNo)) {
+        append(ThumbAction::Go, Tr("Go to Page"));
+        if (CanEditPageFavorites()) {
+            bool favorite = IsPageInFavorites(source->filePath, pageNo, ctrl);
+            Str label = favorite ? Tr("Remove page %s from favorites") : Tr("Add page %s to favorites");
+            append(favorite ? ThumbAction::RemoveFavorite : ThumbAction::AddFavorite,
+                   fmt(label.s, ctrl->GetPageLabeTemp(pageNo)));
+        }
+        if (CanSavePageAsImage(source)) {
+            append(ThumbAction::SaveImage, Tr("Save Page As Image..."));
+        }
+        if (CanExtractPage(source)) {
+            append(ThumbAction::Extract, Tr("Extract Pages"));
+        }
+    } else {
+        append(ThumbAction::Close, Tr("Close"));
+    }
+
+    auto action =
+        (ThumbAction)TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, screen.x, screen.y, 0, owner, nullptr);
+    DestroyMenu(menu);
+    if ((UINT)action == 0 || !IsMainWindowValidAndNotClosing(w) || !IsCurrentTab(w, source) ||
+        source->documentLoadId != loadId || source->AsFixed() != ctrl || !IsWindow(owner)) {
+        return;
+    }
+    // The popup can pump messages that close the palette or rehost the sidebar.
+    if ((sidebar && w->pageThumbs != this) || (!sidebar && WindowBaseFromHwnd(owner) != ownerWindow)) {
+        return;
+    }
+    if (!root || root->hwnd != owner || !active) {
+        return;
+    }
+    if (action == ThumbAction::Close) {
+        if (sidebar) {
+            HideSidebarView(w, SidebarView::Thumbnails);
+        } else {
+            onDismiss.Call();
+        }
+        return;
+    }
+    if (!ctrl->ValidPageNo(pageNo)) {
+        return;
+    }
+    switch (action) {
+        case ThumbAction::Go:
+            OpenPage(pageNo);
+            break;
+        case ThumbAction::AddFavorite:
+            if (CanEditPageFavorites()) {
+                AddFavoriteForPage(w, pageNo);
+            }
+            break;
+        case ThumbAction::RemoveFavorite:
+            if (CanEditPageFavorites()) {
+                DelFavorite(source->filePath, pageNo, ctrl);
+            }
+            break;
+        case ThumbAction::SaveImage:
+            ShowSavePageAsImageDialog(w, pageNo);
+            break;
+        case ThumbAction::Extract:
+            ShowPdfExtractPageDialog(w, pageNo);
+            break;
+        default:
+            break;
+    }
+}
+
+void PageThumbnailsCtrl::OnThumbContextMenu(VirtMouseEvent* ev) {
+    ev->didHandle = true;
+    ShowPageMenu(PageAtPoint(ev->pt), HwndClientToScreen(root->hwnd, ev->ptWindow));
+}
+
+void PageThumbnailsCtrl::ShowSelectedMenu() {
+    if (!root) {
+        return;
+    }
+    Rect page = PageRect(selectedPage);
+    Point anchor = page.IsEmpty() ? OriginInWindow() : Point{page.x, page.Bottom()};
+    ShowPageMenu(selectedPage, HwndClientToScreen(root->hwnd, anchor));
 }
 
 // the page a navigation key moves to, 0 for other keys
@@ -791,7 +899,7 @@ void PageThumbnailsCtrl::HandleKey(int vkey) {
         return;
     }
     if (vkey == VK_RETURN) {
-        OpenSelectedPage();
+        OpenPage(selectedPage);
         return;
     }
     int pageNo = PageForKey(this, vkey);
@@ -811,7 +919,7 @@ void PageThumbnailsCtrl::OnThumbKeyDown(VirtKeyEvent* ev) {
     ShowFocusRing(true);
     int pageNo = PageForKey(this, ev->vkey);
     SelectPage(pageNo);
-    OpenSelectedPage();
+    OpenPage(pageNo);
     ev->didHandle = true;
 }
 

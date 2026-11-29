@@ -15,6 +15,7 @@ HMENU BuildMenuFromDef(MenuDef* menuDefs, HMENU menu, BuildMenuCtx* ctx);
 void RemoveBadMenuSeparators(HMENU menu);
 HMENU BuildMenu(MainWindow* win);
 void OnWindowContextMenu(MainWindow* win, int x, int y);
+bool PostContextMenuKey(const MSG& msg, HWND owner);
 enum class HomeMenuInput {
     Mouse,
     Keyboard
