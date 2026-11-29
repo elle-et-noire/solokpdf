@@ -662,9 +662,12 @@ function citationPath(path) {
   var normalized = path.replace(/\\/g, '/').replace(/\/+/g, (run, i) => i === 0 && run.length > 1 ? '//' : '/');
   return normalized.replace(/^\/\/\?\/UNC\//i, '//').replace(/^\/\/\?\//, '');
 }
-function addPageSource(source) {
-  if (chatViewId && source.documentKey === chatDocumentKey && Number.isSafeInteger(source.page) && source.page > 0) {
-    pageSources.set(source.page, source.document);
+function addPageSource(sources) {
+  if (!chatViewId) return;
+  for (var source of sources) {
+    if (source.documentKey === chatDocumentKey && Number.isSafeInteger(source.page) && source.page > 0) {
+      pageSources.set(source.page, source.document);
+    }
   }
 }
 function citationNode(attributes) {

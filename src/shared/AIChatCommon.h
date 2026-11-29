@@ -76,7 +76,8 @@ bool AIChatStopJob(void* job);
 AIChatJobState AIChatGetJobState(void* job);
 TempStr CodexDocKeyTemp(Str document);
 TempStr CodexPageSourceTemp(Str document, int pageNo);
-TempStr CodexPagePromptTemp(Str question, Str source, Str pageText);
+TempStr CodexPageEntryTemp(Str source, Str pageText);
+TempStr CodexPagePromptTemp(Str question, Str pages);
 #endif
 
 // updates flowing from a provider (reader thread or history parsing)

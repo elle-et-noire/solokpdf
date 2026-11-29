@@ -63,6 +63,18 @@ function findPageOption(panel: number, prefix: string): number {
   return page;
 }
 
+function findPageRange(panel: number): number {
+  let range = 0;
+  enumChildWindows(panel, (hwnd) => {
+    if (!isWindowVisible(hwnd) || getClassName(hwnd) !== "Edit" || getWindowLong(hwnd, GWL_STYLE) & ES_MULTILINE)
+      return true;
+    range = hwnd;
+    return false;
+  });
+  if (!range) throw new Error("The page range field did not appear");
+  return range;
+}
+
 async function checkPagePrompt(run: ChatWindow, expected: string): Promise<string> {
   sendText(run.input, "check page context");
   sendMessage(run.input, WM_KEYDOWN, VK_RETURN, 0);
@@ -84,6 +96,17 @@ async function checkCodexPage(run: ChatWindow): Promise<void> {
     (text) => text === "Page 2 text · a.pdf",
   );
   await checkPagePrompt(run, "page 2 only");
+  const range = findPageRange(run.panel);
+  sendText(run.input, "check page context");
+  const sentCount = () => readFileSync(run.log, "utf8").split(">>> user: check page context").length;
+  const before = sentCount();
+  for (const invalid of ["9", "4294967297"]) {
+    sendText(range, invalid);
+    sendMessage(run.input, WM_KEYDOWN, VK_RETURN, 0);
+    if (getControlText(run.input) !== "check page context" || sentCount() !== before) {
+      throw new Error(`Sending invalid page range ${invalid} must keep the draft`);
+    }
+  }
   sendMessage(page, BM_CLICK, 0, 0);
   if (sendMessage(page, BM_GETCHECK, 0, 0) !== 0n) throw new Error("Could not remove the page attachment");
   await checkPagePrompt(run, "question only");
@@ -147,11 +170,11 @@ async function checkCitationView(run: ChatWindow, url: string, citation: string)
     { error: "The citation reply was not displayed" },
   );
   if (
-    snapshot.buttons.join(" | ") !== "a.pdf · page 2 | a.pdf · page 2" ||
+    snapshot.buttons.join(" | ") !== "a.pdf · page 2 | a.pdf · page 2 | a.pdf · page 1" ||
     snapshot.code.length !== 2 ||
     snapshot.code.some((text) => text !== citation) ||
     snapshot.links.length !== 0 ||
-    !snapshot.text.includes("Wrong page: a.pdf · page 1") ||
+    !snapshot.text.includes("Wrong page: a.pdf · page 3") ||
     !snapshot.text.includes("Other file: a.pdf · page 2") ||
     !snapshot.text.includes("No page: output.pdf")
   ) {
@@ -217,7 +240,7 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
   mkdirSync(appdata);
   writeFileSync(join(appdata, SETTINGS_FILE), "RestoreSession = false\nReuseInstance = false\n");
   const docs = ["a.pdf", "b.pdf"].map((name) => join(root, name));
-  for (const doc of docs) writeFileSync(doc, makeTopBottomPdf(2));
+  for (const doc of docs) writeFileSync(doc, makeTopBottomPdf(3));
   const cache = join(root, "models_cache.json");
   const updateCatalog = (smallEfforts: string[]) =>
     writeFileSync(
@@ -447,7 +470,8 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
     const absolute = citation.replace('"a.pdf"', `"${docs[0].replaceAll("\\", "\\\\")}"`);
     const reply = [
       `Known: ${citation} and ${absolute}`,
-      `Wrong page: ${citation.replace('"2"', '"1"')}`,
+      `Also attached: ${citation.replace('"2"', '"1"')}`,
+      `Wrong page: ${citation.replace('"2"', '"3"')}`,
       `Other file: ${citation.replace('"a.pdf"', '"../a.pdf"')}`,
       ':codex-file-citation{path="unattached.pdf" page_number="2" purpose="output"}',
       'No page: :codex-file-citation{path="output.pdf" purpose="output"}',
@@ -468,15 +492,15 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
     });
     try {
       const url = await chatDebugUrl(liveProfile);
-      sendCommandSync(live.frame, cmdId("CmdGoToFirstPage"));
-      sendCommandSync(live.frame, cmdId("CmdGoToNextPage"));
-      await pollUntil(() => findPageOption(live.panel, "Page 2 text"), Boolean);
+      sendCommandSync(live.frame, cmdId("CmdGoToLastPage"));
+      await pollUntil(() => findPageOption(live.panel, "Page 3 text"), Boolean);
+      sendText(findPageRange(live.panel), "1-2");
       sendText(live.input, "check page citations");
       sendMessage(live.input, WM_KEYDOWN, VK_RETURN, 0);
       await checkCitationView(live, url, citation);
       const prompt = readFileSync(captured, "utf8");
-      if (!prompt.includes("page 2 top") || !prompt.includes("Cite the attached PDF page")) {
-        throw new Error("The citation was not backed by a page attachment");
+      if (!prompt.includes("page 1 top") || !prompt.includes("page 2 top") || prompt.includes("page 3 top")) {
+        throw new Error("Codex did not receive exactly the selected range");
       }
       writeRollout(ids[0], prompt, reply);
     } finally {

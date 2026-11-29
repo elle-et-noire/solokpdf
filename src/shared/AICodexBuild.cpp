@@ -643,27 +643,47 @@ TempStr CodexPageSourceTemp(Str document, int pageNo) {
                json::EscapeStrTemp(path::GetBaseNameTemp(document)), pageNo, CodexDocKeyTemp(document));
 }
 
-TempStr CodexPagePromptTemp(Str question, Str source, Str pageText) {
-    return fmt("%s%s%s{\"source\":%s,\"text\":\"%s\"}", question, kCodexPageContext, kCodexCitationGuide, source,
-               json::EscapeStrTemp(pageText));
+TempStr CodexPageEntryTemp(Str source, Str pageText) {
+    return fmt("{\"source\":%s,\"text\":\"%s\"}", source, json::EscapeStrTemp(pageText));
 }
 
-static TempStr CodexRolloutSourceTemp(Str context) {
+TempStr CodexPagePromptTemp(Str question, Str pages) {
+    return fmt("%s%s%s[%s]", question, kCodexPageContext, kCodexCitationGuide, pages);
+}
+
+static TempStr CodexRolloutSourcesTemp(Str context) {
     if (!str::TrimPrefix(context, kCodexCitationGuide)) return {};
+    str::Builder sources;
     Str document;
     Str key;
     Str page;
+    auto addSource = [&] {
+        if (len(document) == 0 || len(key) == 0 || len(page) == 0) return;
+        if (len(sources) > 0) sources.AppendChar(',');
+        sources.Append(fmt("{\"document\":\"%s\",\"page\":%s,\"documentKey\":\"%s\"}", json::EscapeStrTemp(document),
+                           page, json::EscapeStrTemp(key)));
+    };
+    // Older prompts store one object at the root.
+    int index = -1;
     json::Reader reader(context);
     for (json::Value& v : reader) {
-        if (v.type == json::Type::String && json::PathMatch(v.path, StrL("/source"), StrL("/document")))
+        StrNode* field = v.path;
+        int current = json::PathSegIndex(field);
+        if (current != index) {
+            addSource();
+            document = key = page = {};
+            index = current;
+        }
+        if (current >= 0) field = field->next;
+        if (v.type == json::Type::String && json::PathMatch(field, StrL("/source"), StrL("/document")))
             document = v.value;
-        if (v.type == json::Type::String && json::PathMatch(v.path, StrL("/source"), StrL("/documentKey")))
+        if (v.type == json::Type::String && json::PathMatch(field, StrL("/source"), StrL("/documentKey")))
             key = v.value;
-        if (v.type == json::Type::Number && json::PathMatch(v.path, StrL("/source"), StrL("/page"))) page = v.value;
+        if (v.type == json::Type::Number && json::PathMatch(field, StrL("/source"), StrL("/page"))) page = v.value;
     }
-    if (!reader.Ok() || len(document) == 0 || len(key) == 0 || len(page) == 0) return {};
-    return fmt("{\"document\":\"%s\",\"page\":%s,\"documentKey\":\"%s\"}", json::EscapeStrTemp(document), page,
-               json::EscapeStrTemp(key));
+    addSource();
+    if (!reader.Ok() || len(sources) == 0) return {};
+    return fmt("[%s]", ToStr(sources));
 }
 #endif
 
@@ -685,7 +705,7 @@ static TempStr ExtractCodexRolloutUserTextTemp(Str line, Str* source) {
     Str context;
     if (str::Cut(text, kCodexPageContext, &question, &context)) {
         text = str::DupTemp(question);
-        if (source) *source = CodexRolloutSourceTemp(context);
+        if (source) *source = CodexRolloutSourcesTemp(context);
     }
 #endif
     if (len(text) == 0 || IsCodexInjectedUserText(text)) {

@@ -87,6 +87,7 @@ struct AIChatTabState {
 #if !defined(SUMATRA_NG)
     Str codexNewDocument;
     Str codexNewQuestion;
+    Str codexPageRange;
     bool codexSessionChosen = false;
     bool codexOmitPage = false;
     void* processJob = nullptr;
