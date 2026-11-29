@@ -17,11 +17,13 @@ struct AIChatSessionInfo {
     Str project;
     i64 timestamp;
     bool folderHistory = false;
+
+    void Free();
 };
 
 #if !defined(SUMATRA_NG)
-void CollectCodexDocSessions(Str document, Vec<AIChatSessionInfo>& sessions);
 void RecordCodexSession(Str id, Str document, Str question);
+void RecordClaudeSession(Str id, Str document);
 TempStr CodexSavedTitleTemp(Str id);
 bool RenameCodexSession(Str id, Str name);
 #endif
@@ -77,6 +79,8 @@ AIChatJobState AIChatGetJobState(void* job);
 bool AIChatUsesPageContext(int provider);
 TempStr AIChatDocKeyTemp(Str document);
 TempStr AIChatPageWorkDirTemp(Str document);
+TempStr AIChatSessionFileTemp(Str store, Str id, Str suffix);
+bool AIChatSaveSessionFile(Str dst, Str data);
 TempStr AIChatPageSourceTemp(Str document, int pageNo);
 TempStr AIChatPageEntryTemp(Str source, Str pageText, int imageNumber);
 TempStr AIChatPagePromptTemp(Str question, Str pages);
@@ -188,7 +192,7 @@ struct AIChatProvider {
     virtual Str GetBgColor() = 0;
     virtual void CollectSessions(Str dir, Vec<AIChatSessionInfo>& sessions) = 0;
 #if !defined(SUMATRA_NG)
-    virtual void CollectPageSessions(Str, Vec<AIChatSessionInfo>&) {}
+    virtual void CollectDocSessions(Str, Vec<AIChatSessionInfo>&) {}
     virtual bool LoadPageSessionHistory(MainWindow*, Str, Str) { return false; }
 #endif
     // replay a session from disk into the chat via AIChatHistory* helpers

@@ -204,6 +204,10 @@ static void UpdateRenameSession(MainWindow* win) {
     win->aiChatRenameBtn->SetText(editing ? StrL("Save Name") : StrL("Rename"));
 }
 
+static bool HasDocSessions(AIChatProvider* p) {
+    return p->backend == AIChatBackend::Codex || AIChatUsesPageContext((int)p->backend);
+}
+
 static void PopulateSessionCombo(MainWindow* win) {
     AIChatProvider* p = CurrentProvider(win);
     if (!win->aiChatSessionCombo || !p) {
@@ -225,17 +229,15 @@ static void PopulateSessionCombo(MainWindow* win) {
 
     TempStr dir = path::GetDirTemp(tab->filePath);
     Vec<AIChatSessionInfo> sessions;
-    bool codex = p->backend == AIChatBackend::Codex;
-    if (codex) {
-        CollectCodexDocSessions(tab->filePath, sessions);
+    bool docSessions = HasDocSessions(p);
+    if (docSessions) {
+        p->CollectDocSessions(tab->filePath, sessions);
     } else {
         p->CollectSessions(dir, sessions);
-        p->CollectPageSessions(tab->filePath, sessions);
-        AIChatSortSessionsByTimestampDesc(sessions);
     }
 
-    if (codex && !st->codexSessionChosen && IsAIChatSupportedForTab(tab)) {
-        st->codexSessionChosen = true;
+    if (docSessions && !st->documentSessionChosen && IsAIChatSupportedForTab(tab)) {
+        st->documentSessionChosen = true;
         for (const AIChatSessionInfo& session : sessions) {
             if (session.folderHistory) continue;
             str::ReplaceWithCopy(&st->sessionId, session.sessionId);
@@ -261,7 +263,7 @@ static void PopulateSessionCombo(MainWindow* win) {
 
     // if current tab has a session but it wasn't found on disk, add it anyway
     if (st->sessionId && !foundCurrent) {
-        TempStr title = codex ? CodexSavedTitleTemp(st->sessionId) : TempStr{};
+        TempStr title = p->backend == AIChatBackend::Codex ? CodexSavedTitleTemp(st->sessionId) : TempStr{};
         items.Append(len(title) ? title : StrL("(current session)"));
         win->aiChatSessionIds.Append(st->sessionId);
         selectedIdx = len(sessions) + 1;
@@ -1238,6 +1240,7 @@ static void LaunchChatTurn(MainWindow* win, AIChatTabState* st, AIChatCmdArgs ar
     }
     SafeCloseThreadHandle(&readThread);
     if (args.isNewSession && p->generatesSessionId) str::ReplaceWithCopy(&st->sessionId, args.sessionId);
+    if (args.isNewSession && writer->claudeStream) RecordClaudeSession(args.sessionId, args.filePath);
     if (p->backend == AIChatBackend::Codex && args.isNewSession) {
         str::ReplaceWithCopy(&st->codexNewDocument, args.filePath);
         str::ReplaceWithCopy(&st->codexNewQuestion, writer->question);
@@ -1585,8 +1588,8 @@ static LRESULT CALLBACK WndProcAIChatBox(HWND hwnd, UINT msg, WPARAM wp, LPARAM 
         case WM_TIMER:
             if (wp == kTimerAutoSelectSession) {
                 KillTimer(hwnd, kTimerAutoSelectSession);
-                if (win->aiChatProvider != (int)AIChatBackend::Codex &&
-                    !ChatIsWorking(GetTabState(win->CurrentTab(), win->aiChatProvider))) {
+                AIChatProvider* p = CurrentProvider(win);
+                if (p && !HasDocSessions(p) && !ChatIsWorking(GetTabState(win->CurrentTab(), win->aiChatProvider))) {
                     AutoSelectRecentSession(win);
                     PopulateSessionCombo(win);
                 }
@@ -2158,7 +2161,7 @@ void OnAIChatToggle(MainWindow* win, int providerId) {
         // if the webview was recreated (provider change), its navigationCompleted
         // callback replays the chat once the new page has loaded
         // defer auto-select so SetHtml has time to load the page
-        if (p->backend != AIChatBackend::Codex) SetTimer(win->hwndAiChatBox, kTimerAutoSelectSession, 500, nullptr);
+        if (!HasDocSessions(p)) SetTimer(win->hwndAiChatBox, kTimerAutoSelectSession, 500, nullptr);
     }
     ScheduleUiUpdate(win);
 }

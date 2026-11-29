@@ -88,7 +88,7 @@ struct AIChatTabState {
     Str codexNewDocument;
     Str codexNewQuestion;
     Str chatPageRange;
-    bool codexSessionChosen = false;
+    bool documentSessionChosen = false;
     bool omitChatPage = false;
     bool chatPageImages = false;
     HANDLE preparingChatPages = nullptr;

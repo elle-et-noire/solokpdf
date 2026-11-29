@@ -209,6 +209,29 @@ TempStr AIChatPageWorkDirTemp(Str document) {
     return path::JoinTemp(GetAppDataDirTemp(), StrL("AIChatPages"), AIChatDocKeyTemp(document));
 }
 
+TempStr AIChatSessionFileTemp(Str store, Str id, Str suffix) {
+    if (!HasPermission(Perm::DiskAccess) || len(id) != 36) return {};
+    for (int i = 0; i < len(id); i++) {
+        char c = id.s[i];
+        bool sep = i == 8 || i == 13 || i == 18 || i == 23;
+        if (sep ? c != '-' : !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))) {
+            return {};
+        }
+    }
+    return path::JoinTemp(GetAppDataDirTemp(), store, fmt("%s%s", id, suffix));
+}
+
+bool AIChatSaveSessionFile(Str dst, Str data) {
+    if (len(dst) == 0 || !HasPermission(Perm::SavePreferences) || !dir::CreateAll(path::GetDirTemp(dst))) {
+        return false;
+    }
+    TempStr staged = file::CreateTempNear(dst);
+    if (len(staged) == 0) return false;
+    if (file::WriteFile(staged, data) && file::RenameReplace(dst, staged)) return true;
+    file::Delete(staged);
+    return false;
+}
+
 TempStr AIChatPageSourceTemp(Str document, int pageNo) {
     return fmt("{\"document\":\"%s\",\"page\":%d,\"documentKey\":\"%s\"}",
                json::EscapeStrTemp(path::GetBaseNameTemp(document)), pageNo, AIChatDocKeyTemp(document));
@@ -303,12 +326,14 @@ bool AIChatJsonlReader::Next(Str& line) {
     return false;
 }
 
+void AIChatSessionInfo::Free() {
+    str::Free(sessionId);
+    str::Free(display);
+    str::Free(project);
+}
+
 void AIChatFreeSessions(Vec<AIChatSessionInfo>& sessions) {
-    for (int i = 0; i < len(sessions); i++) {
-        str::Free(sessions[i].sessionId);
-        str::Free(sessions[i].display);
-        str::Free(sessions[i].project);
-    }
+    for (AIChatSessionInfo& session : sessions) session.Free();
     VecReset(sessions);
 }
 

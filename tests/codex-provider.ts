@@ -311,16 +311,20 @@ async function checkClaudePages(mockDir: string): Promise<void> {
   copyFileSync(join(mockDir, "codex.exe"), join(bin, "claude.exe"));
   const wslPdf = process.env.SOLOKPDF_TEST_WSL_PDF;
   const doc = wslPdf || join(root, "a.pdf");
+  const otherDoc = join(root, "b.pdf");
   if (!wslPdf) writeFileSync(doc, makeTopBottomPdf(3));
+  if (!wslPdf) writeFileSync(otherDoc, makeTopBottomPdf(3));
   if (!existsSync(doc)) throw new Error(`Missing PDF fixture at ${doc}`);
   const captured = join(root, "prompt.txt");
   const stopTrace = join(root, "claude-stop.jsonl");
   const question = "check page citations";
+  const legacy = "Folder history: legacy Claude question";
+  let sessionId = "";
   const reply = 'Source: :codex-file-citation{path="a.pdf" page_number="2" purpose="source"}';
-  for (const phase of ["live", "history"] as const) {
+  for (const phase of wslPdf ? ["live", "history"] : ["live", "history", "other"]) {
     const profile = join(root, phase);
     const log = join(root, `${phase}.log`);
-    const run = await launchControlled(["-appdata", root, "-log-to-file", log, doc], {
+    const run = await launchControlled(["-appdata", root, "-log-to-file", log, phase === "other" ? otherDoc : doc], {
       env: {
         SOLOKPDF_TEST_AI_HOME: root,
         SOLOKPDF_CITATION_PROMPT: captured,
@@ -344,6 +348,16 @@ async function checkClaudePages(mockDir: string): Promise<void> {
         return result;
       }, Boolean);
       const panel = getParentWindow(input);
+      const combo = chatCombo(panel);
+      if (phase === "other") {
+        const items = comboItems(combo);
+        if (selectedSession(combo) !== "+ New Session" || items.includes(question) || !items.includes(legacy)) {
+          throw new Error(`Claude offered the wrong document's conversation: ${items.join(", ")}`);
+        }
+        selectCombo(panel, combo, legacy);
+        if (selectedSession(combo) !== legacy) throw new Error("Claude folder history could not be selected");
+        continue;
+      }
       const url = await chatDebugUrl(profile, "claude");
       const readPrompt = async () => {
         if (existsSync(captured)) unlinkSync(captured);
@@ -386,13 +400,15 @@ async function checkClaudePages(mockDir: string): Promise<void> {
         ) {
           throw new Error(`Unexpected Claude launch arguments: ${command()}`);
         }
+        sessionId = /--session-id ([\da-f-]+)/i.exec(command())?.[1] ?? "";
+        if (!sessionId) throw new Error("Claude did not receive a session ID");
         const project = dirname(doc)
           .replace(/[:\\/_ ]/g, "-")
           .replace(/-$/, "");
         const history = join(root, ".claude", "projects", project);
         mkdirSync(history, { recursive: true });
         writeFileSync(
-          join(history, "10000000-0000-4000-8000-000000000000.jsonl"),
+          join(history, `${sessionId}.jsonl`),
           [
             { role: "user", content: blocks },
             {
@@ -406,8 +422,15 @@ async function checkClaudePages(mockDir: string): Promise<void> {
             .map((event) => JSON.stringify(event))
             .join("\n") + "\n",
         );
+        writeFileSync(
+          join(history, "10000000-0000-4000-8000-000000000000.jsonl"),
+          JSON.stringify({ role: "user", content: "legacy Claude question" }) + "\n",
+        );
       } else {
-        selectCombo(panel, chatCombo(panel), question);
+        const items = comboItems(combo);
+        if (selectedSession(combo) !== question || !items.includes(legacy)) {
+          throw new Error(`Claude did not automatically restore the document's session: ${items.join(", ")}`);
+        }
       }
       await pollUntil(
         () =>
@@ -439,7 +462,7 @@ async function checkClaudePages(mockDir: string): Promise<void> {
       const page = findPageOption(panel, "Page");
       sendMessage(page, BM_CLICK, 0, 0);
       const resumed = JSON.parse(await readPrompt()).message.content;
-      if (resumed.length !== 1 || resumed[0].text !== question || !command().includes("--resume")) {
+      if (resumed.length !== 1 || resumed[0].text !== question || !command().includes(`--resume "${sessionId}"`)) {
         throw new Error("Claude resume should send only the question when attachment is off");
       }
       if (phase === "history") {
@@ -606,7 +629,7 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
       selectCombo(run.panel, run.effort, "Effort: High");
       renameSync(folder, moved);
       send("hold native turn");
-      await pollUntil(() => evalChat(url, "document.body.textContent.includes('native partial')"), Boolean);
+      await pollUntil(() => evalChat(url, "document.body?.textContent.includes('native partial') ?? false"), Boolean);
       const readRequests = () =>
         readFileSync(trace, "utf8")
           .trim()
@@ -642,20 +665,31 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
       if (!(await evalChat(url, "document.body.textContent.includes('native partial')"))) {
         throw new Error("Stopping the Codex turn removed the partial answer");
       }
+      renameSync(moved, folder);
+      const sandbox = chatCombo(run.panel, "Workspace write");
+      selectCombo(run.panel, sandbox, "Read-only");
+      selectCombo(run.panel, sandbox, "Workspace write");
       send("native follow-up");
       await pollUntil(
         () => isWindowEnabled(run.input) && readFileSync(run.log, "utf8").includes("<<< text: native follow-up"),
         Boolean,
       );
-      if (
-        !readRequests().some(({ method, params }) => method === "thread/resume" && params.threadId === stop.threadId)
-      ) {
-        throw new Error("The follow-up did not resume the interrupted conversation");
+      const resume = readRequests().find(({ method }) => method === "thread/resume")?.params;
+      if (resume?.threadId !== stop.threadId || resume?.sandbox !== "workspace-write") {
+        throw new Error("The follow-up did not resume the interrupted conversation with the selected Sandbox");
       }
       writeFileSync(`${trace}.exec`, "");
       sendMessage(findPageOption(run.panel, "Include page images"), BM_CLICK, 0, 0);
-      const log = await checkPagePrompt(run, "page 2 only");
-      const exec = log.split("gpt-5.5 >>> cmd: ").at(-1) ?? "";
+      selectCombo(run.panel, sandbox, "Read-only");
+      const normalLog = await checkPagePrompt(run, "page 2 only");
+      const normalExec = normalLog.split("gpt-5.5 >>> cmd: ").at(-1) ?? "";
+      if (!normalExec.includes("exec --sandbox read-only resume") || !normalExec.includes(`"${stop.threadId}"`)) {
+        throw new Error("The CLI fallback did not resume the conversation with the selected Sandbox");
+      }
+      renameSync(folder, moved);
+      selectCombo(run.panel, sandbox, "Full access");
+      const restrictedLog = await checkPagePrompt(run, "page 2 only");
+      const exec = restrictedLog.split("gpt-5.5 >>> cmd: ").at(-1) ?? "";
       if (
         !exec.includes("exec -C") ||
         !exec.includes("--sandbox read-only") ||
@@ -870,7 +904,9 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
       }
       const log = readFileSync(live.log, "utf8");
       const args = [...log.matchAll(/--image=(?:"([^"]+\.png)"|([^\s]+\.png))/g)];
-      if (!log.includes("exec resume") || args.length !== 2) throw new Error("Codex resume did not receive two images");
+      if (!/\bexec --sandbox \S+ resume\b/.test(log) || args.length !== 2) {
+        throw new Error("Codex resume did not receive two images");
+      }
       await pollUntil(() => args.every((arg) => !existsSync(arg[1] ?? arg[2]!)), Boolean);
       writeRollout(ids[0], prompt, reply);
     } finally {

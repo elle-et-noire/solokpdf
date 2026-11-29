@@ -12,6 +12,9 @@
 
 #include "Settings.h"
 #include "AppSettings.h"
+#if !defined(SUMATRA_NG)
+#include "SumatraPDF.h"
+#endif
 #include "Translations.h"
 
 #include "AIChatTypes.h"
@@ -178,6 +181,18 @@ void AIChatLoadSessionHistory(MainWindow* win, Str sessionPath) {
 static const Str kClaudeSessionRoots[] = {StrL(".claude/projects")};
 
 #if !defined(SUMATRA_NG)
+static TempStr ClaudeDocFileTemp(Str id) {
+    return AIChatSessionFileTemp(StrL("claude-sessions"), id, StrL(".document"));
+}
+
+void RecordClaudeSession(Str id, Str document) {
+    Str path = ClaudeDocFileTemp(id);
+    if (len(path) == 0 || file::Exists(path) || !HasPermission(Perm::SavePreferences)) return;
+    if (!AIChatSaveSessionFile(path, AIChatDocKeyTemp(document))) {
+        logf("Could not save Claude Code session %s\n", id);
+    }
+}
+
 void AppendClaudeChatImage(str::Builder& blocks, Str png) {
     blocks.Append(
         StrL(",{\"type\":\"image\",\"source\":{\"type\":\"base64\",\"media_type\":\"image/png\",\"data\":\""));
@@ -253,9 +268,27 @@ struct ClaudeCodeProvider : AIChatProvider {
     }
 
 #if !defined(SUMATRA_NG)
-    void CollectPageSessions(Str document, Vec<AIChatSessionInfo>& sessions) override {
+    void CollectDocSessions(Str document, Vec<AIChatSessionInfo>& sessions) override {
         Str dir = AIChatPageWorkDirTemp(document);
-        if (dir::Exists(dir)) CollectSessions(dir, sessions);
+        CollectSessions(dir, sessions);
+        CollectSessions(path::GetDirTemp(document), sessions);
+
+        Str documentKey = AIChatDocKeyTemp(document);
+        for (int i = len(sessions) - 1; i >= 0; i--) {
+            AIChatSessionInfo& session = sessions[i];
+            Str path = ClaudeDocFileTemp(session.sessionId);
+            Str key = path ? file::ReadFile(path) : Str{};
+            bool hasKey = len(key) > 0;
+            bool matches = str::Eq(key, documentKey);
+            str::Free(key);
+            if (hasKey && !matches) {
+                session.Free();
+                VecRemoveAt(sessions, i);
+                continue;
+            }
+            // The attachment-only working directory is already specific to this PDF.
+            session.folderHistory = !hasKey && !path::IsSame(session.project, dir);
+        }
     }
 
     bool LoadPageSessionHistory(MainWindow* win, Str id, Str document) override {

@@ -391,9 +391,8 @@ static bool StartCodexThread(CodexChatPipe& pipe, const AIChatCmdArgs& args) {
     constexpr Str kSandboxes[] = {StrL("read-only"), StrL("workspace-write"), StrL("danger-full-access")};
     Str sandbox = args.pageContextOnly ? kSandboxes[0] : args.flag ? kSandboxes[2] : kSandboxes[args.option];
     str::Builder params;
-    params.Append(fmt("{\"model\":\"%s\",\"cwd\":\"%s\",\"approvalPolicy\":\"never\"", json::EscapeStrTemp(args.model),
-                      json::EscapeStrTemp(args.dir)));
-    if (args.isNewSession || args.pageContextOnly || args.flag) params.Append(fmt(",\"sandbox\":\"%s\"", sandbox));
+    params.Append(fmt("{\"model\":\"%s\",\"cwd\":\"%s\",\"approvalPolicy\":\"never\",\"sandbox\":\"%s\"",
+                      json::EscapeStrTemp(args.model), json::EscapeStrTemp(args.dir), sandbox));
     if (args.isNewSession) {
         params.Append(StrL(",\"historyMode\":\"legacy\""));
     } else {
@@ -562,40 +561,8 @@ static TempStr CodexTitleTemp(Str text) {
     return len(title) > 0 ? ShortenStringUtf8Temp(str::DupTemp(title), kCodexTitleLength) : TempStr{};
 }
 
-static bool IsCodexSessionId(Str id) {
-    if (len(id) != 36) {
-        return false;
-    }
-    for (int i = 0; i < len(id); i++) {
-        char c = id.s[i];
-        bool sep = i == 8 || i == 13 || i == 18 || i == 23;
-        if (sep ? c != '-' : !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))) {
-            return false;
-        }
-    }
-    return true;
-}
-
 static TempStr CodexSessionFileTemp(Str id, Str suffix) {
-    if (!HasPermission(Perm::DiskAccess) || !IsCodexSessionId(id)) {
-        return {};
-    }
-    return path::JoinTemp(GetAppDataDirTemp(), StrL("codex-sessions"), fmt("%s%s", id, suffix));
-}
-
-static bool SaveCodexSessionFile(Str dst, Str data) {
-    if (len(dst) == 0 || !HasPermission(Perm::SavePreferences) || !dir::CreateAll(path::GetDirTemp(dst))) {
-        return false;
-    }
-    TempStr staged = file::CreateTempNear(dst);
-    if (len(staged) == 0) {
-        return false;
-    }
-    if (file::WriteFile(staged, data) && file::RenameReplace(dst, staged)) {
-        return true;
-    }
-    file::Delete(staged);
-    return false;
+    return AIChatSessionFileTemp(StrL("codex-sessions"), id, suffix);
 }
 
 void RecordCodexSession(Str id, Str document, Str question) {
@@ -606,14 +573,14 @@ void RecordCodexSession(Str id, Str document, Str question) {
     TempStr title = CodexTitleTemp(question);
     TempStr data =
         fmt("{\"document\":\"%s\",\"title\":\"%s\"}\n", json::EscapeStrTemp(document), json::EscapeStrTemp(title));
-    if (!SaveCodexSessionFile(dst, data)) {
+    if (!AIChatSaveSessionFile(dst, data)) {
         logf("Could not save Codex session %s\n", id);
     }
 }
 
 bool RenameCodexSession(Str id, Str name) {
     TempStr title = CodexTitleTemp(name);
-    return len(title) > 0 && SaveCodexSessionFile(CodexSessionFileTemp(id, StrL(".name")), title);
+    return len(title) > 0 && AIChatSaveSessionFile(CodexSessionFileTemp(id, StrL(".name")), title);
 }
 
 struct CodexSessionDoc {
@@ -810,12 +777,6 @@ static void CollectCodexSessions(Str dir, Vec<AIChatSessionInfo>& sessions, Str 
     AIChatSortSessionsByTimestampDesc(sessions);
 }
 
-#if !defined(SUMATRA_NG)
-void CollectCodexDocSessions(Str document, Vec<AIChatSessionInfo>& sessions) {
-    CollectCodexSessions(path::GetDirTemp(document), sessions, document);
-}
-#endif
-
 static bool IsCodexInjectedUserText(Str text) {
     if (len(text) == 0) {
         return true;
@@ -983,6 +944,12 @@ struct CodexBuildProvider : AIChatProvider {
 
     void CollectSessions(Str dir, Vec<AIChatSessionInfo>& sessions) override { CollectCodexSessions(dir, sessions); }
 
+#if !defined(SUMATRA_NG)
+    void CollectDocSessions(Str document, Vec<AIChatSessionInfo>& sessions) override {
+        CollectCodexSessions(path::GetDirTemp(document), sessions, document);
+    }
+#endif
+
     void LoadSessionHistory(MainWindow* win, Str sessionId, Str dir) override {
         LoadCodexSessionHistory(win, sessionId, dir);
     }
@@ -1031,12 +998,13 @@ struct CodexBuildProvider : AIChatProvider {
                        QuoteCmdLineArgTemp(args.dir), QuoteCmdLineArgTemp(args.model), sandboxes[args.option],
                        promptArgs);
         }
-        if (skipFlag) {
-            return fmt("%s exec resume --json --skip-git-repo-check -m %s %s %s %s", command,
-                       QuoteCmdLineArgTemp(args.model), skipFlag, args.sessionId, promptArgs);
-        }
-        return fmt("%s exec resume --json --skip-git-repo-check -m %s %s %s", command, QuoteCmdLineArgTemp(args.model),
-                   args.sessionId, promptArgs);
+#if !defined(SUMATRA_NG)
+        command = fmt("%s exec --sandbox %s", command, sandboxes[args.option]);
+#else
+        command = fmt("%s exec", command);
+#endif
+        return fmt("%s resume --json --skip-git-repo-check -m %s %s %s %s", command, QuoteCmdLineArgTemp(args.model),
+                   skipFlag, QuoteCmdLineArgTemp(args.sessionId), promptArgs);
     }
 
     void ParseStreamLine(Str line, AIChatStreamCtx* ctx) override {
