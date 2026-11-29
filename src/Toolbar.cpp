@@ -3066,7 +3066,7 @@ static bool OnCtlColor(MainWindow* win, VirtHostNativeMsg* ev) {
 static bool OnCaptionDrag(MainWindow* win, VirtHostNativeMsg* ev) {
     HWND hwnd = win->hwndToolbar;
     Point pt = {GET_X_LPARAM(ev->lp), GET_Y_LPARAM(ev->lp)};
-    HWND childAtPoint = ChildWindowFromPoint(hwnd, ToPOINT(pt));
+    HWND childAtPoint = HwndChildFromPoint(hwnd, pt);
     bool overChild = childAtPoint && childAtPoint != hwnd;
     // layout bounds are physical-left; WM_LBUTTONDOWN x is mirrored on RTL
     Point hitPt = pt;
@@ -3116,7 +3116,7 @@ static bool ToolbarContextMenu(MainWindow* win, Point pt) {
     HWND hwnd = win->hwndToolbar;
     Point client = HwndScreenToClient(hwnd, pt);
     if (!HwndClientRect(hwnd).Contains(client)) return false;
-    HWND child = ChildWindowFromPoint(hwnd, ToPOINT(client));
+    HWND child = HwndChildFromPoint(hwnd, client);
     UnmirrorRtl(hwnd, client);
     VirtCtrl* hit = ToolbarItemFromPoint(win, client);
     if ((child && child != hwnd) || (hit && hit->id != 0)) return false;

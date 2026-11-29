@@ -26,7 +26,6 @@ const allowed: Record<string, string> = {
   "shared/ExplorerQuickLook.cpp:ExplorerTopLevel": "system-wide: is Explorer the foreground app",
   "shared/ExplorerQuickLook.cpp:ExplorerForegroundAllowsPreview": "system-wide: is Explorer the foreground app",
   "shared/ExplorerQuickLook.cpp:QuickLookKeyboardProc": "low-level keyboard hook: which app gets Space",
-  "Toolbar.cpp:OnCaptionDrag": "child hit test at the message's own point, not the cursor",
 };
 
 const rawInput =

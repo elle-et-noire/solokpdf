@@ -574,7 +574,11 @@ static void ParseTip_UnitTests() {
     // (Key/...) only expands for real commands
     ParseTipExpectPlainContains(StrL("file (Key/foo).pdf"), StrL("(Key/foo).pdf"));
     ParseTipExpectPlainContains(StrL("(Key/CmdCommandPalette)"), StrL("Ctrl"));
+#if defined(SOLOKPDF_PDFIUM)
+    ParseTipExpectPlainContains(StrL("(Key/CmdToggleKeyboardHelp)"), StrL("F1"));
+#else
     ParseTipExpectPlainContains(StrL("(Key/CmdToggleKeyboardHelp)"), StrL("?"));
+#endif
 
     // (Kbd/...) draws as a key-cap word; nests with (Key/...)
     {

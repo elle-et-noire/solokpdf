@@ -118,6 +118,8 @@ import { testit as printCloseReentry } from "./print-close-reentry.ts";
 import { testit as upstreamD14 } from "./ad-hoc-pdfium-d14.ts";
 
 const tests: NamedTest[] = [
+  ["lint-app-input", lintAppInput],
+  ["solok-menu-layout", menuLayout],
   ["ad-hoc-e128-busy-render", busyRenderE128],
   ["ad-hoc-pdfium-d14", upstreamD14],
   ["pending-document-input", pendingDocumentInput],
@@ -170,7 +172,6 @@ const tests: NamedTest[] = [
   ["ad-hoc-b69-hidden-desktop", hiddenDesktop],
   ["ad-hoc-b69-shell-launch", shellLaunch],
   ["lint-desktop-input", lintDesktopInput],
-  ["lint-app-input", lintAppInput],
   ["lint-fz-catch", lintFzCatch],
   ["lint-hover-lookups", lintHoverLookups],
   ["ad-hoc-b68-window", windowBehind],
@@ -181,7 +182,6 @@ const tests: NamedTest[] = [
   ["issue-6269", issue6269],
   ["ad-hoc-b65-last-tab", lastTabState],
   ["ad-hoc-b65-menu-owner", menuOwner],
-  ["solok-menu-layout", menuLayout],
   ["issue-6464-tab-layout", testTabLayout],
   ["issue-6464-ctrl-t", testCtrlTShortcut],
   ["issue-6464-no-home-default", testNoHomeDefault],

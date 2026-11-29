@@ -58,6 +58,7 @@ Point HwndGetCursorPos(HWND hwnd);
 Point GetMessageCursorPosition();
 bool HwndIsCursorOverWindow(HWND);
 HWND HwndWindowFromPoint(Point);
+HWND HwndChildFromPoint(HWND, Point);
 HWND HwndGetForeground();
 bool ArmMouseLeave(HWND);
 bool TrackMouseLeave(HWND);

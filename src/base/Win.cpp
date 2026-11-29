@@ -2089,6 +2089,10 @@ HWND HwndWindowFromPoint(Point p) {
     return WindowFromPoint(ToPOINT(p));
 }
 
+HWND HwndChildFromPoint(HWND parent, Point client) {
+    return ChildWindowFromPoint(parent, ToPOINT(client));
+}
+
 // Under a test cursor the active window stands in: the hidden test desktop
 // has no foreground window, and on CI another app may be in front.
 HWND HwndGetForeground() {

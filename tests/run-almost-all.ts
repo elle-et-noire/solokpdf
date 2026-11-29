@@ -637,6 +637,8 @@ export const tests: NamedTest[] = [
   // first: it drives the home page, whose thumbnail selection follows the
   // mouse, so it is the one test that cares what the machine was doing before
   ["issue-5978", issue5978],
+  ["lint-app-input", lintAppInput],
+  ["app-unit-tests", appUnitTests],
   ["form-js-throw", formJsThrow],
   ["issue-6140", issue6140],
   ["issue-6167", issue6167],
@@ -859,7 +861,6 @@ export const tests: NamedTest[] = [
   // --- no Sumatra process -------------------------------------------------
   ["lint-command-ids", lintCommandIds],
   ["lint-desktop-input", lintDesktopInput],
-  ["lint-app-input", lintAppInput],
   ["lint-fz-catch", lintFzCatch],
   ["lint-hover-lookups", lintHoverLookups],
   ["lint-system-clipboard", lintSystemClipboard],
@@ -867,7 +868,6 @@ export const tests: NamedTest[] = [
   ["lint-posted-tasks", lintPostedTasks],
   ["font-map-current", fontMapCurrent],
   ["build-cli", buildCli],
-  ["app-unit-tests", appUnitTests],
   ["combining-mark-first", combiningMarkFirst],
   ["issue-5844", issue5844],
   ["issue-3434", issue3434],
