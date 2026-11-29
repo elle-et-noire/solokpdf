@@ -129,6 +129,9 @@ struct FindWindowWnd : WindowBase {
     void OnClose(WindowBase::CloseEvent* ev);
     void OnKeyDown(KeyEvent* ev);
     void OnCommand(WindowBase::CommandEvent* ev);
+#ifdef SOLOKPDF_PDFIUM
+    void OnResultMenu(WindowBase::WndProcEvent* ev);
+#endif
 };
 
 static void DeferredGoToFindMatch(DeferredGoToFindMatchData* d) {
@@ -568,6 +571,68 @@ void FindWindowWnd::DrawResultItem(VirtListBox::DrawItemEvent* ev) {
     gfx->PopClip();
 }
 
+#ifdef SOLOKPDF_PDFIUM
+enum FindResultMenuAction {
+    kFindResultGo = 1,
+    kFindResultCopy
+};
+
+void FindWindowWnd::OnResultMenu(WindowBase::WndProcEvent* ev) {
+    if (ev->msg != WM_CONTEXTMENU || !results || !IsWindowVisible(hwnd)) return;
+    Point pt{GET_X_LPARAM(ev->lparam), GET_Y_LPARAM(ev->lparam)};
+    Rect bounds = results->BoundsInWindow();
+    int idx = -1;
+    if (pt == Point{-1, -1}) {
+        if ((HWND)ev->wparam != hwnd) return;
+        idx = results->GetCurrentSelection();
+        if (idx < 0) return;
+        Rect row = results->ItemRect(idx);
+        if (row.IsEmpty()) return;
+        pt = HwndClientToScreen(hwnd, {row.x, row.Bottom()});
+    } else {
+        Point mouse = HwndScreenToClient(hwnd, pt);
+        UnmirrorRtl(hwnd, mouse);
+        if (!bounds.Contains(mouse)) return;
+        idx = results->ItemFromPoint({mouse.x - bounds.x, mouse.y - bounds.y});
+    }
+    MainWindow* owner = win;
+    if (idx < 0 || idx >= len(owner->findMatches)) return;
+    WindowTab* tab = owner->CurrentTab();
+    DocController* ctrl = owner->ctrl;
+    FindMatch target = owner->findMatches[idx];
+    target.snippet = str::Dup(target.snippet);
+    AutoFree snippet(target.snippet.s);
+
+    HMENU popup = CreatePopupMenu();
+    AppendMenuW(popup, MF_STRING, kFindResultGo, CWStrTemp(Tr("Go to Match")));
+    if (HasPermission(Perm::CopySelection) && len(target.snippet) > 0) {
+        AppendMenuW(popup, MF_STRING, kFindResultCopy, CWStrTemp(Tr("Copy Excerpt")));
+    }
+    ev->didHandle = true;
+    int cmd = TrackPopupMenu(popup, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, hwnd, nullptr);
+    DestroyMenu(popup);
+    if (!cmd || !IsMainWindowValidAndNotClosing(owner) || owner->findWindow != this || owner->CurrentTab() != tab ||
+        owner->ctrl != ctrl)
+        return;
+    for (int i = 0; i < len(owner->findMatches); ++i) {
+        const FindMatch& match = owner->findMatches[i];
+        if (match.startPage != target.startPage || match.startGlyph != target.startGlyph ||
+            match.endPage != target.endPage || match.endGlyph != target.endGlyph ||
+            !str::Eq(match.snippet, target.snippet)) {
+            continue;
+        }
+        if (cmd == kFindResultGo) {
+            results->SetCurrentSelection(i);
+            results->EnsureVisible(i);
+            OnResultSelected();
+        } else if (cmd == kFindResultCopy) {
+            CopyTextToClipboard(target.snippet);
+        }
+        return;
+    }
+}
+#endif
+
 void FindWindowWnd::OnResultSelected() {
     int idx = results ? results->GetCurrentSelection() : -1;
     if (idx < 0 || idx >= len(win->findMatches)) {
@@ -787,6 +852,13 @@ void FindWindowWnd::OnClose(WindowBase::CloseEvent* /*ev*/) {
 }
 
 void FindWindowWnd::OnKeyDown(KeyEvent* ev) {
+#ifdef SOLOKPDF_PDFIUM
+    if (ev->hwnd == hwnd && !ev->isCtrl && !ev->isAlt && (ev->vkey == VK_APPS || (ev->vkey == VK_F10 && ev->isShift))) {
+        PostMessageW(hwnd, WM_CONTEXTMENU, (WPARAM)hwnd, -1);
+        ev->didHandle = true;
+        return;
+    }
+#endif
     if (CbHandleAltArrow(edit, ev)) {
         ev->didHandle = true;
         return;
@@ -895,6 +967,9 @@ void FindWindowWnd::OnCommand(WindowBase::CommandEvent* ev) {
 FindWindowWnd* CreateFindWindow(MainWindow* win) {
     auto* w = new FindWindowWnd();
     w->onCommand = MkMethod1<FindWindowWnd, WindowBase::CommandEvent*, &FindWindowWnd::OnCommand>(w);
+#ifdef SOLOKPDF_PDFIUM
+    w->onWndProc = MkMethod1<FindWindowWnd, WindowBase::WndProcEvent*, &FindWindowWnd::OnResultMenu>(w);
+#endif
     w->onSize = MkMethod1<FindWindowWnd, WindowBase::SizeEvent*, &FindWindowWnd::OnSize>(w);
     w->onDpiChanged = MkMethod1<FindWindowWnd, WindowBase::DpiChangedEvent*, &FindWindowWnd::OnDpiChanged>(w);
     w->onGetMinMaxInfo = MkMethod1<FindWindowWnd, WindowBase::GetMinMaxInfoEvent*, &FindWindowWnd::OnGetMinMaxInfo>(w);

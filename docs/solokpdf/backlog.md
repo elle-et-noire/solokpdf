@@ -9,8 +9,7 @@ For code changes, select affected tests from [testing.md](testing.md).
 ## Open
 
 - B80. Fix incorrect context-menu targets and add actions where users need them.
-  Steps 1–3, the tab menu, Home and the menu bar are implemented. Toolbar and
-  find menus are next.
+  Steps 1–4 are implemented. List and auxiliary-view menus are in progress.
   [Implementation plan](context-menu-plan.md)
 
 ## Not planned

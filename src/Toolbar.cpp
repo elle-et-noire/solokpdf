@@ -31,6 +31,7 @@
 #include "WindowTab.h"
 #include "resource.h"
 #include "Commands.h"
+#include "CommandPalette.h"
 #include "AppTools.h"
 #include "CommandAvailability.h"
 #include "Menu.h"
@@ -3078,8 +3079,80 @@ static bool OnCaptionDrag(MainWindow* win, VirtHostNativeMsg* ev) {
     return true;
 }
 
+#ifdef SOLOKPDF_PDFIUM
+enum ToolbarMenuAction {
+    kTbMenuPinned = 1,
+    kTbMenuOverlay,
+    kTbMenuHidden,
+    kTbMenuTop,
+    kTbMenuBottom,
+    kTbMenuSize,
+    kTbMenuButtons,
+};
+
+static MenuDef toolbarMenu[] = {
+    {TrN("Pin Toolbar"), kTbMenuPinned},
+    {TrN("Overlay Toolbar"), kTbMenuOverlay},
+    {TrN("Hide Toolbar"), kTbMenuHidden},
+    {StrL(kMenuSeparator)},
+    {TrN("Place Toolbar at Top"), kTbMenuTop},
+    {TrN("Place Toolbar at Bottom"), kTbMenuBottom},
+    {StrL(kMenuSeparator)},
+    {TrN("Toolbar Size..."), kTbMenuSize},
+    {TrN("Configure Toolbar Buttons..."), kTbMenuButtons},
+    {},
+};
+
+static bool ToolbarContextMenu(MainWindow* win, Point pt) {
+    if (!HasPermission(Perm::SavePreferences)) return false;
+    HWND hwnd = win->hwndToolbar;
+    Point client = HwndScreenToClient(hwnd, pt);
+    if (!HwndClientRect(hwnd).Contains(client)) return false;
+    HWND child = ChildWindowFromPoint(hwnd, ToPOINT(client));
+    UnmirrorRtl(hwnd, client);
+    VirtCtrl* hit = ToolbarItemFromPoint(win, client);
+    if ((child && child != hwnd) || (hit && hit->id != 0)) return false;
+
+    HMENU popup = BuildMenuFromDef(toolbarMenu, CreatePopupMenu(), nullptr);
+    int mode = ToolbarModeFromPrefs();
+    int checked = mode == kToolbarOverlay ? kTbMenuOverlay : mode == kToolbarHide ? kTbMenuHidden : kTbMenuPinned;
+    CheckMenuRadioItem(popup, kTbMenuPinned, kTbMenuHidden, checked, MF_BYCOMMAND);
+    bool bottom = str::EqI(gSettings->toolbarPosition, StrL("bottom"));
+    CheckMenuRadioItem(popup, kTbMenuTop, kTbMenuBottom, bottom ? kTbMenuBottom : kTbMenuTop, MF_BYCOMMAND);
+    int cmd = TrackPopupMenu(popup, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, win->hwndFrame, nullptr);
+    DestroyMenu(popup);
+    if (!IsMainWindowValidAndNotClosing(win)) return true;
+
+    switch (cmd) {
+        case kTbMenuPinned:
+        case kTbMenuOverlay:
+        case kTbMenuHidden: {
+            Str value = cmd == kTbMenuPinned ? StrL("show") : cmd == kTbMenuOverlay ? StrL("overlay") : StrL("hide");
+            SetSettingsValueFromStr(StrL("Toolbar"), value);
+            break;
+        }
+        case kTbMenuTop:
+        case kTbMenuBottom:
+            SetSettingsValueFromStr(StrL("ToolbarPosition"), cmd == kTbMenuTop ? StrL("top") : StrL("bottom"));
+            break;
+        case kTbMenuSize:
+            RunCommandPalette(win, StrL("=ToolbarSize"), 0);
+            break;
+        case kTbMenuButtons:
+            RunCommandPalette(win, StrL("=ToolbarCustomLayout"), 0);
+            break;
+    }
+    return true;
+}
+#endif
+
 static void OnToolbarNativeMsg(MainWindow* win, VirtHostNativeMsg* ev) {
     switch (ev->msg) {
+#ifdef SOLOKPDF_PDFIUM
+        case WM_CONTEXTMENU:
+            ev->didHandle = ToolbarContextMenu(win, {GET_X_LPARAM(ev->lp), GET_Y_LPARAM(ev->lp)});
+            return;
+#endif
         case WM_COMMAND:
         case WM_CTLCOLOREDIT:
         case WM_CTLCOLORSTATIC:

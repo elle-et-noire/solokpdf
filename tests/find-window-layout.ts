@@ -2,16 +2,20 @@
 // hit count, so moving to the last result cannot resize the search combo box.
 import { writeFileSync } from "node:fs";
 import { ControlCommand, type ControlClient } from "./control.ts";
-import { cmdId, runStandalone, tmpPath, USE_NG, writeAppdata } from "./util.ts";
+import { APP_NAME, cmdId, pollUntil, runStandalone, tmpPath, USE_NG, writeAppdata } from "./util.ts";
+import { getTestClipboardText } from "./test-clipboard.ts";
 import {
   clickAt,
+  choosePopupCommand,
   killAndWait,
   launchControlled,
   moveTestCursor,
+  openContextMenu,
   pressEnter,
   pressKey,
   sendCommand,
   waitToolWindow,
+  waitForContextMenu,
 } from "./win-automation.ts";
 import {
   clientToScreen,
@@ -20,7 +24,11 @@ import {
   findChildWindow,
   getClientRect,
   getClassName,
+  getMenuItemCount,
+  getMenuItemId,
+  getMenuItemText,
   getParentWindow,
+  getPopupMenuHandle,
   getWindowPid,
   getWindowRect,
   getWindowText,
@@ -150,6 +158,34 @@ async function checkResultBars(client: ControlClient, frame: number, findWindow:
   await changeMode(VK_END);
   if (overlay() || native()) throw new Error("find results scrollbar is visible in hidden mode");
   await checkResultWheel(client, findWindow);
+}
+
+async function checkResultMenu(client: ControlClient, findWindow: number): Promise<void> {
+  const state = async () => String((await client.request(ControlCommand.TestFindResultsOrder, [query, 1]))[1]);
+  const bounds = /results=(\d+),(\d+),(\d+),(\d+)/.exec(await state());
+  if (!bounds || +bounds[4]! < 80) throw new Error("result list is too small for the menu probe");
+  const at = clientToScreen(findWindow, +bounds[1]! + 30, +bounds[2]! + 60);
+  async function choose(label: string) {
+    await moveTestCursor(at.x, at.y, client);
+    openContextMenu(findWindow, at.x, at.y);
+    const popup = await waitForContextMenu(2000);
+    const menu = getPopupMenuHandle(popup);
+    const pos = Array.from({ length: getMenuItemCount(menu) }, (_, i) => i).find(
+      (i) => getMenuItemText(menu, i) === label,
+    );
+    if (pos === undefined || !choosePopupCommand(popup, getMenuItemId(menu, pos))) {
+      throw new Error(`result menu is missing ${label}`);
+    }
+    await pollUntil(() => !isWindowVisible(popup), Boolean);
+  }
+  await client.request(ControlCommand.TestClipboardText, ["enable"]);
+  await choose("Copy Excerpt");
+  if (!(await getTestClipboardText(client)).includes(query)) throw new Error("result menu copied the wrong excerpt");
+  const before = /sel=(-?\d+)/.exec(await state())?.[1];
+  await choose("Go to Match");
+  await pollUntil(state, (raw) => /sel=(-?\d+)/.exec(raw)?.[1] !== before, {
+    error: "result menu did not select the clicked match",
+  });
 }
 
 async function waitForSelection(client: ControlClient, expected: number, timeoutMs = 30_000): Promise<void> {
@@ -390,6 +426,7 @@ export async function testit(): Promise<void> {
     if (afterWidth !== initialWidth) {
       throw new Error(`find-window-layout: combo width changed from ${initialWidth} to ${afterWidth}`);
     }
+    if (APP_NAME === "SolokPDF") await checkResultMenu(client, findWindow);
     console.log(
       `find-window-layout: combo width stayed ${initialWidth}px for 1 / ${hitCount} and ${hitCount} / ${hitCount}`,
     );

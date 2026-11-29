@@ -29,6 +29,7 @@
 #include "Accelerators.h"
 #include "SvgIcons.h"
 #include "Toolbar.h"
+#include "Menu.h"
 #include "SearchAndDDE.h"
 #include "FindWindow.h"
 #include "Translations.h"
@@ -106,6 +107,9 @@ struct FindBarWnd : WindowBase {
     void OnDpiChanged(WindowBase::DpiChangedEvent* ev);
     void OnKeyDown(KeyEvent* ev);
     void OnCommand(WindowBase::CommandEvent* ev);
+#ifdef SOLOKPDF_PDFIUM
+    void OnContextMenu(WindowBase::WndProcEvent* ev);
+#endif
 
     bool UpdateStatusWidth(int totalHits, bool capped);
 };
@@ -541,6 +545,36 @@ void FindBarWnd::OnCommand(WindowBase::CommandEvent* ev) {
 
 //--- public API
 
+#ifdef SOLOKPDF_PDFIUM
+static MenuDef findBarMenu[] = {
+    {TrN("Find History"), CmdFindHistory},
+    {TrN("Match Case"), CmdFindToggleMatchCase},
+    {TrN("Match Whole Word"), CmdFindToggleMatchWholeWord},
+    {StrL(kMenuSeparator)},
+    {TrN("Open Find Window"), kFindBarPinCmdId},
+    {},
+};
+
+void FindBarWnd::OnContextMenu(WindowBase::WndProcEvent* ev) {
+    if (ev->msg != WM_CONTEXTMENU || !edit) return;
+    Point pt{GET_X_LPARAM(ev->lparam), GET_Y_LPARAM(ev->lparam)};
+    if (HwndWindowRect(edit->hwnd).Contains(pt) || !HwndWindowRect(hwnd).Contains(pt)) return;
+    MainWindow* owner = win;
+    HMENU popup = BuildMenuFromDef(findBarMenu, CreatePopupMenu(), nullptr);
+    MenuSetChecked(popup, CmdFindToggleMatchCase, owner->findMatchCase);
+    MenuSetChecked(popup, CmdFindToggleMatchWholeWord, owner->findMatchWholeWord);
+    ev->didHandle = true;
+    int cmd = TrackPopupMenu(popup, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, hwnd, nullptr);
+    DestroyMenu(popup);
+    if (!cmd || !IsMainWindowValidAndNotClosing(owner) || owner->findBar != this) return;
+    if (cmd == kFindBarPinCmdId) {
+        ToggleFloatingFindUI(owner);
+    } else {
+        HwndSendCommand(owner->hwndFrame, cmd);
+    }
+}
+#endif
+
 // Chrome-style floating search bar. Created hidden together with the toolbar;
 // owns win->findEdit. Shown via Ctrl+F or the toolbar search icon.
 FindBarWnd* CreateFindBar(MainWindow* win) {
@@ -551,6 +585,9 @@ FindBarWnd* CreateFindBar(MainWindow* win) {
     bar->onNcHitTest = MkMethod1<FindBarWnd, WindowBase::NcHitTestEvent*, &FindBarWnd::OnNcHitTest>(bar);
     bar->onDpiChanged = MkMethod1<FindBarWnd, WindowBase::DpiChangedEvent*, &FindBarWnd::OnDpiChanged>(bar);
     bar->onKeyDown = MkMethod1<FindBarWnd, KeyEvent*, &FindBarWnd::OnKeyDown>(bar);
+#ifdef SOLOKPDF_PDFIUM
+    bar->onWndProc = MkMethod1<FindBarWnd, WindowBase::WndProcEvent*, &FindBarWnd::OnContextMenu>(bar);
+#endif
     if (!bar->Create(win)) {
         delete bar;
         return nullptr;

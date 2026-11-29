@@ -9,9 +9,38 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlClient, ControlCommand } from "./control.ts";
-import { cmdId, runStandalone, SLOW_BUILD_FACTOR, tmpPath, makeTextPdf, SETTINGS_FILE } from "./util.ts";
-import { killAndWait, launchControlled, sendCommandSync, pressVKey } from "./win-automation.ts";
-import { sleep, postChar } from "./winapi.ts";
+import {
+  APP_NAME,
+  cmdId,
+  pollUntil,
+  runStandalone,
+  SLOW_BUILD_FACTOR,
+  tmpPath,
+  makeTextPdf,
+  SETTINGS_FILE,
+  USE_NG,
+} from "./util.ts";
+import {
+  killAndWait,
+  launchControlled,
+  openContextMenu,
+  sendCommandSync,
+  pressVKey,
+  waitForContextMenu,
+} from "./win-automation.ts";
+import {
+  findTopWindow,
+  getMenuItemChecked,
+  getMenuItemText,
+  getPopupMenuHandle,
+  getWindowRect,
+  isWindowVisible,
+  postChar,
+  postMessage,
+  sleep,
+  VK_ESCAPE,
+  WM_KEYDOWN,
+} from "./winapi.ts";
 
 const VK_END = 0x23;
 const VK_LEFT = 0x25;
@@ -149,6 +178,21 @@ export async function testit(): Promise<void> {
     pressVKey(frame, VK_END);
     await waitForSelection(client, LINE);
     await waitForToolbarVisible(client);
+    if (APP_NAME === "SolokPDF" && !USE_NG) {
+      const bar = findTopWindow(proc.pid!, "SumatraSelectionToolbar");
+      const rc = getWindowRect(bar);
+      openContextMenu(bar, rc.left + 3, rc.top + 3);
+      const popup = await waitForContextMenu(2000, frame);
+      const menu = getPopupMenuHandle(popup);
+      if (
+        getMenuItemText(menu, 0) !== "Show Selection Toolbar" ||
+        !getMenuItemChecked(menu, 0) ||
+        getMenuItemText(menu, 1) !== "Configure Selection Toolbar Buttons..."
+      )
+        throw new Error("selection toolbar menu lacks display and button controls");
+      postMessage(popup, WM_KEYDOWN, VK_ESCAPE, 0);
+      await pollUntil(() => !isWindowVisible(popup), Boolean);
+    }
 
     await client.setNotificationsEnabled(true);
     await clickToolbar(client, "CmdCopySelection");

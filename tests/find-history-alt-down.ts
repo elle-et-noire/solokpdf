@@ -3,17 +3,33 @@
 // Alt+<mnemonic> opens the menu; these two have to stay with the combo.
 import { join } from "node:path";
 import { ControlCommand, type ControlClient } from "./control";
-import { ROOT, USE_NG, cmdId, runStandalone, writeAppdata } from "./util";
-import { getParentWindow, postMessage, sendMessage, sleep, VK_DOWN, VK_UP } from "./winapi";
+import { APP_NAME, ROOT, USE_NG, cmdId, runStandalone, writeAppdata } from "./util";
 import {
+  clientToScreen,
+  getClientRect,
+  getMenuItemCount,
+  getMenuItemId,
+  getMenuItemText,
+  getParentWindow,
+  getPopupMenuHandle,
+  postMessage,
+  sendMessage,
+  sleep,
+  VK_DOWN,
+  VK_UP,
+} from "./winapi";
+import {
+  choosePopupCommand,
   killAndWait,
   launchControlled,
   ngFind,
+  openContextMenu,
   pressKey,
   sendCommand,
   typeIntoInput,
   waitFindOpen,
   waitForFocusClass,
+  waitForContextMenu,
 } from "./win-automation";
 
 const VK_RETURN = 0x0d;
@@ -116,6 +132,28 @@ export async function testit(): Promise<void> {
 
       await historyKey(client, edit, combo, VK_DOWN);
       await historyKey(client, edit, combo, VK_UP);
+      if (!floating && APP_NAME === "SolokPDF") {
+        const bar = getParentWindow(combo);
+        const rc = getClientRect(bar);
+        const pt = clientToScreen(bar, rc.right - 2, rc.bottom - 2);
+        openContextMenu(bar, pt.x, pt.y);
+        const popup = await waitForContextMenu(2000);
+        const nativeMenu = getPopupMenuHandle(popup);
+        const menu = new Map(
+          Array.from({ length: getMenuItemCount(nativeMenu) }, (_, pos) => [
+            getMenuItemText(nativeMenu, pos).split("\t")[0],
+            getMenuItemId(nativeMenu, pos),
+          ]),
+        );
+        if (!menu.has("Find History") || !menu.has("Match Case") || !menu.has("Match Whole Word")) {
+          throw new Error("compact find menu lacks history or search options");
+        }
+        const open = menu.get("Open Find Window");
+        if (!open || !choosePopupCommand(popup, open)) throw new Error("compact find menu lacks Open Find Window");
+        await sleep(300);
+        const report = String((await client.request(ControlCommand.TestFindUiState, ["state"]))[1]);
+        if (!report.includes("floating=1")) throw new Error("Open Find Window did not switch the search UI");
+      }
       console.log(`find-history-alt-down: OK (floating=${floating})`);
     } finally {
       client.close();

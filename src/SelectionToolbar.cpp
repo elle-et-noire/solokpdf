@@ -28,6 +28,7 @@
 #include "Canvas.h"
 #include "Selection.h"
 #include "Commands.h"
+#include "CommandPalette.h"
 #include "CommandAvailability.h"
 #include "AppSettings.h"
 #include "Translations.h"
@@ -356,6 +357,32 @@ static bool PositionToolbar(SelectionToolbar* tb, const Rect& sel) {
     return true;
 }
 
+#ifdef SOLOKPDF_PDFIUM
+enum SelectionToolbarAction {
+    kSelectionToolbarShow = 1,
+    kSelectionToolbarButtons
+};
+
+static void SelectionToolbarMenu(MainWindow* win, VirtHostNativeMsg* ev) {
+    if (ev->msg != WM_CONTEXTMENU || !HasPermission(Perm::SavePreferences)) return;
+    Point pt{GET_X_LPARAM(ev->lp), GET_Y_LPARAM(ev->lp)};
+    if (!HwndWindowRect(ev->host->native).Contains(pt)) return;
+    HMENU popup = CreatePopupMenu();
+    UINT shown = gSettings->selectionToolbar ? MF_CHECKED : MF_UNCHECKED;
+    AppendMenuW(popup, MF_STRING | shown, kSelectionToolbarShow, CWStrTemp(Tr("Show Selection Toolbar")));
+    AppendMenuW(popup, MF_STRING, kSelectionToolbarButtons, CWStrTemp(Tr("Configure Selection Toolbar Buttons...")));
+    ev->didHandle = true;
+    int cmd = TrackPopupMenu(popup, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, win->hwndFrame, nullptr);
+    DestroyMenu(popup);
+    if (!IsMainWindowValidAndNotClosing(win)) return;
+    if (cmd == kSelectionToolbarShow) {
+        SetSettingsValueFromStr(StrL("SelectionToolbar"), gSettings->selectionToolbar ? StrL("false") : StrL("true"));
+    } else if (cmd == kSelectionToolbarButtons) {
+        RunCommandPalette(win, StrL("=SelectionToolbarLayout"), 0);
+    }
+}
+#endif
+
 static SelectionToolbar* GetOrCreateToolbar(MainWindow* win) {
     if (win->selectionToolbar) {
         return win->selectionToolbar;
@@ -378,6 +405,9 @@ static SelectionToolbar* GetOrCreateToolbar(MainWindow* win) {
         return nullptr;
     }
     tb->host->onPaintBackground = MkFunc1(PaintToolbar, tb);
+#ifdef SOLOKPDF_PDFIUM
+    tb->host->onNativeMsg = MkFunc1(SelectionToolbarMenu, win);
+#endif
     WatchWindowTheme(tb->host->native, MkFunc0(RefreshSelectionToolbarIcons, win));
     tb->font = GetScaledPlatformFont(GetAppFont(), kToolbarFontPct);
     win->selectionToolbar = tb;

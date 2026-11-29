@@ -5564,3 +5564,12 @@ checked File and View, hidden menus and fullscreen recovery in Debug.
 It exercised list and thumbnail views, view and sort changes, the reading
 progress check, copying a selected path, and opening the same file in a new
 window and a new tab. The explicit new-tab action preserved the extra Home tab.
+
+## B80 toolbar and find menus (2026-11-29)
+
+The toolbar menus expose display and button settings. The compact find bar
+offers history, search options and the floating Find window. Its result menu
+copies the clicked excerpt or moves to that match.
+
+`toolbar-hover-dropdown`, `selection-toolbar-stays`, `find-history-alt-down`,
+`find-window-layout` and `find-float-switch-results` passed in Debug.

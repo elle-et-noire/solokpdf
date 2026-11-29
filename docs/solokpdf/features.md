@@ -67,6 +67,10 @@ Debug and prerelease builds also show Debug.
   Shift+F10 use the selected row.
 - Right-click toolbar buttons with a drop-down to open it. Right-click a
   custom color swatch for **Remove this color**.
+- The main toolbar's blank area opens its display, position, size and button
+  settings. The selection toolbar also offers visibility and button settings.
+- The compact find bar's menu offers search history, search options and the
+  floating Find window. Right-click a match there to go to it or copy its excerpt.
 - Annotation context menus keep the clicked annotation as their target. The
   annotation list keeps the original set when deleting multiple annotations.
 

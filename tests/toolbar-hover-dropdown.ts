@@ -16,6 +16,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlClient, ControlCommand } from "./control.ts";
 import {
+  APP_NAME,
   assemblePdf,
   cmdId,
   pollUntil,
@@ -30,6 +31,11 @@ import {
   getWorkArea,
   clientToScreen,
   findTopWindow,
+  getClientRect,
+  getMenuItemCount,
+  getMenuItemId,
+  getMenuItemText,
+  getPopupMenuHandle,
   getWindowRect,
   isWindowVisible,
   readWindowDCRow,
@@ -46,13 +52,16 @@ import {
 } from "./winapi.ts";
 import {
   moveTestCursor,
+  choosePopupCommand,
   clickAt,
   findChildByClass,
   killAndWait,
   launchControlled,
+  openContextMenu,
   parkCursorAway,
   sendCommand,
   sendCommandSync,
+  waitForContextMenu,
 } from "./win-automation.ts";
 
 const TOOLBAR_CLASS = "SUMATRA_VIRT_TOOLBAR";
@@ -787,6 +796,37 @@ async function checkCustomZoomLevels(dir: string, pdf: string): Promise<void> {
     const cell150 = items.find((it) => it.text === "150%")!;
     await clickDropCell(client, menu, cell150);
     await waitZoom(client, "150", "clicking a custom level did not zoom to it");
+    if (APP_NAME === "SolokPDF" && !USE_NG) {
+      const rc = getClientRect(toolbar);
+      const pt = clientToScreen(toolbar, rc.right - 4, rc.bottom - 2);
+      const before = getWindowRect(toolbar);
+      await moveTestCursor(pt.x, pt.y, client);
+      openContextMenu(toolbar, pt.x, pt.y);
+      const popup = await waitForContextMenu(2000);
+      const native = getPopupMenuHandle(popup);
+      const items = new Map(
+        Array.from({ length: getMenuItemCount(native) }, (_, i) => [
+          getMenuItemText(native, i),
+          getMenuItemId(native, i),
+        ]),
+      );
+      if (
+        !items.has("Toolbar Size...") ||
+        !items.has("Configure Toolbar Buttons...") ||
+        !items.has("Overlay Toolbar")
+      ) {
+        throw new Error("toolbar margin menu lacks size, layout or display controls");
+      }
+      const bottom = items.get("Place Toolbar at Bottom");
+      if (!bottom || !choosePopupCommand(popup, bottom)) throw new Error("toolbar margin menu lacks Bottom position");
+      await pollUntil(
+        () => getWindowRect(toolbarOf(frame)),
+        (rect) => rect.top > before.top + 200,
+        {
+          error: "toolbar menu did not move the bar to the bottom",
+        },
+      );
+    }
   } finally {
     client.close();
     await killAndWait(proc);
