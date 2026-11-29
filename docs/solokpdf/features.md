@@ -31,9 +31,11 @@ Debug and prerelease builds also show Debug.
   file actions when available. On Home, Remove From History and Delete File are
   separate actions. Right-click a Home entry for its file actions. The keyboard
   context menu opens beside the selected entry.
-- In the Favorites sidebar and tab, **Remove from favorites** deletes the
-  chosen favorite, including a search result. A document group offers
-  **Remove all favorites for this document**.
+- In the Favorites sidebar and tab, right-click a favorite to go to its
+  saved position, open it in a new tab, edit it or remove it. The Menu key
+  and Shift+F10 use the selected row. A document group can be expanded,
+  collapsed or removed in full. Right-click blank space to sort by name,
+  clear the search or open Edit Favorites.
 - The sidebar thumbnails and thumbnail navigation share a page menu. Right-click
   a thumbnail to go to its page, add or remove its favorite, save the page as an
   image, or start PDF extraction with that page prefilled. The Menu key and

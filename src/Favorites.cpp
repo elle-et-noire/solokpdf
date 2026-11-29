@@ -511,6 +511,41 @@ static Favorite* FindFavMenuItem(FileState* fs, Str key) {
     return match;
 }
 
+static TreeItem FindFavGroup(TreeView* tree, FileState* fs) {
+    TreeModel* model = tree->treeModel;
+    if (!model) {
+        return {};
+    }
+    TreeItem root = model->Root();
+    for (int i = 0; i < model->ChildCount(root); i++) {
+        TreeItem row = model->ChildAt(root, i);
+        auto* group = (FavTreeItem*)row;
+        if (len(group->children) > 0 && VecContains(*fs->favorites, group->favorite)) {
+            return row;
+        }
+    }
+    return {};
+}
+
+static void OpenFavInTab(MainWindow* win, Str path, Favorite* favorite) {
+    if (!CanAccessDisk() || !SettingsUseTabs()) {
+        return;
+    }
+    Str page = str::Dup(favorite->pageNo);
+    defer {
+        str::Free(page);
+    };
+    PointF scroll = favorite->scrollPos;
+    LoadArgs args(path, win);
+    args.noPlaceWindow = true;
+    MainWindow* loaded = LoadDocument(&args);
+    if (IsMainWindowValidAndNotClosing(loaded) && args.ctrl && loaded->ctrl == args.ctrl) {
+        GoToFavoritePage(loaded, page, scroll);
+    }
+}
+
+static constexpr int kFavClearSearch = 1;
+
 static void FavTreeContextMenu(ContextMenuEvent* ev) {
     MainWindow* win = FindMainWindowByHwnd(ev->w->hwnd);
     if (!win) {
@@ -519,8 +554,11 @@ static void FavTreeContextMenu(ContextMenuEvent* ev) {
 
     Point pt{};
     TreeItem ti = GetOrSelectTreeItemAtPos(ev, pt);
-    if (!ti) {
-        pt = {ev->mouseScreen.x, ev->mouseScreen.y};
+    if (!ti || pt == Point{-1, -1}) {
+        pt = ev->mouseScreen;
+        if (pt == Point{-1, -1}) {
+            pt = HwndClientToScreen(ev->w->hwnd, {});
+        }
     }
     auto* item = (FavTreeItem*)ti;
     Favorite* favorite = item ? item->favorite : nullptr;
@@ -539,15 +577,31 @@ static void FavTreeContextMenu(ContextMenuEvent* ev) {
         CollectFavMenuKeys(fs, groupKeys);
     }
 
-    HMENU popup = BuildMenuFromDef(menuDefContextFav, CreatePopupMenu(), nullptr);
+    HMENU popup = CreatePopupMenu();
+    if (!popup) {
+        return;
+    }
+    if (isGroup) {
+        bool expanded = win->favTreeView->IsExpanded(ti);
+        MenuAppendString(popup, expanded ? Tr("Collapse") : Tr("Expand"), expanded ? CmdCollapseAll : CmdExpandAll);
+    } else if (fs) {
+        MenuAppendString(popup, Tr("Go to Favorite"), CmdFavorite);
+        if (CanAccessDisk() && SettingsUseTabs()) {
+            MenuAppendString(popup, Tr("Open in New Tab"), CmdDuplicateInNewTab);
+        }
+    }
+    BuildMenuFromDef(menuDefContextFav, popup, nullptr);
     MenuSetChecked(popup, CmdToggleFavoritesSort, gSettings->sortFavoritesByName);
     if (isGroup) {
         MenuSetText(popup, CmdFavoriteDel, Tr("Remove all favorites for this document"));
     } else if (!fs) {
         MenuRemove(popup, CmdFavoriteDel);
-        MenuRemove(popup, CmdEditFavorites);
-        RemoveBadMenuSeparators(popup);
+        MenuSetEnabled(popup, CmdEditFavorites, HasFavorites());
     }
+    if (len(GetFavFilterTemp(win)) > 0) {
+        MenuAppendString(popup, Tr("Clear Favorites Search"), kFavClearSearch);
+    }
+    RemoveBadMenuSeparators(popup);
     HWND frame = win->hwndFrame;
     uint flags = TPM_RETURNCMD | TPM_RIGHTBUTTON;
     int cmd = TrackPopupMenu(popup, flags, pt.x, pt.y, 0, frame, nullptr);
@@ -556,15 +610,41 @@ static void FavTreeContextMenu(ContextMenuEvent* ev) {
         return;
     }
 
-    if (cmd == CmdToggleFavoritesSort) {
-        ToggleSortFavoritesByName();
-        return;
+    switch (cmd) {
+        case CmdToggleFavoritesSort:
+            ToggleSortFavoritesByName();
+            return;
+        case kFavClearSearch:
+            win->favFilterEdit->SetText(StrL(""));
+            return;
+        case CmdEditFavorites:
+            if (len(path) == 0 && HasFavorites()) {
+                ShowEditFavoritesDialog(win);
+                return;
+            }
+            break;
+        case CmdFavorite:
+        case CmdDuplicateInNewTab:
+        case CmdExpandAll:
+        case CmdCollapseAll:
+        case CmdFavoriteDel:
+            break;
+        default:
+            return;
     }
-    if (len(path) == 0 || (cmd != CmdFavoriteDel && cmd != CmdEditFavorites)) {
+    if (len(path) == 0) {
         return;
     }
     fs = GetFavByFilePath(path);
     if (!fs || !fs->favorites) {
+        return;
+    }
+
+    if (cmd == CmdExpandAll || cmd == CmdCollapseAll) {
+        TreeView* tree = win->favTreeView;
+        if (TreeItem row = FindFavGroup(tree, fs)) {
+            tree->ExpandSubtree(row, cmd == CmdExpandAll ? TreeExpansion::Expand : TreeExpansion::Collapse);
+        }
         return;
     }
 
@@ -590,10 +670,19 @@ static void FavTreeContextMenu(ContextMenuEvent* ev) {
     if (!favorite) {
         return;
     }
-    if (cmd == CmdEditFavorites) {
-        ShowEditFavoritesDialog(win, favorite);
-    } else {
-        DelFavorite(fs, favorite);
+    switch (cmd) {
+        case CmdFavorite:
+            GoToFavorite(win, fs, favorite);
+            break;
+        case CmdDuplicateInNewTab:
+            OpenFavInTab(win, path, favorite);
+            break;
+        case CmdEditFavorites:
+            ShowEditFavoritesDialog(win, favorite);
+            break;
+        case CmdFavoriteDel:
+            DelFavorite(fs, favorite);
+            break;
     }
 }
 

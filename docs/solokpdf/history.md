@@ -5474,3 +5474,19 @@ Debug also passed `sidebar-thumbnails`, `sidebar-thumbnails-wheel`,
 `pdf-tools-pending-input`, `pdf-tools-encrypted` and `issue-6509`.
 
 [Regression test](../../tests/ad-hoc-thumbnail-context-menu.ts)
+
+## B80 Favorites menu actions (2026-11-29)
+
+The Favorites sidebar and tab share the same row and blank-space menus.
+The Menu key went to the selected favorite on page 2. Shift+F10 opened it
+in a new tab, and the original tab kept page 1. Right-clicking a document
+group expanded and collapsed it. The blank-space menu cleared the filter,
+toggled sorting and opened Edit Favorites.
+
+Deleting filtered Alpha kept Beta. Adding a favorite while the document
+group menu was open canceled the stale deletion.
+
+The hidden-desktop regression passed in Debug and ASan with PDFium and
+MuPDF. Debug with PDFium also passed `edit-favorites`,
+`ad-hoc-virtual-favorites`, `ad-hoc-toc-context-menu` and `solok-menu-layout`.
+[Regression test](../../tests/ad-hoc-favorites-context-menu.ts)

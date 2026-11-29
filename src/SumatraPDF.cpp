@@ -15487,14 +15487,18 @@ static bool MaybeTranslateAccelerator(MSG& msg) {
         gIgnoreRepeatKey = 0;
     }
     // Route sidebar context keys before the system-key path takes F10 to the menu bar.
-    TreeView* bookmarks = countWin ? countWin->tocTreeView : nullptr;
     SidebarPanel* thumbs = countWin ? SidebarPanelShowing(countWin, SidebarView::Thumbnails) : nullptr;
     if (thumbs && msg.hwnd == thumbs->hwnd && PostContextMenuKey(msg, thumbs->hwnd)) {
         return true;
     }
-    if (bookmarks && (msg.hwnd == bookmarks->hwnd || msg.hwnd == bookmarks->FocusHwnd()) &&
-        PostContextMenuKey(msg, bookmarks->hwnd)) {
-        return true;
+    if (countWin) {
+        TreeView* trees[] = {countWin->tocTreeView, countWin->favTreeView};
+        for (TreeView* tree : trees) {
+            if (tree && (msg.hwnd == tree->hwnd || msg.hwnd == tree->FocusHwnd()) &&
+                PostContextMenuKey(msg, tree->hwnd)) {
+                return true;
+            }
+        }
     }
     // Alt+<mnemonic> / F10 open the menu bar, but those aren't in the accelerator
     // tables; when focus is on a child pane (TOC tree / edit box) the control
