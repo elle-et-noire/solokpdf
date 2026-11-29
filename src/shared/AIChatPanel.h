@@ -41,5 +41,5 @@ TempStr AIChatPanelStateTemp(MainWindow* win);
 
 void AIChatHistoryAddUser(MainWindow* win, Str text);
 void AIChatHistoryAppendText(MainWindow* win, Str text);
-void AIChatHistoryAddTool(MainWindow* win, Str text);
+void AIChatHistoryAddTool(MainWindow* win, Str text, Str details = {});
 void AIChatHistoryFlushBlock(MainWindow* win);

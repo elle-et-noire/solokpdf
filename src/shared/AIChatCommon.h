@@ -108,7 +108,7 @@ struct AIChatStreamCtx {
     struct AIChatCaptureSink* capture = nullptr;
 };
 
-void AIChatPostUpdate(AIChatStreamCtx* ctx, AIChatUpdateType type, Str text);
+void AIChatPostUpdate(AIChatStreamCtx* ctx, AIChatUpdateType type, Str text, Str details = {});
 void AIChatStreamSetSessionId(AIChatStreamCtx* ctx, Str sessionId);
 
 // everything needed to build a provider's command line

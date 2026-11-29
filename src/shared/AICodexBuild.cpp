@@ -650,18 +650,20 @@ static TempStr ExtractCodexRolloutAssistantTextTemp(Str line) {
 }
 
 static void AppendCodexRolloutTools(MainWindow* win, Str line) {
-    if (!str::Contains(line, StrL("\"type\":\"response_item\""))) {
-        return;
+    if (!str::Contains(line, StrL("function_call")) && !str::Contains(line, StrL("custom_tool_call"))) return;
+    json::Reader reader(line);
+    Str event, type, name, args, input;
+    for (const auto& value : reader) {
+        if (value.type != json::Type::String) continue;
+        if (json::PathMatch(value.path, StrL("/type"))) event = value.value;
+        if (json::PathMatch(value.path, StrL("/payload"), StrL("/type"))) type = value.value;
+        if (json::PathMatch(value.path, StrL("/payload"), StrL("/name"))) name = value.value;
+        if (json::PathMatch(value.path, StrL("/payload"), StrL("/arguments"))) args = value.value;
+        if (json::PathMatch(value.path, StrL("/payload"), StrL("/input"))) input = value.value;
     }
-    TempStr name;
-    if (str::Contains(line, StrL("\"type\":\"function_call\"")) ||
-        str::Contains(line, StrL("\"type\":\"custom_tool_call\""))) {
-        name = AIChatJsonStrTemp(line, StrL("name"));
-    }
-    if (len(name) > 0) {
-        str::Builder desc;
-        desc.Append(fmt("Tool: %s", name));
-        AIChatHistoryAddTool(win, ToStr(desc));
+    if (reader.Ok() && name && str::Eq(event, StrL("response_item")) &&
+        (str::Eq(type, StrL("function_call")) || str::Eq(type, StrL("custom_tool_call")))) {
+        AIChatHistoryAddTool(win, fmt("Tool: %s", name), args ? args : input);
     }
 }
 
@@ -832,14 +834,16 @@ struct CodexBuildProvider : AIChatProvider {
                 if (len(text) > 0) {
                     AIChatPostUpdate(ctx, AIChatUpdateType::Text, text);
                 }
-            } else if (str::Cut(line, StrL("\"type\":\"command_execution\""), nullptr, &p)) {
-                TempStr cmd = AIChatJsonStrTemp(p, StrL("command"));
-                if (len(cmd) > 0) {
-                    TempStr shortCmd = ShortenStringUtf8Temp(cmd, 80);
-                    str::Builder desc;
-                    desc.Append(fmt("Tool: %s", shortCmd));
-                    AIChatPostUpdate(ctx, AIChatUpdateType::Tool, ToStr(desc));
-                    AIChatPostUpdate(ctx, AIChatUpdateType::Flush, {});
+            } else if (str::Contains(line, StrL("command_execution"))) {
+                json::Reader reader(line);
+                Str type, command;
+                for (const auto& value : reader) {
+                    if (value.type != json::Type::String) continue;
+                    if (json::PathMatch(value.path, StrL("/item"), StrL("/type"))) type = value.value;
+                    if (json::PathMatch(value.path, StrL("/item"), StrL("/command"))) command = value.value;
+                }
+                if (reader.Ok() && command && str::Eq(type, StrL("command_execution"))) {
+                    AIChatPostUpdate(ctx, AIChatUpdateType::Tool, StrL("Tool: Shell command"), command);
                 }
             }
         } else if (eventType && str::Eq(eventType, StrL("turn.completed"))) {

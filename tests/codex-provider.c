@@ -54,9 +54,13 @@ int main(int argc, char** argv) {
         fputs(prompt, out);
         fclose(out);
         if (claude) {
+            puts("{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"tool_use\",\"name\":\"Bash\","
+                 "\"input\":{\"command\":\"echo '<img src=x>'\\nsecond line\"}}]}}");
             printf("{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":%s}]}}\n", reply);
             puts("{\"type\":\"result\",\"subtype\":\"success\"}");
         } else {
+            puts("{\"type\":\"item.completed\",\"item\":{\"type\":\"command_execution\","
+                 "\"command\":\"echo '<img src=x>'\\nsecond line\"}}");
             printf("{\"type\":\"item.completed\",\"item\":{\"type\":\"agent_message\",\"text\":%s}}\n", reply);
         }
         return 0;

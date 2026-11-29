@@ -4,6 +4,7 @@
 #include "base/Base.h"
 #include "base/CmdLineArgs.h"
 #include "base/File.h"
+#include "base/JsonParser.h"
 #include "base/UITask.h"
 #include "gui/Dpi.h"
 #include "gui/UIModels.h"
@@ -85,9 +86,17 @@ void WebViewAddUser(MainWindow* win, Str text) {
     WebViewEval(win, js);
 }
 
+static TempStr ToolJsTemp(Str text, Str details) {
+    constexpr int kMaxToolDetailChars = 4096;
+    if (len(details) > kMaxToolDetailChars) {
+        Str preview = Utf8SliceByCodepoints(details, 0, kMaxToolDetailChars);
+        if (len(preview) < len(details)) details = str::JoinTemp(preview, StrL("\n…"));
+    }
+    return fmt("addTool(\"%s\",\"%s\")", json::EscapeStrTemp(text), json::EscapeStrTemp(details));
+}
+
 void WebViewAddTool(MainWindow* win, Str text) {
-    TempStr js = fmt("addTool('%s')", AIChatJsEscapeTemp(text));
-    WebViewEval(win, js);
+    WebViewEval(win, ToolJsTemp(text, {}));
 }
 
 void WebViewAddError(MainWindow* win, Str text) {
@@ -146,8 +155,8 @@ void AIChatHistoryAppendText(MainWindow* win, Str text) {
     WebViewAppendText(win, text);
 }
 
-void AIChatHistoryAddTool(MainWindow* win, Str text) {
-    WebViewAddTool(win, text);
+void AIChatHistoryAddTool(MainWindow* win, Str text, Str details) {
+    WebViewEval(win, ToolJsTemp(text, details));
 }
 
 void AIChatHistoryFlushBlock(MainWindow* win) {
@@ -308,6 +317,7 @@ struct AIChatUpdateData {
     MainWindow* win = nullptr;
     int providerId = 0;
     Str text;
+    Str details;
     Str sessionId;
     int turnId = 0; // to identify which tab this belongs to
     AIChatUpdateType updateType = AIChatUpdateType::Text;
@@ -315,6 +325,7 @@ struct AIChatUpdateData {
 
 static void FreeAIChatUpdateData(AIChatUpdateData* data) {
     str::Free(data->text);
+    str::Free(data->details);
     str::Free(data->sessionId);
     delete data;
 }
@@ -335,9 +346,10 @@ static void ApplyAIChatUpdate(MainWindow* win, AIChatProvider* p, AIChatUpdateDa
     if (!isActiveTab) {
         if (data->updateType == AIChatUpdateType::Text)
             st->chatLog.Append(fmt("appendText('%s')\n", AIChatJsEscapeTemp(data->text)));
-        else if (data->updateType == AIChatUpdateType::Tool)
-            st->chatLog.Append(fmt("addTool('%s')\n", AIChatJsEscapeTemp(data->text)));
-        else if (data->updateType == AIChatUpdateType::Error)
+        else if (data->updateType == AIChatUpdateType::Tool) {
+            st->chatLog.Append(ToolJsTemp(data->text, data->details));
+            st->chatLog.AppendChar('\n');
+        } else if (data->updateType == AIChatUpdateType::Error)
             st->chatLog.Append(fmt("addError('%s')\n", AIChatJsEscapeTemp(data->text)));
         else if (data->updateType == AIChatUpdateType::Flush || data->updateType == AIChatUpdateType::Finished)
             st->chatLog.Append(StrL("flushBlock()\n"));
@@ -357,7 +369,7 @@ static void ApplyAIChatUpdate(MainWindow* win, AIChatProvider* p, AIChatUpdateDa
                 AIChatLog(p->logger, StrL("<<< tool"), data->text);
             }
             if (isActiveTab) {
-                WebViewAddTool(win, data->text);
+                WebViewEval(win, ToolJsTemp(data->text, data->details));
             }
             break;
         case AIChatUpdateType::Error:
@@ -429,7 +441,7 @@ static void OnAIChatUpdate(AIChatUpdateData* data) {
 
 // per stream, not global: a chat streaming on its reader thread while a
 // one-shot request parses must keep its own output
-void AIChatPostUpdate(AIChatStreamCtx* ctx, AIChatUpdateType type, Str text) {
+void AIChatPostUpdate(AIChatStreamCtx* ctx, AIChatUpdateType type, Str text, Str details) {
     if (AIChatCaptureSink* capture = ctx->capture) {
         if (type == AIChatUpdateType::Text) {
             capture->text.Append(text ? text : Str(""));
@@ -447,6 +459,7 @@ void AIChatPostUpdate(AIChatStreamCtx* ctx, AIChatUpdateType type, Str text) {
     data->sessionId = ctx->sessionId ? str::Dup(ctx->sessionId) : Str{};
     data->turnId = ctx->turnId;
     data->text = text ? str::Dup(text) : Str{};
+    data->details = details ? str::Dup(details) : Str{};
     data->updateType = type;
     uitask::Post(MkFunc0(OnAIChatUpdate, data), "AIChatUpdate");
 }

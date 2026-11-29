@@ -247,7 +247,7 @@ async function checkChatScroll(url: string): Promise<void> {
     const reading = view.scrollTop;
     appendText('Another part of the response.');
     const afterText = view.scrollTop;
-    addTool('Tool finished');
+    addTool('Tool finished', 'Details');
     const afterTool = view.scrollTop;
     addError('Tool output failed');
     const afterError = view.scrollTop;
@@ -262,6 +262,25 @@ async function checkChatScroll(url: string): Promise<void> {
   );
   if (result.reading <= 0 || result.updates.some((position) => position !== result.reading) || result.remaining > 1) {
     throw new Error(`Chat did not preserve reading position and follow the latest text: ${JSON.stringify(result)}`);
+  }
+}
+
+const toolCommand = "echo '<img src=x>'\nsecond line";
+
+async function checkToolDetails(url: string, label: string, expected: string): Promise<void> {
+  const result = await evalChat<{ label: string; closed: boolean; expanded: boolean; text: string; html: boolean }>(
+    url,
+    `(() => {
+    const tool = document.querySelector('details.tool');
+    const summary = tool?.querySelector('summary');
+    const closed = tool && !tool.open;
+    summary?.click();
+    return { label: summary?.textContent, closed, expanded: tool?.open,
+      text: tool?.querySelector('pre')?.textContent, html: Boolean(tool?.querySelector('img')) };
+  })()`,
+  );
+  if (result.label !== label || !result.closed || !result.expanded || result.text !== expected || result.html) {
+    throw new Error(`Tool details were not collapsed or did not expand as plain text: ${JSON.stringify(result)}`);
   }
 }
 
@@ -336,7 +355,13 @@ async function checkClaudePages(mockDir: string): Promise<void> {
           join(history, "10000000-0000-4000-8000-000000000000.jsonl"),
           [
             { role: "user", content: prompt },
-            { role: "assistant", content: [{ type: "text", text: reply }] },
+            {
+              role: "assistant",
+              content: [
+                { type: "tool_use", name: "Bash", input: { command: toolCommand } },
+                { type: "text", text: reply },
+              ],
+            },
           ]
             .map((event) => JSON.stringify(event))
             .join("\n") + "\n",
@@ -356,6 +381,7 @@ async function checkClaudePages(mockDir: string): Promise<void> {
         () => evalChat(url, "document.querySelector('button.citation')?.textContent"),
         (text) => text === "a.pdf · page 2",
       );
+      await checkToolDetails(url, "Tool: Bash", toolCommand);
       await evalChat(url, "document.querySelector('button.citation').click()");
       await pollUntil(
         () => run.client.request(ControlCommand.TestCurrentTab, []),
@@ -406,6 +432,10 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
       });
     }
     if (reply) {
+      events.push({
+        type: "response_item",
+        payload: { type: "function_call", name: "shell_command", arguments: JSON.stringify({ command: toolCommand }) },
+      });
       events.push({
         type: "response_item",
         payload: { role: "assistant", content: [{ type: "output_text", text: reply }] },
@@ -641,6 +671,7 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
       sendText(live.input, "check page citations");
       sendMessage(live.input, WM_KEYDOWN, VK_RETURN, 0);
       await checkCitationView(live, url, citation);
+      await checkToolDetails(url, "Tool: Shell command", toolCommand);
       const prompt = readFileSync(captured, "utf8");
       if (!prompt.includes("page 1 top") || !prompt.includes("page 2 top") || prompt.includes("page 3 top")) {
         throw new Error("Codex did not receive exactly the selected range");
@@ -652,7 +683,9 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
     const replayProfile = join(root, "replay-webview");
     const replay = await open(docs[0], [], debug(replayProfile));
     try {
-      await checkCitationView(replay, await chatDebugUrl(replayProfile), citation);
+      const url = await chatDebugUrl(replayProfile);
+      await checkCitationView(replay, url, citation);
+      await checkToolDetails(url, "Tool: shell_command", JSON.stringify({ command: toolCommand }));
     } finally {
       await close(replay);
     }

@@ -118,6 +118,17 @@ Str AIChatSessionDescription(Str sessionPath) {
     return str::Dup(StrL("(no description)"));
 }
 
+static TempStr ClaudeToolLabelTemp(Str line, Str& details) {
+    Str tool;
+    if (!str::Cut(line, StrL("\"type\":\"tool_use\""), nullptr, &tool)) return {};
+    TempStr name = AIChatJsonStrTemp(tool, StrL("name"));
+    if (len(name) == 0) return {};
+    details = AIChatJsonStrTemp(tool, StrL("file_path"));
+    if (len(details) == 0) details = AIChatJsonStrTemp(tool, StrL("command"));
+    if (len(details) == 0) details = AIChatJsonStrTemp(tool, StrL("pattern"));
+    return fmt("Tool: %s", name);
+}
+
 // Load conversation history from a session's JSONL file
 void AIChatLoadSessionHistory(MainWindow* win, Str sessionPath) {
     AIChatJsonlReader jsonl(sessionPath);
@@ -145,22 +156,10 @@ void AIChatLoadSessionHistory(MainWindow* win, Str sessionPath) {
                 AIChatHistoryAppendText(win, text);
                 AIChatHistoryFlushBlock(win);
             }
-            continue;
         }
-        if (!str::Contains(line, StrL("\"type\":\"tool_use\""))) {
-            continue;
-        }
-        TempStr toolName = AIChatJsonStrTemp(line, StrL("name"));
-        if (len(toolName) == 0) {
-            continue;
-        }
-        TempStr fp = AIChatJsonStrTemp(line, StrL("file_path"));
-        str::Builder desc;
-        desc.Append(fmt("Tool: %s", toolName));
-        if (fp) {
-            desc.Append(fmt(" (%s)", fp));
-        }
-        AIChatHistoryAddTool(win, ToStr(desc));
+        Str details;
+        Str label = ClaudeToolLabelTemp(line, details);
+        if (label) AIChatHistoryAddTool(win, label, details);
     }
 }
 
@@ -264,39 +263,16 @@ struct ClaudeCodeProvider : AIChatProvider {
                     AIChatPostUpdate(ctx, AIChatUpdateType::Text, text);
                 }
             }
-            if (!str::Contains(line, StrL("\"type\":\"tool_use\""))) {
-                return;
-            }
-            TempStr toolName = AIChatJsonStrTemp(line, StrL("name"));
-            if (len(toolName) == 0) {
-                return;
-            }
-            TempStr fp = AIChatJsonStrTemp(line, StrL("file_path"));
-            TempStr cmd = AIChatJsonStrTemp(line, StrL("command"));
-            TempStr pat = AIChatJsonStrTemp(line, StrL("pattern"));
-            str::Builder desc;
-            desc.Append(fmt("Tool: %s", toolName));
-            if (fp) {
-                desc.Append(fmt(" (%s)", fp));
-            } else if (cmd) {
-                if (len(cmd) > 60) {
-                    desc.Append(fmt(" $ %s...", ShortenStringUtf8Temp(cmd, 60)));
-                } else {
-                    desc.Append(fmt(" $ %s", cmd));
-                }
-            } else if (pat) {
-                desc.Append(fmt(" /%s/", pat));
-            }
-            AIChatPostUpdate(ctx, AIChatUpdateType::Tool, ToStr(desc));
+            Str details;
+            Str label = ClaudeToolLabelTemp(line, details);
+            if (label) AIChatPostUpdate(ctx, AIChatUpdateType::Tool, label, details);
             return;
         }
         if (str::Eq(eventType, StrL("user"))) {
             if (str::Contains(line, StrL("\"tool_use_result\""))) {
                 TempStr fp = AIChatJsonStrTemp(line, StrL("filePath"));
                 if (fp) {
-                    str::Builder desc;
-                    desc.Append(fmt("Result: %s", fp));
-                    AIChatPostUpdate(ctx, AIChatUpdateType::Tool, ToStr(desc));
+                    AIChatPostUpdate(ctx, AIChatUpdateType::Tool, StrL("Tool result"), fp);
                 }
             }
             return;

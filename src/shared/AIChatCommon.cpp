@@ -700,6 +700,8 @@ body { font-family: var(--font); font-size: var(--font-size); line-height: var(-
 .assistant { background: var(--assistant-bg); border: 1px solid var(--border); border-bottom-left-radius: 3px; }
 .tool { color: var(--muted); font-size: 0.85em; font-style: italic; padding: 1px 0 1px 8px;
   border-left: 3px solid var(--border); white-space: pre-wrap; }
+.tool summary { cursor: pointer; }
+.tool pre { margin: 4px 0 0 0; white-space: pre-wrap; font-size: 1em; font-style: normal; }
 .error { color: var(--error); background: var(--error-bg); border: 1px solid var(--error); }
 /* the classic look: plain text, a line before each question */
 body.plain #chat { gap: 4px; }
@@ -806,12 +808,20 @@ function addUser(text) {
   chatDiv.appendChild(d);
   restoreChatScroll(position);
 }
-function addTool(text) {
+function addTool(text, details) {
   var position = chatScrollPosition();
   flushBlock();
-  var d = document.createElement('div');
+  var d = document.createElement(details ? 'details' : 'div');
   d.className = 'tool';
-  d.textContent = text;
+  if (details) {
+    var summary = document.createElement('summary');
+    summary.textContent = text;
+    var body = document.createElement('pre');
+    body.textContent = details;
+    d.append(summary, body);
+  } else {
+    d.textContent = text;
+  }
   chatDiv.appendChild(d);
   restoreChatScroll(position);
 }
