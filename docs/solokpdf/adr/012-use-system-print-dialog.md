@@ -1,6 +1,6 @@
 ---
 id: "012"
-status: Proposed
+status: Accepted
 date: "2026-11-29"
 ---
 
@@ -26,7 +26,8 @@ SolokPDF の固定ページ文書では、Windows 標準の印刷ダイアログ
 
 ## 参照
 
-2026-11-29 に印刷経路と Windows の API 仕様を照合した。
+2026-11-29 に採用コミットと現行の印刷経路・設定定義を照合した。旧 `PrinterUI` は読み込み可能で、SolokPDF はその値にかかわらず追加ページなしで `PrintDlgExW` を呼ぶ。 [採用コミット `d19f1bf1c`](https://github.com/elle-et-noire/solokpdf/commit/d19f1bf1cc69de10cd3f122de859b369c6c4e44e)
 
-- `PrintCurrentFileCont` の `PrintDlgExW` 呼び出しと、旧経路の `TryPrintCurrentFileWin11`。 [Print.cpp](../../../src/shared/Print.cpp) · [PrintWin11.cpp](../../../src/shared/PrintWin11.cpp)
-- Windows 標準の印刷プロパティシートと、アプリ独自のページを追加する `nPropertyPages`。 [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/commdlg/ns-commdlg-printdlgexw)
+- `PrintCurrentFileCont` の `PrintDlgExW` 呼び出し、`kUseSystemPrintDialog`、`PrinterUI` の設定定義。 [Print.cpp](../../../src/shared/Print.cpp) · [SumatraConfig.h](../../../src/shared/SumatraConfig.h) · [Settings.cpp](../../../src/Settings.cpp)
+- Windows 標準の印刷プロパティシートは選択したプリンターのドライバー固有のページを扱う。`nPropertyPages` はアプリが追加するページ数を示す。 [Print Property Sheet](https://learn.microsoft.com/en-us/windows/win32/dlgbox/print-property-sheet) · [PRINTDLGEXW](https://learn.microsoft.com/en-us/windows/win32/api/commdlg/ns-commdlg-printdlgexw)
+- 同日、非表示デスクトップ上の Win32 Debug で PDFium と MuPDF の両方が `print-dialog-multi-file` に合格した。単一・複数ファイルと旧 `PrinterUI = modern` のケースで、標準経路とアプリ追加ページ数が 0 であることをログで確認した。 [回帰テスト](../../../tests/print-dialog-multi-file.ts)
