@@ -12,13 +12,13 @@ SolokPDF Win32 の右クリックを、押した行・ページ・タブの操�
 2. 下の未完了工程の先頭から着手する。各項目について、現行の表示・実行対象を確認し、既存コマンドと
    テストを再利用して実装する。修正後は実際にポップアップを開き、項目を選んだ結果まで確かめる。
    通常の実装判断はコードと受け入れ条件から決めて進む。
-3. 工程内で独立して検証できる変更は分けてコミットする。工程が終わるたびに、この計画のチェック欄と
-   [履歴](history.md)に確認結果を残す。環境や製品判断で止まる項目は、再現条件・残作業・必要な判断を
+3. 工程内で独立して検証できる変更は分けてコミットする。確認結果はこの計画のチェック欄と
+   該当コミットまたはテスト実行に残す。環境や製品判断で止まる項目は、再現条件・残作業・必要な判断を
    B80 に記録し、続行できる項目を進める。コミットと通常 push はリポジトリの規約に従う。
 
 対象は [SolokPDF の Win32 構成](README.md)と、その動作に必要な共通コード。PDFium と MuPDF の既存の
 対応差、文書形式ごとの制約、権限、ユーザー設定の保存形式、キーバインドを保つ。既存の
-[メニュー再編](history.md#win32-menu-reorganization-2026-11-20)で短くした操作経路を基準にする。
+[メニュー再編](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#win32-menu-reorganization-2026-11-20)で短くした操作経路を基準にする。
 長期に維持する責務・互換性・所有権の判断が変わる場合は、[ADR ガイド](adr/README.md)に従う。
 
 ## メニューの共通仕様
@@ -44,27 +44,27 @@ SolokPDF Win32 の右クリックを、押した行・ページ・タブの操�
       検索結果の最上位行も個別のお気に入りとして扱い、Beta が残ることを確認する。未検索の文書グループ
       には「この文書のお気に入りをすべて削除」を表示し、個別行と区別する。削除時は一覧が更新されて
       いても対象を再確認する。 [行の生成](../../src/shared/FavoritesCommon.cpp) · [実行処理](../../src/Favorites.cpp) ·
-      [検証結果](history.md#b80-favorites-context-menu-2026-11-29)
+      [検証結果](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#b80-favorites-context-menu-2026-11-29)
 - [x] **Home の余白。** 行を選び、一覧とサムネイルの両方で余白・見出しを右クリックする。
       棚卸し時は選択行のファイル削除まで表示された。マウスの行メニューは当たったファイルに限定する。
       キーボード起動では選択行の脇に行メニューを出す。メニューを開いた後に選択を変えても、
       既に開いたメニューの対象は維持する。 [Home の入力](../../src/CanvasAboutUI.cpp) · [実行処理](../../src/Menu.cpp) ·
-      [検証結果](history.md#b80-home-context-menu-2026-11-29)
+      [検証結果](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#b80-home-context-menu-2026-11-29)
 - [x] **右ボタンによる通常操作。** ツールバーの「開く」の右クリックでファイル選択が起動する現象を
       再現する。共通の仮想ボタンと各ハンドラーを確認し、左クリックの通常操作と、右クリック専用の
       ドロップダウンを区別する。ツールバー、サイドバー、検索、選択・注釈ツールバー、ダイアログの
       通常ボタンを対象にする。ズーム、読み上げ、注釈色、注釈保存の既存ドロップダウン、右ドラッグや
       プレゼンテーションのページ送りなど、専用に割り当てられた動作を確認する。
       [共通入力](../../src/gui/VirtCtrl.cpp) · [ツールバー](../../src/Toolbar.cpp) ·
-      [検証結果](history.md#b80-virtual-buttons-and-custom-colors-2026-11-29)
+      [検証結果](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#b80-virtual-buttons-and-custom-colors-2026-11-29)
 - [x] **本文の注釈。** 別の注釈が選択中でも、切り取り・コピー・削除は右クリックで指定した注釈だけに
       作用する。余白、コピー非対応の注釈、対象が消えた場合も確認する。キーバインドで呼ぶ既存操作は
       その経路の対象規則を保つ。注釈一覧でポップアップ中に一覧が更新された場合も同様に確かめる。
       [本文の実行処理](../../src/SumatraPDF.cpp) · [注釈一覧](../../src/AnnotFilterToolbar.cpp) ·
-      [検証結果](history.md#b80-annotation-context-menus-2026-11-29)
+      [検証結果](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#b80-annotation-context-menus-2026-11-29)
 - [x] **カスタム色見本。** 右クリックで開くメニューに「この色を削除」を置く。Esc で閉じても色が
       残り、項目を選ぶと押した色だけ消えることを確認する。 [色見本](../../src/ChangeColorDialog.cpp) ·
-      [検証結果](history.md#b80-virtual-buttons-and-custom-colors-2026-11-29)
+      [検証結果](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#b80-virtual-buttons-and-custom-colors-2026-11-29)
 
 ## 2. F12 目次とサイドバー
 
@@ -76,14 +76,14 @@ SolokPDF Win32 の右クリックを、押した行・ページ・タブの操�
       非表示デスクトップの Debug 版で PDFium・MuPDF ともに、実メニューでの両方向の切替、2 窓の描画、
       設定画面とパレットからの反映、閲覧状態の保持、再起動後のチェックと描画を確認した。
       [目次](../../src/TableOfContents.cpp) · [設定適用](../../src/shared/AppSettings.cpp) ·
-      [検証結果](history.md#b80-bookmark-highlight-menu-2026-11-29)
+      [検証結果](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#b80-bookmark-highlight-menu-2026-11-29)
 - [x] **目次の行と余白。** 行では移動・見出しのコピーと、対象に応じた章操作・お気に入り・リンク・添付を
       提供する。「同じ階層を折りたたむ」は行のみ。余白から全体の展開・折りたたみ、階層指定、現在ページの
       項目への移動、検索欄へのフォーカス、検索解除を実行できる。非表示デスクトップの Debug 版で実メニューを
       開き、クリックした別行、余白、メニューキーと `Shift+F10` の対象を確認した。行・余白・見出しの
       ハイライト切替も確認した。目次再構築中の取り消しは ASan でも確認した。ページ番号と折り返しの
-      表示対応は [B81](backlog.md#open) に記録した。
-      [目次メニュー](../../src/TableOfContents.cpp) · [検証結果](history.md#b80-bookmark-row-and-blank-space-menus-2026-11-29)
+      表示対応は [B81 の検証記録](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#b81-virtual-bookmark-labels-and-wrapping-2026-11-29) を参照する。
+      [目次メニュー](../../src/TableOfContents.cpp) · [検証結果](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#b80-bookmark-row-and-blank-space-menus-2026-11-29)
 - [x] **サムネイル。** 右クリックしたページに移動、お気に入り追加・削除、画像として保存、PDF の
       ページ抽出を、既存処理が対応する形式で出す。アクティブページと別のサムネイルで実行対象を確認する。
       サイドバーとサムネイルナビゲーションで共通操作の名称とページの選び方をそろえる。
@@ -91,16 +91,16 @@ SolokPDF Win32 の右クリックを、押した行・ページ・タブの操�
       2 ページ目を右クリックした。移動先、お気に入り、PNG の寸法と色、抽出 PDF のページ数と本文が一致した。
       余白は「閉じる」、メニューキーと `Shift+F10` は選択中のサムネイルを対象とすることも確認した。
       [ページサムネイル](../../src/PageThumbnails.cpp) · [既存 PDF ツール](../../src/PdfTools.cpp) ·
-      [検証結果](history.md#b80-thumbnail-context-menus-2026-11-29)
+      [検証結果](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#b80-thumbnail-context-menus-2026-11-29)
 - [x] **お気に入り。** 行に移動・別タブで開く、文書グループに展開・折りたたみ、余白に
       並べ替え・検索解除・管理を出す。サイドバー版とタブ版で共有する。
-      [お気に入り](../../src/Favorites.cpp) · [検証結果](history.md#b80-favorites-menu-actions-2026-11-29)
+      [お気に入り](../../src/Favorites.cpp) · [検証結果](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#b80-favorites-menu-actions-2026-11-29)
 - [x] **サイドバー見出し。** 利用可能なビューの切替、閉じる、自動で隠す、表示中のビューの設定を置く。
       スクロールバー表示方式の適用範囲を明記する。署名行は詳細と利用可能な証明書、
       レイヤー行は表示・非表示、レイヤーパネルには既定表示への復帰を用意する。
       [サイドバー](../../src/SidebarPanel.cpp) ·
       [署名](../../src/SignatureUI.cpp) · [レイヤー](../../src/LayersUI.cpp) ·
-      [検証結果](history.md#b80-sidebar-header-signature-and-layer-menus-2026-11-29)
+      [検証結果](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#b80-sidebar-header-signature-and-layer-menus-2026-11-29)
 
 ## 3. 本文の対象別メニュー
 
@@ -108,19 +108,19 @@ SolokPDF Win32 の右クリックを、押した行・ページ・タブの操�
       表示形式を出す。右クリックのページ選択は押したページのテキストに作用するようにし、既存の
       「現在のページを選択」のショートカットはアクティブページに作用させる。選択がないときに
       「選択の操作」から文書全体の単語集計が始まる経路を整理する。 [本文](../../src/Menu.cpp) ·
-      [選択](../../src/shared/Selection.cpp) · [検証結果](history.md#b80-page-and-outside-page-menus-2026-11-29)
+      [選択](../../src/shared/Selection.cpp) · [検証結果](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#b80-page-and-outside-page-menus-2026-11-29)
 - [x] **テキストと矩形。** 選択の上では、テキストのコピー・ハイライト、矩形の画像コピー・保存を
       先頭にする。選択外では押したリンク・画像・注釈などを優先する。「選択範囲を画像として保存」と
       埋め込み画像の「画像を保存」を区別する。読み上げは選択範囲・クリック位置・現在の表示位置を
       項目名と条件で区別し、カスタム選択ハンドラーや注釈スニペットを使える条件で表示する。
       [選択メニュー](../../src/Menu.cpp) · [読み上げ](../../src/ReadAloud.cpp) ·
-      [検証結果](history.md#b80-selection-and-object-context-menus-2026-11-29)
+      [検証結果](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#b80-selection-and-object-context-menus-2026-11-29)
 - [x] **リンク・添付・画像・フォーム・注釈。** 外部リンクは開く・アドレスをコピー、内部リンクは
       リンク先へ移動、添付は対応する開く・保存を出す。画像の編集項目とフォーム操作は、エンジン・
       対象・権限で絞る。フォームの強調表示はページ側、テキスト欄の操作は標準の編集メニューに置く。
       注釈を押したときはコメントの編集・削除など対象操作を上段に、新規作成と文書全体の保存・破棄を
       別の段に置く。全画面からの復帰経路は維持する。 [本文の実行処理](../../src/Menu.cpp) ·
-      [検証結果](history.md#b80-selection-and-object-context-menus-2026-11-29)
+      [検証結果](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#b80-selection-and-object-context-menus-2026-11-29)
 
 ## 4. タブ、Home、ツールバーとメニューバー
 
@@ -128,22 +128,22 @@ SolokPDF Win32 の右クリックを、押した行・ページ・タブの操�
       再読み込み・名前変更への入口を加える。空き領域に新しいタブ、閉じたタブを開き直す、タブグループの
       保存・復元を出す。閉じられる特殊タブに閉じるを出す。未保存・ファイル消失・異なるウィンドウでの
       利用条件を確認する。 [タブ](../../src/Tabs.cpp) · [メニュー定義](../../src/Menu.cpp) ·
-      [検証結果](history.md#b80-tab-and-menu-bar-actions-2026-11-29)
+      [検証結果](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#b80-tab-and-menu-bar-actions-2026-11-29)
 - [x] **Home。** 行に新しいタブ／ウィンドウで開く、パスをコピーを加え、履歴削除とファイル削除を
       区別する。余白と表示切替には一覧／サムネイル、並べ替え、読書進捗の表示を置く。
       [Home](../../src/HomePage.cpp) · [行メニュー](../../src/Menu.cpp) ·
-      [検証結果](history.md#b80-home-row-and-view-actions-2026-11-29)
+      [検証結果](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#b80-home-row-and-view-actions-2026-11-29)
 - [x] **ツールバーと検索。** ツールバーの余白に表示方式・位置・サイズ・ボタン構成への入口を置く。
       検索バーには履歴・検索条件・独立ウィンドウへの切替、検索結果の行には一致箇所へ移動・抜粋を
       コピー、選択ツールバーには表示とボタン構成への入口を置く。入力欄は標準の編集メニューを使う。
       [ツールバー](../../src/Toolbar.cpp) · [検索バー](../../src/FindBar.cpp) ·
       [検索結果](../../src/FindWindow.cpp) · [選択ツールバー](../../src/SelectionToolbar.cpp) ·
-      [検証結果](history.md#b80-toolbar-and-find-menus-2026-11-29)
+      [検証結果](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#b80-toolbar-and-find-menus-2026-11-29)
 - [x] **メニューバー。** 「表示 → 画面構成」からサイドバーの各ビューとスクロールバーの設定に
       到達できるようにする。タブグループをお気に入りから「ファイル → タブ」へ移し、タブバーの
       空き領域からも同じ操作を出す。既存のトップレベル順序を保ち、再表示時の動的項目、メニューバー
       非表示時のキーボード経路、全画面版、タイトルバーのシステムメニューを確認する。 [構築処理](../../src/Menu.cpp) ·
-      [検証結果](history.md#b80-tab-and-menu-bar-actions-2026-11-29)
+      [検証結果](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#b80-tab-and-menu-bar-actions-2026-11-29)
 
 ## 5. 一覧と補助ビュー
 
@@ -165,7 +165,7 @@ SolokPDF Win32 の右クリックを、押した行・ページ・タブの操�
       埋め込みの試験ページで確認した。実マニュアルの確認には `sumatra-website` が必要。
       [WebView](../../src/gui/win/WebView.cpp) · [文書ビュー](../../src/gui/win/BrowserDocView.cpp)
       · [WebView2 のメニューイベント](https://learn.microsoft.com/en-us/microsoft-edge/webview2/how-to/context-menus)
-      · [検証結果](history.md#b80-list-and-auxiliary-view-menus-2026-11-29)
+      · [検証結果](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#b80-list-and-auxiliary-view-menus-2026-11-29)
 
 ## 工程ごとの検証
 
@@ -202,5 +202,5 @@ bun tools/solokpdf/run-hidden.ts -- bun tests/solok-menu-layout.ts --no-build
       `SOLOKPDF_ENGINE=mupdf` を設定し、試験後に元へ戻した。非 PDF、利用制限、未保存、検索中の
       ケースを該当工程で確認した。項目名、アクセスキー、狭いウィンドウでの展開を確認した。
 - [ ] 現行の操作経路を [features.md](features.md)、必要な制約を [limitations.md](limitations.md)、
-      検証結果と確定した残作業を [history.md](history.md) と [backlog.md](backlog.md) に反映した。
-      B80 の全項目が完了したら履歴に移し、この計画を閉じる。
+      検証結果を該当コミットまたはテスト実行に、残作業を [backlog.md](backlog.md) に反映した。
+      B80 の全項目が完了したらバックログから外し、この計画を閉じる。

@@ -1,8 +1,8 @@
 # SolokPDF の現行設計
 
 E21 の色方針、E19 の描画結果、E22 のキャッシュ、E18 の読み取り契約、E20 の文書寿命を反映した Win32 版の責務と状態。
-初回点検は [レビュー結果](archive/full-review-results.md)、評価基準は [下記](#レビューの評価観点)、
-実装・検証は [履歴](history.md#e21-color-stage-policy-2026-11-10)を参照する。
+初回点検は [レビュー結果](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/archive/full-review-results.md)、評価基準は [下記](#レビューの評価観点)、
+実装・検証は [履歴](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#e21-color-stage-policy-2026-11-10)を参照する。
 
 ## SumatraPDF との共存
 
@@ -31,7 +31,11 @@ PDFium と MuPDF は文書全体で排他的に切り替わるものではない
 適用・Undo・Redo 後に表示モデルのコンテンツ境界を更新し、コンテンツ基準のズームと余白トリミングを再計算する。
 出力と編集中の Undo の関係は [ADR-004 の決定](adr/004-preserve-applied-redactions.md#決定)を参照する。
 編集前の元データのコピーと、編集内容の保存・再読み込みは別の操作である。
-詳細は [annotations.md](annotations.md#design) を参照する。
+編集エンジンができるまでは PDFium が注釈とフォームを描く。生成後は MuPDF が
+PDFium のページからタイルへの座標変換で重ね描きし、注釈とフォームの Undo/Redo と保存も担当する。
+描画は文書をシリアライズしない。MuPDF の保存処理は編集中の状態とジャーナルを更新するためである。
+文書 JavaScript が有効で PDFium が文書レベルのアクションを検出した場合は、初回描画の前に
+編集エンジンを生成し、MuPDF が初期化したフォーム値を表示する。
 
 PDF の署名有無は各エンジンの署名 API で判定する。署名がある PDFium 文書だけ照会用の MuPDF 文書を取得し、
 ワーカーが検証を終えるまで元のエンジンの参照を保持する。OFD は自身の署名一覧と信頼設定で検証する。
@@ -201,13 +205,17 @@ Reload はパスと engine を保持し、対象が変われば新 controller �
 ファイル入力の画像・CBX・EPUB は、保存や Clone が現在の元パスを読む経路を持つ。
 画像の Clone も、画素を複製する一方で描画用データを元パスから再取得する場合がある。
 小さい DjVu は元パス消失後も保持データを保存できるが、Clone は元パスを優先する。
-確認した入力条件と実行結果は[非 PDF の確認結果](archive/full-review-results.md#非-pdf-の元パス依存実行確認)を参照する。
+確認した入力条件と実行結果は[非 PDF の確認結果](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/archive/full-review-results.md#%E9%9D%9E-pdf-%E3%81%AE%E5%85%83%E3%83%91%E3%82%B9%E4%BE%9D%E5%AD%98%E5%AE%9F%E8%A1%8C%E7%A2%BA%E8%AA%8D)を参照する。
 
 ### 署名の保存と Undo
 
-PDFium と MuPDF は同じ MuPDF 編集処理で署名を準備する。準備は一つの Undo 操作で、失敗時は対象の変更と追加した署名者を取り消し、既存編集と署名を保持する。保存先の選択を取り消すか、出力を開けずに失敗したときは、既存編集も準備済み署名も保存待ちのまま残り、保存を再試行できる。署名値は保存時に計算する。 [ADR-009 の決定](adr/009-preserve-prepared-signatures.md#決定)
+PDFium と MuPDF は同じ MuPDF 編集処理で署名を準備する。未署名欄をクリックするとその欄を選択する。
+準備は一つの Undo 操作で、失敗時は対象の変更と追加した署名者を取り消し、既存編集と署名を保持する。
+保存先の選択を取り消すか、出力を開けずに失敗したときは、既存編集も準備済み署名も保存待ちのまま残り、
+保存を再試行できる。署名値は保存時に計算する。増分保存後は設定中のエンジンで開き直し、表示位置を保持する。
+[ADR-009 の決定](adr/009-preserve-prepared-signatures.md#決定)
 
-準備済み署名を Undo すると、署名欄の変更と対応する署名者が取り除かれる。その署名の Redo は無効で、再署名には準備からやり直す。保存済み署名を取り除く Undo も無効。 [署名仕様](forms.md#digital-signing) · [署名の照合と未確認点](adr/inventory.md#署名の保存と-undo-の照合)
+準備済み署名を Undo すると、署名欄の変更と対応する署名者が取り除かれる。その署名の Redo は無効で、再署名には準備からやり直す。保存済み署名を取り除く Undo も無効。 [署名の照合と未確認点](adr/inventory.md#署名の保存と-undo-の照合)
 
 ### 確認したロックの入れ子
 
@@ -410,9 +418,6 @@ ng も共有の基底実装とフォーム結果の呼び出し側を使う。�
   `UpdateTheme()` を呼ぶ。所有窓も対象に含む。ネイティブの子窓やレイヤードウィンドウは、固有の色更新を作成時に
   `WatchWindowTheme()` で登録する。登録は HWND の破棄時に解除される。フレームはメニューバーや枠を更新し、部品の
   更新後に再描画する（E109、E118）。[WindowBase.cpp](../../src/gui/win/WindowBase.cpp)
-- `MainWindow::GetKeyTarget` が入力先を分類し、`SumatraPDF.cpp` がメッセージを配送する。
-  `VimKeys.cpp` が優先順位と実行を扱い、`KeyInputState` は回数・接頭キーの状態だけを持つ。
-  送り先 HWND と実フォーカスは別に判定する。
 - [AppSettings.cpp](../../src/shared/AppSettings.cpp) の `ApplySettingsToOpenWindows` が
   メモリ上の設定を反映する。`-for-testing` では設定ファイルを書き換えない。
 - Windows の保存・手動再読込・終了は `CommitTabInput` で対象タブの入力を確定してから dirty を調べる。
@@ -424,21 +429,34 @@ ng も共有の基底実装とフォーム結果の呼び出し側を使う。�
 - 印刷中の終了確認は、Yes とウィンドウの生存の両方を満たした場合だけ閉じることを許可する。
   アプリ終了の事前確認はウィンドウ列のコピーを使い、新しく追加された未確認のウィンドウを閉じない。
 
-ツリーの配置・内部状態、PDFium ランタイム、キー状態の分離とレビューは完了済み。
-次の作業で再実装する前提にはしない。
+### キーボード入力
+
+`RunMessageLoop` は `PreTranslateMessage`、`MaybeTranslateAccelerator`、
+モードレスダイアログの `IsDialogMessage`、通常の配送の順に処理する。
+`GetKeyTarget` は文書、入力欄、ツリー、その他を分類する。
+入力欄には検索や ComboBox のポップアップ、ツリーには仮想ツリーの `FocusHwnd()` と署名・レイヤーの一覧も含む。
+文書キーは送り先 HWND と実フォーカスの両方で判定する。
+
+アクセラレーターはユーザー定義、Vim、標準の順に登録する。入力欄とツリー用の
+テーブルは編集やツリー移動を妨げないキーに絞る。Vim コマンド欄で IME 変換中は
+上下・Enter・Escape を IME に渡す。
+
+`VimKeys.cpp` がキーの優先順位と実行を扱い、`KeyInputState` は窓ごとの回数と
+接頭キーを保持する。対応コマンドが両方を消費し、フォーカス喪失、非アクティブ化、
+タブ切替などで破棄する。 [入力テスト](testing.md#keyboard-input-e12e13)
 
 ## レビューで確認した欠落
 
 E25 時点では、自動再読み込み・元パス消失・署名途中失敗・フォームのテキストキャッシュに欠落があった。
-E26–E29 でこれらを修正した。範囲と検証結果は [history.md](history.md#e26-automatic-reload-2026-11-10) を参照する。
+E26–E29 でこれらを修正した。範囲と検証結果は [history.md](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#e26-automatic-reload-2026-11-10) を参照する。
 CBX のネットワークコピーと非同期 controller 破棄の HANDLE 漏れは E30・E31 で修正した。
-レビュー時点の根拠・変更案・検証範囲は [R1–R6](archive/full-review-results.md#e25-指摘と最小変更案) を参照する。
+レビュー時点の根拠・変更案・検証範囲は [R1–R6](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/archive/full-review-results.md#e25-%E6%8C%87%E6%91%98%E3%81%A8%E6%9C%80%E5%B0%8F%E5%A4%89%E6%9B%B4%E6%A1%88) を参照する。
 
 E36 は注釈・フォームの値確定と appearance 更新を分け、後段失敗でも確定済み変更を dirty・再描画へ通知する。
 E37 はページ単位で journal を確定し、失敗ページの番号を警告する。成功ページの本文・検索・Undo と PDFium の編集側への切替は維持する。
 失敗ページは journal を破棄し、既存 wrapper を外してページを読み直す。再列挙に失敗した場合も不完全な wrapper を公開せず、次回読み込み時に再試行する。
 
-E25 の[整理結果](archive/full-review-results.md#e25-再点検)では、保存判定・ダイアログ対象検証を UI、
+E25 の[整理結果](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/archive/full-review-results.md#e25-%E5%86%8D%E7%82%B9%E6%A4%9C)では、保存判定・ダイアログ対象検証を UI、
 確定変更と dirty・描画・text の整合を共通編集層、停止結果と cleanup の判断をキャッシュ所有者へ置く。
 対応内容と検証範囲は各修正の履歴を参照する。署名の失敗時取消と編集確定後の表示更新失敗は別の契約を維持する。
 既存のエンジン・描画の分担と形式別の元入力契約を維持し、全面分割や全形式のスナップショット化は行わない。
@@ -463,7 +481,7 @@ E29 はフォーム setter の試行後に全取得済み text cache を無効�
 
 ## レビューの評価観点
 
-E23–E25 の[構造とコードのレビュー](archive/full-review-results.md)で用いた観点。
+E23–E25 の[構造とコードのレビュー](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/archive/full-review-results.md)で用いた観点。
 操作経路は調査の手掛かりとし、対象範囲や観点を限定する条件にはしない。問題が疑われる箇所は関連実装へ追う。
 読んだコードを記録し、ビルド・テスト基盤は調査や変更に必要な範囲で確認する。
 

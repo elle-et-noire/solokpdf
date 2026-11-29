@@ -32,6 +32,6 @@ PDFium で表示する PDF も MuPDF の編集エンジンで署名する。フ�
 
 2026-11-29 に `3b5522fb5` の Win32 実装を照合し、採用済みの判断を記録した。
 
-- 準備失敗時の `575777b9b` と署名 Undo の `b0d0787f9`。 [E28](../history.md#e28-signature-rollback-2026-11-10) · [E40](../history.md#e40-signature-undo-2026-11-15)
+- 準備失敗時の `575777b9b` と署名 Undo の `b0d0787f9`。 [E28](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#e28-signature-rollback-2026-11-10) · [E40](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#e40-signature-undo-2026-11-15)
 - `EngineMupdfSignDocument`、`SignDocumentWnd::DoSign`、`SaveAnnotationsToMaybeNewPdfFile`、`DropUndoneSignatures`、`SignatureUndoBlocked`。 [PdfSign.cpp](../../../src/shared/PdfSign.cpp) · [SignDocumentDialog.cpp](../../../src/SignDocumentDialog.cpp) · [SumatraPDF.cpp](../../../src/SumatraPDF.cpp) · [EngineMupdf.cpp](../../../src/shared/EngineMupdf.cpp)
 - 準備失敗、再試行と署名検証、Undo 後の再署名。 [準備と早期保存失敗の試験](../../../tests/sign-rollback.ts) · [署名 Undo 試験](../../../tests/sign-undo.ts) · [署名の照合](inventory.md#署名の保存と-undo-の照合)

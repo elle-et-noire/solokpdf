@@ -31,5 +31,5 @@ PDF の全体保存は保存先と同じディレクトリに一時出力し、�
 2026-11-29 照合。採用済みの判断を遡って記録した。
 
 - `SavePdfFile`、`PublishPdfFile`、`EngineMupdfSaveUpdated` と Windows の `file::RenameReplace`。 [EngineMupdf.cpp](../../../src/shared/EngineMupdf.cpp) · [File.cpp](../../../src/base/File.cpp)
-- 33 MiB の PDF での元データ消失、部分書き込み・置換拒否、再試行の検証。採用コミットは `e7faacba2`。 [E39 の記録](../history.md#e39-full-pdf-saves-2026-11-15) · [全体保存の回帰試験](../../../tests/ad-hoc-pdfium-full-save.ts)
-- 別名保存や結合の既存出力保護と一時ファイルの後始末。 [SOL2 修正検証](../archive/full-review-sol-results.md#sol1sol3-修正検証2026-11-11) · [保存失敗のテスト手順](../testing.md#pending-input-and-failed-saves-sol1sol3-e39)
+- 33 MiB の PDF での元データ消失、部分書き込み・置換拒否、再試行の検証。採用コミットは `e7faacba2`。 [E39 の記録](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#e39-full-pdf-saves-2026-11-15) · [全体保存の回帰試験](../../../tests/ad-hoc-pdfium-full-save.ts)
+- 別名保存や結合の既存出力保護と一時ファイルの後始末。 [SOL2 修正検証](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/archive/full-review-sol-results.md#sol1sol3-%E4%BF%AE%E6%AD%A3%E6%A4%9C%E8%A8%BC2026-11-11) · [保存失敗のテスト手順](../testing.md#pending-input-and-failed-saves-sol1sol3-e39)

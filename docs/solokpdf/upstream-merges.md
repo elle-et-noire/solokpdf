@@ -219,7 +219,7 @@ and completed in the follow-ups below.
 [42522810078](https://github.com/elle-et-noire/solokpdf/actions/runs/42522810078)
 tested the post-merge source `99ba47b52`. Both engines built successfully;
 PDFium passed 574/584 tests and MuPDF 577/587. D9's
-[failure record](history.md#d9-scheduled-suite-failures-2026-11-09) lists the
+[failure record](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#d9-scheduled-suite-failures-2026-11-09) lists the
 11 distinct failures.
 Later 2026-11-09 follow-up: D9's eleven targets passed three hosted runs per
 engine. The merged-UI Light/Dark check (D10) and MuPDF patch-byte check (D11)

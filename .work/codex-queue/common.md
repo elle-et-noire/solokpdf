@@ -44,8 +44,8 @@ General rules for this task (SolokPDF, C:\work\solokpdf):
   rename the pdb aside and rebuild; don't kill processes.
 - Add a fast new ad-hoc test (< ~15 s, no external files) to
   tests/run-solokpdf-ci.ts.
-- Move the item's row from docs/solokpdf/backlog.md to the "Completed backlog" of docs/solokpdf/history.md (status done + commit
-  subject) and the matching text in docs/solokpdf/limitations.md.
+- Remove the completed item from docs/solokpdf/backlog.md. Record its verification with the change and update the matching
+  text in docs/solokpdf/limitations.md.
 - Commit only on explicit user instruction. Follow the repository commit rules.
 
 - Final report: per item, what failed before, what changed, test results,

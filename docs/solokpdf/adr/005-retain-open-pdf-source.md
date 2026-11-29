@@ -29,5 +29,5 @@ PDFium は閲覧を始めてから遅延編集や印刷設定の読み取りを�
 2026-11-29 照合。採用済みの判断を遡って記録した。
 
 - `EnginePdfium::Clone`、`ReadSource`、`SaveFileAs`、`CreateEngineMupdfFromHandle` と保持中の入力を使う編集エンジン生成。 [EnginePdfium.cpp](../../../src/solokpdf/EnginePdfium.cpp) · [EngineMupdf.cpp](../../../src/shared/EngineMupdf.cpp)
-- 小・大サイズでの名前変更、差し替え、削除、ハードリンクと借用寿命の検証。採用コミットは `7d107cea8`。 [E20 の記録](../history.md#e20-document-lifetime-2026-11-10) · [入力実体の回帰試験](../../../tests/ad-hoc-pdfium-source-lifetime.ts)
-- 元データと編集結果の区別、ファイル保持と借用の契約。 [現行設計](../architecture.md#元データと借用の寿命) · [R03 の保存経路の確認](../history.md#r03-save-as-input-selection)
+- 小・大サイズでの名前変更、差し替え、削除、ハードリンクと借用寿命の検証。採用コミットは `7d107cea8`。 [E20 の記録](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#e20-document-lifetime-2026-11-10) · [入力実体の回帰試験](../../../tests/ad-hoc-pdfium-source-lifetime.ts)
+- 元データと編集結果の区別、ファイル保持と借用の契約。 [現行設計](../architecture.md#元データと借用の寿命) · [R03 の保存経路の確認](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#r03-save-as-input-selection)

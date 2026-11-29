@@ -133,7 +133,7 @@ keeps a separate path so existing engines and Clones retain their input.
 Copies remain private until copying finishes and source metadata is rechecked.
 Metadata, copy or publication failures fall back to the source path. Changes
 that preserve both size and write time are not detected. See the
-[E30 results](history.md#e30-network-comic-cache-2026-11-10).
+[E30 results](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#e30-network-comic-cache-2026-11-10).
 
 ## Theme-colored icon
 
@@ -277,8 +277,8 @@ right of and below its center). They follow theme colors: the row's text
 color, softened at rest and full on the hovered row (upstream: OS theme
 glyphs in fixed grays). Without either font, Marlett triangles stand in.
 
-See the [rollout results](history.md#virtual-sidebar-rollout-2026-11-09) and
-[F2 acceptance record](history.md#virtual-sidebar-acceptance-2026-11-09).
+See the [rollout results](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#virtual-sidebar-rollout-2026-11-09) and
+[F2 acceptance record](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#virtual-sidebar-acceptance-2026-11-09).
 Use the [test setup](testing.md#virtual-sidebar-trees) and
 [physical check procedure](testing.md#physical-tree-checks) for rechecks.
 
@@ -579,7 +579,8 @@ bar and floating find window. The keys stay with the search field.
 
 Form edits and Undo/Redo refresh text, search matches, counts, snippets and
 selection coordinates in both engines, including JavaScript changes on other
-pages. See [forms.md](forms.md#text-and-search-after-edits).
+pages. This includes fields initially empty and side effects of rejected
+input. See [form text tests](testing.md#form-text-and-search-e29).
 
 ## Settings
 

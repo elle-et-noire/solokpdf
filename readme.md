@@ -21,7 +21,7 @@ output is `out/solokpdf-dev/`; release output is `out/solokpdf-portable/`. PDBs
 are for development, not required to run.
 Release builds run only in GitHub Actions; do not run `-rel` locally.
 The release wrapper creates `out/SolokPDF-experimental-x64.zip`. Recorded build
-and test results are in [history](docs/solokpdf/history.md).
+and test results are in [history](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md).
 
 For local test builds, `bun cmd/solok-build.ts -quick` updates
 `out/dbg64/SumatraPDF.exe` and `pdfium.dll` without staging the portable folder.
@@ -53,7 +53,7 @@ See the [SolokPDF docs index](docs/solokpdf/README.md) for project status,
 architecture, test procedures and review reports.
 Bookmarks and favorites use virtual trees in Debug
 and Release, following the document's scrollbar mode. See the
-[tree rollout results](docs/solokpdf/history.md#virtual-sidebar-rollout-2026-11-09).
+[tree rollout results](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#virtual-sidebar-rollout-2026-11-09).
 
 ## Original SumatraPDF project
 

@@ -28,7 +28,7 @@ SolokPDF は独自のアプリ名、実行ファイル名とフレームクラ�
 
 2026-11-29 に `3b5522fb5` の Win32 実装を照合し、採用済みの判断を記録した。
 
-- C1 の `a582567e7`、更新停止の `491184874`、製品構成を維持した R26。 [C1](../history.md#c-coexistence-with-sumatrapdf) · [R26–R28](../history.md#r26-r27-r28-build-and-distribution)
+- C1 の `a582567e7`、更新停止の `491184874`、製品構成を維持した R26。 [C1](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#c-coexistence-with-sumatrapdf) · [R26–R28](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#r26-r27-r28-build-and-distribution)
 - `kAppName`、`kExeName`、`kFrameClassName`、`kSumatraDdeServer`、`FindExistingSumatraProcessHwnd`。 [Version.h](../../../src/shared/Version.h) · [SumatraConfig.h](../../../src/shared/SumatraConfig.h) · [SumatraPDF.h](../../../src/SumatraPDF.h) · [SearchAndDDE.h](../../../src/SearchAndDDE.h) · [SumatraPDF.cpp](../../../src/SumatraPDF.cpp)
 - `GetSettingsFileNameTemp`、`GetAppDataDirTemp`、`CopySettingsFile`、`RegisterForOpenWith`、`kUpdateCheckEnabled`。 [AppSettings.cpp](../../../src/shared/AppSettings.cpp) · [AppTools.cpp](../../../src/shared/AppTools.cpp) · [InstallerUtil_win.cpp](../../../src/shared/InstallerUtil_win.cpp) · [RegistryInstaller.cpp](../../../src/shared/RegistryInstaller.cpp) · [UpdateCheck.h](../../../src/shared/UpdateCheck.h)
 - 操作ごとの対象、既存試験の範囲と未確認点。 [共存の照合](inventory.md#sumatrapdf-との共存の照合) · [現行設計](../architecture.md#sumatrapdf-との共存)

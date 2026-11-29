@@ -31,6 +31,6 @@ Win32 の保存・手動再読み込み・閉じる操作は、対象タブの�
 2026-11-29 照合。採用済みの判断を遡って記録した。
 
 - `CommitTabInput`、`ReloadDocument`、`MaybeSaveAnnotations` と呼び出し側。 [SumatraPDF.cpp](../../../src/SumatraPDF.cpp)
-- 入力確定の漏れと修正結果。 [独立レビューと SOL1 修正検証](../archive/full-review-sol-results.md#sol1sol3-修正検証2026-11-11)
-- 外部更新時の保留、元パス消失時の選択、入力の再検証。 [E26](../history.md#e26-automatic-reload-2026-11-10) · [E27](../history.md#e27-missing-source-2026-11-10) · [R16](../history.md#r11-r12-r16-r17-print-reads-and-input)
+- 入力確定の漏れと修正結果。 [独立レビューと SOL1 修正検証](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/archive/full-review-sol-results.md#sol1sol3-%E4%BF%AE%E6%AD%A3%E6%A4%9C%E8%A8%BC2026-11-11)
+- 外部更新時の保留、元パス消失時の選択、入力の再検証。 [E26](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#e26-automatic-reload-2026-11-10) · [E27](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#e27-missing-source-2026-11-10) · [R16](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#r11-r12-r16-r17-print-reads-and-input)
 - 状態遷移と再現手順。 [現行設計](../architecture.md#状態遷移) · [保存・終了のテスト手順](../testing.md#pending-input-and-failed-saves-sol1sol3-e39)

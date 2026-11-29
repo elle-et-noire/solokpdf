@@ -2,7 +2,7 @@
 
 Current behavior of PDFium tabs by area, compared with MuPDF. Open items are in
 [backlog.md](backlog.md); landed items (the B/D/E IDs below) and measurements
-are in [history.md](history.md).
+are in [history.md](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md).
 
 ## Shutdown
 
@@ -20,7 +20,7 @@ This does not bound every shutdown callback or ordinary tab-close wait.
 - Palette and settings-screen changes apply without rereading the settings
   file, including under `-for-testing`. Test-mode changes are not persisted;
   normal saving and external-file reloads remain supported
-  ([E11 validation](history.md#e11-settings-application-2026-11-09)).
+  ([E11 validation](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#e11-settings-application-2026-11-09)).
 - The toolbar's chapter and page boxes keep `ControlBackgroundColor` when
   normal, focused, selected and disabled (`theme-control-background`).
   Selections use the system highlight. A disabled native edit draws its text
@@ -213,7 +213,7 @@ test verifies cancellation after the pause. Text prefetch publishes the text
 after the lock is released. The print test uses an in-memory target. Input queued
 at the start of a PDF write is dispatched after the UI thread returns to the
 message loop. The two-page fixture measured 5.9–8.8 ms per write, with times
-varying by document and storage. [E133 results](history.md#e133-input-queued-behind-a-pdf-write)
+varying by document and storage. [E133 results](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#e133-input-queued-behind-a-pdf-write)
 
 Opening a bulk cover's PDFium document precedes the render cookie. Native
 non-interruptible PDFium calls, PDF serialization and MuPDF's interval
@@ -347,7 +347,7 @@ between abort checks have no established duration bound.
 
 - Bookmarks and favorites use the [virtual-tree implementation](features.md#virtual-sidebar-trees)
   in Debug and Release, including normal launches. Both follow `Scrollbars`.
-  [Physical acceptance results](history.md#virtual-sidebar-acceptance-2026-11-09)
+  [Physical acceptance results](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#virtual-sidebar-acceptance-2026-11-09)
   cover screen readers, scrollbars and monitor DPI.
 
 - All eight destination views, link `/Contents` tooltips and GoToR/Launch file
@@ -423,12 +423,9 @@ between abort checks have no established duration bound.
 - Ctrl+drag rectangular selections can create highlights on PDFium tabs,
   matching MuPDF (`tests/issue-6467.ts`).
 
-Details: [annotations.md](annotations.md), [forms.md](forms.md).
-
 - Annotations of PDFium documents are edited, undone and saved by a hidden
   MuPDF document of the same file, which draws them over PDFium's pages once
-  loaded, including redaction marks. PDFium's own incremental save, used
-  before, wrote every parsed object: one annotation added up to 35 MB.
+  loaded, including redaction marks.
 - Full PDF rewrites, including applied redactions and repaired documents, stage
   beside the destination and replace it after output closes and flushes (E39).
   Failed writes or publication preserve the original and leave edits dirty.
@@ -491,7 +488,7 @@ Details: [annotations.md](annotations.md), [forms.md](forms.md).
   Failed preparation restores the prior document and pending signatures;
   canceling or failing the later save retains the prepared signature (E28).
   Undo removes a prepared signature and its signer; Redo cannot restore it (E40).
-  See [forms.md](forms.md).
+  See [signing and Undo](architecture.md#署名の保存と-undo).
 - A form field value or widget appearance stream over 1 MiB is not read on PDFium
   tabs: the field counts as filled and is not highlighted (E54).
 - Form field widgets are displayed and printed. `FPDF_ANNOT` draws every

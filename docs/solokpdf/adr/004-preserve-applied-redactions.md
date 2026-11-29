@@ -31,5 +31,5 @@ date: "2026-11-29"
 2026-11-29 照合。採用済みの判断を遡って記録した。
 
 - `PdfCopyOptions`、`EngineMupdfSaveCopy`、`EngineMupdfCopyForPrint` と、従来印刷・Windows 11 印刷が使う `CreatePrintEngine`。 [EngineMupdf.cpp](../../../src/shared/EngineMupdf.cpp) · [Print.cpp](../../../src/shared/Print.cpp) · [PrintWin11.cpp](../../../src/shared/PrintWin11.cpp)
-- 元ファイルの再読込と不要ストリームからの再現、Undo と出力の検証。採用コミットは `24c7c7000` と `298659fed`。 [R02](../history.md#r02-applied-redactions-in-tool-output) · [R11](../history.md#r11-r12-r16-r17-print-reads-and-input)
+- 元ファイルの再読込と不要ストリームからの再現、Undo と出力の検証。採用コミットは `24c7c7000` と `298659fed`。 [R02](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#r02-applied-redactions-in-tool-output) · [R11](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#r11-r12-r16-r17-print-reads-and-input)
 - ツール出力と印刷用ビットマップの回帰試験、現行機能の範囲。 [PDF ツールの試験](../../../tests/pdf-tools-encrypted.ts) · [墨消し・Undo の試験](../../../tests/ad-hoc-pdfium-redaction-undo.ts) · [PDF ツール](../limitations.md#pdf-tools) · [印刷](../limitations.md#printing)

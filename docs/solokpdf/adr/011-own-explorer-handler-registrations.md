@@ -36,6 +36,6 @@ Win32 版の SolokPDF はプレビュー、サムネイル、検索フィルタ�
 
 2026-11-29 に `67c9db415` の実装と上流の変更履歴を照合した。
 
-- C1 の `a582567e7`、3.4 より前の版からの更新を扱った `1efa6e5ff`、別の CLSID を持つプレビュー・サムネイルを保護する `ec4a9a5b6`。 [C1 の履歴](../history.md#c-coexistence-with-sumatrapdf) · [上流取り込み](../upstream-merges.md)
+- C1 の `a582567e7`、3.4 より前の版からの更新を扱った `1efa6e5ff`、別の CLSID を持つプレビュー・サムネイルを保護する `ec4a9a5b6`。 [C1 の履歴](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#c-coexistence-with-sumatrapdf) · [上流取り込み](../upstream-merges.md)
 - `kPdfPreviewClsid`、`kPdfFilterClsid`、`kPdfFilterHandler`、`InstallPreviewDll`、`UninstallPreviewDll`、`InstallSearchFilter`、`UninstallSearchFilter`。 [RegistryPreview.h](../../../src/RegistryPreview.h) · [RegistrySearchFilter.h](../../../src/RegistrySearchFilter.h) · [RegistryPreview.cpp](../../../src/RegistryPreview.cpp) · [RegistrySearchFilter.cpp](../../../src/RegistrySearchFilter.cpp)
 - `InstallerThread` の旧登録解除、`RunUninstaller` の登録検出と解除。 [Installer.cpp](../../../src/Installer.cpp) · [Uninstaller.cpp](../../../src/Uninstaller.cpp) · [共存時の確認項目](inventory.md#sumatrapdf-との共存の照合)

@@ -38,6 +38,6 @@ Win32 版の Merge PDF は、起点タブの PDF を基準にして、しおり�
 
 2026-11-29 に `67c9db415` の実装と導入履歴を照合した。
 
-- `de08bfda6` で基準文書の選定理由を、`7fc59b7cd` で PDF ツールが元の暗号化を保つ方針を確認した。 [暗号化の採用記録](../history.md#r02-applied-redactions-in-tool-output)
+- `de08bfda6` で基準文書の選定理由を、`7fc59b7cd` で PDF ツールが元の暗号化を保つ方針を確認した。 [暗号化の採用記録](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#r02-applied-redactions-in-tool-output)
 - `MergePdfWnd::SaveTo`、`EngineMupdfMergePdfs`、`gPdfDefaultWriteOptions`、MuPDF の `do_encrypt == PDF_ENCRYPT_KEEP` 分岐。 [MergePdf.cpp](../../../src/MergePdf.cpp) · [EngineMupdf.cpp](../../../src/shared/EngineMupdf.cpp) · [pdf-write.c](../../../ext/mupdf/source/pdf/pdf-write.c)
 - `runMerge` は暗号化された起点文書だけを結合して暗号化を確認する。 [暗号化ツール試験](../../../tests/pdf-tools-encrypted.ts) · [混在時の確認項目](inventory.md#暗号化-pdf-の出力の照合)

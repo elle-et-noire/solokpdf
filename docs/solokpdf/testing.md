@@ -416,7 +416,7 @@ keyboard and hover tooltips through minimize and restore. Add `--work-area`
 to run either test with the full work area.
 After lifetime, notification or test-hook changes, also run the last four and
 `ad-hoc-tree-lifetime` under ASan. See the
-[rollout results](history.md#virtual-sidebar-rollout-2026-11-09). Use
+[rollout results](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#virtual-sidebar-rollout-2026-11-09). Use
 `tests/sidebar-tree.ts` for item counts, selection and row operations.
 The tree probes remain outside `run-almost-all.ts`. The regular SolokPDF CI set
 now includes `ad-hoc-virtual-toc`, `ad-hoc-virtual-favorites`,
@@ -430,7 +430,7 @@ bun tools/solokpdf/run-hidden.ts -- bun tests/run-solokpdf-trees.ts --no-build
 `--tree-only` runs the existing Vim test's tree navigation and custom shortcuts
 without its document clipboard, dialog and link-hint checks.
 
-E14's [validation record](history.md#e14-virtual-tree-encapsulation-2026-11-10)
+E14's [validation record](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#e14-virtual-tree-encapsulation-2026-11-10)
 maps encapsulation checks to the existing tests. `ad-hoc-tree-lifetime` includes
 `event-name`, which destroys the tree synchronously during a name-change WinEvent.
 Run startup/layout checks after builds finish; keep the executable hash fixed during each set.
@@ -474,6 +474,13 @@ reload, cache hits and old Clones. Debug barriers check unpublished copies,
 source changes during copying, racing publication and failed-publication
 fallback. Release CI skips the barriers; the remaining checks still run.
 
+### PDF annotations and forms
+
+Use `ad-hoc-pdfium-annots` for annotation placement, Undo/Redo, clipboard
+operations and incremental save. Use `ad-hoc-pdfium-forms` for text and choice
+edits, rendering and saved values, `issue-6240` for radios and checkboxes,
+and `ad-hoc-pdfium-document-js` for form initialization at open.
+
 ### Form text and search (E29)
 
 Run `tests/form-text-cache.ts` through the hidden runner with Debug and ASan.
@@ -495,6 +502,9 @@ signatures, a malformed field tree and failed saves. Debug-only injections
 are skipped by Release CI; the remaining checks still run.
 `tests/sign-undo.ts` covers Undo and Redo of a prepared signature, with
 and without later edits, on both engines (E40).
+Use `ad-hoc-pdfium-signing` for saved signatures and certification,
+`issue-5964` for clicking a signature field and `ad-hoc-sign-document`
+for the dialog.
 
 ### Redaction failures (E37)
 
@@ -541,14 +551,13 @@ Original-app builds use the installed default toolset unless
 honor the same selection. Missing files fail without a toolset or LLVM fallback.
 `bun tests/build-cli.ts` checks this selection without compiling.
 The pinned PDFium DLL is not ASan-instrumented.
-See [E16's results](history.md#e16-asan-build-path-2026-11-10) and the
-[earlier workaround](history.md#e14-virtual-tree-encapsulation-2026-11-10).
+See [E16's results](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#e16-asan-build-path-2026-11-10) and the
+[earlier workaround](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#e14-virtual-tree-encapsulation-2026-11-10).
 
 ### ASan CI
 
-E38's [runtime correction and independent diagnostic](asan-shutdown.md) record
-the old runtime's failure and the pinned replacement's passing results.
-The independent probe remains outside the normal suites.
+The [independent shutdown probe](../../tools/solokpdf/asan-shutdown/README.md)
+can compare the pinned ASan runtime with the installed one.
 
 [solokpdf-asan.yml](../../.github/workflows/solokpdf-asan.yml) adds a manual
 workflow and a weekly run on Tuesday at 17:23 UTC (Wednesday 02:23 JST).
@@ -577,7 +586,7 @@ The prebuilt PDFium DLL remains uninstrumented.
 GitHub requires the workflow on the default branch for
 [scheduled and manual execution](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
 The repository's default branch is `solokpdf-dev`. D13/E17 are committed as
-`9083edafe`; dated hosted status is in the [validation record](history.md#hosted-d13e17-validation-2026-11-10),
+`9083edafe`; dated hosted status is in the [validation record](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#hosted-d13e17-validation-2026-11-10),
 and remaining work is in the [backlog](backlog.md).
 
 ### Physical tree checks
@@ -585,7 +594,7 @@ and remaining work is in the [backlog](backlog.md).
 Narrator/NVDA, real monitor DPI changes, native scrollbar thumb dragging and
 real-cursor smart-bar hover are manual checks. The owner reported all F2 checks
 OK on 2026-11-09. Rechecks use the owner's visible desktop.
-[F2 acceptance record](history.md#virtual-sidebar-acceptance-2026-11-09)
+[F2 acceptance record](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#virtual-sidebar-acceptance-2026-11-09)
 
 From the repository root, prepare the PDF and dedicated settings in
 `.work/tree-reader-check` (overwritten on each run) and launch:
@@ -631,9 +640,7 @@ Simulated DPI changes or test-cursor success do not count as physical checks.
 
 ### Keyboard input (E12/E13)
 
-E12 is implemented in `1e49e9185`; its [coverage and results](keyboard-investigation.md#入力先共通化の結果e122026-11-09)
-record eight passing targeted tests. Start with these baseline tests before and
-after changing input classification.
+Start with these tests before and after changing input classification.
 
 ```powershell
 . ./tools/solokpdf/env.ps1
@@ -646,14 +653,19 @@ bun tools/solokpdf/run-hidden.ts -- bun tests/find-history-alt-down.ts --no-buil
 
 Add `keyboard-ime`, `ad-hoc-virtual-tree-focus`, `issue-1841`, `issue-5971`,
 `ad-hoc-shortcuts-dialog` or `command-palette-typing` only when the changed path needs them. `keyboard-ime`
-may skip when Japanese IME is unavailable; a skip does not establish IME
-behavior. Physical keys, OS hotkey conflicts and real IME operation are outside active scope by owner instruction (2026-11-10).
-The [E13 coverage](keyboard-investigation.md#自動テストの経路確認e13) records the added paths.
-`keyboard-input-targets` runs in the regular and SolokPDF CI sets; it skips ng.
+may skip when Japanese IME is unavailable. Set `SOLOKPDF_REQUIRE_JAPANESE_IME=1`
+to make that a failure. The test sets composition text through the IME API
+and posts keys to search and Vim input. Physical keys, OS hotkey conflicts and
+real IME operation are outside active scope by owner instruction (2026-11-10).
+`keyboard-input-targets` covers focus changes, toolbar and Find popups,
+Alt/F10 and Vim special modes. It runs in regular and SolokPDF CI and skips ng.
 `find-history-alt-down` sets the UI thread's Alt state and posts system-key
 press/release pairs for both find UIs. Neither test generates physical keys.
 For the affected special modes and Merge PDF, use `issue-5771`, `issue-6169`,
 `issue-4684` and `issue-6372` when the changed path needs them.
+See the [E12](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/keyboard-investigation.md#入力先共通化の結果e122026-11-09)
+and [E13](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/keyboard-investigation.md#自動テストの経路確認e13)
+coverage records for the original test results.
 
 ### Settings application (E11)
 
@@ -661,7 +673,7 @@ For changes to application, saving or external reloads, use the existing
 `command-palette-settings`, `adv-settings-home-reload` and
 `adv-settings-external-reload` tests through the same runner. The first two
 check both `-for-testing` and normal saving with dedicated settings files.
-Recorded results are in [history.md](history.md#e11-settings-application-2026-11-09).
+Recorded results are in [history.md](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#e11-settings-application-2026-11-09).
 
 ### Startup timeout diagnostics
 
@@ -671,7 +683,7 @@ window details, stderr, a thread dump and (when cdb is available) stacks.
 CI also saves the matching executable and PDBs in the failure artifact.
 Verify the capture locally with `bun tools/solokpdf/run-hidden.ts -- bun tests/ad-hoc-startup-diagnostics.ts --no-build`.
 The forced-timeout test passed on both engines in hosted run 42522810078;
-see the [D8 audit](history.md#d8-hosted-validation-audit-2026-11-09).
+see the [D8 audit](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#d8-hosted-validation-audit-2026-11-09).
 
 ### Desktop-dependent checks
 
