@@ -766,8 +766,14 @@ void RelayoutAIChatPanel(MainWindow* win) {
     }
     LayoutAIChatBox(win);
     KillTimer(win->hwndAiChatBox, kTimerWebViewSize);
-    if (win->aiChatWebView && win->aiChatWebViewReady) {
-        win->aiChatWebView->UpdateWebviewSize();
+    WebviewWnd* webView = win->aiChatWebView;
+    if (webView && win->aiChatWebViewReady) {
+        // WebView2 may finish starting while the panel is hidden.
+        if (HwndIsVisible(win->hwndAiChatBox) && !IsIconic(win->hwndFrame)) {
+            HwndSetVisible(webView->hwnd, true);
+            webView->SetControllerVisible(true);
+        }
+        webView->UpdateWebviewSize();
     }
     RedrawWindow(win->hwndAiChatBox, nullptr, nullptr, RDW_ERASE | RDW_INVALIDATE | RDW_ALLCHILDREN);
     if (win->aiChatSplitter) {
@@ -798,7 +804,6 @@ static void OnAIChatWebViewNavigated(void* ctx, Str, bool) {
         // size, leaving its window (and so the WebView2 controller) at 0x0. Now
         // that the page has loaded and the panel is laid out, re-run the layout
         // to move/size the webview into its slot and make its controller visible.
-        win->aiChatWebView->SetControllerVisible(true);
         RelayoutAIChatPanel(win);
     }
     OnAIChatTabChanged(win);
@@ -1135,10 +1140,8 @@ void OnAIChatToggle(MainWindow* win, int providerId) {
 
     if (win->uiState.aiChatVisible) {
         SetPanelProvider(win, providerId);
-        UpdateAIChatPanelTitle(win, 0);
         EnsureWebViewReady(win);
-        UpdateAIChatPanelForCurrentTab(win);
-        PopulateSessionCombo(win);
+        OnAIChatTabChanged(win);
         EditSetFocus(win->aiChatInput);
         // if the webview was recreated (provider change), its navigationCompleted
         // callback replays the chat once the new page has loaded

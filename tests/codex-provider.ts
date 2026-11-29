@@ -2,7 +2,35 @@ import { homedir } from "node:os";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { ControlCommand, withControlledSumatra } from "./control.ts";
-import { EXE, ROOT, runStandalone, tmpPath, vcvarsPath, writeAppdata } from "./util.ts";
+import { cmdId, EXE, pollUntil, ROOT, runStandalone, tmpPath, USE_NG, vcvarsPath, writeAppdata } from "./util.ts";
+import { FRAME_CLASS, sendCommandSync } from "./win-automation.ts";
+import { enumChildWindows, getClassName, isWindowVisible, waitForTopWindow } from "./winapi.ts";
+
+async function checkChatReopen(frame: number): Promise<void> {
+  const toggleChat = () => sendCommandSync(frame, cmdId("CmdAIChatWithOpenAICodex"));
+  // Let WebView2 finish starting while the chat panel is closed.
+  toggleChat();
+  toggleChat();
+  const browser = await pollUntil(
+    async () => {
+      let view = 0;
+      enumChildWindows(frame, (hwnd) => {
+        if (getClassName(hwnd) !== "Chrome_WidgetWin_0") return true;
+        view = hwnd;
+        return false;
+      });
+      return view;
+    },
+    (hwnd) => hwnd !== 0,
+    { timeoutMs: 10000, error: "Codex chat browser did not start" },
+  );
+  toggleChat();
+  await pollUntil(
+    async () => isWindowVisible(browser),
+    (visible) => visible,
+    { error: "Codex chat browser stayed hidden after reopening the panel" },
+  );
+}
 
 export async function testit(): Promise<void> {
   if (process.platform !== "win32") return;
@@ -42,7 +70,11 @@ export async function testit(): Promise<void> {
   const withoutPath = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.toLowerCase() !== "path"));
   await withControlledSumatra(
     EXE,
-    async (client) => {
+    async (client, proc) => {
+      if (!USE_NG) {
+        await client.waitForRenderIdle();
+        await checkChatReopen(await waitForTopWindow(proc.pid!, FRAME_CLASS));
+      }
       for (const [prompt, expected] of [
         ["model", "gpt-6.1-sol"],
         ["codex-error", "Selected model is unavailable"],
@@ -66,7 +98,7 @@ export async function testit(): Promise<void> {
       const refreshed = await client.request(ControlCommand.TestAIChat, [2, join(dir, "document.pdf"), "model"]);
       if (!String(refreshed[1]).includes("fresh-catalog-model")) failures.push(`refresh: ${refreshed[1]}`);
     },
-    ["-appdata", appdata],
+    ["-appdata", appdata, join(ROOT, "ext/a-zlib/zlib.3.pdf")],
     // Windows names it Path; a second PATH key would be ignored, keeping the mock off PATH.
     { env: { ...withoutPath, PATH: dir + delimiter + process.env.PATH, CODEX_HOME: dir } },
   );
