@@ -162,7 +162,11 @@ static Accel gBuiltInAccelerators[] = {
     {{kCtrl | kShift | kVirt, VK_PRIOR}, CmdMoveTabLeft},
     {{kCtrl | kVirt, VK_TAB}, CmdNextTabSmart},
     {{kCtrl | kShift | kVirt, VK_TAB}, CmdPrevTabSmart},
+#if defined(SOLOKPDF_PDFIUM)
+    {{kVirt, VK_F1}, CmdToggleKeyboardHelp},
+#else
     {{kVirt, VK_F1}, CmdHelpOpenManual},
+#endif
     // '?' i.e. Shift + '/'
     {{kShift | kVirt, VK_OEM_2}, CmdToggleKeyboardHelp},
 

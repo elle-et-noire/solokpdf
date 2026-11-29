@@ -484,13 +484,10 @@ static MenuDef solokDiagnostics[] = {
 };
 
 static MenuDef solokHelp[] = {
-    {TrN("&Manual"), CmdHelpOpenManual},
-    {TrN("&Keyboard Shortcuts"), CmdHelpOpenKeyboardShortcuts},
+    {TrN("&Keyboard Shortcuts"), CmdToggleKeyboardHelp},
+    {TrN("SolokPDF &Help"), CmdHelpVisitWebsite},
     {TrN("&About"), CmdHelpAbout},
     {StrL(kMenuSeparator)},
-    {TrN("Manual On Website"), CmdHelpOpenManualOnWebsite},
-    {TrN("Visit &Website"), CmdHelpVisitWebsite},
-    {TrN("Check for &Updates"), CmdCheckUpdate},
     {TrN("Diagnostics"), (UINT_PTR)solokDiagnostics},
     {},
 };

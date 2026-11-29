@@ -9,7 +9,7 @@
 import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlClient, ControlCommand } from "./control.ts";
-import { cmdId, runStandalone, tmpPath, SETTINGS_FILE } from "./util.ts";
+import { APP_NAME, cmdId, runStandalone, tmpPath, SETTINGS_FILE } from "./util.ts";
 import {
   killAndWait,
   launchControlled,
@@ -131,6 +131,9 @@ async function testMode(mode: "testing" | "saved"): Promise<void> {
 
   const { proc, client, frame } = await launchControlled(["-appdata", appdata], { saveSettings: mode === "saved" });
   try {
+    if (APP_NAME === "SolokPDF") {
+      await typeQuery(client, frame, "=CheckForUpdates", 0);
+    }
     // a non-bool setting is in the list at all, and Enter on it asks for a
     // value instead of closing
     const name = "=ZoomIncrement";

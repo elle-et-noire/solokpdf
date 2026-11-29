@@ -150,12 +150,11 @@ struct AboutRow {
 };
 
 #if defined(SOLOKPDF_PDFIUM)
-#define kSolokRepoUrl "https://github.com/elle-et-noire/solokpdf"
 #define kSolokBlobUrl kSolokRepoUrl "/blob/solokpdf-dev/"
 
 // fork links first; the footer names the upstream app this build is based on
 static AboutRow gAboutRows[] = {
-    {StrL("docs"), StrL("SolokPDF docs"), StrL(kSolokRepoUrl "/tree/solokpdf-dev/docs/solokpdf")},
+    {StrL("docs"), StrL("SolokPDF docs"), kSolokDocsUrl},
     {StrL("limitations"), StrL("PDFium differences"), StrL(kSolokBlobUrl "docs/solokpdf/limitations.md")},
     {StrL("source"), StrL("GitHub repository"), StrL(kSolokRepoUrl)},
     {StrL("licenses"), StrL("Various Open Source"), StrL(kSolokBlobUrl "AUTHORS")},

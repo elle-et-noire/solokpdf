@@ -1327,6 +1327,11 @@ TempStr CommandPaletteStateTemp(int* exitCodeOut) {
 }
 
 static TempStr UpdateCommandNameTemp(MainWindow* win, int cmdId, Str s) {
+#if defined(SOLOKPDF_PDFIUM)
+    if (cmdId == CmdHelpVisitWebsite) {
+        return Tr("SolokPDF Help");
+    }
+#endif
     bool isToggle = false;
     bool newIsOn = false;
     switch (cmdId) {

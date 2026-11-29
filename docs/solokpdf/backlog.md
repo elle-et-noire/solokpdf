@@ -13,7 +13,7 @@ For code changes, select affected tests from [testing.md](testing.md).
 Review the proposed decisions before implementing the steps below in order.
 [ADR-013](adr/013-group-controls-by-task.md#決定) · [ADR-014](adr/014-show-solokpdf-capabilities.md#決定)
 
-1. **Settings and Help.** Remove the update-check row and its value from
+1. **Settings and Help (done).** Remove the update-check row and its value from
    Settings and palette results. Verify that old preferences with
    `CheckForUpdates = true` still load. Put Keyboard Shortcuts and SolokPDF
    help in the Help menu. Let F1 open the in-app shortcuts dialog. Keep the

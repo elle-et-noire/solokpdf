@@ -19,6 +19,10 @@ constexpr int kFrameResizeHitTest = 5;
 extern bool gRedrawLog;
 
 constexpr const char* kWebsiteURL = "https://www.sumatrapdfreader.org/";
+#if defined(SOLOKPDF_PDFIUM)
+#define kSolokRepoUrl "https://github.com/elle-et-noire/solokpdf"
+constexpr Str kSolokDocsUrl = StrL(kSolokRepoUrl "/tree/solokpdf-dev/docs/solokpdf");
+#endif
 constexpr const char* kManualURL = "https://www.sumatrapdfreader.org/manual";
 constexpr const char* kContributeTranslationsURL = "https://www.sumatrapdfreader.org/docs/Contribute-translation";
 

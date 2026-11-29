@@ -1399,13 +1399,15 @@ bool AdvancedSettingsWnd::Create(MainWindow* mainWin) {
     full->name = str::Dup(Tr("Advanced"));
     fullSectionIdx = len(sections);
     VecAppend(sections, full);
-    auto* updates = new SettingItem();
-    updates->name = str::Dup(StrL("CheckForUpdates"));
-    updates->type = SettingType::Bool;
-    updates->fieldOffset = offsetof(Settings, checkForUpdates);
-    updates->boolVal = gSettings->checkForUpdates;
-    updates->defBool = true;
-    VecAppend(items, updates);
+    if (kUpdateCheckEnabled) {
+        auto* updates = new SettingItem();
+        updates->name = str::Dup(StrL("CheckForUpdates"));
+        updates->type = SettingType::Bool;
+        updates->fieldOffset = offsetof(Settings, checkForUpdates);
+        updates->boolVal = gSettings->checkForUpdates;
+        updates->defBool = true;
+        VecAppend(items, updates);
+    }
 
     {
         CreateCustomArgs args;

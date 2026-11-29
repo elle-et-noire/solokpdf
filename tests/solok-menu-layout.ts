@@ -504,7 +504,18 @@ export async function testit(): Promise<void> {
         check(submenuWith(menu, cmdId("CmdTabGroupSave")) === undefined, "Favorites leaves tab groups to File");
       }
       if (i === 5) check(ids[0] === cmdId("CmdOptions"), "Settings follows Tools");
-      if (i === 6) check(ids.includes(cmdId("CmdHelpAbout")), "Help follows Settings");
+      if (i === 6) {
+        check(
+          ["CmdToggleKeyboardHelp", "CmdHelpVisitWebsite", "CmdHelpAbout"].every((cmd, j) => ids[j] === cmdId(cmd)),
+          "Help starts with Keyboard Shortcuts, SolokPDF Help and About",
+        );
+        check(
+          ["CmdHelpOpenManual", "CmdHelpOpenManualOnWebsite", "CmdCheckUpdate"].every(
+            (cmd) => !ids.includes(cmdId(cmd)),
+          ),
+          "Help omits the upstream manuals and update check",
+        );
+      }
       if (i === 7 && menu) check(ids.includes(cmdId("CmdToggleLinks")), "only Debug may follow Help");
       if (i > 7) check(!menu, `unexpected menubar item ${i}`);
       if (language === "ja" && i === 4)
@@ -556,11 +567,16 @@ export async function testit(): Promise<void> {
     const entry = await inspect("Home entry", async () => {
       postMessage(homeCanvas, WM_CONTEXTMENU, homeCanvas, -1);
     });
+    const homeActions = [
+      "CmdOpenSelectedDocument",
+      "CmdCopyFilePath",
+      "CmdPinSelectedDocument",
+      "CmdForgetSelectedDocument",
+    ].map(cmdId);
+    const actual = entry.ids.filter((id) => homeActions.includes(id));
     check(
-      ["CmdOpenSelectedDocument", "CmdPinSelectedDocument", "CmdForgetSelectedDocument"].every(
-        (cmd, i) => entry.ids[i] === cmdId(cmd),
-      ),
-      "Home entry starts with Open, Pin and Remove From History",
+      entry.ids[0] === homeActions[0] && homeActions.every((id, i) => actual[i] === id),
+      "Home entry orders Open, Copy File Path, Pin and Remove From History",
     );
     check(entry.ids.includes(cmdId("CmdDeleteFile")), "Home keeps a separate disk deletion command");
     await entry.dismiss();

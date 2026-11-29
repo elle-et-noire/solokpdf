@@ -62,7 +62,8 @@ log reports when it omits them.
 ### Embedded manual context menu (B80)
 
 Embed a test page with selectable text and internal and external links in a
-temporary Debug build. Open **Help → Manual** and copy the selected text.
+temporary Debug build. Invoke `CmdHelpOpenManual` through `TestInvokeCommand`
+and copy the selected text.
 Copy the internal link address, then open the link and check that the
 destination renders in the same window. Check that the external link offers
 both link actions. Repeat with `-restrict` and verify that the link and

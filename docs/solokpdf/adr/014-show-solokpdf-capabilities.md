@@ -1,6 +1,6 @@
 ---
 id: "014"
-status: Proposed
+status: Accepted
 date: "2026-11-29"
 ---
 
@@ -29,6 +29,8 @@ SolokPDF Win32 の設定とコマンドの表示には、この製品が提供�
 ## 参照
 
 2026-11-29 に `60952f468` 相当の英語 Debug 版で、設定の更新チェック表示とヘルプの項目名を確認し、機能の有効条件とリンク先をコードで照合した。
+
+2026-11-29 に、Debug 版で実装と設定の読み取り互換性を確認した。 [現行の機能](../features.md#windows-menus)
 
 - `kUpdateCheckEnabled` と `CommonItemEnabled`。 [UpdateCheck.h](../../../src/shared/UpdateCheck.h) · [AdvancedSettingsDialog.cpp](../../../src/AdvancedSettingsDialog.cpp)
 - `CmdHelpOpenManual`、`CmdHelpOpenManualOnWebsite` と About の上流リンク。 [Menu.cpp](../../../src/Menu.cpp) · [SumatraPDF.cpp](../../../src/SumatraPDF.cpp) · [ポータブル版の識別](../features.md#portable-identity)

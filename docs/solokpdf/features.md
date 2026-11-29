@@ -32,6 +32,9 @@ Debug and prerelease builds also show Debug.
 - Tools starts with Command Palette. It also contains Selection, Read Aloud,
   PDF Operations, Measurement and document AI chat. The palette offers hex
   view and either file picker for one-time use.
+- Help opens the in-app keyboard shortcuts dialog or the SolokPDF
+  documentation in a browser. F1 opens Keyboard Shortcuts. About links to
+  the upstream manual and website.
 - The Ctrl+Tab switcher opens with the list of tabs. It loads document
   annotations when you change its `@` query to an annotation search with `*`.
 - Convert to Images runs in the background for PDFs and reports how many

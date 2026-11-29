@@ -59,7 +59,13 @@ static const int kSecIface[] = {
     CmdVimCommandLine, CmdToggleVimKeys,
     CmdToggleCursorPosition, CmdTogglePageInfo,
     CmdNextTheme, CmdPrevTheme,
-    CmdFavoriteAdd, CmdFavoriteToggle, CmdHelpOpenManual,0,
+    CmdFavoriteAdd, CmdFavoriteToggle,
+#if defined(SOLOKPDF_PDFIUM)
+    CmdToggleKeyboardHelp,
+#else
+    CmdHelpOpenManual,
+#endif
+    0,
 };
 // clang-format on
 
