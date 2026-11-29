@@ -5557,3 +5557,10 @@ Layout includes the sidebar views and app-wide scrollbar control.
 closing an inactive tab, reopening it, adding and closing an extra Home tab,
 and closing the window while its tab menu was open. `solok-menu-layout`
 checked File and View, hidden menus and fullscreen recovery in Debug.
+
+## B80 Home row and view actions (2026-11-29)
+
+`ad-hoc-home-context-menu` passed on the hidden desktop with Debug PDFium.
+It exercised list and thumbnail views, view and sort changes, the reading
+progress check, copying a selected path, and opening the same file in a new
+window and a new tab. The explicit new-tab action preserved the extra Home tab.

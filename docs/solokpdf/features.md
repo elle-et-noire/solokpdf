@@ -26,6 +26,9 @@ Debug and prerelease builds also show Debug.
   and reopening closed documents. A document tab's menu also offers moving,
   reloading and renaming that tab. **View → Window Layout** includes sidebar
   views and the app-wide scrollbar settings.
+- Home rows offer opening the selected file in a new tab or window, copying its
+  path, and separate history and disk removal commands. The blank-space menu
+  changes the view, sort order and reading progress display.
 - Tools starts with Command Palette. It also contains Selection, Read Aloud,
   PDF Operations, Measurement and document AI chat. The palette offers hex
   view and either file picker for one-time use.

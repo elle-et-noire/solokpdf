@@ -318,6 +318,16 @@ enum CanvasMenuAction {
     kCanvasEditComment,
 };
 
+enum HomeMenuAction {
+    kHomeOpenNewTab = 1,
+    kHomeOpenNewWindow,
+    kHomeList,
+    kHomeThumbnails,
+    kHomeRecent,
+    kHomeFrequent,
+    kHomeReadingProgress,
+};
+
 static MenuDef solokOpenOther[] = {
     {TrN("Open from &URL..."), CmdOpenFromURL},
     {StrL(kMenuSeparator)},
@@ -625,11 +635,22 @@ static MenuDef solokFavorite[] = {
 
 static MenuDef solokHome[] = {
     {TrN("&Open Document"), CmdOpenSelectedDocument},
+    {TrN("Copy File Path"), CmdCopyFilePath},
     {TrN("&Pin Document"), CmdPinSelectedDocument},
     {TrN("&Remove From History"), CmdForgetSelectedDocument},
     {StrL(kMenuSeparator)},
     {TrN("Show in folder"), CmdShowInFolder},
     {TrN("Delete File"), CmdDeleteFile},
+    {},
+};
+
+static MenuDef solokHomeView[] = {
+    {TrN("List View"), kHomeList},
+    {TrN("Thumbnail View"), kHomeThumbnails},
+    {StrL(kMenuSeparator)},
+    {TrN("Sort by Most Recent"), kHomeRecent},
+    {TrN("Sort by Most Read"), kHomeFrequent},
+    {TrN("Show Reading Progress"), kHomeReadingProgress},
     {},
 };
 
@@ -659,6 +680,13 @@ static Str SolokMenuTitle(Str title) {
             {StrL("Go to Link Destination"), StrL("リンク先へ移動")},
             {StrL("Open Attachment"), StrL("添付ファイルを開く")},
             {StrL("Edit Comment"), StrL("コメントを編集")},
+            {StrL("Open in New Tab"), StrL("新しいタブで開く")},
+            {StrL("Open in New Window"), StrL("新しいウィンドウで開く")},
+            {StrL("List View"), StrL("一覧表示")},
+            {StrL("Thumbnail View"), StrL("サムネイル表示")},
+            {StrL("Sort by Most Recent"), StrL("最近開いた順")},
+            {StrL("Sort by Most Read"), StrL("よく読む順")},
+            {StrL("Show Reading Progress"), StrL("読書進捗を表示")},
             {StrL("Trim Pages To &Selection"), StrL("選択範囲に合わせてページを切り抜く(&S)")},
             {StrL("Image Actions"), StrL("画像の操作")},
             {StrL("Copy Image"), StrL("画像をコピー")},
@@ -1517,6 +1545,31 @@ static void MenuUpdateStateForWindow(MainWindow* win, HMENU menu) {
     MenuSetChecked(menu, CmdToggleFilePicker, gSettings && str::EqI(gSettings->filePicker, StrL("sumatrapdf")));
 }
 
+#ifdef SOLOKPDF_PDFIUM
+static void ShowHomeViewMenu(MainWindow* win, Point pt) {
+    HMENU popup = BuildMenuFromDef(solokHomeView, CreatePopupMenu(), nullptr);
+    CheckMenuRadioItem(popup, kHomeList, kHomeThumbnails, HomePageIsListView() ? kHomeList : kHomeThumbnails,
+                       MF_BYCOMMAND);
+    CheckMenuRadioItem(popup, kHomeRecent, kHomeFrequent,
+                       gSettings->homePageSortByFrequentlyRead ? kHomeFrequent : kHomeRecent, MF_BYCOMMAND);
+    MenuSetChecked(popup, kHomeReadingProgress, gSettings->showHomePageReadingProgress);
+    pt = HwndClientToScreen(win->hwndCanvas, pt);
+    int cmd = TrackPopupMenu(popup, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, win->hwndFrame, nullptr);
+    DestroyMenu(popup);
+    if (!IsMainWindowValidAndNotClosing(win) || !win->IsCurrentTabAbout()) return;
+
+    if (cmd == kHomeList || cmd == kHomeThumbnails) {
+        SetSettingsValueFromStr(StrL("HomePageViewMode"), cmd == kHomeList ? StrL("list") : StrL("thumbnails"));
+    } else if (cmd == kHomeRecent || cmd == kHomeFrequent) {
+        SetSettingsValueFromStr(StrL("HomePageSortByFrequentlyRead"),
+                                cmd == kHomeFrequent ? StrL("true") : StrL("false"));
+    } else if (cmd == kHomeReadingProgress) {
+        SetSettingsValueFromStr(StrL("ShowHomePageReadingProgress"),
+                                gSettings->showHomePageReadingProgress ? StrL("false") : StrL("true"));
+    }
+}
+#endif
+
 void OnAboutContextMenu(MainWindow* win, Point pt, HomeMenuInput input) {
     if (!HasPermission(Perm::SavePreferences | Perm::DiskAccess) || !SettingsRememberOpenedFiles() ||
         !gSettings->showStartPage) {
@@ -1525,6 +1578,12 @@ void OnAboutContextMenu(MainWindow* win, Point pt, HomeMenuInput input) {
 
     bool fromMouse = input == HomeMenuInput::Mouse;
     Str target = fromMouse ? HomePageFilePathAtTemp(win, pt.x, pt.y) : HomePageSelectedFilePathTemp(win);
+#ifdef SOLOKPDF_PDFIUM
+    if (len(target) == 0) {
+        ShowHomeViewMenu(win, pt);
+        return;
+    }
+#endif
     if (len(target) == 0 || !path::IsAbsolute(target)) {
         return;
     }
@@ -1550,6 +1609,17 @@ void OnAboutContextMenu(MainWindow* win, Point pt, HomeMenuInput input) {
     ctx.isDocLoaded = true;
     ctx.filePath = path;
     HMENU popup = BuildMenuFromDef(menuDefContextStart, CreatePopupMenu(), &ctx);
+#ifdef SOLOKPDF_PDFIUM
+    if (file::Exists(path)) {
+        int pos = 1;
+        if (SettingsUseTabs()) {
+            InsertMenuW(popup, pos++, MF_BYPOSITION | MF_STRING, kHomeOpenNewTab,
+                        CWStrTemp(SolokMenuTitle(StrL("Open in New Tab"))));
+        }
+        InsertMenuW(popup, pos, MF_BYPOSITION | MF_STRING, kHomeOpenNewWindow,
+                    CWStrTemp(SolokMenuTitle(StrL("Open in New Window"))));
+    }
+#endif
     MenuSetChecked(popup, CmdPinSelectedDocument, fs->isPinned);
     // Del is home-page-only (not a global accelerator), so AppendAccelKey won't
     // pick it up — show it next to Remove From History explicitly
@@ -1565,6 +1635,24 @@ void OnAboutContextMenu(MainWindow* win, Point pt, HomeMenuInput input) {
     if (!fs) {
         return;
     }
+
+#ifdef SOLOKPDF_PDFIUM
+    if (cmd == CmdCopyFilePath) {
+        CopyTextToClipboard(path);
+        return;
+    }
+    if (cmd == kHomeOpenNewTab || cmd == kHomeOpenNewWindow) {
+        if (!file::Exists(path)) return;
+        if (cmd == kHomeOpenNewTab && !SettingsUseTabs()) return;
+        bool newWindow = cmd == kHomeOpenNewWindow;
+        // Explicitly opening in a new tab must also keep an extra Home tab.
+        if (!newWindow && HomeTabToReuse(win)) AddExtraHomeTab(win);
+        LoadArgs args(path, newWindow ? nullptr : win);
+        args.forceNewWindow = newWindow;
+        LoadDocument(&args);
+        return;
+    }
+#endif
 
     if (CmdOpenSelectedDocument == cmd) {
         LoadArgs args(path, win);
