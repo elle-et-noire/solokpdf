@@ -1,6 +1,6 @@
 
 General rules for this task (SolokPDF, C:\work\solokpdf):
-- Read AGENTS.md, docs/solokpdf/README.md, docs/solokpdf/backlog.md and the
+- Read AGENTS.md, docs/solokpdf/README.md and the
   relevant parts of docs/solokpdf/limitations.md first.
 - Test-first: write or extend a test (tests/ad-hoc-pdfium-*.ts pattern, or an
   existing upstream test run against both engines with SOLOKPDF_ENGINE=mupdf /
@@ -44,7 +44,7 @@ General rules for this task (SolokPDF, C:\work\solokpdf):
   rename the pdb aside and rebuild; don't kill processes.
 - Add a fast new ad-hoc test (< ~15 s, no external files) to
   tests/run-solokpdf-ci.ts.
-- Remove the completed item from docs/solokpdf/backlog.md. Record its verification with the change and update the matching
+- Record verification with the change and update the matching
   text in docs/solokpdf/limitations.md.
 - Commit only on explicit user instruction. Follow the repository commit rules.
 

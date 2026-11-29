@@ -1,8 +1,8 @@
 # SolokPDF limitations
 
-Current behavior of PDFium tabs by area, compared with MuPDF. Open items are in
-[backlog.md](backlog.md); landed items (the B/D/E IDs below) and measurements
-are in [history.md](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md).
+Current behavior of PDFium tabs by area, compared with MuPDF. See the
+[archived history](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md)
+for earlier B/D/E items and measurements.
 
 ## Shutdown
 

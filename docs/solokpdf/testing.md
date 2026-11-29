@@ -597,8 +597,7 @@ The prebuilt PDFium DLL remains uninstrumented.
 GitHub requires the workflow on the default branch for
 [scheduled and manual execution](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
 The repository's default branch is `solokpdf-dev`. D13/E17 are committed as
-`9083edafe`; dated hosted status is in the [validation record](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#hosted-d13e17-validation-2026-11-10),
-and remaining work is in the [backlog](backlog.md).
+`9083edafe`; dated hosted status is in the [validation record](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#hosted-d13e17-validation-2026-11-10).
 
 ### Physical tree checks
 
