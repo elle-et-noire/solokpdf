@@ -166,7 +166,10 @@ const fakeWindowKernel = loadDll("kernel32.dll", {
   GetModuleHandleW: { args: [FFIType.ptr], returns: FFIType.u64 },
 });
 
-export function createFakeFrame(className: string): {
+export function createFakeFrame(
+  className: string,
+  copyData: "accept" | "reject" = "accept",
+): {
   hwnd: number;
   copyDataCount: () => number;
   pump: () => void;
@@ -179,7 +182,7 @@ export function createFakeFrame(className: string): {
     (hwnd: number, msg: number, wp: number, lp: number) => {
       if (msg === WM_COPYDATA) {
         count++;
-        return 1;
+        return copyData === "accept" ? 1 : 0;
       }
       return user32.symbols.DefWindowProcW(hwnd, msg, wp, lp);
     },

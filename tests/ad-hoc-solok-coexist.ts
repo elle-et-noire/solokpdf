@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlCommand } from "./control.ts";
 import { assemblePdf, EXE, runStandalone, tmpPath } from "./util.ts";
@@ -9,12 +9,18 @@ const kSumatraFrame = "SUMATRA_PDF_FRAME";
 const kSolokFrame = "SOLOK_PDF_FRAME";
 
 export async function testit(): Promise<void> {
-  const dir = tmpPath("solok-coexist");
-  rmSync(dir, { recursive: true, force: true });
-  mkdirSync(dir, { recursive: true });
+  const dir = mkdtempSync(tmpPath("solok-coexist-"));
+  try {
+    await checkForwarding(dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+async function checkForwarding(dir: string): Promise<void> {
   writeFileSync(
     join(dir, "SolokPDF-settings.txt"),
-    "UiLanguage = en\nCheckForUpdates = false\nShowStartPage = false\n",
+    "ReuseInstance = true\nRestoreSession = false\nCheckForUpdates = false\nShowStartPage = false\n",
   );
   const pdf = (name: string) => {
     const path = join(dir, name);
@@ -29,51 +35,63 @@ export async function testit(): Promise<void> {
     );
     return path;
   };
-  const first = pdf("first.pdf");
-  const reuse = pdf("reuse.pdf");
-  const dde = pdf("dde.pdf");
-  const { proc, client, frame } = await launchControlled(["-appdata", dir, first]);
+  const { proc, client, frame } = await launchControlled(["-appdata", dir, pdf("first.pdf")], { saveSettings: true });
   let fake: ReturnType<typeof createFakeFrame> | undefined;
+  let reject: ReturnType<typeof createFakeFrame> | undefined;
   try {
     await client.waitForRenderIdle();
-    fake = createFakeFrame(kSumatraFrame);
+    const sumatra = createFakeFrame(kSumatraFrame);
+    fake = sumatra;
+    if (getClassName(frame) !== kSolokFrame) throw new Error(`SolokPDF frame class is ${getClassName(frame)}`);
     const frames: number[] = [];
     enumWindows((hwnd) => {
       if (getClassName(hwnd) === kSumatraFrame) frames.push(hwnd);
       return true;
     });
-    if (frames[0] !== fake.hwnd) throw new Error("fake SumatraPDF window was not first");
-    const forward = async (args: string[], path: string) => {
+    if (frames[0] !== sumatra.hwnd) throw new Error("fake SumatraPDF window was not first");
+    const forward = async (mode: string, args: string[], path: string) => {
       const child = Bun.spawn([EXE, "-appdata", dir, ...args], { stdout: "ignore", stderr: "ignore" });
-      let exited = false;
-      void child.exited.then(() => {
-        exited = true;
-      });
-      const deadline = Date.now() + 10000;
-      while (!exited && Date.now() < deadline) {
-        fake!.pump();
-        await sleep(10);
+      try {
+        const deadline = Date.now() + 15000;
+        while (child.exitCode === null && Date.now() < deadline) {
+          sumatra.pump();
+          await sleep(10);
+        }
+        if (child.exitCode === null) throw new Error(`${mode}: forwarding process did not exit`);
+      } finally {
+        await killAndWait(child);
       }
-      if (!exited) throw new Error(`${args[0]} did not exit`);
       for (let i = 0; i < 100; i++) {
-        fake!.pump();
         const result = await client.request(ControlCommand.TestCurrentTab);
-        if (String(result[1] ?? "").includes(path)) return;
+        if (result[0] === 0 && result[1] === `path=${path} page=1`) return;
         await sleep(30);
       }
-      throw new Error(`${args[0]} did not reach SolokPDF; fake received ${fake!.copyDataCount()} messages`);
+      throw new Error(`${mode}: did not open ${path} in the existing SolokPDF`);
     };
-    await forward(["-reuse-instance", reuse], reuse);
-    await forward(["-dde", `[Open("${dde}")]`], dde);
-    if (fake.copyDataCount() !== 0) throw new Error(`SumatraPDF fake received ${fake.copyDataCount()} messages`);
-    if (getClassName(frame) !== kSolokFrame) throw new Error(`SolokPDF frame class is ${getClassName(frame)}`);
+    const reuse = pdf("reuse.pdf");
+    await forward("-reuse-instance", ["-reuse-instance", reuse], reuse);
+    const dde = pdf("dde.pdf");
+    await forward("-dde via WM_COPYDATA", ["-dde", `[Open("${dde}")]`], dde);
+
+    // Normal reuse selects the registered process even with a same-class decoy.
+    reject = createFakeFrame(kSolokFrame, "reject");
+    const normal = pdf("normal.pdf");
+    await forward("ReuseInstance setting", [normal], normal);
+    if (reject.copyDataCount() !== 0) throw new Error("normal reuse sent WM_COPYDATA to the decoy SolokPDF frame");
+
+    // Explicit -dde finds the decoy by class and falls back to the real DDE server.
+    const fallback = pdf("fallback.pdf");
+    await forward("-dde fallback", ["-dde", `[Open("${fallback}")]`], fallback);
+    if (reject.copyDataCount() !== 1)
+      throw new Error(`expected one WM_COPYDATA rejection, got ${reject.copyDataCount()}`);
+    if (sumatra.copyDataCount() !== 0) throw new Error(`SumatraPDF fake received ${sumatra.copyDataCount()} messages`);
     await client.quit();
     await proc.exited;
-  } catch (e) {
-    await killAndWait(proc);
-    throw e;
   } finally {
+    reject?.close();
     fake?.close();
+    client.close();
+    await killAndWait(proc);
   }
 }
 

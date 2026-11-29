@@ -81,11 +81,14 @@
 - **Save Trimmed Pages As… は Tools → PDF Operations に置く。** PDF を出力する操作をまとめ、トリミングと解除は View → Page Display に置く。 [`solokPageView`](../../../src/Menu.cpp) · [`menuDefDocumentOperations`](../../../src/shared/MenuDefs.cpp)
 - **Properties と Show in folder は File に置く。** 文書情報と保存場所は File から探せるため、Tools → PDF Operations の重複を外した。 [`solokFile` と `solokFileManagement`](../../../src/Menu.cpp) · [`menuDefDocumentOperations`](../../../src/shared/MenuDefs.cpp)
 
+## 起動転送の追加検証
+
+2026-11-29 に ADR-007 の共存試験を更新し、非表示デスクトップの Debug 版で PDFium と MuPDF を確認した。一時設定の `ReuseInstance = true` で起動すると、先に見つかる模擬フレームが同じクラス名でも、登録済みの SolokPDF で PDF が開いた。`-dde` の `WM_COPYDATA` を模擬 SolokPDF フレームが拒否した場合も、DDE で既存の SolokPDF が PDF を開いた。模擬 SumatraPDF フレームへの `WM_COPYDATA` は 0 件だった。 [共存試験](../../../tests/ad-hoc-solok-coexist.ts)
+
 ## 次回の着手順
 
 ローカルの Debug ビルドと自動試験で進める。アプリを起動する試験は非表示デスクトップで実行する。 [テスト手順](../testing.md#local-windows-runs)
 
-1. **ADR-007 の起動転送。** 既存の模擬 SumatraPDF フレーム試験を使い、一時設定ディレクトリで通常のインスタンス再利用と `WM_COPYDATA` が拒否された場合の DDE フォールバックを確認する。 [共存試験](../../../tests/ad-hoc-solok-coexist.ts)
-2. **ADR-008 の読み取り待機。** リンク・画像・フォームを含む PDF を生成し、既存の競合試験で初回とキャッシュ済みの hover・描画を計測する。ロック競合時に取得を見送る経路と、クリックで待機する経路を特定する。 [hover 試験](../../../tests/ad-hoc-e120-busy-hover.ts) · [描画の競合試験](../../../tests/ad-hoc-e128-busy-render.ts)
-3. **ADR-009 の署名保存。** 両エンジンで、保存先選択の取り消し、署名値の書き込み失敗、出力の公開失敗を自動化する。保存待ちの署名者、既存の編集、出力先の状態を確認し、再試行した PDF の署名を検証する。 [署名の失敗試験](../../../tests/sign-rollback.ts) · [全体保存の試験](../../../tests/atomic-pdf-save.ts)
-4. **ADR-006 の暗号化出力。** 生成 PDF を同名の平文 PDF や別キーの暗号化 PDF に差し替えるケースと、空のユーザーパスワードで開くケースを追加する。差し替えは元と同じサイズ・更新時刻の場合も試す。両エンジンで Encrypt／Decrypt の利用可否、通常ツールを含む出力の暗号化と本文、失敗時に出力が作られないことを確認する。 [暗号化ツール試験](../../../tests/pdf-tools-encrypted.ts)
+1. **ADR-008 の読み取り待機。** リンク・画像・フォームを含む PDF を生成し、既存の競合試験で初回とキャッシュ済みの hover・描画を計測する。ロック競合時に取得を見送る経路と、クリックで待機する経路を特定する。 [hover 試験](../../../tests/ad-hoc-e120-busy-hover.ts) · [描画の競合試験](../../../tests/ad-hoc-e128-busy-render.ts)
+2. **ADR-009 の署名保存。** 両エンジンで、保存先選択の取り消し、署名値の書き込み失敗、出力の公開失敗を自動化する。保存待ちの署名者、既存の編集、出力先の状態を確認し、再試行した PDF の署名を検証する。 [署名の失敗試験](../../../tests/sign-rollback.ts) · [全体保存の試験](../../../tests/atomic-pdf-save.ts)
+3. **ADR-006 の暗号化出力。** 生成 PDF を同名の平文 PDF や別キーの暗号化 PDF に差し替えるケースと、空のユーザーパスワードで開くケースを追加する。差し替えは元と同じサイズ・更新時刻の場合も試す。両エンジンで Encrypt／Decrypt の利用可否、通常ツールを含む出力の暗号化と本文、失敗時に出力が作られないことを確認する。 [暗号化ツール試験](../../../tests/pdf-tools-encrypted.ts)
