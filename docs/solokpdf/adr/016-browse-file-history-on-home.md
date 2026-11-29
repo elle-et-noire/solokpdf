@@ -1,0 +1,35 @@
+---
+id: "016"
+status: Proposed
+date: "2026-11-29"
+---
+
+# ADR-016 ファイル履歴は Home から探して開く
+
+## 背景
+
+SolokPDF Win32 の Home は、開いたファイルの履歴を一覧・サムネイルで表示し、検索と並べ替えを提供する。File メニューにも同じ履歴の先頭最大 10 件が Exit の上に並ぶ。こちらはファイル名と数字のアクセスキーで、閲覧中の文書から直接開ける。
+
+## 決定
+
+アプリ内でファイル履歴を探して開く画面は Home にする。File メニューから個別の履歴項目を外し、Home は既存の Ctrl+T、タブバーの「+」、File → Tabs → New Tab から開けるようにする。
+
+## 影響
+
+- File メニューの項目数が履歴の件数で変わらなくなる。履歴の検索、並べ替え、項目の管理は Home にまとまる。
+- File を開いて数字キーで直近のファイルを選ぶ操作はなくなる。Home ではキーボードでファイルの選択と検索ができる。閉じた直後の文書には既存の Ctrl+Shift+T が使える。
+
+## 検討した案
+
+- File に直近数件だけ残す案。閲覧中に直接開ける利点はあるが、履歴が二箇所に分かれる。直近に閉じた文書は既存のショートカットで開けるため、履歴を探す操作は Home に集約する。
+
+## 関連 ADR
+
+- Home の次の操作を優先し、キーボードからも操作できるようにする。 [ADR-013 の決定](013-group-controls-by-task.md#決定)
+
+## 参照
+
+2026-11-29 に `3df241765` の実装を照合した。ローカル Debug 版で既存の File 履歴から文書を開き直す試験が通った。 [recent-files-menu.ts](../../../tests/recent-files-menu.ts)
+
+- `AppendRecentFilesToMenu`、`AddFileMenuItem`、`solokTabBarMenu` と `kFileHistoryMaxRecent`。 [Menu.cpp](../../../src/Menu.cpp) · [FileHistory.h](../../../src/shared/FileHistory.h)
+- `CollectHomePageFiles` と Home のキーボード操作。 [HomePageCommon.cpp](../../../src/shared/HomePageCommon.cpp) · [Home の機能](../features.md#chrome-style-tabs)

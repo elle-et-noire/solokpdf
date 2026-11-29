@@ -75,6 +75,15 @@
 
 読み取りの時間上限や署名保存の後段失敗は、既存の照合に検証課題として残した。
 
+## メニューの見直し
+
+2026-11-29 に `3df241765` の SolokPDF Win32 版を確認した。設定、履歴、言語の提案は ADR-015〜017 に記録した。追加で検討する候補は次のとおり。 [ADR 一覧](README.md#一覧)
+
+- **ファイル選択と Vim キーの既定値も Settings へ。** `FilePicker` と `VimKeys` はすでに設定一覧にある。ファイル選択は Windows と内蔵ピッカーの違いが分かる名前にする。一回だけ別のピッカーを使うときは既存のパレットコマンドを使える。 [Settings メニューの定義](../../../src/Menu.cpp) · [設定の定義](../../../cmd/gen-settings.ts) · [メニューの現行仕様](../features.md#windows-menus)
+- **Restricted Use を Settings 画面から開く。** Open Settings File を集約すると Advanced サブメニューは一項目になる。画面に専用の入口を設け、制限プロファイル専用のダイアログを開く。 [`solokAdvanced`](../../../src/Menu.cpp) · [`RestrictedUseWnd`](../../../src/AdvancedSettingsDialog.cpp)
+- **Save Trimmed Pages As… を Tools → PDF Operations に移す。** 出力ファイルを作る操作は PDF Operations で探せるようにし、表示中のトリミングと解除は View → Page Display に置く。 [`solokPageView`](../../../src/Menu.cpp) · [`menuDefDocumentOperations`](../../../src/shared/MenuDefs.cpp)
+- **Properties と Show in folder は File に置く。** Tools → PDF Operations にも同じ項目がある。SolokPDF のメニューバーでは、文書情報と保存場所は File から、加工や変換は Tools から探せるようにする。 [`solokFile` と `solokFileManagement`](../../../src/Menu.cpp) · [`menuDefDocumentOperations`](../../../src/shared/MenuDefs.cpp)
+
 ## 次回の着手順
 
 ADR-010 と ADR-011 のレビューでは、混在する Merge の保存結果と、共存時のレジストリ操作をそれぞれ確認する。承認前の現行挙動の確認には、暗号化と共存の照合に記載した手順を使う。ADR-007〜009 の追加調査は以下のとおり。

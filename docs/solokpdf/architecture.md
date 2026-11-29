@@ -283,6 +283,7 @@ ng も共有の基底実装とフォーム結果の呼び出し側を使う。�
 
 ## UI と入力
 
+- 操作の配置と製品機能の表示方針は ADR-013 と ADR-014 に従う。 [配置の決定](adr/013-group-controls-by-task.md#決定) · [設定とヘルプの決定](adr/014-show-solokpdf-capabilities.md#決定) · [メニューの見直し提案](adr/inventory.md#メニューの見直し)
 - 未確定入力の種類と確定順は `kTabInputs` に登録する。自動再読み込みは同じ一覧で入力を検出し、
   保存・閉じる・PDF ツールは `CommitTabInput` で順に確定する。各確定後にタブと文書を再検証する。
 - 通知は `ShowNotification()` で作成し、`groupId` が上書きの単位を決める。フレームの Esc 処理も
