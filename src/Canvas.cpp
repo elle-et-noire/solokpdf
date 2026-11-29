@@ -1916,6 +1916,7 @@ static void OnMouseLeftButtonUp(MainWindow* win, int x, int y, WPARAM key) {
         win->dragStartPending = false;
         CanvasSetCapture(win, false);
         DeleteOldSelectionInfo(win, true);
+        ScheduleRepaint(win, 0);
         return;
     }
 

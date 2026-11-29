@@ -4,9 +4,10 @@
 //
 // Run: bun tests/issue-6239.ts [--no-build]
 import { writeFileSync } from "node:fs";
-import { ControlCommand } from "./control.ts";
-import { assemblePdf, runStandalone, tmpPath, writeAppdata } from "./util.ts";
-import { killAndWait, launchControlled } from "./win-automation.ts";
+import { ControlCommand, type ControlClient } from "./control.ts";
+import { assemblePdf, runStandalone, tmpPath, USE_NG, writeAppdata } from "./util.ts";
+import { clickAt, findCanvas, killAndWait, launchControlled } from "./win-automation.ts";
+import { captureWindowDCRegionPixels, clientToScreen, getWindowRect, repaintWindow } from "./winapi.ts";
 
 const LINE = "The quick brown fox jumps over the lazy dog";
 
@@ -21,6 +22,33 @@ function makeTextPdf(): string {
   ]);
 }
 
+async function checkClickClearsHighlight(client: ControlClient, canvas: number): Promise<void> {
+  const position = String((await client.request(ControlCommand.TestSelectionVars, ["${selectionPosition}"]))[1]);
+  const bounds = /^expanded=(-?\d+),(-?\d+),(\d+),(\d+)$/m.exec(position);
+  if (!bounds) throw new Error(`Missing selection bounds:\n${position}`);
+  const [, x, y, width, height] = bounds.map(Number) as [number, number, number, number, number];
+  const window = getWindowRect(canvas);
+  const origin = clientToScreen(canvas, 0, 0);
+  const capture = () => {
+    const data = captureWindowDCRegionPixels(canvas, x - window.left, y - window.top, width, height);
+    if (!data) throw new Error("Selection capture failed");
+    return Buffer.from(data);
+  };
+
+  repaintWindow(canvas);
+  const selected = capture();
+  await clickAt(canvas, x - origin.x + Math.floor(width / 2), y - origin.y + Math.floor(height / 2), 350, 0, client);
+  const afterClick = capture();
+  const state = String((await client.request(ControlCommand.TestSelectionVars, ["${selection}"]))[1]);
+  if (!/^nrects=0$/m.test(state)) throw new Error(`Click did not clear the selection:\n${state}`);
+
+  // A full repaint gives the reference pixels with no highlight.
+  repaintWindow(canvas);
+  const cleared = capture();
+  if (selected.equals(cleared)) throw new Error("Selection highlight missing before click");
+  if (!afterClick.equals(cleared)) throw new Error("Click left stale selection highlight pixels");
+}
+
 export async function testit(): Promise<void> {
   const pdf = tmpPath("issue-6239.pdf");
   writeFileSync(pdf, makeTextPdf(), "latin1");
@@ -29,7 +57,7 @@ export async function testit(): Promise<void> {
     ["RestoreSession = false", "CheckForUpdates = false", "ShowToc = false", "SelectionToolbar = true"].join("\n"),
   );
 
-  const { proc, client } = await launchControlled(["-appdata", dir, pdf]);
+  const { proc, client, frame } = await launchControlled(["-appdata", dir, pdf]);
   try {
     await client.waitForRenderIdle();
     await client.setNotificationsEnabled(false);
@@ -45,6 +73,9 @@ export async function testit(): Promise<void> {
     const dump = String((await client.request(ControlCommand.TestSelectionToolbar, []))[1] ?? "");
     if (!/^visible=1$/m.test(dump)) {
       throw new Error(`issue-6239: selection toolbar not shown right after the drag released\n${dump}`);
+    }
+    if (!USE_NG) {
+      await checkClickClearsHighlight(client, findCanvas(frame));
     }
   } catch (e) {
     await killAndWait(proc);
