@@ -10,8 +10,7 @@ For code changes, select affected tests from [testing.md](testing.md).
 
 - B80. Fix incorrect context-menu targets and add actions where users need them.
   The menus are implemented. The manual host passed with a test page.
-  Verify the published manual and Japanese labels on a build with the website
-  checkout and translations.
+  Verify the published manual on a build with the website checkout.
   [Implementation plan](context-menu-plan.md)
 
 ## Not planned

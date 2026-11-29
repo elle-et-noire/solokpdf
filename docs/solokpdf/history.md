@@ -5590,5 +5590,5 @@ A disposable Markdown document in WebView2 verified selection and link copying,
 opening an in-document link, and suppressing these actions under `-restrict`.
 An embedded test page exercised the manual host under ASan, including local
 link navigation. An offline AI chat replay checked copying the selected text
-and link. The published manual and Japanese labels need a build with the
-website checkout and translations.
+and link. Verifying the published manual requires a build with the website
+checkout.
