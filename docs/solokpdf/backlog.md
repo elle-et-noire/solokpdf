@@ -8,10 +8,7 @@ For code changes, select affected tests from [testing.md](testing.md).
 
 ## Open
 
-- B80. Fix incorrect context-menu targets and add actions where users need them.
-  The menus are implemented. The manual host passed with a test page.
-  Verify the published manual on a build with the website checkout.
-  [Implementation plan](context-menu-plan.md)
+No open items.
 
 ## Not planned
 

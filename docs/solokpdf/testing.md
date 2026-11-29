@@ -59,6 +59,14 @@ Normal Debug runs asset generation first, then stages the portable folder and
 ZIP. The manual and PDF examples need the `sumatra-website` checkout. The build
 log reports when it omits them.
 
+### Embedded manual context menu (B80)
+
+In a Debug build with the published manual embedded, open **Help → Manual**.
+Right-click selected text and copy it. Right-click an internal link, copy its
+address, then open it and check that the destination renders in the same window.
+Check that an external link offers both link actions. Repeat with `-restrict`
+and verify that the link and selection menus are suppressed.
+
 ### Portable ZIP
 
 Build and test the Debug ZIP locally.
