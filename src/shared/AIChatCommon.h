@@ -76,12 +76,14 @@ bool AIChatStopJob(void* job);
 AIChatJobState AIChatGetJobState(void* job);
 bool AIChatUsesPageContext(int provider);
 TempStr AIChatDocKeyTemp(Str document);
+TempStr AIChatPageWorkDirTemp(Str document);
 TempStr AIChatPageSourceTemp(Str document, int pageNo);
 TempStr AIChatPageEntryTemp(Str source, Str pageText, int imageNumber);
 TempStr AIChatPagePromptTemp(Str question, Str pages);
 TempStr AIChatQuestionTemp(Str text, Str* sources);
 void AppendClaudeChatImage(str::Builder& blocks, Str png);
-void BuildClaudeImagePrompt(str::Builder& out, Str prompt, Str blocks);
+void BuildClaudeChatPrompt(str::Builder& out, Str prompt, Str blocks);
+TempStr ClaudeInterruptTemp();
 #endif
 TempStr AIChatDocPathTemp(Str path);
 
@@ -126,13 +128,23 @@ struct AIChatCmdArgs {
     Str escapedInput;
 #if !defined(SUMATRA_NG)
     const StrVec* imagePaths = nullptr;
-    bool imageInput = false;
+    bool pageContextOnly = false;
 #endif
     AIChatPromptMode promptMode = AIChatPromptMode::Argument;
     int option = 0;    // effort / sandbox index
     bool flag = false; // skip permissions / always approve / skip sandbox
     bool isNewSession = false;
 };
+
+#if !defined(SUMATRA_NG)
+enum class CodexChatResult {
+    Unavailable,
+    Finished,
+};
+TempStr CodexChatCommandTemp(const AIChatCmdArgs& args);
+CodexChatResult RunCodexChat(const AIChatProcessLaunchResult& process, HANDLE interrupt, const AIChatCmdArgs& args,
+                             Str prompt, AIChatStreamCtx& stream, Func0 publishPages);
+#endif
 
 // a chat CLI backend (Claude Code, Grok Build, OpenAI Codex); the panel UI
 // in AIChatPanel.cpp is shared, providers supply everything backend-specific
@@ -175,6 +187,10 @@ struct AIChatProvider {
     virtual void SetFlag(bool) = 0;
     virtual Str GetBgColor() = 0;
     virtual void CollectSessions(Str dir, Vec<AIChatSessionInfo>& sessions) = 0;
+#if !defined(SUMATRA_NG)
+    virtual void CollectPageSessions(Str, Vec<AIChatSessionInfo>&) {}
+    virtual bool LoadPageSessionHistory(MainWindow*, Str, Str) { return false; }
+#endif
     // replay a session from disk into the chat via AIChatHistory* helpers
     virtual void LoadSessionHistory(MainWindow* win, Str sessionId, Str dir) = 0;
     virtual TempStr BuildCmdLineTemp(const AIChatCmdArgs& args) = 0;

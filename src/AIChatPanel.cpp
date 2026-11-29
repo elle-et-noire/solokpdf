@@ -48,6 +48,7 @@ constexpr UINT_PTR kTimerAutoSelectSession = 42;
 constexpr UINT_PTR kTimerWebViewSize = 43;
 constexpr UINT_PTR kTimerChatStop = 44;
 constexpr u32 kChatStopPollMs = 50;
+constexpr u32 kChatInterruptGraceMs = 1500;
 constexpr u32 kChatStopTimeoutMs = 5000;
 
 // The chat page and its markdown-it.min.js are both served to WebView2 from the
@@ -186,7 +187,7 @@ static void LoadChatSession(MainWindow* win, AIChatProvider* p, WindowTab* tab, 
     st->chatLog.Reset();
     AIChatResetAPI(st);
     WebViewClearChat(win);
-    if (id) {
+    if (id && !p->LoadPageSessionHistory(win, id, tab->filePath)) {
         p->LoadSessionHistory(win, st->sessionId, path::GetDirTemp(tab->filePath));
     }
 }
@@ -229,6 +230,8 @@ static void PopulateSessionCombo(MainWindow* win) {
         CollectCodexDocSessions(tab->filePath, sessions);
     } else {
         p->CollectSessions(dir, sessions);
+        p->CollectPageSessions(tab->filePath, sessions);
+        AIChatSortSessionsByTimestampDesc(sessions);
     }
 
     if (codex && !st->codexSessionChosen && IsAIChatSupportedForTab(tab)) {
@@ -583,6 +586,7 @@ void UpdateAIChatPanelForCurrentTab(MainWindow* win) {
 
 void CompleteAIChatStop(MainWindow* win, AIChatTabState* st, AIChatStopResult result) {
     st->stopDeadline = 0;
+    st->stopKillAt = 0;
     st->stopStreamFinished = false;
     st->turnId = 0;
     AIChatCancelAPI(st);
@@ -619,6 +623,10 @@ static void CheckChatStops(MainWindow* win) {
             } else if (state == AIChatJobState::Unknown || now >= st.stopDeadline) {
                 CompleteAIChatStop(win, &st, AIChatStopResult::Unconfirmed);
             } else {
+                if (st.stopKillAt && now >= st.stopKillAt) {
+                    st.stopKillAt = 0;
+                    AIChatStopJob(st.processJob);
+                }
                 pending = true;
             }
         }
@@ -630,13 +638,16 @@ void StopAIChat(MainWindow* win) {
     AIChatProvider* p = CurrentProvider(win);
     AIChatTabState* st = p ? GetTabState(win->CurrentTab(), win->aiChatProvider) : nullptr;
     if (!ChatIsWorking(st) || st->stopDeadline) return;
-    if (st->process && !AIChatStopJob(st->processJob)) {
+    u64 now = GetTickCount64();
+    if (st->chatInterrupt && SetEvent(st->chatInterrupt)) {
+        st->stopKillAt = now + kChatInterruptGraceMs;
+    } else if (st->process && !AIChatStopJob(st->processJob)) {
         WebViewAddError(win, StrL("Could not stop the response."));
         return;
     }
     if (st->apiRequest) AIChatRequestAPICancel(st);
     if (st->preparingChatPages) SetEvent(st->preparingChatPages);
-    st->stopDeadline = GetTickCount64() + kChatStopTimeoutMs;
+    st->stopDeadline = now + kChatStopTimeoutMs;
     AIChatLog(p->logger, StrL("stop"), st->sessionId ? st->sessionId : kAIChatPendingSessionId());
     UpdateAIChatPanelForCurrentTab(win);
     if (!SetTimer(win->hwndAiChatBox, kTimerChatStop, kChatStopPollMs, nullptr)) {
@@ -909,16 +920,22 @@ struct AIChatPreparedPages {
 
 struct AIChatPromptWriter {
     HANDLE pipe = nullptr;
+    HANDLE interrupt = nullptr;
+    HANDLE process = nullptr;
     AIChatStreamCtx stream;
     Str question;
     Str document;
     EngineBase* engine = nullptr;
     PageRange pages;
     int textGeneration = 0;
+    bool claudeStream = false;
     AIChatPreparedPages* prepared = nullptr;
 
     ~AIChatPromptWriter() {
         if (pipe) CloseHandle(pipe);
+        SafeCloseHandle(&interrupt);
+        SafeCloseHandle(&process);
+        str::Free(stream.sessionId);
         str::Free(question);
         str::Free(document);
         if (engine) engine->Release();
@@ -1035,11 +1052,7 @@ static void CollectAIChatPages(AIChatPromptWriter* ctx, AIChatPreparedPages& out
     if (engine->TextGeneration() != ctx->textGeneration) out.Discard();
 }
 
-static void WriteAIChatPrompt(AIChatPromptWriter* ctx) {
-    defer {
-        delete ctx;
-    };
-    Str prompt = ctx->question;
+static void PrepareChatText(AIChatPromptWriter* ctx) {
     if (!ctx->prepared && ctx->engine) {
         ctx->prepared = new AIChatPreparedPages();
         CollectAIChatPages(ctx, *ctx->prepared);
@@ -1047,20 +1060,16 @@ static void WriteAIChatPrompt(AIChatPromptWriter* ctx) {
         ctx->engine->Release();
         ctx->engine = nullptr;
     }
-    str::Builder message;
+}
+
+static TempStr ChatPromptTemp(AIChatPromptWriter* ctx) {
+    auto* data = ctx->prepared;
+    if (!data || len(data->pages) == 0) return ctx->question;
+    return AIChatPagePromptTemp(ctx->question, ToStr(data->pages));
+}
+
+static void PublishChatPages(AIChatPromptWriter* ctx) {
     AIChatPreparedPages* data = ctx->prepared;
-    if (data) {
-        if (len(data->pages) > 0) prompt = AIChatPagePromptTemp(prompt, ToStr(data->pages));
-        if (len(data->imageBlocks) > 0) {
-            BuildClaudeImagePrompt(message, prompt, ToStr(data->imageBlocks));
-            prompt = ToStr(message);
-        }
-    }
-    DWORD written;
-    if (!WriteFile(ctx->pipe, prompt.s, len(prompt), &written, nullptr) || written != (DWORD)len(prompt)) {
-        AIChatPostUpdate(&ctx->stream, AIChatUpdateType::Error, StrL("Could not send the question."));
-        return;
-    }
     if (!data) return;
     for (int i = 0; i < len(data->statuses); i++) {
         Str status = data->statuses[i];
@@ -1068,12 +1077,40 @@ static void WriteAIChatPrompt(AIChatPromptWriter* ctx) {
             status = str::JoinTemp(status, StrL(" Sending the question only."));
         AIChatPostUpdate(&ctx->stream, AIChatUpdateType::Tool, status);
     }
-    // Publish citation sources before newline (stream-JSON) or EOF (text) submits the turn.
     if (len(data->sources) > 0) {
         AIChatPostUpdate(&ctx->stream, AIChatUpdateType::PageSource, fmt("[%s]", ToStr(data->sources)));
     }
+}
+
+static void WriteAIChatPrompt(AIChatPromptWriter* ctx) {
+    defer {
+        delete ctx;
+    };
+    PrepareChatText(ctx);
+    Str prompt = ChatPromptTemp(ctx);
+    str::Builder message;
+    AIChatPreparedPages* data = ctx->prepared;
+    if (ctx->claudeStream) {
+        BuildClaudeChatPrompt(message, prompt, data ? ToStr(data->imageBlocks) : Str{});
+        prompt = ToStr(message);
+    }
+    DWORD written;
+    if (!WriteFile(ctx->pipe, prompt.s, len(prompt), &written, nullptr) || written != (DWORD)len(prompt)) {
+        AIChatPostUpdate(&ctx->stream, AIChatUpdateType::Error, StrL("Could not send the question."));
+        return;
+    }
+    // Publish citation sources before newline (stream-JSON) or EOF (text) submits the turn.
+    PublishChatPages(ctx);
     if (len(message) > 0 && !WriteFile(ctx->pipe, "\n", 1, &written, nullptr)) {
         AIChatPostUpdate(&ctx->stream, AIChatUpdateType::Error, StrL("Could not send the question."));
+        return;
+    }
+    if (ctx->interrupt && ctx->process) {
+        HANDLE handles[] = {ctx->process, ctx->interrupt};
+        if (WaitForMultipleObjects(dimof(handles), handles, FALSE, INFINITE) == WAIT_OBJECT_0 + 1) {
+            Str request = ClaudeInterruptTemp();
+            WriteFile(ctx->pipe, request.s, len(request), &written, nullptr);
+        }
     }
 }
 
@@ -1103,12 +1140,63 @@ static bool GetAIChatPages(Str range, DisplayModel* dm, PageRange& out) {
     return out.start > 0 && out.start <= out.end && dm->ValidPageNo(out.end) && out.end - out.start < kAIChatMaxPages;
 }
 
-static void LaunchChatTurn(MainWindow* win, AIChatTabState* st, AIChatCmdArgs args, AIChatPromptWriter* writer) {
+static bool CanReadChatFile(Str path) {
+    auto file = file::OpenReadOnly(path);
+    if (file == file::kInvalidFileHandle) return false;
+    file::Close(file);
+    return true;
+}
+
+static bool GetChatWorkDir(AIChatCmdArgs& args) {
+    if (!args.pageContextOnly && dir::Exists(args.dir) && CanReadChatFile(args.filePath)) return true;
+    args.pageContextOnly = true;
+    args.dir = AIChatPageWorkDirTemp(args.filePath);
+    return dir::CreateAll(args.dir);
+}
+
+enum class ChatTransport {
+    Preferred,
+    Exec
+};
+
+static bool LaunchCodexChat(MainWindow* win, AIChatTabState* st, const AIChatCmdArgs& args, AIChatPromptWriter* writer);
+
+static void SetClaudeInterrupt(AIChatTabState* st, AIChatPromptWriter* writer) {
+    HANDLE event = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!event) return;
+    HANDLE self = GetCurrentProcess();
+    if (!DuplicateHandle(self, event, self, &writer->interrupt, SYNCHRONIZE, FALSE, 0) ||
+        !DuplicateHandle(self, st->process, self, &writer->process, SYNCHRONIZE, FALSE, 0)) {
+        CloseHandle(event);
+        return;
+    }
+    st->chatInterrupt = event;
+}
+
+static void LaunchChatTurn(MainWindow* win, AIChatTabState* st, AIChatCmdArgs args, AIChatPromptWriter* writer,
+                           ChatTransport transport = ChatTransport::Preferred) {
     AIChatProvider* p = GetAIChatProvider(writer->stream.providerId);
+    if (transport == ChatTransport::Preferred && args.promptMode == AIChatPromptMode::Stdin) {
+        if (writer->prepared && !GetChatWorkDir(args)) {
+            AIChatPostUpdate(&writer->stream, AIChatUpdateType::Error,
+                             StrL("Could not open a working folder for the attachments."));
+            AIChatPostUpdate(&writer->stream, AIChatUpdateType::Finished, {});
+            delete writer;
+            return;
+        }
+        if (args.pageContextOnly) {
+            AIChatPostUpdate(&writer->stream, AIChatUpdateType::Tool,
+                             StrL("The PDF path is unavailable. Continuing with the question and available page "
+                                  "attachments. Reopen the PDF to use its original folder."));
+        }
+    }
+    if (transport == ChatTransport::Preferred && p->backend == AIChatBackend::Codex &&
+        args.promptMode == AIChatPromptMode::Stdin && LaunchCodexChat(win, st, args, writer)) {
+        return;
+    }
     AIChatPreparedPages* prepared = writer->prepared;
     if (prepared && prepared->imageCount > 0) {
         if (prepared->files) args.imagePaths = &prepared->files->paths;
-        args.imageInput = len(prepared->imageBlocks) > 0;
     }
     TempStr cmdLine = p->BuildCmdLineTemp(args);
     AIChatLog(p->logger, StrL(">>> cmd"), cmdLine);
@@ -1126,6 +1214,8 @@ static void LaunchChatTurn(MainWindow* win, AIChatTabState* st, AIChatCmdArgs ar
 
     st->process = launch.hProcess;
     st->processJob = launch.hJob;
+    writer->claudeStream = p->backend == AIChatBackend::Claude && args.promptMode == AIChatPromptMode::Stdin;
+    if (writer->claudeStream) SetClaudeInterrupt(st, writer);
     AIChatLog(p->logger, StrL(">>> start"), fmt("pid %lu", launch.processId));
 
     auto* reader = new AIChatReadThreadCtx();
@@ -1165,30 +1255,115 @@ static void LaunchChatTurn(MainWindow* win, AIChatTabState* st, AIChatCmdArgs ar
     UpdateAIChatPanelForCurrentTab(win);
 }
 
-struct AIChatImageDraft {
+struct AIChatTurnDraft {
     AIChatPromptWriter* writer;
     AIChatCmdArgs args;
     Arena* arena = ArenaNew();
     HANDLE cancel = nullptr;
 
-    AIChatImageDraft(AIChatPromptWriter* w, const AIChatCmdArgs& a) : writer(w), args(a) {
+    AIChatTurnDraft(AIChatPromptWriter* w, const AIChatCmdArgs& a) : writer(w), args(a) {
         args.exePath = str::Dup(arena, a.exePath);
         args.model = str::Dup(arena, a.model);
         args.effort = str::Dup(arena, a.effort);
         args.sessionId = str::Dup(arena, a.sessionId);
-        args.filePath = writer->document;
+        args.filePath = str::Dup(arena, a.filePath);
         args.dir = str::Dup(arena, a.dir);
         args.escapedInput = writer->question;
     }
 
-    ~AIChatImageDraft() {
+    ~AIChatTurnDraft() {
         if (cancel) CloseHandle(cancel);
         ArenaDelete(arena);
         delete writer;
     }
 };
 
-static void SendPreparedChat(AIChatImageDraft* draft) {
+static void LaunchCodexExec(AIChatTurnDraft* draft) {
+    defer {
+        delete draft;
+    };
+    auto& stream = draft->writer->stream;
+    MainWindow* win = AIChatUpdateWindow(stream.hwndFrame, nullptr);
+    if (!IsMainWindowValidAndNotClosing(win)) return;
+    AIChatTabState* st = GetTabState(FindAIChatUpdateTab(win, stream.providerId, stream.turnId), stream.providerId);
+    if (!st) return;
+    if (st->stopDeadline) {
+        st->stopStreamFinished = true;
+        return;
+    }
+    st->CloseProcess(AIChatTabState::ProcessClose::Terminate);
+    auto* writer = draft->writer;
+    draft->writer = nullptr;
+    LaunchChatTurn(win, st, draft->args, writer, ChatTransport::Exec);
+}
+
+struct CodexChatWork {
+    AIChatTurnDraft* draft;
+    AIChatProcessLaunchResult process;
+};
+
+static void ReadCodexChat(CodexChatWork* work) {
+    AIChatTurnDraft* draft = work->draft;
+    AIChatPromptWriter* writer = draft->writer;
+    PrepareChatText(writer);
+    if (writer->prepared && writer->prepared->files) draft->args.imagePaths = &writer->prepared->files->paths;
+    CodexChatResult result = RunCodexChat(work->process, draft->cancel, draft->args, ChatPromptTemp(writer),
+                                          writer->stream, MkFunc0(PublishChatPages, writer));
+    CloseHandle(work->process.hReadPipe);
+    CloseHandle(work->process.hWritePipe);
+    delete work;
+    if (result == CodexChatResult::Unavailable) {
+        uitask::Post(MkFunc0(LaunchCodexExec, draft), "LaunchCodexExec");
+        return;
+    }
+    AIChatPostUpdate(&writer->stream, AIChatUpdateType::Finished, {});
+    delete draft;
+}
+
+static bool LaunchCodexChat(MainWindow* win, AIChatTabState* st, const AIChatCmdArgs& args,
+                            AIChatPromptWriter* writer) {
+    HANDLE interrupt = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!interrupt) return false;
+    defer {
+        SafeCloseHandle(&interrupt);
+    };
+    HANDLE proc = GetCurrentProcess();
+    HANDLE workerInterrupt = nullptr;
+    if (!DuplicateHandle(proc, interrupt, proc, &workerInterrupt, SYNCHRONIZE, FALSE, 0)) return false;
+    AIChatProcessLaunchResult launch;
+    Str command = CodexChatCommandTemp(args);
+    if (!AIChatLaunchTurnProcess(command, args.dir, AIChatPromptMode::Stdin, &launch)) {
+        CloseHandle(workerInterrupt);
+        return false;
+    }
+    st->process = launch.hProcess;
+    st->processJob = launch.hJob;
+    AIChatLog(GetAIChatProvider(writer->stream.providerId)->logger, StrL(">>> cmd"), command);
+    if (args.isNewSession) {
+        str::ReplaceWithCopy(&st->codexNewDocument, args.filePath);
+        str::ReplaceWithCopy(&st->codexNewQuestion, writer->question);
+    }
+    auto* draft = new AIChatTurnDraft(writer, args);
+    draft->cancel = workerInterrupt;
+    auto* work = new CodexChatWork{draft, launch};
+    ThreadHandle thread = StartThread(MkFunc0(ReadCodexChat, work), StrL("CodexChat"));
+    if (!thread) {
+        CloseHandle(launch.hReadPipe);
+        CloseHandle(launch.hWritePipe);
+        st->CloseProcess(AIChatTabState::ProcessClose::Terminate);
+        draft->writer = nullptr;
+        delete draft;
+        delete work;
+        return false;
+    }
+    SafeCloseThreadHandle(&thread);
+    st->chatInterrupt = interrupt;
+    interrupt = nullptr;
+    UpdateAIChatPanelForCurrentTab(win);
+    return true;
+}
+
+static void SendPreparedChat(AIChatTurnDraft* draft) {
     defer {
         delete draft;
     };
@@ -1217,7 +1392,7 @@ static void SendPreparedChat(AIChatImageDraft* draft) {
     LaunchChatTurn(win, st, draft->args, writer);
 }
 
-static void PrepareChatImages(AIChatImageDraft* draft) {
+static void PrepareChatImages(AIChatTurnDraft* draft) {
     auto* writer = draft->writer;
     writer->prepared = new AIChatPreparedPages();
     if (writer->stream.providerId == (int)AIChatBackend::Codex) {
@@ -1229,7 +1404,7 @@ static void PrepareChatImages(AIChatImageDraft* draft) {
     uitask::Post(MkFunc0(SendPreparedChat, draft), "SendPreparedChat");
 }
 
-static bool StartChatImages(AIChatTabState* st, AIChatImageDraft* draft) {
+static bool StartChatImages(AIChatTabState* st, AIChatTurnDraft* draft) {
     HANDLE ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!ready) return false;
     HANDLE proc = GetCurrentProcess();
@@ -1278,9 +1453,13 @@ static void SendAIChatMessage(MainWindow* win) {
         return;
     }
     Str filePath = tab->filePath;
-    TempStr dir = path::GetDirTemp(filePath);
-    if (AIChatUsesPageContext(win->aiChatProvider) && !dir::Exists(dir)) {
-        WebViewAddError(win, StrL("The document folder is unavailable. Reopen the PDF from an accessible folder."));
+    AIChatCmdArgs args;
+    args.filePath = filePath;
+    args.dir = path::GetDirTemp(filePath);
+    if (AIChatUsesPageContext(win->aiChatProvider) && !GetChatWorkDir(args)) {
+        WebViewAddError(
+            win,
+            StrL("Could not open a working folder for the attachments. Reopen the PDF from an accessible folder."));
         return;
     }
 
@@ -1315,15 +1494,12 @@ static void SendAIChatMessage(MainWindow* win) {
     AIChatLog(p->logger, StrL(">>> user"), input);
     AIChatLog(p->logger, StrL(">>> session"),
               fmt("%s (%s)", sessionId ? sessionId : kAIChatPendingSessionId(), Str(isNewSession ? "new" : "resume")));
-    AIChatLog(p->logger, StrL(">>> cwd"), dir);
+    AIChatLog(p->logger, StrL(">>> cwd"), args.dir);
 
-    AIChatCmdArgs args;
     args.exePath = exePath;
     args.model = model;
     args.effort = p->GetEffort();
     args.sessionId = sessionId;
-    args.filePath = filePath;
-    args.dir = dir;
     // Raw user text; providers quote with QuoteCmdLineArgTemp when building the
     // CreateProcessW command line (naive " -> \" is not enough on Windows).
     args.escapedInput = input;
@@ -1344,7 +1520,7 @@ static void SendAIChatMessage(MainWindow* win) {
         engine->AddRef();
         writer->engine = engine;
         if (st->chatPageImages) {
-            auto* draft = new AIChatImageDraft(writer, args);
+            auto* draft = new AIChatTurnDraft(writer, args);
             if (StartChatImages(st, draft)) {
                 UpdateAIChatPanelForCurrentTab(win);
                 return;
@@ -2033,7 +2209,8 @@ void OnAIChatTabChanged(MainWindow* win) {
         // fallback: load from disk
         AIChatProvider* p = CurrentProvider(win);
         TempStr dir = path::GetDirTemp(tab->filePath);
-        p->LoadSessionHistory(win, st->sessionId, dir);
+        if (!p->LoadPageSessionHistory(win, st->sessionId, tab->filePath))
+            p->LoadSessionHistory(win, st->sessionId, dir);
     }
 }
 

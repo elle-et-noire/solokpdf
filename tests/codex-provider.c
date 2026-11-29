@@ -20,21 +20,61 @@ static int hold_turn(char label) {
     return 0;
 }
 
+static int app_server(void) {
+    const char* thread = "10000000-0000-4000-8000-000000000005";
+    char trace[MAX_PATH];
+    DWORD traceLen = GetEnvironmentVariableA("SOLOKPDF_NATIVE_CHAT_TRACE", trace, sizeof(trace));
+    int native = traceLen > 0 && traceLen < sizeof(trace);
+    if (native) {
+        char forceExec[MAX_PATH + 8];
+        snprintf(forceExec, sizeof(forceExec), "%s.exec", trace);
+        native = GetFileAttributesA(forceExec) == INVALID_FILE_ATTRIBUTES;
+    }
+    static char line[256 * 1024];
+    while (fgets(line, sizeof(line), stdin)) {
+        if (strstr(line, "\"method\":\"initialize\"")) {
+            if (native)
+                puts("{\"id\":1,\"result\":{\"userAgent\":\"mock-codex\"}}");
+            else
+                puts("{\"id\":1,\"error\":{\"code\":-32601,\"message\":\"Mock uses exec\"}}");
+        } else if (strstr(line, "model/list")) {
+            puts("{\"id\":2,\"result\":{\"data\":[{\"model\":\"gpt-6.1-sol\",\"hidden\":false,"
+                 "\"supportedReasoningEfforts\":[{\"effort\":\"high\"}]}]}}");
+        } else if (native) {
+            FILE* log = fopen(trace, "ab");
+            if (!log) return 1;
+            fputs(line, log);
+            fclose(log);
+            if (strstr(line, "thread/start") || strstr(line, "thread/resume")) {
+                printf("{\"id\":2,\"result\":{\"thread\":{\"id\":\"%s\"}}}\n", thread);
+            } else if (strstr(line, "turn/start")) {
+                printf("{\"id\":3,\"result\":{\"turn\":{\"id\":\"turn-1\"}}}\n");
+                const char* reply = strstr(line, "hold native turn") ? "native partial" : "native follow-up";
+                printf("{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"%s\","
+                       "\"turnId\":\"turn-1\",\"delta\":\"%s\"}}\n", thread, reply);
+                if (strstr(line, "hold native turn")) {
+                    fflush(stdout);
+                    continue;
+                }
+                printf("{\"method\":\"turn/completed\",\"params\":{\"threadId\":\"%s\","
+                       "\"turn\":{\"id\":\"turn-1\",\"status\":\"completed\"}}}\n", thread);
+            } else if (strstr(line, "turn/interrupt")) {
+                puts("{\"id\":4,\"result\":{}}");
+                printf("{\"method\":\"turn/completed\",\"params\":{\"threadId\":\"%s\","
+                       "\"turn\":{\"id\":\"turn-1\",\"status\":\"interrupted\"}}}\n", thread);
+            }
+        }
+        fflush(stdout);
+    }
+    return 0;
+}
+
 int main(int argc, char** argv) {
     if (argc > 1 && strcmp(argv[1], "--hold-child") == 0) {
         Sleep(INFINITE);
         return 0;
     }
-    if (argc > 1 && strcmp(argv[1], "app-server") == 0) {
-        char line[1024];
-        while (fgets(line, sizeof(line), stdin)) {
-            if (!strstr(line, "model/list")) continue;
-            puts("{\"id\":2,\"result\":{\"data\":[{\"model\":\"gpt-6.1-sol\",\"hidden\":false,"
-                 "\"supportedReasoningEfforts\":[{\"effort\":\"high\"}]}]}}");
-            fflush(stdout);
-        }
-        return 1;
-    }
+    if (argc > 1 && strcmp(argv[1], "app-server") == 0) return app_server();
     const char* prompt = argc > 1 ? argv[argc - 1] : "";
     int claude = argc > 1 && strcmp(argv[1], "-p") == 0;
     int piped = claude;
@@ -64,6 +104,22 @@ int main(int argc, char** argv) {
         size_t bytes = fread(input, 1, sizeof(input) - 1, stdin);
         input[bytes] = 0;
         prompt = input;
+    }
+    if (claude && strstr(prompt, "hold claude turn")) {
+        puts("{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"Claude partial\"}]}}");
+        fflush(stdout);
+        char control[512];
+        if (!fgets(control, sizeof(control), stdin) || !strstr(control, "\"type\":\"control_request\"") ||
+            !strstr(control, "\"subtype\":\"interrupt\"")) return 1;
+        char trace[MAX_PATH];
+        DWORD traceLen = GetEnvironmentVariableA("SOLOKPDF_CLAUDE_STOP_TRACE", trace, sizeof(trace));
+        if (traceLen == 0 || traceLen >= sizeof(trace)) return 1;
+        FILE* out = fopen(trace, "wb");
+        if (!out) return 1;
+        fputs(control, out);
+        fclose(out);
+        puts("{\"type\":\"result\",\"subtype\":\"success\"}");
+        return 0;
     }
     if (claude && strstr(prompt, "reject page image")) {
         puts(

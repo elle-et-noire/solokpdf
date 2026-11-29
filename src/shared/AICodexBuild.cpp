@@ -294,6 +294,226 @@ static TempStr CodexErrorMessageTemp(Str line) {
     return message;
 }
 
+#if !defined(SUMATRA_NG)
+enum class CodexRequest {
+    Initialize = 1,
+    Thread,
+    Turn,
+    Interrupt
+};
+
+struct CodexChatPipe {
+    HANDLE read;
+    HANDLE write;
+    HANDLE interrupt;
+    str::Builder pending;
+    bool connected = true;
+
+    bool Send(Str message) {
+        DWORD written = 0;
+        return WriteFile(write, message.s, len(message), &written, nullptr) && written == (DWORD)len(message);
+    }
+
+    bool Request(CodexRequest id, Str method, Str params) {
+        return Send(fmt("{\"id\":%d,\"method\":\"%s\",\"params\":%s}\n", (int)id, method, params));
+    }
+
+    bool IsInterrupted() const { return WaitForSingleObject(interrupt, 0) == WAIT_OBJECT_0; }
+
+    TempStr ReadLineTemp() {
+        Str line;
+        if (!str::CutChar(ToStr(pending), '\n', &line, nullptr)) {
+            constexpr int kMaxReplyBytes = 8 * 1024 * 1024;
+            char buf[4096];
+            DWORD available = 0, n = 0;
+            if (len(pending) >= kMaxReplyBytes || !PeekNamedPipe(read, nullptr, 0, nullptr, &available, nullptr)) {
+                connected = false;
+                return {};
+            }
+            if (!available) {
+                SleepInMs(10);
+                return {};
+            }
+            if (!ReadFile(read, buf, std::min<DWORD>(available, dimof(buf)), &n, nullptr) || !n) {
+                connected = false;
+                return {};
+            }
+            pending.Append(Str(buf, (int)n));
+            if (!str::CutChar(ToStr(pending), '\n', &line, nullptr)) return {};
+        }
+        Str copy = str::DupTemp(line);
+        pending.RemoveAt(0, len(line) + 1);
+        return copy;
+    }
+};
+
+static Str CodexRpcValue(Str line, Str a, Str b = {}, Str c = {}, Str d = {}) {
+    json::Reader reader(line);
+    for (const auto& v : reader) {
+        if (json::PathMatch(v.path, a, b, c, d)) return v.value;
+    }
+    return {};
+}
+
+static Str ReadCodexReply(CodexChatPipe& pipe, CodexRequest id) {
+    constexpr u32 kStartupMs = 5000;
+    u64 deadline = GetTickCount64() + kStartupMs;
+    Str wanted = fmt("%d", (int)id);
+    while (pipe.connected && !pipe.IsInterrupted() && GetTickCount64() < deadline) {
+        AutoArenaSavepoint saved;
+        Str line = pipe.ReadLineTemp();
+        if (line && str::Eq(CodexRpcValue(line, StrL("/id")), wanted) &&
+            len(CodexRpcValue(line, StrL("/method"))) == 0) {
+            return str::Dup(line);
+        }
+    }
+    return {};
+}
+
+TempStr CodexChatCommandTemp(const AIChatCmdArgs& args) {
+    return fmt("%s app-server", QuoteCmdLineArgTemp(args.exePath));
+}
+
+static bool InitCodexChat(CodexChatPipe& pipe) {
+    if (!pipe.Request(CodexRequest::Initialize, StrL("initialize"),
+                      StrL("{\"clientInfo\":{\"name\":\"SolokPDF\",\"version\":\"1\"},"
+                           "\"capabilities\":{\"experimentalApi\":true}}")))
+        return false;
+    Str reply = ReadCodexReply(pipe, CodexRequest::Initialize);
+    defer {
+        str::Free(reply);
+    };
+    return reply && CodexRpcValue(reply, StrL("/result"), StrL("/userAgent")) &&
+           pipe.Send(StrL("{\"method\":\"initialized\"}\n"));
+}
+
+static bool StartCodexThread(CodexChatPipe& pipe, const AIChatCmdArgs& args) {
+    constexpr Str kSandboxes[] = {StrL("read-only"), StrL("workspace-write"), StrL("danger-full-access")};
+    Str sandbox = args.pageContextOnly ? kSandboxes[0] : args.flag ? kSandboxes[2] : kSandboxes[args.option];
+    str::Builder params;
+    params.Append(fmt("{\"model\":\"%s\",\"cwd\":\"%s\",\"approvalPolicy\":\"never\"", json::EscapeStrTemp(args.model),
+                      json::EscapeStrTemp(args.dir)));
+    if (args.isNewSession || args.pageContextOnly || args.flag) params.Append(fmt(",\"sandbox\":\"%s\"", sandbox));
+    if (args.isNewSession) {
+        params.Append(StrL(",\"historyMode\":\"legacy\""));
+    } else {
+        params.Append(fmt(",\"threadId\":\"%s\",\"excludeTurns\":true", json::EscapeStrTemp(args.sessionId)));
+    }
+    params.AppendChar('}');
+    Str method = args.isNewSession ? StrL("thread/start") : StrL("thread/resume");
+    return pipe.Request(CodexRequest::Thread, method, ToStr(params));
+}
+
+static bool StartCodexTurn(CodexChatPipe& pipe, Str threadId, const AIChatCmdArgs& args, Str prompt) {
+    str::Builder params;
+    params.Append(fmt("{\"threadId\":\"%s\",\"input\":[{\"type\":\"text\",\"text\":\"%s\",\"text_elements\":[]}",
+                      json::EscapeStrTemp(threadId), json::EscapeStrTemp(prompt)));
+    if (args.imagePaths) {
+        for (Str path : *args.imagePaths) {
+            params.Append(fmt(",{\"type\":\"localImage\",\"path\":\"%s\"}", json::EscapeStrTemp(path)));
+        }
+    }
+    params.AppendChar(']');
+    if (args.effort) params.Append(fmt(",\"effort\":\"%s\"", json::EscapeStrTemp(args.effort)));
+    params.AppendChar('}');
+    return pipe.Request(CodexRequest::Turn, StrL("turn/start"), ToStr(params));
+}
+
+static bool IsCodexReply(Str line, CodexRequest id) {
+    return str::Eq(CodexRpcValue(line, StrL("/id")), fmt("%d", (int)id));
+}
+
+static void CollectCodexTurn(CodexChatPipe& pipe, Str threadId, AIChatStreamCtx& stream) {
+    Str turnId;
+    defer {
+        str::Free(turnId);
+    };
+    bool interruptSent = false;
+    bool streamedText = false;
+    while (pipe.connected) {
+        AutoArenaSavepoint saved;
+        if (turnId && !interruptSent && pipe.IsInterrupted()) {
+            Str params = fmt("{\"threadId\":\"%s\",\"turnId\":\"%s\"}", json::EscapeStrTemp(threadId),
+                             json::EscapeStrTemp(turnId));
+            interruptSent = pipe.Request(CodexRequest::Interrupt, StrL("turn/interrupt"), params);
+            if (!interruptSent) break;
+        }
+        Str line = pipe.ReadLineTemp();
+        if (len(line) == 0) continue;
+        Str method = CodexRpcValue(line, StrL("/method"));
+        if (len(method) == 0 && IsCodexReply(line, CodexRequest::Turn)) {
+            if (CodexRpcValue(line, StrL("/error"), StrL("/code"))) {
+                AIChatPostUpdate(&stream, AIChatUpdateType::Error, CodexErrorMessageTemp(line));
+                return;
+            }
+            if (len(turnId) == 0) turnId = str::Dup(CodexRpcValue(line, StrL("/result"), StrL("/turn"), StrL("/id")));
+            continue;
+        }
+        if (!str::Eq(threadId, CodexRpcValue(line, StrL("/params"), StrL("/threadId")))) continue;
+        if (str::Eq(method, StrL("turn/started")) && len(turnId) == 0) {
+            turnId = str::Dup(CodexRpcValue(line, StrL("/params"), StrL("/turn"), StrL("/id")));
+        } else if (str::Eq(method, StrL("turn/completed")) &&
+                   str::Eq(turnId, CodexRpcValue(line, StrL("/params"), StrL("/turn"), StrL("/id")))) {
+            Str error = CodexRpcValue(line, StrL("/params"), StrL("/turn"), StrL("/error"), StrL("/message"));
+            if (error) AIChatPostUpdate(&stream, AIChatUpdateType::Error, error);
+            AIChatPostUpdate(&stream, AIChatUpdateType::Flush, {});
+            return;
+        } else if (str::Eq(turnId, CodexRpcValue(line, StrL("/params"), StrL("/turnId"))) && turnId) {
+            if (str::Eq(method, StrL("item/agentMessage/delta"))) {
+                Str delta = CodexRpcValue(line, StrL("/params"), StrL("/delta"));
+                if (delta) {
+                    streamedText = true;
+                    AIChatPostUpdate(&stream, AIChatUpdateType::Text, delta);
+                }
+            } else if (str::Eq(method, StrL("item/completed"))) {
+                Str type = CodexRpcValue(line, StrL("/params"), StrL("/item"), StrL("/type"));
+                if (str::Eq(type, StrL("agentMessage"))) {
+                    Str text = CodexRpcValue(line, StrL("/params"), StrL("/item"), StrL("/text"));
+                    if (!streamedText && text) AIChatPostUpdate(&stream, AIChatUpdateType::Text, text);
+                    streamedText = false;
+                } else if (str::Eq(type, StrL("commandExecution"))) {
+                    Str command = CodexRpcValue(line, StrL("/params"), StrL("/item"), StrL("/command"));
+                    AIChatPostUpdate(&stream, AIChatUpdateType::Tool, StrL("Tool: Shell command"), command);
+                }
+            }
+        }
+    }
+    AIChatPostUpdate(&stream, AIChatUpdateType::Error, StrL("Codex disconnected before completing the response."));
+}
+
+CodexChatResult RunCodexChat(const AIChatProcessLaunchResult& process, HANDLE interrupt, const AIChatCmdArgs& args,
+                             Str prompt, AIChatStreamCtx& stream, Func0 publishPages) {
+    CodexChatPipe pipe{process.hReadPipe, process.hWritePipe, interrupt};
+    if (!InitCodexChat(pipe)) return CodexChatResult::Unavailable;
+    if (pipe.IsInterrupted()) return CodexChatResult::Finished;
+    Str reply;
+    if (StartCodexThread(pipe, args)) reply = ReadCodexReply(pipe, CodexRequest::Thread);
+    defer {
+        str::Free(reply);
+    };
+    if (pipe.IsInterrupted()) return CodexChatResult::Finished;
+
+    Str threadId = CodexRpcValue(reply, StrL("/result"), StrL("/thread"), StrL("/id"));
+    if (len(threadId) == 0) {
+        Str code = CodexRpcValue(reply, StrL("/error"), StrL("/code"));
+        if (str::Eq(code, StrL("-32601"))) return CodexChatResult::Unavailable;
+        AIChatPostUpdate(&stream, AIChatUpdateType::Error,
+                         reply ? CodexErrorMessageTemp(reply) : StrL("Codex did not open the conversation."));
+        return CodexChatResult::Finished;
+    }
+    if (pipe.IsInterrupted()) return CodexChatResult::Finished;
+    AIChatStreamSetSessionId(&stream, threadId);
+    publishPages.Call();
+    // Once submitted, only this connection can finish the turn. Never resend it via exec.
+    if (StartCodexTurn(pipe, threadId, args, prompt)) {
+        CollectCodexTurn(pipe, threadId, stream);
+    } else {
+        AIChatPostUpdate(&stream, AIChatUpdateType::Error, StrL("Could not send the question to Codex."));
+    }
+    return CodexChatResult::Finished;
+}
+#endif
+
 // --- Session history ---
 
 static TempStr CodexSessionsRootTemp() {
@@ -771,6 +991,11 @@ struct CodexBuildProvider : AIChatProvider {
         Str sandboxes[] = {StrL("read-only"), StrL("workspace-write"), StrL("danger-full-access")};
         Str skipFlag = args.flag ? StrL("--dangerously-bypass-approvals-and-sandbox") : Str{};
         TempStr command = QuoteCmdLineArgTemp(args.exePath);
+#if !defined(SUMATRA_NG)
+        if (args.pageContextOnly) {
+            command = fmt("%s --ask-for-approval never", command);
+        }
+#endif
         if (args.effort) {
             TempStr config = fmt("model_reasoning_effort=\"%s\"", json::EscapeStrTemp(args.effort));
             command = fmt("%s -c %s", command, QuoteCmdLineArgTemp(config));
@@ -788,6 +1013,12 @@ struct CodexBuildProvider : AIChatProvider {
                 withImages.Append(fmt(" --image=%s", QuoteCmdLineArgTemp(path)));
             }
             promptArgs = ToStrTemp(withImages);
+        }
+        if (args.pageContextOnly) {
+            command = fmt("%s exec -C %s --sandbox read-only", command, QuoteCmdLineArgTemp(args.dir));
+            Str resume = args.isNewSession ? Str{} : fmt("resume %s", QuoteCmdLineArgTemp(args.sessionId));
+            return fmt("%s --json --skip-git-repo-check -m %s %s %s", command, QuoteCmdLineArgTemp(args.model), resume,
+                       promptArgs);
         }
 #endif
         if (args.isNewSession) {

@@ -240,6 +240,7 @@ void AIChatTabState::CloseProcess(ProcessClose mode) {
         CloseHandle(preparingChatPages);
         preparingChatPages = nullptr;
     }
+    SafeCloseHandle(&chatInterrupt);
     if (processJob) {
         if (terminateIfRunning) AIChatStopJob(processJob);
         CloseHandle(processJob);

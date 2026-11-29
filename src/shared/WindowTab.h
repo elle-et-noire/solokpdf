@@ -92,8 +92,10 @@ struct AIChatTabState {
     bool omitChatPage = false;
     bool chatPageImages = false;
     HANDLE preparingChatPages = nullptr;
+    HANDLE chatInterrupt = nullptr;
     void* processJob = nullptr;
     u64 stopDeadline = 0;
+    u64 stopKillAt = 0;
     bool stopStreamFinished = false;
 #endif
     str::Builder chatLog;

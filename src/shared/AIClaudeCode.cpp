@@ -185,11 +185,16 @@ void AppendClaudeChatImage(str::Builder& blocks, Str png) {
     blocks.Append(StrL("\"}}"));
 }
 
-void BuildClaudeImagePrompt(str::Builder& out, Str prompt, Str blocks) {
+void BuildClaudeChatPrompt(str::Builder& out, Str prompt, Str blocks) {
     out.Append(StrL("{\"type\":\"user\",\"parent_tool_use_id\":null,\"message\":{\"role\":\"user\",\"content\":["));
     out.Append(fmt("{\"type\":\"text\",\"text\":\"%s\"}", json::EscapeStrTemp(prompt)));
     out.Append(blocks);
     out.Append(StrL("]}}"));
+}
+
+TempStr ClaudeInterruptTemp() {
+    return fmt("{\"type\":\"control_request\",\"request_id\":\"%s\",\"request\":{\"subtype\":\"interrupt\"}}\n",
+               AIChatGenerateSessionIdTemp());
 }
 #endif
 
@@ -247,6 +252,24 @@ struct ClaudeCodeProvider : AIChatProvider {
         AIChatCollectProjectSessions(dir, kClaudeSessionRoots, dimof(kClaudeSessionRoots), sessions);
     }
 
+#if !defined(SUMATRA_NG)
+    void CollectPageSessions(Str document, Vec<AIChatSessionInfo>& sessions) override {
+        Str dir = AIChatPageWorkDirTemp(document);
+        if (dir::Exists(dir)) CollectSessions(dir, sessions);
+    }
+
+    bool LoadPageSessionHistory(MainWindow* win, Str id, Str document) override {
+        Str path = PageSessionPathTemp(id, AIChatPageWorkDirTemp(document));
+        if (len(path) == 0) return false;
+        AIChatLoadSessionHistory(win, path);
+        return true;
+    }
+
+    static TempStr PageSessionPathTemp(Str id, Str dir) {
+        return AIChatFindProjectSessionTemp(dir, id, kClaudeSessionRoots, dimof(kClaudeSessionRoots));
+    }
+#endif
+
     void LoadSessionHistory(MainWindow* win, Str sessionId, Str dir) override {
         TempStr path = AIChatFindProjectSessionTemp(dir, sessionId, kClaudeSessionRoots, dimof(kClaudeSessionRoots));
         if (path) {
@@ -265,8 +288,14 @@ struct ClaudeCodeProvider : AIChatProvider {
                                           "Use the supplied text and images without trying to reopen the PDF.")
                                     : fmt("The user is currently reading the file: %s", args.filePath);
         Str prompt = pageContext ? Str{} : QuoteCmdLineArgTemp(args.escapedInput);
+        Str resume = args.sessionId;
 #if !defined(SUMATRA_NG)
-        if (args.imageInput) prompt = StrL("--input-format stream-json");
+        if (pageContext) prompt = StrL("--input-format stream-json");
+        if (args.pageContextOnly) permsFlag = StrL("--tools \"\" --disallowedTools \"*\" --strict-mcp-config");
+        if (pageContext && !args.isNewSession) {
+            Str other = args.pageContextOnly ? path::GetDirTemp(args.filePath) : AIChatPageWorkDirTemp(args.filePath);
+            if (Str transcript = PageSessionPathTemp(resume, other)) resume = transcript;
+        }
 #endif
         if (args.isNewSession) {
             return fmt(
@@ -279,7 +308,7 @@ struct ClaudeCodeProvider : AIChatProvider {
             "%s -p --verbose --model %s --effort %s --output-format stream-json %s --resume %s "
             "--append-system-prompt %s %s",
             QuoteCmdLineArgTemp(args.exePath), QuoteCmdLineArgTemp(args.model), efforts[args.option], permsFlag,
-            args.sessionId, QuoteCmdLineArgTemp(sysPrompt), prompt);
+            QuoteCmdLineArgTemp(resume), QuoteCmdLineArgTemp(sysPrompt), prompt);
     }
 
     void ParseStreamLine(Str line, AIChatStreamCtx* ctx) override {

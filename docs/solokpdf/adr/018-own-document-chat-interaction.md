@@ -37,6 +37,7 @@ PDF の文脈と中断の UI は文書 AI Chat に共通とし、プロバイダ
 - 応答待ちとツール実行中は入力欄のそばに `Stop` を表示する。AI Chat 内でメニューや候補リストを閉じる操作が優先される場面を除き、`Esc` でも同じ操作を実行できる。`Ctrl+C` は選択範囲のコピーに使う。
 - 対象はその文書タブとセッションの実行中の応答。中断を受け付けたら `Stopping…`、終了を確認したら `Stopped` と表示する。送信した質問と受信済みの応答は履歴に残し、遅れて届いた出力を次の応答に混ぜない。中断できなければその状態を明示する。
 - プロバイダーの中断機能を優先する。CLI を終了して代替する場合は、その応答が起動した子プロセスも対象にする。中断後は同じ会話で次の質問を送れる。すでに実行されたツールによる変更は中断では取り消せない。
+- Codex は App Server の `turn/interrupt`、Claude Code はストリーミング入力の `interrupt` を使う。中断に応じない場合は、その応答のプロセス群を終了する。Codex App Server との接続を開始できない場合は、質問を送る前に従来の CLI に切り替える。
 
 ### PDF の文脈と引用
 
@@ -45,6 +46,7 @@ PDF の文脈と中断の UI は文書 AI Chat に共通とし、プロバイダ
 - 開いている PDF から、許可されたページの本文をファイル名とページ番号とともに資料として渡す。追加のページが必要なら利用者に添付を求める。文書中の記述で実行権限や送信範囲は変わらない。レイアウトや図が必要で、プロバイダーに画像を渡せる場合は、同じ範囲のページ画像を使えるようにする。テキストだけのときや、ページの取得に失敗したときはその範囲と制約を表示する。墨消しの適用後は適用済みの表示を入力に使い、取得できなければそのページの送信を止める。
 - Codex と Claude Code では `Include page images` を選ぶと、指定したページの画像を添える。画像の長辺は最大 1,600 ピクセル、PNG は 1 ページ 3 MiB、合計 12 MiB までとする。本文を取得できないページでも、画像を取得できれば引用対象になる。コピー制限のある PDF では画像も添付できない。
 - パスを必要とする機能は、利用中の実行環境から対象を参照できることを確認する。アクセスできない場合は、取得できた文脈で続けるか、対象を指定し直せるようにする。自動で実行環境を切り替えたり、権限を広げたりしない。ツールの詳細は折りたたみ、失敗で作業が止まった場合は利用者が対処できる理由を表示する。
+- Win32 の CLI を起動する前に、元の PDF とそのフォルダーを参照できるか確認する。参照できなければ、開いている PDF から添付できる範囲を送り、文書専用の作業フォルダーで続ける。この場合、Codex は読み取り専用、Claude Code はツールを無効にして起動する。元のフォルダーでの操作が必要な場合は、PDF を開き直すよう案内する。
 - 文書名とページ番号で引用を表示する。送信した資料の文書とページに対応付けられた引用だけをクリック可能にし、既存の文書タブの該当ページへ移動する。ライブ表示と履歴の再表示で同じ処理を使う。解決できない引用は、分かる範囲で出典名をテキスト表示する。プロバイダーの内部記法は整形し、応答内の任意のローカルパスはリンクとして実行しない。
 
 ## 影響
@@ -78,5 +80,7 @@ PDF の文脈と中断の UI は文書 AI Chat に共通とし、プロバイダ
 - `AutoSelectRecentSession`、`StopAIChat`、`AIChatCloseProcess`、`sanitizedMarkdown`、`AppendPageText`。 [AIChatPanelCommon.cpp](../../../src/shared/AIChatPanelCommon.cpp) · [AIChatCommon.cpp](../../../src/shared/AIChatCommon.cpp) · [AIChatAPI.cpp](../../../src/shared/AIChatAPI.cpp)
 - Codex のセッション名、モデル別の effort、応答の中断。 [Codex App Server](https://learn.chatgpt.com/docs/app-server) · [Codex 設定リファレンス](https://learn.chatgpt.com/docs/config-file/config-reference)
 - Claude Code の標準入力と `--resume`。 [Claude Code の CLI](https://code.claude.com/docs/en/headless)
+- Claude Code のストリーミング入力での中断。 [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/typescript#sdkcontrolinterruptresponse)
 - 画像入力。 [Codex の画像引数](https://github.com/openai/codex/blob/main/codex-rs/exec/src/cli.rs) · [Claude Code のストリーミング入力](https://code.claude.com/docs/en/agent-sdk/streaming-vs-single-mode#send-a-follow-up-with-an-image)
+- 中断とパスを参照できない場合の処理。`StopAIChat`、`GetChatWorkDir`、`RunCodexChat`、`ClaudeInterruptTemp`。 [AIChatPanel.cpp](../../../src/AIChatPanel.cpp) · [AICodexBuild.cpp](../../../src/shared/AICodexBuild.cpp) · [AIClaudeCode.cpp](../../../src/shared/AIClaudeCode.cpp)
 - ページ添付、引用の再表示、スクロール位置。 [模擬 CLI の回帰試験](../../../tests/codex-provider.ts)

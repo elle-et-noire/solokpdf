@@ -1,5 +1,14 @@
 import { homedir } from "node:os";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { ptr } from "bun:ffi";
 import { delimiter, dirname, join } from "node:path";
 import { type ControlClient, ControlCommand, withControlledSumatra } from "./control.ts";
@@ -305,6 +314,7 @@ async function checkClaudePages(mockDir: string): Promise<void> {
   if (!wslPdf) writeFileSync(doc, makeTopBottomPdf(3));
   if (!existsSync(doc)) throw new Error(`Missing PDF fixture at ${doc}`);
   const captured = join(root, "prompt.txt");
+  const stopTrace = join(root, "claude-stop.jsonl");
   const question = "check page citations";
   const reply = 'Source: :codex-file-citation{path="a.pdf" page_number="2" purpose="source"}';
   for (const phase of ["live", "history"] as const) {
@@ -315,6 +325,7 @@ async function checkClaudePages(mockDir: string): Promise<void> {
         SOLOKPDF_TEST_AI_HOME: root,
         SOLOKPDF_CITATION_PROMPT: captured,
         SOLOKPDF_CITATION_REPLY: JSON.stringify(reply),
+        SOLOKPDF_CLAUDE_STOP_TRACE: stopTrace,
         WEBVIEW2_USER_DATA_FOLDER: profile,
         WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=0",
       },
@@ -427,10 +438,38 @@ async function checkClaudePages(mockDir: string): Promise<void> {
       }
       const page = findPageOption(panel, "Page");
       sendMessage(page, BM_CLICK, 0, 0);
-      if ((await readPrompt()) !== question || !command().includes("--resume")) {
+      const resumed = JSON.parse(await readPrompt()).message.content;
+      if (resumed.length !== 1 || resumed[0].text !== question || !command().includes("--resume")) {
         throw new Error("Claude resume should send only the question when attachment is off");
       }
-      if (phase === "history") await checkChatScroll(url);
+      if (phase === "history") {
+        sendText(input, "hold claude turn");
+        sendMessage(input, WM_KEYDOWN, VK_RETURN, 0);
+        await pollUntil(() => evalChat(url, "document.body.textContent.includes('Claude partial')"), Boolean);
+        if (!postMessage(panel, WM_KEYDOWN, VK_ESCAPE, 0)) throw new Error("Could not send Escape to Claude chat");
+        await pollUntil(() => existsSync(stopTrace) && isWindowEnabled(input), Boolean);
+        if (JSON.parse(readFileSync(stopTrace, "utf8")).request.subtype !== "interrupt") {
+          throw new Error("Claude did not receive an interrupt control request");
+        }
+        await checkChatScroll(url);
+        if (!wslPdf) {
+          sendMessage(page, BM_CLICK, 0, 0);
+          const moved = join(root, "moved.pdf");
+          renameSync(doc, moved);
+          try {
+            const prompt = JSON.parse(await readPrompt()).message.content[0].text;
+            if (!prompt.includes("page 2 top") || !command().includes('--tools ""')) {
+              throw new Error("Claude did not continue with the attached pages and limited tools");
+            }
+            await pollUntil(
+              () => evalChat(url, "document.body.textContent.includes('The PDF path is unavailable')"),
+              Boolean,
+            );
+          } finally {
+            renameSync(moved, doc);
+          }
+        }
+      }
     } finally {
       run.client.close();
       await killAndWait(run.proc);
@@ -542,6 +581,95 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
     console.log("Codex page attachment verified (WSL UNC)");
     return;
   }
+  const checkNativeTurn = async () => {
+    const folder = join(root, "native-doc");
+    mkdirSync(folder);
+    const doc = join(folder, "a.pdf");
+    const moved = join(root, "moved-native-doc");
+    const trace = join(root, "native.jsonl");
+    const profile = join(root, "native-webview");
+    writeFileSync(doc, makeTopBottomPdf(3));
+    const run = await open(doc, [], {
+      SOLOKPDF_NATIVE_CHAT_TRACE: trace,
+      WEBVIEW2_USER_DATA_FOLDER: profile,
+      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=0",
+    });
+    const send = (text: string) => {
+      sendText(run.input, text);
+      sendMessage(run.input, WM_KEYDOWN, VK_RETURN, 0);
+    };
+    try {
+      const url = await chatDebugUrl(profile, "codex");
+      sendCommandSync(run.frame, cmdId("CmdGoToNextPage"));
+      await pollUntil(() => findPageOption(run.panel, "Page 2 text"), Boolean);
+      enablePageImages(run.panel);
+      selectCombo(run.panel, run.effort, "Effort: High");
+      renameSync(folder, moved);
+      send("hold native turn");
+      await pollUntil(() => evalChat(url, "document.body.textContent.includes('native partial')"), Boolean);
+      const readRequests = () =>
+        readFileSync(trace, "utf8")
+          .trim()
+          .split("\n")
+          .map((line) => JSON.parse(line));
+      const turn = readRequests().find(({ method }) => method === "turn/start")?.params;
+      if (turn?.effort !== "high" || turn?.input[1]?.type !== "localImage") {
+        throw new Error("The native Codex turn did not use the selected effort and page image");
+      }
+      const image = turn.input[1].path;
+      loadPng(image);
+      if (!postMessage(run.panel, WM_KEYDOWN, VK_ESCAPE, 0)) throw new Error("Could not send Escape to the chat");
+      await pollUntil(
+        () => isWindowEnabled(run.input) && readFileSync(run.log, "utf8").includes("AI chat: Stopped"),
+        Boolean,
+      );
+      await pollUntil(() => !existsSync(image), Boolean);
+      const requests = readRequests();
+      const thread = requests.find(({ method }) => method === "thread/start")?.params;
+      const stop = requests.find(({ method }) => method === "turn/interrupt")?.params;
+      if (
+        thread?.sandbox !== "read-only" ||
+        thread?.approvalPolicy !== "never" ||
+        !thread.cwd.includes("AIChatPages") ||
+        !turn?.input[0]?.text.includes("page 2 top") ||
+        stop?.threadId !== turn.threadId ||
+        stop?.turnId !== "turn-1"
+      ) {
+        throw new Error(
+          `Codex did not submit the PDF context or interrupt the active turn: ${JSON.stringify(requests)}`,
+        );
+      }
+      if (!(await evalChat(url, "document.body.textContent.includes('native partial')"))) {
+        throw new Error("Stopping the Codex turn removed the partial answer");
+      }
+      send("native follow-up");
+      await pollUntil(
+        () => isWindowEnabled(run.input) && readFileSync(run.log, "utf8").includes("<<< text: native follow-up"),
+        Boolean,
+      );
+      if (
+        !readRequests().some(({ method, params }) => method === "thread/resume" && params.threadId === stop.threadId)
+      ) {
+        throw new Error("The follow-up did not resume the interrupted conversation");
+      }
+      writeFileSync(`${trace}.exec`, "");
+      sendMessage(findPageOption(run.panel, "Include page images"), BM_CLICK, 0, 0);
+      const log = await checkPagePrompt(run, "page 2 only");
+      const exec = log.split("gpt-5.5 >>> cmd: ").at(-1) ?? "";
+      if (
+        !exec.includes("exec -C") ||
+        !exec.includes("--sandbox read-only") ||
+        !exec.includes(`resume "${stop.threadId}"`)
+      ) {
+        throw new Error("The CLI fallback did not resume the conversation in its read-only working directory");
+      }
+      selectCombo(run.panel, run.effort, "Effort: Default");
+    } finally {
+      await close(run);
+    }
+  };
+  await checkNativeTurn();
+  if (process.argv.includes("--native-only")) return;
   const checkStops = async (run: Awaited<ReturnType<typeof open>>) => {
     const log = () => readFileSync(run.log, "utf8");
     const send = (text: string) => {

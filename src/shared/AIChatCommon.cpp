@@ -205,6 +205,10 @@ TempStr AIChatDocKeyTemp(Str document) {
     return str::MemToHexTemp(Str((const char*)digest, dimofi(digest)));
 }
 
+TempStr AIChatPageWorkDirTemp(Str document) {
+    return path::JoinTemp(GetAppDataDirTemp(), StrL("AIChatPages"), AIChatDocKeyTemp(document));
+}
+
 TempStr AIChatPageSourceTemp(Str document, int pageNo) {
     return fmt("{\"document\":\"%s\",\"page\":%d,\"documentKey\":\"%s\"}",
                json::EscapeStrTemp(path::GetBaseNameTemp(document)), pageNo, AIChatDocKeyTemp(document));
