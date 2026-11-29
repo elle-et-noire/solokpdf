@@ -14382,7 +14382,9 @@ static LRESULT CALLBACK WndProcSumatraFrame(HWND hwnd, UINT msg, WPARAM wp, LPAR
 
         case WM_SIZE:
             if (win && SIZE_MINIMIZED == wp) {
-                HomePageOnFrameResize(win);
+                if (win->IsCurrentTabAbout()) {
+                    HomePageClearActiveEntry(win);
+                }
                 ReadingAutoScrollOnMinimize(win, true);
                 break;
             }
@@ -14394,7 +14396,6 @@ static LRESULT CALLBACK WndProcSumatraFrame(HWND hwnd, UINT msg, WPARAM wp, LPAR
                 // the scheduled update relayouts only when the size actually
                 // changed, and a burst of WM_SIZE does the work once
                 ScheduleUiUpdate(win);
-                HomePageOnFrameResize(win);
             }
             break;
 
@@ -14466,17 +14467,12 @@ static LRESULT CALLBACK WndProcSumatraFrame(HWND hwnd, UINT msg, WPARAM wp, LPAR
             if (wp != WA_INACTIVE) {
                 gLastActiveFrameHwnd = hwnd;
                 GlobalHotkeysOnActivate(hwnd);
-                // restore home-page keyboard-selection tooltip if applicable
-                if (win) {
-                    HomePageOnWindowActivate(win, true);
-                }
             } else if (win) {
                 ClearKeyCount(win);
                 // hide the topmost citation-hover popup when switching to
                 // another application (no WM_MOUSELEAVE is generated then)
                 RefHoverHide(win->refHover, win->hwndCanvas);
-                // home-page thumbnail tip is topmost track-mode; hide on deactivate
-                HomePageOnWindowActivate(win, false);
+                HomePageOnWindowDeactivate(win);
             }
             break;
 

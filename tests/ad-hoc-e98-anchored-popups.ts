@@ -7,8 +7,6 @@
 //                       overlay toolbar auto-hides, toolbar hidden -> gone;
 //                       the cursor in it keeps the overlay toolbar
 //   canvas infotip      link tip: cursor leaves the canvas -> gone
-//                       Home's keyboard tip: frame moved, sidebar shifts the
-//                       canvas -> moves along; frame minimized -> gone
 //   Home About hover    frame moved -> moves along; Ctrl+Tab to a document -> gone
 //   citation hover      frame moved -> moves along (same flaw, found by the audit)
 //
@@ -414,128 +412,31 @@ async function checkToolbarDropdown(pid: number, client: ControlClient, frame: n
   sendCommandSync(frame, cmdId("CmdToggleToolbar"));
 }
 
-// E100: Home's keyboard-selection tip stays under the selected entry
-async function checkHomeTip(pid: number, client: ControlClient, frame: number, canvas: number): Promise<void> {
+// Home file entries keep their selection and hover without opening a tooltip.
+async function checkHomeTips(pid: number, client: ControlClient, canvas: number): Promise<void> {
   await activateTestFrame(client);
-  const away = clientToScreen(canvas, 1, 1);
-  await moveTestCursor(away.x, away.y, client);
-  sendMessage(canvas, WM_MOUSEMOVE, 0, packCoords(1, 1));
-  sendMessage(canvas, WM_KEYDOWN, VK_RIGHT, 0);
-  await waitForHome(client, (s) => s.sel >= 0 && s.selShown, "no keyboard selection");
+  const hoverAt = async (x: number, y: number) => {
+    const pt = clientToScreen(canvas, x, y);
+    await moveTestCursor(pt.x, pt.y, client);
+    sendMessage(canvas, WM_SETCURSOR, canvas, packCoords(HTCLIENT, WM_MOUSEMOVE));
+    sendMessage(canvas, WM_MOUSEMOVE, 0, packCoords(x, y));
+  };
+  const hoverRect = (r: number[]) => hoverAt(r[0]! + Math.floor(r[2]! / 2), r[1]! + Math.floor(r[3]! / 2));
   const find = () => shownTip(pid);
-  await waitShown(find, "Home selection tip");
+  await hoverAt(1, 1);
+  const before = await waitForHome(client, (s) => !s.listView && s.selShown, "no initial thumbnail selection");
+  sendMessage(canvas, WM_KEYDOWN, VK_RIGHT, 0);
+  const after = await waitForHome(client, (s) => s.sel !== before.sel && s.selShown, "keyboard selection did not move");
+  check(find() === 0, "the keyboard-selected thumbnail showed a tooltip");
 
-  // the selected entry's outline, on screen
-  const outline = async (): Promise<Box> => {
-    const s = await client.homeSelection();
-    const [x, y, dx, dy] = s.selRect;
-    const o = clientToScreen(canvas, x!, y!);
-    return { x: o.x, y: o.y, dx: dx!, dy: dy! };
-  };
-  const gapY = box(find()).y - (await outline()).y;
-  // E113: Home places the tip again from the entry: just below it, starting at
-  // its left edge or shifted left to stay inside the row and the work area
-  const waitUnder = async (what: string) => {
-    let last = "";
-    await pollUntil(
-      async () => {
-        const h = find();
-        const o = await outline();
-        const b = h ? box(h) : null;
-        last = `tip at ${show(b)}, entry at ${show(o)}`;
-        return !!b && Math.abs(b.y - o.y - gapY) <= 1 && b.x <= o.x + 1 && b.x + b.dx > o.x;
-      },
-      (ok) => ok,
-      { timeoutMs: WAIT_MS, error: () => `${what}: ${last}` },
-    );
-  };
-
-  await step("Home tip: frame moved", async () => {
-    await whileFrameMoved(frame, () => waitUnder("Home tip, frame moved"));
-    await waitUnder("Home tip after the frame moved back");
-  });
-
-  await step("Home tip: sidebar shifts the canvas", async () => {
-    const c0 = getWindowRect(canvas).left;
-    sendCommandSync(frame, cmdId("CmdFavoriteToggle"));
-    try {
-      await pollUntil(
-        async () => getWindowRect(canvas).left,
-        (x) => x !== c0,
-        { timeoutMs: WAIT_MS, error: () => "the favorites sidebar did not shift the canvas" },
-      );
-      await waitUnder("Home tip with the sidebar shown");
-    } finally {
-      sendCommandSync(frame, cmdId("CmdFavoriteToggle"));
-    }
-  });
-
-  for (const order of ["os-first", "anchor-first"]) {
-    await step(`Home tip: keyboard selection after ${order} minimize`, async () => {
-      if (!find()) sendMessage(canvas, WM_KEYDOWN, VK_RIGHT, 0);
-      const tip = await waitShown(find, "Home tip before minimize");
-      const before = await client.homeSelection();
-      check((await focusState(client)).endsWith("active=frame"), "Home frame is inactive before minimize");
-      try {
-        // The native canvas tooltip has no owner, so Windows does not reshow it.
-        const [code, result] = await client.request(ControlCommand.TestMinimizeFrame, [order]);
-        check(code === 0, `TestMinimizeFrame ${order}: ${result}`);
-        await waitGone(find, "Home tip with the frame minimized");
-        if (order === "anchor-first") {
-          showWindow(tip, SW_SHOWNOACTIVATE);
-          await waitGone(find, "Home tip shown while the frame is minimized");
-        }
-      } finally {
-        await minimizeFrame(client, "restore");
-      }
-      const after = await client.homeSelection();
-      check(after.sel === before.sel && after.selShown, `Home selection changed: ${before.sel} to ${after.sel}`);
-      const focusAfter = await focusState(client);
-      check(/^focus=(frame|canvas|none) active=frame$/.test(focusAfter), `focus left Home: ${focusAfter}`);
-      await waitUnder("Home tip after the frame was restored");
-    });
-  }
-  await step("Home tip: changing selection while minimized discards the old tip", async () => {
-    const { sel, entries } = await client.homeSelection();
-    await minimizeFrame(client, "os-first");
-    try {
-      await waitGone(find, "Home tip with the frame minimized");
-      const VK_LEFT = 0x25;
-      sendMessage(canvas, WM_KEYDOWN, sel + 1 < entries ? VK_RIGHT : VK_LEFT, 0);
-      await waitForHome(client, (s) => s.sel !== sel, "Home selection did not change while minimized");
-    } finally {
-      await minimizeFrame(client, "restore");
-    }
-    await client.request(ControlCommand.Ping, []);
-    check(find() === 0, "the old Home tip returned for a different selection");
-  });
-
-  await step("Home tip: hover follows the cursor after restore", async () => {
-    const [x, y, dx, dy] = (await client.homeSelection()).selRect;
-    const outside = clientToScreen(canvas, -1, 1);
-    const hoverAt = async (cx: number, cy: number) => {
-      const pt = clientToScreen(canvas, cx, cy);
-      await moveTestCursor(pt.x, pt.y, client);
-      sendMessage(canvas, WM_MOUSEMOVE, 0, packCoords(cx, cy));
-    };
-    const hoverSelected = () => hoverAt(x! + Math.floor(dx! / 2), y! + Math.floor(dy! / 2));
-    await hoverSelected();
-    await waitShown(find, "Home hover tip");
-    await minimizeFrame(client, "os-first");
-    try {
-      await waitGone(find, "Home hover tip with the frame minimized");
-      await moveTestCursor(outside.x, outside.y, client);
-    } finally {
-      await minimizeFrame(client, "restore");
-    }
-    await client.request(ControlCommand.Ping, []);
-    check(find() === 0, "the Home hover tip returned with the cursor away");
-    await hoverSelected();
-    await waitUnder("Home hover tip under the cursor's entry after restore");
-    await moveTestCursor(outside.x, outside.y, client);
-    sendMessage(canvas, WM_MOUSELEAVE, 0, 0);
-    await waitGone(find, "Home hover tip after the cursor left the entry");
-  });
+  await hoverRect(after.listIcon);
+  await waitShown(find, "list view button tooltip");
+  await hoverRect(before.selRect);
+  await waitForHome(client, (s) => s.hover === before.sel && s.sel === after.sel, "thumbnail hover changed selection");
+  await waitGone(find, "list view button tooltip after moving to a thumbnail");
+  await hoverRect(after.selRect);
+  await waitForHome(client, (s) => s.hover === after.sel && s.sel === after.sel, "second thumbnail did not highlight");
+  check(find() === 0, "the hovered thumbnail showed a tooltip");
 }
 
 // E99: the About hover moves with the frame and goes with Home
@@ -2181,7 +2082,6 @@ export async function checkTips(): Promise<void> {
     sendCommandSync(frame, cmdId("CmdNewTab"));
     await waitForHome(client, (s) => s.logo[2]! > 0, "Home not ready");
     const aboutHover = () => shownTopWindow(pid, ABOUT_CLASS);
-    // not Home's keyboard selection tip, which shows once the restored frame focuses Home
     let linkTip = 0;
     const findLinkTip = () => (linkTip && isWindowVisible(linkTip) ? linkTip : 0);
     const showLinkTip = async () => {
@@ -2250,7 +2150,7 @@ export async function testit(): Promise<void> {
     // a Home tab after the document's tab
     sendCommandSync(frame, cmdId("CmdNewTab"));
     await waitForHome(client, (s) => s.entries === N_FILES + 1, "Home not ready");
-    await checkHomeTip(pid, client, frame, canvas);
+    await checkHomeTips(pid, client, canvas);
     if (!homeOnly) await checkAboutHover(pid, client, frame, canvas);
   } finally {
     client.close();

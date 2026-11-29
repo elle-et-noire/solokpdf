@@ -420,8 +420,9 @@ click cancels a PDFium cover and both covers regenerate. MuPDF's separate
 cover document keeps rendering while the click proceeds.
 `ad-hoc-e98-anchored-popups --annotation-anchor-only` checks the markup click
 position after scrolling, minimize and tab switches. `--home-tip-only` checks
-keyboard and hover tooltips through minimize and restore. Add `--work-area`
-to run either test with the full work area.
+that thumbnail hover and keyboard selection show no file tooltip and that the
+list-view button still has a tooltip. Add `--work-area` to run either test with
+the full work area.
 After lifetime, notification or test-hook changes, also run the last four and
 `ad-hoc-tree-lifetime` under ASan. See the
 [rollout results](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#virtual-sidebar-rollout-2026-11-09). Use

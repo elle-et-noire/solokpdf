@@ -125,7 +125,7 @@ static void TooltipTrackDeactivate(HWND hwndTT, HWND owner, int id) {
     SendMessageW(hwndTT, TTM_TRACKACTIVATE, FALSE, (LPARAM)&ti);
 }
 
-// Tip bubble size after the tool exists (for placement under a keyboard selection).
+// Tip bubble size after the tool exists.
 static Size TooltipGetBubbleSize(HWND hwndTT, HWND owner, int id) {
     TOOLINFOW ti = {};
     ti.cbSize = sizeof(ti);
@@ -316,45 +316,6 @@ int Tooltip::SetSingle(Str s, const Rect& rc, bool multiline) {
     }
     str::ReplaceWithCopy(&lastText, s);
     TooltipTrackActivateAtCursor(hwnd, parent, id);
-    AnchorTip(this);
-    return id;
-}
-
-// Like SetSingle, but pins the tip at screenPos. If maxRightScreen > 0, shifts
-// left so the bubble's right edge does not pass that x (e.g. last thumbnail).
-// Also keeps the bubble inside the monitor work area when size is known.
-int Tooltip::SetSingleAt(Str s, const Rect& rc, Point screenPos, bool multiline, int maxRightScreen) {
-    if (!hwnd || !parent) {
-        return -1;
-    }
-    if (len(s) > 256) {
-        s = Str(ShortenStringUtf8InTheMiddleTemp(s, 250));
-    }
-
-    int id = -1;
-    if (len(tooltipIds) == 1 && str::Eq(s, lastText)) {
-        id = tooltipIds[0];
-        TooltipUpdateRect(hwnd, parent, id, rc);
-    }
-    if (id < 0) {
-        Delete();
-        id = Add(s, rc, multiline);
-        if (id < 0) {
-            return -1;
-        }
-    }
-    str::ReplaceWithCopy(&lastText, s);
-
-    Size tipSz = TooltipGetBubbleSize(hwnd, parent, id);
-    int x = screenPos.x;
-    int y = screenPos.y;
-    if (tipSz.dx > 0) {
-        if (maxRightScreen > 0 && x + tipSz.dx > maxRightScreen) {
-            x = maxRightScreen - tipSz.dx;
-        }
-    }
-    ClampTipPosToWorkArea(x, y, tipSz);
-    TooltipTrackActivateAtScreen(hwnd, parent, id, x, y);
     AnchorTip(this);
     return id;
 }

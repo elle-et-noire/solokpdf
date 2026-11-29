@@ -1040,11 +1040,6 @@ struct HomeEntriesCtrl : VirtCtrl {
     // entry the mouse is on, -1 for none. Drives the ✕ button and the hover
     // fill; the keyboard selection does not follow it (E93)
     int activeIdx = -1;
-    // the thumbnail tip is at activeIdx, not at the keyboard selection: the
-    // mouse moved after the keys did
-    bool tipOnHover = false;
-    int tipRestoreIdx = -1;
-    Point lastHoverPt{-1, -1};
     const StrVec* filterWords = nullptr;
     Vec<u8>* highlighted = nullptr;
 
@@ -1130,9 +1125,6 @@ static PlatformFont* HomePageFont(int size) {
 }
 
 static void HomeSelectFromSearchReturnCol(MainWindow* win);
-static void HomePageShowSelectionTooltip(MainWindow* win);
-static void HomePageShowEntryTooltip(MainWindow* win, int idx);
-static void HomePagePlaceTip(MainWindow* win);
 
 struct HomeSearchEdit : Edit {
     MainWindow* win = nullptr;
@@ -1145,7 +1137,6 @@ struct HomeSearchEdit : Edit {
                 HomeSelectFromSearchReturnCol(win);
                 HwndSetFocus(win->hwndCanvas);
                 HwndInvalidate(win->hwndCanvas);
-                HomePageShowSelectionTooltip(win);
             }
             ev->result = 0;
             ev->didHandle = true;
@@ -2542,14 +2533,6 @@ void HomeEntriesCtrl::SetActiveEntry(int idx) {
     activeIdx = idx;
     UpdateCloseBtnVisibility();
     HwndInvalidate(win->hwndCanvas);
-    // the tip follows the mouse until the keys move the selection; it is
-    // anchored to the entry, never to the cursor
-    if (idx >= 0) {
-        tipOnHover = true;
-        HomePageShowEntryTooltip(win, idx);
-    } else if (tipOnHover) {
-        win->DeleteToolTip();
-    }
 }
 
 // mouse events bubble up to us from the entry (or one of its buttons) that was
@@ -2559,16 +2542,8 @@ HomeEntriesCtrl::HomeEntriesCtrl() {
 }
 
 void HomeEntriesCtrl::OnMouseMove(VirtMouseEvent* ev) {
-    // keyboard nav invalidates the canvas and Windows may re-send WM_MOUSEMOVE
-    // with the same coordinates: ignore those so the tip doesn't jump from the
-    // selection to the entry under a stationary cursor
-    if (ev->ptWindow == lastHoverPt) {
-        return;
-    }
-    lastHoverPt = ev->ptWindow;
     HomeEntryCtrl* e = EntryForCtrl(ev->hit);
     SetActiveEntry(e ? e->idx : -1);
-    return;
 }
 
 // TOOLTIPS_CLASS default for TTDT_INITIAL
@@ -2887,14 +2862,11 @@ bool HomePageOnCanvasMessage(MainWindow* win, UINT msg, WPARAM wp, LPARAM lp, LR
     if (!w || !w->OnSetCursor(ptLocal)) {
         return false;
     }
-    // no tooltip of its own means "leave the tooltip alone", not "hide it": a
-    // thumbnail entry's tip is put up by HomePageShowSelectionTooltip() and would
-    // otherwise be torn down by the WM_SETCURSOR that follows the hover
     TempStr tip = w->GetTooltipTemp(ptLocal);
     if (tip && *tip.s) {
         Rect r = w->BoundsInWindow();
         win->ShowToolTip(tip, r);
-    } else if (HomePageIsListView()) {
+    } else {
         HomeEntriesCtrl* entries = HomeEntries(win);
         if (entries && entries->EntryForCtrl(w)) {
             win->DeleteToolTip();
@@ -3275,8 +3247,7 @@ static void HomeSelectFromSearchReturnCol(MainWindow* win) {
     win->homePageSelIdx = col;
 }
 
-// Keep layout-cache thumb rects in sync with homePageScrollY (without a full
-// paint) so keyboard tooltips can use up-to-date geometry after scroll.
+// Update cached rectangles before measuring the selected entry's visibility.
 static void HomeSyncLayoutCacheScroll(MainWindow* win) {
     auto& c = HomeLayout(win);
     if (!c.valid || !win) {
@@ -3341,164 +3312,20 @@ static Rect HomeSelectionOutlineRect(const ThumbnailLayout& t) {
     return sel;
 }
 
-// Show/update the infotip for the keyboard-selected home thumbnail. It hides
-// with the selection outline while the search box has the focus.
-static void HomePageShowSelectionTooltip(MainWindow* win) {
-    if (!win) {
-        return;
-    }
-    HomeEntriesCtrl* entries = HomeEntries(win);
-    if (entries) {
-        entries->tipOnHover = false;
-    }
-    if (HomeSearchHasFocus(win)) {
-        win->DeleteToolTip();
-        return;
-    }
-    HomePageShowEntryTooltip(win, win->homePageSelIdx);
-}
-
-// Infotip of the home thumbnail at idx. Placed just below the selection
-// outline's rect, left-aligned with its left edge; shifted left if it would
-// extend past the right edge of the last outline in that row.
-static void HomePageShowEntryTooltip(MainWindow* win, int idx) {
-    if (HomePageIsListView()) {
-        win->DeleteToolTip();
-        return;
-    }
-    // never put a tip up from a window that isn't in front: track-mode tips are
-    // topmost popups and showing one steals activation, which pulls the frame
-    // over the command palette / Change Theme window
-    if (HwndGetForeground() != win->hwndFrame) {
-        return;
-    }
-    auto& c = HomeLayout(win);
-    if (!c.valid || idx < 0 || idx >= len(c.thumbs)) {
-        win->DeleteToolTip();
-        return;
-    }
-    HomeSyncLayoutCacheScroll(win);
-    ThumbnailLayout& t = c.thumbs[idx];
-    FileState* fs = t.fs;
-    if (!fs || len(fs->filePath) == 0) {
-        win->DeleteToolTip();
-        return;
-    }
-
-    // Same text as hover: path + size (size looked up only when shown)
-    TempStr tip = str::DupTemp(fs->filePath);
-    i64 size = HomeFileSize(t);
-    if (size >= 0) {
-        tip = fmt("%s  %s", tip, str::FormatSizeShortTemp(size, nullptr));
-    }
-
-    HWND hwnd = win->hwndCanvas;
-    Rect outline = HomeSelectionOutlineRect(t);
-    // a little below the outline so the tip clears the blue border
-    int tipClientX = outline.x;
-    int tipClientY = outline.y + outline.dy + DpiScale(4);
-
-    int rightEdgeClient = outline.x + outline.dx;
-    if (!HomePageIsListView()) {
-        int n = len(c.thumbs);
-        int nCols = HomeGridColumnCount(win);
-        nCols = std::max(nCols, 1);
-        int col = idx % nCols;
-        int rowStart = idx - col;
-        int lastInRow = rowStart + nCols - 1;
-        if (lastInRow >= n) {
-            lastInRow = n - 1;
-        }
-        Rect lastOutline = HomeSelectionOutlineRect(c.thumbs[lastInRow]);
-        rightEdgeClient = lastOutline.x + lastOutline.dx;
-    }
-
-    POINT tl{tipClientX, tipClientY};
-    POINT tr{rightEdgeClient, tipClientY};
-    ClientToScreen(hwnd, &tl);
-    ClientToScreen(hwnd, &tr);
-    win->ShowToolTipAt(tip, outline, Point(tl.x, tl.y), MkFunc0(HomePagePlaceTip, win), false, tr.x);
-}
-
 // select the first entry, e.g. after the filter changed the list
 void HomePageSelectFirst(MainWindow* win) {
     win->homePageSelIdx = 0;
     win->homePageSearchReturnCol = 0;
 }
 
-static void RestoreKeyboardTip(MainWindow* win) {
-    HomeEntriesCtrl* entries = HomeEntries(win);
-    if (!entries || IsIconic(win->hwndFrame)) {
-        return;
-    }
-    int idx = entries->tipRestoreIdx;
-    entries->tipRestoreIdx = -1;
-    HWND focus = GetFocus();
-    if (idx >= 0 && idx == win->homePageSelIdx && win->IsCurrentTabAbout() && !entries->tipOnHover &&
-        (!focus || focus == win->hwndCanvas || focus == win->hwndFrame)) {
-        HomePageShowSelectionTooltip(win);
-    }
-}
-
-void HomePageOnFrameResize(MainWindow* win) {
-    HomeEntriesCtrl* entries = HomeEntries(win);
-    if (!entries) {
-        return;
-    }
-    if (!win->IsCurrentTabAbout()) {
-        entries->tipRestoreIdx = -1;
-        return;
-    }
-    if (IsIconic(win->hwndFrame)) {
-        if (entries->tipOnHover) {
-            entries->lastHoverPt = {-1, -1};
-            HomePageClearActiveEntry(win);
-        } else if (HwndIsOnScreen(win->infotip->hwnd)) {
-            entries->tipRestoreIdx = win->homePageSelIdx;
-        }
-    } else if (entries->tipRestoreIdx >= 0) {
-        PostForWindow(win, RestoreKeyboardTip, "RestoreHomeKeyboardTip");
-    }
-}
-
-// hide keyboard-selection tip on deactivate; restore it when the frame is active
-void HomePageOnWindowActivate(MainWindow* win, bool active) {
-    if (!win) {
-        return;
-    }
-    if (!active || IsIconic(win->hwndFrame)) {
-        if (IsIconic(win->hwndFrame)) {
-            HomePageOnFrameResize(win);
-        }
-        // Also when the frame is iconic: activate can fire while minimized and
-        // ClientToScreen then pins the tip at the top-left of the desktop (#5928).
-        win->DeleteToolTip();
-        // a click in the no-activate About popup can report WA_INACTIVE while
-        // the frame is still the foreground window; don't close it then
-        HWND fg = HwndGetForeground();
-        HomeChromeCtrl* chrome = HomeChrome(win);
-        bool stillUs = fg == win->hwndFrame || (chrome && chrome->aboutHover && fg == chrome->aboutHover->native);
-        if (!stillUs) {
-            HideHomeAboutHover(win);
-        }
-        return;
-    }
-    if (!win->IsCurrentTabAbout()) {
-        return;
-    }
-    HomePagePlaceTip(win);
-}
-
-// The tip at the hovered entry or the selection, where the layout has it now:
-// after activation, or once the canvas moved or resized and entries reflowed.
-static void HomePagePlaceTip(MainWindow* win) {
-    HomeEntriesCtrl* entries = HomeEntries(win);
-    if (!entries || !entries->tipOnHover) {
-        HomePageShowSelectionTooltip(win);
-        return;
-    }
-    if (entries->activeIdx >= 0) {
-        HomePageShowEntryTooltip(win, entries->activeIdx);
+void HomePageOnWindowDeactivate(MainWindow* win) {
+    win->DeleteToolTip();
+    // A click in the About popup can report WA_INACTIVE while the frame owns focus.
+    HWND fg = HwndGetForeground();
+    HomeChromeCtrl* chrome = HomeChrome(win);
+    bool stillUs = fg == win->hwndFrame || (chrome && chrome->aboutHover && fg == chrome->aboutHover->native);
+    if (!stillUs) {
+        HideHomeAboutHover(win);
     }
 }
 
@@ -3538,8 +3365,7 @@ Str HomePageFilePathAtTemp(MainWindow* win, int x, int y) {
     return str::DupTemp(e->filePath);
 }
 
-// Mouse over a file entry: make it the hovered entry and, in thumbnail view,
-// show the tip at that entry (not at the cursor).
+// Mouse over a file entry: update the highlight and buttons.
 bool HomePageOnHover(MainWindow* win, int x, int y) {
     HomeEntriesCtrl* entries = HomeEntries(win);
     if (!entries) {
@@ -3641,7 +3467,6 @@ void HomeUiaSelect(MainWindow* win, int idx) {
     win->homePageSelIdx = idx;
     HomeScrollSelectionIntoView(win);
     HwndInvalidate(win->hwndCanvas);
-    HomePageShowSelectionTooltip(win);
 }
 
 void HomeUiaInvoke(MainWindow* win, int idx) {
@@ -3675,7 +3500,6 @@ void HomePageMoveSelection(MainWindow* win, int dCol, int dRow) {
         win->homePageSelIdx = 0;
         HomeScrollSelectionIntoView(win);
         HwndInvalidate(win->hwndCanvas);
-        HomePageShowSelectionTooltip(win);
         return;
     }
 
@@ -3712,7 +3536,6 @@ void HomePageMoveSelection(MainWindow* win, int dCol, int dRow) {
     HomeScrollSelectionIntoView(win);
     HomePageRelayout(win);
     HwndInvalidate(win->hwndCanvas);
-    HomePageShowSelectionTooltip(win);
 }
 
 void HomePageOnVScroll(MainWindow* win, WPARAM wp) {

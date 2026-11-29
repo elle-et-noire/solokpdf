@@ -305,9 +305,8 @@ Explorer: the hover step on Home's background (`ThemeHoverColorOn`, half the
 selection step). Selected and hovered, it keeps the selection look, as the
 bookmarks do: hover adds no third shade. The selection hides while the search
 box has the focus (as upstream; Enter there opens nothing); the hover fill
-stays. A thumbnail's tooltip follows whichever moved last, the mouse or the
-keys (E93). F12 page thumbnails, which upstream gives no hover feedback, get
-the selection outline at half strength, with no fill: the same 2-DIP ring, in
+stays. Home file entries have no tooltips in either view. On hover, F12 page
+thumbnails get the selection outline at half strength with no fill: a 2-DIP ring in
 its hue, mixed from the sidebar until it stands out by the square root of the
 outline's ratio (`ThemeHoverEdgeOn`, about 1.75:1 against 3:1; E95). E92's
 hover fill there, 1.13:1 in a 4-DIP band, was hard to see. The current page
@@ -523,8 +522,7 @@ selection scrolls out of view or its tab is switched away and back (E125).
 The annotation toolbar no longer shows over the desktop while the window is
 minimized (E110). These popups and the ones above hide with the minimized
 frame and come back where they were when it is restored, also one shown while
-it was minimized (E121). Home's keyboard tooltip returns for the same selection
-while the frame is active (E126). One hidden meanwhile stays
+it was minimized (E121). One hidden meanwhile stays
 hidden, e.g. the selection toolbar after the selection was cleared; Esc on
 the minimized window closes the find bar (E138). The comment
 card and the annotation toolbar's contents edit come back open, with their
