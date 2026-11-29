@@ -18,7 +18,7 @@ Review the proposed decisions before implementing the steps below in order.
    `CheckForUpdates = true` still load. Put Keyboard Shortcuts and SolokPDF
    help in the Help menu. Let F1 open the in-app shortcuts dialog. Keep the
    clearly attributed upstream links in About.
-2. **Home.** Give the labeled Open action priority when there is no history.
+2. **Home (done).** Give the labeled Open action priority when there is no history.
    Show file search and the view switch when there are file entries to browse.
    Verify first launch, both populated views and a search with no matches.
    A search that filters every entry must keep its field and query.

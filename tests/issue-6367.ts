@@ -110,10 +110,14 @@ function checkHeader(h: HomeSelection, w: number, nFiles: number): string {
     ["views", h.views],
   ];
   const where = `${nFiles} files, window ${w}px: ${h.raw}`;
-  for (const name of ["search", "open", "views"]) {
+  const emptyHome = !USE_NG && APP_NAME === "SolokPDF" && nFiles === 0;
+  for (const name of emptyHome ? ["open"] : ["search", "open", "views"]) {
     if (isEmpty(items.find((it) => it[0] === name)![1])) {
       return `${name} hidden at ${where}`;
     }
+  }
+  if (emptyHome && (!isEmpty(h.search) || !isEmpty(h.views))) {
+    return `history controls visible at ${where}`;
   }
   const clientDx = h.tipRect[0]! + h.tipRect[2]!;
   for (let i = 0; i < items.length; i++) {
@@ -131,7 +135,7 @@ function checkHeader(h: HomeSelection, w: number, nFiles: number): string {
       }
     }
   }
-  const rowDx = right(h.views) - (isEmpty(h.logo) ? h.search[0]! : h.logo[0]!);
+  const rowDx = right(emptyHome ? h.open : h.views) - (isEmpty(h.logo) ? h.search[0]! : h.logo[0]!);
   if (h.tipText[2]! < rowDx) {
     return `tip wraps at ${h.tipText[2]}px, narrower than the ${rowDx}px header at ${where}`;
   }

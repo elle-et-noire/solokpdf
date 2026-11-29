@@ -987,6 +987,7 @@ struct HomeViewIconCtrl : VirtCtrl {
 struct HomeOpenDocCtrl : VirtCtrl {
     Pixmap* pixmap = nullptr; // not owned, from GetCachedPixmapForSvg()
     VirtText* text = nullptr; // child
+    bool primary = false;
     // icon position, relative to our bounds
     Rect rcIconLocal;
 
@@ -1223,11 +1224,6 @@ static void EnsureHomeSearchCreated(MainWindow* win) {
     // add left/right padding so text doesn't overlap the border
     int margin = DpiScale(6);
     EditSetMargins(e, margin, margin);
-    // restore the query from before the edit control was destroyed
-    // (e.g. by switching to a document tab and back)
-    if (len(win->homeSearchQuery) > 0) {
-        e->SetText(win->homeSearchQuery);
-    }
     // the box is kSearchEditDy tall but the edit is only as tall as its text,
     // so a one-child HBox centers it in there instead of us doing that by hand
     auto* box = new HBox();
@@ -1235,6 +1231,10 @@ static void EnsureHomeSearchCreated(MainWindow* win) {
     box->AddChild(e, 1);
     win->homeSearchLayout = box;
     e->SetIsVisible(false);
+    // Restore the query after the edit is ready for a relayout.
+    if (len(win->homeSearchQuery) > 0) {
+        e->SetText(win->homeSearchQuery);
+    }
 }
 
 void HomePageHideSearch(MainWindow* win) {
@@ -1356,17 +1356,9 @@ void HomePageInvalidateLayoutCache() {
     }
 }
 
-static void HomePageShowSearch(MainWindow* win) {
-    EnsureHomeSearchCreated(win);
-    HomePageRelayout(win);
-    if (win->homeSearch) {
-        win->homeSearch->SetIsVisible(true);
-    }
-}
-
 void HomePageFocusSearch(MainWindow* win) {
-    HomePageShowSearch(win);
-    if (win->homeSearch) {
+    HomePageRelayout(win);
+    if (win->homeSearch && IsWindowVisible(win->homeSearch->hwnd)) {
         EditSetFocus(win->homeSearch);
         EditSelectAll(win->homeSearch);
     }
@@ -1375,7 +1367,7 @@ void HomePageFocusSearch(MainWindow* win) {
 // A newly shown Home gives the keys to the file list, not the search box
 // (upstream focused it), so the hover and keyboard outline stay visible.
 void HomePageTakeFocus(MainWindow* win) {
-    HomePageShowSearch(win);
+    HomePageRelayout(win);
     HwndSetFocus(win->hwndCanvas);
 }
 
@@ -1624,7 +1616,20 @@ static void LayoutHomePage(HomePageLayout& l, const Vec<FileState*>& fileStates,
     hin.searchMinDx = DpiScale(200);
     hin.searchMaxDx = DpiScale(kHomeSearchMaxDx);
     HomeHeaderOut hdrRow;
-    LayoutHomeHeader(hin, hdrRow);
+    bool showHistory = true;
+#if defined(SOLOKPDF_PDFIUM)
+    showHistory = l.totalFiles > 0;
+#endif
+    if (showHistory) {
+        LayoutHomeHeader(hin, hdrRow);
+    } else {
+        int openDx = hin.openIconDx + hin.openTextGap + hin.openTextDx;
+        hdrRow.rowX = hin.pageX;
+        hdrRow.rowDx = hin.pageDx;
+        hdrRow.brandX = hin.pageX;
+        hdrRow.openX = hin.pageX + std::max(0, hin.pageDx - openDx);
+        hdrRow.showBrand = hdrRow.openX >= hdrRow.brandX + hin.brandDx + hin.gapX;
+    }
 
     l.rcLogo = {};
     if (hdrRow.showBrand) {
@@ -1632,9 +1637,12 @@ static void LayoutHomePage(HomePageLayout& l, const Vec<FileState*>& fileStates,
     }
 
     /* view-mode icons at the right edge */
-    l.rcIconThumbnailView = {hdrRow.viewIconsX, centerY - (rcIconView.dy / 2), rcIconView.dx, rcIconView.dy};
-    l.rcIconListView = {l.rcIconThumbnailView.x + rcIconView.dx + iconGap, l.rcIconThumbnailView.y, rcIconView.dx,
-                        rcIconView.dy};
+    if (showHistory) {
+        l.rcIconThumbnailView = {hdrRow.viewIconsX, centerY - (rcIconView.dy / 2), rcIconView.dx, rcIconView.dy};
+        l.rcIconListView = {l.rcIconThumbnailView.x + rcIconView.dx + iconGap, l.rcIconThumbnailView.y, rcIconView.dx,
+                            rcIconView.dy};
+        l.rcSearchBorder = {hdrRow.searchX, centerY - (borderDy / 2), hdrRow.searchDx, borderDy};
+    }
 
     /* "Open..." link before the icons */
     Rect rcIconOpen(hdrRow.openX, centerY - (iconDx / 2), iconDx, iconDx);
@@ -1642,10 +1650,12 @@ static void LayoutHomePage(HomePageLayout& l, const Vec<FileState*>& fileStates,
     if (hdrRow.showOpenText) {
         rcOpenDoc = {rcIconOpen.x + iconDx + hin.openTextGap, centerY - (txtSize.dy / 2), txtSize.dx, txtSize.dy};
     }
-    l.rcSearchBorder = {hdrRow.searchX, centerY - (borderDy / 2), hdrRow.searchDx, borderDy};
-
     if (isRtl) {
-        auto mirrorX = [&rc](Rect& r) { r.x = rc.dx - r.x - r.dx; };
+        auto mirrorX = [&rc](Rect& r) {
+            if (!r.IsEmpty()) {
+                r.x = rc.dx - r.x - r.dx;
+            }
+        };
         mirrorX(l.rcLogo);
         mirrorX(l.rcIconThumbnailView);
         mirrorX(l.rcIconListView);
@@ -2102,7 +2112,7 @@ TempStr HomeSelectionForWindowTemp(int* exitCodeOut, int winIdx) {
     int searchFocus = HomeSearchHasFocus(win) ? 1 : 0;
     // the search box is created while the home page lays out; until it exists
     // Up from the first row has nowhere to move the focus to
-    int searchBox = win->homeSearch ? 1 : 0;
+    int searchBox = win->homeSearch && IsWindowVisible(win->homeSearch->hwnd) ? 1 : 0;
     Rect search = c.rcSearchBorder;
     Rect outlineFull;
     Rect outline;
@@ -2204,6 +2214,11 @@ HomeOpenDocCtrl::HomeOpenDocCtrl() {
 }
 
 void HomeOpenDocCtrl::Paint(VirtPaintCtx& ctx) {
+    if (primary) {
+        Color bg =
+            HasFlag(vwfHovered) ? ThemeHoverColorOn(ThemeMainWindowBackgroundColor()) : ThemeControlBackgroundColor();
+        ctx.gfx->FillRoundedRect(ctx.bounds, DpiScale(6), bg, ThemeEdgeColor());
+    }
     if (!pixmap) {
         return;
     }
@@ -2934,9 +2949,15 @@ static void HomePageSyncChrome(HomePageLayout& l) {
     entries->UpdateCloseBtnVisibility();
 
     Size iconSize = l.rcIconThumbnailView.Size();
-    chrome->thumbView->pixmap = GetCachedPixmapForSvg(Str(gIconHomeThumbnails), iconSize.dx, iconSize.dy);
+    bool showViews = !l.rcIconThumbnailView.IsEmpty();
+    Visibility viewVis = showViews ? Visibility::Visible : Visibility::Collapse;
+    chrome->thumbView->visibility = viewVis;
+    chrome->listView->visibility = viewVis;
+    if (showViews) {
+        chrome->thumbView->pixmap = GetCachedPixmapForSvg(Str(gIconHomeThumbnails), iconSize.dx, iconSize.dy);
+        chrome->listView->pixmap = GetCachedPixmapForSvg(Str(gIconHomeList), iconSize.dx, iconSize.dy);
+    }
     chrome->thumbView->SetBounds(l.rcIconThumbnailView);
-    chrome->listView->pixmap = GetCachedPixmapForSvg(Str(gIconHomeList), iconSize.dx, iconSize.dy);
     chrome->listView->SetBounds(l.rcIconListView);
 
     // re-apply: the bounds were set before the parent was positioned
@@ -2960,6 +2981,7 @@ static void HomePageSyncChrome(HomePageLayout& l) {
     Rect rcOpen = l.rcIconOpen.Union(l.openDoc->lastBounds);
     rcOpen.Inflate(10, 10);
     HomeOpenDocCtrl* od = chrome->openDoc;
+    od->primary = !showViews;
     od->pixmap = GetCachedPixmapForSvg(Str(gIconFileOpen), l.rcIconOpen.dx, l.rcIconOpen.dy);
     od->SetBounds(rcOpen);
     od->rcIconLocal = {l.rcIconOpen.x - rcOpen.x, l.rcIconOpen.y - rcOpen.y, l.rcIconOpen.dx, l.rcIconOpen.dy};
@@ -3122,7 +3144,6 @@ void HomePageCreate(MainWindow* win) {
         return;
     }
     EnsureHomeChrome(win);
-    EnsureHomeSearchCreated(win);
 }
 
 void HomePageRelayout(MainWindow* win) {
@@ -3134,7 +3155,6 @@ void HomePageRelayout(MainWindow* win) {
         return;
     }
     EnsureHomeChrome(win);
-    EnsureHomeSearchCreated(win);
 
     HomePageLayout l;
     l.rc = HwndClientRect(win->hwndCanvas);
@@ -3155,11 +3175,17 @@ void HomePageRelayout(MainWindow* win) {
         SaveHomeLayoutCache(l, filterText, win->homePageScrollY);
     }
     HomePageSyncChrome(l);
-    PlaceHomeSearchEdit(win, l.rcSearchBorder);
-    if (win->homeSearch) {
+    if (!l.rcSearchBorder.IsEmpty()) {
+        EnsureHomeSearchCreated(win);
+        PlaceHomeSearchEdit(win, l.rcSearchBorder);
         win->homeSearch->SetIsVisible(true);
+        UpdateHomeSearchCueBanner(win, l.totalFiles);
+    } else {
+        if (HomeSearchHasFocus(win)) {
+            HwndSetFocus(win->hwndCanvas);
+        }
+        HomePageHideSearch(win);
     }
-    UpdateHomeSearchCueBanner(win, l.totalFiles);
     UpdateHomeOverlayScrollbar(win);
     UpdateHomeWinScrollbar(win);
     if (changed && win->uiaProvider) {

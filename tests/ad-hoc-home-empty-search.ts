@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { waitForHome, type ControlClient } from "./control.ts";
-import { cmdId, makeTextPdf, pollUntil, runStandalone, SETTINGS_FILE, tmpPath, USE_NG } from "./util.ts";
+import { APP_NAME, cmdId, makeTextPdf, pollUntil, runStandalone, SETTINGS_FILE, tmpPath, USE_NG } from "./util.ts";
 import {
   findCanvas,
   findChildByClass,
@@ -15,6 +15,7 @@ import {
   captureWindowToPng,
   enumWindows,
   getClassName,
+  getControlText,
   getWindowPid,
   sendMessage,
   sendText,
@@ -42,14 +43,18 @@ export async function testit(): Promise<void> {
     const launch = () => launchControlled(["-appdata", dir, "-window-pos", "820x640@100x100"]);
     const empty = await launch();
     try {
-      await waitForHome(empty.client, (s) => s.ready && s.entries === 0, "Empty Home not ready");
+      const state = await waitForHome(empty.client, (s) => s.ready && s.entries === 0, "Empty Home not ready");
       const canvas = findCanvas(empty.frame);
       assert.equal(await hasMessage(empty.client, canvas), false);
       capture(empty.frame, mode, "first-launch");
       const edit = findChildByClass(canvas, "Edit");
-      assert.ok(edit);
-      sendText(edit, "Alpha");
-      assert.equal(await hasMessage(empty.client, canvas), false);
+      if (APP_NAME === "SolokPDF") {
+        assert.equal(edit, 0);
+        assert.deepEqual(state.search, [0, 0, 0, 0]);
+        assert.deepEqual(state.views, [0, 0, 0, 0]);
+        assert.ok(state.open[2]! > 0);
+        assert.ok((await empty.client.virtTree(getClassName(canvas))).some((row) => row.text === "Open..."));
+      }
     } finally {
       empty.client.close();
       await killAndWait(empty.proc);
@@ -69,6 +74,7 @@ export async function testit(): Promise<void> {
       const full = await waitForHome(client, (s) => s.entries === 2, "Full Home not ready");
       assert.equal(full.listView, mode === "list");
       assert.ok(full.tipRect[3] > 0);
+      assert.ok(full.search[2]! > 0 && full.views[2]! > 0);
       sendCommand(frame, cmdId("CmdNewWindow"));
       const second = await pollUntil(
         () => {
@@ -113,6 +119,8 @@ export async function testit(): Promise<void> {
       const none = await waitForHome(client, (s) => s.entries === 0, "Search did not empty the Home list");
       assert.deepEqual(none.tipRect, [0, 0, 0, 0]);
       assert.deepEqual(none.search, full.search);
+      assert.deepEqual(none.views, full.views);
+      assert.equal(getControlText(edit), "No report by that name");
       assert.ok(none.open[2] > 0);
       assert.ok(await hasMessage(client, canvas));
       assert.equal(await hasMessage(client, secondCanvas), false);

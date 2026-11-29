@@ -29,6 +29,9 @@ Debug and prerelease builds also show Debug.
 - Home rows offer opening the selected file in a new tab or window, copying its
   path, and separate history and disk removal commands. The blank-space menu
   changes the view, sort order and reading progress display.
+- On an empty Home, **Open…** is the primary action. File search and the view
+  buttons appear when history has entries. A search with no matches keeps
+  its query and view buttons.
 - Tools starts with Command Palette. It also contains Selection, Read Aloud,
   PDF Operations, Measurement and document AI chat. The palette offers hex
   view and either file picker for one-time use.
