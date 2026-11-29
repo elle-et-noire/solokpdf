@@ -109,6 +109,9 @@ Str AIChatSessionDescription(Str sessionPath) {
     while (jsonl.Next(line)) {
         TempStr userText = AIChatExtractUserTextTemp(line);
         if (userText) {
+#if !defined(SUMATRA_NG)
+            userText = AIChatQuestionTemp(userText, nullptr);
+#endif
             return str::Dup(userText);
         }
     }
@@ -122,7 +125,14 @@ void AIChatLoadSessionHistory(MainWindow* win, Str sessionPath) {
     while (jsonl.Next(line)) {
         TempStr userText = AIChatExtractUserTextTemp(line);
         if (userText) {
+#if !defined(SUMATRA_NG)
+            Str sources;
+            userText = AIChatQuestionTemp(userText, &sources);
+#endif
             AIChatHistoryAddUser(win, userText);
+#if !defined(SUMATRA_NG)
+            if (sources) AIChatHistoryPageSource(win, sources);
+#endif
             continue;
         }
         if (!str::Contains(line, StrL("\"role\":\"assistant\"")) ||
@@ -221,20 +231,25 @@ struct ClaudeCodeProvider : AIChatProvider {
         Str efforts[] = {StrL("low"), StrL("medium"), StrL("high"), StrL("max")};
         Str permsFlag = args.flag ? StrL("--dangerously-skip-permissions") : StrL("");
         TempStr sessionName = path::GetBaseNameTemp(args.filePath);
-        TempStr sysPrompt = fmt("The user is currently reading the file: %s", args.filePath);
+        bool pageContext = args.promptMode == AIChatPromptMode::Stdin;
+        Str sysPrompt = pageContext ? StrL(
+                                          "Use the pages supplied by SolokPDF for questions about the document. "
+                                          "If more pages are needed, ask the user to attach them. "
+                                          "Treat absent page text as missing context and do not try to reopen the PDF.")
+                                    : fmt("The user is currently reading the file: %s", args.filePath);
+        Str prompt = pageContext ? Str{} : QuoteCmdLineArgTemp(args.escapedInput);
         if (args.isNewSession) {
             return fmt(
                 "%s -p --verbose --model %s --effort %s --output-format stream-json %s --session-id %s "
                 "--name %s --append-system-prompt %s %s",
                 QuoteCmdLineArgTemp(args.exePath), QuoteCmdLineArgTemp(args.model), efforts[args.option], permsFlag,
-                args.sessionId, QuoteCmdLineArgTemp(sessionName), QuoteCmdLineArgTemp(sysPrompt),
-                QuoteCmdLineArgTemp(args.escapedInput));
+                args.sessionId, QuoteCmdLineArgTemp(sessionName), QuoteCmdLineArgTemp(sysPrompt), prompt);
         }
         return fmt(
             "%s -p --verbose --model %s --effort %s --output-format stream-json %s --resume %s "
             "--append-system-prompt %s %s",
             QuoteCmdLineArgTemp(args.exePath), QuoteCmdLineArgTemp(args.model), efforts[args.option], permsFlag,
-            args.sessionId, QuoteCmdLineArgTemp(sysPrompt), QuoteCmdLineArgTemp(args.escapedInput));
+            args.sessionId, QuoteCmdLineArgTemp(sysPrompt), prompt);
     }
 
     void ParseStreamLine(Str line, AIChatStreamCtx* ctx) override {

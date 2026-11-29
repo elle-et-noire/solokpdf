@@ -74,11 +74,14 @@ enum class AIChatJobState {
 bool AIChatLaunchTurnProcess(Str cmdLine, Str cwd, AIChatPromptMode mode, AIChatProcessLaunchResult* out);
 bool AIChatStopJob(void* job);
 AIChatJobState AIChatGetJobState(void* job);
-TempStr CodexDocKeyTemp(Str document);
-TempStr CodexPageSourceTemp(Str document, int pageNo);
-TempStr CodexPageEntryTemp(Str source, Str pageText);
-TempStr CodexPagePromptTemp(Str question, Str pages);
+bool AIChatUsesPageContext(int provider);
+TempStr AIChatDocKeyTemp(Str document);
+TempStr AIChatPageSourceTemp(Str document, int pageNo);
+TempStr AIChatPageEntryTemp(Str source, Str pageText);
+TempStr AIChatPagePromptTemp(Str question, Str pages);
+TempStr AIChatQuestionTemp(Str text, Str* sources);
 #endif
+TempStr AIChatDocPathTemp(Str path);
 
 // updates flowing from a provider (reader thread or history parsing)
 // to the chat UI

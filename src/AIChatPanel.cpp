@@ -456,51 +456,43 @@ static Str SyncAIChatSettingsFromUI(MainWindow* win, AIChatProvider* p, StrVec& 
 
 // --- Working state ---
 
-static bool UsesCodexPageContext(MainWindow* win) {
-#if defined(SOLOKPDF_PDFIUM)
-    return win->aiChatProvider == (int)AIChatBackend::Codex;
-#else
-    return false;
-#endif
-}
-
 static bool CanAttachPage(EngineBase* engine) {
     return engine && HasPermission(Perm::CopySelection) && engine->allowsCopyingText;
 }
 
-constexpr int kCodexMaxPages = 20;
-constexpr int kCodexRangeChars = 24;
+constexpr int kAIChatMaxPages = 20;
+constexpr int kAIChatRangeChars = 24;
 
 void AIChatPageChanged(MainWindow* win, int pageNo) {
-    if (!win->aiChatAttachPage || !UsesCodexPageContext(win)) return;
+    if (!win->aiChatAttachPage || !AIChatUsesPageContext(win->aiChatProvider)) return;
     WindowTab* tab = win->CurrentTab();
     DisplayModel* dm = tab ? tab->AsFixed() : nullptr;
     if (!dm || !dm->ValidPageNo(pageNo)) return;
     Str label = StrL("Page text: copy restricted");
     if (CanAttachPage(dm->GetEngine())) {
-        AIChatTabState* st = GetTabState(tab, (int)AIChatBackend::Codex);
+        AIChatTabState* st = GetTabState(tab, win->aiChatProvider);
         Str file = path::GetBaseNameTemp(tab->filePath);
-        Str range = st ? st->codexPageRange : Str();
+        Str range = st ? st->chatPageRange : Str();
         str::TrimWsBoth(range);
         label = len(range) > 0 ? fmt("Page text · %s", file) : fmt("Page %d text · %s", pageNo, file);
     }
     win->aiChatAttachPage->SetText(label);
 }
 
-static void SetCodexPageRange(MainWindow* win) {
+static void SetAIChatPageRange(MainWindow* win) {
     WindowTab* tab = win->CurrentTab();
-    AIChatTabState* st = GetTabState(tab, (int)AIChatBackend::Codex);
-    if (!st || !UsesCodexPageContext(win)) return;
+    AIChatTabState* st = GetTabState(tab, win->aiChatProvider);
+    if (!st || !AIChatUsesPageContext(win->aiChatProvider)) return;
     Str range = win->aiChatPageRange->GetTextTemp();
-    str::ReplaceWithCopy(&st->codexPageRange, range);
+    str::ReplaceWithCopy(&st->chatPageRange, range);
     if (auto* dm = tab->AsFixed()) AIChatPageChanged(win, dm->CurrentPageNo());
 }
 
-static void SetCodexPageOption(MainWindow* win) {
-    AIChatTabState* st = GetTabState(win->CurrentTab(), (int)AIChatBackend::Codex);
-    if (!st) return;
-    st->codexOmitPage = !win->aiChatAttachPage->IsChecked();
-    EnableWindow(win->aiChatPageRange->hwnd, !st->codexOmitPage);
+static void SetAIChatPageOption(MainWindow* win) {
+    AIChatTabState* st = GetTabState(win->CurrentTab(), win->aiChatProvider);
+    if (!st || !AIChatUsesPageContext(win->aiChatProvider)) return;
+    st->omitChatPage = !win->aiChatAttachPage->IsChecked();
+    EnableWindow(win->aiChatPageRange->hwnd, !st->omitChatPage);
 }
 
 void UpdateAIChatPanelForCurrentTab(MainWindow* win) {
@@ -545,16 +537,16 @@ void UpdateAIChatPanelForCurrentTab(MainWindow* win) {
     }
     if (win->aiChatAttachPage) {
         DisplayModel* dm = tab ? tab->AsFixed() : nullptr;
-        bool show = UsesCodexPageContext(win) && supported && dm;
+        bool show = AIChatUsesPageContext(win->aiChatProvider) && supported && dm;
         bool allowed = show && CanAttachPage(dm->GetEngine());
         win->aiChatAttachPage->SetIsVisible(show);
         win->aiChatPageRange->SetIsVisible(allowed);
         if (show) {
-            bool attach = allowed && st && !st->codexOmitPage;
+            bool attach = allowed && st && !st->omitChatPage;
             win->aiChatAttachPage->SetIsChecked(attach);
             EnableWindow(win->aiChatAttachPage->hwnd, enableInput && allowed);
             EnableWindow(win->aiChatPageRange->hwnd, enableInput && attach);
-            Str range = st ? st->codexPageRange : Str();
+            Str range = st ? st->chatPageRange : Str();
             if (!str::Eq(range, win->aiChatPageRange->GetTextTemp())) win->aiChatPageRange->SetText(range);
             AIChatPageChanged(win, dm->CurrentPageNo());
         }
@@ -858,7 +850,7 @@ bool RunAIChatSync(AIChatBackend backend, Str filePath, Str message, Str& outTex
 
 // --- Sending a message ---
 
-struct CodexPromptWrite {
+struct AIChatPromptWriter {
     HANDLE pipe;
     AIChatStreamCtx stream;
     Str question;
@@ -868,7 +860,7 @@ struct CodexPromptWrite {
     int textGeneration = 0;
 };
 
-static Str CodexPageTextTemp(EngineBase* engine, int pageNo, int budget, bool& shortened) {
+static Str AIChatPageTextTemp(EngineBase* engine, int pageNo, int budget, bool& shortened) {
     PageText page = engine->ExtractPageText(pageNo);
     defer {
         FreePageText(&page);
@@ -885,7 +877,7 @@ static Str CodexPageTextTemp(EngineBase* engine, int pageNo, int budget, bool& s
     return str::DupTemp(text);
 }
 
-static void FreeCodexPrompt(CodexPromptWrite* ctx) {
+static void FreeAIChatPrompt(AIChatPromptWriter* ctx) {
     CloseHandle(ctx->pipe);
     str::Free(ctx->question);
     str::Free(ctx->document);
@@ -893,7 +885,7 @@ static void FreeCodexPrompt(CodexPromptWrite* ctx) {
     delete ctx;
 }
 
-static void CollectCodexPages(CodexPromptWrite* ctx, str::Builder& pages, str::Builder& sources, StrVec& statuses) {
+static void CollectAIChatPages(AIChatPromptWriter* ctx, str::Builder& pages, str::Builder& sources, StrVec& statuses) {
     constexpr int kTextBudget = 32000;
     int budget = kTextBudget;
     EngineBase* engine = ctx->engine;
@@ -901,7 +893,7 @@ static void CollectCodexPages(CodexPromptWrite* ctx, str::Builder& pages, str::B
         if (engine->TextGeneration() != ctx->textGeneration) break;
         int pageNo = ctx->pages.start + offset;
         bool shortened = false;
-        Str text = budget > 0 ? CodexPageTextTemp(engine, pageNo, budget, shortened) : Str();
+        Str text = budget > 0 ? AIChatPageTextTemp(engine, pageNo, budget, shortened) : Str();
         if (len(text) == 0) {
             if (budget == 0 || shortened) {
                 statuses.Append(fmt("Page %d omitted because the attachment reached its text limit.", pageNo));
@@ -911,13 +903,13 @@ static void CollectCodexPages(CodexPromptWrite* ctx, str::Builder& pages, str::B
             continue;
         }
         budget -= len(text);
-        Str source = CodexPageSourceTemp(ctx->document, pageNo);
+        Str source = AIChatPageSourceTemp(ctx->document, pageNo);
         if (len(sources) > 0) {
             sources.AppendChar(',');
             pages.AppendChar(',');
         }
         sources.Append(source);
-        pages.Append(CodexPageEntryTemp(source, text));
+        pages.Append(AIChatPageEntryTemp(source, text));
         statuses.Append(shortened ? fmt("Page %d text shortened to fit. Sending the beginning only.", pageNo)
                                   : fmt("Page %d attached as text.", pageNo));
     }
@@ -929,20 +921,20 @@ static void CollectCodexPages(CodexPromptWrite* ctx, str::Builder& pages, str::B
     }
 }
 
-static void WriteCodexPrompt(CodexPromptWrite* ctx) {
+static void WriteAIChatPrompt(AIChatPromptWriter* ctx) {
     defer {
-        FreeCodexPrompt(ctx);
+        FreeAIChatPrompt(ctx);
     };
     Str prompt = ctx->question;
     str::Builder sources;
     if (ctx->engine) {
         str::Builder pages;
         StrVec statuses;
-        CollectCodexPages(ctx, pages, sources, statuses);
+        CollectAIChatPages(ctx, pages, sources, statuses);
         ctx->engine->ReleaseThreadContext();
         ctx->engine->Release();
         ctx->engine = nullptr;
-        if (len(pages) > 0) prompt = CodexPagePromptTemp(ctx->question, ToStr(pages));
+        if (len(pages) > 0) prompt = AIChatPagePromptTemp(ctx->question, ToStr(pages));
         for (int i = 0; i < len(statuses); i++) {
             Str status = statuses[i];
             if (i == len(statuses) - 1 && len(pages) == 0)
@@ -952,14 +944,14 @@ static void WriteCodexPrompt(CodexPromptWrite* ctx) {
     }
     DWORD written;
     if (!WriteFile(ctx->pipe, prompt.s, len(prompt), &written, nullptr) || written != (DWORD)len(prompt)) {
-        AIChatPostUpdate(&ctx->stream, AIChatUpdateType::Error, StrL("Could not send the question to Codex."));
+        AIChatPostUpdate(&ctx->stream, AIChatUpdateType::Error, StrL("Could not send the question."));
     } else if (len(sources) > 0) {
-        // Publish the source before stdin closes and Codex starts answering.
+        // Publish the sources before closing stdin.
         AIChatPostUpdate(&ctx->stream, AIChatUpdateType::PageSource, fmt("[%s]", ToStr(sources)));
     }
 }
 
-static int ParseCodexPage(Str text) {
+static int ParseAIChatPage(Str text) {
     str::TrimWsBoth(text);
     i64 page = 0;
     for (int i = 0; i < len(text); i++) {
@@ -971,18 +963,18 @@ static int ParseCodexPage(Str text) {
     return (int)page;
 }
 
-static bool GetCodexPages(Str range, DisplayModel* dm, PageRange& out) {
+static bool GetAIChatPages(Str range, DisplayModel* dm, PageRange& out) {
     str::TrimWsBoth(range);
     if (len(range) == 0) {
         int page = dm->CurrentPageNo();
         out = {page, page};
         return dm->ValidPageNo(page);
     }
-    if (len(range) > kCodexRangeChars) return false;
+    if (len(range) > kAIChatRangeChars) return false;
     Str first, last;
     if (!str::CutChar(range, '-', &first, &last)) first = last = range;
-    out = {ParseCodexPage(first), ParseCodexPage(last)};
-    return out.start > 0 && out.start <= out.end && dm->ValidPageNo(out.end) && out.end - out.start < kCodexMaxPages;
+    out = {ParseAIChatPage(first), ParseAIChatPage(last)};
+    return out.start > 0 && out.start <= out.end && dm->ValidPageNo(out.end) && out.end - out.start < kAIChatMaxPages;
 }
 
 static void SendAIChatMessage(MainWindow* win) {
@@ -1010,11 +1002,11 @@ static void SendAIChatMessage(MainWindow* win) {
 
     DisplayModel* dm = tab->AsFixed();
     EngineBase* engine = dm ? dm->GetEngine() : nullptr;
-    bool attach = UsesCodexPageContext(win) && !st->codexOmitPage && CanAttachPage(engine);
+    bool attach = AIChatUsesPageContext(win->aiChatProvider) && !st->omitChatPage && CanAttachPage(engine);
     PageRange pages;
-    if (attach && !GetCodexPages(st->codexPageRange, dm, pages)) {
+    if (attach && !GetAIChatPages(st->chatPageRange, dm, pages)) {
         WebViewAddError(
-            win, fmt("Enter a page number or a range such as 2-5 (up to %d pages in this PDF).", kCodexMaxPages));
+            win, fmt("Enter a page number or a range such as 2-5 (up to %d pages in this PDF).", kAIChatMaxPages));
         HwndSetFocus(win->aiChatPageRange->hwnd);
         return;
     }
@@ -1073,7 +1065,7 @@ static void SendAIChatMessage(MainWindow* win) {
     args.option = optionIdx;
     args.flag = p->GetFlag();
     args.isNewSession = isNewSession;
-    if (UsesCodexPageContext(win)) args.promptMode = AIChatPromptMode::Stdin;
+    if (AIChatUsesPageContext(win->aiChatProvider)) args.promptMode = AIChatPromptMode::Stdin;
     TempStr cmdLine = p->BuildCmdLineTemp(args);
 
     AIChatLog(p->logger, StrL(">>> cmd"), cmdLine);
@@ -1102,7 +1094,7 @@ static void SendAIChatMessage(MainWindow* win) {
     st->turnId = AIChatNewTurnId();
     ctx->stream.turnId = st->turnId;
     if (launch.hWritePipe) {
-        auto* write = new CodexPromptWrite();
+        auto* write = new AIChatPromptWriter();
         write->pipe = launch.hWritePipe;
         write->stream.hwndFrame = ctx->stream.hwndFrame;
         write->stream.providerId = ctx->stream.providerId;
@@ -1115,12 +1107,12 @@ static void SendAIChatMessage(MainWindow* win) {
             engine->AddRef();
             write->engine = engine;
         }
-        ThreadHandle writer = StartThread(MkFunc0(WriteCodexPrompt, write), StrL("WriteCodexPrompt"));
+        ThreadHandle writer = StartThread(MkFunc0(WriteAIChatPrompt, write), StrL("WriteAIChatPrompt"));
         if (writer) {
             SafeCloseThreadHandle(&writer);
         } else {
-            FreeCodexPrompt(write);
-            WebViewAddError(win, StrL("Could not send the question to Codex."));
+            FreeAIChatPrompt(write);
+            WebViewAddError(win, StrL("Could not send the question."));
         }
     }
     SetAIChatWorking(win, true);
@@ -1269,7 +1261,7 @@ static void OnAIChatWebViewNavigated(void* ctx, Str, bool) {
 }
 
 static void OpenChatCitation(MainWindow* win, Str params) {
-    if (!UsesCodexPageContext(win)) return;
+    if (!AIChatUsesPageContext(win->aiChatProvider)) return;
     int viewId;
     int pageNo;
     TempStr key;
@@ -1277,7 +1269,7 @@ static void OpenChatCitation(MainWindow* win, Str params) {
     if (viewId != win->aiChatCitationViewId || len(key) == 0) return;
     WindowTab* tab = win->CurrentTab();
     DisplayModel* dm = tab ? tab->AsFixed() : nullptr;
-    if (dm && dm->ValidPageNo(pageNo) && str::Eq(key, CodexDocKeyTemp(tab->filePath))) {
+    if (dm && dm->ValidPageNo(pageNo) && str::Eq(key, AIChatDocKeyTemp(tab->filePath))) {
         dm->GoToPage(pageNo, true);
     }
 }
@@ -1310,7 +1302,7 @@ static void EnsureWebViewReady(MainWindow* win) {
 #if defined(SOLOKPDF_PDFIUM)
     SetupWebContextMenu(webView);
     webView->events.openContextLink = [](Str url) { SumatraLaunchBrowser(url); };
-    if (UsesCodexPageContext(win)) {
+    if (AIChatUsesPageContext(win->aiChatProvider)) {
         webView->events.navigationStarting = [](void*, Str url, bool newWindow) {
             if (!newWindow && AIChatPathIs(url, StrL("index.html"))) return true;
             if (str::StartsWithI(url, StrL("https://")) || str::StartsWithI(url, StrL("http://")) ||
@@ -1554,7 +1546,7 @@ void CreateAIChatPanel(MainWindow* win) {
         win->aiChatAttachPage = new Checkbox();
         win->aiChatAttachPage->Create(args);
         win->aiChatAttachPage->SetIsVisible(false);
-        win->aiChatAttachPage->onStateChanged = MkFunc0(SetCodexPageOption, win);
+        win->aiChatAttachPage->onStateChanged = MkFunc0(SetAIChatPageOption, win);
     }
 
     {
@@ -1566,9 +1558,9 @@ void CreateAIChatPanel(MainWindow* win) {
         win->aiChatPageRange = new Edit();
         win->aiChatPageRange->Create(args);
         EditSetFieldMargins(win->aiChatPageRange, win->hwndAiChatBox);
-        SendMessageW(win->aiChatPageRange->hwnd, EM_SETLIMITTEXT, kCodexRangeChars, 0);
+        SendMessageW(win->aiChatPageRange->hwnd, EM_SETLIMITTEXT, kAIChatRangeChars, 0);
         win->aiChatPageRange->SetIsVisible(false);
-        win->aiChatPageRange->onTextChanged = MkFunc0(SetCodexPageRange, win);
+        win->aiChatPageRange->onTextChanged = MkFunc0(SetAIChatPageRange, win);
     }
 
     {

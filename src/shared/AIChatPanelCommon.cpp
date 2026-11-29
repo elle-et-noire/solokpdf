@@ -105,11 +105,11 @@ void WebViewFlushBlock(MainWindow* win) {
 
 void WebViewClearChat(MainWindow* win) {
 #if defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
-    if (win->aiChatProvider == (int)AIChatBackend::Codex) {
+    if (AIChatUsesPageContext(win->aiChatProvider)) {
         WindowTab* tab = win->CurrentTab();
         Str document = tab ? tab->filePath : Str{};
         WebViewEval(win,
-                    fmt("clearChat(%d,'%s','%s')", ++win->aiChatCitationViewId, CodexDocKeyTemp(document),
+                    fmt("clearChat(%d,'%s','%s')", ++win->aiChatCitationViewId, AIChatDocKeyTemp(document),
                         AIChatJsEscapeTemp(document)),
                     false);
         return;

@@ -303,7 +303,7 @@ AIChatTabState::~AIChatTabState() {
 #if !defined(SUMATRA_NG)
     str::Free(codexNewDocument);
     str::Free(codexNewQuestion);
-    str::Free(codexPageRange);
+    str::Free(chatPageRange);
 #endif
 }
 

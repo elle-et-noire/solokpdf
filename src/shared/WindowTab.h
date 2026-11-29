@@ -87,9 +87,9 @@ struct AIChatTabState {
 #if !defined(SUMATRA_NG)
     Str codexNewDocument;
     Str codexNewQuestion;
-    Str codexPageRange;
+    Str chatPageRange;
     bool codexSessionChosen = false;
-    bool codexOmitPage = false;
+    bool omitChatPage = false;
     void* processJob = nullptr;
     u64 stopDeadline = 0;
     bool stopStreamFinished = false;

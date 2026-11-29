@@ -36,8 +36,9 @@ int main(int argc, char** argv) {
         return 1;
     }
     const char* prompt = argc > 1 ? argv[argc - 1] : "";
+    int claude = argc > 1 && strcmp(argv[1], "-p") == 0;
     static char input[256 * 1024];
-    if (strcmp(prompt, "-") == 0) {
+    if (claude || strcmp(prompt, "-") == 0) {
         size_t bytes = fread(input, 1, sizeof(input) - 1, stdin);
         input[bytes] = 0;
         prompt = input;
@@ -52,7 +53,12 @@ int main(int argc, char** argv) {
         if (!out) return 1;
         fputs(prompt, out);
         fclose(out);
-        printf("{\"type\":\"item.completed\",\"item\":{\"type\":\"agent_message\",\"text\":%s}}\n", reply);
+        if (claude) {
+            printf("{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":%s}]}}\n", reply);
+            puts("{\"type\":\"result\",\"subtype\":\"success\"}");
+        } else {
+            printf("{\"type\":\"item.completed\",\"item\":{\"type\":\"agent_message\",\"text\":%s}}\n", reply);
+        }
         return 0;
     }
     if (strstr(prompt, "check page context")) {

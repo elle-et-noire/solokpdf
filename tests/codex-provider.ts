@@ -1,7 +1,7 @@
 import { homedir } from "node:os";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { ptr } from "bun:ffi";
-import { delimiter, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { type ControlClient, ControlCommand, withControlledSumatra } from "./control.ts";
 import {
   APP_NAME,
@@ -112,7 +112,7 @@ async function checkCodexPage(run: ChatWindow): Promise<void> {
   await checkPagePrompt(run, "question only");
 }
 
-async function chatDebugUrl(profile: string): Promise<string> {
+async function chatDebugUrl(profile: string, provider = "codex"): Promise<string> {
   const portFile = join(profile, "EBWebView", "DevToolsActivePort");
   return pollUntil(
     async () => {
@@ -123,10 +123,12 @@ async function chatDebugUrl(profile: string): Promise<string> {
       );
       if (!response?.ok) return "";
       const targets = (await response.json()) as { url: string; webSocketDebuggerUrl: string }[];
-      return targets.find((target) => target.url === "https://sumatrapdf.codex/index.html")?.webSocketDebuggerUrl ?? "";
+      return (
+        targets.find((target) => target.url === `https://sumatrapdf.${provider}/index.html`)?.webSocketDebuggerUrl ?? ""
+      );
     },
     Boolean,
-    { timeoutMs: 15000, error: "Codex chat WebView did not register with DevTools" },
+    { timeoutMs: 15000, error: `${provider} chat WebView did not register with DevTools` },
   );
 }
 
@@ -230,6 +232,147 @@ function chatEdit(panel: number, visible: boolean, skip = 0): number {
   });
   if (!edit) throw new Error("Could not find Codex edit control");
   return edit;
+}
+
+async function checkChatScroll(url: string): Promise<void> {
+  const result = await evalChat<{ reading: number; updates: number[]; remaining: number }>(
+    url,
+    `(() => {
+    const view = document.scrollingElement;
+    clearChat();
+    addUser('Question');
+    appendText('A line of the streaming response.\\n\\n'.repeat(160));
+    const start = view.scrollTop;
+    view.scrollTop = Math.floor(start / 2);
+    const reading = view.scrollTop;
+    appendText('Another part of the response.');
+    const afterText = view.scrollTop;
+    addTool('Tool finished');
+    const afterTool = view.scrollTop;
+    addError('Tool output failed');
+    const afterError = view.scrollTop;
+    view.scrollTop = view.scrollHeight;
+    appendText('New text.\\n\\n'.repeat(40));
+    return {
+      reading,
+      updates: [afterText, afterTool, afterError],
+      remaining: view.scrollHeight - view.clientHeight - view.scrollTop,
+    };
+  })()`,
+  );
+  if (result.reading <= 0 || result.updates.some((position) => position !== result.reading) || result.remaining > 1) {
+    throw new Error(`Chat did not preserve reading position and follow the latest text: ${JSON.stringify(result)}`);
+  }
+}
+
+async function checkClaudePages(mockDir: string): Promise<void> {
+  const root = mkdtempSync(join(mockDir, "claude-pages-"));
+  const bin = join(root, ".local", "bin");
+  mkdirSync(bin, { recursive: true });
+  copyFileSync(join(mockDir, "codex.exe"), join(bin, "claude.exe"));
+  const wslPdf = process.env.SOLOKPDF_TEST_WSL_PDF;
+  const doc = wslPdf || join(root, "a.pdf");
+  if (!wslPdf) writeFileSync(doc, makeTopBottomPdf(3));
+  if (!existsSync(doc)) throw new Error(`Missing PDF fixture at ${doc}`);
+  const captured = join(root, "prompt.txt");
+  const question = "check page citations";
+  const reply = 'Source: :codex-file-citation{path="a.pdf" page_number="2" purpose="source"}';
+  for (const phase of ["live", "history"] as const) {
+    const profile = join(root, phase);
+    const log = join(root, `${phase}.log`);
+    const run = await launchControlled(["-appdata", root, "-log-to-file", log, doc], {
+      env: {
+        SOLOKPDF_TEST_AI_HOME: root,
+        SOLOKPDF_CITATION_PROMPT: captured,
+        SOLOKPDF_CITATION_REPLY: JSON.stringify(reply),
+        WEBVIEW2_USER_DATA_FOLDER: profile,
+        WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=0",
+      },
+    });
+    try {
+      await run.client.waitForRenderIdle();
+      sendCommandSync(run.frame, cmdId("CmdAIChatWithClaudeCode"));
+      const input = await pollUntil(() => {
+        let result = 0;
+        enumChildWindows(run.frame, (hwnd) => {
+          if (!isWindowVisible(hwnd) || getClassName(hwnd) !== "Edit") return true;
+          if (!(getWindowLong(hwnd, GWL_STYLE) & ES_MULTILINE)) return true;
+          result = hwnd;
+          return false;
+        });
+        return result;
+      }, Boolean);
+      const panel = getParentWindow(input);
+      const url = await chatDebugUrl(profile, "claude");
+      const readPrompt = async () => {
+        if (existsSync(captured)) unlinkSync(captured);
+        sendText(input, question);
+        sendMessage(input, WM_KEYDOWN, VK_RETURN, 0);
+        return pollUntil(
+          () => (existsSync(captured) && isWindowEnabled(input) ? readFileSync(captured, "utf8") : ""),
+          Boolean,
+        );
+      };
+      const command = () =>
+        [...readFileSync(log, "utf8").matchAll(/claude-code >>> cmd: (.*?)claude-code >>> start:/g)].at(-1)?.[1] ?? "";
+      if (phase === "live") {
+        const page = findPageOption(panel, "Page 1 text");
+        if (!page || sendMessage(page, BM_GETCHECK, 0, 0) !== 1n)
+          throw new Error("Claude did not select the current page");
+        sendText(findPageRange(panel), "1-2");
+        const prompt = await readPrompt();
+        if (!prompt.includes("page 1 top") || !prompt.includes("page 2 top") || prompt.includes("page 3 top")) {
+          throw new Error("Claude did not receive the selected pages");
+        }
+        if (!command().includes("--session-id") || command().includes(doc) || command().includes(question)) {
+          throw new Error(`Unexpected Claude launch arguments: ${command()}`);
+        }
+        const project = dirname(doc)
+          .replace(/[:\\/_ ]/g, "-")
+          .replace(/-$/, "");
+        const history = join(root, ".claude", "projects", project);
+        mkdirSync(history, { recursive: true });
+        writeFileSync(
+          join(history, "10000000-0000-4000-8000-000000000000.jsonl"),
+          [
+            { role: "user", content: prompt },
+            { role: "assistant", content: [{ type: "text", text: reply }] },
+          ]
+            .map((event) => JSON.stringify(event))
+            .join("\n") + "\n",
+        );
+      } else {
+        selectCombo(panel, chatCombo(panel), question);
+      }
+      await pollUntil(
+        () =>
+          evalChat(
+            url,
+            `Array.from(document.querySelectorAll('.user'), e => e.textContent.replace(/^You: /, '')).join('|')`,
+          ),
+        (text) => text === question,
+      );
+      await pollUntil(
+        () => evalChat(url, "document.querySelector('button.citation')?.textContent"),
+        (text) => text === "a.pdf · page 2",
+      );
+      await evalChat(url, "document.querySelector('button.citation').click()");
+      await pollUntil(
+        () => run.client.request(ControlCommand.TestCurrentTab, []),
+        ([status, state]) => status === 0 && /\bpage=2$/.test(String(state)),
+      );
+      const page = findPageOption(panel, "Page");
+      sendMessage(page, BM_CLICK, 0, 0);
+      if ((await readPrompt()) !== question || !command().includes("--resume")) {
+        throw new Error("Claude resume should send only the question when attachment is off");
+      }
+      if (phase === "history") await checkChatScroll(url);
+    } finally {
+      run.client.close();
+      await killAndWait(run.proc);
+    }
+  }
+  console.log(`Claude page attachment and history verified (${wslPdf ? "WSL UNC" : "Windows path"})`);
 }
 
 async function checkCodexSessions(mockDir: string): Promise<void> {
@@ -604,10 +747,6 @@ async function checkChatReopen(frame: number): Promise<void> {
 
 export async function testit(): Promise<void> {
   if (process.platform !== "win32") return;
-  if ([".codex", ".local"].some((root) => existsSync(join(homedir(), root, "bin", "codex.exe")))) {
-    console.log("Skipping Codex mock test: a user CLI takes precedence over PATH");
-    return;
-  }
   const dir = tmpPath("codex-provider");
   mkdirSync(dir, { recursive: true });
   const cl = `cl /nologo "${join(ROOT, "tests/codex-provider.c")}" /Fe"${join(dir, "codex.exe")}" /Fo"${join(dir, "codex.obj")}"`;
@@ -625,6 +764,12 @@ export async function testit(): Promise<void> {
   writeFileSync(bat, `@echo off\r\n${script}\r\n`);
   const compile = Bun.spawnSync(["cmd.exe", "/d", "/c", bat]);
   if (compile.exitCode !== 0) throw new Error(compile.stderr.toString() + compile.stdout.toString());
+  if (!USE_NG && APP_NAME === "SolokPDF") await checkClaudePages(dir);
+  if (process.argv.includes("--claude-pages-only")) return;
+  if ([".codex", ".local"].some((root) => existsSync(join(homedir(), root, "bin", "codex.exe")))) {
+    console.log("Skipping Codex mock test: a user CLI takes precedence over PATH");
+    return;
+  }
   const cache = join(dir, "models_cache.json");
   const catalog = (slug: string, efforts: string[] = []) =>
     JSON.stringify({
