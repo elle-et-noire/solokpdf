@@ -48,7 +48,7 @@ enum class Arg {
     WindowPos = 76, DumpExif = 77, DumpChm = 78, Control = 79,
     UnitTests = 80, ForAi = 81, NewWindowTabs = 82, HtmlBackend = 83,
     NoDesktopShortcut = 84, StartPerfLog = 85, LogPerfFile = 86, ConfigureRestrictedUse = 87,
-    WithThumbnails = 88, TestApp = 89, CrashDumpHelper = 90,
+    WithThumbnails = 88, TestApp = 89, CrashDumpHelper = 90, ReplaceShellHandlers = 91,
 };
 
 static SeqStrings gArgNames =
@@ -74,7 +74,7 @@ static SeqStrings gArgNames =
     "window-pos\0" "dump-exif\0" "dump-chm\0" "dbg-control\0"
     "unit-tests\0" "for-ai\0" "new-window-tabs\0" "html-backend\0"
     "no-desktop-shortcut\0" "start-perf-log\0" "log-perf-file\0" "configure-restricted-use\0"
-    "with-thumbnails\0" "testapp\0" "crash-dump-helper\0";
+    "with-thumbnails\0" "testapp\0" "crash-dump-helper\0" "replace-shell-handlers\0";
 // clang-format on
 // @gen-end flags
 
@@ -559,6 +559,12 @@ static void ParseFlagNodes(Arena* a, StrNode* firstArg, Flags& i, Str toolNames)
             i.withThumbnails = true;
             continue;
         }
+#if defined(SOLOKPDF_PDFIUM)
+        if (arg == Arg::ReplaceShellHandlers) {
+            i.replaceShellHandlers = true;
+            continue;
+        }
+#endif
         if (arg == Arg::Rand) {
             i.stressRandomizeFiles = true;
             continue;

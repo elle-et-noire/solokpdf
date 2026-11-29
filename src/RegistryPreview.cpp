@@ -5,8 +5,8 @@
 #include "base/Win.h"
 #include "base/File.h"
 
-#include "SumatraConfig.h"
 #include "Version.h"
+#include "RegistryShell.h"
 #include "RegistryPreview.h"
 #include "SumatraLog.h"
 
@@ -21,25 +21,26 @@
 // clang-format off
 static struct {
     Str clsid;
+    Str legacy;
     Str ext;
     Str ext2;
     bool skip = false;
 } gPreviewers[] = {
-    {StrL(kPdfPreviewClsid), StrL(".pdf")},
-    {StrL(kCbxPreviewClsid), StrL(".cbz"), StrL(".cbr")},
-    {StrL(kCbxPreviewClsid), StrL(".cb7"), StrL(".cbt")},
-    {StrL(kTgaPreviewClsid), StrL(".tga")},
-    {StrL(kDjVuPreviewClsid), StrL(".djvu")},
-    {StrL(kXpsPreviewClsid), StrL(".xps"), StrL(".oxps")},
-    {StrL(kEpubPreviewClsid), StrL(".epub")},
+    {StrL(kPdfPreviewClsid), StrL(kLegacyPdfPreviewClsid), StrL(".pdf")},
+    {StrL(kCbxPreviewClsid), StrL(kLegacyCbxPreviewClsid), StrL(".cbz"), StrL(".cbr")},
+    {StrL(kCbxPreviewClsid), StrL(kLegacyCbxPreviewClsid), StrL(".cb7"), StrL(".cbt")},
+    {StrL(kTgaPreviewClsid), StrL(kLegacyTgaPreviewClsid), StrL(".tga")},
+    {StrL(kDjVuPreviewClsid), StrL(kLegacyDjVuPreviewClsid), StrL(".djvu")},
+    {StrL(kXpsPreviewClsid), StrL(kLegacyXpsPreviewClsid), StrL(".xps"), StrL(".oxps")},
+    {StrL(kEpubPreviewClsid), StrL(kLegacyEpubPreviewClsid), StrL(".epub")},
     // FictionBook: plain .fb2 and common zip containers (.fb2z, .fbz, .zfb2,
     // .fb2.zip). Multi-dot .fb2.zip needs its own Classes key so Explorer does
     // not treat it as a generic .zip (issue #1677).
-    {StrL(kFb2PreviewClsid), StrL(".fb2"), StrL(".fb2z")},
-    {StrL(kFb2PreviewClsid), StrL(".fbz"), StrL(".zfb2")},
-    {StrL(kFb2PreviewClsid), StrL(".fb2.zip")},
-    {StrL(kMobiPreviewClsid), StrL(".mobi")},
-    {StrL(kOfdPreviewClsid), StrL(".ofd")},
+    {StrL(kFb2PreviewClsid), StrL(kLegacyFb2PreviewClsid), StrL(".fb2"), StrL(".fb2z")},
+    {StrL(kFb2PreviewClsid), StrL(kLegacyFb2PreviewClsid), StrL(".fbz"), StrL(".zfb2")},
+    {StrL(kFb2PreviewClsid), StrL(kLegacyFb2PreviewClsid), StrL(".fb2.zip")},
+    {StrL(kMobiPreviewClsid), StrL(kLegacyMobiPreviewClsid), StrL(".mobi")},
+    {StrL(kOfdPreviewClsid), StrL(kLegacyOfdPreviewClsid), StrL(".ofd")},
 };
 // clang-format on
 
@@ -56,6 +57,7 @@ static TempStr ShellExHandlerTemp(Str ext, Str handlerIid) {
     return ReadRegStrTemp(HKEY_CLASSES_ROOT, key, {});
 }
 
+#if !defined(SOLOKPDF_PDFIUM) && !defined(SOLOKPDF_SHELL)
 // a handler of another app is registered, e.g. SageThumbs for thumbnails (#6442).
 // A CLSID left behind by an uninstalled app doesn't count.
 static bool IsForeignHandler(Str handlerClsid, Str ourClsid) {
@@ -102,16 +104,86 @@ PreviewHandlers GetForeignPreviewHandlers() {
             HandlersMask(StrL(kThumbnailProviderClsid), HandlerOwner::OtherApp)};
 }
 
+#else
+static u32 PreviewMask(HKEY root, int i, Str clsid, Str iid) {
+    auto& prev = gPreviewers[i];
+    Str exts[] = {prev.ext, prev.ext2};
+    u32 mask = 0;
+    for (int n = 0; n < dimofi(exts); n++) {
+        if (len(exts[n]) &&
+            str::EqI(ReadShellValueTemp(root, fmt("Software\\Classes\\%s\\shellex\\%s", exts[n], iid)), clsid)) {
+            mask |= ExtBit(i, n);
+        }
+    }
+    return mask;
+}
+
+PreviewHandlers GetOwnedPreviewHandlers(Str dllPath, HKEY root) {
+    PreviewHandlers result;
+    for (int i = 0; i < dimofi(gPreviewers); i++) {
+        auto& prev = gPreviewers[i];
+        Str clsids[] = {prev.clsid, prev.legacy};
+        for (Str clsid : clsids) {
+            if (!OwnShellClass(root, clsid, dllPath)) {
+                continue;
+            }
+            result.preview |= PreviewMask(root, i, clsid, StrL(kPreviewHandlerClsid));
+            result.thumbnails |= PreviewMask(root, i, clsid, StrL(kThumbnailProviderClsid));
+        }
+    }
+    return result;
+}
+
+static u32 AllowedPreviewMask(HKEY root, int i, u32 requested, Str iid, Str legacy, ShellHandlerChoice choice,
+                              Str retiringMachineDll) {
+    auto& prev = gPreviewers[i];
+    Str exts[] = {prev.ext, prev.ext2};
+    u32 mask = 0;
+    for (int n = 0; n < dimofi(exts); n++) {
+        u32 bit = ExtBit(i, n);
+        if (!(requested & bit) || len(exts[n]) == 0) {
+            continue;
+        }
+        TempStr key = fmt("Software\\Classes\\%s\\shellex\\%s", exts[n], iid);
+        Str machineId = ReadShellValueTemp(HKEY_LOCAL_MACHINE, key);
+        if ((!str::EqI(machineId, prev.clsid) && !str::EqI(machineId, prev.legacy)) ||
+            !OwnShellClass(HKEY_LOCAL_MACHINE, machineId, retiringMachineDll)) {
+            machineId = {};
+        }
+        if (CanSetShellAssoc(root, key, prev.clsid, legacy, choice, machineId)) {
+            mask |= bit;
+        }
+    }
+    return mask;
+}
+#endif
+
 // registers the handlers in <which>: preview pane and / or thumbnails, per extension
+#if defined(SOLOKPDF_PDFIUM) || defined(SOLOKPDF_SHELL)
+bool InstallPreviewDll(Str dllPath, bool allUsers, PreviewHandlers which, ShellHandlerChoice choice, Str previousDll,
+                       Str retiringMachineDll) {
+#else
 bool InstallPreviewDll(Str dllPath, bool allUsers, PreviewHandlers which) {
+#endif
     HKEY hkey = allUsers ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER;
     logf("InstallPreviewDll: preview=0x%x thumbnails=0x%x\n", which.preview, which.thumbnails);
 
     for (int i = 0; i < dimofi(gPreviewers); i++) {
         auto& prev = gPreviewers[i];
+        PreviewHandlers selected = which;
+#if defined(SOLOKPDF_PDFIUM) || defined(SOLOKPDF_SHELL)
+        Str legacy;
+        if (OwnShellClass(hkey, prev.legacy, previousDll)) {
+            legacy = prev.legacy;
+        }
+        selected.preview =
+            AllowedPreviewMask(hkey, i, which.preview, StrL(kPreviewHandlerClsid), legacy, choice, retiringMachineDll);
+        selected.thumbnails = AllowedPreviewMask(hkey, i, which.thumbnails, StrL(kThumbnailProviderClsid), legacy,
+                                                 choice, retiringMachineDll);
+#endif
         u32 bits = ExtBit(i, 0) | ExtBit(i, 1);
-        bool withPreview = which.preview & bits;
-        bool withThumbnails = which.thumbnails & bits;
+        bool withPreview = selected.preview & bits;
+        bool withThumbnails = selected.thumbnails & bits;
         if (prev.skip || (!withPreview && !withThumbnails)) {
             continue;
         }
@@ -119,34 +191,47 @@ bool InstallPreviewDll(Str dllPath, bool allUsers, PreviewHandlers which) {
         Str exts[2] = {prev.ext, prev.ext2};
         bool ok = true;
 
-        TempStr displayName = fmt("SumatraPDF Preview (*%s)", prev.ext);
-        // register class
+#if defined(SOLOKPDF_PDFIUM) || defined(SOLOKPDF_SHELL)
+        if (!CanWriteShellClass(hkey, clsid, dllPath, previousDll)) {
+            return false;
+        }
+#endif
+        TempStr displayName = fmt(kAppName " Preview (*%s)", prev.ext);
         TempStr key = fmt("Software\\Classes\\CLSID\\%s", clsid);
+        TempStr dllKey = fmt("%s\\InProcServer32", key);
+#if defined(SOLOKPDF_PDFIUM) || defined(SOLOKPDF_SHELL)
+        if (!LoggedWriteRegStr(hkey, dllKey, {}, dllPath)) {
+            return false;
+        }
+#else
+        ok &= LoggedWriteRegStr(hkey, dllKey, {}, dllPath);
+#endif
         ok &= LoggedWriteRegStr(hkey, key, {}, displayName);
         ok &= LoggedWriteRegStr(hkey, key, StrL("AppId"),
                                 IsRunningInWow64() ? StrL(kAppIdPrevHostExeWow64) : StrL(kAppIdPrevHostExe));
         ok &= LoggedWriteRegStr(hkey, key, StrL("DisplayName"), displayName);
-        key = fmt("Software\\Classes\\CLSID\\%s\\InProcServer32", clsid);
-        ok &= LoggedWriteRegStr(hkey, key, {}, dllPath);
-        ok &= LoggedWriteRegStr(hkey, key, StrL("ThreadingModel"), StrL("Apartment"));
+        ok &= LoggedWriteRegStr(hkey, dllKey, StrL("ThreadingModel"), StrL("Apartment"));
 
+        if (!ok) {
+            return false;
+        }
+        if (withPreview && !LoggedWriteRegStr(hkey, StrL(kRegKeyPreviewHandlers), clsid, displayName)) {
+            return false;
+        }
         for (int extNo = 0; extNo < 2; extNo++) {
             Str ext = exts[extNo];
             if (len(ext) == 0) {
                 continue;
             }
             u32 bit = ExtBit(i, extNo);
-            if (which.thumbnails & bit) {
+            if (selected.thumbnails & bit) {
                 key = fmt("Software\\Classes\\%s\\shellex\\" kThumbnailProviderClsid, ext);
                 ok &= LoggedWriteRegStr(hkey, key, {}, clsid);
             }
-            if (which.preview & bit) {
+            if (selected.preview & bit) {
                 key = fmt("Software\\Classes\\%s\\shellex\\" kPreviewHandlerClsid, ext);
                 ok &= LoggedWriteRegStr(hkey, key, {}, clsid);
             }
-        }
-        if (withPreview) {
-            ok &= LoggedWriteRegStr(hkey, StrL(kRegKeyPreviewHandlers), clsid, displayName);
         }
         if (!ok) {
             return false;
@@ -156,6 +241,7 @@ bool InstallPreviewDll(Str dllPath, bool allUsers, PreviewHandlers which) {
     return true;
 }
 
+#if !defined(SOLOKPDF_PDFIUM) && !defined(SOLOKPDF_SHELL)
 // deletes HKLM and HKCU <key> if its default value is <clsid>: another app may
 // have registered its own handler there since
 static void DeleteIfOurs(Str key, Str clsid, HRESULT* hr) {
@@ -214,6 +300,73 @@ bool UninstallPreviewDll() {
     return hr == S_OK ? true : false;
 }
 
+#else
+static bool RemovePreviewClass(HKEY root, Str clsid, u32 bits, PreviewHandlers keep) {
+    bool ok = true;
+    for (int i = 0; i < dimofi(gPreviewers); i++) {
+        auto& prev = gPreviewers[i];
+        u32 rowBits = ExtBit(i, 0) | ExtBit(i, 1);
+        if (!(bits & rowBits)) {
+            continue;
+        }
+        if (prev.skip) {
+            keep.preview |= rowBits;
+            continue;
+        }
+        Str exts[] = {prev.ext, prev.ext2};
+        for (int n = 0; n < dimofi(exts); n++) {
+            Str ext = exts[n];
+            if (len(ext) == 0) {
+                continue;
+            }
+            u32 bit = ExtBit(i, n);
+            if (!(keep.preview & bit)) {
+                ok &= RemoveShellAssoc(root, fmt("Software\\Classes\\%s\\shellex\\" kPreviewHandlerClsid, ext), clsid);
+            }
+            if (!(keep.thumbnails & bit)) {
+                ok &=
+                    RemoveShellAssoc(root, fmt("Software\\Classes\\%s\\shellex\\" kThumbnailProviderClsid, ext), clsid);
+                ok &= RemoveShellAssoc(root, fmt("Software\\Classes\\%s\\shellex\\" kExtractImageClsid, ext), clsid);
+            }
+        }
+    }
+    if (bits & keep.preview) {
+        return ok;
+    }
+    ok &= LoggedDeleteRegValue(root, StrL(kRegKeyPreviewHandlers), clsid);
+    if (ok && !(bits & keep.thumbnails)) {
+        return LoggedDeleteRegKey(root, ShellClassKeyTemp(clsid));
+    }
+    return ok;
+}
+
+bool UninstallPreviewDll(Str dllPath, HKEY root, PreviewHandlers keep, Str updatedDll) {
+    bool ok = true;
+    u32 visited = 0;
+    for (int i = 0; i < dimofi(gPreviewers); i++) {
+        if (visited & ExtBit(i, 0)) {
+            continue;
+        }
+        auto& prev = gPreviewers[i];
+        u32 bits = 0;
+        // All extensions sharing a class must be checked before its class key can be removed.
+        for (int j = i; j < dimofi(gPreviewers); j++) {
+            if (str::EqI(gPreviewers[j].clsid, prev.clsid)) {
+                bits |= ExtBit(j, 0) | ExtBit(j, 1);
+            }
+        }
+        visited |= bits;
+        if (OwnShellClass(root, prev.legacy, dllPath)) {
+            ok &= RemovePreviewClass(root, prev.legacy, bits, {});
+        }
+        if (OwnShellClass(root, prev.clsid, dllPath) || OwnShellClass(root, prev.clsid, updatedDll)) {
+            ok &= RemovePreviewClass(root, prev.clsid, bits, keep);
+        }
+    }
+    return ok;
+}
+#endif
+
 // TODO: is anyone using this functionality?
 void DisablePreviewInstallExts(Str cmdLine) {
     // allows installing only a subset of available preview handlers
@@ -232,15 +385,28 @@ void DisablePreviewInstallExts(Str cmdLine) {
 
 // any of our preview pane or thumbnail handlers is registered
 bool IsPreviewInstalled() {
+#if defined(SOLOKPDF_PDFIUM) || defined(SOLOKPDF_SHELL)
+    for (auto& prev : gPreviewers) {
+        Str exts[] = {prev.ext, prev.ext2};
+        for (Str ext : exts) {
+            if (len(ext) && (str::EqI(ShellExHandlerTemp(ext, StrL(kPreviewHandlerClsid)), prev.clsid) ||
+                             str::EqI(ShellExHandlerTemp(ext, StrL(kThumbnailProviderClsid)), prev.clsid))) {
+                return true;
+            }
+        }
+    }
+    return false;
+#else
     PreviewHandlers ours = GetOurPreviewHandlers();
     bool isInstalled = ours.preview != 0 || ours.thumbnails != 0;
     logf("IsPreviewInstalled() preview=0x%x thumbnails=0x%x\n", ours.preview, ours.thumbnails);
     return isInstalled;
+#endif
 }
 
 // --- opt-in PdfPreview.dll file logging ---------------------------------------
 
-#if defined(SOLOKPDF_PDFIUM)
+#if defined(SOLOKPDF_PDFIUM) || defined(SOLOKPDF_SHELL)
 #define kRegKeyPreviewLogging "Software\\SolokPDF"
 #else
 #define kRegKeyPreviewLogging "Software\\SumatraPDF"
@@ -266,7 +432,7 @@ TempStr GetPdfPreviewLogDirTemp() {
     if (len(exeDir) == 0) {
         return {};
     }
-    TempStr exePath = path::JoinTemp(exeDir, Str(kExeName));
+    TempStr exePath = path::JoinTemp(exeDir, StrL(kAppName ".exe"));
     TempStr buildId = GetPeBuildIdTemp(exePath);
     if (len(buildId) == 0) {
         return {};

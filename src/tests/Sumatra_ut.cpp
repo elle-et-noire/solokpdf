@@ -42,6 +42,8 @@
 #include "Theme.h"
 #include "PDFScript.h"
 #include "RegistryPreview.h"
+#include "RegistrySearchFilter.h"
+#include "RegistryShell.h"
 #include "Theme.h"
 
 // must be last to over-write assert()
@@ -303,9 +305,117 @@ static void PDFScriptArgHintTest() {
 #define kUtForeignClsid "{11111111-2222-3333-4444-555555555555}"
 #define kUtStaleClsid "{66666666-7777-8888-9999-000000000000}"
 
+#if !defined(SOLOKPDF_PDFIUM)
 static TempStr UtShellExTemp(Str ext, Str iid) {
     return ReadRegStrTemp(HKEY_CURRENT_USER, fmt("Software\\Classes\\%s\\shellex\\%s", ext, iid), {});
 }
+#else
+static void WriteLegacyShellReg(HKEY root, Str preview, Str filter) {
+    utassert(WriteRegStr(root, ShellDllKeyTemp(StrL(kLegacyPdfPreviewClsid)), {}, preview));
+    utassert(WriteRegStr(root, ShellDllKeyTemp(StrL(kLegacyPdfFilterClsid)), {}, filter));
+    utassert(
+        WriteRegStr(root, StrL("Software\\Classes\\.pdf\\shellex\\" kUtPreviewIid), {}, StrL(kLegacyPdfPreviewClsid)));
+    utassert(WriteRegStr(root, StrL("Software\\Classes\\.pdf\\shellex\\" kUtThumbnailIid), {},
+                         StrL(kLegacyPdfPreviewClsid)));
+    utassert(WriteRegStr(root,
+                         StrL("Software\\Classes\\CLSID\\" kLegacyPdfFilterHandler
+                              "\\PersistentAddinsRegistered\\{89BCB740-6119-101A-BCB7-00DD010655AF}"),
+                         {}, StrL(kLegacyPdfFilterClsid)));
+    utassert(WriteRegStr(root, StrL("Software\\Classes\\.pdf\\PersistentHandler"), {}, StrL(kLegacyPdfFilterHandler)));
+}
+
+static void SolokShellRegTest(HKEY root, HKEY other) {
+    Str oldPreview = StrL("C:\\OldSolokPDF\\PdfPreview.dll");
+    Str oldFilter = StrL("C:\\OldSolokPDF\\PdfFilter.dll");
+    Str preview = StrL("C:\\SolokPDF\\PdfPreview.dll");
+    Str filter = StrL("C:\\SolokPDF\\PdfFilter.dll");
+    Str sumatraPreview = StrL("C:\\SumatraPDF\\PdfPreview.dll");
+    Str sumatraFilter = StrL("C:\\SumatraPDF\\PdfFilter.dll");
+    Str previewKey = StrL("Software\\Classes\\.pdf\\shellex\\" kUtPreviewIid);
+    Str thumbnailKey = StrL("Software\\Classes\\.pdf\\shellex\\" kUtThumbnailIid);
+    Str filterKey = StrL("Software\\Classes\\.pdf\\PersistentHandler");
+    bool allUsers = root == HKEY_LOCAL_MACHINE;
+
+    WriteLegacyShellReg(other, sumatraPreview, sumatraFilter);
+    WriteLegacyShellReg(root, oldPreview, oldFilter);
+    utassert(GetOwnedPreviewHandlers(oldPreview, root).preview == 1);
+    utassert(IsOwnedSearchFilter(oldFilter, root));
+    utassert(!IsOwnedSearchFilter(oldFilter, other));
+
+    // A user-selected thumbnailer replaces the legacy SolokPDF association before the update.
+    utassert(WriteRegStr(root, thumbnailKey, {}, StrL(kUtForeignClsid)));
+    PreviewHandlers which{kAllPreviewExts, kAllPreviewExts};
+    utassert(InstallPreviewDll(preview, allUsers, which, ShellHandlerChoice::Preserve, oldPreview));
+    utassert(InstallSearchFilter(filter, allUsers, ShellHandlerChoice::Preserve, oldFilter));
+    utassert(UninstallPreviewDll(oldPreview, root, which, preview));
+    utassert(UninstallSearchFilter(oldFilter, root, true));
+    utassert(str::EqI(ReadShellValueTemp(root, previewKey), StrL(kPdfPreviewClsid)));
+    utassert(str::EqI(ReadShellValueTemp(root, thumbnailKey), StrL(kUtForeignClsid)));
+    utassert(str::EqI(ReadShellValueTemp(root, filterKey), StrL(kPdfFilterHandler)));
+    utassert(!RegKeyExists(root, ShellClassKeyTemp(StrL(kLegacyPdfPreviewClsid))));
+    utassert(!RegKeyExists(root, ShellClassKeyTemp(StrL(kLegacyPdfFilterHandler))));
+
+    utassert(WriteRegStr(root, filterKey, {}, StrL(kUtForeignClsid)));
+    utassert(InstallSearchFilter(filter, allUsers, ShellHandlerChoice::Preserve, filter));
+    utassert(str::EqI(ReadShellValueTemp(root, filterKey), StrL(kUtForeignClsid)));
+    utassert(InstallSearchFilter(filter, allUsers, ShellHandlerChoice::Replace));
+    utassert(InstallPreviewDll(preview, allUsers, which, ShellHandlerChoice::Replace));
+    utassert(str::EqI(ReadShellValueTemp(root, filterKey), StrL(kPdfFilterHandler)));
+    utassert(str::EqI(ReadShellValueTemp(root, thumbnailKey), StrL(kPdfPreviewClsid)));
+
+    utassert(!InstallPreviewDll(sumatraPreview, allUsers, which, ShellHandlerChoice::Replace));
+    utassert(!InstallSearchFilter(sumatraFilter, allUsers, ShellHandlerChoice::Replace));
+    utassert(UninstallPreviewDll(sumatraPreview, root));
+    utassert(UninstallSearchFilter(sumatraFilter, root));
+    utassert(str::EqI(ReadShellValueTemp(root, previewKey), StrL(kPdfPreviewClsid)));
+    utassert(str::EqI(ReadShellValueTemp(root, filterKey), StrL(kPdfFilterHandler)));
+
+    utassert(WriteRegStr(root, thumbnailKey, {}, StrL(kUtForeignClsid)));
+    utassert(WriteRegStr(root, filterKey, {}, StrL(kUtForeignClsid)));
+    utassert(UninstallPreviewDll(preview, root));
+    utassert(UninstallSearchFilter(filter, root));
+    utassert(len(ReadShellValueTemp(root, previewKey)) == 0);
+    utassert(str::EqI(ReadShellValueTemp(root, thumbnailKey), StrL(kUtForeignClsid)));
+    utassert(str::EqI(ReadShellValueTemp(root, filterKey), StrL(kUtForeignClsid)));
+    utassert(str::EqI(ReadShellValueTemp(other, previewKey), StrL(kLegacyPdfPreviewClsid)));
+    utassert(str::EqI(ReadShellValueTemp(other, thumbnailKey), StrL(kLegacyPdfPreviewClsid)));
+    utassert(str::EqI(ReadShellValueTemp(other, filterKey), StrL(kLegacyPdfFilterHandler)));
+    utassert(OwnShellClass(other, StrL(kLegacyPdfPreviewClsid), sumatraPreview));
+    utassert(OwnShellClass(other, StrL(kLegacyPdfFilterClsid), sumatraFilter));
+}
+
+static void SolokShellScopeMoveTest() {
+    Str oldPreview = StrL("C:\\OldSolokPDF\\PdfPreview.dll");
+    Str oldFilter = StrL("C:\\OldSolokPDF\\PdfFilter.dll");
+    Str preview = StrL("C:\\SolokPDF\\PdfPreview.dll");
+    Str filter = StrL("C:\\SolokPDF\\PdfFilter.dll");
+    Str previewKey = StrL("Software\\Classes\\.pdf\\shellex\\" kUtPreviewIid);
+    Str filterKey = StrL("Software\\Classes\\.pdf\\PersistentHandler");
+    PreviewHandlers which{kAllPreviewExts, kAllPreviewExts};
+
+    WriteLegacyShellReg(HKEY_LOCAL_MACHINE, oldPreview, oldFilter);
+    utassert(InstallPreviewDll(preview, false, which, ShellHandlerChoice::Preserve));
+    utassert(InstallSearchFilter(filter, false, ShellHandlerChoice::Preserve));
+    utassert(len(ReadShellValueTemp(HKEY_CURRENT_USER, previewKey)) == 0);
+    utassert(len(ReadShellValueTemp(HKEY_CURRENT_USER, filterKey)) == 0);
+
+    utassert(InstallPreviewDll(preview, false, which, ShellHandlerChoice::Preserve, {}, oldPreview));
+    utassert(InstallSearchFilter(filter, false, ShellHandlerChoice::Preserve, {}, oldFilter));
+    utassert(str::EqI(ReadShellValueTemp(HKEY_CURRENT_USER, previewKey), StrL(kPdfPreviewClsid)));
+    utassert(str::EqI(ReadShellValueTemp(HKEY_CURRENT_USER, filterKey), StrL(kPdfFilterHandler)));
+    utassert(str::EqI(ReadShellValueTemp(HKEY_LOCAL_MACHINE, previewKey), StrL(kLegacyPdfPreviewClsid)));
+    utassert(str::EqI(ReadShellValueTemp(HKEY_LOCAL_MACHINE, filterKey), StrL(kLegacyPdfFilterHandler)));
+
+    Str pdfKey = StrL("Software\\Classes\\.pdf");
+    Str contentType = StrL("Content Type");
+    utassert(WriteRegStr(HKEY_CURRENT_USER, pdfKey, contentType, StrL("application/pdf")));
+    utassert(UninstallPreviewDll(preview, HKEY_CURRENT_USER));
+    utassert(UninstallSearchFilter(filter, HKEY_CURRENT_USER));
+    utassert(!RegKeyExists(HKEY_CURRENT_USER, previewKey));
+    utassert(!RegKeyExists(HKEY_CURRENT_USER, filterKey));
+    utassert(str::EqI(ReadShellValueTemp(HKEY_CURRENT_USER, pdfKey, contentType), StrL("application/pdf")));
+}
+#endif
 
 // PdfPreview.dll (un)registration leaves other apps' handlers alone (#6442).
 // HKCR, HKCU and HKLM are redirected to scratch keys; HKCR doesn't merge the
@@ -331,6 +441,15 @@ static void PreviewHandlersTest() {
         goto Exit;
     }
 
+#if defined(SOLOKPDF_PDFIUM)
+    SolokShellRegTest(HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE);
+    utassert(DeleteRegKey(keys[1], StrL("Software")));
+    utassert(DeleteRegKey(keys[2], StrL("Software")));
+    SolokShellRegTest(HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER);
+    utassert(DeleteRegKey(keys[1], StrL("Software")));
+    utassert(DeleteRegKey(keys[2], StrL("Software")));
+    SolokShellScopeMoveTest();
+#else
     {
         // another app's thumbnailer for .epub, a stale one for .mobi
         Str epubThumb = StrL(".epub\\shellex\\" kUtThumbnailIid);
@@ -361,6 +480,7 @@ static void PreviewHandlersTest() {
         utassert(len(UtShellExTemp(StrL(".pdf"), StrL(kUtPreviewIid))) == 0);
         utassert(len(UtShellExTemp(StrL(".epub"), StrL(kUtPreviewIid))) == 0);
     }
+#endif
 
 Exit:
     for (int i = 0; i < 3; i++) {

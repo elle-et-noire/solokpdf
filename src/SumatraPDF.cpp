@@ -11806,7 +11806,11 @@ static LRESULT FrameOnCommand(MainWindow* win, HWND hwnd, UINT msg, WPARAM wp, L
             PreviousInstallationInfo info;
             GetPreviousInstallInfo(&info);
             if (info.installationDir) {
+#if defined(SOLOKPDF_PDFIUM)
+                if (info.previewInstalled || info.thumbnailsInstalled) {
+#else
                 if (IsPreviewInstalled()) {
+#endif
                     UnRegisterPreviewer();
                 } else {
                     RegisterPreviewer(info.allUsers, info.installationDir, {kAllPreviewExts, kAllPreviewExts});
@@ -11819,7 +11823,11 @@ static LRESULT FrameOnCommand(MainWindow* win, HWND hwnd, UINT msg, WPARAM wp, L
             PreviousInstallationInfo info;
             GetPreviousInstallInfo(&info);
             if (info.installationDir) {
+#if defined(SOLOKPDF_PDFIUM)
+                if (info.searchFilterInstalled) {
+#else
                 if (IsSearchFilterInstalled()) {
+#endif
                     UnRegisterSearchFilter();
                 } else {
                     RegisterSearchFilter(info.allUsers, info.installationDir);

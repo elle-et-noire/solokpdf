@@ -1540,14 +1540,26 @@ static TempStr UpdateCommandNameTemp(MainWindow* win, int cmdId, Str s) {
     }
 
     if (cmdId == CmdToggleWindowsPreviewer) {
+#if defined(SOLOKPDF_PDFIUM)
+        PreviousInstallationInfo info;
+        GetPreviousInstallInfo(&info);
+        if (info.previewInstalled || info.thumbnailsInstalled) {
+#else
         if (IsPreviewInstalled()) {
+#endif
             return Tr("Unregister Windows Previewer");
         }
         return Tr("Register Windows Previewer");
     }
 
     if (cmdId == CmdToggleWindowsSearchFilter) {
+#if defined(SOLOKPDF_PDFIUM)
+        PreviousInstallationInfo info;
+        GetPreviousInstallInfo(&info);
+        if (info.searchFilterInstalled) {
+#else
         if (IsSearchFilterInstalled()) {
+#endif
             return Tr("Unregister Windows Search Filter");
         }
         return Tr("Register Windows Search Filter");

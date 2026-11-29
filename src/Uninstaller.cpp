@@ -31,13 +31,20 @@ static ThreadHandle hThread = nullptr;
 static bool success = false;
 static Button* gButtonExit = nullptr;
 static Button* gButtonUninstaller = nullptr;
+#if !defined(SOLOKPDF_PDFIUM)
 static bool gWasSearchFilterInstalled = false;
 static bool gWasPreviewInstaller = false;
 static PreviewHandlers gOurPreviewHandlers;
+#endif
 static Str gUninstallerLogPath;
 
 static void UninstallerThread() {
     log(StrL("UninstallerThread started\n"));
+#if defined(SOLOKPDF_PDFIUM)
+    UnRegisterSearchFilter();
+    UnRegisterPreviewer();
+    KillProcessesUsingInstallationDir(gCli->installDir);
+#endif
     // also kill the original uninstaller, if it's just spawned
     // a DELETE_ON_CLOSE copy from the temp directory
     TempStr exePath = GetInstalledExePathTemp();
@@ -55,9 +62,10 @@ static void UninstallerThread() {
         NotifyFailed(Tr("Failed to delete uninstaller registry keys"));
     }
 
-    // mark them as uninstalled
+#if !defined(SOLOKPDF_PDFIUM)
     gWasSearchFilterInstalled = false;
     gWasPreviewInstaller = false;
+#endif
 
     RemoveInstallRegistryKeys(HKEY_LOCAL_MACHINE);
     RemoveInstallRegistryKeys(HKEY_CURRENT_USER);
@@ -311,6 +319,7 @@ int RunUninstaller() {
 
     RelaunchMaybeElevatedFromTempDirectory(gCli);
 
+#if !defined(SOLOKPDF_PDFIUM)
     gWasSearchFilterInstalled = IsSearchFilterInstalled();
     if (gWasSearchFilterInstalled) {
         log(StrL("Search filter is installed\n"));
@@ -321,8 +330,6 @@ int RunUninstaller() {
         log(StrL("Previewer is installed\n"));
     }
 
-    gDefaultMsg = str::Dup(fmt(Tr("Are you sure you want to uninstall %s?").s, StrL(kAppName)));
-
     // unregister search filter and previewer to reduce
     // possibility of blocking
     if (gWasSearchFilterInstalled) {
@@ -331,6 +338,9 @@ int RunUninstaller() {
     if (gWasPreviewInstaller) {
         UnRegisterPreviewer();
     }
+#endif
+
+    gDefaultMsg = str::Dup(fmt(Tr("Are you sure you want to uninstall %s?").s, StrL(kAppName)));
 
     if (gCli->silent) {
         UninstallerThread();
@@ -347,6 +357,7 @@ int RunUninstaller() {
     }
     ret = RunApp();
 
+#if !defined(SOLOKPDF_PDFIUM)
     // re-register if we un-registered but uninstallation was cancelled
     if (gWasSearchFilterInstalled) {
         RegisterSearchFilter(gCli->allUsers, gCli->installDir);
@@ -354,6 +365,7 @@ int RunUninstaller() {
     if (gWasPreviewInstaller) {
         RegisterPreviewer(gCli->allUsers, gCli->installDir, gOurPreviewHandlers);
     }
+#endif
     InitSelfDelete();
     LaunchFileIfExists(uninstallerLogPath);
 

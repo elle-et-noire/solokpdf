@@ -16,7 +16,7 @@ SolokPDF は独自のアプリ名、実行ファイル名とフレームクラ�
 
 設定・データの既定の保存先には SolokPDF の名前を使う。ポータブル版では実行ファイルの隣に SolokPDF の設定ファイルを置ける。SumatraPDF の設定の自動移行は行わない。同じ製品の設定は従来の形式で読み込める。SolokPDF から SumatraPDF の更新確認と更新適用を無効にする。
 
-適用範囲は製品ごとに持てる識別子と保存先。Explorer のプレビュー、サムネイル、検索フィルターの登録には両製品で共通の識別子が残る。現行の登録範囲と実インストールによる確認項目は「参照」に示す。
+適用範囲は製品ごとに持てるアプリ識別子と保存先。Explorer 拡張の登録は ADR-011 で扱う。
 
 ## 影響
 
@@ -32,3 +32,7 @@ SolokPDF は独自のアプリ名、実行ファイル名とフレームクラ�
 - `kAppName`、`kExeName`、`kFrameClassName`、`kSumatraDdeServer`、`FindExistingSumatraProcessHwnd`。 [Version.h](../../../src/shared/Version.h) · [SumatraConfig.h](../../../src/shared/SumatraConfig.h) · [SumatraPDF.h](../../../src/SumatraPDF.h) · [SearchAndDDE.h](../../../src/SearchAndDDE.h) · [SumatraPDF.cpp](../../../src/SumatraPDF.cpp)
 - `GetSettingsFileNameTemp`、`GetAppDataDirTemp`、`CopySettingsFile`、`RegisterForOpenWith`、`kUpdateCheckEnabled`。 [AppSettings.cpp](../../../src/shared/AppSettings.cpp) · [AppTools.cpp](../../../src/shared/AppTools.cpp) · [InstallerUtil_win.cpp](../../../src/shared/InstallerUtil_win.cpp) · [RegistryInstaller.cpp](../../../src/shared/RegistryInstaller.cpp) · [UpdateCheck.h](../../../src/shared/UpdateCheck.h)
 - 操作ごとの対象、既存試験の範囲と未確認点。 [共存の照合](inventory.md#sumatrapdf-との共存の照合) · [現行設計](../architecture.md#sumatrapdf-との共存)
+
+## 関連 ADR
+
+- [ADR-011 の決定](011-own-explorer-handler-registrations.md#決定) — Explorer 拡張の登録範囲と所有権。

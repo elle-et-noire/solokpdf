@@ -63,6 +63,7 @@ struct InstallerWnd {
     Checkbox* checkboxRegisterSearchFilter = nullptr;
     Checkbox* checkboxRegisterPreview = nullptr;
     Checkbox* checkboxRegisterThumbnails = nullptr;
+    Checkbox* checkboxReplaceShellHandlers = nullptr;
     Checkbox* checkboxDesktopShortcut = nullptr;
     int currProgress = 0;
     Progress* progressBar = nullptr;
@@ -962,15 +963,19 @@ static PreviewHandlers PreviewHandlersToInstall(Flags* cli) {
     PreviewHandlers which;
     if (cli->withPreview) {
         which.preview = kAllPreviewExts;
+#if !defined(SOLOKPDF_PDFIUM)
         if (gPrevInstall.previewInstalled) {
             which.preview &= ~gPrevInstall.foreignPreview;
         }
+#endif
     }
     if (cli->withThumbnails) {
         which.thumbnails = kAllPreviewExts;
+#if !defined(SOLOKPDF_PDFIUM)
         if (gPrevInstall.thumbnailsInstalled) {
             which.thumbnails &= ~gPrevInstall.foreignThumbnails;
         }
+#endif
     }
     return which;
 }
@@ -989,6 +994,14 @@ static void InstallerThread(Flags* cli) {
     PreviewHandlers previewHandlers = PreviewHandlersToInstall(cli);
     HKEY key = cli->allUsers ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER;
 
+#if defined(SOLOKPDF_PDFIUM)
+    StopWindowsSearchService();
+    FreeInstallationFilesInUse(cli->installDir, gPrevInstall.allUsers || allUsers);
+    if (!ExtractInstallerFiles(cli->installDir)) {
+        goto Exit;
+    }
+    UpdateShellExtensions(*cli, previewHandlers);
+#else
     // Unregister shell extensions and kill holders BEFORE extract. PdfFilter.dll
     // stays locked by SearchFilterHost/dllhost while the filter is registered;
     // the elevated -run-install-now path also skips CheckInstallUninstallPossible.
@@ -1012,6 +1025,7 @@ static void InstallerThread(Flags* cli) {
     // (filter/preview already unregistered in FreeInstallationFilesInUse)
     UninstallPreviewDll();
     UninstallSearchFilter();
+#endif
     if (gPrevInstall.allUsers) {
         RemoveInstallRegistryKeys(HKEY_LOCAL_MACHINE);
         RemoveUninstallerRegistryInfo(HKEY_LOCAL_MACHINE);
@@ -1027,6 +1041,7 @@ static void InstallerThread(Flags* cli) {
     gPrevInstall.previewInstalled = false;
     gPrevInstall.thumbnailsInstalled = false;
 
+#if !defined(SOLOKPDF_PDFIUM)
     if (cli->withFilter) {
         RegisterSearchFilter(allUsers, cli->installDir);
     }
@@ -1034,6 +1049,7 @@ static void InstallerThread(Flags* cli) {
     if (previewHandlers.preview || previewHandlers.thumbnails) {
         RegisterPreviewer(allUsers, cli->installDir, previewHandlers);
     }
+#endif
 
     CreateAppShortcuts(allUsers, !cli->noDesktopShortcut, installedExePath);
 
@@ -1059,7 +1075,9 @@ static void InstallerThread(Flags* cli) {
     ProgressStep();
     log(StrL("Installer thread finished\n"));
 Exit:
+#if !defined(SOLOKPDF_PDFIUM)
     str::Free(removedExts.installDir);
+#endif
     // Best-effort: restore search indexing after we may have stopped WSearch.
     StartWindowsSearchService();
     // Pre-release debug report (no symbols download) so we learn about failed
@@ -1093,6 +1111,9 @@ TempStr InstallerShellExtArgsTemp(Flags* cli) {
     }
     if (cli->withThumbnails) {
         args = str::JoinTemp(args, StrL(" -with-thumbnails"));
+    }
+    if (cli->replaceShellHandlers) {
+        args = str::JoinTemp(args, StrL(" -replace-shell-handlers"));
     }
     return args;
 }
@@ -1135,6 +1156,7 @@ static void StartInstallation(InstallerWnd* wnd) {
     DeleteWnd(&wnd->checkboxRegisterSearchFilter);
     DeleteWnd(&wnd->checkboxRegisterPreview);
     DeleteWnd(&wnd->checkboxRegisterThumbnails);
+    DeleteWnd(&wnd->checkboxReplaceShellHandlers);
     DeleteWnd(&wnd->checkboxDesktopShortcut);
     DeleteWnd(&wnd->btnOptions);
 
@@ -1197,6 +1219,7 @@ static void OnButtonInstall(InstallerWnd* wnd) {
     // note: this checkbox isn't created on Windows 2000 and XP
     cli->withPreview = wnd->checkboxRegisterPreview && wnd->checkboxRegisterPreview->IsChecked();
     cli->withThumbnails = wnd->checkboxRegisterThumbnails && wnd->checkboxRegisterThumbnails->IsChecked();
+    cli->replaceShellHandlers = wnd->checkboxReplaceShellHandlers && wnd->checkboxReplaceShellHandlers->IsChecked();
     cli->noDesktopShortcut = !wnd->checkboxDesktopShortcut->IsChecked();
 
     // Program Files always needs machine-style install + elevation
@@ -1410,6 +1433,7 @@ static void UpdateUIForOptionsState(InstallerWnd* wnd) {
     ShowAndEnable(wnd->checkboxRegisterSearchFilter, showOpts);
     ShowAndEnable(wnd->checkboxRegisterPreview, showOpts);
     ShowAndEnable(wnd->checkboxRegisterThumbnails, showOpts);
+    ShowAndEnable(wnd->checkboxReplaceShellHandlers, showOpts);
     ShowAndEnable(wnd->checkboxDesktopShortcut, showOpts);
 
     auto* btnOptions = wnd->btnOptions;
@@ -1557,27 +1581,41 @@ static void CreateInstallerWindowControls(InstallerWnd* wnd, Flags* cli) {
     // only show these if the CPU arch of DLL and OS match
     // (assuming that the installer has the same CPU arch as its content!)
     if (IsProcessAndOsArchSame()) {
+#if defined(SOLOKPDF_PDFIUM)
+        bool hasPreview = gPrevInstall.previewInstalled;
+        bool hasThumbnails = gPrevInstall.thumbnailsInstalled;
+        bool hasFilter = gPrevInstall.searchFilterInstalled;
+#else
         PreviewHandlers ours = GetOurPreviewHandlers();
+        bool hasPreview = ours.preview != 0;
+        bool hasThumbnails = ours.thumbnails != 0;
+        bool hasFilter = IsSearchFilterInstalled();
+#endif
         Str s = Tr("Let Windows show &previews of PDF documents");
-        bool isChecked = cli->withPreview || ours.preview != 0;
+        bool isChecked = cli->withPreview || hasPreview;
         if (isChecked) {
             showOptions = true;
         }
         wnd->checkboxRegisterPreview = CreateCheckbox(hwnd, s, isChecked);
 
         s = Tr("Let Windows show &thumbnails of PDF documents");
-        isChecked = cli->withThumbnails || ours.thumbnails != 0;
+        isChecked = cli->withThumbnails || hasThumbnails;
         if (isChecked) {
             showOptions = true;
         }
         wnd->checkboxRegisterThumbnails = CreateCheckbox(hwnd, s, isChecked);
 
-        isChecked = cli->withFilter || IsSearchFilterInstalled();
+        isChecked = cli->withFilter || hasFilter;
         if (isChecked) {
             showOptions = true;
         }
         s = Tr("Let Windows Desktop Search &search PDF documents");
         wnd->checkboxRegisterSearchFilter = CreateCheckbox(hwnd, s, isChecked);
+#if defined(SOLOKPDF_PDFIUM)
+        s = StrL("Replace existing handlers for selected &features");
+        wnd->checkboxReplaceShellHandlers = CreateCheckbox(hwnd, s, cli->replaceShellHandlers);
+        showOptions |= cli->replaceShellHandlers;
+#endif
     }
 
     {
@@ -1646,6 +1684,7 @@ static void CreateInstallerWindowControls(InstallerWnd* wnd, Flags* cli) {
     addCheck(wnd->checkboxDesktopShortcut, opts);
     addCheck(wnd->checkboxRegisterPreview, opts);
     addCheck(wnd->checkboxRegisterThumbnails, opts);
+    addCheck(wnd->checkboxReplaceShellHandlers, opts);
     wnd->optionsBox = new Padding(opts, Insets{0, margin, 0, margin});
 
     // options sit at the bottom of the branded area, above the button row
@@ -1689,6 +1728,9 @@ static void CreateInstallerWindowControls(InstallerWnd* wnd, Flags* cli) {
     }
     if (wnd->checkboxRegisterThumbnails) {
         hwnds[nHwnds++] = wnd->checkboxRegisterThumbnails->hwnd;
+    }
+    if (wnd->checkboxReplaceShellHandlers) {
+        hwnds[nHwnds++] = wnd->checkboxReplaceShellHandlers->hwnd;
     }
     hwnds[nHwnds++] = wnd->btnOptions->hwnd;
     SetTabOrder(hwnds, nHwnds);
@@ -2116,6 +2158,7 @@ int RunInstaller() {
     gCliNew.withFilter = gCli->withFilter;
     gCliNew.withPreview = gCli->withPreview;
     gCliNew.withThumbnails = gCli->withThumbnails;
+    gCliNew.replaceShellHandlers = gCli->replaceShellHandlers;
     gCliNew.noDesktopShortcut = gCli->noDesktopShortcut;
     gCliNew.silent = gCli->silent;
     gCliNew.runInstallNow = gCli->runInstallNow;

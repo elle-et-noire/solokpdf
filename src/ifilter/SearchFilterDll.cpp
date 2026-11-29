@@ -7,6 +7,7 @@
 #include "base/Win.h"
 
 #include "FilterBase.h" // IWYU pragma: keep
+#include "RegistryShell.h"
 #include "RegistrySearchFilter.h"
 #include "PdfFilter.h"
 #ifdef BUILD_TEX_IFILTER
@@ -126,13 +127,24 @@ STDAPI DllRegisterServer() {
     if (len(dllPath) == 0) {
         return HRESULT_FROM_WIN32(GetLastError());
     }
+#if defined(SOLOKPDF_PDFIUM) || defined(SOLOKPDF_SHELL)
+    bool ok = InstallSearchFilter(dllPath, false, ShellHandlerChoice::Replace);
+    if (ok) {
+        ok = UninstallSearchFilter(dllPath, HKEY_CURRENT_USER, true);
+    }
+#else
     bool ok = InstallSearchFilter(dllPath, false);
+#endif
     return ok ? S_OK : E_FAIL;
 }
 
 STDAPI DllUnregisterServer() {
     log(StrL("DllUnregisterServer\n"));
+#if defined(SOLOKPDF_PDFIUM) || defined(SOLOKPDF_SHELL)
+    bool ok = UninstallSearchFilter(GetSelfExePathTemp(), HKEY_CURRENT_USER);
+#else
     bool ok = UninstallSearchFilter();
+#endif
     if (!ok) {
         log(StrL("DllUnregisterServer failed\n"));
     }

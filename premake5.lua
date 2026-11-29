@@ -1311,6 +1311,7 @@ workspace "SumatraPDF"
 
   project "PdfFilter"
     build_defines()
+    if _OPTIONS["with-pdfium"] then defines { "SOLOKPDF_SHELL" } end
     dll_shared_lib_dirs()
     kind "SharedLib"
     language "C++"
@@ -1352,6 +1353,7 @@ workspace "SumatraPDF"
 
   project "PdfPreview"
     build_defines()
+    if _OPTIONS["with-pdfium"] then defines { "SOLOKPDF_SHELL" } end
     dll_shared_lib_dirs()
     kind "SharedLib"
     language "C++"

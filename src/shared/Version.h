@@ -42,7 +42,7 @@
 #define kCopyrightStr "Copyright 2006-2026 all authors (GPLv3)"
 #define kPublisherStr "Krzysztof Kowalczyk"
 
-#if defined(SOLOKPDF_PDFIUM)
+#if defined(SOLOKPDF_PDFIUM) || defined(SOLOKPDF_SHELL)
 #define kAppName "SolokPDF"
 #else
 #define kAppName "SumatraPDF"

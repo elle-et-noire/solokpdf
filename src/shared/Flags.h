@@ -120,6 +120,7 @@ struct Flags {
     bool withFilter = false;
     bool withPreview = false;
     bool withThumbnails = false;
+    bool replaceShellHandlers = false;
     bool noDesktopShortcut = false;
     bool justExtractFiles = false;
     bool log = false;

@@ -13,6 +13,7 @@
 
 #include "RegistryPreview.h"
 #include "RegistrySearchFilter.h"
+#include "RegistryShell.h"
 
 #include "Settings.h"
 #include "SumatraConfig.h"
@@ -73,6 +74,24 @@ int gButtonDy = 0;
 static Str gMsg;
 static Gdiplus::Color gMsgColor;
 
+constexpr Str kSearchFilterDllName = StrL("PdfFilter.dll");
+constexpr Str kPreviewDllName = StrL("PdfPreview.dll");
+
+#if defined(SOLOKPDF_PDFIUM)
+static HKEY gShellRoots[] = {HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
+
+static TempStr ShellOwnerDirTemp(HKEY root) {
+    TempStr key = GetRegPathUninstTemp(StrL(kAppName));
+    TempStr dir = ReadShellValueTemp(root, key, StrL("InstallLocation"));
+    return str::EndsWithI(dir, StrL(".exe")) ? path::GetDirTemp(dir) : dir;
+}
+
+static TempStr OwnedShellDirTemp(HKEY root, Str dir) {
+    TempStr owner = ShellOwnerDirTemp(root);
+    return path::IsSame(owner, dir) ? owner : TempStr{};
+}
+#endif
+
 void SetMsg(Str msg, Gdiplus::Color color) {
     gMsg = str::Dup(GetPermArena(), msg);
     gMsgColor = color;
@@ -80,6 +99,18 @@ void SetMsg(Str msg, Gdiplus::Color color) {
 
 // whether the previous installation registered the search filter / previewer
 void GetPrevInstallShellExt(PreviousInstallationInfo* info) {
+#if defined(SOLOKPDF_PDFIUM)
+    for (HKEY root : gShellRoots) {
+        TempStr dir = OwnedShellDirTemp(root, info->installationDir);
+        if (len(dir) == 0) {
+            continue;
+        }
+        auto ours = GetOwnedPreviewHandlers(path::JoinTemp(dir, kPreviewDllName), root);
+        info->previewInstalled |= ours.preview != 0;
+        info->thumbnailsInstalled |= ours.thumbnails != 0;
+        info->searchFilterInstalled |= IsOwnedSearchFilter(path::JoinTemp(dir, kSearchFilterDllName), root);
+    }
+#else
     info->searchFilterInstalled = IsSearchFilterInstalled();
     PreviewHandlers ours = GetOurPreviewHandlers();
     PreviewHandlers foreign = GetForeignPreviewHandlers();
@@ -90,6 +121,7 @@ void GetPrevInstallShellExt(PreviousInstallationInfo* info) {
     logf("GetPrevInstallShellExt: search filter: %d, preview: %d, thumbnails: %d, foreign: 0x%x 0x%x\n",
          (int)info->searchFilterInstalled, (int)info->previewInstalled, (int)info->thumbnailsInstalled, foreign.preview,
          foreign.thumbnails);
+#endif
 }
 
 static TempStr GetExistingInstallationFilePathTemp(Str name) {
@@ -109,12 +141,16 @@ TempStr GetShortcutPathTemp(int csidl) {
     return path::JoinTemp(dir, lnkName);
 }
 
-constexpr const char* kSearchFilterDllName = "PdfFilter.dll";
-
 void RegisterSearchFilter(bool allUsers, Str installDir) {
     TempStr dllPath = GetInstallationFilePathTemp(installDir, Str(kSearchFilterDllName));
     logf("RegisterSearchFilter() dllPath=%s\n", dllPath);
+#if defined(SOLOKPDF_PDFIUM)
+    HKEY root = allUsers ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER;
+    bool ok = InstallSearchFilter(dllPath, allUsers, ShellHandlerChoice::Replace) &&
+              UninstallSearchFilter(dllPath, root, true);
+#else
     bool ok = InstallSearchFilter(dllPath, allUsers);
+#endif
     if (ok) {
         log(StrL("  did register\n"));
         return;
@@ -126,21 +162,35 @@ void RegisterSearchFilter(bool allUsers, Str installDir) {
 void UnRegisterSearchFilter() {
     TempStr dllPath = GetExistingInstallationFilePathTemp(Str(kSearchFilterDllName));
     logf("UnRegisterSearchFilter() dllPath=%s\n", dllPath);
+#if defined(SOLOKPDF_PDFIUM)
+    bool ok = true;
+    Str dir = GetExistingInstallationDirTemp();
+    for (HKEY root : gShellRoots) {
+        if (OwnedShellDirTemp(root, dir)) {
+            ok &= UninstallSearchFilter(dllPath, root);
+        }
+    }
+#else
     bool ok = UninstallSearchFilter();
+#endif
     if (ok) {
         log(StrL("  did unregister\n"));
         return;
     }
     log(StrL("  failed to unregister\n"));
-    NotifyFailed(Tr("Couldn't uninstall Sumatra search filter"));
+    NotifyFailed(Tr("Couldn't uninstall PDF search filter"));
 }
-
-constexpr const char* kPreviewDllName = "PdfPreview.dll";
 
 void RegisterPreviewer(bool allUsers, Str installDir, const PreviewHandlers& which) {
     TempStr dllPath = GetInstallationFilePathTemp(installDir, Str(kPreviewDllName));
     logf("RegisterPreviewer() dllPath=%s\n", dllPath);
+#if defined(SOLOKPDF_PDFIUM)
+    HKEY root = allUsers ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER;
+    bool ok = InstallPreviewDll(dllPath, allUsers, which, ShellHandlerChoice::Replace) &&
+              UninstallPreviewDll(dllPath, root, which);
+#else
     bool ok = InstallPreviewDll(dllPath, allUsers, which);
+#endif
     if (ok) {
         log(StrL("  did register\n"));
         return;
@@ -152,7 +202,17 @@ void RegisterPreviewer(bool allUsers, Str installDir, const PreviewHandlers& whi
 void UnRegisterPreviewer() {
     TempStr dllPath = GetExistingInstallationFilePathTemp(Str(kPreviewDllName));
     logf("UnRegisterPreviewer() dllPath=%s\n", dllPath);
+#if defined(SOLOKPDF_PDFIUM)
+    bool ok = true;
+    Str dir = GetExistingInstallationDirTemp();
+    for (HKEY root : gShellRoots) {
+        if (OwnedShellDirTemp(root, dir)) {
+            ok &= UninstallPreviewDll(dllPath, root);
+        }
+    }
+#else
     bool ok = UninstallPreviewDll();
+#endif
     if (ok) {
         log(StrL("  did unregister\n"));
         return;
@@ -160,6 +220,47 @@ void UnRegisterPreviewer() {
     log(StrL(" failed to unregister\n"));
     NotifyFailed(Tr("Couldn't uninstall PDF previewer"));
 }
+
+#if defined(SOLOKPDF_PDFIUM)
+void UpdateShellExtensions(const Flags& cli, const PreviewHandlers& which) {
+    HKEY target = cli.allUsers ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER;
+    TempStr existing = GetExistingInstallationDirTemp();
+    TempStr oldDir = OwnedShellDirTemp(target, existing);
+    TempStr machine = cli.allUsers ? TempStr{} : OwnedShellDirTemp(HKEY_LOCAL_MACHINE, existing);
+    TempStr oldPreview = oldDir ? path::JoinTemp(oldDir, kPreviewDllName) : TempStr{};
+    TempStr oldFilter = oldDir ? path::JoinTemp(oldDir, kSearchFilterDllName) : TempStr{};
+    TempStr preview = path::JoinTemp(cli.installDir, kPreviewDllName);
+    TempStr filter = path::JoinTemp(cli.installDir, kSearchFilterDllName);
+    ShellHandlerChoice choice = cli.replaceShellHandlers ? ShellHandlerChoice::Replace : ShellHandlerChoice::Preserve;
+    TempStr machinePreview = machine ? path::JoinTemp(machine, kPreviewDllName) : TempStr{};
+    TempStr machineFilter = machine ? path::JoinTemp(machine, kSearchFilterDllName) : TempStr{};
+    bool previewOk = InstallPreviewDll(preview, cli.allUsers, which, choice, oldPreview, machinePreview);
+    bool filterOk = !cli.withFilter || InstallSearchFilter(filter, cli.allUsers, choice, oldFilter, machineFilter);
+
+    // Publish the new registrations before retiring classes from the previous installation.
+    for (HKEY root : gShellRoots) {
+        TempStr dir = OwnedShellDirTemp(root, existing);
+        if (len(dir) == 0) {
+            continue;
+        }
+        if (previewOk) {
+            previewOk &=
+                UninstallPreviewDll(path::JoinTemp(dir, kPreviewDllName), root,
+                                    root == target ? which : PreviewHandlers{}, root == target ? preview : TempStr{});
+        }
+        if (filterOk) {
+            filterOk &= UninstallSearchFilter(path::JoinTemp(dir, kSearchFilterDllName), root,
+                                              root == target && cli.withFilter);
+        }
+    }
+    if (!previewOk) {
+        NotifyFailed(Tr("Couldn't update PDF previewer registration"));
+    }
+    if (!filterOk) {
+        NotifyFailed(Tr("Couldn't update PDF search filter registration"));
+    }
+}
+#endif
 
 // Kill processes that have any of our install-dir modules loaded:
 // libsumatrapdf.dll, PdfFilter.dll, PdfPreview.dll, SumatraPDF.exe.
@@ -224,6 +325,7 @@ bool KillProcessesUsingInstallationDir(Str dir) {
 void FreeInstallationFilesInUse(Str installDir, bool allUsers, ShellExtInstallState* removedOut) {
     logf("FreeInstallationFilesInUse('%s' allUsers=%d)\n", installDir, (int)allUsers);
 
+#if !defined(SOLOKPDF_PDFIUM)
     ShellExtInstallState removed{};
     removed.searchFilter = IsSearchFilterInstalled();
     PreviewHandlers ours = GetOurPreviewHandlers();
@@ -242,6 +344,7 @@ void FreeInstallationFilesInUse(Str installDir, bool allUsers, ShellExtInstallSt
         log(StrL("  unregistering previewer before file overwrite\n"));
         UninstallPreviewDll();
     }
+#endif
 
     if (installDir) {
         KillProcessesUsingInstallationDir(installDir);
@@ -254,6 +357,7 @@ void FreeInstallationFilesInUse(Str installDir, bool allUsers, ShellExtInstallSt
     // Brief pause so terminated SearchFilterHost / dllhost release file handles.
     Sleep(250);
 
+#if !defined(SOLOKPDF_PDFIUM)
     if (removedOut) {
         str::Free(removedOut->installDir);
         *removedOut = removed;
@@ -262,6 +366,9 @@ void FreeInstallationFilesInUse(Str installDir, bool allUsers, ShellExtInstallSt
     } else {
         str::Free(removed.installDir);
     }
+#else
+    (void)removedOut;
+#endif
 }
 
 void RestoreShellExtensions(const ShellExtInstallState& state) {

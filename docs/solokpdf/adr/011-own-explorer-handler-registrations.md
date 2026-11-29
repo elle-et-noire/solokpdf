@@ -1,6 +1,6 @@
 ---
 id: "011"
-status: Proposed
+status: Accepted
 date: "2026-11-29"
 ---
 
@@ -8,9 +8,9 @@ date: "2026-11-29"
 
 ## 背景
 
-SolokPDF と SumatraPDF は共通の COM クラス ID（CLSID）を使う。プレビュー、サムネイル、検索フィルターを登録すると、その CLSID から読み込む DLL のパスを設定する。共通の CLSID では製品を区別できず、更新やアンインストールで相手の登録を上書き・削除し得る。
+導入前の SolokPDF と SumatraPDF は共通の COM クラス ID（CLSID）を使っていた。プレビュー、サムネイル、検索フィルターを登録すると、その CLSID から読み込む DLL のパスを設定する。共通の CLSID では製品を区別できず、更新やアンインストールで相手の登録を上書き・削除し得た。
 
-現在の共通 ID は上流からの継承と推定する。C1 の識別子分離はプロセスや転送先を対象としていた。両方のレジストリ領域を掃除する処理には上流の 3.4 より前の版との互換性という理由がある。現行の両製品で ID を共有し続ける理由は、照合した履歴から確認できなかった。
+共通 ID は上流からの継承と推定する。C1 の識別子分離はプロセスや転送先を対象としていた。両方のレジストリ領域を掃除する処理には上流の 3.4 より前の版との互換性という理由があった。両製品で ID を共有し続ける理由は、照合した履歴から確認できなかった。
 
 ## 決定
 
@@ -30,7 +30,7 @@ Win32 版の SolokPDF はプレビュー、サムネイル、検索フィルタ�
 
 ## 関連 ADR
 
-- [ADR-007 の決定](007-separate-solokpdf-identity.md#決定) — アプリの識別子の分離を Explorer 拡張に広げる提案。
+- [ADR-007 の決定](007-separate-solokpdf-identity.md#決定) — アプリの識別子の分離を Explorer 拡張に広げる。
 
 ## 参照
 
@@ -38,4 +38,5 @@ Win32 版の SolokPDF はプレビュー、サムネイル、検索フィルタ�
 
 - C1 の `a582567e7`、3.4 より前の版からの更新を扱った `1efa6e5ff`、別の CLSID を持つプレビュー・サムネイルを保護する `ec4a9a5b6`。 [C1 の履歴](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#c-coexistence-with-sumatrapdf) · [上流取り込み](../upstream-merges.md)
 - `kPdfPreviewClsid`、`kPdfFilterClsid`、`kPdfFilterHandler`、`InstallPreviewDll`、`UninstallPreviewDll`、`InstallSearchFilter`、`UninstallSearchFilter`。 [RegistryPreview.h](../../../src/RegistryPreview.h) · [RegistrySearchFilter.h](../../../src/RegistrySearchFilter.h) · [RegistryPreview.cpp](../../../src/RegistryPreview.cpp) · [RegistrySearchFilter.cpp](../../../src/RegistrySearchFilter.cpp)
-- `InstallerThread` の旧登録解除、`RunUninstaller` の登録検出と解除。 [Installer.cpp](../../../src/Installer.cpp) · [Uninstaller.cpp](../../../src/Uninstaller.cpp) · [共存時の確認項目](inventory.md#sumatrapdf-との共存の照合)
+- 2026-11-29 に Debug で `PreviewHandlersTest` を実行し、隔離した両登録範囲で、旧登録の移行、他製品の登録の保持、明示切り替えを確認した。 [Sumatra_ut.cpp](../../../src/tests/Sumatra_ut.cpp) · [UpdateShellExtensions](../../../src/InstallerCommon.cpp)
+- 同日に、登録データを使わず Debug DLL が新しい PDF CLSID でオブジェクトを生成することを確認した。非表示デスクトップのインストーラー試験では置換オプションの既定値と明示指定を確認した。 [PdfPreviewDll.cpp](../../../src/previewer/PdfPreviewDll.cpp) · [SearchFilterDll.cpp](../../../src/ifilter/SearchFilterDll.cpp) · [issue-6442](../../../tests/issue-6442.ts)

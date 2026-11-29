@@ -637,6 +637,7 @@ export const tests: NamedTest[] = [
   // first: it drives the home page, whose thumbnail selection follows the
   // mouse, so it is the one test that cares what the machine was doing before
   ["issue-5978", issue5978],
+  ["issue-6442", issue6442],
   ["lint-app-input", lintAppInput],
   ["app-unit-tests", appUnitTests],
   ["issue-6464", issue6464],
@@ -1183,7 +1184,6 @@ export const tests: NamedTest[] = [
   ["file-link-no-dest", fileLinkNoDest],
   ["control-pipe-busy", controlPipeBusy],
   ["issue-6441", issue6441],
-  ["issue-6442", issue6442],
   ["issue-6444", issue6444],
   ["issue-6455", issue6455],
   ["issue-6459", issue6459],

@@ -24,7 +24,6 @@ import {
   getControlText,
   getWindowRect,
   getWindowLong,
-  getWindowText,
   GWL_STYLE,
   isWindowVisible,
   postMessage,
@@ -49,14 +48,14 @@ const DESKTOP_LABEL = "desktop shortcut";
 type Ctrl = { hwnd: number; text: string; r: Rect };
 
 export function buttons(frame: number): Ctrl[] {
-  const res: Ctrl[] = [];
+  const handles: number[] = [];
   enumChildWindows(frame, (h) => {
-    if (getClassName(h) === "Button") {
-      res.push({ hwnd: h, text: getWindowText(h).replaceAll("&", ""), r: getWindowRect(h) });
+    if (getClassName(h).toLowerCase() === "button") {
+      handles.push(h);
     }
     return true;
   });
-  return res;
+  return handles.map((hwnd) => ({ hwnd, text: getControlText(hwnd).replaceAll("&", ""), r: getWindowRect(hwnd) }));
 }
 
 function isCheckbox(c: Ctrl): boolean {
@@ -65,9 +64,13 @@ function isCheckbox(c: Ctrl): boolean {
 
 // the visible option checkboxes, top to bottom, after the Options button showed them
 export async function showOptions(frame: number): Promise<Ctrl[]> {
-  const opts = buttons(frame).find((b) => b.text.endsWith("Options"));
+  for (let i = 0; i < 50 && !isWindowVisible(frame); i++) {
+    await sleep(100);
+  }
+  const controls = buttons(frame);
+  const opts = controls.find((b) => b.text.endsWith("Options"));
   if (!opts) {
-    throw new Error("installer-desktop-shortcut: no Options button");
+    throw new Error(`installer-desktop-shortcut: no Options button in ${JSON.stringify(controls.map((b) => b.text))}`);
   }
   const visibleChecks = () => buttons(frame).filter((b) => isCheckbox(b) && isWindowVisible(b.hwnd));
   if (visibleChecks().length === 0) {

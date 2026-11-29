@@ -10,6 +10,7 @@
 
 #include "DocController.h"
 #include "EngineBase.h"
+#include "RegistryShell.h"
 #include "RegistryPreview.h"
 #include "PdfPreview.h"
 #include "SumatraLog.h"
@@ -157,7 +158,14 @@ STDAPI DllRegisterServer() {
     // in 3.4 we call this code from the installer
     // pre-3.4 we would write to both HKLM (if permissions) and HKCU
     // in 3.4+ this will only install for current user (HKCU)
+#if defined(SOLOKPDF_PDFIUM) || defined(SOLOKPDF_SHELL)
+    bool ok = InstallPreviewDll(dllPath, false, {kAllPreviewExts, kAllPreviewExts}, ShellHandlerChoice::Replace);
+    if (ok) {
+        ok = UninstallPreviewDll(dllPath, HKEY_CURRENT_USER, {kAllPreviewExts, kAllPreviewExts});
+    }
+#else
     bool ok = InstallPreviewDll(dllPath, false, {kAllPreviewExts, kAllPreviewExts});
+#endif
     if (!ok) {
         log(StrL("DllRegisterServer failed!\n"));
         return E_FAIL;
@@ -168,7 +176,11 @@ STDAPI DllRegisterServer() {
 STDAPI DllUnregisterServer() {
     log(StrL("DllUnregisterServer\n"));
 
+#if defined(SOLOKPDF_PDFIUM) || defined(SOLOKPDF_SHELL)
+    bool ok = UninstallPreviewDll(GetSelfExePathTemp(), HKEY_CURRENT_USER);
+#else
     bool ok = UninstallPreviewDll();
+#endif
     if (!ok) {
         log(StrL("DllUnregisterServer failed!\n"));
         return E_FAIL;

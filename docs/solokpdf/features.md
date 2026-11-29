@@ -131,6 +131,12 @@ SolokPDF disables upstream update checks, commands and settings UI. Existing
   website and manual. Upstream's author's product promos are not shown.
 - The default-app association works through `Applications\SolokPDF.exe`;
   installer behavior remains unvalidated.
+- The installer uses SolokPDF CLSIDs for Explorer previews, thumbnails and
+  search filters. **Replace existing handlers for selected features** permits
+  changing the current handler for the selected options. Silent installs use
+  `-replace-shell-handlers` with `-with-preview`, `-with-thumbnails` or
+  `-with-filter` for the same choice. The option applies to the installation's
+  registry scope.
 - Copyright/license files remain unchanged. The package includes root notices,
   vendored license files and all PDFium `licenses/` texts plus the pin manifest.
   MuPDF and its AGPL obligations remain because the fallback/library remain.

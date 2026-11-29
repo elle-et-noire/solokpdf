@@ -94,6 +94,7 @@ const args = [
     "WithThumbnails", "with-thumbnails",
     "TestApp", "testapp",
     "CrashDumpHelper", "crash-dump-helper",
+    "ReplaceShellHandlers", "replace-shell-handlers",
 ];
 
 function generateCode(): string {

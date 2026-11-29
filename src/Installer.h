@@ -92,6 +92,8 @@ void UnRegisterPreviewer();
 void RegisterSearchFilter(bool allUsers, Str installDir);
 void UnRegisterSearchFilter();
 
+void UpdateShellExtensions(const struct Flags& cli, const PreviewHandlers& which);
+
 // Unregister shell extensions and kill processes holding install-dir files
 // so ExtractInstallerFiles can overwrite PdfFilter.dll / PdfPreview.dll / etc.
 // Call before extracting over an existing install. removedOut (optional) is

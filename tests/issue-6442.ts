@@ -1,10 +1,10 @@
 // Installer options for Explorer previews and thumbnails are separate (issue #6442):
 //  - -with-thumbnails checks "thumbnails", -with-preview checks "previews"
-//  - -with-preview alone leaves "thumbnails" unchecked
+//  - choosing one leaves the other's default in place
+//  - SolokPDF's replacement option is opt-in
 //  - the option checkboxes don't overlap and fit above the button row
 //
-// Only drives the installer window; it never installs. A checkbox is also
-// checked when this machine has that handler registered, so those parts are skipped then.
+// Only drives the installer window; it never installs.
 // Registration itself is covered by PreviewHandlersTest in src/tests/Sumatra_ut.cpp.
 //
 // Run: bun tests/issue-6442.ts [--no-build]
@@ -14,23 +14,15 @@ import { mkdirSync, rmSync } from "node:fs";
 import { basename } from "node:path";
 import { IS_MAC } from "./host.ts";
 import { buttons, checkLayout, showOptions } from "./installer-desktop-shortcut.ts";
-import { EXE, runStandalone, tmpPath, USE_NG } from "./util.ts";
+import { APP_NAME, EXE, runStandalone, tmpPath, USE_NG } from "./util.ts";
 import { killAndWait } from "./win-automation.ts";
-import { postMessage, sendMessage, sleep, waitForTopWindow, WM_CLOSE } from "./winapi.ts";
+import { postMessage, sendMessage, waitForTopWindow, WM_CLOSE } from "./winapi.ts";
 
 const BM_GETCHECK = 0x00f0;
 const BST_CHECKED = 1;
-const kPreviewIid = "{8895b1c6-b41f-4c1c-a562-0d564250836f}";
-const kThumbnailIid = "{e357fccd-a995-4576-b01f-234630154e96}";
-const kPdfPreviewClsid = "{3D3B1846-CC43-42AE-BFF9-D914083C2BA3}";
+const replaceLabel = "Replace existing handlers";
 
-type Options = { preview: boolean; thumbnails: boolean };
-
-// our handler for .pdf is registered on this machine
-function isOurPdfHandler(iid: string): boolean {
-  const p = Bun.spawnSync(["reg", "query", `HKCR\\.pdf\\shellex\\${iid}`, "/ve"]);
-  return p.stdout.toString().toUpperCase().includes(kPdfPreviewClsid);
-}
+type Options = { preview: boolean; thumbnails: boolean; replace?: boolean };
 
 async function installerOptions(installDir: string, extra: string[]): Promise<Options> {
   const proc = Bun.spawn([EXE, "-for-testing", "-lang", "en", "-install", "-d", installDir, ...extra], {
@@ -42,7 +34,6 @@ async function installerOptions(installDir: string, extra: string[]): Promise<Op
     if (!frame) {
       throw new Error("issue-6442: installer window did not appear");
     }
-    await sleep(500);
     const checks = await showOptions(frame);
     const opts = buttons(frame).find((b) => b.text.endsWith("Options"));
     if (!opts) {
@@ -56,7 +47,10 @@ async function installerOptions(installDir: string, extra: string[]): Promise<Op
       }
       return Number(sendMessage(c.hwnd, BM_GETCHECK, 0, 0)) === BST_CHECKED;
     };
-    const res = { preview: isChecked("show previews"), thumbnails: isChecked("show thumbnails") };
+    const res: Options = { preview: isChecked("show previews"), thumbnails: isChecked("show thumbnails") };
+    if (checks.some((c) => c.text.includes(replaceLabel))) {
+      res.replace = isChecked(replaceLabel);
+    }
     postMessage(frame, WM_CLOSE, 0, 0);
     return res;
   } finally {
@@ -77,24 +71,27 @@ export async function testit(): Promise<void> {
   rmSync(installDir, { recursive: true, force: true });
   mkdirSync(installDir, { recursive: true });
 
+  const baseline = await installerOptions(installDir, []);
   const thumbs = await installerOptions(installDir, ["-with-thumbnails"]);
   if (!thumbs.thumbnails) {
     throw new Error("issue-6442: -with-thumbnails left the thumbnails option unchecked");
   }
-  if (!thumbs.preview && isOurPdfHandler(kPreviewIid)) {
-    throw new Error("issue-6442: the previews option is unchecked though our preview handler is registered");
+  if (thumbs.preview !== baseline.preview) {
+    throw new Error("issue-6442: -with-thumbnails changed the previews option");
   }
 
   const preview = await installerOptions(installDir, ["-with-preview"]);
   if (!preview.preview) {
     throw new Error("issue-6442: -with-preview left the previews option unchecked");
   }
-  if (isOurPdfHandler(kThumbnailIid)) {
-    console.log("issue-6442: skip -with-preview alone check, this machine has our thumbnail handler");
-    return;
+  if (preview.thumbnails !== baseline.thumbnails) {
+    throw new Error("issue-6442: -with-preview changed the thumbnails option");
   }
-  if (preview.thumbnails) {
-    throw new Error("issue-6442: -with-preview checked the thumbnails option");
+  if (APP_NAME === "SolokPDF") {
+    const replace = await installerOptions(installDir, ["-with-preview", "-replace-shell-handlers"]);
+    if (baseline.replace !== false || preview.replace !== false || replace.replace !== true) {
+      throw new Error("issue-6442: replacing existing handlers requires explicit selection");
+    }
   }
 }
 

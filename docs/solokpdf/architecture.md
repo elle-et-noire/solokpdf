@@ -10,7 +10,9 @@ SolokPDF の Win32 ビルドは `SolokPDF.exe`、`SOLOK_PDF_FRAME`、DDE サー�
 
 設定は `SolokPDF-settings.txt` に保存する。インストール版の既定は `%LOCALAPPDATA%\SolokPDF`、ポータブル版は書き込み可能な実行ファイルのディレクトリ。`-appdata` で上書きできる。ログなどのビルド別データは `%LOCALAPPDATA%\SolokPDF-data` に置く。インストーラーが旧 Roaming からコピーする設定も SolokPDF のファイル名に限り、コピー先に設定があれば保持する。上流の更新確認・適用は無効にし、設定形式は維持する。
 
-既定アプリ候補の登録、Open With、アンインストール情報にはアプリ名を使う。QuickLook のクラス・ミューテックス・自動起動名、プレビューのログも SolokPDF 用。Explorer のプレビュー、サムネイル、検索フィルターの登録には共通の CLSID や拡張子キーが残る。 [機能](features.md#portable-identity) · [共存の照合と未確認点](adr/inventory.md#sumatrapdf-との共存の照合) · [登録分離の提案](adr/011-own-explorer-handler-registrations.md#決定)
+既定アプリ候補の登録、Open With、アンインストール情報にはアプリ名を使う。QuickLook のクラス・ミューテックス・自動起動名、プレビューのログも SolokPDF 用。 [機能](features.md#portable-identity) · [共存の照合](adr/inventory.md#sumatrapdf-との共存の照合)
+
+Explorer のプレビュー、サムネイル、検索フィルターは SolokPDF 用の CLSID を使う。更新・解除では、インストール先と同じ登録範囲の DLL パスで所有権を確認する。旧 CLSID も同じ条件で移行・解除する。拡張子キーで他のハンドラーが選ばれている場合は、利用者の明示選択で切り替える。 [ADR-011 の決定](adr/011-own-explorer-handler-registrations.md#決定)
 
 ## PDF エンジンの役割
 
