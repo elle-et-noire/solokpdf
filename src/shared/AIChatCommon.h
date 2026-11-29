@@ -16,7 +16,15 @@ struct AIChatSessionInfo {
     Str display;
     Str project;
     i64 timestamp;
+    bool folderHistory = false;
 };
+
+#if !defined(SUMATRA_NG)
+void CollectCodexDocSessions(Str document, Vec<AIChatSessionInfo>& sessions);
+void RecordCodexSession(Str id, Str document, Str question);
+TempStr CodexSavedTitleTemp(Str id);
+bool RenameCodexSession(Str id, Str name);
+#endif
 
 class AIChatJsonlReader : NonCopyable {
     Str data;

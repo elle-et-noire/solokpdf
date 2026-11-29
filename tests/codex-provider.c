@@ -6,6 +6,11 @@ int main(int argc, char** argv) {
         return 1;
     }
     const char* prompt = argc > 1 ? argv[argc - 1] : "";
+    if (strstr(prompt, "First question about A")) {
+        puts("{\"type\":\"thread.started\",\"thread_id\":\"10000000-0000-4000-8000-000000000001\"}");
+    } else if (strstr(prompt, "First question about B")) {
+        puts("{\"type\":\"thread.started\",\"thread_id\":\"10000000-0000-4000-8000-000000000002\"}");
+    }
     if (strstr(prompt, "codex-turn-failed")) {
         puts("{\"type\":\"turn.failed\",\"error\":{\"message\":\"Selected model requires a newer CLI\"}}");
         return 1;

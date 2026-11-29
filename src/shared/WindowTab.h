@@ -84,6 +84,11 @@ struct VimMark {
 struct AIChatTabState {
     ~AIChatTabState();
     Str sessionId;
+#if !defined(SUMATRA_NG)
+    Str codexNewDocument;
+    Str codexNewQuestion;
+    bool codexSessionChosen = false;
+#endif
     str::Builder chatLog;
     AIChatAPIRequest* apiRequest = nullptr;
     str::Builder apiMessages;

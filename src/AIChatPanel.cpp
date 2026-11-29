@@ -171,6 +171,31 @@ static void LayoutAIChatBox(MainWindow* win) {
 
 // --- Session combo ---
 
+static void LoadChatSession(MainWindow* win, AIChatProvider* p, WindowTab* tab, Str id) {
+    AIChatTabState* st = GetTabState(tab, win->aiChatProvider);
+    str::FreePtr(&st->codexNewDocument);
+    str::FreePtr(&st->codexNewQuestion);
+    str::ReplaceWithCopy(&st->sessionId, id);
+    st->chatLog.Reset();
+    AIChatResetAPI(st);
+    WebViewClearChat(win);
+    if (id) {
+        p->LoadSessionHistory(win, st->sessionId, path::GetDirTemp(tab->filePath));
+    }
+}
+
+static void UpdateRenameSession(MainWindow* win) {
+    AIChatTabState* st = GetTabState(win->CurrentTab(), win->aiChatProvider);
+    bool canRename = win->aiChatProvider == (int)AIChatBackend::Codex && st && st->sessionId &&
+                     IsAIChatSupportedForTab(win->CurrentTab()) && HasPermission(Perm::SavePreferences);
+    bool editing = canRename && win->aiChatRenaming;
+    win->aiChatSessionName->SetIsVisible(editing);
+    win->aiChatSessionCombo->SetIsVisible(!editing);
+    win->aiChatRenameBtn->SetIsVisible(canRename);
+    win->aiChatRenameBtn->SetIsEnabled(canRename && !st->process);
+    win->aiChatRenameBtn->SetText(editing ? StrL("Save Name") : StrL("Rename"));
+}
+
 static void PopulateSessionCombo(MainWindow* win) {
     AIChatProvider* p = CurrentProvider(win);
     if (!win->aiChatSessionCombo || !p) {
@@ -179,18 +204,34 @@ static void PopulateSessionCombo(MainWindow* win) {
 
     StrVec items;
     items.Append(StrL("+ New Session"));
+    win->aiChatSessionIds.Reset();
 
     WindowTab* tab = win->CurrentTab();
     AIChatTabState* st = GetTabState(tab, win->aiChatProvider);
     if (!tab || len(tab->filePath) == 0 || !st) {
         win->aiChatSessionCombo->SetItems(items);
         CbSetCurrentSelection(win->aiChatSessionCombo, 0);
+        UpdateRenameSession(win);
         return;
     }
 
     TempStr dir = path::GetDirTemp(tab->filePath);
     Vec<AIChatSessionInfo> sessions;
-    p->CollectSessions(dir, sessions);
+    bool codex = p->backend == AIChatBackend::Codex;
+    if (codex) {
+        CollectCodexDocSessions(tab->filePath, sessions);
+    } else {
+        p->CollectSessions(dir, sessions);
+    }
+
+    if (codex && !st->codexSessionChosen && IsAIChatSupportedForTab(tab)) {
+        st->codexSessionChosen = true;
+        for (const AIChatSessionInfo& session : sessions) {
+            if (session.folderHistory) continue;
+            str::ReplaceWithCopy(&st->sessionId, session.sessionId);
+            break;
+        }
+    }
 
     int selectedIdx = 0;
     bool foundCurrent = false;
@@ -199,7 +240,9 @@ static void PopulateSessionCombo(MainWindow* win) {
         if (len(display) == 0) {
             display = StrL("(no description)");
         }
-        items.Append(ShortenStringUtf8Temp(display, 50));
+        display = ShortenStringUtf8Temp(display, 50);
+        items.Append(sessions[i].folderHistory ? fmt("Folder history: %s", display) : display);
+        win->aiChatSessionIds.Append(sessions[i].sessionId);
         if (st->sessionId && str::Eq(st->sessionId, sessions[i].sessionId)) {
             selectedIdx = i + 1;
             foundCurrent = true;
@@ -208,13 +251,17 @@ static void PopulateSessionCombo(MainWindow* win) {
 
     // if current tab has a session but it wasn't found on disk, add it anyway
     if (st->sessionId && !foundCurrent) {
-        items.Append(StrL("(current session)"));
+        TempStr title = codex ? CodexSavedTitleTemp(st->sessionId) : TempStr{};
+        items.Append(len(title) ? title : StrL("(current session)"));
+        win->aiChatSessionIds.Append(st->sessionId);
         selectedIdx = len(sessions) + 1;
     }
 
     win->aiChatSessionCombo->SetItems(items);
     CbSetCurrentSelection(win->aiChatSessionCombo, selectedIdx);
     AIChatFreeSessions(sessions);
+    UpdateRenameSession(win);
+    LayoutAIChatBox(win);
 }
 
 static void OnSessionComboChange(MainWindow* win) {
@@ -226,37 +273,72 @@ static void OnSessionComboChange(MainWindow* win) {
 
     WindowTab* tab = win->CurrentTab();
     AIChatTabState* st = GetTabState(tab, win->aiChatProvider);
-    if (!tab || len(tab->filePath) == 0 || !st) {
+    if (!tab || len(tab->filePath) == 0 || !st || st->turnId) {
         return;
     }
 
     if (sel == 0) {
         // "New Session" — clear current session
         AIChatLog(p->logger, StrL("session"), StrL("new"));
-        str::ReplaceWithCopy(&st->sessionId, Str{});
-        st->chatLog.Reset();
-        AIChatResetAPI(st);
-        WebViewClearChat(win);
+        LoadChatSession(win, p, tab, {});
+        UpdateRenameSession(win);
+        LayoutAIChatBox(win);
         return;
     }
 
-    // re-collect sessions to get the ID
-    TempStr dir = path::GetDirTemp(tab->filePath);
-    Vec<AIChatSessionInfo> sessions;
-    p->CollectSessions(dir, sessions);
-
     int sessionIdx = sel - 1;
-    if (sessionIdx >= 0 && sessionIdx < len(sessions)) {
-        AIChatLog(p->logger, StrL("session"), sessions[sessionIdx].sessionId);
-        str::ReplaceWithCopy(&st->sessionId, sessions[sessionIdx].sessionId);
-        st->chatLog.Reset();
-        AIChatResetAPI(st);
-        WebViewClearChat(win);
-        p->LoadSessionHistory(win, st->sessionId, dir);
-        // LoadSessionHistory writes to the webview which rebuilds chatLog
+    if (sessionIdx >= 0 && sessionIdx < len(win->aiChatSessionIds)) {
+        Str id = win->aiChatSessionIds[sessionIdx];
+        AIChatLog(p->logger, StrL("session"), id);
+        if (!str::Eq(id, st->sessionId)) LoadChatSession(win, p, tab, id);
+        UpdateRenameSession(win);
+        LayoutAIChatBox(win);
+    }
+}
+
+static void EndRenameSession(MainWindow* win) {
+    win->aiChatRenaming = false;
+    UpdateRenameSession(win);
+    LayoutAIChatBox(win);
+    win->aiChatSessionCombo->SetFocus();
+}
+
+static void RenameChatSession(MainWindow* win) {
+    AIChatTabState* st = GetTabState(win->CurrentTab(), win->aiChatProvider);
+    if (!st || len(st->sessionId) == 0 || st->turnId) return;
+    if (win->aiChatRenaming) {
+        TempStr name = HwndGetTextTemp(win->aiChatSessionName->hwnd);
+        if (!RenameCodexSession(st->sessionId, name)) {
+            WebViewAddError(win, StrL("Could not save the session name. Enter a name and try again."));
+            return;
+        }
+        EndRenameSession(win);
+        PopulateSessionCombo(win);
+        return;
     }
 
-    AIChatFreeSessions(sessions);
+    win->aiChatRenaming = true;
+    int sel = CbGetCurrentSelection(win->aiChatSessionCombo);
+    Str title = sel > 0 && sel < len(win->aiChatSessionCombo->items) ? win->aiChatSessionCombo->items[sel] : Str{};
+    str::TrimPrefix(title, StrL("Folder history: "));
+    HwndSetText(win->aiChatSessionName->hwnd, title);
+    UpdateRenameSession(win);
+    LayoutAIChatBox(win);
+    EditSetFocus(win->aiChatSessionName);
+    SendMessageW(win->aiChatSessionName->hwnd, EM_SETSEL, 0, -1);
+}
+
+static LRESULT CALLBACK WndProcChatSessionName(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR data) {
+    if (msg == WM_KEYDOWN && (wp == VK_ESCAPE || wp == VK_RETURN)) {
+        MainWindow* win = (MainWindow*)data;
+        if (wp == VK_ESCAPE)
+            EndRenameSession(win);
+        else
+            RenameChatSession(win);
+        return 0;
+    }
+    if (msg == WM_CHAR && (wp == VK_ESCAPE || wp == VK_RETURN)) return 0;
+    return DefSubclassProc(hwnd, msg, wp, lp);
 }
 
 // --- Settings <-> UI ---
@@ -359,12 +441,17 @@ void UpdateAIChatPanelForCurrentTab(MainWindow* win) {
         win->aiChatStopBtn->SetIsVisible(working);
         win->aiChatStopBtn->SetIsEnabled(working);
     }
+    UpdateRenameSession(win);
     LayoutAIChatBox(win);
 }
 
 // --- Stream updates (posted from the reader thread) ---
 
 void OnAIChatFinished(MainWindow* win, AIChatProvider* p, AIChatTabState* st, bool isActiveTab) {
+    if (st) {
+        str::FreePtr(&st->codexNewDocument);
+        str::FreePtr(&st->codexNewQuestion);
+    }
     if (st && st->process) {
         if (WaitForSingleObject(st->process, 0) == WAIT_OBJECT_0) {
             DWORD exitCode = 0;
@@ -662,6 +749,10 @@ static void SendAIChatMessage(MainWindow* win) {
     }
 
     st->process = launch.hProcess;
+    if (p->backend == AIChatBackend::Codex && isNewSession) {
+        str::ReplaceWithCopy(&st->codexNewDocument, filePath);
+        str::ReplaceWithCopy(&st->codexNewQuestion, input);
+    }
     AIChatLog(p->logger, StrL(">>> start"), fmt("pid %lu", launch.processId));
 
     auto* ctx = new AIChatReadThreadCtx();
@@ -671,6 +762,7 @@ static void SendAIChatMessage(MainWindow* win) {
     ctx->stream.sessionId = str::Dup(st->sessionId ? st->sessionId : kAIChatPendingSessionId());
     st->turnId = AIChatNewTurnId();
     ctx->stream.turnId = st->turnId;
+    SetAIChatWorking(win, true);
     RunAsync(MkFunc0(AIChatReadThread, ctx), StrL("AIChatReadThread"));
 }
 
@@ -724,8 +816,10 @@ static LRESULT CALLBACK WndProcAIChatBox(HWND hwnd, UINT msg, WPARAM wp, LPARAM 
         case WM_TIMER:
             if (wp == kTimerAutoSelectSession) {
                 KillTimer(hwnd, kTimerAutoSelectSession);
-                AutoSelectRecentSession(win);
-                PopulateSessionCombo(win);
+                if (win->aiChatProvider != (int)AIChatBackend::Codex) {
+                    AutoSelectRecentSession(win);
+                    PopulateSessionCombo(win);
+                }
             } else if (wp == kTimerWebViewSize) {
                 KillTimer(hwnd, kTimerWebViewSize);
                 if (win->aiChatWebView) {
@@ -908,6 +1002,9 @@ void UpdateAIChatTheme(MainWindow* win) {
     if (win->aiChatInput) {
         win->aiChatInput->SetColors(txtCol, bgCol);
     }
+    if (win->aiChatSessionName) {
+        win->aiChatSessionName->SetColors(txtCol, bgCol);
+    }
     if (win->aiChatCheckbox) {
         win->aiChatCheckbox->SetColors(txtCol, bgCol);
     }
@@ -961,6 +1058,21 @@ void CreateAIChatPanel(MainWindow* win) {
         win->aiChatSessionCombo = new DropDown();
         win->aiChatSessionCombo->Create(args);
         win->aiChatSessionCombo->onSelectionChanged = MkFunc0(OnSessionComboChange, win);
+    }
+    {
+        Edit::CreateArgs args;
+        args.parent = win->hwndAiChatBox;
+        args.font = font;
+        args.withBorder = true;
+        args.cueText = StrL("Conversation name");
+        win->aiChatSessionName = new Edit();
+        win->aiChatSessionName->Create(args);
+        win->aiChatSessionName->SetIsVisible(false);
+        SetWindowSubclass(win->aiChatSessionName->hwnd, WndProcChatSessionName, NextSubclassId(), (DWORD_PTR)win);
+
+        win->aiChatRenameBtn = NewThemedButton(win->hwndAiChatBox, StrL("Rename"), font, false);
+        win->aiChatRenameBtn->onClick = MkFunc0(RenameChatSession, win);
+        win->aiChatRenameBtn->SetIsVisible(false);
     }
 
     // webview deferred
@@ -1044,7 +1156,12 @@ void CreateAIChatPanel(MainWindow* win) {
         auto* vbox = new VBox();
         vbox->alignCross = CrossAxisAlign::Stretch;
         vbox->AddChild(win->aiChatHeader);
-        vbox->AddChild(win->aiChatSessionCombo);
+        auto* sessionRow = new HBox();
+        sessionRow->alignCross = CrossAxisAlign::Stretch;
+        sessionRow->AddChild(win->aiChatSessionCombo, 1);
+        sessionRow->AddChild(win->aiChatSessionName, 1);
+        sessionRow->AddChild(win->aiChatRenameBtn);
+        vbox->AddChild(sessionRow);
         win->aiChatWebViewSlot = new Spacer(0, 0);
         vbox->AddChild(win->aiChatWebViewSlot, 1);
         vbox->AddChild(inputRow);
@@ -1069,6 +1186,7 @@ void UpdateAIChatDpi(MainWindow* win, int dpi) {
     PlatformFont* labelFont = GetAppSidebarLabelFontForDpi(dpi);
     win->aiChatLabel->font = labelFont;
     win->aiChatSessionCombo->SetFont(font);
+    win->aiChatSessionName->SetFont(font);
     win->aiChatModelCombo->SetFont(font);
     win->aiChatOptionCombo->SetFont(font);
     win->aiChatCheckbox->SetFont(font);
@@ -1077,6 +1195,8 @@ void UpdateAIChatDpi(MainWindow* win, int dpi) {
     int padY = DpiScaleByDpi(dpi, 5);
     int padX = DpiScaleByDpi(dpi, 12);
     win->aiChatStopBtn->textPadding = Insets{padY, padX, padY, padX};
+    win->aiChatRenameBtn->font = font;
+    win->aiChatRenameBtn->textPadding = Insets{padY, padX, padY, padX};
     if (win->aiChatHeader && win->aiChatHeader->ChildrenCount() > 1) {
         ApplyLabelWithCloseDpi(win->aiChatLabel, AsVirtCloseButton(win->aiChatHeader->LayoutChildAt(1)), dpi);
     }
@@ -1146,7 +1266,7 @@ void OnAIChatToggle(MainWindow* win, int providerId) {
         // if the webview was recreated (provider change), its navigationCompleted
         // callback replays the chat once the new page has loaded
         // defer auto-select so SetHtml has time to load the page
-        SetTimer(win->hwndAiChatBox, kTimerAutoSelectSession, 500, nullptr);
+        if (p->backend != AIChatBackend::Codex) SetTimer(win->hwndAiChatBox, kTimerAutoSelectSession, 500, nullptr);
     }
     ScheduleUiUpdate(win);
 }
@@ -1157,6 +1277,7 @@ void OnAIChatTabChanged(MainWindow* win) {
         return;
     }
     WindowTab* tab = win->CurrentTab();
+    win->aiChatRenaming = false;
 
     // the tab we switched to may have a different provider's panel open
     AIChatBackend open = AIChatGetTabPanelOpen(tab);
@@ -1231,6 +1352,10 @@ void DestroyAIChatPanel(MainWindow* win) {
     win->aiChatWebViewSlot = nullptr;
     win->aiChatLabel = nullptr;
     win->aiChatSessionCombo = nullptr;
+    win->aiChatSessionIds.Reset();
+    win->aiChatSessionName = nullptr;
+    win->aiChatRenameBtn = nullptr;
+    win->aiChatRenaming = false;
     win->aiChatModelCombo = nullptr;
     win->aiChatOptionCombo = nullptr;
     win->aiChatCheckbox = nullptr;

@@ -295,6 +295,10 @@ AIChatTabState::~AIChatTabState() {
     AIChatCancelAPI(this);
     str::Free(apiIdentity);
     str::Free(sessionId);
+#if !defined(SUMATRA_NG)
+    str::Free(codexNewDocument);
+    str::Free(codexNewQuestion);
+#endif
 }
 
 void AIChatResetAPI(AIChatTabState* state) {

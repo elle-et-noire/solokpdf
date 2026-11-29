@@ -17,6 +17,10 @@
 
 #include "Settings.h"
 #include "AppSettings.h"
+#if !defined(SUMATRA_NG)
+#include "AppTools.h"
+#include "SumatraPDF.h"
+#endif
 #include "Translations.h"
 
 #include "AIChatTypes.h"
@@ -264,16 +268,15 @@ static TempStr CodexErrorMessageTemp(Str line) {
 // --- Session history ---
 
 static TempStr CodexSessionsRootTemp() {
-    TempStr userProfile = AIChatHomeDirTemp();
-    if (len(userProfile) == 0) {
-        return {};
-    }
-    return fmt("%s\\.codex\\sessions", userProfile);
+    return path::JoinTemp(CodexHomeTemp(), StrL("sessions"));
 }
 
 static TempStr NormalizeCodexPathTemp(Str path) {
     if (len(path) == 0) {
         return {};
+    }
+    if (str::TrimPrefix(path, StrL("\\\\?\\UNC\\"))) {
+        return str::JoinTemp(StrL("\\\\"), path);
     }
     str::TrimPrefix(path, StrL("\\\\?\\"));
     return str::DupTemp(path);
@@ -293,11 +296,7 @@ static bool IsCodexRolloutFileName(Str name) {
 }
 
 static Str GetCodexSessionDescription(Str sessionId) {
-    TempStr userProfile = AIChatHomeDirTemp();
-    TempStr historyPath = len(userProfile) > 0 ? fmt("%s\\.codex\\history.jsonl", userProfile) : TempStr();
-    if (len(historyPath) == 0) {
-        return str::Dup(StrL("(no description)"));
-    }
+    TempStr historyPath = path::JoinTemp(CodexHomeTemp(), StrL("history.jsonl"));
     Str data = file::ReadFile(historyPath);
     if (len(data) == 0) {
         return str::Dup(StrL("(no description)"));
@@ -307,55 +306,228 @@ static Str GetCodexSessionDescription(Str sessionId) {
     return result ? result : str::Dup(StrL("(no description)"));
 }
 
-static bool ParseCodexRolloutMetaLine(Str line, Str matchDir, Str* sessionIdOut) {
-    if (!str::Contains(line, StrL("\"type\":\"session_meta\""))) {
+#if !defined(SUMATRA_NG)
+constexpr int kCodexTitleLength = 50;
+
+static TempStr CodexTitleTemp(Str text) {
+    str::Builder clean;
+    for (int i = 0; i < len(text); i++) {
+        char c = text.s[i];
+        if ((u8)c >= ' ' && !str::IsWs(c)) {
+            clean.AppendChar(c);
+        } else if (len(clean) && clean.LastChar() != ' ') {
+            clean.AppendChar(' ');
+        }
+    }
+    Str title = ToStr(clean);
+    str::TrimWSInPlace(title, str::TrimOpt::Both);
+    return len(title) > 0 ? ShortenStringUtf8Temp(str::DupTemp(title), kCodexTitleLength) : TempStr{};
+}
+
+static bool IsCodexSessionId(Str id) {
+    if (len(id) != 36) {
         return false;
     }
-    Str payload;
-    str::Cut(line, StrL("\"payload\":"), nullptr, &payload);
-    TempStr cwd = payload ? AIChatJsonStrTemp(payload, StrL("cwd")) : TempStr();
-    TempStr id = payload ? AIChatJsonStrTemp(payload, StrL("id")) : TempStr();
-    if (len(cwd) == 0 || len(id) == 0 || !CodexPathsEqual(cwd, matchDir)) {
-        return false;
+    for (int i = 0; i < len(id); i++) {
+        char c = id.s[i];
+        bool sep = i == 8 || i == 13 || i == 18 || i == 23;
+        if (sep ? c != '-' : !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))) {
+            return false;
+        }
     }
-    *sessionIdOut = str::Dup(id);
     return true;
 }
 
-static void TryAddCodexSession(Str rolloutPath, const FILETIME& ft, Str matchDir, Vec<AIChatSessionInfo>& sessions) {
-    Str data = file::ReadFile(rolloutPath);
-    if (len(data) == 0) {
+static TempStr CodexSessionFileTemp(Str id, Str suffix) {
+    if (!HasPermission(Perm::DiskAccess) || !IsCodexSessionId(id)) {
+        return {};
+    }
+    return path::JoinTemp(GetAppDataDirTemp(), StrL("codex-sessions"), fmt("%s%s", id, suffix));
+}
+
+static bool SaveCodexSessionFile(Str dst, Str data) {
+    if (len(dst) == 0 || !HasPermission(Perm::SavePreferences) || !dir::CreateAll(path::GetDirTemp(dst))) {
+        return false;
+    }
+    TempStr staged = file::CreateTempNear(dst);
+    if (len(staged) == 0) {
+        return false;
+    }
+    if (file::WriteFile(staged, data) && file::RenameReplace(dst, staged)) {
+        return true;
+    }
+    file::Delete(staged);
+    return false;
+}
+
+void RecordCodexSession(Str id, Str document, Str question) {
+    TempStr dst = CodexSessionFileTemp(id, StrL(".json"));
+    if (len(dst) == 0 || file::Exists(dst) || !HasPermission(Perm::SavePreferences)) {
         return;
     }
-    Str content = data;
-    Str firstLine;
-    Str rest;
-    if (!str::NextLine(content, firstLine, rest) || len(firstLine) == 0) {
-        str::Free(data);
-        return;
+    TempStr title = CodexTitleTemp(question);
+    TempStr data =
+        fmt("{\"document\":\"%s\",\"title\":\"%s\"}\n", json::EscapeStrTemp(document), json::EscapeStrTemp(title));
+    if (!SaveCodexSessionFile(dst, data)) {
+        logf("Could not save Codex session %s\n", id);
     }
-    TempStr line = str::DupTemp(firstLine);
+}
+
+bool RenameCodexSession(Str id, Str name) {
+    TempStr title = CodexTitleTemp(name);
+    return len(title) > 0 && SaveCodexSessionFile(CodexSessionFileTemp(id, StrL(".name")), title);
+}
+
+struct CodexSessionDoc {
+    Str path;
+    Str title;
+};
+
+static CodexSessionDoc ReadCodexSessionDoc(Str id) {
+    TempStr path = CodexSessionFileTemp(id, StrL(".json"));
+    if (len(path) == 0) {
+        return {};
+    }
+    Str data = file::ReadFile(path);
+    json::Reader reader(data);
+    CodexSessionDoc doc;
+    for (json::Value& v : reader) {
+        if (v.type != json::Type::String) continue;
+        if (json::PathMatch(v.path, StrL("/document"))) doc.path = v.value;
+        if (json::PathMatch(v.path, StrL("/title"))) doc.title = v.value;
+    }
+    str::Free(data);
+    return reader.Ok() ? doc : CodexSessionDoc{};
+}
+#endif
+
+static bool ParseCodexRolloutMeta(Str line, Str& id, Str& cwd) {
+    Str type;
+    json::Reader reader(line);
+    for (json::Value& v : reader) {
+        if (v.type != json::Type::String) continue;
+        if (json::PathMatch(v.path, StrL("/type"))) type = v.value;
+        if (json::PathMatch(v.path, StrL("/payload"), StrL("/id"))) id = v.value;
+        if (json::PathMatch(v.path, StrL("/payload"), StrL("/cwd"))) cwd = v.value;
+    }
+    return reader.Ok() && str::Eq(type, StrL("session_meta")) && len(id) > 0;
+}
+
+#if !defined(SUMATRA_NG)
+static TempStr CodexManualTitleTemp(Str id) {
+    TempStr path = CodexSessionFileTemp(id, StrL(".name"));
+    if (len(path) == 0) {
+        return {};
+    }
+    Str name = file::ReadFile(path);
+    TempStr title = CodexTitleTemp(name);
+    str::Free(name);
+    return title;
+}
+
+TempStr CodexSavedTitleTemp(Str id) {
+    TempStr title = CodexManualTitleTemp(id);
+    return len(title) > 0 ? title : ReadCodexSessionDoc(id).title;
+}
+
+static TempStr CodexProviderTitleTemp(Str names, Str id) {
+    Str title;
+    Str line;
+    while (str::NextLine(names, line, names)) {
+        if (!str::Contains(line, id)) continue;
+        Str rowId;
+        Str rowTitle;
+        json::Reader reader(line);
+        for (json::Value& v : reader) {
+            if (v.type != json::Type::String) continue;
+            if (json::PathMatch(v.path, StrL("/id"))) rowId = v.value;
+            if (json::PathMatch(v.path, StrL("/thread_name"))) rowTitle = v.value;
+        }
+        if (reader.Ok() && str::Eq(rowId, id)) title = rowTitle;
+    }
+    return CodexTitleTemp(title);
+}
+
+static TempStr ExtractCodexRolloutUserTextTemp(Str line);
+
+static TempStr CodexFirstQuestionTemp(AIChatJsonlReader& rollout) {
+    Str line;
+    while (rollout.Next(line)) {
+        TempStr text = ExtractCodexRolloutUserTextTemp(line);
+        if (len(text) == 0) continue;
+        if (str::StartsWith(text, StrL("The user is currently reading the file: "))) {
+            str::Cut(text, StrL("\n\n"), nullptr, &text);
+        }
+        return CodexTitleTemp(text);
+    }
+    return {};
+}
+
+static TempStr CodexSessionDateTemp(const FILETIME& ft) {
+    FILETIME local;
+    SYSTEMTIME time;
+    if (!FileTimeToLocalFileTime(&ft, &local) || !FileTimeToSystemTime(&local, &time)) {
+        return StrL("Session date unavailable");
+    }
+    return fmt("%04d-%02d-%02d %02d:%02d", time.wYear, time.wMonth, time.wDay, time.wHour, time.wMinute);
+}
+
+static Str CodexDocSessionTitle(Str id, Str names, Str recordedTitle, AIChatJsonlReader& rollout, const FILETIME& ft) {
+    TempStr title = CodexManualTitleTemp(id);
+    if (len(title) == 0) title = CodexProviderTitleTemp(names, id);
+    if (len(title) == 0) title = recordedTitle;
+    if (len(title) == 0) title = CodexFirstQuestionTemp(rollout);
+    if (len(title) == 0) {
+        Str prompt = GetCodexSessionDescription(id);
+        if (!str::Eq(prompt, StrL("(no description)"))) title = CodexTitleTemp(prompt);
+        str::Free(prompt);
+    }
+    return str::Dup(len(title) > 0 ? title : CodexSessionDateTemp(ft));
+}
+#endif
+
+static void TryAddCodexSession(Str rolloutPath, const FILETIME& ft, Str matchDir, Vec<AIChatSessionInfo>& sessions,
+                               Str document, Str names) {
+    AIChatJsonlReader rollout(rolloutPath);
+    Str line;
     Str sessionId;
-    if (!ParseCodexRolloutMetaLine(line, matchDir, &sessionId)) {
-        str::Free(data);
+    Str cwd;
+    if (!rollout.Next(line) || !ParseCodexRolloutMeta(line, sessionId, cwd)) {
         return;
     }
+    bool folderHistory = false;
+#if !defined(SUMATRA_NG)
+    CodexSessionDoc doc = document ? ReadCodexSessionDoc(sessionId) : CodexSessionDoc{};
+    folderHistory = document && len(doc.path) == 0;
+    if (doc.path) {
+        if (!str::Eq(NormalizeCodexPathTemp(doc.path), NormalizeCodexPathTemp(document))) return;
+    } else
+#endif
+        if (!CodexPathsEqual(cwd, matchDir)) {
+        return;
+    }
+
     i64 ts = AIChatFileTimeToMs(ft);
     for (int i = 0; i < len(sessions); i++) {
         if (str::Eq(sessions[i].sessionId, sessionId)) {
             sessions[i].timestamp = std::max(ts, sessions[i].timestamp);
-            str::Free(sessionId);
-            str::Free(data);
             return;
         }
     }
     AIChatSessionInfo si;
-    si.sessionId = sessionId;
+    si.sessionId = str::Dup(sessionId);
+#if !defined(SUMATRA_NG)
+    si.display = document ? CodexDocSessionTitle(sessionId, names, doc.title, rollout, ft)
+                          : GetCodexSessionDescription(sessionId);
+#else
+    (void)document;
+    (void)names;
     si.display = GetCodexSessionDescription(sessionId);
+#endif
     si.project = str::Dup(matchDir);
     si.timestamp = ts;
+    si.folderHistory = folderHistory;
     VecAppend(sessions, si);
-    str::Free(data);
 }
 
 // Walk ~/.codex/sessions/YYYY/MM/DD/ for a rollout file whose name ends with sessionId.jsonl
@@ -378,12 +550,13 @@ static TempStr FindCodexRolloutPathTemp(Str sessionId) {
 }
 
 // Scan ~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl for sessions with matching cwd
-static void CollectCodexSessions(Str dir, Vec<AIChatSessionInfo>& sessions) {
+static void CollectCodexSessions(Str dir, Vec<AIChatSessionInfo>& sessions, Str document = {}) {
     TempStr root = CodexSessionsRootTemp();
     if (len(root) == 0 || !dir::Exists(root)) {
         return;
     }
 
+    Str names = document ? file::ReadFile(path::JoinTemp(CodexHomeTemp(), StrL("session_index.jsonl"))) : Str{};
     DirIter di(root);
     di.includeFiles = true;
     di.includeDirs = false;
@@ -392,11 +565,18 @@ static void CollectCodexSessions(Str dir, Vec<AIChatSessionInfo>& sessions) {
         if (!IsCodexRolloutFileName(de->name)) {
             continue;
         }
-        TryAddCodexSession(de->filePath, de->modificationTime, dir, sessions);
+        TryAddCodexSession(de->filePath, de->modificationTime, dir, sessions, document, names);
     }
+    str::Free(names);
 
     AIChatSortSessionsByTimestampDesc(sessions);
 }
+
+#if !defined(SUMATRA_NG)
+void CollectCodexDocSessions(Str document, Vec<AIChatSessionInfo>& sessions) {
+    CollectCodexSessions(path::GetDirTemp(document), sessions, document);
+}
+#endif
 
 static bool IsCodexInjectedUserText(Str text) {
     if (len(text) == 0) {

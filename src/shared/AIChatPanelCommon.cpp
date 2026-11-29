@@ -344,6 +344,13 @@ static void ApplyAIChatUpdate(MainWindow* win, AIChatProvider* p, AIChatUpdateDa
                 AIChatLog(p->logger, StrL("<<< session"), data->text);
             }
             if (st && data->text) {
+#if !defined(SUMATRA_NG)
+                if (st->codexNewDocument) {
+                    RecordCodexSession(data->text, st->codexNewDocument, st->codexNewQuestion);
+                    str::FreePtr(&st->codexNewDocument);
+                    str::FreePtr(&st->codexNewQuestion);
+                }
+#endif
                 str::ReplaceWithCopy(&st->sessionId, data->text);
             }
             break;
