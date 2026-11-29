@@ -51,17 +51,12 @@ constexpr int kAdvQueryFontPx = 15;
 constexpr int kAdvTextFontPx = 13;
 constexpr int kAdvMetaFontPx = 12;
 constexpr int kAdvHintFontPx = 11;
-constexpr int kAdvRowDy = 24;
-constexpr int kAdvInsetDx = 8;
 constexpr int kAdvPadDx = 16;
 constexpr int kAdvGapDx = 8;
 constexpr int kAdvQueryPadDy = 6;
-constexpr int kAdvListPadDy = 4;
 constexpr int kAdvHelpPadDy = 8;
 constexpr int kAdvHelpGapDy = 3;
 constexpr int kAdvHelpLines = 4;
-constexpr int kAdvFootPadDy = 5;
-constexpr int kAdvRadius = 4;
 constexpr int kAdvFaintShift = 25;
 constexpr int kAdvHeaderShiftDy = 4;
 constexpr int kAdvSwatchDx = 12;
@@ -461,9 +456,9 @@ void AdvancedSettingsWnd::OnSelectionChanged() {
 // columns so long names and long values (e.g. InverseSearchCmdLine) don't
 // draw on top of each other (#5804).
 static void AdvSettingsItemColumns(const Rect& rc, Rect& rcName, Rect& rcVal, bool common = false) {
-    int pad = DpiScale(kAdvInsetDx);
     int gap = DpiScale(10);
-    int totalW = rc.dx - (2 * pad);
+    Rect text = DlgListTextRect(rc, DpiGet());
+    int totalW = text.dx;
     if (totalW < 1) {
         rcName = rc;
         rcVal = rc;
@@ -483,12 +478,11 @@ static void AdvSettingsItemColumns(const Rect& rc, Rect& rcName, Rect& rcVal, bo
     nameW = std::max(nameW, 1);
     valW = std::max(valW, 1);
 
-    rcName = rc;
-    rcName.x += pad;
+    rcName = text;
     rcName.dx = nameW;
 
-    rcVal = rc;
-    rcVal.x += rcVal.dx - pad - valW;
+    rcVal = text;
+    rcVal.x = text.Right() - valW;
     rcVal.dx = valW;
 }
 
@@ -497,8 +491,7 @@ static void AdvSettingsItemColumns(const Rect& rc, Rect& rcName, Rect& rcVal, bo
 static void DrawSectionRow(Gfx* gfx, Rect rc, SettingSection* sec, Color colMuted, bool isRtl) {
     PlatformFont* font = DlgUiFont(kAdvMetaFontPx);
     int shift = DpiScale(kAdvHeaderShiftDy);
-    Rect r = rc;
-    r.SubLR(DpiScale(kAdvInsetDx), DpiScale(kAdvInsetDx));
+    Rect r = DlgListTextRect(rc, DpiGet());
     r.y += shift;
     r.dy -= shift;
     u32 flags = gfxTextVCenter | gfxTextEllipsis | (isRtl ? (gfxTextRight | gfxTextRtl) : gfxTextLeft);
@@ -540,10 +533,10 @@ void AdvancedSettingsWnd::DrawListBoxItem(VirtListBox::DrawItemEvent* ev) {
         colText = GetSysColor(COLOR_WINDOWTEXT);
     }
     Color colMuted = ThemeWindowDarkerTextColor();
-    gfx->FillRect(rc, colBg);
     bool isRtl = HwndIsRtl(lb->GetHwnd());
 
     if (row.itemIdx < 0) {
+        gfx->FillRect(rc, colBg);
         DrawSectionRow(gfx, rc, (*m->sections)[row.sectionIdx], colMuted, isRtl);
         return;
     }
@@ -551,11 +544,7 @@ void AdvancedSettingsWnd::DrawListBoxItem(VirtListBox::DrawItemEvent* ev) {
     if (!CommonItemEnabled(item, *m->items)) {
         colText = colMuted;
     }
-    if (ev->selected) {
-        colBg = ThemeSelectionBg(colBg);
-        colText = ThemeSelectionText(colBg, colText);
-        gfx->FillRoundedRect(rc, DpiScale(kAdvRadius), colBg);
-    }
+    PaintDlgListRow(gfx, rc, DpiGet(), ev->selected, colBg, colText);
 
     PlatformFont* font = lb->font;
     Rect rcName{};
@@ -1508,19 +1497,8 @@ bool AdvancedSettingsWnd::Create(MainWindow* mainWin) {
 
     // the filter line: a bordered edit with the count at its right end, over a hairline
     {
-        Edit::CreateArgs args;
-        args.parent = hwnd;
-        args.isMultiLine = false;
-        args.withBorder = true;
-        args.cueText = Tr("Filter settings");
-        args.font = DlgUiFont(kAdvQueryFontPx);
-        args.isRtl = isRtl;
-        auto* c = new Edit();
-        c->SetColors(colTxt, colBg);
+        auto* c = NewDlgBorderedEdit(hwnd, DlgUiFont(kAdvQueryFontPx), Tr("Filter settings"));
         c->maxDx = 150;
-        HWND ok = c->Create(args);
-        ReportIf(!ok);
-        EditSetFieldMargins(c, hwnd);
         c->onTextChanged = MkMethod0<AdvancedSettingsWnd, &AdvancedSettingsWnd::QueryChanged>(this);
         editFilter = c;
 
@@ -1538,10 +1516,7 @@ bool AdvancedSettingsWnd::Create(MainWindow* mainWin) {
 
     {
         auto* c = new AdvSettingsListBox();
-        c->dpi = GetDpi();
-        c->font = DlgUiFont(kAdvTextFontPx);
-        c->itemDy = DpiScale(kAdvRowDy);
-        c->padding = DpiScaledInsets(kAdvListPadDy, kAdvInsetDx);
+        StyleSettingsList(c, GetDpi(), DlgUiFont(kAdvTextFontPx));
         c->onDrawItem =
             MkMethod1<AdvancedSettingsWnd, VirtListBox::DrawItemEvent*, &AdvancedSettingsWnd::DrawListBoxItem>(this);
         c->onMouseDown = MkMethod1<AdvSettingsListBox, VirtMouseEvent*, &AdvSettingsListBox::OnAdvMouseDown>(c);
@@ -1597,7 +1572,6 @@ bool AdvancedSettingsWnd::Create(MainWindow* mainWin) {
         auto* row = new HBox();
         row->alignMain = MainAxisAlign::MainStart;
         row->alignCross = CrossAxisAlign::CrossCenter;
-        row->gap = DpiScale(kAdvGapDx);
         row->rtl = isRtl;
 
         hintRow = new HBox();
@@ -1653,13 +1627,9 @@ bool AdvancedSettingsWnd::Create(MainWindow* mainWin) {
 
         btnCancel = NewDlgButton(hwnd, Tr("Cancel"), btnFont, DlgButtonStyle::Outline, false);
         btnCancel->onClick = MkMethod1<AdvancedSettingsWnd, VirtMouseEvent*, &AdvancedSettingsWnd::OnCancel>(this);
-        row->AddChild(btnCancel);
         btnSave = NewDlgButton(hwnd, Tr("Save"), btnFont, DlgButtonStyle::Filled, true);
         btnSave->onClick = MkMethod1<AdvancedSettingsWnd, VirtMouseEvent*, &AdvancedSettingsWnd::OnSave>(this);
-        row->AddChild(new Padding(btnSave, DpiScaledInsets(0, kAdvGapDx, 0, 0)));
-        // the hints pad themselves by 8, so the row starts 8 in and the
-        // padding on Save evens the right side out
-        vbox->AddChild(new Padding(row, DpiScaledInsets(kAdvFootPadDy, kAdvInsetDx)));
+        vbox->AddChild(NewSettingsFooter(row, btnCancel, btnSave));
     }
 
     DarkModeApplyToPopupWindow(hwnd);

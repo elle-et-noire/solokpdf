@@ -23,8 +23,8 @@
 #include "DarkMode.h"
 #include "base/Pixmap.h"
 #include "EngineBase.h"
-#include "SumatraDialogs.h"
 #include "shared/PdfToolsCommon.h"
+#include "SumatraDialogs.h"
 
 // http://msdn.microsoft.com/en-us/library/ms645398(v=VS.85).aspx
 #pragma pack(push, 1)
@@ -299,24 +299,42 @@ ILayout* NewDlgFooter(VirtButton* cancel, VirtButton* ok, VirtButton* extra) {
     return box;
 }
 
+ILayout* NewSettingsFooter(HBox* row, VirtButton* cancel, VirtButton* ok) {
+    constexpr int kGap = 8;
+    constexpr int kVerticalPad = 5;
+    row->gap = DpiScale(kGap);
+    row->AddChild(cancel);
+    row->AddChild(ok);
+    return new Padding(row, DpiScaledInsets(kVerticalPad, 2 * kGap, kVerticalPad, kGap));
+}
+
 constexpr int kDlgListRowDy = 24;
 // the rows' text lines up with the dialog's fields
 constexpr int kDlgListInsetDx = 8;
 constexpr int kDlgListRadius = 4;
 
-// a row of a dialog's list: its text, on a rounded selection, and `meta`
-// muted at the other end
+Rect DlgListTextRect(Rect rc, int dpi) {
+    int inset = DpiScaleByDpi(dpi, kDlgListInsetDx);
+    rc.SubLR(inset, inset);
+    return rc;
+}
+
+void PaintDlgListRow(Gfx* gfx, Rect rc, int dpi, bool selected, Color& bg, Color& text) {
+    gfx->FillRect(rc, bg);
+    if (selected) {
+        bg = ThemeSelectionBg(bg);
+        text = ThemeSelectionText(bg, text);
+        gfx->FillRoundedRect(rc, DpiScaleByDpi(dpi, kDlgListRadius), bg);
+    }
+}
+
+// Draw the optional metadata at the opposite end of the row.
 void DrawDlgListItem(VirtListBox* lb, Gfx* gfx, Rect rc, bool selected, Str text, Str meta) {
     Color colBg = lb->GetColor(kColListBg);
     Color colText = lb->GetColor(kColListText);
-    gfx->FillRect(rc, colBg);
-    if (selected) {
-        colBg = ThemeSelectionBg(colBg);
-        colText = ThemeSelectionText(colBg, colText);
-        gfx->FillRoundedRect(rc, DpiScaleByDpi(lb->dpi, kDlgListRadius), colBg);
-    }
-    int inset = DpiScaleByDpi(lb->dpi, kDlgListInsetDx);
-    Rect rcText{rc.x + inset, rc.y, rc.dx - (2 * inset), rc.dy};
+    int dpi = lb->dpi;
+    PaintDlgListRow(gfx, rc, dpi, selected, colBg, colText);
+    Rect rcText = DlgListTextRect(rc, dpi);
     bool isRtl = IsUIRtl();
     if (len(meta) > 0) {
         u32 fmtMeta = gfxTextVCenter | (isRtl ? (gfxTextLeft | gfxTextRtl) : gfxTextRight);
@@ -339,6 +357,17 @@ static void DrawDlgListRow(VirtListBox::DrawItemEvent* ev) {
     DrawDlgListItem(lb, ev->gfx, ev->itemRect, ev->selected, lb->model->Item(ev->itemIndex), {});
 }
 
+void StyleSettingsList(VirtListBox* lb, int dpi, PlatformFont* font) {
+    constexpr int kVerticalPad = 4;
+    int padY = DpiScaleByDpi(dpi, kVerticalPad);
+    int padX = DpiScaleByDpi(dpi, kDlgListInsetDx);
+    lb->padding = Insets{padY, padX, padY, padX};
+    lb->dpi = dpi;
+    lb->font = font;
+    lb->itemDy = DpiScaleByDpi(dpi, kDlgListRowDy);
+    lb->onDrawItem = MkFunc1Void<VirtListBox::DrawItemEvent*>(DrawDlgListRow);
+}
+
 // a list on the dialog's background, its rows drawn by DrawDlgListRow
 VirtListBox* NewDlgList(int dpi, PlatformFont* font) {
     auto* lb = new VirtListBox();
@@ -353,6 +382,21 @@ VirtListBox* NewDlgList(int dpi, PlatformFont* font) {
 // the list under a hairline, its rows' text in line with the fields
 ILayout* NewDlgListBox(VirtListBox* lb) {
     return new Padding(lb, DpiScaledInsets(kToolDlgFilesPadDy, kToolDlgPadDx - kDlgListInsetDx));
+}
+
+Edit* NewDlgBorderedEdit(HWND parent, PlatformFont* font, Str cue) {
+    Edit::CreateArgs args;
+    args.parent = parent;
+    args.font = font;
+    args.withBorder = true;
+    args.isRtl = IsUIRtl();
+    args.cueText = cue;
+    auto* e = new Edit();
+    e->SetColors(ThemeWindowTextColor(), ThemeWindowControlBackgroundColor());
+    HWND hwnd = e->Create(args);
+    ReportIf(!hwnd);
+    EditSetFieldMargins(e, parent);
+    return e;
 }
 
 // a bare field in the dialog's colors; the caller underlines it

@@ -514,21 +514,12 @@ bool ShortcutsWnd::Create(MainWindow* mainWin) {
 
     auto* vbox = new VBox();
     vbox->alignCross = CrossAxisAlign::Stretch;
-    Edit::CreateArgs editArgs;
-    editArgs.parent = hwnd;
-    editArgs.font = font;
-    editArgs.withBorder = true;
-    editArgs.cueText = Tr("Filter commands, descriptions, or keys");
-    filter = new Edit();
-    filter->SetColors(text, bg);
-    filter->Create(editArgs);
-    EditSetFieldMargins(filter, hwnd);
+    filter = NewDlgBorderedEdit(hwnd, font, Tr("Filter commands, descriptions, or keys"));
     filter->onTextChanged = MkMethod0<ShortcutsWnd, &ShortcutsWnd::RefreshCommands>(this);
     vbox->AddChild(new Padding(filter, DpiScaledInsets(8)));
 
     commands = new VirtListBox();
-    commands->dpi = GetDpi();
-    commands->font = font;
+    StyleSettingsList(commands, GetDpi(), font);
     commands->idealSizeLines = 15;
     commandModel = new ListBoxModelStrings();
     commands->SetModel(commandModel);
@@ -538,13 +529,11 @@ bool ShortcutsWnd::Create(MainWindow* mainWin) {
 #endif
     vbox->AddChild(commands, 1);
 
-    captureHint =
-        NewDlgLabel(Tr("Select a command and press Add key..."), font, TextRole::Disabled, DpiScale(kToolDlgRowDy));
+    captureHint = NewDlgLabel(Tr("Select a command and press Add key..."), font, TextRole::Disabled, kToolDlgRowDy);
     vbox->AddChild(new Padding(captureHint, DpiScaledInsets(4, 8)));
 
     bindings = new VirtListBox();
-    bindings->dpi = GetDpi();
-    bindings->font = font;
+    StyleSettingsList(bindings, GetDpi(), font);
     bindings->idealSizeLines = 4;
     bindingModel = new ListBoxModelStrings();
     bindings->SetModel(bindingModel);
@@ -555,12 +544,8 @@ bool ShortcutsWnd::Create(MainWindow* mainWin) {
     vbox->AddChild(bindings);
 
     auto* argRow = NewDlgFieldRow();
-    argRow->AddChild(
-        NewDlgLabel(Tr("Command &argument (optional):"), font, TextRole::Disabled, DpiScale(kToolDlgRowDy), true));
-    editArgs.cueText = Tr("e.g. 4 for CmdScrollDown 4");
-    argument = new Edit();
-    argument->SetColors(text, bg);
-    argument->Create(editArgs);
+    argRow->AddChild(NewDlgLabel(Tr("Command &argument (optional):"), font, TextRole::Disabled, kToolDlgRowDy, true));
+    argument = NewDlgBorderedEdit(hwnd, font, Tr("e.g. 4 for CmdScrollDown 4"));
     argRow->AddChild(argument, 1);
     vbox->AddChild(new Padding(argRow, DpiScaledInsets(6, 8)));
 
@@ -582,7 +567,9 @@ bool ShortcutsWnd::Create(MainWindow* mainWin) {
     auto* ok = NewDlgButton(hwnd, Tr("OK"), font, DlgButtonStyle::Filled, true);
     ok->onClick = MkMethod1<ShortcutsWnd, VirtMouseEvent*, &ShortcutsWnd::OnOk>(this);
     okButton = ok;
-    vbox->AddChild(NewDlgFooter(cancel, ok));
+    auto* footer = NewDlgRow();
+    footer->AddChild(new Spacer(0, 0), 1);
+    vbox->AddChild(NewSettingsFooter(footer, cancel, ok));
     layout = vbox;
 
     RefreshCommands();

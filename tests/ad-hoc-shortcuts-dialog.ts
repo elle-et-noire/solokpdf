@@ -15,7 +15,9 @@ import {
 } from "./win-automation.ts";
 import {
   clientToScreen,
+  enumChildWindows,
   findChildWindow,
+  getClassName,
   getMenuItemCount,
   getMenuItemId,
   getMenuItemText,
@@ -23,12 +25,15 @@ import {
   getScrollPos,
   isWindowVisible,
   postMessage,
+  sendMessage,
   sendText,
   sleep,
   VK_F20,
   WM_KEYDOWN,
 } from "./winapi.ts";
 import { ControlCommand } from "./control.ts";
+
+const EM_GETMARGINS = 0x00d4;
 
 function makePdf(): string {
   const pages = Array.from({ length: 8 }, (_, i) => `${3 + i} 0 R`);
@@ -89,6 +94,15 @@ export async function testit(): Promise<void> {
       const dialog = await waitToolWindow(client, proc.pid!, "shortcuts", { title: "Keyboard Shortcuts" });
       const filter = findChildWindow(dialog, "Edit");
       if (!filter) throw new Error("Shortcuts filter is unavailable");
+      const margins: bigint[] = [];
+      enumChildWindows(dialog, (hwnd) => {
+        if (getClassName(hwnd) === "Edit") margins.push(sendMessage(hwnd, EM_GETMARGINS, 0, 0));
+        return true;
+      });
+      const [left, right] = [Number(margins[0] ?? 0n) & 0xffff, Number(margins[0] ?? 0n) >>> 16];
+      if (margins.length !== 2 || !left || left !== right || margins[0] !== margins[1]) {
+        throw new Error(`Shortcuts fields must share symmetric margins: ${margins.join(", ")}`);
+      }
       sendText(filter, "CmdScrollDownHalfPage");
       await pollUntil(
         () => request("state"),
