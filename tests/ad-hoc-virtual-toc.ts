@@ -59,7 +59,10 @@ export async function testit(): Promise<void> {
   );
   const appdata = tmpPath("virtual-toc-settings");
   mkdirSync(appdata, { recursive: true });
-  writeFileSync(join(appdata, SETTINGS_FILE), "ShowToc = true\nShowFavorites = false\nScrollbars = windows\n");
+  writeFileSync(
+    join(appdata, SETTINGS_FILE),
+    "ShowToc = true\nShowFavorites = false\nScrollbars = windows\nTocWrapText = false\n",
+  );
   const { proc, client, frame } = await launchControlled(["-appdata", appdata, pdf]);
   try {
     await client.waitForRenderIdle();

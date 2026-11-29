@@ -7,7 +7,7 @@
 
 import { copyFileSync, writeFileSync } from "node:fs";
 import { ControlCommand, type ControlClient, type VirtCtrlInfo } from "./control.ts";
-import { cmdId, makeTextPdf, runStandalone, tmpPath, writeAppdata } from "./util.ts";
+import { APP_NAME, cmdId, makeTextPdf, runStandalone, tmpPath, writeAppdata } from "./util.ts";
 import {
   packCoords,
   clientToScreen,
@@ -106,11 +106,13 @@ async function expectHomeFocus(client: ControlClient): Promise<void> {
   const deadline = Date.now() + TABS_READY_MS;
   for (;;) {
     const h = await client.homeSelection();
-    if (h.ready && h.searchBox && !(await onDocument(client))) {
+    if (h.ready && h.open[2]! > 0 && !(await onDocument(client))) {
+      const wantFilter = APP_NAME !== "SolokPDF" || h.entries > 0;
+      check(h.searchBox === wantFilter, "the Home filter should follow the file history");
       check(!h.searchFocus, "the Home filter should not have focus");
       return;
     }
-    check(Date.now() < deadline, "Home should be shown with its filter");
+    check(Date.now() < deadline, "Home should be shown");
     await sleep(50);
   }
 }

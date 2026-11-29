@@ -2025,7 +2025,13 @@ export async function checkTips(): Promise<void> {
   mkdirSync(dir, { recursive: true });
   const pdf = join(dir, "toc.pdf");
   writeFileSync(pdf, makeTocPdf(), "latin1");
-  const settings = ["UiLanguage = en", "CheckForUpdates = false", "RestoreSession = false", "ShowToc = true"];
+  const settings = [
+    "UiLanguage = en",
+    "CheckForUpdates = false",
+    "RestoreSession = false",
+    "ShowToc = true",
+    "TocWrapText = false",
+  ];
   writeFileSync(join(dir, SETTINGS_FILE), settings.join("\n") + "\n");
   const { proc, client, frame } = await launchLogged("e147", ["-appdata", dir, pdf]);
   const pid = proc.pid!;
