@@ -25,6 +25,7 @@ void SigBarUpdate(MainWindow*);
 void DeleteSigBar(MainWindow*);
 
 void ShowSignatureDialog(MainWindow*, int entryIdx);
+void ShowSelectedSignatureMenu(MainWindow*);
 
 void PaintSignatureMarks(MainWindow*, Gfx*);
 bool SigMarksOnLeftDown(MainWindow*, int x, int y);

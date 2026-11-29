@@ -142,10 +142,13 @@ struct SigRowsModel : ListBoxModel {
 struct SignaturesCtrl : VirtListBox {
     MainWindow* win = nullptr;
     SigRowsModel* rows = nullptr;
+    u64 generation = 0;
 
     void DrawRow(DrawItemEvent* ev);
     void OnSelected();
     void OnOpen();
+    void OnSignatureMenu(VirtMouseEvent* ev);
+    void ShowMenu(int row, Point screen);
 };
 
 void SignaturesCtrl::DrawRow(DrawItemEvent* ev) {
@@ -188,6 +191,52 @@ void SignaturesCtrl::OnOpen() {
     }
 }
 
+void SignaturesCtrl::OnSignatureMenu(VirtMouseEvent* ev) {
+    ev->didHandle = true;
+    ShowMenu(ItemFromPoint(ev->pt), HwndClientToScreen(root->hwnd, ev->ptWindow));
+}
+
+void SignaturesCtrl::ShowMenu(int row, Point screen) {
+    MainWindow* w = win;
+    PdfSigResult* res = CurrentSignatures(w);
+    if (!res || row < 0 || row >= len(res->entries)) {
+        return;
+    }
+    enum {
+        Details = 1,
+        Certificate
+    };
+    HMENU menu = CreatePopupMenu();
+    if (!menu) {
+        return;
+    }
+    AppendMenuW(menu, MF_STRING, Details, CWStrTemp(Tr("Signature Properties")));
+    if (len(res->entries[row]->certDer) > 0) {
+        AppendMenuW(menu, MF_STRING, Certificate, CWStrTemp(Tr("Show Signer's Certificate...")));
+    }
+    HWND frame = w->hwndFrame;
+    u64 gen = generation;
+    int cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, screen.x, screen.y, 0, frame, nullptr);
+    DestroyMenu(menu);
+    if (!cmd || !IsMainWindowValidAndNotClosing(w) || w->hwndFrame != frame || w->signaturesCtrl != this ||
+        generation != gen || CurrentSignatures(w) != res || !IsSidebarViewShown(w, SidebarView::Signatures)) {
+        return;
+    }
+    if (cmd == Details) {
+        ShowSignatureDialog(w, row);
+    } else if (cmd == Certificate) {
+        ViewCertDer(frame, res->entries[row]->certDer);
+    }
+}
+
+void ShowSelectedSignatureMenu(MainWindow* win) {
+    SignaturesCtrl* c = win->signaturesCtrl;
+    if (c && c->root) {
+        int row = c->GetCurrentSelection();
+        c->ShowMenu(row, SidebarListMenuPos(c, row));
+    }
+}
+
 void CreateSignaturesCtrl(MainWindow* win) {
     auto* c = new SignaturesCtrl();
     c->win = win;
@@ -197,6 +246,7 @@ void CreateSignaturesCtrl(MainWindow* win) {
     c->onDrawItem = MkMethod1<SignaturesCtrl, VirtListBox::DrawItemEvent*, &SignaturesCtrl::DrawRow>(c);
     c->onSelectionChanged = MkMethod0<SignaturesCtrl, &SignaturesCtrl::OnSelected>(c);
     c->onDoubleClick = MkMethod0<SignaturesCtrl, &SignaturesCtrl::OnOpen>(c);
+    c->onContextMenu = MkMethod1<SignaturesCtrl, VirtMouseEvent*, &SignaturesCtrl::OnSignatureMenu>(c);
     c->SetIsVisible(false);
     win->signaturesCtrl = c;
     SignaturesCtrlColorsAndDpi(win, DpiGetForHwnd(win->hwndFrame));
@@ -231,6 +281,7 @@ void UpdateSignaturesCtrl(MainWindow* win) {
     if (!c) {
         return;
     }
+    c->generation++;
     c->SetCurrentSelection(-1);
     c->SetModel(c->rows);
     c->Invalidate();

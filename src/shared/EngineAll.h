@@ -398,6 +398,7 @@ bool EngineMupdfHasLayers(EngineBase*);
 void EngineMupdfGetLayerRows(EngineBase*, Vec<PdfLayerRow*>& out);
 bool EngineMupdfToggleLayerRow(EngineBase*, int row);
 TempStr EngineMupdfChangedLayerStatesTemp(EngineBase*);
+bool EngineMupdfResetLayerStates(EngineBase*);
 bool EngineMupdfPagePathPoints(EngineBase*, Location, Vec<PointF>& out);
 Str EngineMupdfImageAsPng(EngineBase*, int pageNo, int imageIdx);
 bool EngineMupdfReplaceImage(EngineBase*, int pageNo, int imageIdx, Str imageData);

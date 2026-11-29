@@ -5490,3 +5490,24 @@ The hidden-desktop regression passed in Debug and ASan with PDFium and
 MuPDF. Debug with PDFium also passed `edit-favorites`,
 `ad-hoc-virtual-favorites`, `ad-hoc-toc-context-menu` and `solok-menu-layout`.
 [Regression test](../../tests/ad-hoc-favorites-context-menu.ts)
+
+## B80 sidebar header, signature and layer menus (2026-11-29)
+
+The header menu switches views, closes the panel, toggles auto-hide and
+shows the settings for the current view. The scrollbar entry identifies its
+app-wide scope and opens the existing dialog.
+
+On the hidden desktop in Debug, both engines switched views, changed the
+thumbnail fallback and Favorites sort checks, opened the scrollbar dialog,
+toggled auto-hide and closed the panel. Right-clicking a signature left the
+current page in place and opened Signature Properties for the clicked row.
+The Menu key opened the selected signer's certificate.
+
+On MuPDF, clicking one layer and selecting another with the keyboard affected
+the intended rows. Restoring default visibility restored the original page
+colors and cleared the saved override. A changed layer list invalidated the
+open menu's row action.
+
+The menu probe passed in ASan on both engines, including switching away from a
+signed document with its menu open. Debug also passed
+`ad-hoc-toc-highlight-menu`, `ad-hoc-thumbnail-context-menu` and `issue-6486`.

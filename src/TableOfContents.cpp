@@ -462,29 +462,33 @@ static void AppendTocAction(HMENU menu, TocMenuAction action, Str title, Str jap
     AppendMenuW(menu, flags, action, CWStrTemp(title));
 }
 
-static int TrackTocMenu(MainWindow* win, HMENU popup, Point pt) {
-    if (!popup) {
-        return 0;
-    }
-    if (GetMenuItemCount(popup) > 0) {
-        AppendMenuW(popup, MF_SEPARATOR, 0, nullptr);
-    }
+void AppendTocHighlightItem(HMENU popup) {
     uint flags = MF_STRING | (gSettings->tocHighlightAllMatches ? MF_UNCHECKED : MF_CHECKED);
     AppendTocAction(popup, kTocHighlightOnly, Tr("Highlight Only the Current Item"), StrL("現在の項目だけをハイライト"),
                     flags);
+}
+
+bool HandleTocHighlightItem(int cmd) {
+    if (cmd != kTocHighlightOnly) {
+        return false;
+    }
+    SetSettingsValueFromStr(StrL("TocHighlightAllMatches"),
+                            gSettings->tocHighlightAllMatches ? StrL("false") : StrL("true"));
+    return true;
+}
+
+static int TrackTocMenu(MainWindow* win, HMENU popup, Point pt) {
+    if (GetMenuItemCount(popup) > 0) {
+        AppendMenuW(popup, MF_SEPARATOR, 0, nullptr);
+    }
+    AppendTocHighlightItem(popup);
 
     int cmd = TrackPopupMenu(popup, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, win->hwndFrame, nullptr);
     DestroyMenu(popup);
-    if (cmd == kTocHighlightOnly && IsMainWindowValidAndNotClosing(win)) {
-        SetSettingsValueFromStr(StrL("TocHighlightAllMatches"),
-                                gSettings->tocHighlightAllMatches ? StrL("false") : StrL("true"));
+    if (IsMainWindowValidAndNotClosing(win) && HandleTocHighlightItem(cmd)) {
         return 0;
     }
     return cmd;
-}
-
-void ShowTocSettingsMenu(MainWindow* win, Point screen) {
-    TrackTocMenu(win, CreatePopupMenu(), screen);
 }
 
 static void SetTocFavoritesMenu(HMENU popup, DocController* ctrl, int pageNo) {

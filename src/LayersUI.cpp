@@ -56,14 +56,18 @@ struct LayerRowsModel : ListBoxModel {
 struct LayersCtrl : VirtListBox {
     MainWindow* win = nullptr;
     LayerRowsModel* rows = nullptr;
+    u64 generation = 0;
 
     void DrawRow(DrawItemEvent* ev);
     void OnLayersMouseDown(VirtMouseEvent* ev);
     void OnLayersKeyDown(VirtKeyEvent* ev);
+    void OnLayersMenu(VirtMouseEvent* ev);
+    void ShowMenu(int row, Point screen);
 };
 
 // re-read from the engine: rows follow the current tab and what toggling changed
 static void ReloadRows(LayersCtrl* c, ListViewport viewport) {
+    c->generation++;
     DeleteVecMembers(c->rows->rows);
     EngineMupdfGetLayerRows(TabEngine(c->win->CurrentTab()), c->rows->rows);
     c->SetModel(c->rows, viewport);
@@ -149,6 +153,77 @@ void LayersCtrl::OnLayersKeyDown(VirtKeyEvent* ev) {
     OnKeyDown(ev);
 }
 
+static void RefreshChangedLayers(MainWindow* win) {
+    if (LayersCtrl* c = win->layersCtrl) {
+        int sel = c->GetCurrentSelection();
+        ReloadRows(c, ListViewport::Keep);
+        c->SetCurrentSelection(sel);
+    }
+    MainWindowRerender(win);
+}
+
+void AppendResetLayersItem(MainWindow* win, HMENU menu, int id) {
+    Str reset = str::Eq(trans::GetCurrentLangCode(), StrL("ja")) ? StrL("レイヤーを既定の表示に戻す")
+                                                                 : Tr("Restore Default Layer Visibility");
+    bool changed = len(EngineMupdfChangedLayerStatesTemp(TabEngine(win->CurrentTab()))) > 0;
+    AppendMenuW(menu, changed ? MF_STRING : MF_GRAYED, id, CWStrTemp(reset));
+}
+
+void ResetLayerVisibility(MainWindow* win) {
+    if (EngineMupdfResetLayerStates(TabEngine(win->CurrentTab()))) {
+        RefreshChangedLayers(win);
+    }
+}
+
+void LayersCtrl::OnLayersMenu(VirtMouseEvent* ev) {
+    ev->didHandle = true;
+    ShowMenu(ItemFromPoint(ev->pt), HwndClientToScreen(root->hwnd, ev->ptWindow));
+}
+
+void LayersCtrl::ShowMenu(int row, Point screen) {
+    MainWindow* w = win;
+    EngineBase* engine = TabEngine(w->CurrentTab());
+    enum {
+        Toggle = 1,
+        Reset
+    };
+    HMENU menu = CreatePopupMenu();
+    if (!menu) {
+        return;
+    }
+    const PdfLayerRow* item = row >= 0 && row < len(rows->rows) ? rows->rows[row] : nullptr;
+    bool canToggle = item && !item->locked && item->kind != PdfLayerKind::Label;
+    if (canToggle) {
+        bool ja = str::Eq(trans::GetCurrentLangCode(), StrL("ja"));
+        Str label = item->on ? (ja ? StrL("レイヤーを非表示") : Tr("Hide Layer"))
+                             : (ja ? StrL("レイヤーを表示") : Tr("Show Layer"));
+        AppendMenuW(menu, MF_STRING, Toggle, CWStrTemp(label));
+        AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    }
+    AppendResetLayersItem(w, menu, Reset);
+    HWND frame = w->hwndFrame;
+    u64 gen = generation;
+    int cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, screen.x, screen.y, 0, frame, nullptr);
+    DestroyMenu(menu);
+    if (!cmd || !IsMainWindowValidAndNotClosing(w) || w->hwndFrame != frame || w->layersCtrl != this ||
+        generation != gen || TabEngine(w->CurrentTab()) != engine || !IsSidebarViewShown(w, SidebarView::Layers)) {
+        return;
+    }
+    if (cmd == Toggle && canToggle) {
+        ToggleLayerRow(w, row);
+    } else if (cmd == Reset) {
+        ResetLayerVisibility(w);
+    }
+}
+
+void ShowSelectedLayersMenu(MainWindow* win) {
+    LayersCtrl* c = win->layersCtrl;
+    if (c && c->root) {
+        int row = c->GetCurrentSelection();
+        c->ShowMenu(row, SidebarListMenuPos(c, row));
+    }
+}
+
 void CreateLayersCtrl(MainWindow* win) {
     auto* c = new LayersCtrl();
     c->win = win;
@@ -157,6 +232,7 @@ void CreateLayersCtrl(MainWindow* win) {
     c->onDrawItem = MkMethod1<LayersCtrl, VirtListBox::DrawItemEvent*, &LayersCtrl::DrawRow>(c);
     c->onMouseDown = MkMethod1<LayersCtrl, VirtMouseEvent*, &LayersCtrl::OnLayersMouseDown>(c);
     c->onKeyDown = MkMethod1<LayersCtrl, VirtKeyEvent*, &LayersCtrl::OnLayersKeyDown>(c);
+    c->onContextMenu = MkMethod1<LayersCtrl, VirtMouseEvent*, &LayersCtrl::OnLayersMenu>(c);
     c->SetIsVisible(false);
     win->layersCtrl = c;
     LayersCtrlColorsAndDpi(win, DpiGetForHwnd(win->hwndFrame));
@@ -202,12 +278,7 @@ bool ToggleLayerRow(MainWindow* win, int row) {
     if (row < 0 || !EngineMupdfToggleLayerRow(engine, row)) {
         return false;
     }
-    if (LayersCtrl* c = win->layersCtrl) {
-        int sel = c->GetCurrentSelection();
-        ReloadRows(c, ListViewport::Keep);
-        c->SetCurrentSelection(sel);
-    }
-    MainWindowRerender(win);
+    RefreshChangedLayers(win);
     return true;
 }
 

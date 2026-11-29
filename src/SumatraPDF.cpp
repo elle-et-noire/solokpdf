@@ -15487,11 +15487,14 @@ static bool MaybeTranslateAccelerator(MSG& msg) {
         gIgnoreRepeatKey = 0;
     }
     // Route sidebar context keys before the system-key path takes F10 to the menu bar.
-    SidebarPanel* thumbs = countWin ? SidebarPanelShowing(countWin, SidebarView::Thumbnails) : nullptr;
-    if (thumbs && msg.hwnd == thumbs->hwnd && PostContextMenuKey(msg, thumbs->hwnd)) {
-        return true;
-    }
     if (countWin) {
+        SidebarPanel* panels[] = {countWin->sidebarTop, countWin->sidebarMiddle, countWin->sidebarBottom,
+                                  countWin->favoritesTabPanel};
+        for (SidebarPanel* panel : panels) {
+            if (panel && msg.hwnd == panel->hwnd && PostContextMenuKey(msg, panel->hwnd)) {
+                return true;
+            }
+        }
         TreeView* trees[] = {countWin->tocTreeView, countWin->favTreeView};
         for (TreeView* tree : trees) {
             if (tree && (msg.hwnd == tree->hwnd || msg.hwnd == tree->FocusHwnd()) &&

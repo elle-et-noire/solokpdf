@@ -16,4 +16,7 @@ void DeleteLayersCtrl(MainWindow*);
 void UpdateLayersCtrl(MainWindow*);
 void LayersCtrlColorsAndDpi(MainWindow*, int dpi);
 bool ToggleLayerRow(MainWindow*, int row);
+void ShowSelectedLayersMenu(MainWindow*);
+void AppendResetLayersItem(MainWindow*, HMENU, int id);
+void ResetLayerVisibility(MainWindow*);
 TempStr LayersStateTemp(MainWindow*, Str action);

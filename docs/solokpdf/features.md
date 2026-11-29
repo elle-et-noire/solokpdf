@@ -42,6 +42,14 @@ Debug and prerelease builds also show Debug.
   Shift+F10 use the selected thumbnail. Blank space offers **Close**. The menu
   applies disk, copy and preference permissions and the extraction tool's format
   and page-count limits.
+- Right-click a sidebar header to switch to an available view, close the panel
+  or toggle sidebar auto-hide. The header also offers the current view's settings.
+  **Change Scrollbars (App-wide)** opens the shared setting for the document
+  canvas and app-controlled lists, including bookmark and Favorites trees.
+- Right-click a signature for its properties and, when available, its signer's
+  certificate. In MuPDF, right-click an unlocked layer to show or hide it.
+  Restore default visibility from the Layers header or list. The Menu key and
+  Shift+F10 use the selected row.
 - Right-click toolbar buttons with a drop-down to open it. Right-click a
   custom color swatch for **Remove this color**.
 - Annotation context menus keep the clicked annotation as their target. The

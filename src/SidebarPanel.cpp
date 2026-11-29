@@ -27,6 +27,7 @@
 #include "Theme.h"
 #include "SvgIcons.h"
 #include "Favorites.h"
+#include "Commands.h"
 #include "PageThumbnails.h"
 #include "TableOfContents.h"
 #include "SignatureUI.h"
@@ -326,6 +327,103 @@ static void OnCloseClick(SidebarPanel* p, VirtMouseEvent*) {
     HideSidebarPanel(p);
 }
 
+enum SidebarMenuItem {
+    kSidebarFirstView = 10,
+    kSidebarClose = kSidebarFirstView + kSidebarViewCount,
+    kSidebarThumbnailsFallback,
+    kSidebarResetLayers,
+};
+
+static void AppendSidebarSettings(SidebarPanel* p, HMENU menu) {
+    if (p->view == SidebarView::Bookmarks) {
+        AppendTocHighlightItem(menu);
+    }
+    if (p->view == SidebarView::Layers) {
+        AppendResetLayersItem(p->win, menu, kSidebarResetLayers);
+    }
+    if (!HasPermission(Perm::SavePreferences)) {
+        return;
+    }
+    if (p->kind != SidebarPanelKind::FavoritesTab) {
+        MenuAppendString(menu, Tr("Auto-hide Sidebar"), CmdToggleSidebarAutoHide);
+        MenuSetChecked(menu, CmdToggleSidebarAutoHide, gSettings->sidebarAutoHide);
+    }
+    if (p->view == SidebarView::Thumbnails) {
+        Str label = str::Eq(trans::GetCurrentLangCode(), StrL("ja")) ? StrL("目次がない文書でサムネイルを表示")
+                                                                     : Tr("Show Thumbnails Without Bookmarks");
+        MenuAppendString(menu, label, kSidebarThumbnailsFallback);
+        MenuSetChecked(menu, kSidebarThumbnailsFallback, gSettings->showThumbnailsIfNoToc);
+    }
+    if (p->view == SidebarView::Favorites) {
+        MenuAppendString(menu, Tr("Sort By Name"), CmdToggleFavoritesSort);
+        MenuSetChecked(menu, CmdToggleFavoritesSort, gSettings->sortFavoritesByName);
+    }
+    Str scrollbar = str::Eq(trans::GetCurrentLangCode(), StrL("ja")) ? StrL("アプリ全体のスクロールバーを変更…")
+                                                                     : Tr("Change Scrollbars (App-wide)...");
+    MenuAppendString(menu, scrollbar, CmdChangeScrollbar);
+}
+
+static void ShowSidebarHeaderMenu(SidebarPanel* p, Point screen) {
+    MainWindow* win = p->win;
+    HWND hwnd = p->hwnd;
+    HWND frame = win->hwndFrame;
+    WindowTab* tab = win->CurrentTab();
+    u64 loadId = tab ? tab->documentLoadId : 0;
+    SidebarView view = p->view;
+    HMENU menu = CreatePopupMenu();
+    if (!menu) {
+        return;
+    }
+    if (p->kind != SidebarPanelKind::FavoritesTab) {
+        for (int i = 0; i < kSidebarViewCount; i++) {
+            SidebarView v = (SidebarView)i;
+            if (IsDocumentOnlyView(v) && p->kind != SidebarPanelKind::Top) {
+                continue;
+            }
+            if (IsSidebarViewAvailable(win, v)) {
+                int id = kSidebarFirstView + i;
+                MenuAppendString(menu, ViewName(v), id);
+                MenuSetChecked(menu, id, v == view);
+            }
+        }
+        if (GetMenuItemCount(menu) > 0) {
+            AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+        }
+    }
+    MenuAppendString(menu, Tr("Close"), kSidebarClose);
+    int settingsStart = GetMenuItemCount(menu);
+    AppendSidebarSettings(p, menu);
+    if (GetMenuItemCount(menu) > settingsStart) {
+        InsertMenuW(menu, settingsStart, MF_BYPOSITION | MF_SEPARATOR, 0, nullptr);
+    }
+    int cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, screen.x, screen.y, 0, frame, nullptr);
+    DestroyMenu(menu);
+    // A tab switch or reload can replace the panel's contents during the popup.
+    if (!cmd || !IsMainWindowValidAndNotClosing(win) || win->hwndFrame != frame || win->CurrentTab() != tab ||
+        (tab && tab->documentLoadId != loadId) || !IsWindowVisible(hwnd) || p->view != view) {
+        return;
+    }
+    if (cmd >= kSidebarFirstView && cmd < kSidebarClose) {
+        OnViewClick(p, (SidebarView)(cmd - kSidebarFirstView));
+    } else if (cmd == kSidebarClose) {
+        OnCloseClick(p, nullptr);
+    } else if (HandleTocHighlightItem(cmd)) {
+        return;
+    } else if (cmd == kSidebarThumbnailsFallback) {
+        ToggleSettingsBool(&gSettings->showThumbnailsIfNoToc);
+    } else if (cmd == kSidebarResetLayers) {
+        ResetLayerVisibility(win);
+    } else {
+        SendMessageW(frame, WM_COMMAND, cmd, 0);
+    }
+}
+
+Point SidebarListMenuPos(VirtListBox* list, int row) {
+    Rect rc = list->ItemRect(row);
+    Point anchor = rc.IsEmpty() ? list->OriginInWindow() : Point{rc.x, rc.Bottom()};
+    return HwndClientToScreen(list->root->hwnd, anchor);
+}
+
 // where the keyboard goes in the panel: its tree, or the panel for thumbnails
 HWND SidebarPanelFocusHwnd(SidebarPanel* p) {
     MainWindow* win = p->win;
@@ -470,14 +568,23 @@ static LRESULT CALLBACK WndProcSidebarPanel(HWND hwnd, UINT msg, WPARAM wp, LPAR
         return 0;
     }
 
-    if (msg == WM_CONTEXTMENU && thumbs && (HWND)wp == hwnd && lp == -1) {
-        win->pageThumbs->ShowSelectedMenu();
-        return 0;
-    }
-    if (msg == WM_CONTEXTMENU && (HWND)wp == hwnd && p->hosted && p->view == SidebarView::Bookmarks) {
+    if (msg == WM_CONTEXTMENU && (HWND)wp == hwnd) {
+        Rect header = p->layout->children[0].layout->lastBounds;
         Point pt{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
-        if (pt != Point{-1, -1}) {
-            ShowTocSettingsMenu(win, pt);
+        if (lp == -1) {
+            if (thumbs) {
+                win->pageThumbs->ShowSelectedMenu();
+            } else if (docView && p->view == SidebarView::Signatures) {
+                ShowSelectedSignatureMenu(win);
+            } else if (docView && p->view == SidebarView::Layers) {
+                ShowSelectedLayersMenu(win);
+            } else {
+                ShowSidebarHeaderMenu(p, HwndClientToScreen(hwnd, {header.x, header.Bottom()}));
+            }
+            return 0;
+        }
+        if (header.Contains(HwndScreenToClient(hwnd, pt))) {
+            ShowSidebarHeaderMenu(p, pt);
             return 0;
         }
     }

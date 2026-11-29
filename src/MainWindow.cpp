@@ -836,7 +836,10 @@ KeyTarget GetKeyTarget(MainWindow* win, HWND hwnd) {
     }
     bool sidebarTree = (win->tocTreeView && hwnd == win->tocTreeView->FocusHwnd()) ||
                        (win->favTreeView && hwnd == win->favTreeView->FocusHwnd());
-    if (sidebarTree || wstr::EqI(clsName, WC_TREEVIEWW)) {
+    SidebarPanel* top = win->sidebarTop;
+    bool sidebarList =
+        top && hwnd == top->hwnd && (top->view == SidebarView::Signatures || top->view == SidebarView::Layers);
+    if (sidebarTree || sidebarList || wstr::EqI(clsName, WC_TREEVIEWW)) {
         return KeyTarget::Tree;
     }
 

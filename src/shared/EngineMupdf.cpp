@@ -14429,6 +14429,18 @@ void EngineMupdfSetLayerStates(EngineBase* engine, Str states) {
     DropDisplayListsForLayers(epdf);
 }
 
+bool EngineMupdfResetLayerStates(EngineBase* engine) {
+    if (!EngineMupdfHasLayers(engine)) {
+        return false;
+    }
+    EngineMupdf* epdf = AsEngineMupdf(engine);
+    if (str::Eq(epdf->layerStates, epdf->layerStatesAtLoad)) {
+        return false;
+    }
+    EngineMupdfSetLayerStates(engine, epdf->layerStatesAtLoad);
+    return str::Eq(epdf->layerStates, epdf->layerStatesAtLoad);
+}
+
 // caller must free
 // OFD attachments, numbered as in ofd_load_attachments()
 static Str OfdLoadAttachment(EngineMupdf* e, int attachmentNo) {
