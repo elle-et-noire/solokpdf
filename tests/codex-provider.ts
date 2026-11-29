@@ -2,7 +2,7 @@ import { homedir } from "node:os";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { ptr } from "bun:ffi";
 import { delimiter, join } from "node:path";
-import { ControlCommand, withControlledSumatra } from "./control.ts";
+import { type ControlClient, ControlCommand, withControlledSumatra } from "./control.ts";
 import {
   APP_NAME,
   assemblePdf,
@@ -51,7 +51,7 @@ const DDE_COPYDATA = 0x44646557;
 const BM_GETCHECK = 0x00f0;
 const BM_CLICK = 0x00f5;
 
-type ChatWindow = { frame: number; panel: number; input: number; log: string };
+type ChatWindow = { client: ControlClient; frame: number; panel: number; input: number; log: string };
 
 function findPageOption(panel: number, prefix: string): number {
   let page = 0;
@@ -87,6 +87,85 @@ async function checkCodexPage(run: ChatWindow): Promise<void> {
   sendMessage(page, BM_CLICK, 0, 0);
   if (sendMessage(page, BM_GETCHECK, 0, 0) !== 0n) throw new Error("Could not remove the page attachment");
   await checkPagePrompt(run, "question only");
+}
+
+async function chatDebugUrl(profile: string): Promise<string> {
+  const portFile = join(profile, "EBWebView", "DevToolsActivePort");
+  return pollUntil(
+    async () => {
+      if (!existsSync(portFile)) return "";
+      const [port] = readFileSync(portFile, "utf8").split(/\r?\n/);
+      const response = await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(1000) }).catch(
+        () => null,
+      );
+      if (!response?.ok) return "";
+      const targets = (await response.json()) as { url: string; webSocketDebuggerUrl: string }[];
+      return targets.find((target) => target.url === "https://sumatrapdf.codex/index.html")?.webSocketDebuggerUrl ?? "";
+    },
+    Boolean,
+    { timeoutMs: 15000, error: "Codex chat WebView did not register with DevTools" },
+  );
+}
+
+async function evalChat<T>(url: string, expression: string): Promise<T> {
+  const socket = new WebSocket(url);
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`DevTools timed out evaluating ${expression}`)), 3000);
+      socket.onopen = () =>
+        socket.send(JSON.stringify({ id: 1, method: "Runtime.evaluate", params: { expression, returnByValue: true } }));
+      socket.onerror = () => {
+        clearTimeout(timer);
+        reject(new Error("Could not connect to the chat WebView"));
+      };
+      socket.onmessage = ({ data }) => {
+        const result = JSON.parse(String(data));
+        if (result.id !== 1) return;
+        clearTimeout(timer);
+        if (result.error || result.result.exceptionDetails) reject(new Error(String(data)));
+        else resolve(result.result.result.value as T);
+      };
+    });
+  } finally {
+    socket.close();
+  }
+}
+
+async function checkCitationView(run: ChatWindow, url: string, citation: string): Promise<void> {
+  const snapshot = await pollUntil(
+    () =>
+      evalChat<{ buttons: string[]; code: string[]; links: string[]; text: string }>(
+        url,
+        `(() => {
+          const reply = document.querySelector('.assistant:last-of-type');
+          if (!reply) return null;
+          const text = selector => Array.from(reply.querySelectorAll(selector), el => el.textContent.trim());
+          return {buttons: text('button.citation'), code: text('code'), links: text('a[href]'), text: reply.textContent};
+        })()`,
+      ),
+    (value) => Boolean(value?.text.includes("Local file")),
+    { error: "The citation reply was not displayed" },
+  );
+  if (
+    snapshot.buttons.join(" | ") !== "a.pdf · page 2 | a.pdf · page 2" ||
+    snapshot.code.length !== 2 ||
+    snapshot.code.some((text) => text !== citation) ||
+    snapshot.links.length !== 0 ||
+    !snapshot.text.includes("Wrong page: a.pdf · page 1") ||
+    !snapshot.text.includes("Other file: a.pdf · page 2") ||
+    !snapshot.text.includes("No page: output.pdf")
+  ) {
+    throw new Error(`Incorrect citation rendering: ${JSON.stringify(snapshot)}`);
+  }
+  const currentTab = () => run.client.request(ControlCommand.TestCurrentTab, []);
+  sendCommandSync(run.frame, cmdId("CmdGoToFirstPage"));
+  await pollUntil(currentTab, ([status, state]) => status === 0 && /\bpage=1$/.test(String(state)), {
+    error: ([, state]) => `Could not start the citation test on page 1: ${state}`,
+  });
+  await evalChat(url, "document.querySelector('button.citation').click()");
+  await pollUntil(currentTab, ([status, state]) => status === 0 && /\bpage=2$/.test(String(state)), {
+    error: ([, state]) => `Clicking the citation did not go to page 2: ${state}`,
+  });
 }
 
 function comboItems(combo: number): string[] {
@@ -152,12 +231,18 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
     );
   updateCatalog(["low"]);
   const ids = [1, 2, 3, 4].map((n) => `10000000-0000-4000-8000-00000000000${n}`);
-  const writeRollout = (id: string, question?: string) => {
+  const writeRollout = (id: string, question?: string, reply?: string) => {
     const events: unknown[] = [{ type: "session_meta", payload: { id, cwd: root } }];
     if (question) {
       events.push({
         type: "response_item",
         payload: { role: "user", content: [{ type: "input_text", text: question }] },
+      });
+    }
+    if (reply) {
+      events.push({
+        type: "response_item",
+        payload: { role: "assistant", content: [{ type: "output_text", text: reply }] },
       });
     }
     writeFileSync(
@@ -170,11 +255,11 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
   const pathKey = Object.keys(process.env).find((key) => key.toLowerCase() === "path") ?? "Path";
   const env = { [pathKey]: mockDir + delimiter + process.env[pathKey], CODEX_HOME: root };
   let launch = 0;
-  const open = async (doc: string, args: string[] = []) => {
+  const open = async (doc: string, args: string[] = [], extraEnv: Record<string, string> = {}) => {
     const log = join(root, `gui-${++launch}.log`);
     const run = await launchControlled(["-appdata", appdata, "-log-to-file", log, ...args, doc], {
       saveSettings: true,
-      env,
+      env: { ...env, ...extraEnv },
     });
     try {
       await run.client.waitForRenderIdle();
@@ -358,6 +443,53 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
     }
   }
   if (APP_NAME === "SolokPDF") {
+    const citation = ':codex-file-citation{path="a.pdf" page_number="2" purpose="source"}';
+    const absolute = citation.replace('"a.pdf"', `"${docs[0].replaceAll("\\", "\\\\")}"`);
+    const reply = [
+      `Known: ${citation} and ${absolute}`,
+      `Wrong page: ${citation.replace('"2"', '"1"')}`,
+      `Other file: ${citation.replace('"a.pdf"', '"../a.pdf"')}`,
+      ':codex-file-citation{path="unattached.pdf" page_number="2" purpose="output"}',
+      'No page: :codex-file-citation{path="output.pdf" purpose="output"}',
+      `Example: \`${citation}\``,
+      ["```", citation, "```"].join("\n"),
+      "[Local file](../output.pdf)",
+    ].join("\n\n");
+    const captured = join(root, "citation-prompt.txt");
+    const debug = (profile: string) => ({
+      WEBVIEW2_USER_DATA_FOLDER: profile,
+      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=0",
+    });
+    const liveProfile = join(root, "live-webview");
+    const live = await open(docs[0], [], {
+      ...debug(liveProfile),
+      SOLOKPDF_CITATION_PROMPT: captured,
+      SOLOKPDF_CITATION_REPLY: JSON.stringify(reply),
+    });
+    try {
+      const url = await chatDebugUrl(liveProfile);
+      sendCommandSync(live.frame, cmdId("CmdGoToFirstPage"));
+      sendCommandSync(live.frame, cmdId("CmdGoToNextPage"));
+      await pollUntil(() => findPageOption(live.panel, "Page 2 text"), Boolean);
+      sendText(live.input, "check page citations");
+      sendMessage(live.input, WM_KEYDOWN, VK_RETURN, 0);
+      await checkCitationView(live, url, citation);
+      const prompt = readFileSync(captured, "utf8");
+      if (!prompt.includes("page 2 top") || !prompt.includes("Cite the attached PDF page")) {
+        throw new Error("The citation was not backed by a page attachment");
+      }
+      writeRollout(ids[0], prompt, reply);
+    } finally {
+      await close(live);
+    }
+    const replayProfile = join(root, "replay-webview");
+    const replay = await open(docs[0], [], debug(replayProfile));
+    try {
+      await checkCitationView(replay, await chatDebugUrl(replayProfile), citation);
+    } finally {
+      await close(replay);
+    }
+
     const doc = join(root, "redaction.pdf");
     const text = "BT /F1 18 Tf 30 160 Td (TEXT_TO_REDACT) Tj ET";
     writeFileSync(

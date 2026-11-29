@@ -74,7 +74,9 @@ enum class AIChatJobState {
 bool AIChatLaunchTurnProcess(Str cmdLine, Str cwd, AIChatPromptMode mode, AIChatProcessLaunchResult* out);
 bool AIChatStopJob(void* job);
 AIChatJobState AIChatGetJobState(void* job);
-TempStr CodexPagePromptTemp(Str question, Str document, int pageNo, Str pageText);
+TempStr CodexDocKeyTemp(Str document);
+TempStr CodexPageSourceTemp(Str document, int pageNo);
+TempStr CodexPagePromptTemp(Str question, Str source, Str pageText);
 #endif
 
 // updates flowing from a provider (reader thread or history parsing)
@@ -85,6 +87,9 @@ enum class AIChatUpdateType {
     Error,
     Flush,
     SessionId,
+#if !defined(SUMATRA_NG)
+    PageSource,
+#endif
     Finished,
 };
 

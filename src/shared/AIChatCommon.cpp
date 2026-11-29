@@ -582,7 +582,7 @@ TempStr AIChatModelDisplayNameTemp(Str model, Str defaultDisplay) {
 
 // no stray '%' in the CSS or JS: this goes through fmt(). Placeholders:
 // markdown-it.min.js host, the :root css variables, the body class
-static const char* kAIChatHtmlFmt = R"(<!DOCTYPE html><html><head><meta charset='utf-8'>
+static const char* kAIChatHtmlFmt = R"CHAT(<!DOCTYPE html><html><head><meta charset='utf-8'>
 <script src='%smarkdown-it.min.js'></script>
 <style>
 :root { %s }
@@ -616,6 +616,8 @@ li > p { margin: 0; }
 blockquote { margin: 0 0 0.6em 0; padding: 2px 0 2px 10px; border-left: 3px solid var(--border); color: var(--muted); }
 hr { border: none; border-top: 1px solid var(--border); margin: 0.8em 0; }
 a { color: var(--link); }
+.citation { color: var(--link); font: inherit; padding: 0; border: 0; background: none;
+  cursor: pointer; text-decoration: underline; overflow-wrap: anywhere; }
 pre { background: var(--code-bg); padding: 8px; border-radius: 6px; overflow-x: auto; margin: 0 0 0.6em 0;
   font-size: 0.92em; line-height: 1.4; }
 code { font-family: Consolas, 'Cascadia Mono', monospace; background: var(--code-bg); padding: 1px 4px;
@@ -630,8 +632,65 @@ var chatDiv = document.getElementById('chat');
 var plain = document.body.classList.contains('plain');
 var currentBlock = null;
 var currentRaw = '';
+var chatViewId = 0;
+var chatDocumentKey = '';
+var chatDocumentPath = '';
+var pageSources = new Map();
 // raw HTML stays text; bare URLs become links, like GitHub
 var md = typeof markdownit === 'function' ? markdownit({ linkify: true }) : null;
+if (md) {
+  // Parse before Markdown escapes paths or creates links. Code spans and fences stay literal.
+  md.inline.ruler.before('text', 'codex_citation', (state, silent) => {
+    var prefix = ':codex-file-citation';
+    if (!chatViewId || state.linkLevel || !state.src.startsWith(prefix, state.pos)) return false;
+    var rest = state.src.slice(state.pos + prefix.length, Math.min(state.posMax, state.pos + 4096));
+    var match = /^(?:\[[^\]\r\n]*\])?\{((?:[^{}"\r\n]|"(?:[^"\\\r\n]|\\[^\r\n])*")*)\}/.exec(rest);
+    if (!match) return false;
+    if (!silent) {
+      var token = state.push('codex_citation', 'span', 0);
+      token.content = match[1];
+    }
+    state.pos += prefix.length + match[0].length;
+    return true;
+  });
+  md.renderer.rules.codex_citation = (tokens, i, options, env) => {
+    var index = env.citations.push(tokens[i].content) - 1;
+    return '<span data-citation="' + index + '"></span>';
+  };
+}
+function citationPath(path) {
+  var normalized = path.replace(/\\/g, '/').replace(/\/+/g, (run, i) => i === 0 && run.length > 1 ? '//' : '/');
+  return normalized.replace(/^\/\/\?\/UNC\//i, '//').replace(/^\/\/\?\//, '');
+}
+function addPageSource(source) {
+  if (chatViewId && source.documentKey === chatDocumentKey && Number.isSafeInteger(source.page) && source.page > 0) {
+    pageSources.set(source.page, source.document);
+  }
+}
+function citationNode(attributes) {
+  var fields = Object.create(null);
+  for (var field of attributes.matchAll(/(?:^|\s)(\w+)=(?:"((?:[^"\\]|\\.)*)"|([^\s"]+))/g)) {
+    fields[field[1]] = field[2] === undefined ? field[3] : field[2].replace(/\\"/g, '"');
+  }
+  var path = fields.path || '';
+  var page = /^[1-9]\d{0,9}$/.test(fields.page_number || '') ? Number(fields.page_number) : 0;
+  var source = pageSources.get(page);
+  var normalizedPath = citationPath(path);
+  var name = normalizedPath.split('/').filter(Boolean).pop() || 'Source';
+  var label = page ? name + ' · page ' + page : name;
+  if (!path || !source || (path !== source && normalizedPath !== chatDocumentPath) ||
+      (fields.purpose && fields.purpose !== 'source')) {
+    return document.createTextNode(label);
+  }
+  var button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'citation';
+  button.textContent = source + ' · page ' + page;
+  var viewId = chatViewId;
+  var key = chatDocumentKey;
+  button.addEventListener('click', () => window.__sumatra__.notify('openChatCitation', viewId, page, key));
+  return button;
+}
 function addUser(text) {
   flushBlock();
   var d = document.createElement('div');
@@ -658,11 +717,16 @@ function addError(text) {
 }
 function sanitizedMarkdown(markdown) {
   var t = document.createElement('template');
-  t.innerHTML = md.render(markdown);
+  var env = { citations: [] };
+  t.innerHTML = md.render(markdown, env);
   var allowed = new Set(['A', 'BLOCKQUOTE', 'BR', 'CODE', 'DEL', 'S', 'EM', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6',
                          'HR', 'LI', 'OL', 'P', 'PRE', 'STRONG', 'TABLE', 'TBODY', 'TD', 'TH', 'THEAD', 'TR', 'UL']);
   var nodes = Array.from(t.content.querySelectorAll('*'));
   for (var el of nodes) {
+    if (el.tagName === 'SPAN' && el.hasAttribute('data-citation')) {
+      el.replaceWith(citationNode(env.citations[Number(el.getAttribute('data-citation'))]));
+      continue;
+    }
     if (!allowed.has(el.tagName)) {
       el.replaceWith(document.createTextNode(el.textContent || ''));
       continue;
@@ -675,7 +739,8 @@ function sanitizedMarkdown(markdown) {
     }
     if (el.tagName === 'A' && el.hasAttribute('href')) {
       try {
-        var u = new URL(el.getAttribute('href'), location.href);
+        var href = el.getAttribute('href');
+        var u = chatViewId ? new URL(href) : new URL(href, location.href);
         if (!['http:', 'https:', 'mailto:'].includes(u.protocol)) el.removeAttribute('href');
       } catch (_) {
         el.removeAttribute('href');
@@ -702,14 +767,18 @@ function appendText(text) {
 function flushBlock() {
   currentBlock = null; currentRaw = '';
 }
-function clearChat() {
+function clearChat(viewId = 0, key = '', path = '') {
   chatDiv.innerHTML = '';
   flushBlock();
+  chatViewId = viewId;
+  chatDocumentKey = key;
+  chatDocumentPath = citationPath(path);
+  pageSources.clear();
 }
 function scrollToBottom() {
   window.scrollTo(0, document.body.scrollHeight);
 }
-</script></body></html>)";
+</script></body></html>)CHAT";
 
 constexpr int kAIChatDefaultFontSize = 13;
 constexpr float kAIChatDefaultLineSpacing = 1.5f;

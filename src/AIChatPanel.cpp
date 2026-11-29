@@ -875,6 +875,7 @@ static void WriteCodexPrompt(CodexPromptWrite* ctx) {
         FreeCodexPrompt(ctx);
     };
     Str prompt = ctx->question;
+    Str source;
     if (ctx->engine) {
         bool shortened = false;
         Str text = CodexPageTextTemp(ctx, shortened);
@@ -888,13 +889,17 @@ static void WriteCodexPrompt(CodexPromptWrite* ctx) {
             if (shortened) {
                 status = fmt("Page %d text shortened to fit. Sending the beginning only.", ctx->pageNo);
             }
-            prompt = CodexPagePromptTemp(ctx->question, ctx->document, ctx->pageNo, text);
+            source = CodexPageSourceTemp(ctx->document, ctx->pageNo);
+            prompt = CodexPagePromptTemp(ctx->question, source, text);
         }
         AIChatPostUpdate(&ctx->stream, AIChatUpdateType::Tool, status);
     }
     DWORD written;
     if (!WriteFile(ctx->pipe, prompt.s, len(prompt), &written, nullptr) || written != (DWORD)len(prompt)) {
         AIChatPostUpdate(&ctx->stream, AIChatUpdateType::Error, StrL("Could not send the question to Codex."));
+    } else if (source) {
+        // Publish the source before stdin closes and Codex starts answering.
+        AIChatPostUpdate(&ctx->stream, AIChatUpdateType::PageSource, source);
     }
 }
 
@@ -1013,7 +1018,7 @@ static void SendAIChatMessage(MainWindow* win) {
         DisplayModel* dm = tab->AsFixed();
         EngineBase* engine = dm ? dm->GetEngine() : nullptr;
         if (!st->codexOmitPage && CanAttachPage(engine) && dm->ValidPageNo(dm->CurrentPageNo())) {
-            write->document = str::Dup(path::GetBaseNameTemp(filePath));
+            write->document = str::Dup(filePath);
             write->pageNo = dm->CurrentPageNo();
             write->textGeneration = engine->TextGeneration();
             engine->AddRef();
@@ -1172,6 +1177,20 @@ static void OnAIChatWebViewNavigated(void* ctx, Str, bool) {
     OnAIChatTabChanged(win);
 }
 
+static void OpenChatCitation(MainWindow* win, Str params) {
+    if (!UsesCodexPageContext(win)) return;
+    int viewId;
+    int pageNo;
+    TempStr key;
+    if (str::IsNull(str::Parse(params, "[%d,%d,\"%s\"]%$", &viewId, &pageNo, &key))) return;
+    if (viewId != win->aiChatCitationViewId || len(key) == 0) return;
+    WindowTab* tab = win->CurrentTab();
+    DisplayModel* dm = tab ? tab->AsFixed() : nullptr;
+    if (dm && dm->ValidPageNo(pageNo) && str::Eq(key, CodexDocKeyTemp(tab->filePath))) {
+        dm->GoToPage(pageNo, true);
+    }
+}
+
 static void EnsureWebViewReady(MainWindow* win) {
     if (win->aiChatWebViewReady) {
         return;
@@ -1187,15 +1206,29 @@ static void EnsureWebViewReady(MainWindow* win) {
     webView->events.ctx = win;
     webView->events.navigationCompleted = OnAIChatWebViewNavigated;
     webView->events.jsNotify = [](void* ctx, Str method, Str params) {
-        if (!str::Eq(method, StrL("stopChatTurn"))) return;
         MainWindow* win = (MainWindow*)ctx;
         if (!IsMainWindowValidAndNotClosing(win) || !IsWindowVisible(win->hwndAiChatBox)) return;
+        if (str::Eq(method, StrL("openChatCitation"))) {
+            OpenChatCitation(win, params);
+            return;
+        }
+        if (!str::Eq(method, StrL("stopChatTurn"))) return;
         AIChatTabState* st = GetTabState(win->CurrentTab(), win->aiChatProvider);
         if (st && st->turnId && str::Eq(params, fmt("[%d]", st->turnId))) StopAIChat(win);
     };
 #if defined(SOLOKPDF_PDFIUM)
     SetupWebContextMenu(webView);
     webView->events.openContextLink = [](Str url) { SumatraLaunchBrowser(url); };
+    if (UsesCodexPageContext(win)) {
+        webView->events.navigationStarting = [](void*, Str url, bool newWindow) {
+            if (!newWindow && AIChatPathIs(url, StrL("index.html"))) return true;
+            if (str::StartsWithI(url, StrL("https://")) || str::StartsWithI(url, StrL("http://")) ||
+                str::StartsWithI(url, StrL("mailto:"))) {
+                SumatraLaunchBrowser(url);
+            }
+            return false;
+        };
+    }
 #endif
     TempStr localAppData = GetSpecialFolderTemp(CSIDL_LOCAL_APPDATA);
     // use unique data dir per process to avoid locking conflicts

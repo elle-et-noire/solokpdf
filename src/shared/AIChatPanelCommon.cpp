@@ -104,7 +104,18 @@ void WebViewFlushBlock(MainWindow* win) {
 }
 
 void WebViewClearChat(MainWindow* win) {
-    WebViewEval(win, StrL("clearChat()"), false); // don't record clear
+#if defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
+    if (win->aiChatProvider == (int)AIChatBackend::Codex) {
+        WindowTab* tab = win->CurrentTab();
+        Str document = tab ? tab->filePath : Str{};
+        WebViewEval(win,
+                    fmt("clearChat(%d,'%s','%s')", ++win->aiChatCitationViewId, CodexDocKeyTemp(document),
+                        AIChatJsEscapeTemp(document)),
+                    false);
+        return;
+    }
+#endif
+    WebViewEval(win, StrL("clearChat()"), false);
 }
 
 void WebViewShowUnsupportedFileType(MainWindow* win) {
@@ -120,6 +131,16 @@ void WebViewShowUnsupportedFileType(MainWindow* win) {
 void AIChatHistoryAddUser(MainWindow* win, Str text) {
     WebViewAddUser(win, text);
 }
+
+#if !defined(SUMATRA_NG)
+static TempStr PageSourceJsTemp(Str source) {
+    return fmt("addPageSource(JSON.parse('%s'))", AIChatJsEscapeTemp(source));
+}
+
+void AIChatHistoryPageSource(MainWindow* win, Str source) {
+    WebViewEval(win, PageSourceJsTemp(source));
+}
+#endif
 
 void AIChatHistoryAppendText(MainWindow* win, Str text) {
     WebViewAppendText(win, text);
@@ -352,6 +373,16 @@ static void ApplyAIChatUpdate(MainWindow* win, AIChatProvider* p, AIChatUpdateDa
                 WebViewFlushBlock(win);
             }
             break;
+#if !defined(SUMATRA_NG)
+        case AIChatUpdateType::PageSource:
+            if (isActiveTab) {
+                AIChatHistoryPageSource(win, data->text);
+            } else {
+                st->chatLog.Append(PageSourceJsTemp(data->text));
+                st->chatLog.AppendChar('\n');
+            }
+            break;
+#endif
         case AIChatUpdateType::SessionId:
             if (data->text) {
                 AIChatLog(p->logger, StrL("<<< session"), data->text);

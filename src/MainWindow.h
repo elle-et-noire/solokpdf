@@ -361,6 +361,7 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
     Edit* aiChatInput = nullptr;
     WebviewWnd* aiChatWebView = nullptr;
     bool aiChatWebViewReady = false;
+    int aiChatCitationViewId = 0;
     VirtSplitter* aiChatSplitter = nullptr;
     // VBox(label, session combo, webview slot, input row, options row);
     // owns those controls and lays them out in hwndAiChatBox

@@ -42,6 +42,19 @@ int main(int argc, char** argv) {
         input[bytes] = 0;
         prompt = input;
     }
+    if (strstr(prompt, "check page citations")) {
+        char file[MAX_PATH];
+        char reply[4096];
+        DWORD fileLen = GetEnvironmentVariableA("SOLOKPDF_CITATION_PROMPT", file, sizeof(file));
+        DWORD replyLen = GetEnvironmentVariableA("SOLOKPDF_CITATION_REPLY", reply, sizeof(reply));
+        if (fileLen == 0 || fileLen >= sizeof(file) || replyLen == 0 || replyLen >= sizeof(reply)) return 1;
+        FILE* out = fopen(file, "wb");
+        if (!out) return 1;
+        fputs(prompt, out);
+        fclose(out);
+        printf("{\"type\":\"item.completed\",\"item\":{\"type\":\"agent_message\",\"text\":%s}}\n", reply);
+        return 0;
+    }
     if (strstr(prompt, "check page context")) {
         const char* result = "invalid PDF context";
         if (strcmp(prompt, "check page context") == 0) {
