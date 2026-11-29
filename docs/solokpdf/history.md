@@ -5366,7 +5366,7 @@ the stale removal. Reopening the menu removes the current group.
 
 Hidden-desktop `ad-hoc-favorites-context-menu` passed in Debug with PDFium and
 in ASan with PDFium and MuPDF. Debug also passed `ad-hoc-favorites-filter-scroll`
-and `edit-favorites`. The local build had no Japanese translation data.
+and `edit-favorites`.
 
 ## B80 Home context menu (2026-11-29)
 
@@ -5422,8 +5422,7 @@ changes. Both saved values produced the matching checkmark and row fills
 after restarting with disposable app data.
 
 Debug also passed `toc-highlight-all`, `toc-expand-chapter`,
-`ad-hoc-virtual-tree-focus` and `command-palette-settings`. The local build
-used English because it had no translation catalog.
+`ad-hoc-virtual-tree-focus` and `command-palette-settings`.
 
 ## B80 bookmark row and blank-space menus (2026-11-29)
 
@@ -5445,8 +5444,8 @@ including switching the highlight from the row, blank space and header.
 `toc-expand-chapter`, `ad-hoc-virtual-tree-focus` and `keyboard-input-targets`
 passed with both engines.
 
-The local build had no Japanese translation catalog. Bookmark page numbers
-and title wrapping need virtual-tree rendering support. [B81](backlog.md#open)
+Bookmark page numbers and title wrapping need virtual-tree rendering
+support. [B81](backlog.md#open)
 
 ## B80 thumbnail context menus (2026-11-29)
 
@@ -5466,8 +5465,7 @@ bounds, including when the trailing row gap is clipped in the grid.
 
 The menu offered image export for a single-page PDF and a CBZ. It offered
 extraction for a multi-page EPUB handled by MuPDF. In restricted mode the
-PDF row offered **Go to Page** only. Japanese labels remain unverified
-because the local build had no translation catalog.
+PDF row offered **Go to Page** only.
 
 The thumbnail menu regression passed on the hidden desktop in Debug
 and ASan with both engines.

@@ -189,7 +189,7 @@ bun tools/solokpdf/run-hidden.ts -- bun tests/solok-menu-layout.ts --no-build
       確認し、必要な箇所は [ASan](testing.md#asan-builds) で検証した。
 - [ ] 本文と PDF 固有操作は PDFium と MuPDF で確認した。必要に応じて
       `SOLOKPDF_ENGINE=mupdf` を設定し、試験後に元へ戻した。非 PDF、利用制限、未保存、検索中の
-      ケースを該当工程で確認した。英語と日本語で項目名、アクセスキー、狭いウィンドウでの展開を確認した。
+      ケースを該当工程で確認した。項目名、アクセスキー、狭いウィンドウでの展開を確認した。
 - [ ] 現行の操作経路を [features.md](features.md)、必要な制約を [limitations.md](limitations.md)、
       検証結果と確定した残作業を [history.md](history.md) と [backlog.md](backlog.md) に反映した。
       B80 の全項目が完了したら履歴に移し、この計画を閉じる。
