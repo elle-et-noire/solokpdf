@@ -7,9 +7,24 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlClient, ControlCommand } from "./control.ts";
 import { IS_MAC } from "./host.ts";
-import { cmdId, makePdf, runStandalone, tmpPath, USE_NG } from "./util.ts";
-import { sleep } from "./winapi.ts";
-import { killAndWait, launchControlled, sendCommand } from "./win-automation.ts";
+import { APP_NAME, cmdId, makePdf, runStandalone, tmpPath, USE_NG } from "./util.ts";
+import {
+  clientToScreen,
+  getMenuItemCount,
+  getMenuItemId,
+  getMenuItemText,
+  getPopupMenuHandle,
+  sleep,
+} from "./winapi.ts";
+import {
+  choosePopupCommand,
+  killAndWait,
+  launchControlled,
+  openContextMenu,
+  pressKey,
+  sendCommand,
+  waitForContextMenu,
+} from "./win-automation.ts";
 
 const VK_A = 0x41;
 
@@ -78,6 +93,45 @@ export async function testit(): Promise<void> {
     }).catch((e) => {
       throw new Error(`${e.message}: ${raw}`);
     });
+    if (APP_NAME === "SolokPDF" && !USE_NG) {
+      const hwnd = Number(/hwnd=(\d+)/.exec(raw)?.[1]);
+      const rect = /rects=0:(\d+),(\d+),(\d+),(\d+):/.exec(raw);
+      if (!hwnd || !rect) throw new Error(`missing merge window geometry: ${raw}`);
+
+      async function choose(label: string, absent: string) {
+        const popup = await waitForContextMenu(2500, hwnd);
+        const menu = getPopupMenuHandle(popup);
+        const labels = Array.from({ length: getMenuItemCount(menu) }, (_, i) =>
+          getMenuItemText(menu, i).split("\t")[0]!.replaceAll("&", ""),
+        );
+        const pos = labels.indexOf(label);
+        if (pos < 0 || labels.includes(absent) || !choosePopupCommand(popup, getMenuItemId(menu, pos))) {
+          throw new Error(`wrong merge menu actions: ${labels.join(", ")}`);
+        }
+      }
+      const VK_APPS = 0x5d;
+      await pressKey(hwnd, VK_APPS);
+      await choose("Remove", "Add Files...");
+      await waitFor(
+        "menu didn't remove the keyboard selection",
+        async () => itemsOf((await merge(client)).raw) === "0:1rs,0:2rs,0:3rs",
+      );
+      const pt = clientToScreen(hwnd, +rect[1]! + Math.floor(+rect[3]! / 2), +rect[2]! + Math.floor(+rect[4]! / 2));
+      openContextMenu(hwnd, pt.x, pt.y);
+      await choose("Restore", "Remove");
+      await waitFor(
+        "row menu didn't restore the selected pages",
+        async () => itemsOf((await merge(client)).raw) === want,
+      );
+      const blank = clientToScreen(hwnd, +rect[1]! - 1, +rect[2]! + Math.floor(+rect[4]! / 2));
+      openContextMenu(hwnd, blank.x, blank.y);
+      const popup = await waitForContextMenu(2500, hwnd);
+      const menu = getPopupMenuHandle(popup);
+      const labels = Array.from({ length: getMenuItemCount(menu) }, (_, i) => getMenuItemText(menu, i));
+      if (!labels.includes("Add Files...") || labels.some((label) => label.includes("Remove"))) {
+        throw new Error(`blank merge grid has the wrong actions: ${labels.join(", ")}`);
+      }
+    }
     console.log("issue-6372: OK");
   } finally {
     client.close();

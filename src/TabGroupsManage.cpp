@@ -78,6 +78,11 @@ struct TabGroupsWnd : WindowBase {
     void UpdateDeleteButton();
     void OnCancel(VirtMouseEvent* ev = nullptr);
     void OnOk(VirtMouseEvent* ev = nullptr);
+#ifdef SOLOKPDF_PDFIUM
+    void OnListMenu(VirtMouseEvent*);
+    void OnListMenuKey(KeyEvent*);
+    void ShowListMenu(int idx, Point pt);
+#endif
 };
 
 static Vec<TabGroupsWnd*> gTabGroupsWnds;
@@ -202,6 +207,57 @@ static void OnListDoubleClick(TabGroupsWnd* w) {
     }
 }
 
+#ifdef SOLOKPDF_PDFIUM
+enum TabGroupMenuAction {
+    kTabGroupRestore = 1,
+    kTabGroupDelete
+};
+
+void TabGroupsWnd::ShowListMenu(int idx, Point pt) {
+    auto* groups = gSettings->tabGroups;
+    if (idx < 0 || idx >= model->ItemsCount() || !groups) return;
+    TabGroup* group = model->groups[idx];
+    int savedIdx = VecFind(*groups, group);
+    if (savedIdx < 0) return;
+    HWND owner = hwnd;
+    HMENU menu = CreatePopupMenu();
+    if (group->tabFiles && len(*group->tabFiles) > 0) {
+        AppendMenuW(menu, MF_STRING, kTabGroupRestore, CWStrTemp(Tr("Restore Tab Group")));
+    }
+    if (HasPermission(Perm::SavePreferences)) {
+        AppendMenuW(menu, MF_STRING, kTabGroupDelete, CWStrTemp(Tr("Delete Tab Group")));
+    }
+    pt = HwndClientToScreen(owner, pt);
+    int cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, owner, nullptr);
+    DestroyMenu(menu);
+    if (!cmd || !VecContains(gTabGroupsWnds, this) || hwnd != owner || !IsWindow(owner)) return;
+    groups = gSettings->tabGroups;
+    if (!groups || (savedIdx = VecFind(*groups, group)) < 0) return;
+    PopulateListBox(this);
+    listBox->SetCurrentSelection(savedIdx);
+    if (cmd == kTabGroupRestore && IsMainWindowValidAndNotClosing(win)) OpenTabGroup();
+    if (cmd == kTabGroupDelete) DeleteTabGroup();
+}
+
+void TabGroupsWnd::OnListMenu(VirtMouseEvent* ev) {
+    int idx = listBox->ItemFromPoint(ev->pt);
+    if (idx < 0) return;
+    ev->didHandle = true;
+    ShowListMenu(idx, ev->ptWindow);
+}
+
+void TabGroupsWnd::OnListMenuKey(KeyEvent* ev) {
+    if (ev->hwnd != hwnd || ev->isCtrl || ev->isAlt || (ev->vkey != VK_APPS && (ev->vkey != VK_F10 || !ev->isShift)))
+        return;
+    int idx = listBox->GetCurrentSelection();
+    if (idx < 0) return;
+    listBox->EnsureVisible(idx);
+    Rect row = listBox->ItemRect(idx);
+    ev->didHandle = true;
+    ShowListMenu(idx, {row.x, row.Bottom()});
+}
+#endif
+
 void TabGroupsWnd::ApplyDarkMode() {
     DarkModeApplyToWindowAndEraseBg(hwnd);
 }
@@ -284,6 +340,10 @@ bool TabGroupsWnd::Create(MainWindow* winIn, TabGroupDialogMode modeIn) {
     listBox->onDrawItem = MkFunc1(DrawTabGroupItem, this);
     listBox->onSelectionChanged = MkMethod0<TabGroupsWnd, &TabGroupsWnd::UpdateDeleteButton>(this);
     listBox->onDoubleClick = MkFunc0(OnListDoubleClick, this);
+#ifdef SOLOKPDF_PDFIUM
+    listBox->onContextMenu = MkMethod1<TabGroupsWnd, VirtMouseEvent*, &TabGroupsWnd::OnListMenu>(this);
+    onKeyDown = MkMethod1<TabGroupsWnd, KeyEvent*, &TabGroupsWnd::OnListMenuKey>(this);
+#endif
     model = new TabGroupsListBoxModel();
     PopulateListBox(this);
     vbox->AddChild(NewDlgListBox(listBox), 1);

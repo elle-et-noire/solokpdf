@@ -590,25 +590,29 @@ static void OnFloatDelete(AnnotFilterWindow* w, VirtMouseEvent*) {
     DeleteFloatSelected(w);
 }
 
-// right-click on a row: copy / edit / delete (#6365)
-static void OnListContextMenu(AnnotFilterToolbar* f, VirtMouseEvent* ev) {
+#ifdef SOLOKPDF_PDFIUM
+static constexpr int kAnnotListGoToPage = 100;
+#endif
+
+static void ShowListContextMenu(AnnotFilterToolbar* f, int idx, Point pt) {
     AnnotFilterWindow* w = f ? f->floatWnd : nullptr;
     VirtListBox* lb = ActiveList(f);
     WindowTab* tab = FilterTab(f);
     if (!w || !lb || !tab) {
         return;
     }
-    int idx = lb->ItemFromPoint(ev->pt);
     Annotation* annot = VisibleAnnotAt(f, idx);
     if (!annot) {
         return;
     }
-    ev->didHandle = true;
-
     // like Explorer: right-click outside the selection selects that row
     if (!lb->IsSelected(idx)) {
         lb->SetCurrentSelection(idx);
+#ifdef SOLOKPDF_PDFIUM
+        CancelPendingSelection(f);
+#else
         ApplySelectionNow(f);
+#endif
     }
     AnnotationTarget picked = CaptureAnnotationTarget(annot);
     Vec<Annotation*> selected;
@@ -627,12 +631,15 @@ static void OnListContextMenu(AnnotFilterToolbar* f, VirtMouseEvent* ev) {
     Vec<AnnotListMenuItem> items;
     AnnotListMenuItems(win, annot, len(targets), items);
     HMENU menu = CreatePopupMenu();
+#ifdef SOLOKPDF_PDFIUM
+    AppendMenuW(menu, MF_STRING, kAnnotListGoToPage, CWStrTemp(Tr("Go to Annotation Page")));
+#endif
     for (const AnnotListMenuItem& it : items) {
         UINT flags = MF_STRING | (it.disabled ? MF_GRAYED : 0);
         AppendMenuW(menu, flags, (UINT)it.id, ToWStrTemp(it.title).s);
     }
 
-    Point pt = HwndClientToScreen(owner, ev->ptWindow);
+    pt = HwndClientToScreen(owner, pt);
     int cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON, pt.x, pt.y, 0, owner, nullptr);
     DestroyMenu(menu);
     if (cmd == 0 || !IsMainWindowValidAndNotClosing(win) || win->annotFilterToolbar != f || f->floatWnd != w ||
@@ -644,6 +651,14 @@ static void OnListContextMenu(AnnotFilterToolbar* f, VirtMouseEvent* ev) {
     if (!annot) {
         return;
     }
+
+#ifdef SOLOKPDF_PDFIUM
+    if (cmd == kAnnotListGoToPage) {
+        int page = PageNo(annot);
+        if (dm->ValidPageNo(page)) dm->GoToPage(page, true);
+        return;
+    }
+#endif
 
     switch ((AnnotListMenu)cmd) {
         case AnnotListMenu::CopyComment:
@@ -666,6 +681,15 @@ static void OnListContextMenu(AnnotFilterToolbar* f, VirtMouseEvent* ev) {
             break;
         }
     }
+}
+
+static void OnListContextMenu(AnnotFilterToolbar* f, VirtMouseEvent* ev) {
+    VirtListBox* lb = ActiveList(f);
+    if (!lb) return;
+    int idx = lb->ItemFromPoint(ev->pt);
+    if (idx < 0) return;
+    ev->didHandle = true;
+    ShowListContextMenu(f, idx, ev->ptWindow);
 }
 
 static void OnFloatDiscard(AnnotFilterWindow* w, VirtMouseEvent*) {
@@ -1033,6 +1057,18 @@ void AnnotFilterWindow::OnKeyDown(KeyEvent* ev) {
     if (filterFocused || !listBox) {
         return;
     }
+#ifdef SOLOKPDF_PDFIUM
+    if (ev->hwnd == hwnd && !ev->isCtrl && !ev->isAlt && (ev->vkey == VK_APPS || (ev->vkey == VK_F10 && ev->isShift))) {
+        int idx = listBox->GetCurrentSelection();
+        if (idx >= 0) {
+            listBox->EnsureVisible(idx);
+            Rect row = listBox->ItemRect(idx);
+            ev->didHandle = true;
+            ShowListContextMenu(win->annotFilterToolbar, idx, {row.x, row.Bottom()});
+        }
+        return;
+    }
+#endif
     if ((ev->vkey == 'A' && ev->isCtrl && !ev->isAlt) || IsListNavKey(ev->vkey)) {
         VirtKeyEvent ke;
         ke.vkey = ev->vkey;

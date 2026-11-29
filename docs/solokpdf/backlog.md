@@ -9,7 +9,9 @@ For code changes, select affected tests from [testing.md](testing.md).
 ## Open
 
 - B80. Fix incorrect context-menu targets and add actions where users need them.
-  Steps 1–4 are implemented. List and auxiliary-view menus are in progress.
+  The menus are implemented. The manual host passed with a test page.
+  Verify the published manual and Japanese labels on a build with the website
+  checkout and translations.
   [Implementation plan](context-menu-plan.md)
 
 ## Not planned

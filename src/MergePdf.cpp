@@ -127,6 +127,11 @@ enum class MergePress {
     Band,
 };
 
+enum class MergeMenuTarget {
+    Pages,
+    Grid
+};
+
 struct MergeRowsModel : ListBoxModel {
     int rows = 0;
 
@@ -149,6 +154,7 @@ struct MergeGrid : VirtListBox {
     // the keyboard's page
     int focusIdx = 0;
     int anchorIdx = 0;
+    u64 selectionGeneration = 0;
 
     MergePress press = MergePress::None;
     int pressIdx = -1;
@@ -180,6 +186,7 @@ struct MergeGrid : VirtListBox {
     void OnGridMouseDown(VirtMouseEvent*);
     void OnGridMouseMove(VirtMouseEvent*);
     void OnGridMouseUp(VirtMouseEvent*);
+    void OnGridContextMenu(VirtMouseEvent*);
     void OnGridMouseWheel(VirtMouseEvent*);
     void OnGridKeyDown(VirtKeyEvent*);
     void OnGridCaptureLost();
@@ -209,7 +216,7 @@ struct MergeGrid : VirtListBox {
     int InsertPosition();
     void SelectOnly(int idx);
     void SelectAll();
-    void ShowContextMenu();
+    void ShowContextMenu(Point, MergeMenuTarget);
 
     int FirstVisibleIdx();
     int LastVisibleIdx();
@@ -393,6 +400,7 @@ MergeGrid::MergeGrid(MergePdfWnd* wnd, MergeSources* sources, PlatformFont* font
     VirtCtrl::onMouseDown = MkMethod1<MergeGrid, VirtMouseEvent*, &MergeGrid::OnGridMouseDown>(this);
     VirtCtrl::onMouseMove = MkMethod1<MergeGrid, VirtMouseEvent*, &MergeGrid::OnGridMouseMove>(this);
     VirtCtrl::onMouseUp = MkMethod1<MergeGrid, VirtMouseEvent*, &MergeGrid::OnGridMouseUp>(this);
+    onContextMenu = MkMethod1<MergeGrid, VirtMouseEvent*, &MergeGrid::OnGridContextMenu>(this);
     VirtCtrl::onMouseWheel = MkMethod1<MergeGrid, VirtMouseEvent*, &MergeGrid::OnGridMouseWheel>(this);
     // a second quick click is just another click
     VirtCtrl::onDoubleClick = {};
@@ -419,6 +427,7 @@ void MergeGrid::ItemsChanged() {
 
 // the selection or the pages changed: the dialog's buttons and status follow
 void MergeGrid::Changed() {
+    ++selectionGeneration;
     Invalidate();
     if (wnd) {
         wnd->UpdateUI();
@@ -902,6 +911,7 @@ void MergeGrid::EndPress() {
 }
 
 void MergeGrid::OnGridMouseDown(VirtMouseEvent* ev) {
+    if (ev->button != 0) return;
     ev->didHandle = true;
     Point pt = ev->pt;
     lastPt = pt;
@@ -916,16 +926,6 @@ void MergeGrid::OnGridMouseDown(VirtMouseEvent* ev) {
         return;
     }
     int idx = ItemAt(pt);
-    if (ev->button == 1) {
-        // right button: the menu acts on the selection, which includes the page
-        if (idx >= 0 && !items[idx].selected) {
-            SelectOnly(idx);
-        }
-        return;
-    }
-    if (ev->button != 0) {
-        return;
-    }
     if (root) {
         root->SetCapture(this);
     }
@@ -1013,11 +1013,8 @@ void MergeGrid::OnGridMouseMove(VirtMouseEvent* ev) {
 }
 
 void MergeGrid::OnGridMouseUp(VirtMouseEvent* ev) {
+    if (ev->button != 0) return;
     VirtListBox::OnMouseUp(ev);
-    if (ev->button == 1) {
-        ShowContextMenu();
-        return;
-    }
     MergePress what = press;
     int idx = pressIdx;
     bool wasDragging = dragging;
@@ -1111,6 +1108,20 @@ void MergeGrid::OnGridKeyDown(VirtKeyEvent* ev) {
         return;
     }
     int n = len(items);
+    if (!ev->isCtrl && !ev->isAlt && (ev->vkey == VK_APPS || (ev->vkey == VK_F10 && ev->isShift))) {
+        Point pt = OriginInWindow();
+        if (n > 0) {
+            int idx = ClampI(focusIdx, 0, n - 1);
+            if (!items[idx].selected) SelectOnly(idx);
+            EnsureVisible(idx / cols);
+            Rect cell = CellRect(idx);
+            pt.x += cell.x;
+            pt.y += cell.Bottom();
+        }
+        ev->didHandle = true;
+        ShowContextMenu(HwndClientToScreen(GetHwnd(), pt), n > 0 ? MergeMenuTarget::Pages : MergeMenuTarget::Grid);
+        return;
+    }
     if (n == 0) {
         return;
     }
@@ -1145,9 +1156,6 @@ void MergeGrid::OnGridKeyDown(VirtKeyEvent* ev) {
             // all removed already: restore them
             SetRemoved(SelectedRemovedCount() < SelectedCount());
             return;
-        case VK_APPS:
-            ShowContextMenu();
-            return;
         // [ and ], as in the document window
         case VK_OEM_4:
             Rotate(-90);
@@ -1171,6 +1179,14 @@ void MergeGrid::OnGridKeyDown(VirtKeyEvent* ev) {
     ev->didHandle = false;
 }
 
+void MergeGrid::OnGridContextMenu(VirtMouseEvent* ev) {
+    int idx = ItemAt(ev->pt);
+    if (idx >= 0 && !items[idx].selected) SelectOnly(idx);
+    ev->didHandle = true;
+    auto target = idx >= 0 ? MergeMenuTarget::Pages : MergeMenuTarget::Grid;
+    ShowContextMenu(HwndClientToScreen(GetHwnd(), ev->ptWindow), target);
+}
+
 enum {
     kMenuRemove = 1,
     kMenuRestore,
@@ -1180,29 +1196,39 @@ enum {
     kMenuCut,
     kMenuCopy,
     kMenuPaste,
+    kMenuAddFiles,
 };
 
-void MergeGrid::ShowContextMenu() {
+void MergeGrid::ShowContextMenu(Point pt, MergeMenuTarget target) {
     int nSel = SelectedCount();
     int nRemoved = SelectedRemovedCount();
     HMENU menu = CreatePopupMenu();
-    AppendMenuW(menu, MF_STRING | (nSel > nRemoved ? 0 : MF_GRAYED), kMenuRemove, CWStrTemp(Tr("&Remove")));
-    AppendMenuW(menu, MF_STRING | (nRemoved > 0 ? 0 : MF_GRAYED), kMenuRestore, CWStrTemp(Tr("R&estore")));
-    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-    UINT rotateFlags = MF_STRING | (nSel > 0 ? 0 : MF_GRAYED);
-    AppendMenuW(menu, rotateFlags, kMenuRotateLeft, CWStrTemp(fmt("%s\t[", Tr("Rotate &Left"))));
-    AppendMenuW(menu, rotateFlags, kMenuRotateRight, CWStrTemp(fmt("%s\t]", Tr("Rotate &Right"))));
-    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(menu, rotateFlags, kMenuCut, CWStrTemp(fmt("%s\tCtrl+X", Tr("Cu&t"))));
-    AppendMenuW(menu, rotateFlags, kMenuCopy, CWStrTemp(fmt("%s\tCtrl+C", Tr("&Copy"))));
+    if (target == MergeMenuTarget::Pages) {
+        if (nSel > nRemoved) AppendMenuW(menu, MF_STRING, kMenuRemove, CWStrTemp(Tr("&Remove")));
+        if (nRemoved > 0) AppendMenuW(menu, MF_STRING, kMenuRestore, CWStrTemp(Tr("R&estore")));
+        AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+        AppendMenuW(menu, MF_STRING, kMenuRotateLeft, CWStrTemp(fmt("%s\t[", Tr("Rotate &Left"))));
+        AppendMenuW(menu, MF_STRING, kMenuRotateRight, CWStrTemp(fmt("%s\t]", Tr("Rotate &Right"))));
+        AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+        AppendMenuW(menu, MF_STRING, kMenuCut, CWStrTemp(fmt("%s\tCtrl+X", Tr("Cu&t"))));
+        AppendMenuW(menu, MF_STRING, kMenuCopy, CWStrTemp(fmt("%s\tCtrl+C", Tr("&Copy"))));
+    } else {
+        AppendMenuW(menu, MF_STRING, kMenuAddFiles, CWStrTemp(Tr("Add Files...")));
+    }
     bool canPaste = HasClipPages() || ClipboardHasFormat(CF_HDROP);
     UINT pasteFlags = MF_STRING | (canPaste ? 0 : MF_GRAYED);
     AppendMenuW(menu, pasteFlags, kMenuPaste, CWStrTemp(fmt("%s\tCtrl+V", Tr("&Paste"))));
-    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(menu, MF_STRING, kMenuSelectAll, CWStrTemp(Tr("Select &All\tCtrl+A")));
-    Point pt = GetCursorPosition();
+    if (len(items) > 0) {
+        AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+        AppendMenuW(menu, MF_STRING, kMenuSelectAll, CWStrTemp(Tr("Select &All\tCtrl+A")));
+    }
+    MergePdfWnd* owner = wnd;
+    u64 generation = selectionGeneration;
     int cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON, pt.x, pt.y, 0, GetHwnd(), nullptr);
     DestroyMenu(menu);
+    if (!owner || owner != gMergeWnd || owner->tornDown || owner->grid != this || selectionGeneration != generation) {
+        return;
+    }
     if (cmd == kMenuRemove || cmd == kMenuRestore) {
         SetRemoved(cmd == kMenuRemove);
     } else if (cmd == kMenuRotateLeft || cmd == kMenuRotateRight) {
@@ -1213,8 +1239,10 @@ void MergeGrid::ShowContextMenu() {
         CutSelected();
     } else if (cmd == kMenuCopy) {
         CopySelected();
-    } else if (cmd == kMenuPaste && wnd) {
+    } else if (cmd == kMenuPaste) {
         wnd->Paste();
+    } else if (cmd == kMenuAddFiles) {
+        wnd->OnAdd();
     }
 }
 

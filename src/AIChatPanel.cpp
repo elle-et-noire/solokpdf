@@ -818,6 +818,10 @@ static void EnsureWebViewReady(MainWindow* win) {
     auto* webView = new WebviewWnd();
     webView->events.ctx = win;
     webView->events.navigationCompleted = OnAIChatWebViewNavigated;
+#if defined(SOLOKPDF_PDFIUM)
+    SetupWebContextMenu(webView);
+    webView->events.openContextLink = [](Str url) { SumatraLaunchBrowser(url); };
+#endif
     TempStr localAppData = GetSpecialFolderTemp(CSIDL_LOCAL_APPDATA);
     // use unique data dir per process to avoid locking conflicts
     webView->dataDir =

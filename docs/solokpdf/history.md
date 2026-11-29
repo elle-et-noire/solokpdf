@@ -5573,3 +5573,22 @@ copies the clicked excerpt or moves to that match.
 
 `toolbar-hover-dropdown`, `selection-toolbar-stays`, `find-history-alt-down`,
 `find-window-layout` and `find-float-switch-results` passed in Debug.
+
+## B80 list and auxiliary-view menus (2026-11-29)
+
+`annot-filter-toolbar` deleted the two selected annotations. `issue-6372`
+removed the keyboard selection, restored the selected pages from a row
+and inspected the blank grid menu. `hex-view` checked the visible bytes
+and the mouse and keyboard offsets. All three passed in Debug with PDFium
+and MuPDF, and again in ASan with both engines.
+
+Debug also passed `navigate-files-delete-selection` with path copy,
+`tab-group-autosync` with restore, `ad-hoc-b70-settings` with a single-setting
+reset, and `ad-hoc-shortcuts-dialog` with a command-row copy.
+
+A disposable Markdown document in WebView2 verified selection and link copying,
+opening an in-document link, and suppressing these actions under `-restrict`.
+An embedded test page exercised the manual host under ASan, including local
+link navigation. An offline AI chat replay checked copying the selected text
+and link. The published manual and Japanese labels need a build with the
+website checkout and translations.

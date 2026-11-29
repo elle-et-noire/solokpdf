@@ -1,9 +1,20 @@
 import { copyFileSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { ControlCommand, type ControlClient } from "./control.ts";
-import { runStandalone, tmpPath } from "./util.ts";
-import { killAndWait, launchControlled } from "./win-automation.ts";
-import { sleep } from "./winapi.ts";
+import { APP_NAME, pollUntil, runStandalone, tmpPath, USE_NG } from "./util.ts";
+import { getTestClipboardText } from "./test-clipboard.ts";
+import { choosePopupCommand, killAndWait, launchControlled, pressKey, waitForContextMenu } from "./win-automation.ts";
+import {
+  enumWindows,
+  getMenuItemCount,
+  getMenuItemId,
+  getMenuItemText,
+  getPopupMenuHandle,
+  getWindowPid,
+  getWindowText,
+  isWindowVisible,
+  sleep,
+} from "./winapi.ts";
 
 const SRC_PDF = join(import.meta.dir, "issue-3219.pdf");
 
@@ -52,6 +63,28 @@ export async function testit(): Promise<void> {
     await waitNav(client, (s) => !s.scan && s.items === 5 && s.name === "aaa.pdf");
 
     await navState(client, "select", 2);
+    if (APP_NAME === "SolokPDF" && !USE_NG) {
+      let wnd = 0;
+      enumWindows((hwnd) => {
+        if (getWindowPid(hwnd) !== proc.pid || getWindowText(hwnd) !== "Navigate Files in Folder") return true;
+        wnd = hwnd;
+        return false;
+      });
+      if (!wnd) throw new Error("file navigator window missing");
+      await client.request(ControlCommand.TestClipboardText, ["enable"]);
+      const VK_APPS = 0x5d;
+      await pressKey(wnd, VK_APPS);
+      const popup = await waitForContextMenu(2500, wnd);
+      const menu = getPopupMenuHandle(popup);
+      const labels = Array.from({ length: getMenuItemCount(menu) }, (_, i) => getMenuItemText(menu, i));
+      const copy = labels.indexOf("Copy File Path");
+      if (copy < 0 || !choosePopupCommand(popup, getMenuItemId(menu, copy))) {
+        throw new Error(`file navigator keyboard context menu has the wrong actions: ${labels.join(", ")}`);
+      }
+      await pollUntil(() => !isWindowVisible(popup), Boolean);
+      const path = await getTestClipboardText(client);
+      if (path !== join(dir, "bbb.pdf")) throw new Error(`file navigator copied the wrong row: ${path}`);
+    }
     await navState(client, "delete-refresh");
     await waitNav(client, (s) => !s.scan && s.items === 4 && s.sel === 2 && s.name === "ccc.pdf");
 

@@ -132,6 +132,10 @@ struct NavFilesInFolderWnd : WindowBase {
     void ExecuteCurrentSelection(bool inNewTab = false);
     void DeleteCurrentSelection();
     void OnListDoubleClick();
+#ifdef SOLOKPDF_PDFIUM
+    void OnListMenu(VirtMouseEvent*);
+    void ShowListMenu(int idx, Point pt);
+#endif
     void GoUp();
     void GoBack();
     void GoForward();
@@ -806,6 +810,76 @@ void NavFilesInFolderWnd::OnListDoubleClick() {
     ExecuteCurrentSelection(IsCtrlPressed());
 }
 
+#ifdef SOLOKPDF_PDFIUM
+enum NavMenuAction {
+    kNavOpen = 1,
+    kNavOpenNewTab,
+    kNavCopyPath,
+    kNavShowInFolder,
+    kNavDelete,
+    kNavRefresh,
+    kNavUp,
+};
+
+void NavFilesInFolderWnd::ShowListMenu(int idx, Point pt) {
+    auto* model = (ListBoxModelNav*)listBox->model;
+    bool onRow = model && idx >= 0 && idx < len(model->entries);
+    bool isDir = onRow && model->entries[idx].isDir;
+    Str target = onRow ? str::Dup(NavEntryPathTemp(this, model->entries[idx])) : Str{};
+    AutoFree freePath(target.s);
+    bool isParent = onRow && str::Eq(model->entries[idx].name, StrL(".."));
+    HWND owner = hwnd;
+    int generation = scanGen;
+
+    HMENU menu = CreatePopupMenu();
+    if (onRow) {
+        AppendMenuW(menu, MF_STRING, kNavOpen, CWStrTemp(Tr("Open")));
+        if (!isDir && !isParent) {
+            if (SettingsUseTabs()) AppendMenuW(menu, MF_STRING, kNavOpenNewTab, CWStrTemp(Tr("Open in New Tab")));
+            AppendMenuW(menu, MF_STRING, kNavCopyPath, CWStrTemp(Tr("Copy File Path")));
+            if (CanAccessDisk() && file::Exists(target)) {
+                AppendMenuW(menu, MF_STRING, kNavShowInFolder, CWStrTemp(Tr("Show in folder")));
+                AppendMenuW(menu, MF_STRING, kNavDelete, CWStrTemp(Tr("Delete File")));
+            }
+        }
+    } else {
+        AppendMenuW(menu, MF_STRING, kNavRefresh, CWStrTemp(Tr("Refresh")));
+        if (!IsHome()) AppendMenuW(menu, MF_STRING, kNavUp, CWStrTemp(Tr("Go Up")));
+    }
+    pt = HwndClientToScreen(owner, pt);
+    int cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, owner, nullptr);
+    DestroyMenu(menu);
+    if (!cmd || gNavFilesWnd != this || hwnd != owner || !IsWindow(owner)) return;
+
+    if (cmd == kNavRefresh) {
+        RefreshList();
+        return;
+    }
+    if (cmd == kNavUp) {
+        GoUp();
+        return;
+    }
+    if (scanGen != generation) return;
+    model = (ListBoxModelNav*)listBox->model;
+    if (!model) return;
+    for (int i = 0; i < len(model->entries); ++i) {
+        auto& entry = model->entries[i];
+        if (entry.isDir != isDir || !str::EqI(NavEntryPathTemp(this, entry), target)) continue;
+        listBox->SetCurrentSelection(i);
+        if (cmd == kNavOpen || cmd == kNavOpenNewTab) ExecuteCurrentSelection(cmd == kNavOpenNewTab);
+        if (cmd == kNavCopyPath) CopyTextToClipboard(target);
+        if (cmd == kNavShowInFolder && IsMainWindowValidAndNotClosing(win)) ShowFileInFolder(win, target);
+        if (cmd == kNavDelete) DeleteCurrentSelection();
+        return;
+    }
+}
+
+void NavFilesInFolderWnd::OnListMenu(VirtMouseEvent* ev) {
+    ev->didHandle = true;
+    ShowListMenu(listBox->ItemFromPoint(ev->pt), ev->ptWindow);
+}
+#endif
+
 void NavFilesInFolderWnd::OnKeyDown(KeyEvent* ev) {
     if (hwnd && ev->hwnd != hwnd && !IsChild(hwnd, ev->hwnd)) {
         return;
@@ -820,6 +894,16 @@ void NavFilesInFolderWnd::OnKeyDown(KeyEvent* ev) {
         }
         return;
     }
+#ifdef SOLOKPDF_PDFIUM
+    if (ev->hwnd == hwnd && listBox && !ev->isCtrl && !ev->isAlt &&
+        (ev->vkey == VK_APPS || (ev->vkey == VK_F10 && ev->isShift))) {
+        int idx = listBox->GetCurrentSelection();
+        Rect row = idx >= 0 ? listBox->ItemRect(idx) : listBox->BoundsInWindow();
+        ev->didHandle = true;
+        ShowListMenu(idx, {row.x, row.y});
+        return;
+    }
+#endif
     if (ev->vkey == VK_RETURN) {
         ExecuteCurrentSelection(ev->isCtrl);
         ev->didHandle = true;
@@ -1242,6 +1326,9 @@ bool NavFilesInFolderWnd::Create(MainWindow* mainWin, Str filePath) {
         c->font = font;
         c->padding = DpiScaledInsets(4, 0);
         c->onDoubleClick = MkMethod0<NavFilesInFolderWnd, &NavFilesInFolderWnd::OnListDoubleClick>(this);
+#ifdef SOLOKPDF_PDFIUM
+        c->onContextMenu = MkMethod1<NavFilesInFolderWnd, VirtMouseEvent*, &NavFilesInFolderWnd::OnListMenu>(this);
+#endif
         c->onChar = MkMethod1<NavFilesInFolderWnd, VirtCharEvent*, &NavFilesInFolderWnd::OnListChar>(this);
         c->onDrawItem =
             MkMethod1<NavFilesInFolderWnd, VirtListBox::DrawItemEvent*, &NavFilesInFolderWnd::DrawListBoxItem>(this);

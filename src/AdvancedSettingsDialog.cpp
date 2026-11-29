@@ -260,6 +260,10 @@ struct AdvancedSettingsWnd : WindowBase {
     void DrawListBoxItem(VirtListBox::DrawItemEvent* ev);
     void ActivateItem(int lbIdx);
     void OnItemDoubleClicked();
+#ifdef SOLOKPDF_PDFIUM
+    void OnItemMenu(VirtMouseEvent*);
+    void ShowItemMenu(int idx, Point pt);
+#endif
     void OnSelectionChanged();
 
     Rect ValueRectForItem(int idx); // in listBox client coords
@@ -957,6 +961,48 @@ void AdvancedSettingsWnd::OnItemDoubleClicked() {
     ActivateItem(listBox->GetCurrentSelection());
 }
 
+#ifdef SOLOKPDF_PDFIUM
+enum SettingMenuAction {
+    kCopySetting = 1,
+    kEditSetting,
+    kResetSetting
+};
+
+void AdvancedSettingsWnd::ShowItemMenu(int idx, Point pt) {
+    SettingItem* item = model->ItemAt(idx);
+    if (!item || editCreating) return;
+    HWND owner = hwnd;
+    HMENU menu = CreatePopupMenu();
+    AppendMenuW(menu, MF_STRING, kCopySetting, CWStrTemp(Tr("Copy Setting")));
+    if (CommonItemEnabled(item, items)) {
+        AppendMenuW(menu, MF_STRING, kEditSetting, CWStrTemp(Tr("Edit Setting")));
+        if (SettingDiffersFromDefault(item)) {
+            AppendMenuW(menu, MF_STRING, kResetSetting, CWStrTemp(Tr("Restore Default Value")));
+        }
+    }
+    pt = HwndClientToScreen(owner, pt);
+    int cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, owner, nullptr);
+    DestroyMenu(menu);
+    if (!cmd || gAdvancedSettingsWnd != this || hwnd != owner || !IsWindow(owner)) return;
+    if (model->ItemAt(idx) != item) return;
+    if (cmd == kCopySetting) {
+        CopyTextToClipboard(fmt("%s = %s", item->name, FormatSettingValueTemp(item)));
+        return;
+    }
+    listBox->SetCurrentSelection(idx);
+    OnSelectionChanged();
+    if (cmd == kEditSetting) ActivateItem(idx);
+    if (cmd == kResetSetting) RestoreSelectedDefault(false, false);
+}
+
+void AdvancedSettingsWnd::OnItemMenu(VirtMouseEvent* ev) {
+    int idx = listBox->ItemFromPoint(ev->pt);
+    if (!model->ItemAt(idx)) return;
+    ev->didHandle = true;
+    ShowItemMenu(idx, ev->ptWindow);
+}
+#endif
+
 void AdvancedSettingsWnd::ApplyChangesAndSave() {
     bool texEnabled = gSettings->enableTeXEnhancements;
     for (SettingItem* item : items) {
@@ -1162,6 +1208,18 @@ void AdvancedSettingsWnd::OnKeyDown(KeyEvent* ev) {
     // (OnItemDoubleClicked) or Enter
     bool isEditingValue = editValue && ev->hwnd == editValue->hwnd;
     bool isEditingEnum = dropDownValue && ev->hwnd == dropDownValue->hwnd;
+#ifdef SOLOKPDF_PDFIUM
+    if (ev->hwnd == hwnd && !ev->isCtrl && !ev->isAlt && (ev->vkey == VK_APPS || (ev->vkey == VK_F10 && ev->isShift))) {
+        int idx = listBox->GetCurrentSelection();
+        if (idx >= 0) {
+            listBox->EnsureVisible(idx);
+            Rect row = listBox->ItemRect(idx);
+            ev->didHandle = true;
+            ShowItemMenu(idx, {row.x, row.Bottom()});
+        }
+        return;
+    }
+#endif
     if (ev->vkey == VK_ESCAPE) {
         ev->didHandle = HandleEscapeKey(isEditingValue, isEditingEnum);
         return;
@@ -1420,6 +1478,9 @@ bool AdvancedSettingsWnd::Create(MainWindow* mainWin) {
         totalRows = CountSettingRows(model->rows);
         c->onSelectionChanged = MkMethod0<AdvancedSettingsWnd, &AdvancedSettingsWnd::OnSelectionChanged>(this);
         c->onDoubleClick = MkMethod0<AdvancedSettingsWnd, &AdvancedSettingsWnd::OnItemDoubleClicked>(this);
+#ifdef SOLOKPDF_PDFIUM
+        c->onContextMenu = MkMethod1<AdvancedSettingsWnd, VirtMouseEvent*, &AdvancedSettingsWnd::OnItemMenu>(this);
+#endif
         c->SetModel(model);
         vbox->AddChild(c, 1);
     }

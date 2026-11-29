@@ -14,6 +14,10 @@
 
 #include "AppTools.h"
 #include "Accelerators.h"
+#if defined(SOLOKPDF_PDFIUM)
+#include "Settings.h"
+#include "SumatraPDF.h"
+#endif
 #include "SumatraControl.h"
 #include "gui/BrowserView.h"
 #include "gui/win/BrowserDocView.h"
@@ -362,6 +366,9 @@ bool BrowserDocView::CreateWebView2() {
     wv->resourceProvider.getResource = ResourceGet;
     wv->events.ctx = this;
     wv->events.navigationStarting = NavigationStarting;
+#if defined(SOLOKPDF_PDFIUM)
+    SetupWebContextMenu(wv);
+#endif
     wv->events.navigationCompleted = NavigationCompleted;
     wv->events.latestNavigationOnly = true;
     wv->events.historyChanged = HistoryChanged;

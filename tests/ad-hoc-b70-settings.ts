@@ -2,8 +2,28 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlCommand, type ControlClient } from "./control.ts";
 import { assemblePdf, cmdId, makeTopBottomPdf, runStandalone, SETTINGS_FILE, tmpPath } from "./util.ts";
-import { killAndWait, launchControlled, sendCommand, waitToolWindow } from "./win-automation.ts";
-import { enumChildWindows, getClassName, getFocusedHwnd, postMessage, sendText, sleep, WM_KEYDOWN } from "./winapi.ts";
+import {
+  choosePopupCommand,
+  killAndWait,
+  launchControlled,
+  pressKey,
+  sendCommand,
+  waitForContextMenu,
+  waitToolWindow,
+} from "./win-automation.ts";
+import {
+  enumChildWindows,
+  getClassName,
+  getFocusedHwnd,
+  getMenuItemCount,
+  getMenuItemId,
+  getMenuItemText,
+  getPopupMenuHandle,
+  postMessage,
+  sendText,
+  sleep,
+  WM_KEYDOWN,
+} from "./winapi.ts";
 
 async function adv(client: ControlClient, action: string, arg = 0): Promise<string> {
   const res = await client.request(ControlCommand.TestAdvSettingsRows, [action, arg]);
@@ -130,6 +150,22 @@ async function check(engine: string): Promise<void> {
     if (!dialog) throw new Error("Settings did not reopen after Cancel");
     if (!(await adv(client, "toggle-common", 2)).includes("ShowToc=false"))
       throw new Error("Cancel did not restore ShowToc");
+    const VK_APPS = 0x5d;
+    await pressKey(dialog, VK_APPS);
+    const popup = await waitForContextMenu(2500, dialog);
+    const menu = getPopupMenuHandle(popup);
+    const labels = Array.from({ length: getMenuItemCount(menu) }, (_, i) => getMenuItemText(menu, i));
+    const restore = labels.indexOf("Restore Default Value");
+    if (
+      restore < 0 ||
+      !labels.includes("Copy Setting") ||
+      !labels.includes("Edit Setting") ||
+      !choosePopupCommand(popup, getMenuItemId(menu, restore))
+    ) {
+      throw new Error(`settings context menu has the wrong actions: ${labels.join(", ")}`);
+    }
+    if (!(await adv(client, "common-values")).includes("ShowToc=true"))
+      throw new Error("Settings context menu did not restore ShowToc");
     if (!(await adv(client, "toggle-common", 3)).includes("RememberStatePerDocument=false"))
       throw new Error("Cancel did not restore per-document state");
     await adv(client, "toggle-common", 2);

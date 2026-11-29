@@ -9,14 +9,19 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlClient, ControlCommand } from "./control";
-import { assemblePdf, cmdId, runStandalone, SLOW_BUILD_FACTOR, tmpPath, USE_NG } from "./util";
+import { APP_NAME, assemblePdf, cmdId, runStandalone, SLOW_BUILD_FACTOR, tmpPath, USE_NG } from "./util";
 import {
   captureWindowToPng,
+  clientToScreen,
   enumChildWindows,
   findTopWindow,
   getClassName,
   getClientRect,
   getFocusedHwnd,
+  getMenuItemCount,
+  getMenuItemId,
+  getMenuItemText,
+  getPopupMenuHandle,
   getWindowPid,
   isWindowVisible,
   packCoords,
@@ -35,13 +40,16 @@ import {
 } from "./winapi";
 import {
   clickAt,
+  choosePopupCommand,
   findChildByClass,
   killAndWait,
   launchControlled,
+  openContextMenu,
   pressEscape,
   pressKey,
   sendCommand,
   sendCommandSync,
+  waitForContextMenu,
 } from "./win-automation";
 
 const TOOLBAR_CLASS = "SUMATRA_VIRT_TOOLBAR";
@@ -359,11 +367,27 @@ export async function testit(): Promise<void> {
     sendMessage(floatWnd, WM_LBUTTONDBLCLK, MK_LBUTTON, lp);
     await waitPageSelected(client, "double-click did not select the annotation");
 
-    // Ctrl+click adds to the selection; Del removes both annotations
+    // Ctrl+click adds to the selection.
     st = await waitFilter(client, (s) => s.nSel >= 1 && s.deleteEnabled);
     await clickAt(floatWnd, 24, st.listY + st.itemDy + Math.floor(st.itemDy / 2), 200, MK_CONTROL);
     st = await waitFilter(client, (s) => s.nSel >= 2);
-    await pressKey(floatWnd, VK_DELETE, 400);
+    if (APP_NAME === "SolokPDF") {
+      const pt = clientToScreen(floatWnd, 24, st.listY + Math.floor(st.itemDy / 2));
+      openContextMenu(floatWnd, pt.x, pt.y);
+      const popup = await waitForContextMenu(2500, floatWnd);
+      const menu = getPopupMenuHandle(popup);
+      const labels = Array.from({ length: getMenuItemCount(menu) }, (_, i) => getMenuItemText(menu, i));
+      const del = labels.indexOf("Delete 2 annotations");
+      if (
+        !labels.includes("Go to Annotation Page") ||
+        del < 0 ||
+        !choosePopupCommand(popup, getMenuItemId(menu, del))
+      ) {
+        throw new Error(`annotation context menu has the wrong row actions: ${labels.join(", ")}`);
+      }
+    } else {
+      await pressKey(floatWnd, VK_DELETE, 400);
+    }
     st = await waitFilter(client, (s) => s.nAll === 0 && s.nSel === 0 && !s.deleteEnabled);
 
     // Find Annotation again closes it

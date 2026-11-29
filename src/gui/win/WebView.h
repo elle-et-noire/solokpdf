@@ -55,6 +55,9 @@ struct WebViewEvents {
     // window.__sumatra__.notify(name, ...): one-way, no reply and no promise, so
     // it's the right channel for high-frequency events like scrolling
     void (*jsNotify)(void* ctx, Str method, Str paramsJson) = nullptr;
+    bool (*canCopyContext)() = nullptr;
+    bool (*canOpenContextLink)(Str url) = nullptr;
+    void (*openContextLink)(Str url) = nullptr;
 };
 
 struct WebViewResourceProvider {
@@ -151,6 +154,10 @@ struct WebviewWnd : WindowBase {
     // TODO: make Webview2CreateCustomArgs
     // with dataDir
     Str dataDir;
+    Str contextSelection;
+    Str contextLink;
+    Point contextPoint;
+    u64 contextMenuId = 0;
     // DWORD m_main_thread = GetCurrentThreadId();
     ICoreWebView2* webview = nullptr;
     ICoreWebView2Controller* controller = nullptr;

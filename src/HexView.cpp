@@ -59,6 +59,16 @@ struct HexMetrics {
     int padY = 0;
 };
 
+struct HexColumns {
+    int bytes = 0;
+    int text = 0;
+};
+
+static HexColumns GetHexColumns(HexView* hex, const HexMetrics& m) {
+    int bytes = m.padX + HexOffsetDigits(hex->size) * m.charDx + m.gap;
+    return {bytes, bytes + (hex->perRow * 3 - 1) * m.charDx + m.gap};
+}
+
 static HexMetrics GetHexMetrics() {
     PlatformFont* font = HexFont();
     Str sample = StrL("0123456789ABCDEF");
@@ -145,9 +155,7 @@ static void PaintHex(MainWindow* win, HexView* hex, Gfx* gfx) {
     const u8* bytes = nullptr;
     int got = HexBytesShown(hex, &bytes);
     int perRow = hex->perRow;
-    int digits = HexOffsetDigits(hex->size);
-    int xHex = m.padX + digits * m.charDx + m.gap;
-    int xText = xHex + (perRow * 3 - 1) * m.charDx + m.gap;
+    auto [xHex, xText] = GetHexColumns(hex, m);
     Color colOffset = ThemeWindowLinkColor();
     Color colText = ThemeWindowTextColor();
     Color colChars = ThemeWindowTextDisabledColor();
@@ -278,12 +286,82 @@ static void HexOnWheel(MainWindow* win, HexView* hex, WPARAM wp) {
     HexScrolled(win);
 }
 
+#ifdef SOLOKPDF_PDFIUM
+enum HexMenuAction {
+    kHexCopyOffset = 1,
+    kHexCopyBytes
+};
+
+static int HexByteAt(Point pt, HexView* hex, const HexMetrics& m, int got) {
+    int y = pt.y - m.padY - m.rowDy;
+    if (y < 0 || pt.x < m.padX) return -1;
+    int row = y / m.rowDy;
+    if (row >= hex->rows) return -1;
+    int start = row * hex->perRow;
+    auto [xHex, xText] = GetHexColumns(hex, m);
+    int col = 0;
+    if (pt.x >= xText) {
+        col = (pt.x - xText) / m.charDx;
+    } else if (pt.x >= xHex && pt.x < xText - m.gap) {
+        col = (pt.x - xHex) / (3 * m.charDx);
+    } else if (pt.x >= xHex - m.gap) {
+        return -1;
+    }
+    return col < hex->perRow && start + col < got ? start + col : -1;
+}
+
+static void HexContextMenu(MainWindow* win, HexView* hex, Point pt) {
+    if (!HasPermission(Perm::CopySelection)) return;
+    HWND hwnd = win->hwndCanvas;
+    DpiScope dpi(hwnd);
+    HexMetrics m = GetHexMetrics();
+    HexLayout(win, hex, m);
+    const u8* bytes = nullptr;
+    int got = HexBytesShown(hex, &bytes);
+    if (got <= 0) return;
+
+    int at = 0;
+    if (pt == Point{-1, -1}) {
+        if (hex->hasMark && hex->mark >= hex->top && hex->mark - hex->top < (u64)got) {
+            at = (int)(hex->mark - hex->top);
+        }
+        pt = HwndClientToScreen(hwnd, {m.padX, m.padY + (1 + at / hex->perRow) * m.rowDy});
+    } else {
+        at = HexByteAt(HwndScreenToClient(hwnd, pt), hex, m, got);
+        if (at < 0) return;
+    }
+
+    Str offset = str::Join(StrL("0x"), HexOffsetTemp(hex->top + (u64)at, hex->size));
+    AutoFree freeOffset(offset.s);
+    str::Builder visible;
+    for (int start = 0; start < got; start += hex->perRow) {
+        if (start > 0) visible.Append(StrL("\r\n"));
+        int n = std::min(got - start, hex->perRow);
+        visible.Append(HexBytesTemp(bytes + start, n, n));
+    }
+
+    HMENU popup = CreatePopupMenu();
+    AppendMenuW(popup, MF_STRING, kHexCopyOffset, CWStrTemp(Tr("Copy Offset")));
+    AppendMenuW(popup, MF_STRING, kHexCopyBytes, CWStrTemp(Tr("Copy Visible Bytes")));
+    int cmd = TrackPopupMenu(popup, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, win->hwndFrame, nullptr);
+    DestroyMenu(popup);
+    if (!IsMainWindowValidAndNotClosing(win) || HexOfWindow(win) != hex) return;
+    if (cmd == kHexCopyOffset) CopyTextToClipboard(offset);
+    if (cmd == kHexCopyBytes) CopyTextToClipboard(ToStr(visible));
+}
+#endif
+
 LRESULT WndProcCanvasHex(MainWindow* win, HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     HexView* hex = HexOfWindow(win);
     if (!hex) {
         return DefWindowProc(hwnd, msg, wp, lp);
     }
     switch (msg) {
+#ifdef SOLOKPDF_PDFIUM
+        case WM_CONTEXTMENU:
+            HexContextMenu(win, hex, {GET_X_LPARAM(lp), GET_Y_LPARAM(lp)});
+            return 0;
+#endif
         case WM_PAINT:
             OnPaintHex(win, hex);
             return 0;

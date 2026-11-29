@@ -118,6 +118,10 @@ TempStr AskForFolderTemp(HWND owner, Str title, Str startDir);
 bool AnnotationsAreDisabled();
 bool IsUIRtl();
 bool SumatraLaunchBrowser(Str url);
+#if defined(SOLOKPDF_PDFIUM)
+struct WebviewWnd;
+void SetupWebContextMenu(WebviewWnd*);
+#endif
 void LaunchDocumentation(Str docURI);
 bool MaybeLaunchDocumentation(Str url);
 bool OpenFileExternally(Str path);

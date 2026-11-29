@@ -1,8 +1,33 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { assemblePdf, cmdId, runStandalone, tmpPath } from "./util.ts";
-import { findCanvas, killAndWait, launchControlled, pressKey, sendCommandSync } from "./win-automation.ts";
-import { findChildWindow, getScrollPos, postMessage, sleep, VK_F20, WM_KEYDOWN } from "./winapi.ts";
+import { APP_NAME, assemblePdf, cmdId, pollUntil, runStandalone, tmpPath, USE_NG } from "./util.ts";
+import { getTestClipboardText } from "./test-clipboard.ts";
+import {
+  choosePopupCommand,
+  findCanvas,
+  killAndWait,
+  launchControlled,
+  openContextMenu,
+  pressKey,
+  sendCommandSync,
+  waitForContextMenu,
+  waitToolWindow,
+} from "./win-automation.ts";
+import {
+  clientToScreen,
+  findChildWindow,
+  getMenuItemCount,
+  getMenuItemId,
+  getMenuItemText,
+  getPopupMenuHandle,
+  getScrollPos,
+  isWindowVisible,
+  postMessage,
+  sendText,
+  sleep,
+  VK_F20,
+  WM_KEYDOWN,
+} from "./winapi.ts";
 import { ControlCommand } from "./control.ts";
 
 function makePdf(): string {
@@ -60,6 +85,36 @@ export async function testit(): Promise<void> {
       throw new Error(`dialog controls extend below window: ${state}`);
     }
     await request("add", "CmdScrollDownHalfPage", "ctrl-d");
+    if (APP_NAME === "SolokPDF" && !USE_NG) {
+      const dialog = await waitToolWindow(client, proc.pid!, "shortcuts", { title: "Keyboard Shortcuts" });
+      const filter = findChildWindow(dialog, "Edit");
+      if (!filter) throw new Error("Shortcuts filter is unavailable");
+      sendText(filter, "CmdScrollDownHalfPage");
+      await pollUntil(
+        () => request("state"),
+        (s) => s.startsWith("commands=1 "),
+      );
+      await client.request(ControlCommand.TestClipboardText, ["enable"]);
+      const pt = clientToScreen(dialog, 30, Number(geom[2]) + 10);
+      openContextMenu(dialog, pt.x, pt.y);
+      const popup = await waitForContextMenu(2500, dialog);
+      const menu = getPopupMenuHandle(popup);
+      const labels = Array.from({ length: getMenuItemCount(menu) }, (_, i) => getMenuItemText(menu, i));
+      const copy = labels.indexOf("Copy Shortcuts");
+      if (
+        copy < 0 ||
+        !labels.includes("Restore Default Shortcuts") ||
+        !choosePopupCommand(popup, getMenuItemId(menu, copy))
+      ) {
+        throw new Error(`shortcut context menu has the wrong actions: ${labels.join(", ")}`);
+      }
+      await pollUntil(() => !isWindowVisible(popup), Boolean);
+      const shortcuts = await getTestClipboardText(client);
+      if (!shortcuts.startsWith("CmdScrollDownHalfPage ") || !shortcuts.includes("ctrl-d")) {
+        throw new Error(`shortcut context menu copied the wrong row: ${shortcuts}`);
+      }
+      sendText(filter, "");
+    }
     await request("save");
     const saved = await savedSettings(/Key\s*=\s*ctrl-d/i);
     if (!/Cmd\s*=\s*CmdScrollDownHalfPage/.test(saved) || !/Key\s*=\s*ctrl-d/i.test(saved)) {

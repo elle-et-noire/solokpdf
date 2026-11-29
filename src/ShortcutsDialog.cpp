@@ -106,6 +106,12 @@ struct ShortcutsWnd : WindowBase {
     void RefreshBindings();
     void OnBindingSelected();
     void OnKeyDown(KeyEvent* ev);
+#ifdef SOLOKPDF_PDFIUM
+    void OnCommandMenu(VirtMouseEvent*);
+    void OnBindingMenu(VirtMouseEvent*);
+    void ShowCommandMenu(int idx, Point pt);
+    void ShowBindingMenu(int idx, Point pt);
+#endif
     void OnAdd(VirtMouseEvent* ev = nullptr);
     void OnRemove(VirtMouseEvent* ev = nullptr);
     void OnReset(VirtMouseEvent* ev = nullptr);
@@ -312,11 +318,103 @@ void ShortcutsWnd::OnKeyDown(KeyEvent* ev) {
         }
         return;
     }
+#ifdef SOLOKPDF_PDFIUM
+    if (ev->hwnd == hwnd && !ev->isCtrl && !ev->isAlt && (ev->vkey == VK_APPS || (ev->vkey == VK_F10 && ev->isShift))) {
+        VirtListBox* list = nullptr;
+        if (commands->HasFlag(vwfFocused)) list = commands;
+        if (bindings->HasFlag(vwfFocused)) list = bindings;
+        if (!list) return;
+        int idx = list->GetCurrentSelection();
+        if (idx >= 0) {
+            list->EnsureVisible(idx);
+            Rect row = list->ItemRect(idx);
+            Point pt = {row.x, row.Bottom()};
+            ev->didHandle = true;
+            if (list == commands)
+                ShowCommandMenu(idx, pt);
+            else
+                ShowBindingMenu(idx, pt);
+        }
+        return;
+    }
+#endif
     if (ev->vkey == VK_ESCAPE) {
         OnCancel();
         ev->didHandle = true;
     }
 }
+
+#ifdef SOLOKPDF_PDFIUM
+enum ShortcutMenuAction {
+    kCopyShortcuts = 1,
+    kAddShortcut,
+    kRestoreShortcuts,
+    kCopyBinding,
+    kRemoveBinding
+};
+
+void ShortcutsWnd::ShowCommandMenu(int idx, Point pt) {
+    if (idx < 0 || idx >= len(shownCommands)) return;
+    int id = shownCommands[idx];
+    HWND owner = hwnd;
+    HMENU menu = CreatePopupMenu();
+    AppendMenuW(menu, MF_STRING, kCopyShortcuts, CWStrTemp(Tr("Copy Shortcuts")));
+    AppendMenuW(menu, MF_STRING, kAddShortcut, CWStrTemp(Tr("Add key...")));
+    AppendMenuW(menu, MF_STRING, kRestoreShortcuts, CWStrTemp(Tr("Restore Default Shortcuts")));
+    pt = HwndClientToScreen(owner, pt);
+    int cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, owner, nullptr);
+    DestroyMenu(menu);
+    if (!cmd || gShortcutsWnd != this || hwnd != owner || !IsWindow(owner)) return;
+    idx = VecFind(shownCommands, id);
+    if (idx < 0) return;
+    if (cmd == kCopyShortcuts) {
+        CopyTextToClipboard(commandModel->strings[idx]);
+        return;
+    }
+    commands->SetCurrentSelection(idx);
+    RefreshBindings();
+    if (cmd == kAddShortcut) OnAdd();
+    if (cmd == kRestoreShortcuts) OnReset();
+}
+
+void ShortcutsWnd::OnCommandMenu(VirtMouseEvent* ev) {
+    int idx = commands->ItemFromPoint(ev->pt);
+    if (idx < 0) return;
+    ev->didHandle = true;
+    ShowCommandMenu(idx, ev->ptWindow);
+}
+
+void ShortcutsWnd::ShowBindingMenu(int idx, Point pt) {
+    if (idx < 0 || idx >= len(shownBindings)) return;
+    int id = SelectedCommand();
+    int draftIdx = shownBindings[idx];
+    Str label = str::Dup(bindingModel->strings[idx]);
+    AutoFree freeLabel(label.s);
+    HWND owner = hwnd;
+    HMENU menu = CreatePopupMenu();
+    AppendMenuW(menu, MF_STRING, kCopyBinding, CWStrTemp(Tr("Copy Shortcut")));
+    if (draftIdx >= 0) AppendMenuW(menu, MF_STRING, kRemoveBinding, CWStrTemp(Tr("Remove key")));
+    pt = HwndClientToScreen(owner, pt);
+    int cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, owner, nullptr);
+    DestroyMenu(menu);
+    if (!cmd || gShortcutsWnd != this || hwnd != owner || !IsWindow(owner) || SelectedCommand() != id ||
+        idx >= len(shownBindings) || !str::Eq(bindingModel->strings[idx], label)) {
+        return;
+    }
+    if (cmd == kCopyBinding) CopyTextToClipboard(label);
+    if (cmd == kRemoveBinding && shownBindings[idx] >= 0) {
+        bindings->SetCurrentSelection(idx);
+        OnRemove();
+    }
+}
+
+void ShortcutsWnd::OnBindingMenu(VirtMouseEvent* ev) {
+    int idx = bindings->ItemFromPoint(ev->pt);
+    if (idx < 0) return;
+    ev->didHandle = true;
+    ShowBindingMenu(idx, ev->ptWindow);
+}
+#endif
 
 void ShortcutsWnd::OnAdd(VirtMouseEvent*) {
     if (!SelectedCommand()) {
@@ -430,6 +528,9 @@ bool ShortcutsWnd::Create(MainWindow* mainWin) {
     commandModel = new ListBoxModelStrings();
     commands->SetModel(commandModel);
     commands->onSelectionChanged = MkMethod0<ShortcutsWnd, &ShortcutsWnd::RefreshBindings>(this);
+#ifdef SOLOKPDF_PDFIUM
+    commands->onContextMenu = MkMethod1<ShortcutsWnd, VirtMouseEvent*, &ShortcutsWnd::OnCommandMenu>(this);
+#endif
     vbox->AddChild(commands, 1);
 
     captureHint =
@@ -443,6 +544,9 @@ bool ShortcutsWnd::Create(MainWindow* mainWin) {
     bindingModel = new ListBoxModelStrings();
     bindings->SetModel(bindingModel);
     bindings->onSelectionChanged = MkMethod0<ShortcutsWnd, &ShortcutsWnd::OnBindingSelected>(this);
+#ifdef SOLOKPDF_PDFIUM
+    bindings->onContextMenu = MkMethod1<ShortcutsWnd, VirtMouseEvent*, &ShortcutsWnd::OnBindingMenu>(this);
+#endif
     vbox->AddChild(bindings);
 
     auto* argRow = NewDlgFieldRow();

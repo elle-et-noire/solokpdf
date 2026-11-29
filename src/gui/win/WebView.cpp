@@ -2,6 +2,7 @@
    License: Simplified BSD (see COPYING.BSD) */
 
 #include "base/Base.h"
+#include "base/UITask.h"
 #include "base/Win.h"
 #include "base/JsonParser.h"
 
@@ -14,10 +15,113 @@
 // #include "Theme.h"
 
 #include "WebView2EnvironmentOptions.h"
+#if defined(SOLOKPDF_PDFIUM)
+#include <wrl/event.h>
+#include "Translations.h"
+#endif
 #include "gui/win/WebView.h"
 #include "WebViewCapture.h"
 
 static Kind kindWebView = "webView";
+
+#if defined(SOLOKPDF_PDFIUM)
+static u64 gContextMenuId = 0;
+
+static WebviewWnd* GetWebViewWnd(HWND hwnd) {
+    auto* wnd = WindowBaseFromHwnd(hwnd);
+    return wnd && wnd->kind == kindWebView ? (WebviewWnd*)wnd : nullptr;
+}
+
+enum WebViewMenuCmd {
+    kWebCopy = 1,
+    kWebCopyLink,
+    kWebOpenLink
+};
+
+static void ShowWebContextMenu(HWND hwnd) {
+    auto* wnd = GetWebViewWnd(hwnd);
+    if (!wnd) return;
+
+    Str selection = wnd->contextSelection;
+    Str url = wnd->contextLink;
+    wnd->contextSelection = {};
+    wnd->contextLink = {};
+    defer {
+        str::Free(selection);
+        str::Free(url);
+    };
+    if (!wnd->webview || !IsWindowVisible(hwnd)) return;
+
+    bool copy = wnd->events.canCopyContext && wnd->events.canCopyContext();
+    bool open = url && wnd->events.canOpenContextLink && wnd->events.canOpenContextLink(url);
+    if ((!copy || (len(selection) == 0 && len(url) == 0)) && !open) return;
+
+    HMENU menu = CreatePopupMenu();
+    if (!menu) return;
+    defer {
+        DestroyMenu(menu);
+    };
+    if (copy && selection) AppendMenuW(menu, MF_STRING, kWebCopy, CWStrTemp(Tr("Copy")));
+    if (open) AppendMenuW(menu, MF_STRING, kWebOpenLink, CWStrTemp(Tr("Open Link")));
+    if (copy && url) AppendMenuW(menu, MF_STRING, kWebCopyLink, CWStrTemp(Tr("Copy Link Address")));
+
+    Point pt = HwndClientToScreen(hwnd, wnd->contextPoint);
+    u64 id = wnd->contextMenuId;
+    int cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, hwnd, nullptr);
+    wnd = GetWebViewWnd(hwnd);
+    if (!wnd || !wnd->webview || wnd->contextMenuId != id || !IsWindowVisible(hwnd)) return;
+
+    if (cmd == kWebOpenLink && wnd->events.canOpenContextLink(url)) {
+        if (wnd->events.openContextLink)
+            wnd->events.openContextLink(url);
+        else
+            wnd->Navigate(url);
+        return;
+    }
+    if ((cmd == kWebCopy || cmd == kWebCopyLink) && wnd->events.canCopyContext()) {
+        CopyTextToClipboard(cmd == kWebCopy ? selection : url);
+    }
+}
+
+static bool RegisterWebContextMenu(WebviewWnd* wnd) {
+    using Microsoft::WRL::Callback;
+    using Microsoft::WRL::ComPtr;
+    if (!wnd->events.canCopyContext && !wnd->events.canOpenContextLink) return false;
+
+    ComPtr<ICoreWebView2_11> wv;
+    if (FAILED(wnd->webview->QueryInterface(IID_PPV_ARGS(&wv)))) return false;
+
+    auto handler = Callback<ICoreWebView2ContextMenuRequestedEventHandler>(
+        [wnd](ICoreWebView2*, ICoreWebView2ContextMenuRequestedEventArgs* args) -> HRESULT {
+            // WebView2 must return from the event before we enter a modal menu.
+            HRESULT hr = args->put_Handled(TRUE);
+            if (FAILED(hr)) return hr;
+            ComPtr<ICoreWebView2ContextMenuTarget> target;
+            POINT pt = {};
+            if (FAILED(args->get_ContextMenuTarget(&target)) || !target || FAILED(args->get_Location(&pt))) return S_OK;
+
+            WCHAR* selection = nullptr;
+            WCHAR* link = nullptr;
+            BOOL has = FALSE;
+            if (SUCCEEDED(target->get_HasSelection(&has)) && has) target->get_SelectionText(&selection);
+            if (SUCCEEDED(target->get_HasLinkUri(&has)) && has) target->get_LinkUri(&link);
+            str::Free(wnd->contextSelection);
+            str::Free(wnd->contextLink);
+            wnd->contextSelection = selection && *selection ? str::Dup(ToUtf8Temp(WStr(selection))) : Str{};
+            wnd->contextLink = link && *link ? str::Dup(ToUtf8Temp(WStr(link))) : Str{};
+            CoTaskMemFree(selection);
+            CoTaskMemFree(link);
+            wnd->contextPoint = {pt.x, pt.y};
+            wnd->contextMenuId = ++gContextMenuId;
+            if (wnd->contextSelection || wnd->contextLink) {
+                uitask::Post(MkFunc0(ShowWebContextMenu, wnd->hwnd), "ShowWebContextMenu");
+            }
+            return S_OK;
+        });
+    EventRegistrationToken token = {};
+    return SUCCEEDED(wv->add_ContextMenuRequested(handler.Get(), &token));
+}
+#endif
 
 TempStr GetWebView2VersionTemp() {
     WCHAR* ver = nullptr;
@@ -497,7 +601,15 @@ class webview2_navigation_starting_handler : public ICoreWebView2NavigationStart
         return E_NOINTERFACE;
     }
     HRESULT STDMETHODCALLTYPE Invoke(ICoreWebView2* /*sender*/, ICoreWebView2NavigationStartingEventArgs* args) {
-        if (!args || !m_wnd || !m_wnd->events.navigationStarting) {
+        if (!args || !m_wnd) {
+            return S_OK;
+        }
+#if defined(SOLOKPDF_PDFIUM)
+        m_wnd->contextMenuId = ++gContextMenuId;
+        str::FreePtr(&m_wnd->contextSelection);
+        str::FreePtr(&m_wnd->contextLink);
+#endif
+        if (!m_wnd->events.navigationStarting) {
             return S_OK;
         }
         WCHAR* uri = nullptr;
@@ -1294,8 +1406,12 @@ void WebviewWnd::OnControllerReady(ICoreWebView2Controller* controller) {
 
     ICoreWebView2Settings* settings = nullptr;
     HRESULT hr = webview->get_Settings(&settings);
+    bool contextMenu = false;
     if (hr == S_OK && settings) {
-        settings->put_AreDefaultContextMenusEnabled(FALSE);
+#if defined(SOLOKPDF_PDFIUM)
+        contextMenu = RegisterWebContextMenu(this);
+#endif
+        settings->put_AreDefaultContextMenusEnabled(contextMenu);
         settings->put_AreDevToolsEnabled(FALSE);
         settings->put_AreDefaultScriptDialogsEnabled(FALSE);
         settings->put_IsStatusBarEnabled(FALSE);
@@ -1326,12 +1442,14 @@ void WebviewWnd::OnControllerReady(ICoreWebView2Controller* controller) {
         resourceHandler->Release();
     }
 
-    if (events.navigationStarting || events.navigationCompleted || events.historyChanged) {
+    if (contextMenu || events.navigationStarting || events.navigationCompleted || events.historyChanged) {
         ::EventRegistrationToken token = {};
-        if (events.navigationStarting) {
+        if (contextMenu || events.navigationStarting) {
             auto* handler = new webview2_navigation_starting_handler(this);
             webview->add_NavigationStarting(handler, &token);
             handler->Release();
+        }
+        if (events.navigationStarting) {
             auto* newWindowHandler = new webview2_new_window_handler(this);
             webview->add_NewWindowRequested(newWindowHandler, &token);
             newWindowHandler->Release();
@@ -2231,6 +2349,8 @@ WebviewWnd::~WebviewWnd() {
         controller = nullptr;
     }
     str::Free(dataDir);
+    str::Free(contextSelection);
+    str::Free(contextLink);
     wstr::Free(userDataFolder);
     wstr::Free(resourceUriPrefix);
 }

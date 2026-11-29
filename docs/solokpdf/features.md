@@ -72,7 +72,21 @@ Debug and prerelease builds also show Debug.
 - The compact find bar's menu offers search history, search options and the
   floating Find window. Right-click a match there to go to it or copy its excerpt.
 - Annotation context menus keep the clicked annotation as their target. The
-  annotation list keeps the original set when deleting multiple annotations.
+  annotation list offers **Go to Annotation Page** and shows how many selected
+  annotations will be deleted.
+- In Merge PDF, the page menu acts on the selected pages. Blank space offers
+  Add Files, Paste and Select All when available.
+- The file navigator's row menu opens files in the current or a new tab,
+  copies paths, shows files in Explorer or deletes them. The blank-area menu
+  offers Refresh and Go Up.
+- A tab-group row offers Restore and Delete. Settings rows offer Copy, Edit
+  and Restore Default Value where applicable. Shortcut rows offer Copy,
+  assignment and reset for commands, and removal for custom bindings.
+- In Hex view, Copy Offset uses the clicked byte or the offset column's row
+  start. Copy Visible Bytes copies the displayed bytes as hexadecimal text.
+- WebView2 menus offer Copy for selected text and Open Link or Copy Link Address
+  for links, subject to the app's permissions. Opening a link follows the
+  document or manual's navigation rules. AI chat opens allowed links externally.
 
 ## Portable identity
 

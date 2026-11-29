@@ -229,6 +229,9 @@ HWND SimpleBrowserWindow::Create(const SimpleBrowserCreateArgs& args) {
         webView->defaultBackgroundColor = backgroundColor;
         webView->events.ctx = this;
         webView->events.navigationStarting = NavigationStarting;
+#if defined(SOLOKPDF_PDFIUM)
+        SetupWebContextMenu(webView);
+#endif
         webView->events.navigationCompleted = NavigationCompleted;
         webView->events.historyChanged = HistoryChanged;
         webView->forwardAppAccelerators = true;

@@ -339,6 +339,15 @@ LoadArgs* LoadArgs::Clone() {
     return res;
 }
 
+#if defined(SOLOKPDF_PDFIUM)
+void SetupWebContextMenu(WebviewWnd* view) {
+    view->events.canCopyContext = [] { return HasPermission(Perm::CopySelection); };
+    view->events.canOpenContextLink = [](Str url) {
+        return IsExternalUrl(url) && CanAccessDisk() && HasPermission(Perm::InternetAccess);
+    };
+}
+#endif
+
 // lets the shell open a URI for any supported scheme in
 // the appropriate application (web browser, mail client, etc.)
 bool SumatraLaunchBrowser(Str url) {
@@ -15489,7 +15498,9 @@ static bool MaybeTranslateAccelerator(MSG& msg) {
     // Route context keys before the system-key path takes F10 to the menu bar.
     if (countWin) {
 #ifdef SOLOKPDF_PDFIUM
-        if (msg.hwnd == countWin->hwndCanvas && countWin->AsFixed() && PostContextMenuKey(msg, msg.hwnd)) {
+        WindowTab* tab = countWin->CurrentTab();
+        if (msg.hwnd == countWin->hwndCanvas && (countWin->AsFixed() || (tab && tab->IsHexTab())) &&
+            PostContextMenuKey(msg, msg.hwnd)) {
             return true;
         }
         if (countWin->tabsCtrl && msg.hwnd == countWin->tabsCtrl->hwnd && PostContextMenuKey(msg, msg.hwnd)) {

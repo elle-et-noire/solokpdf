@@ -7,10 +7,21 @@
 
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { ROOT, cmdId, runStandalone, tmpPath, SETTINGS_FILE } from "./util.ts";
-import { killAndWait, launchControlled, sendCommand } from "./win-automation.ts";
+import { APP_NAME, ROOT, cmdId, runStandalone, tmpPath, SETTINGS_FILE, USE_NG } from "./util.ts";
+import {
+  choosePopupCommand,
+  killAndWait,
+  launchControlled,
+  pressKey,
+  sendCommand,
+  waitForContextMenu,
+} from "./win-automation.ts";
 import {
   enumWindows,
+  getMenuItemCount,
+  getMenuItemId,
+  getMenuItemText,
+  getPopupMenuHandle,
   getWindowPid,
   getWindowText,
   postMessage,
@@ -99,7 +110,23 @@ export async function testit(): Promise<void> {
     const dlg = await waitFor("no Restore Tab Group window", () => findTopWindow(pid, "Restore Tab Group"));
     postKey(dlg, VK_DOWN);
     await sleep(200);
-    postKey(dlg, VK_RETURN);
+    if (APP_NAME === "SolokPDF" && !USE_NG) {
+      const VK_APPS = 0x5d;
+      await pressKey(dlg, VK_APPS);
+      const popup = await waitForContextMenu(2500, dlg);
+      const menu = getPopupMenuHandle(popup);
+      const labels = Array.from({ length: getMenuItemCount(menu) }, (_, i) => getMenuItemText(menu, i));
+      const restore = labels.indexOf("Restore Tab Group");
+      if (
+        restore < 0 ||
+        !labels.includes("Delete Tab Group") ||
+        !choosePopupCommand(popup, getMenuItemId(menu, restore))
+      ) {
+        throw new Error(`tab group menu has the wrong actions: ${labels.join(", ")}`);
+      }
+    } else {
+      postKey(dlg, VK_RETURN);
+    }
     await waitFor(`doc-b did not open: "${getWindowText(frame)}"`, () => getWindowText(frame).includes("doc-b"));
 
     // a document opened in that window joins the group
