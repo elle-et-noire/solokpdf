@@ -45,6 +45,8 @@ struct VirtTreeState {
     Vec<VirtTreeNode> nodes;
     Vec<VirtTreeIndex> index;
     Vec<int> rows;
+    Vec<i64> rowOffsets;
+    int rowDy = 0;
     TreeItem selected = TreeModel::kNullItem;
     u64 generation = 0;
     u64 rowsGeneration = 0;
@@ -52,6 +54,10 @@ struct VirtTreeState {
     void SetModel(TreeModel* tm);
     int FindNode(TreeItem item) const;
     int FindRow(TreeItem item) const;
+    i64 RowTop(int row) const;
+    int RowHeight(int row) const;
+    int RowEnd(int row, int bottomPad, int viewport) const;
+    int RowAt(i64 y) const;
     VirtTreeRef MakeRef(TreeItem item) const;
     int FindRef(VirtTreeRef ref) const;
     bool SetExpanded(TreeItem item, VirtTreeExpansion expansion);

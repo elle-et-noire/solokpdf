@@ -66,7 +66,6 @@ bool VirtTree::Create(HWND parent, WStr className, TreeModel* model, PlatformFon
     uiaData.state = &state;
     uiaData.scrollX = &scrollX;
     uiaData.scrollY = &scrollY;
-    uiaData.rowDy = &rowDy;
     uiaData.bottomPad = &bottomPad;
     uiaData.onScroll = MkMethod0<VirtTree, &VirtTree::RefreshScroll>(this);
     uiaData.onSelect = MkMethod1<VirtTree, VirtTreeSelectEvent*, &VirtTree::Select>(this);
@@ -93,7 +92,7 @@ PlatformFont* VirtTree::GetFont() const {
 }
 
 int VirtTree::ItemHeight() const {
-    return rowDy;
+    return state.rowDy;
 }
 
 VirtTreeBarMode VirtTree::GetMode() const {
@@ -163,6 +162,11 @@ void VirtTree::SetFont(PlatformFont* newFont, int dpi, int bottomPaddingDip) {
     Remeasure(dpi);
 }
 
+void VirtTree::SetWrapText(bool wrap) {
+    wrapText = wrap;
+    Remeasure();
+}
+
 void VirtTree::Remeasure(int dpi) {
     if (!Measure(dpi)) return;
     if (!UpdateBars()) return;
@@ -179,36 +183,33 @@ void VirtTree::Repaint() {
 
 bool VirtTree::GetItemRect(TreeItem item, VirtTreeRect part, Rect& rect) {
     int row = state.FindRow(item);
-    if (row < 0 || !host || rowDy <= 0) return false;
+    if (row < 0 || !host || state.rowDy <= 0) return false;
     int node = state.rows[row];
     Rect client = host->ClientRect();
-    i64 y = (i64)row * rowDy - scrollY.pos;
+    i64 y = state.RowTop(row) - scrollY.pos;
     if (y < INT_MIN || y > INT_MAX) return false;
-    rect = {0, (int)y, client.dx, rowDy};
+    rect = {0, (int)y, client.dx, state.RowHeight(row)};
     if (part == VirtTreeRect::Text) {
-        i64 x = ((i64)state.nodes[node].depth + 1) * rowDy - scrollX.pos;
-        if (rtl) x = (i64)client.dx - x - metrics.widths[node];
+        int width = TextWidth(node, scrollX.viewport);
+        i64 x = ((i64)state.nodes[node].depth + 1) * state.rowDy - scrollX.pos;
+        if (rtl) x = (i64)client.dx - x - width;
         if (x < INT_MIN || x > INT_MAX) return false;
         rect.x = (int)x;
-        rect.dx = metrics.widths[node];
+        rect.dx = width;
     }
     return true;
 }
 
 TreeItem VirtTree::GetItemAt(Point point) {
-    if (rowDy <= 0) return TreeModel::kNullItem;
     Rect client = host->ClientRect();
     if (!client.Contains(point)) return TreeModel::kNullItem;
-    i64 at = (i64)point.y + scrollY.pos;
-    if (at < 0) return TreeModel::kNullItem;
-    i64 row = at / rowDy;
-    return row < len(state.rows) ? state.nodes[state.rows[(int)row]].item : TreeModel::kNullItem;
+    int row = state.RowAt((i64)point.y + scrollY.pos);
+    return row >= 0 ? state.nodes[state.rows[row]].item : TreeModel::kNullItem;
 }
 
 TreeItem VirtTree::FirstVisible() {
-    if (rowDy <= 0) return TreeModel::kNullItem;
-    int row = scrollY.pos / rowDy;
-    return row < len(state.rows) ? state.nodes[state.rows[row]].item : TreeModel::kNullItem;
+    int row = state.RowAt(scrollY.pos);
+    return row >= 0 ? state.nodes[state.rows[row]].item : TreeModel::kNullItem;
 }
 
 TreeItemExpansion VirtTree::GetExpansion(TreeItem item) const {
@@ -270,9 +271,10 @@ bool VirtTree::EnsureVisible(TreeItem item) {
         if (!update.SameRows()) return false;
     }
     int row = state.FindRow(item);
-    i64 top = (i64)row * rowDy;
+    if (row < 0) return false;
+    i64 top = state.RowTop(row);
     int start = (int)std::min(top, (i64)INT_MAX);
-    int end = VirtTreeRowEnd(row, len(state.rows), rowDy, bottomPad, scrollY.viewport);
+    int end = state.RowEnd(row, bottomPad, scrollY.viewport);
     bool scrolled = scrollY.EnsureVisible(start, end);
     if (len(expanded) || scrolled) {
         u64 rowsGeneration = state.rowsGeneration;
@@ -454,6 +456,10 @@ static bool IsTextBoundary(Str text, int offset) {
     return offset == 0 || offset == len(text) || ((u8)text.s[offset] & 0xc0) != 0x80;
 }
 
+Str VirtTree::Label(int node) const {
+    return node < len(metrics.labels) ? metrics.labels[node] : Str{};
+}
+
 // Collapsed branches are measured when expanded (MeasureRows): a large outline opens and
 // changes font without measuring every node.
 bool VirtTree::Measure(int dpi) {
@@ -461,7 +467,8 @@ bool VirtTree::Measure(int dpi) {
     DpiScope scope(host->native);
     if (dpi <= 0) dpi = DpiGetForHwnd(host->native);
     measureDpi = dpi;
-    rowDy = PlatformFontMeasureText(font, StrL("Ag")).dy + DpiScaleByDpi(dpi, 6);
+    state.rowDy = PlatformFontMeasureText(font, StrL("Ag")).dy + DpiScaleByDpi(dpi, 6);
+    VecReset(state.rowOffsets);
     metrics.Reset(len(state.nodes));
     return MeasureRows();
 }
@@ -483,6 +490,10 @@ bool VirtTree::MeasureRows() {
             return false;
         }
         if (!query.font) query.font = font;
+        if (query.trailingLabel) {
+            int width = PlatformFontMeasureText(query.font, query.trailingLabel).dx;
+            metrics.SetLabel(node, query.trailingLabel, width);
+        }
         Str text = state.model->Text(query.item);
         bool hasBold = query.boldFont && query.boldStart >= 0 && query.boldLength > 0 && query.boldStart < len(text) &&
                        query.boldLength <= len(text) - query.boldStart && IsTextBoundary(text, query.boldStart) &&
@@ -505,9 +516,44 @@ bool VirtTree::MeasureRows() {
         metrics.widths[node] = width;
         metrics.measured[node] = 1;
     }
-    metrics.UpdateExtent(state, rowDy);
+    metrics.UpdateExtent(state, state.rowDy);
     contentDx = metrics.extent;
+    wrapWidth = -1;
     return true;
+}
+
+int VirtTree::TextWidth(int node, int viewport) const {
+    if (!wrapText) return metrics.widths[node];
+    i64 indent = ((i64)state.nodes[node].depth + 2) * state.rowDy;
+    return (int)std::max((i64)viewport - indent - LabelColumn(viewport), (i64)3 * state.rowDy);
+}
+
+int VirtTree::LabelColumn(int viewport) const {
+    return metrics.labelWidth ? (int)std::min((i64)metrics.labelWidth + state.rowDy, (i64)viewport / 3) : 0;
+}
+
+void VirtTree::LayoutRows(int viewport) {
+    int column = LabelColumn(viewport);
+    if (!wrapText) {
+        contentDx = (int)std::min((i64)metrics.extent + column, (i64)INT_MAX);
+        return;
+    }
+    if (wrapWidth == viewport) return;
+    if (!VecResize(state.rowOffsets, len(state.rows) + 1)) return;
+    wrapWidth = viewport;
+    state.rowOffsets[0] = 0;
+    contentDx = 0;
+    int padding = DpiScaleByDpi(measureDpi, 6);
+    for (int row = 0; row < len(state.rows); ++row) {
+        AutoArenaSavepoint temp;
+        int node = state.rows[row];
+        int width = TextWidth(node, viewport);
+        Str text = state.model->Text(state.nodes[node].item);
+        int height = MeasureWrappedTextHeight(metrics.fonts[node], text, width);
+        state.rowOffsets[row + 1] = state.RowTop(row) + std::max(state.rowDy, height + padding);
+        i64 extent = ((i64)state.nodes[node].depth + 2) * state.rowDy + std::min(width, metrics.widths[node]) + column;
+        contentDx = std::max(contentDx, (int)std::min(extent, (i64)INT_MAX));
+    }
 }
 
 bool VirtTree::UpdateBars() {
@@ -525,20 +571,29 @@ bool VirtTree::UpdateBars() {
     };
     for (int pass = 0; pass < 3; pass++) {
         Rect rc = host->ClientRect();
-        i64 height = (i64)len(state.rows) * rowDy;
+        const bool reserveOverlay = mode == VirtTreeBarMode::Overlay && barX && barY;
+        int overlayWidth = reserveOverlay ? OverlayScrollbarThickness(barY) : 0;
+        bool reuseWrapWidth = wrapWidth == rc.dx - overlayWidth && wrapClientHeight == rc.dy;
+        LayoutRows(reuseWrapWidth ? wrapWidth : rc.dx);
+        i64 height = state.RowTop(len(state.rows));
         if (height > 0) height += bottomPad;
         Size viewport{rc.dx, rc.dy};
-        if (mode == VirtTreeBarMode::Overlay && barX && barY) {
-            int width = OverlayScrollbarThickness(barY);
+        if (reserveOverlay) {
             int heightBar = OverlayScrollbarThickness(barX);
             bool horizontal = contentDx > rc.dx;
             bool vertical = height > rc.dy;
             // One permanent bar can make the other necessary.
-            if (vertical) horizontal = horizontal || contentDx > std::max(0, rc.dx - width);
+            if (vertical) horizontal = horizontal || contentDx > std::max(0, rc.dx - overlayWidth);
             if (horizontal) vertical = vertical || height > std::max(0, rc.dy - heightBar);
-            viewport.dx = std::max(0, rc.dx - (vertical ? width : 0));
+            viewport.dx = std::max(0, rc.dx - (vertical ? overlayWidth : 0));
+            if (viewport.dx != wrapWidth && wrapText) {
+                LayoutRows(viewport.dx);
+                height = state.RowTop(len(state.rows)) + bottomPad;
+                horizontal = contentDx > viewport.dx;
+            }
             viewport.dy = std::max(0, rc.dy - (horizontal ? heightBar : 0));
         }
+        wrapClientHeight = rc.dy;
         scrollX.SetMetrics(contentDx, viewport.dx);
         scrollY.SetMetrics((int)std::min(height, (i64)INT_MAX), viewport.dy);
         for (int axis = 0; axis < 2; axis++) {
@@ -646,15 +701,18 @@ void VirtTree::Paint(VirtHostPaintEvent* ev) {
     Color bg = IsSpecialColor(bgColor) ? GetSysColor(COLOR_WINDOW) : bgColor;
     Color defaultText = IsSpecialColor(textColor) ? GetSysColor(COLOR_WINDOWTEXT) : textColor;
     ev->gfx->FillRect(rc, bg);
-    if (rowDy <= 0) {
+    int first = state.RowAt(scrollY.pos);
+    if (first < 0) {
         return;
     }
-    int first = scrollY.pos / rowDy;
-    int last = (int)std::min((i64)len(state.rows), ((i64)scrollY.pos + rc.dy + rowDy - 1) / rowDy);
-    for (int i = first; i < last; i++) {
+    const int rowDy = state.rowDy;
+    const int column = LabelColumn(scrollX.viewport);
+    for (int i = first; i < len(state.rows); i++) {
+        i64 y = state.RowTop(i) - scrollY.pos;
+        if (y >= rc.dy) break;
         int nodeIndex = state.rows[i];
         VirtTreeNode node = state.nodes[nodeIndex];
-        Rect row{0, (int)((i64)i * rowDy - scrollY.pos), rc.dx, rowDy};
+        Rect row{0, (int)y, rc.dx, state.RowHeight(i)};
         bool selected = state.selected == node.item;
         VirtTreeStyle style{node.item,
                             selected ? GetSysColor(COLOR_HIGHLIGHTTEXT) : defaultText,
@@ -668,8 +726,20 @@ void VirtTree::Paint(VirtHostPaintEvent* ev) {
             measureGeneration != measure || !host->native)
             return;
         if (style.bgColor != bg) ev->gfx->FillRect(row, style.bgColor);
+        if (column > 0) {
+            int inset = scrollX.viewport < rc.dx ? rc.dx - scrollX.viewport : 0;
+            int left = rtl ? inset : scrollX.viewport - column;
+            int pad = std::min(rowDy / 4, column / 4);
+            Rect labelRect{left + pad, row.y, column - 2 * pad, rowDy};
+            u32 alignment = rtl ? gfxTextLeft | gfxTextRtl : gfxTextRight;
+            ev->gfx->DrawText(Label(nodeIndex), labelRect, alignment | gfxTextVCenter | gfxTextEllipsis,
+                              metrics.fonts[nodeIndex], style.textColor);
+            Rect titleClip{rtl ? left + column : 0, row.y, scrollX.viewport - column, row.dy};
+            ev->gfx->PushClip(titleClip);
+        }
         i64 x64 = ((i64)node.depth + 1) * rowDy - scrollX.pos;
         if (x64 < INT_MIN / 2 || x64 > INT_MAX / 2) {
+            if (column > 0) ev->gfx->PopClip();
             if (style.focusOutline) ev->gfx->DrawRect(row, style.textColor);
             continue;
         }
@@ -677,17 +747,26 @@ void VirtTree::Paint(VirtHostPaintEvent* ev) {
         Color color = style.textColor;
         if (node.childCount > 0) {
             int iconX = rtl ? rc.dx - x : x - rowDy;
-            DrawExpander(ev->gfx, {iconX, row.y, rowDy, row.dy}, node.expanded, node.item == hotItem, color,
+            DrawExpander(ev->gfx, {iconX, row.y, rowDy, rowDy}, node.expanded, node.item == hotItem, color,
                          style.bgColor);
         }
-        int textWidth = metrics.widths[nodeIndex];
+        int textWidth = TextWidth(nodeIndex, scrollX.viewport);
         i64 textLeft = rtl ? (i64)rc.dx - x - textWidth : x;
         if (textLeft < INT_MIN || textLeft > INT_MAX) {
+            if (column > 0) ev->gfx->PopClip();
             if (style.focusOutline) ev->gfx->DrawRect(row, style.textColor);
             continue;
         }
         Rect textRect{(int)textLeft, row.y, textWidth, row.dy};
-        u32 flags = gfxTextVCenter | (rtl ? gfxTextRight | gfxTextRtl : gfxTextLeft);
+        u32 flags = rtl ? gfxTextRight | gfxTextRtl : gfxTextLeft;
+        if (wrapText) {
+            flags |= gfxTextWrap;
+            int pad = DpiScaleByDpi(measureDpi, 6) / 2;
+            textRect.y += pad;
+            textRect.dy -= 2 * pad;
+        } else {
+            flags |= gfxTextVCenter;
+        }
         Str text = state.model->Text(node.item);
         int boldLen = metrics.boldLengths[nodeIndex];
         bool drawn = false;
@@ -699,6 +778,7 @@ void VirtTree::Paint(VirtHostPaintEvent* ev) {
         if (!drawn) {
             ev->gfx->DrawText(text, textRect, flags, metrics.fonts[nodeIndex], color);
         }
+        if (column > 0) ev->gfx->PopClip();
         if (style.focusOutline) ev->gfx->DrawRect(row, style.textColor);
     }
 }
@@ -751,7 +831,7 @@ void VirtTree::SetMode(VirtTreeBarMode newMode) {
 void VirtTree::Scroll(UINT message, WPARAM wp) {
     bool horizontal = message == WM_HSCROLL;
     VirtTreeScroll& scroll = horizontal ? scrollX : scrollY;
-    int delta = horizontal ? rowDy : rowDy * 3;
+    int delta = horizontal ? state.rowDy : state.rowDy * 3;
     int code = LOWORD(wp);
     if (horizontal && rtl) {
         if (code == SB_LINELEFT)
@@ -836,10 +916,10 @@ Color VirtTree::TestTextColor(TreeItem item) {
     return style.textColor;
 }
 
-int VirtTree::TestTextByte(int row, int offset) const {
+int VirtTree::TestTextByte(int row, int offset, VirtTreeText part) const {
     if (row < 0 || row >= len(state.rows) || offset < 0) return 0;
-    TreeItem item = state.nodes[state.rows[row]].item;
-    Str text = state.model->Text(item);
+    int node = state.rows[row];
+    Str text = part == VirtTreeText::Label ? Label(node) : state.model->Text(state.nodes[node].item);
     return offset < len(text) ? (u8)text.s[offset] + 1 : 0;
 }
 
@@ -879,11 +959,19 @@ bool VirtTree::KeyDown(int key) {
         target = std::min(row + 1, len(state.rows) - 1);
     else if (key == VK_UP)
         target = row < 0 ? 0 : std::max(0, row - 1);
-    else if (key == VK_PRIOR)
-        target = row < 0 ? 0 : std::max(0, row - std::max(1, scrollY.viewport / rowDy));
-    else if (key == VK_NEXT)
-        target = row < 0 ? 0 : std::min(len(state.rows) - 1, row + std::max(1, scrollY.viewport / rowDy));
-    else if (key == VK_LEFT || key == VK_RIGHT || key == VK_RETURN || key == VK_ADD || key == VK_SUBTRACT) {
+    else if (key == VK_PRIOR || key == VK_NEXT) {
+        if (row < 0) {
+            target = 0;
+        } else if (!wrapText) {
+            int step = std::max(1, scrollY.viewport / state.rowDy);
+            target = ClampI(row + (key == VK_PRIOR ? -step : step), 0, len(state.rows) - 1);
+        } else if (key == VK_PRIOR) {
+            target = std::max(0, std::min(row - 1, state.RowAt(state.RowTop(row) - scrollY.viewport)));
+        } else {
+            int next = state.RowAt(state.RowTop(row) + scrollY.viewport);
+            target = next < 0 ? len(state.rows) - 1 : std::min(len(state.rows) - 1, std::max(row + 1, next));
+        }
+    } else if (key == VK_LEFT || key == VK_RIGHT || key == VK_RETURN || key == VK_ADD || key == VK_SUBTRACT) {
         if (row < 0) return true;
         VirtTreeNode node = state.nodes[state.rows[row]];
         bool right = key == (rtl ? VK_LEFT : VK_RIGHT);
@@ -936,9 +1024,9 @@ bool VirtTree::KeyDown(int key) {
     }
     int selectedRow = state.FindRow(state.selected);
     if (selectedRow >= 0) {
-        i64 top = (i64)selectedRow * rowDy;
+        i64 top = state.RowTop(selectedRow);
         int start = (int)std::min(top, (i64)INT_MAX);
-        int end = VirtTreeRowEnd(selectedRow, len(state.rows), rowDy, bottomPad, scrollY.viewport);
+        int end = state.RowEnd(selectedRow, bottomPad, scrollY.viewport);
         if (scrollY.EnsureVisible(start, end)) {
             if (!UpdateBars()) return true;
             host->Invalidate();
@@ -968,9 +1056,9 @@ void VirtTree::Search(WCHAR ch) {
             CompareStringOrdinal(text.s, len(search), search.els, len(search), TRUE) != CSTR_EQUAL) {
             continue;
         }
-        i64 top = (i64)row * rowDy;
+        i64 top = state.RowTop(row);
         int first = (int)std::min(top, (i64)INT_MAX);
-        int end = VirtTreeRowEnd(row, len(state.rows), rowDy, bottomPad, scrollY.viewport);
+        int end = state.RowEnd(row, bottomPad, scrollY.viewport);
         scrollY.EnsureVisible(first, end);
         if (!UpdateBars()) return;
         VirtTreeSelectEvent ev{item, false, VirtTreeSelectReason::Keyboard};
@@ -982,7 +1070,7 @@ void VirtTree::Search(WCHAR ch) {
 // Three rows per wheel notch. Precision touchpads send small deltas; the
 // rest below a pixel carries over to the next message (E50)
 int VirtTree::WheelPixels(int wheel, i64* rest) {
-    i64 total = (i64)wheel * rowDy * 3 + *rest;
+    i64 total = (i64)wheel * state.rowDy * 3 + *rest;
     i64 px = total / WHEEL_DELTA;
     *rest = total - px * WHEEL_DELTA;
     return (int)std::max((i64)INT_MIN, std::min(px, (i64)INT_MAX));
@@ -1043,10 +1131,9 @@ void VirtTree::Message(VirtHostNativeMsg* ev) {
         host->Invalidate();
     } else if (ev->msg == WM_MOUSEMOVE || ev->msg == WM_MOUSELEAVE) {
         TreeItem hot = TreeModel::kNullItem;
-        if (ev->msg == WM_MOUSEMOVE && rowDy > 0) {
-            i64 y = (i64)GET_Y_LPARAM(ev->lp) + scrollY.pos;
-            i64 row = y / rowDy;
-            if (y >= 0 && row < len(state.rows)) hot = state.nodes[state.rows[(int)row]].item;
+        if (ev->msg == WM_MOUSEMOVE) {
+            int row = state.RowAt((i64)GET_Y_LPARAM(ev->lp) + scrollY.pos);
+            if (row >= 0) hot = state.nodes[state.rows[row]].item;
         }
         if (hot != hotItem) {
             hotItem = hot;
@@ -1082,15 +1169,16 @@ void VirtTree::Message(VirtHostNativeMsg* ev) {
     } else if (ev->msg == WM_LBUTTONDOWN || ev->msg == WM_LBUTTONDBLCLK) {
         bool doubleClick = ev->msg == WM_LBUTTONDBLCLK;
         i64 y = (i64)GET_Y_LPARAM(ev->lp) + scrollY.pos;
-        i64 row = rowDy > 0 ? y / rowDy : -1;
-        if (y >= 0 && row >= 0 && row < len(state.rows)) {
-            VirtTreeNode node = state.nodes[state.rows[(int)row]];
+        int row = state.RowAt(y);
+        if (row >= 0) {
+            VirtTreeNode node = state.nodes[state.rows[row]];
             u64 generation = state.generation;
             HWND window = host->native;
             i64 x = (i64)GET_X_LPARAM(ev->lp) + scrollX.pos;
             // like the native TreeView's button: toggle without selecting or clicking the item.
             // A collapse that moves the selection reports it as not by mouse (TVC_UNKNOWN)
-            bool onExpander = node.childCount > 0 && x < ((i64)node.depth + 1) * rowDy;
+            bool onExpander =
+                node.childCount > 0 && x < ((i64)node.depth + 1) * state.rowDy && y - state.RowTop(row) < state.rowDy;
             if (onExpander) {
                 VirtTreeExpandEvent expand{node.item,
                                            node.expanded ? VirtTreeExpansion::Collapse : VirtTreeExpansion::Expand,

@@ -6,3 +6,4 @@ enum class SidebarTreeKind {
     Favorites
 };
 TreeView* CreateVirtualSidebarTree(SidebarTreeKind, Str name);
+void ApplyBookmarkRowSettings(TreeView*);

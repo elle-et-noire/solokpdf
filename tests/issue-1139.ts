@@ -9,7 +9,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlCommand, withControlledSumatra, type ControlClient } from "./control.ts";
-import { assemblePdf, EXE, runStandalone, tmpPath, SETTINGS_FILE, USE_NG } from "./util.ts";
+import { APP_NAME, assemblePdf, EXE, runStandalone, tmpPath, SETTINGS_FILE, USE_NG } from "./util.ts";
 import { sleep } from "./winapi.ts";
 
 const kLong =
@@ -87,7 +87,7 @@ async function withToc(name: string, wrap: boolean, fn: (r: Rows) => void, sideb
 }
 
 export async function testit(): Promise<void> {
-  if (!USE_NG) {
+  if (!USE_NG && APP_NAME !== "SolokPDF") {
     for (const wrap of [false, true]) {
       await withToc(`native-${wrap}`, wrap, (r) => {
         for (const [title, dy] of r.rows) {
@@ -101,8 +101,8 @@ export async function testit(): Promise<void> {
   }
   await withToc("wrap", true, (r) => {
     const long = r.rows.get(kLong)!;
-    if (long < 2 * r.rowDy || long % r.rowDy !== 0) {
-      throw new Error(`issue-1139: the long bookmark is ${long}px, want 2 or more rows of ${r.rowDy}`);
+    if (long <= r.rowDy || (USE_NG && (long < 2 * r.rowDy || long % r.rowDy !== 0))) {
+      throw new Error(`issue-1139: the long bookmark is ${long}px, want multiple lines at row height ${r.rowDy}`);
     }
     for (const t of ["Short", "End"]) {
       if (r.rows.get(t) !== r.rowDy) {

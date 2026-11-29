@@ -383,6 +383,22 @@ static uint ToDrawTextFormat(u32 flags) {
     return fmt;
 }
 
+int MeasureWrappedTextHeight(PlatformFont* font, Str text, int width) {
+    if (len(text) == 0) return 0;
+    int height = D2DMeasureText(font, text, width).dy;
+    if (height > 0) return height;
+
+    HDC dc = GetDC(nullptr);
+    if (!dc) return 0;
+    HFONT previous = font ? (HFONT)SelectObject(dc, font->GetHFont()) : nullptr;
+    RECT rc{0, 0, width, 0};
+    WStr wide = ToWStrTemp(text);
+    DrawTextW(dc, wide.s, len(wide), &rc, ToDrawTextFormat(gfxTextWrap) | DT_CALCRECT);
+    if (previous) SelectObject(dc, previous);
+    ReleaseDC(nullptr, dc);
+    return rc.bottom;
+}
+
 // sets the color / background mode DrawText needs and puts back what it found,
 // so a caller that paints many items into one DC doesn't have to
 struct AutoRestoreTextState {

@@ -336,7 +336,7 @@ enum SidebarMenuItem {
 
 static void AppendSidebarSettings(SidebarPanel* p, HMENU menu) {
     if (p->view == SidebarView::Bookmarks) {
-        AppendTocHighlightItem(menu);
+        AppendTocSettings(menu);
     }
     if (p->view == SidebarView::Layers) {
         AppendResetLayersItem(p->win, menu, kSidebarResetLayers);
@@ -407,7 +407,7 @@ static void ShowSidebarHeaderMenu(SidebarPanel* p, Point screen) {
         OnViewClick(p, (SidebarView)(cmd - kSidebarFirstView));
     } else if (cmd == kSidebarClose) {
         OnCloseClick(p, nullptr);
-    } else if (HandleTocHighlightItem(cmd)) {
+    } else if (HandleTocSetting(cmd)) {
         return;
     } else if (cmd == kSidebarThumbnailsFallback) {
         ToggleSettingsBool(&gSettings->showThumbnailsIfNoToc);

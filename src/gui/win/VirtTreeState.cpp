@@ -69,6 +69,7 @@ void VirtTreeState::SetModel(TreeModel* tm) {
     VecReset(nodes);
     VecReset(index);
     VecReset(rows);
+    VecReset(rowOffsets);
     if (!tm || tm->Root() == TreeModel::kNullItem) {
         return;
     }
@@ -199,8 +200,41 @@ void VirtTreeState::ExpandLevels(int level) {
 void VirtTreeState::RebuildRows() {
     rowsGeneration++;
     VecReset(rows);
+    VecReset(rowOffsets);
     for (int i = 0; i < len(nodes);) {
         VecAppend(rows, i);
         i = nodes[i].expanded ? i + 1 : nodes[i].end;
     }
+}
+
+i64 VirtTreeState::RowTop(int row) const {
+    return len(rowOffsets) ? rowOffsets[row] : (i64)row * rowDy;
+}
+
+int VirtTreeState::RowHeight(int row) const {
+    return (int)(RowTop(row + 1) - RowTop(row));
+}
+
+int VirtTreeState::RowEnd(int row, int bottomPad, int viewport) const {
+    if (!len(rowOffsets)) return VirtTreeRowEnd(row, len(rows), rowDy, bottomPad, viewport);
+    i64 end = RowTop(row + 1);
+    if (row == len(rows) - 1) end += std::min(bottomPad, std::max(0, viewport - RowHeight(row)));
+    return (int)std::min(end, (i64)INT_MAX);
+}
+
+int VirtTreeState::RowAt(i64 y) const {
+    int count = len(rows);
+    if (y < 0 || y >= RowTop(count)) return -1;
+    if (!len(rowOffsets)) return (int)(y / rowDy);
+    int lo = 0;
+    int hi = count;
+    while (lo + 1 < hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (RowTop(mid) <= y) {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    return lo;
 }

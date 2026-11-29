@@ -184,16 +184,17 @@ and Find window's box stays native white, as its ring and drop-down button
 are, also after a theme switch.
 
 The Windows bookmark tree uses the virtual sidebar control and follows the
-document's `Scrollbars` setting. Long titles scroll horizontally;
-page numbers, title wrapping, and search-match text highlighting are not shown.
-`ShowTocPageNumbers` and `TocWrapText` do not affect the Windows tree.
+document's `Scrollbars` setting. Long titles scroll horizontally by default.
+`ShowTocPageNumbers` shows the document's page labels in an aligned column.
+`TocWrapText` wraps long titles to the sidebar width.
+Search matches are filtered without highlighting the matched text.
 
 The F12 bookmark row menu navigates to the clicked bookmark, copies its title
 and offers actions for its destination. The Menu key and Shift+F10 use the
 focused tree's selected row. Blank space offers whole-tree expansion, depth,
 the current page's bookmark and search. Clearing an active search restores
-the full tree. The current-item highlight toggle is available from the row,
-blank space and header.
+the full tree. The row, blank space and header menus offer current-item
+highlighting, page labels and title wrapping.
 
 A hovered toolbar or sidebar button is filled halfway from its surface to the
 selection color (`ThemeHoverColorOn`), so hover and toggled-on read as two
@@ -229,8 +230,7 @@ Normal launches and `-for-testing` use the same control.
 
 The virtual trees use the existing `TreeModel` and support `Scrollbars` modes
 `windows`, `overlay`, `smart` and `hidden`, horizontal scrolling, filtering,
-keyboard navigation, UI Automation and MSAA. Titles remain single-line without
-fixed page numbers or search-match highlighting. The scroll area reaches the
+keyboard navigation, UI Automation and MSAA. The scroll area reaches the
 document area's bottom, with 4 DIP padding below the last row.
 `TocHighlightAllMatches = false` highlights only the current bookmark, as in 3.6
 (upstream: every bookmark on the current page and its parents, always).

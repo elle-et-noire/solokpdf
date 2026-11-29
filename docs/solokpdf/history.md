@@ -5520,3 +5520,17 @@ verified the active-page command still used the active page, and chose Fit
 Width from outside the page. It also checked that Count Words is absent when
 nothing is selected. The Japanese run lacked bundled translations and failed
 the existing Tools label check.
+
+## B81 virtual bookmark labels and wrapping (2026-11-29)
+
+The F12 row, blank space and header menus expose `ShowTocPageNumbers` and
+`TocWrapText`. The tree aligns printed page labels and uses the same row heights
+for drawing, scrolling, hit testing, keyboard navigation and accessibility.
+
+`issue-1139` and `toc-native-scroll` passed with Debug PDFium and MuPDF on
+the hidden desktop. They cover the roman and prefixed page labels, row heights
+at different widths, vertical scrolling, clicking a wrapped child title,
+keyboard navigation and changing the settings from the bookmark menu.
+`ad-hoc-toc-highlight-menu`, `ad-hoc-virtual-toc-large` and `toc-selection-visible`
+also passed in Debug. `toc-native-scroll` passed with both engines in ASan,
+and `ad-hoc-tree-lifetime` passed in ASan.

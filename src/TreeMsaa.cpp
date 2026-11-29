@@ -159,9 +159,11 @@ HRESULT STDMETHODCALLTYPE VirtTreeMsaa::get_accState(VARIANT child, VARIANT* out
         if (::GetFocus() == data->hwnd) out->lVal |= STATE_SYSTEM_FOCUSED;
     }
     int row = data->state->FindRow(node.item);
-    i64 top = (i64)row * *data->rowDy - data->scrollY->pos;
+    int top = data->scrollY->pos;
     if (row < 0) out->lVal |= STATE_SYSTEM_INVISIBLE;
-    if (row < 0 || top + *data->rowDy <= 0 || top >= data->scrollY->viewport) out->lVal |= STATE_SYSTEM_OFFSCREEN;
+    if (row < 0 || data->state->RowTop(row + 1) <= top ||
+        data->state->RowTop(row) >= (i64)top + data->scrollY->viewport)
+        out->lVal |= STATE_SYSTEM_OFFSCREEN;
     return S_OK;
 }
 HRESULT STDMETHODCALLTYPE VirtTreeMsaa::get_accHelp(VARIANT, BSTR* out) {
@@ -230,9 +232,9 @@ HRESULT STDMETHODCALLTYPE VirtTreeMsaa::accSelect(long flags, VARIANT child) {
         row = data->state->FindRow(item);
     }
     if (row < 0) return CO_E_OBJNOTCONNECTED;
-    i64 top = (i64)row * *data->rowDy;
+    i64 top = data->state->RowTop(row);
     int start = (int)std::min(top, (i64)INT_MAX);
-    int end = VirtTreeRowEnd(row, len(data->state->rows), *data->rowDy, *data->bottomPad, data->scrollY->viewport);
+    int end = data->state->RowEnd(row, *data->bottomPad, data->scrollY->viewport);
     data->scrollY->EnsureVisible(start, end);
     auto scroll = data->onScroll;
     scroll.Call();
@@ -259,8 +261,8 @@ HRESULT STDMETHODCALLTYPE VirtTreeMsaa::accLocation(long* x, long* y, long* widt
         *width = *height = 0;
         return S_FALSE;
     }
-    *y += (int)((i64)row * *data->rowDy - data->scrollY->pos);
-    *height = *data->rowDy;
+    *y += (int)(data->state->RowTop(row) - data->scrollY->pos);
+    *height = data->state->RowHeight(row);
     return S_OK;
 }
 HRESULT STDMETHODCALLTYPE VirtTreeMsaa::accNavigate(long direction, VARIANT start, VARIANT* out) {
@@ -288,9 +290,9 @@ HRESULT STDMETHODCALLTYPE VirtTreeMsaa::accHitTest(long x, long y, VARIANT* out)
     VariantInit(out);
     if (!Live()) return CO_E_OBJNOTCONNECTED;
     Point pt = HwndScreenToClient(data->hwnd, {(int)x, (int)y});
-    if (!HwndClientRect(data->hwnd).Contains(pt) || *data->rowDy <= 0) return S_FALSE;
-    int row = (pt.y + data->scrollY->pos) / *data->rowDy;
-    if (row < 0 || row >= len(data->state->rows)) {
+    if (!HwndClientRect(data->hwnd).Contains(pt)) return S_FALSE;
+    int row = data->state->RowAt((i64)pt.y + data->scrollY->pos);
+    if (row < 0) {
         out->vt = VT_I4;
         out->lVal = CHILDID_SELF;
         return S_OK;

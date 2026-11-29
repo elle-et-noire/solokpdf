@@ -63,10 +63,18 @@ export function sidebarSelectRow(tree: SidebarTree, row: number): void {
 }
 
 export function sidebarRowText(tree: SidebarTree, row: number): string {
+  return sidebarText(tree, row, 0x8000 + 103);
+}
+
+export function sidebarRowLabel(tree: SidebarTree, row: number): string {
+  return sidebarText(tree, row, 0x8000 + 104);
+}
+
+function sidebarText(tree: SidebarTree, row: number, message: number): string {
   if (!tree.virtual) throw new Error("row text requires a virtual tree");
   const bytes: number[] = [];
   for (let offset = 0; offset < 4096; offset++) {
-    const value = Number(sendMessage(tree.hwnd, 0x8000 + 103, row, offset));
+    const value = Number(sendMessage(tree.hwnd, message, row, offset));
     if (value === 0) return new TextDecoder().decode(new Uint8Array(bytes));
     bytes.push(value - 1);
   }

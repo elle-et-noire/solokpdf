@@ -15,6 +15,11 @@ enum class VirtTreeRect {
     Text
 };
 
+enum class VirtTreeText {
+    Title,
+    Label
+};
+
 struct VirtTreeSelectionChanged {
     TreeItem previous = TreeModel::kNullItem;
     TreeItem selected = TreeModel::kNullItem;
@@ -86,6 +91,7 @@ struct VirtTree {
     void SetBounds(Rect);
     void SetModel(TreeModel*);
     void SetFont(PlatformFont*, int dpi, int bottomPaddingDip);
+    void SetWrapText(bool wrap);
     void Remeasure(int dpi = 0);
     bool GetItemRect(TreeItem, VirtTreeRect, Rect&);
     TreeItem GetItemAt(Point);
@@ -113,7 +119,7 @@ struct VirtTree {
     VirtTreeTestInfo TestInfo() const;
     VirtTreeTestRow TestRow(int row) const;
     Color TestTextColor(TreeItem);
-    int TestTextByte(int row, int offset) const;
+    int TestTextByte(int row, int offset, VirtTreeText) const;
     bool TestMeasure();
     void SetTestAccessHooks(Func1<VirtTreeExpandEvent*>, Func0);
     void TestScrollEvent(Func0);
@@ -139,7 +145,9 @@ struct VirtTree {
     Color bgColor = kColorUnset;
     VirtTreeBarMode mode = VirtTreeBarMode::Windows;
     bool rtl = false;
-    int rowDy = 0;
+    bool wrapText = false;
+    int wrapWidth = -1;
+    int wrapClientHeight = -1;
     // wheel movement below one pixel, kept for the next message (vertical, horizontal)
     i64 wheelRestY = 0;
     i64 wheelRestX = 0;
@@ -164,6 +172,10 @@ struct VirtTree {
     void Scroll(UINT message, WPARAM wp);
     bool Measure(int dpi = 0);
     bool MeasureRows();
+    Str Label(int node) const;
+    int LabelColumn(int viewport) const;
+    int TextWidth(int node, int viewport) const;
+    void LayoutRows(int viewport);
     void Select(VirtTreeSelectEvent* ev);
     void Expand(VirtTreeExpandEvent* ev);
     void ExpandRange(int first, int end, VirtTreeExpansion, VirtTreeSelectReason = VirtTreeSelectReason::Programmatic);

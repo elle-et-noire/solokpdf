@@ -243,7 +243,8 @@ bool Direct2DAvailable();
 
 // measure text the way GfxCreate()'s backend draws it
 Size GfxMeasureText(PlatformFont*, Str);
-Size D2DMeasureText(PlatformFont*, Str);
+Size D2DMeasureText(PlatformFont*, Str, int wrapWidth = 0);
+int MeasureWrappedTextHeight(PlatformFont*, Str, int width);
 Size GdiplusMeasureText(PlatformFont*, Str);
 Size D2DMeasureBoldText(PlatformFont*, Str, int start, int count);
 bool D2DDrawBoldText(Gfx*, Str, Rect, Rect clip, u32 flags, PlatformFont*, int start, int count, Color, Color bg);

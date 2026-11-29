@@ -29,6 +29,7 @@ struct SidebarTree : TreeView {
     SidebarTreeGuard* guards = nullptr;
     Tooltip* tooltip = nullptr;
     VirtTreeRef tipItem;
+    bool showPageNumbers = false;
 
     SidebarTree(SidebarTreeKind kind, Str name) : kind(kind) { tree.SetAccessibleName(name); }
     ~SidebarTree() override;
@@ -246,7 +247,12 @@ void SidebarTree::SetTreeModel(TreeModel* model) {
     tree.SetModel(model);
 }
 
-void SidebarTree::SetWrapText(bool) {}
+void SidebarTree::SetWrapText(bool wrap) {
+    if (wrap == wrapText) return;
+    wrapText = wrap;
+    HideTip();
+    tree.SetWrapText(wrap);
+}
 void SidebarTree::RemeasureItems() {
     HideTip();
     tree.Remeasure();
@@ -271,8 +277,9 @@ static constexpr WPARAM kSidebarContentWidth = 22;
 
 void SidebarTree::TestMessage(VirtHostNativeMsg* ev) {
     if (!gForTesting) return;
-    if (ev->msg == WM_APP + 103) {
-        ev->res = tree.TestTextByte((int)ev->wp, (int)ev->lp);
+    if (ev->msg == WM_APP + 103 || ev->msg == WM_APP + 104) {
+        auto part = ev->msg == WM_APP + 103 ? VirtTreeText::Title : VirtTreeText::Label;
+        ev->res = tree.TestTextByte((int)ev->wp, (int)ev->lp, part);
         ev->didHandle = true;
         return;
     }
@@ -498,6 +505,7 @@ void SidebarTree::QueryFont(VirtTreeFontQuery* ev) {
     ev->boldStart = item.boldStart;
     ev->boldLength = item.boldLength;
     ev->boldFont = item.boldFont;
+    ev->trailingLabel = item.trailingLabel;
 }
 
 void SidebarTree::QueryStyle(VirtTreeStyle* ev) {
@@ -518,4 +526,16 @@ void SidebarTree::QueryStyle(VirtTreeStyle* ev) {
 
 TreeView* CreateVirtualSidebarTree(SidebarTreeKind kind, Str name) {
     return new SidebarTree(kind, name);
+}
+
+void ApplyBookmarkRowSettings(TreeView* view) {
+    if (!view) return;
+    auto* tree = static_cast<SidebarTree*>(view);
+    bool labelsChanged = tree->showPageNumbers != gSettings->showTocPageNumbers;
+    tree->showPageNumbers = gSettings->showTocPageNumbers;
+    if (tree->wrapText != gSettings->tocWrapText) {
+        tree->SetWrapText(gSettings->tocWrapText);
+    } else if (labelsChanged) {
+        tree->RemeasureItems();
+    }
 }

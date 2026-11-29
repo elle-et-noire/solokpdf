@@ -429,6 +429,8 @@ enum TocMenuAction {
     kTocOpenLink,
     kTocFocusSearch,
     kTocClearSearch,
+    kTocPageNumbers,
+    kTocWrapTitles,
 };
 
 static MenuDef tocRowMenu[] = {
@@ -462,13 +464,26 @@ static void AppendTocAction(HMENU menu, TocMenuAction action, Str title, Str jap
     AppendMenuW(menu, flags, action, CWStrTemp(title));
 }
 
-void AppendTocHighlightItem(HMENU popup) {
+void AppendTocSettings(HMENU popup) {
     uint flags = MF_STRING | (gSettings->tocHighlightAllMatches ? MF_UNCHECKED : MF_CHECKED);
     AppendTocAction(popup, kTocHighlightOnly, Tr("Highlight Only the Current Item"), StrL("現在の項目だけをハイライト"),
                     flags);
+    flags = MF_STRING | (gSettings->showTocPageNumbers ? MF_CHECKED : MF_UNCHECKED);
+    AppendTocAction(popup, kTocPageNumbers, Tr("Show Page Numbers"), StrL("ページ番号を表示"), flags);
+    flags = MF_STRING | (gSettings->tocWrapText ? MF_CHECKED : MF_UNCHECKED);
+    AppendTocAction(popup, kTocWrapTitles, Tr("Wrap Bookmark Titles"), StrL("見出しを折り返す"), flags);
 }
 
-bool HandleTocHighlightItem(int cmd) {
+bool HandleTocSetting(int cmd) {
+    if (cmd == kTocPageNumbers) {
+        SetSettingsValueFromStr(StrL("ShowTocPageNumbers"),
+                                gSettings->showTocPageNumbers ? StrL("false") : StrL("true"));
+        return true;
+    }
+    if (cmd == kTocWrapTitles) {
+        SetSettingsValueFromStr(StrL("TocWrapText"), gSettings->tocWrapText ? StrL("false") : StrL("true"));
+        return true;
+    }
     if (cmd != kTocHighlightOnly) {
         return false;
     }
@@ -481,11 +496,11 @@ static int TrackTocMenu(MainWindow* win, HMENU popup, Point pt) {
     if (GetMenuItemCount(popup) > 0) {
         AppendMenuW(popup, MF_SEPARATOR, 0, nullptr);
     }
-    AppendTocHighlightItem(popup);
+    AppendTocSettings(popup);
 
     int cmd = TrackPopupMenu(popup, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, win->hwndFrame, nullptr);
     DestroyMenu(popup);
-    if (IsMainWindowValidAndNotClosing(win) && HandleTocHighlightItem(cmd)) {
+    if (IsMainWindowValidAndNotClosing(win) && HandleTocSetting(cmd)) {
         return 0;
     }
     return cmd;
@@ -734,7 +749,6 @@ void LoadTocTree(MainWindow* win) {
 
     treeView->onGetItemFont = MkFunc1Void(OnTocItemFont);
     treeView->onGetItemStyle = MkFunc1Void(OnTocItemStyle);
-    treeView->SetWrapText(false);
     SetTocModel(win, tocTree);
     if (SidebarPanel* p = SidebarPanelShowing(win, SidebarView::Bookmarks)) {
         RelayoutSidebarPanel(p);
@@ -810,7 +824,14 @@ void ReloadTocTree(WindowTab* tab) {
 
 static void OnTocItemFont(TreeView::ItemFontEvent* ev) {
     auto* item = (TocItem*)ev->treeItem;
-    if (!item || !item->fontFlags) return;
+    if (!item) return;
+    if (gSettings->showTocPageNumbers && item->pageNo > 0) {
+        MainWindow* win = FindMainWindowByHwnd(ev->treeView->hwnd);
+        if (win && win->ctrl && win->ctrl->ValidPageNo(item->pageNo)) {
+            ev->trailingLabel = win->ctrl->GetPageLabeTemp(item->pageNo);
+        }
+    }
+    if (!item->fontFlags) return;
     bool bold = bit::IsSet(item->fontFlags, kFontBitBold);
     bool italic = bit::IsSet(item->fontFlags, kFontBitItalic);
     ev->font = GetAppTreeFontExForDpi(ev->dpi, bold, italic);
@@ -1114,6 +1135,7 @@ void CreateToc(MainWindow* win) {
     treeView->Create(args);
     ReportIf(!treeView->hwnd);
     win->tocTreeView = treeView;
+    ApplyBookmarkRowSettings(treeView);
 
     // the filter edit over the tree, which takes the remaining height
     auto* vbox = new VBox();

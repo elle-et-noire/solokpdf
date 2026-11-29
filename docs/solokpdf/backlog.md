@@ -12,12 +12,6 @@ For code changes, select affected tests from [testing.md](testing.md).
   Steps 1 and 2 and the page and outside-page menus are implemented. The
   selection and object menus in step 3 are next.
   [Implementation plan](context-menu-plan.md)
-- B81. Render bookmark page numbers and wrapped titles in the virtual tree.
-  With `ShowTocPageNumbers` or `TocWrapText` enabled, open a PDF with long,
-  nested bookmarks and varied page labels. Verify that the tree renders the
-  enabled options and that scrolling, hit testing and keyboard navigation
-  still land on the correct rows. Expose each option in the F12 menu once its
-  display works. [Current tree behavior](features.md#virtual-sidebar-trees)
 
 ## Not planned
 

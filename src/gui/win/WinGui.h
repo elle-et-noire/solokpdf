@@ -1080,6 +1080,7 @@ struct TreeView : ControlBase {
         int boldStart = -1;
         int boldLength = 0;
         PlatformFont* boldFont = nullptr;
+        Str trailingLabel;
     };
 
     struct ItemStyleEvent {

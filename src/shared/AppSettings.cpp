@@ -46,6 +46,7 @@
 #include "Menu.h"
 #include "HomePage.h"
 #include "Toolbar.h"
+#include "SidebarTree.h"
 #endif
 #include "FileThumbnails.h"
 #include "Translations.h"
@@ -427,6 +428,7 @@ void ApplySettingsToOpenWindows() {
     }
 #if !defined(SUMATRA_NG)
     for (MainWindow* win : gWindows) {
+        ApplyBookmarkRowSettings(win->tocTreeView);
         // WindowMargin / PageSpacing are copied into DisplayModel at SetUiDpi;
         // pick up the reloaded prefs before the relayout below (issue #6018)
         if (DisplayModel* dm = win->AsFixed()) {

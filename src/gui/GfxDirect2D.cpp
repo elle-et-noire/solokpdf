@@ -837,7 +837,7 @@ void GfxDirect2D::DrawTextAt(Str s, Point pos, u32 flags, PlatformFont* font, Co
 }
 
 // no render target needed, so callers that only lay text out can use it
-Size D2DMeasureText(PlatformFont* font, Str s) {
+Size D2DMeasureText(PlatformFont* font, Str s, int wrapWidth) {
     if (len(s) == 0 || !gDWriteFactory) {
         return {};
     }
@@ -846,10 +846,11 @@ Size D2DMeasureText(PlatformFont* font, Str s) {
     if (!format) {
         return {};
     }
-    SetTextFormatFlags(format, ellipsis, gfxTextSingleLine);
+    SetTextFormatFlags(format, ellipsis, wrapWidth > 0 ? gfxTextWrap : gfxTextSingleLine);
     TempWStr ws = ToWStrTemp(s);
     IDWriteTextLayout* layout = nullptr;
-    HRESULT hr = gDWriteFactory->CreateTextLayout(ws.s, (UINT32)ws.len, format, 1e6f, 1e6f, &layout);
+    float width = wrapWidth > 0 ? (float)wrapWidth : 1e6f;
+    HRESULT hr = gDWriteFactory->CreateTextLayout(ws.s, (UINT32)len(ws), format, width, 1e6f, &layout);
     if (FAILED(hr) || !layout) {
         return {};
     }

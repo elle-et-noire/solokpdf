@@ -25,7 +25,6 @@ struct VirtTreeUiaData {
     VirtTreeState* state = nullptr;
     VirtTreeScroll* scrollX = nullptr;
     VirtTreeScroll* scrollY = nullptr;
-    int* rowDy = nullptr;
     int* bottomPad = nullptr;
     Func0 onScroll;
     Func1<VirtTreeSelectEvent*> onSelect;

@@ -197,9 +197,9 @@ HRESULT STDMETHODCALLTYPE VirtTreeUia::ElementProviderFromPoint(double x, double
     if (!data) return UIA_E_ELEMENTNOTAVAILABLE;
     Point pt = HwndScreenToClient(data->hwnd, {(int)x, (int)y});
     Rect rc = HwndClientRect(data->hwnd);
-    if (!rc.Contains(pt) || *data->rowDy <= 0) return S_OK;
-    int row = (pt.y + data->scrollY->pos) / *data->rowDy;
-    return row >= 0 && row < len(data->state->rows) ? Item(data->state->rows[row], out) : S_OK;
+    if (!rc.Contains(pt)) return S_OK;
+    int row = data->state->RowAt((i64)pt.y + data->scrollY->pos);
+    return row >= 0 ? Item(data->state->rows[row], out) : S_OK;
 }
 HRESULT STDMETHODCALLTYPE VirtTreeUia::GetFocus(IRawElementProviderFragment** out) {
     if (!out) return E_POINTER;
@@ -277,8 +277,8 @@ HRESULT STDMETHODCALLTYPE VirtTreeUia::Scroll(ScrollAmount horizontal, ScrollAmo
     if ((horizontal != ScrollAmount_NoAmount && data->scrollX->MaxPos() == 0) ||
         (vertical != ScrollAmount_NoAmount && data->scrollY->MaxPos() == 0))
         return UIA_E_INVALIDOPERATION;
-    bool changed = ScrollAmountBy(*data->scrollX, horizontal, *data->rowDy);
-    changed |= ScrollAmountBy(*data->scrollY, vertical, *data->rowDy);
+    bool changed = ScrollAmountBy(*data->scrollX, horizontal, data->state->rowDy);
+    changed |= ScrollAmountBy(*data->scrollY, vertical, data->state->rowDy);
     if (changed) data->onScroll.Call();
     return S_OK;
 }
@@ -395,9 +395,11 @@ HRESULT STDMETHODCALLTYPE VirtTreeUiaItem::GetPropertyValue(PROPERTYID id, VARIA
         out->boolVal = id == UIA_IsKeyboardFocusablePropertyId || focused ? VARIANT_TRUE : VARIANT_FALSE;
     } else if (id == UIA_IsOffscreenPropertyId) {
         int row = data->state->FindRow(ref.item);
-        i64 y = (i64)row * *data->rowDy - data->scrollY->pos;
         out->vt = VT_BOOL;
-        out->boolVal = row < 0 || y + *data->rowDy <= 0 || y >= data->scrollY->viewport ? VARIANT_TRUE : VARIANT_FALSE;
+        int top = data->scrollY->pos;
+        bool offscreen = row < 0 || data->state->RowTop(row + 1) <= top ||
+                         data->state->RowTop(row) >= (i64)top + data->scrollY->viewport;
+        out->boolVal = offscreen ? VARIANT_TRUE : VARIANT_FALSE;
     }
     return S_OK;
 }
@@ -468,8 +470,8 @@ HRESULT STDMETHODCALLTYPE VirtTreeUiaItem::get_BoundingRectangle(UiaRect* out) {
     }
     Rect client = HwndClientRect(data->hwnd);
     Point pt = HwndClientToScreen(data->hwnd, {0, 0});
-    *out = {(double)pt.x, (double)(pt.y + (i64)row * *data->rowDy - data->scrollY->pos), (double)client.dx,
-            (double)*data->rowDy};
+    *out = {(double)pt.x, (double)(pt.y + data->state->RowTop(row) - data->scrollY->pos), (double)client.dx,
+            (double)data->state->RowHeight(row)};
     return S_OK;
 }
 HRESULT STDMETHODCALLTYPE VirtTreeUiaItem::get_FragmentRoot(IRawElementProviderFragmentRoot** out) {
@@ -497,9 +499,9 @@ HRESULT STDMETHODCALLTYPE VirtTreeUiaItem::ScrollIntoView() {
         row = data->state->FindRow(ref.item);
     }
     if (row < 0) return UIA_E_ELEMENTNOTAVAILABLE;
-    i64 top = (i64)row * *data->rowDy;
+    i64 top = data->state->RowTop(row);
     int start = (int)std::min(top, (i64)INT_MAX);
-    int end = VirtTreeRowEnd(row, len(data->state->rows), *data->rowDy, *data->bottomPad, data->scrollY->viewport);
+    int end = data->state->RowEnd(row, *data->bottomPad, data->scrollY->viewport);
     changed |= data->scrollY->EnsureVisible(start, end);
     if (changed) {
         auto scroll = data->onScroll;

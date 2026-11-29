@@ -8,6 +8,7 @@ struct VirtTreeFontQuery {
     int boldStart = -1;
     int boldLength = 0;
     PlatformFont* boldFont = nullptr;
+    Str trailingLabel;
 };
 
 // Per node, valid only where measured is set: nodes are measured when they first become rows.
@@ -18,8 +19,12 @@ struct VirtTreeMetrics {
     Vec<int> boldLengths;
     Vec<u8> layoutBold;
     Vec<u8> measured;
+    Vec<Str> labels;
+    int labelWidth = 0;
     int extent = 0;
 
+    ~VirtTreeMetrics();
     void Reset(int nodeCount);
+    void SetLabel(int node, Str text, int width);
     void UpdateExtent(const VirtTreeState&, int rowDy);
 };
