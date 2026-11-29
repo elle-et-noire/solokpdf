@@ -15486,8 +15486,13 @@ static bool MaybeTranslateAccelerator(MSG& msg) {
     if (isChordKey) {
         gIgnoreRepeatKey = 0;
     }
-    // Route sidebar context keys before the system-key path takes F10 to the menu bar.
+    // Route context keys before the system-key path takes F10 to the menu bar.
     if (countWin) {
+#ifdef SOLOKPDF_PDFIUM
+        if (msg.hwnd == countWin->hwndCanvas && countWin->AsFixed() && PostContextMenuKey(msg, msg.hwnd)) {
+            return true;
+        }
+#endif
         SidebarPanel* panels[] = {countWin->sidebarTop, countWin->sidebarMiddle, countWin->sidebarBottom,
                                   countWin->favoritesTabPanel};
         for (SidebarPanel* panel : panels) {

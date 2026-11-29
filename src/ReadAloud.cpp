@@ -643,6 +643,18 @@ static void BuildReadAloudMenuItems(HMENU menu, MainWindow* win, bool includeCur
     bool isSpeaking = TtsIsSpeaking();
     bool canContinue = CanContinueReadAloud(currTab);
     bool hasSelection = currTab && win->showSelection && currTab->selectionOnPage && len(*currTab->selectionOnPage) > 0;
+    Str startLabel = Tr("Start Reading From Top");
+    bool showCursor = includeCursorItem;
+    bool showSelection = true;
+#ifdef SOLOKPDF_PDFIUM
+    if (includeCursorItem) {
+        startLabel = Tr("Start Reading From Current View");
+        showCursor = canReadFromCursor;
+        DisplayModel* dm = currTab ? currTab->AsFixed() : nullptr;
+        showSelection = dm && len(dm->textSelection->result) > 0 && SelectionContains(currTab, win->contextMenuPt);
+        hasSelection = showSelection;
+    }
+#endif
 
     if (isSpeaking) {
         AppendMenuW(menu, MF_STRING, CmdTtsMenuPauseReading, CWStrTemp(Tr("Pause Reading")));
@@ -656,13 +668,15 @@ static void BuildReadAloudMenuItems(HMENU menu, MainWindow* win, bool includeCur
     }
     AppendMenuW(menu, stopFlags, CmdTtsMenuStopReading, CWStrTemp(Tr("Stop Reading")));
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(menu, MF_STRING, CmdTtsMenuReadCurrentPage, CWStrTemp(Tr("Start Reading From Top")));
-    if (includeCursorItem) {
+    AppendMenuW(menu, MF_STRING, CmdTtsMenuReadCurrentPage, CWStrTemp(startLabel));
+    if (showCursor) {
         AppendMenuW(menu, canReadFromCursor ? MF_STRING : MF_STRING | MF_GRAYED, CmdTtsMenuReadFromCursor,
                     CWStrTemp(Tr("Start Reading From Cursor Position")));
     }
-    AppendMenuW(menu, hasSelection ? MF_STRING : MF_STRING | MF_GRAYED, CmdTtsMenuReadSelection,
-                CWStrTemp(Tr("Start Reading Selection")));
+    if (showSelection) {
+        AppendMenuW(menu, hasSelection ? MF_STRING : MF_STRING | MF_GRAYED, CmdTtsMenuReadSelection,
+                    CWStrTemp(Tr("Start Reading Selection")));
+    }
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
 
     HMENU voiceMenu = CreatePopupMenu();

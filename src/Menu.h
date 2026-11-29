@@ -14,7 +14,11 @@ struct MenuDef {
 HMENU BuildMenuFromDef(MenuDef* menuDefs, HMENU menu, BuildMenuCtx* ctx);
 void RemoveBadMenuSeparators(HMENU menu);
 HMENU BuildMenu(MainWindow* win);
-void OnWindowContextMenu(MainWindow* win, int x, int y);
+enum class CanvasMenuInput {
+    Pointer,
+    Keyboard
+};
+void OnWindowContextMenu(MainWindow* win, int x, int y, CanvasMenuInput = CanvasMenuInput::Pointer);
 bool PostContextMenuKey(const MSG& msg, HWND owner);
 enum class HomeMenuInput {
     Mouse,

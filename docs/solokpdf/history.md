@@ -5534,3 +5534,15 @@ keyboard navigation and changing the settings from the bookmark menu.
 `ad-hoc-toc-highlight-menu`, `ad-hoc-virtual-toc-large` and `toc-selection-visible`
 also passed in Debug. `toc-native-scroll` passed with both engines in ASan,
 and `ad-hoc-tree-lifetime` passed in ASan.
+
+## B80 selection and object context menus (2026-11-29)
+
+The canvas menu puts selection actions first only over that selection. The
+keyboard opens the menu for the selected text or region, then the active page.
+The menu can follow the clicked link, open a file attachment and edit the
+clicked annotation. It rechecks the page element before opening or editing it.
+
+`solok-menu-layout`, `attachment-open-external`, `annot-cut-paste`,
+`ctx-menu-reload` and `text-snippets` passed with both engines in Debug.
+`ad-hoc-e123-busy-actions` passed with both engines, and `ctx-menu-reload`
+passed with both engines in ASan.

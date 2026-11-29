@@ -8,9 +8,26 @@
 // desktop. With -for-testing the app logs the reveal but doesn't open Explorer.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { cmdId, runStandalone, tmpPath } from "./util.ts";
-import { getClientRect, sleep } from "./winapi.ts";
-import { clickAt, findCanvas, killAndWait, launchControlled, sendCommandSync } from "./win-automation.ts";
+import { APP_NAME, cmdId, pollUntil, runStandalone, tmpPath, USE_NG } from "./util.ts";
+import {
+  clientToScreen,
+  getClientRect,
+  getMenuItemCount,
+  getMenuItemId,
+  getMenuItemText,
+  getPopupMenuHandle,
+  sleep,
+} from "./winapi.ts";
+import {
+  choosePopupCommand,
+  clickAt,
+  findCanvas,
+  killAndWait,
+  launchControlled,
+  openContextMenu,
+  sendCommandSync,
+  waitForContextMenu,
+} from "./win-automation.ts";
 
 // no perceived type, so the shell isn't allowed to run it: it's revealed instead
 const kAttachName = "payload.bin";
@@ -84,6 +101,22 @@ export async function testit(): Promise<void> {
     }
     if (!handedOver.test(log)) {
       throw new Error("attachment-open-external: the extracted attachment was neither opened nor shown");
+    }
+    if (APP_NAME === "SolokPDF" && !USE_NG) {
+      rmSync(extracted);
+      const point = clientToScreen(canvas, Math.floor(rc.right / 2), Math.floor(rc.bottom / 2));
+      openContextMenu(canvas, point.x, point.y);
+      const popup = await waitForContextMenu(2000, frame);
+      const menu = getPopupMenuHandle(popup);
+      const ids = new Map(
+        Array.from({ length: getMenuItemCount(menu) }, (_, i) => [getMenuItemText(menu, i), getMenuItemId(menu, i)]),
+      );
+      const open = ids.get("Open Attachment");
+      if (!open || !ids.has("Save Attachment") || !choosePopupCommand(popup, open)) {
+        throw new Error("attachment menu did not offer both Open and Save");
+      }
+      await pollUntil(() => existsSync(extracted), Boolean, { error: "Open Attachment did not extract the file" });
+      if (readFileSync(extracted, "utf8") !== kAttachData) throw new Error("Open Attachment extracted the wrong file");
     }
     console.log("attachment-open-external: OK");
   } finally {

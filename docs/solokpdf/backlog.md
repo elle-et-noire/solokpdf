@@ -9,8 +9,7 @@ For code changes, select affected tests from [testing.md](testing.md).
 ## Open
 
 - B80. Fix incorrect context-menu targets and add actions where users need them.
-  Steps 1 and 2 and the page and outside-page menus are implemented. The
-  selection and object menus in step 3 are next.
+  Steps 1–3 are implemented. Tabs, Home, the toolbar and the menu bar are next.
   [Implementation plan](context-menu-plan.md)
 
 ## Not planned

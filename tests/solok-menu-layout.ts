@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { goToPage, makePdf, pagePoint, selectedText } from "./ad-hoc-e123-busy-actions";
 import { ControlCommand } from "./control";
@@ -51,8 +51,9 @@ import {
   sleep,
   VK_DOWN,
   VK_ESCAPE,
-  WM_KEYDOWN,
   WM_CONTEXTMENU,
+  WM_KEYDOWN,
+  WM_KEYUP,
   WM_LBUTTONDBLCLK,
   WM_LBUTTONUP,
   waitForTopWindow,
@@ -61,8 +62,14 @@ import {
 const WM_COMMAND = 0x0111;
 const WM_SYSCOMMAND = 0x0112;
 const SC_KEYMENU = 0xf100;
+const VK_APPS = 0x5d;
+const VK_F10 = 0x79;
+const WM_SYSKEYDOWN = 0x0104;
+const WM_SYSKEYUP = 0x0105;
+const releasedKey = 0xc0000001;
 const firstMenu = 50000;
 const ttsReadCurrentPage = 0x7200;
+const ttsReadSelection = 0x7202;
 const ttsReadFromCursor = 0x7204;
 
 function directIds(menu: bigint): number[] {
@@ -122,6 +129,7 @@ export async function testit(): Promise<void> {
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
   const pdf = join(dir, "menu.pdf");
+  const log = join(dir, "app.log");
   writeFileSync(pdf, makePdf(), "latin1");
   const language = process.env.SOLOK_MENU_LANGUAGE ?? "en";
   writeFileSync(
@@ -135,6 +143,8 @@ export async function testit(): Promise<void> {
   const { proc, client, frame } = await launchControlled([
     "-appdata",
     dir,
+    "-log-to-file",
+    log,
     "-window-pos",
     `${width}x640@100x100`,
     "-view",
@@ -174,6 +184,15 @@ export async function testit(): Promise<void> {
           }
           await sleep(150);
         },
+        runLabel: async (label: string) => {
+          const pos = Array.from({ length: getMenuItemCount(menu) }, (_, i) => i).find(
+            (i) => getMenuItemText(menu, i) === label,
+          );
+          if (pos === undefined || !choosePopupCommand(popup, getMenuItemId(menu, pos))) {
+            throw new Error(`${label} is missing from ${name}`);
+          }
+          await pollUntil(() => !isWindowVisible(popup), Boolean);
+        },
       };
     };
     const body = async (name: string, pt: { x: number; y: number }, ...expected: string[]) => {
@@ -199,8 +218,8 @@ export async function testit(): Promise<void> {
     if (speechPos !== undefined) {
       const speech = await openPopupSubmenu(margin.popup, speechPos);
       check(
-        directIds(getPopupMenuHandle(speech)).includes(ttsReadFromCursor),
-        "canvas Read Aloud offers the click position",
+        !directIds(getPopupMenuHandle(speech)).includes(ttsReadFromCursor),
+        "canvas Read Aloud hides the click-position command when the page has no text",
       );
       if (speech) postMessage(speech, WM_KEYDOWN, VK_ESCAPE, 0);
       await sleep(100);
@@ -208,6 +227,17 @@ export async function testit(): Promise<void> {
       console.log("SKIP canvas Read Aloud submenu");
     }
     await margin.dismiss();
+    const forms = await body("form highlighting", await pagePoint(client, { x: 310, y: 350 }));
+    const formId = cmdId("CmdToggleHighlightFormFields");
+    const checked = (menu: bigint) =>
+      Array.from({ length: getMenuItemCount(menu) }, (_, i) => i).some(
+        (i) => getMenuItemId(menu, i) === formId && getMenuItemChecked(menu, i),
+      );
+    const beforeForms = checked(forms.menu);
+    await forms.run("CmdToggleHighlightFormFields");
+    const nextForms = await body("form highlighting after toggle", await pagePoint(client, { x: 310, y: 350 }));
+    check(checked(nextForms.menu) !== beforeForms, "canvas form highlighting follows the setting");
+    await nextForms.run("CmdToggleHighlightFormFields");
     const beforeFit = await pagePoint(client, { x: 612, y: 792 });
     const outside = await body("outside the page", { x: 0, y: 0 }, "CmdZoomFitWidth", "CmdZoomFitPage");
     check(
@@ -223,12 +253,28 @@ export async function testit(): Promise<void> {
       check(afterFit.x > beforeFit.x, "outside menu Fit Width expands the page");
     }
     sendMessage(frame, WM_COMMAND, cmdId("CmdZoomFitPage"), 0);
-    const link = await body("web link", await pagePoint(client, { x: 150, y: 700 }), "CmdCopyLinkTarget");
+    const link = await body("web link", await pagePoint(client, { x: 150, y: 700 }));
+    check(link.items[0]?.text === (language === "ja" ? "リンクを開く" : "Open Link"), "web link starts with Open Link");
     await link.run("CmdCopyLinkTarget");
     check((await getTestClipboardText(client)) === "https://example.com/e123", "link action copied its address");
+    const web = await body("open web link", await pagePoint(client, { x: 150, y: 700 }));
+    await web.runLabel(language === "ja" ? "リンクを開く" : "Open Link");
+    await pollUntil(
+      () => existsSync(log) && readFileSync(log, "utf8").includes("Blocked shell launch during testing"),
+      Boolean,
+      {
+        error: "Open Link did not invoke the app's URL handler",
+      },
+    );
     const internal = await body("internal link", await pagePoint(client, { x: 460, y: 700 }));
     check(!internal.ids.includes(cmdId("CmdCopyLinkTarget")), "internal link offers address copy");
-    await internal.dismiss();
+    await internal.runLabel(language === "ja" ? "リンク先へ移動" : "Go to Link Destination");
+    await pollUntil(
+      () => client.chapterInfo(),
+      ({ page }) => page === 2,
+      { error: "internal link did not navigate" },
+    );
+    await goToPage(client, 1);
     const image = await body("PDF image", await pagePoint(client, { x: 173, y: 450 }), "CmdCopyImage", "CmdSaveImage");
     if (image.ids.includes(cmdId("CmdCopyImage"))) {
       await image.run("CmdCopyImage");
@@ -299,6 +345,39 @@ export async function testit(): Promise<void> {
       (text) => text.trim() === "Select",
       { timeoutMs: 3000, error: "no text selection" },
     );
+    const outsideText = await body("outside selected text", await pagePoint(client, { x: 310, y: 300 }, 3));
+    check(!outsideText.ids.includes(cmdId("CmdCopySelection")), "the page margin does not lead with selection actions");
+    await outsideText.dismiss();
+    const keyboardSelection = await inspect("keyboard selection menu", async () => {
+      postMessage(canvas, WM_KEYDOWN, VK_APPS, 1);
+      postMessage(canvas, WM_KEYUP, VK_APPS, releasedKey);
+    });
+    check(keyboardSelection.ids[0] === cmdId("CmdCopySelection"), "keyboard menu targets the selected text");
+    const readSelectionPos = submenuWith(keyboardSelection.menu, cmdId("CmdReadAloudFromTopPage"));
+    if (readSelectionPos !== undefined) {
+      const speech = await openPopupSubmenu(keyboardSelection.popup, readSelectionPos);
+      const speechMenu = getPopupMenuHandle(speech);
+      check(directIds(speechMenu).includes(ttsReadSelection), "keyboard Read Aloud offers the selected text");
+      check(!directIds(speechMenu).includes(ttsReadFromCursor), "keyboard Read Aloud has no click position");
+      check(
+        readMenuTree(speechMenu).some((item) => item.text === "Start Reading From Current View"),
+        "Read Aloud distinguishes the current view from a selection",
+      );
+      if (speech) postMessage(speech, WM_KEYDOWN, VK_ESCAPE, 0);
+      await sleep(100);
+    }
+    await keyboardSelection.dismiss();
+    await client.request(ControlCommand.TestFocusState, ["shift-down"]);
+    try {
+      const shifted = await inspect("Shift+F10 selection menu", async () => {
+        postMessage(canvas, WM_SYSKEYDOWN, VK_F10, 1);
+        postMessage(canvas, WM_SYSKEYUP, VK_F10, releasedKey);
+      });
+      check(shifted.ids[0] === cmdId("CmdCopySelection"), "Shift+F10 targets the selected text");
+      await shifted.dismiss();
+    } finally {
+      await client.request(ControlCommand.TestFocusState, ["shift-up"]);
+    }
     const selection = await body("text selection", at, "CmdCopySelection", "CmdCreateAnnotHighlight");
     check(
       selection.items.some((item) => item.items?.some((child) => child.text === "Menu Lookup" && !child.disabled)),
@@ -311,6 +390,15 @@ export async function testit(): Promise<void> {
       await markup.run("CmdCreateAnnotHighlight");
       const annots = await client.request(ControlCommand.TestMarkupAnnots, []);
       check(/type=Highlight page=3/.test(String(annots[1])), "highlight was created on page 3");
+      const comment = await body("highlight comment", at);
+      await comment.runLabel(language === "ja" ? "コメントを編集" : "Edit Comment");
+      await pollUntil(
+        async () => String((await client.request(ControlCommand.TestMarkupAnnots, []))[1]),
+        (state) => /annotEditToolbar .*editing=1/.test(state),
+        { error: "Edit Comment did not open the clicked highlight's editor" },
+      );
+      const blank = await pagePoint(client, { x: 310, y: 300 }, 3);
+      await clickAt(canvas, blank.x, blank.y);
       sendMessage(frame, WM_COMMAND, cmdId("CmdDiscardChanges"), 0);
       await client.waitForRenderIdle();
     } else {

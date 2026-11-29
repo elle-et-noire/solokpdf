@@ -223,6 +223,22 @@ void RemapTextSelection(DisplayModel* dm) {
     }
 }
 
+bool SelectionContains(WindowTab* tab, Point point) {
+    if (!tab || !tab->win || !tab->win->showSelection || !tab->selectionOnPage) {
+        return false;
+    }
+    DisplayModel* dm = tab->AsFixed();
+    if (!dm) return false;
+    int pageNo = dm->GetPageNoByPoint(point);
+    if (pageNo < 1) return false;
+    for (const SelectionOnPage& selection : *tab->selectionOnPage) {
+        if (selection.pageNo == pageNo && selection.GetRect(dm).Contains(point)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // Rectangular (Ctrl+drag) selection: move/resize after it exists.
 bool IsRectangularSelection(MainWindow* win) {
     if (!win || !win->showSelection) {

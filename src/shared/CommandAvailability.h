@@ -46,6 +46,7 @@ struct AppCommandCtx {
     bool hasTextSelection = false;
     // rectangle drawn with Ctrl+drag, which Highlight can fill
     bool hasDrawnRectSelection = false;
+    bool cursorOnSelection = false;
     bool isCursorOnPage = false;
     Annotation* annotationUnderCursor = nullptr;
     Annotation* selectedAnnotation = nullptr;

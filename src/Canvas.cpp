@@ -4783,10 +4783,33 @@ static LRESULT WndProcCanvasFixedPageUI(MainWindow* win, HWND hwnd, UINT msg, WP
             TraceTestMenu(StrL("context-menu-message"), hwnd, lp);
             bool fromKeyboard = (x == -1 || y == -1);
             if (fromKeyboard) {
+#ifdef SOLOKPDF_PDFIUM
+                Rect canvas = HwndClientRect(hwnd);
+                Rect target = canvas;
+                if (DisplayModel* dm = win->AsFixed()) {
+                    if (PageInfo* page = dm->GetPageInfo(dm->CurrentPageNo())) {
+                        Rect visible = page->pageOnScreen.Intersect(canvas);
+                        if (!visible.IsEmpty()) target = visible;
+                    }
+                    WindowTab* tab = win->CurrentTab();
+                    if (win->showSelection && tab && tab->selectionOnPage) {
+                        for (const SelectionOnPage& selection : *tab->selectionOnPage) {
+                            if (!dm->ValidPageNo(selection.pageNo)) continue;
+                            Rect visible = selection.GetRect(dm).Intersect(canvas);
+                            if (visible.IsEmpty()) continue;
+                            target = visible;
+                            break;
+                        }
+                    }
+                }
+                x = target.x + target.dx / 2;
+                y = target.y + target.dy / 2;
+#else
                 // if invoked with a keyboard (shift-F10) use current mouse position
                 Point pt = HwndGetCursorPos(hwnd);
                 x = pt.x;
                 y = pt.y;
+#endif
             } else {
                 // lParam is in screen coordinates for a real context-menu click
                 Point pt = HwndScreenToClient(hwnd, Point(x, y));
@@ -4816,7 +4839,7 @@ static LRESULT WndProcCanvasFixedPageUI(MainWindow* win, HWND hwnd, UINT msg, WP
                 (win->lastInputWasTouch || IsMouseMessageFromTouch()) && OnTouchLongPress(win, x, y)) {
                 return 0;
             }
-            OnWindowContextMenu(win, x, y);
+            OnWindowContextMenu(win, x, y, fromKeyboard ? CanvasMenuInput::Keyboard : CanvasMenuInput::Pointer);
             return 0;
         }
 

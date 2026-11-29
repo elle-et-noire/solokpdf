@@ -27,6 +27,7 @@
 #include "FileHistory.h"
 #include "Theme.h"
 #include "Annotation.h"
+#include "AnnotEditToolbar.h"
 #include "AnnotTextPopup.h"
 #include "SumatraConfig.h"
 #include "SumatraPDF.h"
@@ -310,6 +311,13 @@ static UINT_PTR menusNoTranslate[] = {
 
 #ifdef SOLOKPDF_PDFIUM
 
+enum CanvasMenuAction {
+    kCanvasOpenLink = 1,
+    kCanvasFollowLink,
+    kCanvasOpenAttachment,
+    kCanvasEditComment,
+};
+
 static MenuDef solokOpenOther[] = {
     {TrN("Open from &URL..."), CmdOpenFromURL},
     {StrL(kMenuSeparator)},
@@ -523,13 +531,16 @@ static MenuDef solokContext[] = {
     {TrN("&Copy To Clipboard"), CmdCopySelection},
     {TrN("&Highlight"), CmdCreateAnnotHighlight},
     {TrN("Copy As &Image To Clipboard"), CmdCopySelectionAsImage},
-    {TrN("&Save As Image..."), CmdSaveSelectionAsImage},
+    {TrN("&Save Selection As Image..."), CmdSaveSelectionAsImage},
     {TrN("Copy Link &Address"), CmdCopyLinkTarget},
     {TrN("Save Attachment"), CmdSaveAttachment},
     {TrN("Copy Image"), CmdCopyImage},
     {TrN("Save Image..."), CmdSaveImage},
     {TrN("Sho&w Comment"), CmdShowAnnotationText},
     {TrN("Copy Co&mment"), CmdCopyComment},
+    {TrN("Cut Annotation"), CmdCutAnnotation},
+    {TrN("Copy Annotation"), CmdCopyAnnotation},
+    {TrN("Delete Annotation"), CmdDeleteAnnotation},
     {StrL("Add to favorites"), CmdFavoriteAdd},
     {StrL("Remove from favorites"), CmdFavoriteDel},
     {StrL(kMenuSeparator)},
@@ -537,6 +548,7 @@ static MenuDef solokContext[] = {
     {TrN("Selection Actions"), (UINT_PTR)solokContextSelection},
     {TrN("Image Actions"), (UINT_PTR)solokContextImage},
     {TrN("Annotations"), (UINT_PTR)menuDefContextAnnotations},
+    {TrN("&Highlight Form Fields"), CmdToggleHighlightFormFields},
     {TrN("Read Aloud"), (UINT_PTR)menuDefContextReadAloud},
     {TrN("Visual Search With Google &Lens"), (UINT_PTR)solokPageLens},
     {},
@@ -625,6 +637,11 @@ static Str SolokMenuTitle(Str title) {
             {StrL("Diagnostics"), StrL("診断")},
             {StrL("Selection Actions"), StrL("選択の操作")},
             {StrL("Select &Page Text"), StrL("このページのテキストを選択(&P)")},
+            {StrL("&Save Selection As Image..."), StrL("選択範囲を画像として保存…(&S)")},
+            {StrL("Open Link"), StrL("リンクを開く")},
+            {StrL("Go to Link Destination"), StrL("リンク先へ移動")},
+            {StrL("Open Attachment"), StrL("添付ファイルを開く")},
+            {StrL("Edit Comment"), StrL("コメントを編集")},
             {StrL("Trim Pages To &Selection"), StrL("選択範囲に合わせてページを切り抜く(&S)")},
             {StrL("Image Actions"), StrL("画像の操作")},
             {StrL("Copy Image"), StrL("画像をコピー")},
@@ -678,6 +695,43 @@ static void BuildMenuZoom(HMENU menu);
 static bool IsLiveMenuDef(MenuDef* def) {
     return def == solokFile || def == solokView || def == menuDefGoTo || def == solokFavorites || def == solokTools ||
            def == solokHelp || def == menuDefZoom || def == menuDefReadAloud || def == menuDefContextReadAloud;
+}
+
+static bool IsTargetAnnotCmd(int cmd) {
+    return cmd == CmdCutAnnotation || cmd == CmdCopyAnnotation || cmd == CmdDeleteAnnotation;
+}
+
+static int CanvasObjectPos(HMENU popup) {
+    int count = GetMenuItemCount(popup);
+    for (int i = 0; i < count; ++i) {
+        UINT id = GetMenuItemID(popup, i);
+        if (id != CmdToggleFullscreen && id != CmdCopySelection && id != CmdCreateAnnotHighlight &&
+            id != CmdCopySelectionAsImage && id != CmdSaveSelectionAsImage) {
+            return i;
+        }
+    }
+    return count;
+}
+
+static void AddCanvasTarget(HMENU popup, IPageElement* elem, BuildMenuCtx* ctx) {
+    int pos = CanvasObjectPos(popup);
+    if (ctx->supportsAnnots && ctx->annotationUnderCursor) {
+        InsertMenuW(popup, pos++, MF_BYPOSITION | MF_STRING, kCanvasEditComment,
+                    CWStrTemp(SolokMenuTitle(StrL("Edit Comment"))));
+    }
+    IPageDestination* dest = elem ? elem->AsLink() : nullptr;
+    if (!dest) return;
+    Kind kind = dest->GetKind();
+    if (PageDestHasAddress(dest) && (CanAccessDisk() || (gPluginMode && kind == kindDestinationLaunchURL))) {
+        InsertMenuW(popup, pos, MF_BYPOSITION | MF_STRING, kCanvasOpenLink,
+                    CWStrTemp(SolokMenuTitle(StrL("Open Link"))));
+    } else if (kind == kindDestinationScrollTo || kind == kindDestinationMupdf || kind == kindDestinationDjVu) {
+        InsertMenuW(popup, pos, MF_BYPOSITION | MF_STRING, kCanvasFollowLink,
+                    CWStrTemp(SolokMenuTitle(StrL("Go to Link Destination"))));
+    } else if (kind == kindDestinationLaunchEmbedded && CanAccessDisk()) {
+        InsertMenuW(popup, pos, MF_BYPOSITION | MF_STRING, kCanvasOpenAttachment,
+                    CWStrTemp(SolokMenuTitle(StrL("Open Attachment"))));
+    }
 }
 #endif
 
@@ -1030,19 +1084,28 @@ HMENU BuildMenuFromDef(MenuDef* menuDef, HMENU menu, BuildMenuCtx* ctx) {
             removeMenu |= subMenuDef == menuDefTranslateWith || subMenuDef == menuDefSearchWith;
         }
         if (ctx && menuDef == solokContext) {
-            removeMenu |= cmdId == CmdCopySelection && !ctx->hasTextSelection;
-            removeMenu |= cmdId == CmdCreateAnnotHighlight && !ctx->hasTextSelection;
+            bool onText = ctx->cursorOnSelection && ctx->hasTextSelection;
+            removeMenu |= (cmdId == CmdCopySelection || cmdId == CmdCreateAnnotHighlight) && !onText;
+            removeMenu |=
+                (cmdId == CmdCopySelectionAsImage || cmdId == CmdSaveSelectionAsImage) && !ctx->cursorOnSelection;
             removeMenu |= cmdId == CmdSelectCurrentPage && ctx->isImageCollection;
-            removeMenu |= subMenuDef == menuDefContextReadAloud && (!ctx->ttsAvailable || ctx->isImageCollection);
+            removeMenu |= IsTargetAnnotCmd(cmdId) && disableMenu;
+            removeMenu |=
+                subMenuDef == menuDefContextReadAloud && (!ctx->ttsAvailable || ctx->isImageCollection || !canCopy);
+        }
+        if (menuDef == menuDefContextAnnotations) {
+            removeMenu |= IsTargetAnnotCmd(cmdId);
         }
         if (ctx && menuDef == solokContextSelection) {
             bool isRect = ctx->hasSelection && !ctx->hasTextSelection;
             bool isTextAction = subMenuDef == menuDefTranslateWith || subMenuDef == menuDefSearchWith;
             removeMenu |= isTextAction && !ctx->hasTextSelection;
             removeMenu |= (cmdId == CmdSearchGoogleLens || cmdId == CmdZoomToSelection) && !isRect;
-            removeMenu |= cmdId == CmdCountWords && !ctx->hasSelection;
+            bool needsSelection =
+                cmdId == CmdCountWords || cmdId == CmdTrimPagesToSelection || cmdId == CmdShowSelectedText;
+            removeMenu |= needsSelection && !ctx->hasSelection;
         }
-        if (ctx && menuDef == menuDefCreateAnnotFromSelection && ctx->hasTextSelection) {
+        if (ctx && menuDef == menuDefCreateAnnotFromSelection && ctx->hasTextSelection && ctx->cursorOnSelection) {
             removeMenu |= cmdId == CmdCreateAnnotHighlight;
         }
 #endif
@@ -1570,7 +1633,7 @@ bool PostContextMenuKey(const MSG& msg, HWND owner) {
     return msg.message == WM_KEYUP || msg.message == WM_SYSKEYUP;
 }
 
-void OnWindowContextMenu(MainWindow* win, int x, int y) {
+void OnWindowContextMenu(MainWindow* win, int x, int y, CanvasMenuInput input) {
     TraceTestMenu(StrL("context-menu-dispatch"), win->hwndCanvas, MAKELPARAM(x, y));
     DisplayModel* dm = win->AsFixed();
     ReportIf(!dm);
@@ -1584,14 +1647,21 @@ void OnWindowContextMenu(MainWindow* win, int x, int y) {
     int pageNoUnderEl = 0;
     IPageElement* pageEl = dm->GetElementAtPos(cursorPos, &pageNoUnderEl);
 
-    Str value = {};
-    if (pageEl) {
-        value = pageEl->GetValue();
-    }
+    Str value = pageEl ? str::Dup(pageEl->GetValue()) : Str{};
+    const AutoFree freeValue(value.s);
+#ifdef SOLOKPDF_PDFIUM
+    Kind elementKind = pageEl ? pageEl->kind : nullptr;
+    RectF elementRect = pageEl ? pageEl->GetRect() : RectF{};
+    Location elementPage = pageEl ? dm->LocationFromPageNo(pageNoUnderEl) : Location{};
+    PointF elementPoint = pageEl ? dm->CvtFromScreen(cursorPos, pageNoUnderEl) : PointF{};
+#endif
 
     auto* ctx = NewBuildMenuCtx(tab, cursorPos);
     AutoDelete delCtx(ctx);
     ctx->selectedAnnotation = nullptr;
+#ifdef SOLOKPDF_PDFIUM
+    ctx->cursorOnSelection = SelectionContains(tab, cursorPos);
+#endif
     AnnotationTarget annotTarget = CaptureAnnotationTarget(ctx->annotationUnderCursor);
     MenuDef* def = menuDefContext;
 #ifdef SOLOKPDF_PDFIUM
@@ -1635,7 +1705,11 @@ void OnWindowContextMenu(MainWindow* win, int x, int y) {
     win->contextMenuPt = cursorPos;
     bool isImageDoc = engine && (engine->isImageCollection || engine->kind == kindEngineImage ||
                                  engine->kind == kindEngineImageDir || engine->kind == kindEngineComicBooks);
-    win->contextMenuPtValid = !isImageDoc && ReadAloudCanReadFromCursor(dm, cursorPos);
+    bool canReadAtPoint = !isImageDoc;
+#ifdef SOLOKPDF_PDFIUM
+    canReadAtPoint &= input == CanvasMenuInput::Pointer;
+#endif
+    win->contextMenuPtValid = canReadAtPoint && ReadAloudCanReadFromCursor(dm, cursorPos);
 #ifndef SOLOKPDF_PDFIUM
     HMENU readAloudCtxMenu = GetReadAloudContextSubmenu();
     // no text to speak on comics / image folders / single images
@@ -1663,7 +1737,7 @@ void OnWindowContextMenu(MainWindow* win, int x, int y) {
                 isFileAttachment = true;
             }
         }
-        if (!isFileAttachment) {
+        if (!isFileAttachment || !CanAccessDisk()) {
             MenuRemove(popup, CmdSaveAttachment);
         }
     }
@@ -1761,6 +1835,17 @@ void OnWindowContextMenu(MainWindow* win, int x, int y) {
     if (def == solokOutsidePage) {
         MenuUpdateDisplayMode(win, popup);
         MenuUpdateZoom(win, popup);
+    } else {
+        AddCanvasTarget(popup, pageEl, ctx);
+        MenuSetChecked(popup, CmdToggleHighlightFormFields, gSettings->highlightFormFields);
+        if (!CanAccessDisk()) {
+            MenuRemove(popup, CmdSaveImage);
+            MenuRemove(popup, CmdCropImage);
+            MenuRemove(popup, CmdResizeImage);
+            MenuRemove(popup, CmdReplaceImage);
+            MenuRemove(popup, CmdEditImageExternally);
+            MenuRemove(popup, CmdConvertImageToPdf);
+        }
     }
     PruneMenuTree(popup);
     if (isFullScreen) {
@@ -1800,6 +1885,32 @@ void OnWindowContextMenu(MainWindow* win, int x, int y) {
         HwndRepaintNow(win->hwndCanvas);
     }
 
+#ifdef SOLOKPDF_PDFIUM
+    switch (cmdId) {
+        case kCanvasOpenLink:
+        case kCanvasFollowLink:
+        case kCanvasOpenAttachment:
+        case CmdSaveAttachment:
+        case CmdCopyImage:
+        case CmdSaveImage:
+        case CmdCropImage:
+        case CmdResizeImage:
+        case CmdReplaceImage:
+        case CmdEditImageExternally:
+        case CmdConvertImageToPdf:
+        case CmdSearchGoogleLensImage:
+            if (elementKind) {
+                int page = dm->PageNoFromLocation(elementPage);
+                pageEl = dm->ValidPageNo(page) ? dm->GetElementOnPage(page, elementPoint) : nullptr;
+                if (!pageEl || pageEl->kind != elementKind || pageEl->GetRect() != elementRect ||
+                    !str::Eq(pageEl->GetValue(), value)) {
+                    return;
+                }
+            }
+            break;
+    }
+#endif
+
     auto* cmd = FindCustomCommand(cmdId);
     if (cmd && cmd->origId == CmdSelectionHandler) {
         HwndSendCommand(win->hwndFrame, cmd->id);
@@ -1825,6 +1936,28 @@ void OnWindowContextMenu(MainWindow* win, int x, int y) {
 
     switch (cmdId) {
 #ifdef SOLOKPDF_PDFIUM
+        case kCanvasOpenLink:
+        case kCanvasFollowLink:
+        case kCanvasOpenAttachment:
+            if (pageEl) win->ctrl->HandleLink(pageEl->AsLink(), win->linkHandler);
+            return;
+        case kCanvasEditComment: {
+            if (!ResolveAnnotationTarget(engine, annotTarget)) return;
+            EnablePdfAnnotationsToolbar(win);
+            if (!IsMainWindowValidAndNotClosing(win) || win->AsFixed() != dm || win->CurrentTab() != tab) return;
+            Annotation* annot = ResolveAnnotationTarget(engine, annotTarget);
+            if (!annot) return;
+            SetSelectedAnnotation(tab, annot);
+            if (IsMainWindowValidAndNotClosing(win) && win->AsFixed() == dm && win->CurrentTab() == tab) {
+                StartSelectedAnnotContentsEdit(win);
+            }
+            return;
+        }
+        case CmdCountWords:
+            if (win->showSelection && tab->selectionOnPage) {
+                HwndSendCommand(win->hwndFrame, cmdId);
+            }
+            return;
         case CmdSelectCurrentPage:
             SelectPageText(win, pageNoUnderCursor);
             return;

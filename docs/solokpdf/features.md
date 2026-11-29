@@ -18,6 +18,10 @@ Debug and prerelease builds also show Debug.
   On a page, **Select Page Text** selects the clicked page, including the other
   page of a spread. The **Select Current Page** shortcut uses the active page.
   The context menu offers **Count Words** only when there is a selection.
+- The canvas menu leads with text or image selection actions when opened over
+  the selection. The Menu key and Shift+F10 use the selected text or region
+  and otherwise the active page. The context menu can follow links, open or
+  save attachments, and edit or delete the annotation under the pointer.
 - Tools starts with Command Palette. It also contains Selection, Read Aloud,
   PDF Operations, Measurement and document AI chat. The palette offers hex
   view and either file picker for one-time use.
