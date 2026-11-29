@@ -236,7 +236,7 @@ void ShutdownAIChatForMainWindow(MainWindow* win) {
         }
         for (AIChatTabState& chat : tab->aiChat) {
             AIChatCancelAPI(&chat);
-            AIChatCloseProcess(&chat.process, true);
+            chat.CloseProcess(AIChatTabState::ProcessClose::Terminate);
         }
     }
     AIChatWaitForTabProcessesToFinish(win, AIChatTabHasRunningProcess);
@@ -265,6 +265,7 @@ void AutoSelectRecentSession(MainWindow* win) {
     AIChatFreeSessions(sessions);
 }
 
+#if defined(SUMATRA_NG)
 void StopAIChat(MainWindow* win) {
     AIChatProvider* provider = CurrentProvider(win);
     WindowTab* tab = win->CurrentTab();
@@ -278,6 +279,7 @@ void StopAIChat(MainWindow* win) {
         SetAIChatWorking(win, false);
     }
 }
+#endif
 
 struct AIChatUpdateData {
     // the window the update is for: orig finds it by frame, ng holds it
@@ -300,12 +302,23 @@ static void FreeAIChatUpdateData(AIChatUpdateData* data) {
 // WebView reflects the update; otherwise it's only logged / recorded
 static void ApplyAIChatUpdate(MainWindow* win, AIChatProvider* p, AIChatUpdateData* data, AIChatTabState* st,
                               bool isActiveTab) {
-    if (st && st->apiRequest && !isActiveTab) {
+#if !defined(SUMATRA_NG)
+    if (st->stopDeadline && data->updateType != AIChatUpdateType::SessionId) {
+        if (data->updateType == AIChatUpdateType::Finished) {
+            st->stopStreamFinished = true;
+            if (st->apiRequest) CompleteAIChatStop(win, st, AIChatStopResult::Stopped);
+        }
+        return;
+    }
+#endif
+    if (!isActiveTab) {
         if (data->updateType == AIChatUpdateType::Text)
             st->chatLog.Append(fmt("appendText('%s')\n", AIChatJsEscapeTemp(data->text)));
+        else if (data->updateType == AIChatUpdateType::Tool)
+            st->chatLog.Append(fmt("addTool('%s')\n", AIChatJsEscapeTemp(data->text)));
         else if (data->updateType == AIChatUpdateType::Error)
             st->chatLog.Append(fmt("addError('%s')\n", AIChatJsEscapeTemp(data->text)));
-        else if (data->updateType == AIChatUpdateType::Finished)
+        else if (data->updateType == AIChatUpdateType::Flush || data->updateType == AIChatUpdateType::Finished)
             st->chatLog.Append(StrL("flushBlock()\n"));
     }
     switch (data->updateType) {
@@ -373,6 +386,10 @@ static void OnAIChatUpdate(AIChatUpdateData* data) {
         return;
     }
     WindowTab* tab = FindAIChatUpdateTab(win, pid, data->turnId);
+    if (!tab) {
+        FreeAIChatUpdateData(data);
+        return;
+    }
     bool isActiveTab = IsCurrentTab(win, tab) && win->aiChatProvider == pid;
     ApplyAIChatUpdate(win, p, data, GetTabState(tab, pid), isActiveTab);
     FreeAIChatUpdateData(data);

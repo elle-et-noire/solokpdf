@@ -224,12 +224,24 @@ WindowTab::~WindowTab() {
     for (AIChatTabState& st : aiChat) {
         str::Free(st.sessionId);
         st.sessionId = {};
-        AIChatCloseProcess(&st.process, true);
+        st.CloseProcess(AIChatTabState::ProcessClose::Terminate);
     }
 }
 
 bool WindowTab::IsDocLoaded() const {
     return ctrl != nullptr;
+}
+
+void AIChatTabState::CloseProcess(ProcessClose mode) {
+    bool terminateIfRunning = mode == ProcessClose::Terminate;
+#if !defined(SUMATRA_NG)
+    if (processJob) {
+        if (terminateIfRunning) AIChatStopJob(processJob);
+        CloseHandle(processJob);
+        processJob = nullptr;
+    }
+#endif
+    AIChatCloseProcess(&process, terminateIfRunning);
 }
 
 DisplayModel* WindowTab::AsFixed() const {

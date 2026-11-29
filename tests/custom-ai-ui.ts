@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { readFileSync } from "node:fs";
 import { ControlCommand, withControlledSumatra } from "./control.ts";
 import { EXE, ROOT, USE_NG, cmdId, pollUntil, runStandalone, writeAppdata } from "./util.ts";
 import { FRAME_CLASS, sendCommandSync } from "./win-automation.ts";
@@ -64,6 +65,7 @@ export async function testit(): Promise<void> {
     "custom-ai-ui",
     `CustomAI [\n BaseURL = http://127.0.0.1:${server.port}/v1\n Model = Fixture-Model\n ApiKeyEnv = SUMATRA_CUSTOM_AI_UI_TEST_KEY\n]\n`,
   );
+  const log = join(appdata, "custom-ai-stop.log");
   try {
     await withControlledSumatra(
       EXE,
@@ -137,6 +139,9 @@ export async function testit(): Promise<void> {
         sendMessage(panel, WM_LBUTTONDOWN, MK_LBUTTON, point);
         sendMessage(panel, WM_LBUTTONUP, 0, point);
         await idle();
+        if (!readFileSync(log, "utf8").includes("AI chat: Stopped")) {
+          throw new Error("Custom AI did not acknowledge the stopped request");
+        }
         await pollUntil(
           async () => pending === undefined,
           (disconnected) => disconnected,
@@ -161,7 +166,7 @@ export async function testit(): Promise<void> {
         await idle();
         if (!/zlib/i.test(requests[5]!.messages.at(-1)!.content)) throw new Error("Missing opted-in page text");
       },
-      ["-appdata", appdata, join(ROOT, "ext/a-zlib/zlib.3.pdf")],
+      ["-appdata", appdata, "-log-to-file", log, join(ROOT, "ext/a-zlib/zlib.3.pdf")],
     );
   } finally {
     pending?.close();

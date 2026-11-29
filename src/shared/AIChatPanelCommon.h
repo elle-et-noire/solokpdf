@@ -36,6 +36,13 @@ struct AIChatCaptureSink {
 
 void AutoSelectRecentSession(MainWindow* win);
 void StopAIChat(MainWindow* win);
+#if !defined(SUMATRA_NG)
+enum class AIChatStopResult {
+    Stopped,
+    Unconfirmed
+};
+void CompleteAIChatStop(MainWindow*, AIChatTabState*, AIChatStopResult);
+#endif
 
 // implemented by each app
 MainWindow* AIChatUpdateWindow(HWND hwndFrame, MainWindow* win);

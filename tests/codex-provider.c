@@ -1,7 +1,30 @@
 #include <stdio.h>
 #include <string.h>
+#include <windows.h>
+
+static int hold_turn(char label) {
+    char exe[MAX_PATH];
+    DWORD len = GetModuleFileNameA(NULL, exe, sizeof(exe));
+    if (len == 0 || len == sizeof(exe)) return 1;
+    char cmd[MAX_PATH + 32];
+    snprintf(cmd, sizeof(cmd), "\"%s\" --hold-child", exe);
+    STARTUPINFOA startup = {sizeof(startup)};
+    PROCESS_INFORMATION child = {0};
+    if (!CreateProcessA(exe, cmd, NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, NULL, &startup, &child)) return 1;
+    CloseHandle(child.hThread);
+    CloseHandle(child.hProcess);
+    printf("{\"type\":\"item.completed\",\"item\":{\"type\":\"agent_message\",\"text\":\"partial %c child=%lu\"}}\n",
+           label, child.dwProcessId);
+    fflush(stdout);
+    Sleep(INFINITE);
+    return 0;
+}
 
 int main(int argc, char** argv) {
+    if (argc > 1 && strcmp(argv[1], "--hold-child") == 0) {
+        Sleep(INFINITE);
+        return 0;
+    }
     if (argc > 1 && strcmp(argv[1], "app-server") == 0) {
         char line[1024];
         while (fgets(line, sizeof(line), stdin)) {
@@ -13,6 +36,8 @@ int main(int argc, char** argv) {
         return 1;
     }
     const char* prompt = argc > 1 ? argv[argc - 1] : "";
+    if (strstr(prompt, "hold-turn A")) return hold_turn('A');
+    if (strstr(prompt, "hold-turn B")) return hold_turn('B');
     if (strstr(prompt, "First question about A")) {
         puts("{\"type\":\"thread.started\",\"thread_id\":\"10000000-0000-4000-8000-000000000001\"}");
     } else if (strstr(prompt, "First question about B")) {

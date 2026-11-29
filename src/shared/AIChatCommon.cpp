@@ -797,7 +797,7 @@ void AIChatCloseProcess(HANDLE* processHandle, bool terminateIfRunning) {
     CloseHandle(h);
 }
 
-bool AIChatLaunchProcessWithStdoutPipe(Str cmdLine, Str cwd, AIChatProcessLaunchResult* out) {
+static bool AIChatLaunchWithPipe(Str cmdLine, Str cwd, HANDLE job, AIChatProcessLaunchResult* out) {
     if (!out || len(cmdLine) == 0) {
         return false;
     }
@@ -813,7 +813,11 @@ bool AIChatLaunchProcessWithStdoutPipe(Str cmdLine, Str cwd, AIChatProcessLaunch
     if (!CreatePipe(&hReadPipe, &hWritePipe, &sa, 0)) {
         return false;
     }
-    SetHandleInformation(hReadPipe, HANDLE_FLAG_INHERIT, 0);
+    if (!SetHandleInformation(hReadPipe, HANDLE_FLAG_INHERIT, 0)) {
+        CloseHandle(hReadPipe);
+        CloseHandle(hWritePipe);
+        return false;
+    }
 
     STARTUPINFOW si = {};
     si.cb = sizeof(si);
@@ -825,8 +829,8 @@ bool AIChatLaunchProcessWithStdoutPipe(Str cmdLine, Str cwd, AIChatProcessLaunch
     WCHAR* cmdLineW = CWStrTemp(cmdLine);
     WCHAR* dirW = cwd ? CWStrTemp(cwd) : nullptr;
 
-    BOOL ok = CreateProcessW(nullptr, cmdLineW, nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, cwd ? dirW : nullptr,
-                             &si, &pi);
+    DWORD flags = job ? CREATE_NO_WINDOW | CREATE_SUSPENDED : CREATE_NO_WINDOW;
+    BOOL ok = CreateProcessW(nullptr, cmdLineW, nullptr, nullptr, TRUE, flags, nullptr, dirW, &si, &pi);
     CloseHandle(hWritePipe);
 
     if (!ok) {
@@ -834,12 +838,46 @@ bool AIChatLaunchProcessWithStdoutPipe(Str cmdLine, Str cwd, AIChatProcessLaunch
         return false;
     }
 
+    // Add the process before its first instruction so its children inherit the job.
+    if (job && (!AssignProcessToJobObject(job, pi.hProcess) || ResumeThread(pi.hThread) == (DWORD)-1)) {
+        TerminateProcess(pi.hProcess, 1);
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+        CloseHandle(hReadPipe);
+        return false;
+    }
     CloseHandle(pi.hThread);
     out->ok = true;
     out->hProcess = pi.hProcess;
     out->hReadPipe = hReadPipe;
     out->processId = pi.dwProcessId;
+    out->hJob = job;
     return true;
+}
+
+bool AIChatLaunchProcessWithStdoutPipe(Str cmdLine, Str cwd, AIChatProcessLaunchResult* out) {
+    return AIChatLaunchWithPipe(cmdLine, cwd, nullptr, out);
+}
+
+bool AIChatLaunchTurnProcess(Str cmdLine, Str cwd, AIChatProcessLaunchResult* out) {
+    HANDLE job = CreateJobObjectW(nullptr, nullptr);
+    if (!job) return false;
+    if (AIChatLaunchWithPipe(cmdLine, cwd, job, out)) return true;
+    CloseHandle(job);
+    return false;
+}
+
+AIChatJobState AIChatGetJobState(void* job) {
+    JOBOBJECT_BASIC_ACCOUNTING_INFORMATION accounting{};
+    if (!job || !QueryInformationJobObject(job, JobObjectBasicAccountingInformation, &accounting, sizeof(accounting),
+                                           nullptr)) {
+        return AIChatJobState::Unknown;
+    }
+    return accounting.ActiveProcesses == 0 ? AIChatJobState::Exited : AIChatJobState::Running;
+}
+
+bool AIChatStopJob(void* job) {
+    return job && (TerminateJobObject(job, ERROR_CANCELLED) || AIChatGetJobState(job) == AIChatJobState::Exited);
 }
 
 constexpr int kAIChatMaxCaptureBytes = 1024 * 1024;

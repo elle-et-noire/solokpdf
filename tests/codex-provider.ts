@@ -29,10 +29,14 @@ import {
   GWL_STYLE,
   isWindowVisible,
   isWindowEnabled,
+  postMessage,
+  sendCopyDataW,
   sendMessage,
   sendText,
+  VK_ESCAPE,
   VK_RETURN,
   waitForTopWindow,
+  waitForProcessExit,
   WM_COMMAND,
   WM_KEYDOWN,
 } from "./winapi.ts";
@@ -40,6 +44,7 @@ import {
 const CB_GETLBTEXT = 0x0148;
 const CB_GETCOUNT = 0x0146;
 const CB_SETCURSEL = 0x014e;
+const DDE_COPYDATA = 0x44646557;
 
 function comboItems(combo: number): string[] {
   return Array.from({ length: Number(sendMessage(combo, CB_GETCOUNT, 0, 0)) }, (_, i) => {
@@ -161,6 +166,59 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
       await killAndWait(proc);
     }
   };
+  const checkStops = async (run: Awaited<ReturnType<typeof open>>) => {
+    const log = () => readFileSync(run.log, "utf8");
+    const send = (text: string) => {
+      sendText(run.input, text);
+      sendMessage(run.input, WM_KEYDOWN, VK_RETURN, 0);
+    };
+    const hold = async (label: "A" | "B") => {
+      send(`hold-turn ${label}`);
+      const match = await pollUntil(() => new RegExp(`<<< text: partial ${label} child=(\\d+)`).exec(log()), Boolean, {
+        error: `Codex turn ${label} did not start`,
+      });
+      return Number(match?.[1]);
+    };
+    const waitForStop = async (pid: number, count: number) => {
+      await pollUntil(
+        () =>
+          isWindowEnabled(run.input) &&
+          waitForProcessExit(pid, 0) &&
+          log().split("AI chat: Stopped").length === count + 1,
+        Boolean,
+        { error: "Stopped chat did not release its child process and re-enable input" },
+      );
+    };
+    const { idx: tabA } = await run.client.selectTab();
+    const childA = await hold("A");
+    if (!sendCopyDataW(run.frame, DDE_COPYDATA, `[Open("${docs[1]}", 0, 1, 0)]`)) {
+      throw new Error("Could not open the second Codex document");
+    }
+    await run.client.waitForRenderIdle();
+    const { idx: tabB } = await run.client.selectTab();
+    if (tabA === tabB) throw new Error("The second Codex document did not open in a separate tab");
+    sendCommandSync(run.frame, cmdId("CmdAIChatWithOpenAICodex"));
+    await pollUntil(() => isWindowVisible(run.input) && isWindowEnabled(run.input), Boolean);
+    const childB = await hold("B");
+
+    await run.client.selectTab(tabA);
+    const rect = getWindowRect(run.input);
+    const origin = clientToScreen(run.panel, 0, 0);
+    await clickAt(run.panel, rect.right + 8 - origin.x, ((rect.top + rect.bottom) >> 1) - origin.y, 0, 0, run.client);
+    await waitForStop(childA, 1);
+    if (waitForProcessExit(childB, 0)) throw new Error("Stop terminated a different tab's child");
+    send("Follow up after Stop");
+    await pollUntil(() => isWindowEnabled(run.input) && log().includes("Follow up after Stop"), Boolean);
+
+    await run.client.selectTab(tabB);
+    await pollUntil(() => isWindowVisible(run.input) && !isWindowEnabled(run.input), Boolean, {
+      error: "The second tab's running chat did not reopen",
+    });
+    if (!postMessage(run.panel, WM_KEYDOWN, VK_ESCAPE, 0)) throw new Error("Could not send Escape to the chat");
+    await waitForStop(childB, 2);
+    send("Follow up after Escape");
+    await pollUntil(() => isWindowEnabled(run.input) && log().includes("Follow up after Escape"), Boolean);
+  };
   for (let i = 0; i < docs.length; i++) {
     const run = await open(docs[i]);
     try {
@@ -248,6 +306,7 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
         Boolean,
         { error: "Codex did not resume the selected folder session" },
       );
+      if (i === 0) await checkStops(run);
     } finally {
       await close(run);
     }

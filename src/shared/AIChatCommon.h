@@ -54,7 +54,21 @@ struct AIChatProcessLaunchResult {
     void* hProcess = nullptr;
     void* hReadPipe = nullptr;
     u32 processId = 0;
+#if !defined(SUMATRA_NG)
+    void* hJob = nullptr;
+#endif
 };
+
+#if !defined(SUMATRA_NG)
+enum class AIChatJobState {
+    Running,
+    Exited,
+    Unknown
+};
+bool AIChatLaunchTurnProcess(Str cmdLine, Str cwd, AIChatProcessLaunchResult* out);
+bool AIChatStopJob(void* job);
+AIChatJobState AIChatGetJobState(void* job);
+#endif
 
 // updates flowing from a provider (reader thread or history parsing)
 // to the chat UI

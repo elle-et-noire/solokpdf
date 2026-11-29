@@ -42,6 +42,9 @@
 // timer ids on hwndAiChatBox
 constexpr UINT_PTR kTimerAutoSelectSession = 42;
 constexpr UINT_PTR kTimerWebViewSize = 43;
+constexpr UINT_PTR kTimerChatStop = 44;
+constexpr u32 kChatStopPollMs = 50;
+constexpr u32 kChatStopTimeoutMs = 5000;
 
 // The chat page and its markdown-it.min.js are both served to WebView2 from the
 // provider's virtual host (https://<provider>/). NavigateToString/SetHtml does
@@ -459,17 +462,22 @@ void UpdateAIChatPanelForCurrentTab(MainWindow* win) {
     AIChatTabState* st = GetTabState(tab, win->aiChatProvider);
     bool supported = IsAIChatSupportedForTab(tab);
     bool working = supported && st && (st->process != nullptr || st->apiRequest != nullptr);
+    bool stopping = working && st->stopDeadline != 0;
     bool enableInput = supported && !working;
 
     if (win->aiChatInput) {
+        if (working) HwndMoveFocus(win->aiChatInput->hwnd, win->hwndAiChatBox);
         EnableWindow(win->aiChatInput->hwnd, enableInput);
         WStr cue = WStrL(L"Ask about this document...");
         if (!supported) {
             cue = WStrL(L"Not available for this file type");
+        } else if (stopping) {
+            cue = WStrL(L"Stopping…");
         } else if (working) {
             cue = WStrL(L"Agent is working...");
         }
         SendMessageW(win->aiChatInput->hwnd, EM_SETCUEBANNER, TRUE, (LPARAM)cue.s);
+        if (enableInput && HwndThreadFocus() == win->hwndAiChatBox) HwndSetFocus(win->aiChatInput->hwnd);
     }
     if (win->aiChatSessionCombo) {
         EnableWindow(win->aiChatSessionCombo->hwnd, enableInput);
@@ -488,10 +496,88 @@ void UpdateAIChatPanelForCurrentTab(MainWindow* win) {
     }
     if (win->aiChatStopBtn) {
         win->aiChatStopBtn->SetIsVisible(working);
-        win->aiChatStopBtn->SetIsEnabled(working);
+        win->aiChatStopBtn->SetIsEnabled(working && !stopping);
+        win->aiChatStopBtn->SetText(stopping ? StrL("Stopping…") : StrL("Stop"));
+    }
+    if (win->aiChatWebView) {
+        win->aiChatWebView->Eval(fmt("window.chatTurnId = %d", working && !stopping ? st->turnId : 0));
     }
     UpdateRenameSession(win);
     LayoutAIChatBox(win);
+}
+
+void CompleteAIChatStop(MainWindow* win, AIChatTabState* st, AIChatStopResult result) {
+    st->stopDeadline = 0;
+    st->stopStreamFinished = false;
+    st->turnId = 0;
+    AIChatCancelAPI(st);
+    using Close = AIChatTabState::ProcessClose;
+    st->CloseProcess(result == AIChatStopResult::Unconfirmed ? Close::Terminate : Close::Release);
+    str::FreePtr(&st->codexNewDocument);
+    str::FreePtr(&st->codexNewQuestion);
+
+    bool stopped = result == AIChatStopResult::Stopped;
+    Str status = stopped ? StrL("Stopped") : StrL("Could not confirm that the response stopped.");
+    logf("AI chat: %s\n", status);
+    bool active = st == GetTabState(win->CurrentTab(), win->aiChatProvider);
+    if (!active) {
+        st->chatLog.Append(fmt("%s('%s')\n", stopped ? StrL("addTool") : StrL("addError"), AIChatJsEscapeTemp(status)));
+        return;
+    }
+    if (stopped)
+        WebViewAddTool(win, status);
+    else
+        WebViewAddError(win, status);
+    SetAIChatWorking(win, false);
+    PopulateSessionCombo(win);
+}
+
+static void CheckChatStops(MainWindow* win) {
+    bool pending = false;
+    u64 now = GetTickCount64();
+    for (WindowTab* tab : win->Tabs()) {
+        for (AIChatTabState& st : tab->aiChat) {
+            if (!st.stopDeadline) continue;
+            AIChatJobState state = st.processJob ? AIChatGetJobState(st.processJob) : AIChatJobState::Running;
+            if (state == AIChatJobState::Exited && st.stopStreamFinished) {
+                CompleteAIChatStop(win, &st, AIChatStopResult::Stopped);
+            } else if (state == AIChatJobState::Unknown || now >= st.stopDeadline) {
+                CompleteAIChatStop(win, &st, AIChatStopResult::Unconfirmed);
+            } else {
+                pending = true;
+            }
+        }
+    }
+    if (!pending) KillTimer(win->hwndAiChatBox, kTimerChatStop);
+}
+
+void StopAIChat(MainWindow* win) {
+    AIChatProvider* p = CurrentProvider(win);
+    AIChatTabState* st = p ? GetTabState(win->CurrentTab(), win->aiChatProvider) : nullptr;
+    if (!st || st->stopDeadline || (!st->process && !st->apiRequest)) return;
+    if (st->process && !AIChatStopJob(st->processJob)) {
+        WebViewAddError(win, StrL("Could not stop the response."));
+        return;
+    }
+    if (st->apiRequest) AIChatRequestAPICancel(st);
+    st->stopDeadline = GetTickCount64() + kChatStopTimeoutMs;
+    AIChatLog(p->logger, StrL("stop"), st->sessionId ? st->sessionId : kAIChatPendingSessionId());
+    UpdateAIChatPanelForCurrentTab(win);
+    if (!SetTimer(win->hwndAiChatBox, kTimerChatStop, kChatStopPollMs, nullptr)) {
+        CompleteAIChatStop(win, st, AIChatStopResult::Unconfirmed);
+    }
+}
+
+static bool StopChatOnEscape(MainWindow* win) {
+    if (!IsWindowVisible(win->hwndAiChatBox) || win->aiChatRenaming) return false;
+    if (CbIsDropped(win->aiChatSessionCombo) || CbIsDropped(win->aiChatModelCombo) ||
+        CbIsDropped(win->aiChatEffortCombo) || CbIsDropped(win->aiChatOptionCombo))
+        return false;
+
+    AIChatTabState* st = GetTabState(win->CurrentTab(), win->aiChatProvider);
+    if (!st || (!st->process && !st->apiRequest)) return false;
+    StopAIChat(win);
+    return true;
 }
 
 // --- Stream updates (posted from the reader thread) ---
@@ -507,7 +593,8 @@ void OnAIChatFinished(MainWindow* win, AIChatProvider* p, AIChatTabState* st, bo
             GetExitCodeProcess(st->process, &exitCode);
             AIChatLog(p->logger, StrL("exit"), fmt("%lu", exitCode));
         }
-        AIChatCloseProcess(&st->process, p->terminateOnFinish);
+        using Close = AIChatTabState::ProcessClose;
+        st->CloseProcess(p->terminateOnFinish ? Close::Terminate : Close::Release);
     }
     if (isActiveTab) {
         WebViewFlushBlock(win);
@@ -788,7 +875,7 @@ static void SendAIChatMessage(MainWindow* win) {
     AIChatLog(p->logger, StrL(">>> cmd"), cmdLine);
 
     AIChatProcessLaunchResult launch;
-    if (!AIChatLaunchProcessWithStdoutPipe(cmdLine, dir, &launch)) {
+    if (!AIChatLaunchTurnProcess(cmdLine, dir, &launch)) {
         AIChatLog(p->logger, StrL("error"), fmt("Failed to launch %s process", p->exeName));
         WebViewAddError(win, fmt("Failed to launch %s. Is it installed and in PATH?", p->exeName));
         SetAIChatWorking(win, false);
@@ -796,6 +883,7 @@ static void SendAIChatMessage(MainWindow* win) {
     }
 
     st->process = launch.hProcess;
+    st->processJob = launch.hJob;
     if (p->backend == AIChatBackend::Codex && isNewSession) {
         str::ReplaceWithCopy(&st->codexNewDocument, filePath);
         str::ReplaceWithCopy(&st->codexNewQuestion, input);
@@ -818,6 +906,7 @@ static void SendAIChatMessage(MainWindow* win) {
 static LRESULT CALLBACK WndProcAIChatInput(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR /*idSubclass*/,
                                            DWORD_PTR data) {
     MainWindow* win = (MainWindow*)data;
+    if (msg == WM_KEYDOWN && wp == VK_ESCAPE && StopChatOnEscape(win)) return 0;
     if (msg == WM_KEYDOWN && wp == VK_RETURN && !IsShiftPressed()) {
         SendAIChatMessage(win);
         return 0;
@@ -833,6 +922,7 @@ static LRESULT CALLBACK WndProcAIChatBox(HWND hwnd, UINT msg, WPARAM wp, LPARAM 
     if (!win) {
         return DefSubclassProc(hwnd, msg, wp, lp);
     }
+    if (msg == WM_KEYDOWN && wp == VK_ESCAPE && StopChatOnEscape(win)) return 0;
 
     LRESULT res = TryReflectMessages(hwnd, msg, wp, lp);
     if (res) {
@@ -872,6 +962,8 @@ static LRESULT CALLBACK WndProcAIChatBox(HWND hwnd, UINT msg, WPARAM wp, LPARAM 
                 if (win->aiChatWebView) {
                     win->aiChatWebView->UpdateWebviewSize();
                 }
+            } else if (wp == kTimerChatStop) {
+                CheckChatStops(win);
             }
             break;
     }
@@ -964,6 +1056,13 @@ static void EnsureWebViewReady(MainWindow* win) {
     auto* webView = new WebviewWnd();
     webView->events.ctx = win;
     webView->events.navigationCompleted = OnAIChatWebViewNavigated;
+    webView->events.jsNotify = [](void* ctx, Str method, Str params) {
+        if (!str::Eq(method, StrL("stopChatTurn"))) return;
+        MainWindow* win = (MainWindow*)ctx;
+        if (!IsMainWindowValidAndNotClosing(win) || !IsWindowVisible(win->hwndAiChatBox)) return;
+        AIChatTabState* st = GetTabState(win->CurrentTab(), win->aiChatProvider);
+        if (st && st->turnId && str::Eq(params, fmt("[%d]", st->turnId))) StopAIChat(win);
+    };
 #if defined(SOLOKPDF_PDFIUM)
     SetupWebContextMenu(webView);
     webView->events.openContextLink = [](Str url) { SumatraLaunchBrowser(url); };
@@ -996,6 +1095,11 @@ static void EnsureWebViewReady(MainWindow* win) {
     webView->Create(wvArgs);
 
     if (webView->hwnd) {
+        webView->Init(
+            StrL("document.addEventListener('keydown', e => {"
+                 "if (e.key === 'Escape' && !e.defaultPrevented && !e.repeat && window.chatTurnId) "
+                 "window.__sumatra__.notify('stopChatTurn', window.chatTurnId);"
+                 "});"));
         TempStr url = fmt("%sindex.html", p->virtualHost);
         webView->Navigate(url);
         // make the webview visible, like the manual browser does; without this
@@ -1340,7 +1444,11 @@ void OnAIChatToggle(MainWindow* win, int providerId) {
         SetPanelProvider(win, providerId);
         EnsureWebViewReady(win);
         OnAIChatTabChanged(win);
-        EditSetFocus(win->aiChatInput);
+        if (IsWindowEnabled(win->aiChatInput->hwnd)) {
+            EditSetFocus(win->aiChatInput);
+        } else {
+            HwndSetFocus(win->hwndAiChatBox);
+        }
         // if the webview was recreated (provider change), its navigationCompleted
         // callback replays the chat once the new page has loaded
         // defer auto-select so SetHtml has time to load the page
@@ -1405,6 +1513,7 @@ void DestroyAIChatPanel(MainWindow* win) {
     if (win->hwndAiChatBox) {
         KillTimer(win->hwndAiChatBox, kTimerAutoSelectSession);
         KillTimer(win->hwndAiChatBox, kTimerWebViewSize);
+        KillTimer(win->hwndAiChatBox, kTimerChatStop);
         if (win->aiChatBoxSubclassId) {
             RemoveWindowSubclass(win->hwndAiChatBox, WndProcAIChatBox, win->aiChatBoxSubclassId);
             win->aiChatBoxSubclassId = 0;

@@ -88,6 +88,9 @@ struct AIChatTabState {
     Str codexNewDocument;
     Str codexNewQuestion;
     bool codexSessionChosen = false;
+    void* processJob = nullptr;
+    u64 stopDeadline = 0;
+    bool stopStreamFinished = false;
 #endif
     str::Builder chatLog;
     AIChatAPIRequest* apiRequest = nullptr;
@@ -98,6 +101,11 @@ struct AIChatTabState {
     void* process = nullptr;
     // the running turn, 0 if none: its updates are routed by this
     int turnId = 0;
+    enum class ProcessClose {
+        Release,
+        Terminate
+    };
+    void CloseProcess(ProcessClose);
 };
 
 /* Data related to a single document loaded into a tab/window */

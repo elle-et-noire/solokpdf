@@ -272,7 +272,6 @@ struct AIChatAPIRequest : HttpStreamSink {
         if (len(error) > 0) {
             AIChatPostUpdate(&stream, AIChatUpdateType::Error, error);
         }
-        AIChatPostUpdate(&stream, AIChatUpdateType::Finished, {});
     }
 };
 
@@ -281,6 +280,12 @@ static void ReleaseAPIRequest(AIChatAPIRequest* request) {
         delete request;
     }
 }
+
+#if !defined(SUMATRA_NG)
+void AIChatRequestAPICancel(AIChatTabState* state) {
+    state->apiRequest->cancel.Cancel();
+}
+#endif
 
 void AIChatCancelAPI(AIChatTabState* state) {
     if (!state || !state->apiRequest) {
@@ -442,6 +447,7 @@ static AIChatAPIRequest* NewAPIRequest(const APIEndpoint& ep, Str model, Str his
 
 static void RunAPIRequest(AIChatAPIRequest* request) {
     request->Run();
+    AIChatPostUpdate(&request->stream, AIChatUpdateType::Finished, {});
     ReleaseAPIRequest(request);
 }
 
