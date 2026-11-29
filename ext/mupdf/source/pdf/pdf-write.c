@@ -43,7 +43,18 @@
 
 typedef struct
 {
+	pdf_obj *value;
+	pdf_obj *byte_range;
+	pdf_obj *contents;
+} pdf_signature_save;
+
+typedef struct
+{
 	fz_output *out;
+	pdf_save_commit_fn *commit;
+	void *commit_state;
+	pdf_signature_save *signatures;
+	int num_signatures;
 
 	int do_incremental;
 	int do_tight;
@@ -1383,7 +1394,7 @@ static void writexref(fz_context *ctx, pdf_document *doc, pdf_write_state *opts,
 	{
 		if (opts->do_incremental)
 		{
-			trailer = pdf_keep_obj(ctx, pdf_trailer(ctx, doc));
+			trailer = opts->commit ? pdf_copy_dict(ctx, pdf_trailer(ctx, doc)) : pdf_keep_obj(ctx, pdf_trailer(ctx, doc));
 			pdf_dict_put_int(ctx, trailer, PDF_NAME(Size), pdf_xref_len(ctx, doc));
 			pdf_dict_put_int(ctx, trailer, PDF_NAME(Prev), doc->startxref);
 			pdf_dict_del(ctx, trailer, PDF_NAME(XRefStm));
@@ -1691,6 +1702,51 @@ static void dump_object_details(fz_context *ctx, pdf_document *doc, pdf_write_st
 }
 #endif
 
+static void keep_pending_signatures(fz_context *ctx, pdf_document *doc, pdf_write_state *opts)
+{
+	int count = 0;
+	int s;
+	pdf_unsaved_sig *sig;
+
+	for (s = 0; s < doc->num_incremental_sections; s++)
+		for (sig = doc->xref_sections[s].unsaved_sigs; sig; sig = sig->next)
+			count++;
+
+	opts->signatures = fz_malloc_struct_array(ctx, count, pdf_signature_save);
+	for (s = 0; s < doc->num_incremental_sections; s++)
+		for (sig = doc->xref_sections[s].unsaved_sigs; sig; sig = sig->next)
+		{
+			pdf_obj *value = pdf_resolve_indirect(ctx, pdf_dict_get(ctx, sig->field, PDF_NAME(V)));
+			pdf_obj *byte_range = pdf_dict_get(ctx, value, PDF_NAME(ByteRange));
+			pdf_obj *contents = pdf_dict_get(ctx, value, PDF_NAME(Contents));
+			if (!byte_range || !contents)
+				fz_throw(ctx, FZ_ERROR_FORMAT, "Missing prepared signature placeholders");
+			pdf_signature_save *saved = &opts->signatures[opts->num_signatures++];
+			saved->value = pdf_keep_obj(ctx, value);
+			saved->byte_range = pdf_keep_obj(ctx, byte_range);
+			saved->contents = pdf_keep_obj(ctx, contents);
+		}
+}
+
+static void release_pending_signatures(fz_context *ctx, pdf_write_state *opts, int restore)
+{
+	int i;
+
+	for (i = 0; i < opts->num_signatures; i++)
+	{
+		pdf_signature_save *saved = &opts->signatures[i];
+		if (restore)
+		{
+			pdf_dict_put(ctx, saved->value, PDF_NAME(ByteRange), saved->byte_range);
+			pdf_dict_put(ctx, saved->value, PDF_NAME(Contents), saved->contents);
+		}
+		pdf_drop_obj(ctx, saved->contents);
+		pdf_drop_obj(ctx, saved->byte_range);
+		pdf_drop_obj(ctx, saved->value);
+	}
+	fz_free(ctx, opts->signatures);
+}
+
 static void presize_unsaved_signature_byteranges(fz_context *ctx, pdf_document *doc)
 {
 	int s;
@@ -1716,7 +1772,8 @@ static void presize_unsaved_signature_byteranges(fz_context *ctx, pdf_document *
 				* the end and between each consecutive pair of signatures,
 				* hence n + 1 */
 				int i;
-				pdf_obj *byte_range = pdf_dict_getl(ctx, usig->field, PDF_NAME(V), PDF_NAME(ByteRange), NULL);
+				pdf_obj *value = pdf_dict_get(ctx, usig->field, PDF_NAME(V));
+				pdf_obj *byte_range = pdf_dict_put_array(ctx, value, PDF_NAME(ByteRange), 2 * (n + 1));
 
 				for (i = 0; i < n+1; i++)
 				{
@@ -1827,17 +1884,6 @@ static void complete_signatures(fz_context *ctx, pdf_document *doc, pdf_write_st
 				for (usig = xref->unsaved_sigs; usig; usig = usig->next)
 					pdf_write_digest(ctx, opts->out, byte_range, usig->field, usig->contents_start, usig->contents_end - usig->contents_start, usig->signer);
 
-				/* delete the unsaved_sigs records */
-				while ((usig = xref->unsaved_sigs) != NULL)
-				{
-					xref->unsaved_sigs = usig->next;
-					pdf_drop_obj(ctx, usig->field);
-					pdf_drop_signer(ctx, usig->signer);
-					fz_free(ctx, usig);
-				}
-
-				xref->unsaved_sigs_end = NULL;
-
 				pdf_drop_obj(ctx, byte_range);
 				byte_range = NULL;
 
@@ -1855,6 +1901,26 @@ static void complete_signatures(fz_context *ctx, pdf_document *doc, pdf_write_st
 		fz_drop_stream(ctx, stm);
 		fz_free(ctx, buf);
 		fz_rethrow(ctx);
+	}
+}
+
+static void drop_completed_signatures(fz_context *ctx, pdf_document *doc)
+{
+	int s;
+
+	for (s = 0; s < doc->num_incremental_sections; s++)
+	{
+		pdf_xref *xref = &doc->xref_sections[s];
+		pdf_unsaved_sig *sig;
+
+		while ((sig = xref->unsaved_sigs) != NULL)
+		{
+			xref->unsaved_sigs = sig->next;
+			pdf_drop_obj(ctx, sig->field);
+			pdf_drop_signer(ctx, sig->signer);
+			fz_free(ctx, sig);
+		}
+		xref->unsaved_sigs_end = NULL;
 	}
 }
 
@@ -2176,18 +2242,6 @@ prepare_for_save(fz_context *ctx, pdf_document *doc, const pdf_write_options *in
 			fz_rethrow(ctx);
 		}
 	}
-
-	/* When saving a PDF with signatures the file will
-	first be written once, then the file will have its
-	digests and byte ranges calculated and and then the
-	signature dictionary containing them will be updated
-	both in memory and in the saved file. By setting this
-	flag we avoid a new xref section from being created when
-	the signature dictionary is updated. */
-	doc->save_in_progress = 1;
-
-	if (!in_opts->do_snapshot)
-		presize_unsaved_signature_byteranges(ctx, doc);
 }
 
 static pdf_obj *
@@ -2622,7 +2676,11 @@ do_pdf_save_document(fz_context *ctx, pdf_document *doc, pdf_write_state *opts, 
 	pdf_obj *id1, *id = NULL;
 	int changed;
 	int old_xref_style = doc->last_xref_was_old_style;
+	int64_t old_startxref = doc->startxref;
 	int64_t current_offset;
+	int committed = 0;
+
+	fz_var(committed);
 
 	if (in_opts->do_snapshot_suffix && !in_opts->do_snapshot)
 		fz_throw(ctx, FZ_ERROR_ARGUMENT, "suffix output requires a snapshot");
@@ -2639,10 +2697,7 @@ do_pdf_save_document(fz_context *ctx, pdf_document *doc, pdf_write_state *opts, 
 
 		/* If no changes, nothing more to write */
 		if (!pdf_has_unsaved_changes(ctx, doc))
-		{
-			doc->save_in_progress = 0;
 			return;
-		}
 
 		fz_write_string(ctx, opts->out, "\n");
 	}
@@ -2650,6 +2705,13 @@ do_pdf_save_document(fz_context *ctx, pdf_document *doc, pdf_write_state *opts, 
 	pdf_begin_operation(ctx, doc, "Save document");
 	fz_try(ctx)
 	{
+		/* Signature placeholders and digests belong to existing increments. */
+		doc->save_in_progress = 1;
+		if (opts->commit)
+			keep_pending_signatures(ctx, doc, opts);
+		if (!in_opts->do_snapshot)
+			presize_unsaved_signature_byteranges(ctx, doc);
+
 		/* First, we do a prepass across the document to load all the objects
 		 * into memory. We'll end up doing this later on anyway, but by doing
 		 * it here, we force any repairs to happen before writing proper
@@ -2880,6 +2942,17 @@ do_pdf_save_document(fz_context *ctx, pdf_document *doc, pdf_write_state *opts, 
 
 		pdf_sync_open_pages(ctx, doc);
 
+		if (opts->commit)
+		{
+			fz_close_output(ctx, opts->out);
+			fz_drop_output(ctx, opts->out);
+			opts->out = NULL;
+			opts->commit(ctx, opts->commit_state);
+			committed = 1;
+		}
+		if (!in_opts->do_snapshot)
+			drop_completed_signatures(ctx, doc);
+
 		// mark incremental sections as having been saved
 		if (!in_opts->do_copy)
 			doc->num_incremental_sections = 0;
@@ -2888,8 +2961,15 @@ do_pdf_save_document(fz_context *ctx, pdf_document *doc, pdf_write_state *opts, 
 	}
 	fz_always(ctx)
 	{
-		if (in_opts->do_copy)
+		if (opts->commit && !committed)
+		{
+			doc->startxref = old_startxref;
+			doc->xref_base = 0;
+			doc->disallow_new_increments = 0;
+		}
+		if (in_opts->do_copy || (opts->commit && !committed))
 			doc->last_xref_was_old_style = old_xref_style;
+		release_pending_signatures(ctx, opts, !committed);
 		finalise_write_state(ctx, opts);
 		if (opts->crypt != doc->crypt)
 			pdf_drop_crypt(ctx, opts->crypt);
@@ -2974,10 +3054,12 @@ void pdf_write_document(fz_context *ctx, pdf_document *doc, fz_output *out, cons
 	do_pdf_save_document(ctx, doc, &opts, in_opts);
 }
 
-void pdf_save_document(fz_context *ctx, pdf_document *doc, const char *filename, const pdf_write_options *in_opts)
+void pdf_save_document_with_commit(fz_context *ctx, pdf_document *doc, const char *filename, const pdf_write_options *in_opts, pdf_save_commit_fn *commit, void *state)
 {
 	pdf_write_options opts_defaults = pdf_default_write_options;
 	pdf_write_state opts = { 0 };
+
+	fz_var(opts);
 
 	if (!doc)
 		return;
@@ -2985,6 +3067,10 @@ void pdf_save_document(fz_context *ctx, pdf_document *doc, const char *filename,
 	if (!in_opts)
 		in_opts = &opts_defaults;
 	validate_copy_options(ctx, doc, in_opts);
+	if (commit && (in_opts->do_snapshot || !pdf_has_unsaved_sigs(ctx, doc)))
+		fz_throw(ctx, FZ_ERROR_ARGUMENT, "Staged signature save requires pending signatures");
+	opts.commit = commit;
+	opts.commit_state = state;
 
 	if (in_opts->do_incremental && !doc->file)
 		fz_throw(ctx, FZ_ERROR_ARGUMENT, "Can't do incremental writes on a new document");
@@ -3057,7 +3143,8 @@ void pdf_save_document(fz_context *ctx, pdf_document *doc, const char *filename,
 	fz_try(ctx)
 	{
 		do_pdf_save_document(ctx, doc, &opts, in_opts);
-		fz_close_output(ctx, opts.out);
+		if (opts.out)
+			fz_close_output(ctx, opts.out);
 	}
 	fz_always(ctx)
 	{
@@ -3068,6 +3155,11 @@ void pdf_save_document(fz_context *ctx, pdf_document *doc, const char *filename,
 	{
 		fz_rethrow(ctx);
 	}
+}
+
+void pdf_save_document(fz_context *ctx, pdf_document *doc, const char *filename, const pdf_write_options *in_opts)
+{
+	pdf_save_document_with_commit(ctx, doc, filename, in_opts, NULL, NULL);
 }
 
 void pdf_save_snapshot(fz_context *ctx, pdf_document *doc, const char *filename)

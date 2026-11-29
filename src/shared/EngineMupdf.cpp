@@ -12299,9 +12299,20 @@ static void WritePdfFile(fz_context* ctx, pdf_document* doc, Str path, const pdf
     pdf_save_document(ctx, doc, CStrTemp(path), opts);
 }
 
-// Full writes may still read the source; publish only after MuPDF closes output.
+struct PdfSaveTarget {
+    Str path;
+    Str staged;
+};
+
+static void PublishSignedPdf(fz_context* ctx, void* state) {
+    auto* target = (PdfSaveTarget*)state;
+    PublishPdfFile(ctx, target->path, target->staged);
+}
+
+// Stage full rewrites and signed increments before replacing the destination.
 void SavePdfFile(fz_context* ctx, pdf_document* doc, Str path, const pdf_write_options* opts) {
-    if (opts->do_incremental) {
+    bool signedSave = pdf_has_unsaved_sigs(ctx, doc);
+    if (opts->do_incremental && !signedSave) {
         pdf_save_document(ctx, doc, CStrTemp(path), opts);
         return;
     }
@@ -12310,8 +12321,13 @@ void SavePdfFile(fz_context* ctx, pdf_document* doc, Str path, const pdf_write_o
         fz_throw(ctx, FZ_ERROR_SYSTEM, "cannot create staged PDF");
     }
     fz_try(ctx) {
-        WritePdfFile(ctx, doc, staged, opts);
-        PublishPdfFile(ctx, path, staged);
+        if (signedSave) {
+            PdfSaveTarget target{path, staged};
+            pdf_save_document_with_commit(ctx, doc, CStrTemp(staged), opts, PublishSignedPdf, &target);
+        } else {
+            WritePdfFile(ctx, doc, staged, opts);
+            PublishPdfFile(ctx, path, staged);
+        }
     }
     fz_always(ctx) {
         file::Delete(staged);

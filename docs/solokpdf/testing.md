@@ -511,6 +511,9 @@ input errors and injected preparation failures, then retries and verifies
 every saved signature. It also covers prior edits, Redo, pending/saved
 signatures, a malformed field tree and failed saves. Debug-only injections
 are skipped by Release CI; the remaining checks still run.
+`--save-failures-only` covers cancellation, digest failures during incremental
+saves, and replacement failure after a full write. It checks the destination,
+pending signers and verified signatures after retrying on both engines.
 `tests/sign-undo.ts` covers Undo and Redo of a prepared signature, with
 and without later edits, on both engines (E40).
 Use `ad-hoc-pdfium-signing` for saved signatures and certification,

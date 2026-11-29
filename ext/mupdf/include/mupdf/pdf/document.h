@@ -839,6 +839,13 @@ void pdf_write_document(fz_context *ctx, pdf_document *doc, fz_output *out, cons
 void pdf_save_document(fz_context *ctx, pdf_document *doc, const char *filename, const pdf_write_options *opts);
 
 /*
+	Write a staged PDF. The callback publishes the closed file or throws.
+	Pending signatures are finalized only after the callback returns.
+*/
+typedef void pdf_save_commit_fn(fz_context *ctx, void *state);
+void pdf_save_document_with_commit(fz_context *ctx, pdf_document *doc, const char *filename, const pdf_write_options *opts, pdf_save_commit_fn *commit, void *state);
+
+/*
 	Snapshot the document to a file. This does not cause the
 	incremental xref to be finalized, so the document in memory
 	remains (essentially) unchanged.

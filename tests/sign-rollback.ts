@@ -48,16 +48,31 @@ function count(state: string, name: string): number {
   return Number(value[1]);
 }
 
+function verifySignedRevisions(path: string, cert: TestCert, expected: number) {
+  const bytes = readFileSync(path);
+  const ranges = [...bytes.toString("latin1").matchAll(/\/ByteRange\s*\[\s*\d+\s+\d+\s+(\d+)\s+(\d+)\s*\]/g)];
+  const ends = [...new Set(ranges.map((m) => Number(m[1]) + Number(m[2])))].sort((a, b) => a - b);
+  assert.equal(ends.length, expected, `lost signature: ${ends}`);
+  assert.equal(ends.at(-1), bytes.length);
+  for (const end of ends) {
+    const revision = `${path}.revision.pdf`;
+    writeFileSync(revision, bytes.subarray(0, end));
+    verifyPdfSignature(revision, cert);
+  }
+}
+
 async function checkSaveFailure(
   engine: string,
-  failure: "cancel" | "digest" | "publish",
+  failure: "cancel" | "digest" | "second-digest" | "publish",
   certPath: string,
   cert: TestCert,
 ): Promise<string | null> {
   const name = `${engine}-${failure}`;
   const dir = mkdtempSync(tmpPath(`sign-save-${name}-`));
   const source = join(dir, "source.pdf");
-  const dest = join(dir, "signed.pdf");
+  const inPlace = failure === "second-digest";
+  const digestFailure = failure === "digest" || inPlace;
+  const dest = inPlace ? source : join(dir, "signed.pdf");
   const revision = fixture(false, "dirty");
   writeFileSync(source, revision, "latin1");
   const log = join(dir, "app.log");
@@ -67,12 +82,15 @@ async function checkSaveFailure(
   try {
     await client.waitForRenderIdle();
     assert.equal((await client.setFormField(1, 0, "KEPT"))[0], 0);
+    if (inPlace) {
+      assert.match(await query(client, "sign", certPath, password, "", "", 0), /^ok=1/);
+    }
     assert.match(
-      await query(client, "sign", certPath, password, "", "", failure === "digest" ? stage.writeDigest : 0),
+      await query(client, "sign", certPath, password, "", "", digestFailure ? stage.writeDigest : 0),
       /^ok=1/,
     );
     const prepared = await query(client, "sign-state");
-    assert.equal(count(prepared, "pending"), 1);
+    assert.equal(count(prepared, "pending"), inPlace ? 2 : 1);
     assert.match(prepared, /\/V\s*\(KEPT\)/);
     if (failure === "cancel") {
       const saving = sendCommandAsync(frame, cmdId("CmdSaveAnnotationsNewFile"));
@@ -82,10 +100,12 @@ async function checkSaveFailure(
       await saving;
       assert.equal(await query(client, "sign-state"), prepared);
       assert.ok(!existsSync(join(dir, "source Copy.pdf")));
-    } else if (failure === "digest") {
-      copyFileSync(source, dest);
+    } else if (digestFailure) {
+      if (!inPlace) copyFileSync(source, dest);
+      const before = readdirSync(dir).sort();
       assert.equal(await query(client, "sign-save", dest), "save-failed");
       assert.match(readFileSync(log, "utf8"), /injected signature write failure/);
+      assert.deepEqual(readdirSync(dir).sort(), before);
     } else {
       copyFileSync(source, dest);
       const before = readdirSync(dir).sort();
@@ -109,7 +129,10 @@ async function checkSaveFailure(
     if (!destinationPreserved) issues.push("failed save changed the destination");
     if (retry !== (failure === "publish" ? "saved=1" : "saved")) issues.push(`retry returned ${retry}`);
     try {
-      verifyPdfSignature(dest, cert);
+      verifySignedRevisions(dest, cert, inPlace ? 2 : 1);
+      if (failure !== "publish") {
+        assert.equal(readFileSync(dest, "latin1").slice(0, revision.length), revision);
+      }
     } catch (err) {
       issues.push(`retry signature: ${(err as Error).message}`);
     }
@@ -136,7 +159,7 @@ export async function testit(): Promise<void> {
     assert.equal(APP_NAME, "SolokPDF");
     const issues: string[] = [];
     for (const engine of ["mupdf", "pdfium"]) {
-      for (const failure of ["cancel", "digest", "publish"] as const) {
+      for (const failure of ["cancel", "digest", "second-digest", "publish"] as const) {
         const issue = await checkSaveFailure(engine, failure, certPath, cert);
         if (issue) issues.push(issue);
       }
@@ -231,16 +254,7 @@ export async function testit(): Promise<void> {
             throw new Error("failed save lost prepared signature");
           copyFileSync(source, saved);
           if ((await query(client, "sign-save", saved)) !== "saved") throw new Error("save failed");
-          const bytes = readFileSync(saved);
-          const ranges = [...bytes.toString("latin1").matchAll(/\/ByteRange\s*\[\s*\d+\s+\d+\s+(\d+)\s+(\d+)\s*\]/g)];
-          const ends = [...new Set(ranges.map((m) => Number(m[1]) + Number(m[2])))].sort((a, b) => a - b);
-          if (ends.length !== (mode === "pending" || mode === "saved" ? 2 : 1))
-            throw new Error(`lost signature: ${ends}`);
-          for (const end of ends) {
-            const revision = join(dir, "revision.pdf");
-            writeFileSync(revision, bytes.subarray(0, end));
-            verifyPdfSignature(revision, cert);
-          }
+          verifySignedRevisions(saved, cert, mode === "pending" || mode === "saved" ? 2 : 1);
           console.log(`${name}: ${failures.length} failures restored; retry saved and verified`);
         } finally {
           client.close();
