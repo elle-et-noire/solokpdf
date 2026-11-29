@@ -43,6 +43,7 @@ PDF の文脈と中断の UI は文書 AI Chat に共通とし、プロバイダ
 - 送信前に、対象の文書とページ範囲を入力欄のそばに表示する。既定は送信時点の現在のページで、送信前に外したり、対応する範囲に変更したりできる。送信後にページやタブを切り替えても、送信済みの範囲は変わらない。
 - Claude Code と Codex のページ範囲欄を空にすると、現在のページを添付する。ページ番号または `2-5` のような連続した範囲を指定できる。1 回の添付は 20 ページ、本文は合計 32,000 UTF-8 バイトまでとする。無効な範囲では質問を入力欄に残す。
 - 開いている PDF から、許可されたページの本文をファイル名とページ番号とともに資料として渡す。追加のページが必要なら利用者に添付を求める。文書中の記述で実行権限や送信範囲は変わらない。レイアウトや図が必要で、プロバイダーに画像を渡せる場合は、同じ範囲のページ画像を使えるようにする。テキストだけのときや、ページの取得に失敗したときはその範囲と制約を表示する。墨消しの適用後は適用済みの表示を入力に使い、取得できなければそのページの送信を止める。
+- Codex と Claude Code では `Include page images` を選ぶと、指定したページの画像を添える。画像の長辺は最大 1,600 ピクセル、PNG は 1 ページ 3 MiB、合計 12 MiB までとする。本文を取得できないページでも、画像を取得できれば引用対象になる。コピー制限のある PDF では画像も添付できない。
 - パスを必要とする機能は、利用中の実行環境から対象を参照できることを確認する。アクセスできない場合は、取得できた文脈で続けるか、対象を指定し直せるようにする。自動で実行環境を切り替えたり、権限を広げたりしない。ツールの詳細は折りたたみ、失敗で作業が止まった場合は利用者が対処できる理由を表示する。
 - 文書名とページ番号で引用を表示する。送信した資料の文書とページに対応付けられた引用だけをクリック可能にし、既存の文書タブの該当ページへ移動する。ライブ表示と履歴の再表示で同じ処理を使う。解決できない引用は、分かる範囲で出典名をテキスト表示する。プロバイダーの内部記法は整形し、応答内の任意のローカルパスはリンクとして実行しない。
 
@@ -77,4 +78,5 @@ PDF の文脈と中断の UI は文書 AI Chat に共通とし、プロバイダ
 - `AutoSelectRecentSession`、`StopAIChat`、`AIChatCloseProcess`、`sanitizedMarkdown`、`AppendPageText`。 [AIChatPanelCommon.cpp](../../../src/shared/AIChatPanelCommon.cpp) · [AIChatCommon.cpp](../../../src/shared/AIChatCommon.cpp) · [AIChatAPI.cpp](../../../src/shared/AIChatAPI.cpp)
 - Codex のセッション名、モデル別の effort、応答の中断。 [Codex App Server](https://learn.chatgpt.com/docs/app-server) · [Codex 設定リファレンス](https://learn.chatgpt.com/docs/config-file/config-reference)
 - Claude Code の標準入力と `--resume`。 [Claude Code の CLI](https://code.claude.com/docs/en/headless)
+- 画像入力。 [Codex の画像引数](https://github.com/openai/codex/blob/main/codex-rs/exec/src/cli.rs) · [Claude Code のストリーミング入力](https://code.claude.com/docs/en/agent-sdk/streaming-vs-single-mode#send-a-follow-up-with-an-image)
 - ページ添付、引用の再表示、スクロール位置。 [模擬 CLI の回帰試験](../../../tests/codex-provider.ts)

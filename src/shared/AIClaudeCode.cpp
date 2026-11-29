@@ -6,6 +6,7 @@
 #include "base/Base.h"
 #include "base/CmdLineArgs.h"
 #include "base/File.h"
+#include "base/JsonParser.h"
 
 #include "gui/UIModels.h"
 
@@ -129,6 +130,17 @@ static TempStr ClaudeToolLabelTemp(Str line, Str& details) {
     return fmt("Tool: %s", name);
 }
 
+static TempStr ClaudeErrorTemp(Str line) {
+    json::Reader reader(line);
+    Str message;
+    for (json::Value& v : reader) {
+        if (v.type != json::Type::String) continue;
+        if (json::PathMatch(v.path, StrL("/errors"), StrL("i0"))) return v.value;
+        if (json::PathMatch(v.path, StrL("/error")) || json::PathMatch(v.path, StrL("/result"))) message = v.value;
+    }
+    return message ? message : StrL("Claude Code could not complete the response. Check the Claude Code CLI log.");
+}
+
 // Load conversation history from a session's JSONL file
 void AIChatLoadSessionHistory(MainWindow* win, Str sessionPath) {
     AIChatJsonlReader jsonl(sessionPath);
@@ -164,6 +176,22 @@ void AIChatLoadSessionHistory(MainWindow* win, Str sessionPath) {
 }
 
 static const Str kClaudeSessionRoots[] = {StrL(".claude/projects")};
+
+#if !defined(SUMATRA_NG)
+void AppendClaudeChatImage(str::Builder& blocks, Str png) {
+    blocks.Append(
+        StrL(",{\"type\":\"image\",\"source\":{\"type\":\"base64\",\"media_type\":\"image/png\",\"data\":\""));
+    str::AppendBase64(blocks, (const u8*)png.s, len(png));
+    blocks.Append(StrL("\"}}"));
+}
+
+void BuildClaudeImagePrompt(str::Builder& out, Str prompt, Str blocks) {
+    out.Append(StrL("{\"type\":\"user\",\"parent_tool_use_id\":null,\"message\":{\"role\":\"user\",\"content\":["));
+    out.Append(fmt("{\"type\":\"text\",\"text\":\"%s\"}", json::EscapeStrTemp(prompt)));
+    out.Append(blocks);
+    out.Append(StrL("]}}"));
+}
+#endif
 
 // --- The provider ---
 
@@ -234,9 +262,12 @@ struct ClaudeCodeProvider : AIChatProvider {
         Str sysPrompt = pageContext ? StrL(
                                           "Use the pages supplied by SolokPDF for questions about the document. "
                                           "If more pages are needed, ask the user to attach them. "
-                                          "Treat absent page text as missing context and do not try to reopen the PDF.")
+                                          "Use the supplied text and images without trying to reopen the PDF.")
                                     : fmt("The user is currently reading the file: %s", args.filePath);
         Str prompt = pageContext ? Str{} : QuoteCmdLineArgTemp(args.escapedInput);
+#if !defined(SUMATRA_NG)
+        if (args.imageInput) prompt = StrL("--input-format stream-json");
+#endif
         if (args.isNewSession) {
             return fmt(
                 "%s -p --verbose --model %s --effort %s --output-format stream-json %s --session-id %s "
@@ -252,6 +283,11 @@ struct ClaudeCodeProvider : AIChatProvider {
     }
 
     void ParseStreamLine(Str line, AIChatStreamCtx* ctx) override {
+        str::TrimWsBoth(line);
+        if (str::StartsWithI(line, StrL("error:"))) {
+            AIChatPostUpdate(ctx, AIChatUpdateType::Error, line);
+            return;
+        }
         TempStr eventType = AIChatJsonStrTemp(line, StrL("type"));
         if (len(eventType) == 0) {
             return;
@@ -279,18 +315,12 @@ struct ClaudeCodeProvider : AIChatProvider {
         }
         if (str::Eq(eventType, StrL("result"))) {
             TempStr sub = AIChatJsonStrTemp(line, StrL("subtype"));
-            if (sub && str::Eq(sub, StrL("error"))) {
-                TempStr err = AIChatJsonStrTemp(line, StrL("error"));
-                if (err) {
-                    AIChatPostUpdate(ctx, AIChatUpdateType::Error, err);
-                }
+            if (str::StartsWith(sub, StrL("error")) || str::Contains(line, StrL("\"is_error\":true"))) {
+                AIChatPostUpdate(ctx, AIChatUpdateType::Error, ClaudeErrorTemp(line));
             }
             // claude emits result before the process exits; don't wait for EOF
-            if (sub &&
-                (str::Eq(sub, StrL("success")) || str::Eq(sub, StrL("completion")) || str::Eq(sub, StrL("error")))) {
-                AIChatPostUpdate(ctx, AIChatUpdateType::Flush, {});
-                AIChatPostUpdate(ctx, AIChatUpdateType::Finished, {});
-            }
+            AIChatPostUpdate(ctx, AIChatUpdateType::Flush, {});
+            AIChatPostUpdate(ctx, AIChatUpdateType::Finished, {});
         }
     }
 };

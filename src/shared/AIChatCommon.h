@@ -77,9 +77,11 @@ AIChatJobState AIChatGetJobState(void* job);
 bool AIChatUsesPageContext(int provider);
 TempStr AIChatDocKeyTemp(Str document);
 TempStr AIChatPageSourceTemp(Str document, int pageNo);
-TempStr AIChatPageEntryTemp(Str source, Str pageText);
+TempStr AIChatPageEntryTemp(Str source, Str pageText, int imageNumber);
 TempStr AIChatPagePromptTemp(Str question, Str pages);
 TempStr AIChatQuestionTemp(Str text, Str* sources);
+void AppendClaudeChatImage(str::Builder& blocks, Str png);
+void BuildClaudeImagePrompt(str::Builder& out, Str prompt, Str blocks);
 #endif
 TempStr AIChatDocPathTemp(Str path);
 
@@ -122,6 +124,10 @@ struct AIChatCmdArgs {
     // Raw user input (not pre-escaped). Providers must pass it through
     // QuoteCmdLineArgTemp when embedding it in a CreateProcessW command line.
     Str escapedInput;
+#if !defined(SUMATRA_NG)
+    const StrVec* imagePaths = nullptr;
+    bool imageInput = false;
+#endif
     AIChatPromptMode promptMode = AIChatPromptMode::Argument;
     int option = 0;    // effort / sandbox index
     bool flag = false; // skip permissions / always approve / skip sandbox

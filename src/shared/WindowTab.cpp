@@ -235,6 +235,11 @@ bool WindowTab::IsDocLoaded() const {
 void AIChatTabState::CloseProcess(ProcessClose mode) {
     bool terminateIfRunning = mode == ProcessClose::Terminate;
 #if !defined(SUMATRA_NG)
+    if (preparingChatPages) {
+        SetEvent(preparingChatPages);
+        CloseHandle(preparingChatPages);
+        preparingChatPages = nullptr;
+    }
     if (processJob) {
         if (terminateIfRunning) AIChatStopJob(processJob);
         CloseHandle(processJob);

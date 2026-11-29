@@ -37,11 +37,39 @@ int main(int argc, char** argv) {
     }
     const char* prompt = argc > 1 ? argv[argc - 1] : "";
     int claude = argc > 1 && strcmp(argv[1], "-p") == 0;
+    int piped = claude;
+    int streamInput = 0;
+    int imageCount = 0;
+    char copyDir[MAX_PATH];
+    DWORD copyLen = GetEnvironmentVariableA("SOLOKPDF_IMAGE_COPY_DIR", copyDir, sizeof(copyDir));
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "-") == 0) piped = 1;
+        if (strcmp(argv[i], "--input-format") == 0 && i + 1 < argc && strcmp(argv[i + 1], "stream-json") == 0)
+            streamInput = 1;
+        const char arg[] = "--image=";
+        if (strncmp(argv[i], arg, sizeof(arg) - 1) != 0) continue;
+        imageCount++;
+        const char* path = argv[i] + sizeof(arg) - 1;
+        const char* name = strrchr(path, '\\');
+        char dest[MAX_PATH];
+        if (!name || copyLen == 0 || copyLen >= sizeof(copyDir)) return 1;
+        snprintf(dest, sizeof(dest), "%s%s", copyDir, name);
+        if (!CopyFileA(path, dest, FALSE)) return 1;
+    }
     static char input[256 * 1024];
-    if (claude || strcmp(prompt, "-") == 0) {
+    if (streamInput) {
+        if (!fgets(input, sizeof(input), stdin)) return 1;
+        prompt = input;
+    } else if (piped) {
         size_t bytes = fread(input, 1, sizeof(input) - 1, stdin);
         input[bytes] = 0;
         prompt = input;
+    }
+    if (claude && strstr(prompt, "reject page image")) {
+        puts(
+            "{\"type\":\"result\",\"subtype\":\"error_during_execution\",\"is_error\":true,"
+            "\"errors\":[\"The selected model cannot read images\"]}");
+        return 1;
     }
     if (strstr(prompt, "check page citations")) {
         char file[MAX_PATH];
@@ -75,6 +103,9 @@ int main(int argc, char** argv) {
         } else if (strstr(prompt, "\"document\":\"redaction.pdf\",\"page\":1") &&
                    strstr(prompt, "TEXT_TO_REDACT")) {
             result = "original page text";
+        } else if (strstr(prompt, "\"document\":\"redaction.pdf\",\"page\":1") && imageCount == 1 &&
+                   strstr(prompt, "\"text\":\"\",\"image\":1")) {
+            result = "redacted page image only";
         }
         printf("{\"type\":\"item.completed\",\"item\":{\"type\":\"agent_message\",\"text\":\"%s\"}}\n", result);
         return 0;

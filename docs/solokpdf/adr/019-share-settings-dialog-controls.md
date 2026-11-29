@@ -37,3 +37,4 @@ Keyboard Shortcuts と Advanced Settings は、Advanced Settings を基準に、
 - `ShortcutsWnd::Create` と `EditSetFieldMargins`。 [ShortcutsDialog.cpp](../../../src/ShortcutsDialog.cpp) · [Edit.cpp](../../../src/gui/win/Edit.cpp)
 - `VirtListBox::Paint`、`AdvSettingsItemColumns`、`AdvancedSettingsWnd::DrawListBoxItem` と `Create`。 [VirtCtrl.cpp](../../../src/gui/VirtCtrl.cpp) · [AdvancedSettingsDialog.cpp](../../../src/AdvancedSettingsDialog.cpp)
 - `NewDlgButton` と `NewDlgFooter`。 [SumatraDialogs.cpp](../../../src/SumatraDialogs.cpp)
+- 共通スタイル導入は `b30f5de86`。引数欄の余白、一覧の行高とキー割り当て。 [Keyboard Shortcuts の回帰試験](../../../tests/ad-hoc-shortcuts-dialog.ts)

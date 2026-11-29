@@ -8,7 +8,9 @@ import {
   assemblePdf,
   cmdId,
   EXE,
+  loadPng,
   makeTopBottomPdf,
+  pngPixel,
   pollUntil,
   ROOT,
   runStandalone,
@@ -73,6 +75,15 @@ function findPageRange(panel: number): number {
   });
   if (!range) throw new Error("The page range field did not appear");
   return range;
+}
+
+function enablePageImages(panel: number): void {
+  const images = findPageOption(panel, "Include page images");
+  if (!images || !isWindowVisible(images) || !isWindowEnabled(images))
+    throw new Error("Missing image attachment option");
+  if (sendMessage(images, BM_GETCHECK, 0, 0) !== 0n) throw new Error("Page images must be opt-in");
+  sendMessage(images, BM_CLICK, 0, 0);
+  if (sendMessage(images, BM_GETCHECK, 0, 0) !== 1n) throw new Error("Could not enable page images");
 }
 
 async function checkPagePrompt(run: ChatWindow, expected: string): Promise<string> {
@@ -339,11 +350,29 @@ async function checkClaudePages(mockDir: string): Promise<void> {
         if (!page || sendMessage(page, BM_GETCHECK, 0, 0) !== 1n)
           throw new Error("Claude did not select the current page");
         sendText(findPageRange(panel), "1-2");
-        const prompt = await readPrompt();
+        enablePageImages(panel);
+        const wire = JSON.parse(await readPrompt());
+        const blocks = wire.message.content;
+        const prompt = blocks[0].text as string;
         if (!prompt.includes("page 1 top") || !prompt.includes("page 2 top") || prompt.includes("page 3 top")) {
           throw new Error("Claude did not receive the selected pages");
         }
-        if (!command().includes("--session-id") || command().includes(doc) || command().includes(question)) {
+        if (blocks.length !== 3 || !prompt.includes('"image":1') || !prompt.includes('"image":2')) {
+          throw new Error("Claude did not receive an image for each selected page");
+        }
+        for (const [i, block] of blocks.slice(1).entries()) {
+          if (block.type !== "image" || block.source.media_type !== "image/png")
+            throw new Error("Expected a PNG block");
+          const png = join(root, `claude-page-${i + 1}.png`);
+          writeFileSync(png, Buffer.from(block.source.data, "base64"));
+          loadPng(png);
+        }
+        if (
+          !command().includes("--session-id") ||
+          !command().includes("--input-format stream-json") ||
+          command().includes(doc) ||
+          command().includes(question)
+        ) {
           throw new Error(`Unexpected Claude launch arguments: ${command()}`);
         }
         const project = dirname(doc)
@@ -354,7 +383,7 @@ async function checkClaudePages(mockDir: string): Promise<void> {
         writeFileSync(
           join(history, "10000000-0000-4000-8000-000000000000.jsonl"),
           [
-            { role: "user", content: prompt },
+            { role: "user", content: blocks },
             {
               role: "assistant",
               content: [
@@ -387,6 +416,15 @@ async function checkClaudePages(mockDir: string): Promise<void> {
         () => run.client.request(ControlCommand.TestCurrentTab, []),
         ([status, state]) => status === 0 && /\bpage=2$/.test(String(state)),
       );
+      if (phase === "live") {
+        sendText(input, "reject page image");
+        sendMessage(input, WM_KEYDOWN, VK_RETURN, 0);
+        await pollUntil(
+          () => evalChat(url, "document.body.textContent.includes('The selected model cannot read images')"),
+          Boolean,
+        );
+        await pollUntil(() => isWindowEnabled(input), Boolean);
+      }
       const page = findPageOption(panel, "Page");
       sendMessage(page, BM_CLICK, 0, 0);
       if ((await readPrompt()) !== question || !command().includes("--resume")) {
@@ -490,6 +528,20 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
       await killAndWait(proc);
     }
   };
+  if (process.argv.includes("--wsl-pages-only")) {
+    const doc = process.env.SOLOKPDF_TEST_WSL_PDF;
+    if (!doc) throw new Error("Set SOLOKPDF_TEST_WSL_PDF to the WSL UNC path of the three-page fixture");
+    const run = await open(doc);
+    try {
+      sendCommandSync(run.frame, cmdId("CmdGoToNextPage"));
+      await pollUntil(() => findPageOption(run.panel, "Page 2 text"), Boolean);
+      await checkPagePrompt(run, "page 2 only");
+    } finally {
+      await close(run);
+    }
+    console.log("Codex page attachment verified (WSL UNC)");
+    return;
+  }
   const checkStops = async (run: Awaited<ReturnType<typeof open>>) => {
     const log = () => readFileSync(run.log, "utf8");
     const send = (text: string) => {
@@ -653,6 +705,8 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
       "[Local file](../output.pdf)",
     ].join("\n\n");
     const captured = join(root, "citation-prompt.txt");
+    const images = join(root, "images");
+    mkdirSync(images);
     const debug = (profile: string) => ({
       WEBVIEW2_USER_DATA_FOLDER: profile,
       WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=0",
@@ -662,12 +716,14 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
       ...debug(liveProfile),
       SOLOKPDF_CITATION_PROMPT: captured,
       SOLOKPDF_CITATION_REPLY: JSON.stringify(reply),
+      SOLOKPDF_IMAGE_COPY_DIR: images,
     });
     try {
       const url = await chatDebugUrl(liveProfile);
       sendCommandSync(live.frame, cmdId("CmdGoToLastPage"));
       await pollUntil(() => findPageOption(live.panel, "Page 3 text"), Boolean);
       sendText(findPageRange(live.panel), "1-2");
+      enablePageImages(live.panel);
       sendText(live.input, "check page citations");
       sendMessage(live.input, WM_KEYDOWN, VK_RETURN, 0);
       await checkCitationView(live, url, citation);
@@ -676,6 +732,18 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
       if (!prompt.includes("page 1 top") || !prompt.includes("page 2 top") || prompt.includes("page 3 top")) {
         throw new Error("Codex did not receive exactly the selected range");
       }
+      if (!prompt.includes("Ask the user to attach more pages")) {
+        throw new Error("Codex was not directed to ask for additional pages");
+      }
+      loadPng(join(images, "page-1.png"));
+      loadPng(join(images, "page-2.png"));
+      if (existsSync(join(images, "page-3.png")) || !prompt.includes('"image":1') || !prompt.includes('"image":2')) {
+        throw new Error("Codex received the wrong page images");
+      }
+      const log = readFileSync(live.log, "utf8");
+      const args = [...log.matchAll(/--image=(?:"([^"]+\.png)"|([^\s]+\.png))/g)];
+      if (!log.includes("exec resume") || args.length !== 2) throw new Error("Codex resume did not receive two images");
+      await pollUntil(() => args.every((arg) => !existsSync(arg[1] ?? arg[2]!)), Boolean);
       writeRollout(ids[0], prompt, reply);
     } finally {
       await close(live);
@@ -691,7 +759,7 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
     }
 
     const doc = join(root, "redaction.pdf");
-    const text = "BT /F1 18 Tf 30 160 Td (TEXT_TO_REDACT) Tj ET";
+    const text = "1 0 0 rg 180 150 20 20 re f 0 g BT /F1 18 Tf 30 160 Td (TEXT_TO_REDACT) Tj ET";
     writeFileSync(
       doc,
       assemblePdf([
@@ -704,20 +772,28 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
         "<< /Type /Annot /Subtype /Redact /P 3 0 R /Rect [20 140 230 190] >>",
       ]),
     );
-    const run = await open(doc);
+    const run = await open(doc, [], { SOLOKPDF_IMAGE_COPY_DIR: images });
     try {
       await checkPagePrompt(run, "original page text");
       const readAnnotations = () => run.client.request(ControlCommand.TestMarkupAnnots, []);
       await pollUntil(readAnnotations, ([status, state]) => status === 0 && /\bannotations=1\b/.test(String(state)), {
         error: ([, state]) => `The PDF redaction mark is missing: ${state}`,
       });
+      enablePageImages(run.panel);
+      await checkPagePrompt(run, "original page text");
+      const image = join(images, "page-1.png");
+      const hasRed = (photo: ReturnType<typeof loadPng>) => {
+        const [r, g, b] = pngPixel(photo, Math.floor(photo.w * 0.76), Math.floor(photo.h * 0.2));
+        return r > 200 && g < 50 && b < 50;
+      };
+      if (!hasRed(loadPng(image))) throw new Error("The original page image must include the red marker");
       sendCommandSync(run.frame, cmdId("CmdApplyRedactions"));
       await pollUntil(readAnnotations, ([status, state]) => status === 0 && /\bannotations=0\b/.test(String(state)), {
         error: ([, state]) => `The PDF redaction was not applied: ${state}`,
       });
-      const log = await checkPagePrompt(run, "question only");
-      if (!log.includes("Page 1 text could not be read. Sending the question only.")) {
-        throw new Error("Missing status for a PDF page with no extractable text after redaction");
+      const log = await checkPagePrompt(run, "redacted page image only");
+      if (!log.includes("Page 1 text could not be read.") || hasRed(loadPng(image))) {
+        throw new Error("The page image must reflect the applied redaction");
       }
     } finally {
       await close(run);
@@ -745,6 +821,8 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
       if (!page || isWindowEnabled(page) || sendMessage(page, BM_GETCHECK, 0, 0) !== 0n) {
         throw new Error("Copy-restricted PDF exposed the page attachment");
       }
+      const imageOption = findPageOption(blocked.panel, "Include page images");
+      if (imageOption && isWindowVisible(imageOption)) throw new Error("Copy-restricted PDF exposed image attachment");
       await checkPagePrompt(blocked, "question only");
     } finally {
       await close(blocked);
@@ -801,6 +879,10 @@ export async function testit(): Promise<void> {
   if (process.argv.includes("--claude-pages-only")) return;
   if ([".codex", ".local"].some((root) => existsSync(join(homedir(), root, "bin", "codex.exe")))) {
     console.log("Skipping Codex mock test: a user CLI takes precedence over PATH");
+    return;
+  }
+  if (!USE_NG && process.argv.includes("--wsl-pages-only")) {
+    await checkCodexSessions(dir);
     return;
   }
   const cache = join(dir, "models_cache.json");

@@ -90,6 +90,8 @@ struct AIChatTabState {
     Str chatPageRange;
     bool codexSessionChosen = false;
     bool omitChatPage = false;
+    bool chatPageImages = false;
+    HANDLE preparingChatPages = nullptr;
     void* processJob = nullptr;
     u64 stopDeadline = 0;
     bool stopStreamFinished = false;

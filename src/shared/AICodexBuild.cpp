@@ -779,22 +779,33 @@ struct CodexBuildProvider : AIChatProvider {
         if (args.promptMode == AIChatPromptMode::Argument) {
             prompt = fmt("The user is currently reading the file: %s\n\n%s", args.filePath, args.escapedInput);
         }
+        Str promptArgs = QuoteCmdLineArgTemp(prompt);
+#if !defined(SUMATRA_NG)
+        if (args.imagePaths) {
+            str::Builder withImages;
+            withImages.Append(promptArgs);
+            for (Str path : *args.imagePaths) {
+                withImages.Append(fmt(" --image=%s", QuoteCmdLineArgTemp(path)));
+            }
+            promptArgs = ToStrTemp(withImages);
+        }
+#endif
         if (args.isNewSession) {
             if (skipFlag) {
                 return fmt("%s exec --json -C %s --skip-git-repo-check -m %s -s %s %s %s", command,
                            QuoteCmdLineArgTemp(args.dir), QuoteCmdLineArgTemp(args.model), sandboxes[args.option],
-                           skipFlag, QuoteCmdLineArgTemp(prompt));
+                           skipFlag, promptArgs);
             }
             return fmt("%s exec --json -C %s --skip-git-repo-check -m %s -s %s %s", command,
                        QuoteCmdLineArgTemp(args.dir), QuoteCmdLineArgTemp(args.model), sandboxes[args.option],
-                       QuoteCmdLineArgTemp(prompt));
+                       promptArgs);
         }
         if (skipFlag) {
             return fmt("%s exec resume --json --skip-git-repo-check -m %s %s %s %s", command,
-                       QuoteCmdLineArgTemp(args.model), skipFlag, args.sessionId, QuoteCmdLineArgTemp(prompt));
+                       QuoteCmdLineArgTemp(args.model), skipFlag, args.sessionId, promptArgs);
         }
         return fmt("%s exec resume --json --skip-git-repo-check -m %s %s %s", command, QuoteCmdLineArgTemp(args.model),
-                   args.sessionId, QuoteCmdLineArgTemp(prompt));
+                   args.sessionId, promptArgs);
     }
 
     void ParseStreamLine(Str line, AIChatStreamCtx* ctx) override {
