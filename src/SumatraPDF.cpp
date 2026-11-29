@@ -7629,6 +7629,10 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
 
     // leave at least this much canvas for the document when sidebar is open
     constexpr int kMinDocCanvasDx = 200;
+    int minSidebarDx = kSidebarMinDx;
+#if defined(SOLOKPDF_PDFIUM)
+    minSidebarDx = DpiScale(minSidebarDx);
+#endif
     int sidebarDxApplied = 0;
     if (sidebarVisible) {
         if (sidebarDx > 0) {
@@ -7645,8 +7649,8 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
         }
         // never too narrow; max leaves kMinDocCanvasDx for the document
         // (was hard-capped at half the frame, which cut long favorite names)
-        int maxSidebarDx = std::max(kSidebarMinDx, rc.dx - kMinDocCanvasDx);
-        sidebarDxApplied = limitValue(sidebarDxApplied, kSidebarMinDx, maxSidebarDx);
+        int maxSidebarDx = std::max(minSidebarDx, rc.dx - kMinDocCanvasDx);
+        sidebarDxApplied = limitValue(sidebarDxApplied, minSidebarDx, maxSidebarDx);
         win->sidebarDx = sidebarDxApplied; // remember what's applied
     }
 
@@ -7664,8 +7668,13 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
                 rc.x = side.x;
                 rc.dx = std::max(0, right - rc.x);
                 if (isFrameResize) {
+#if defined(SOLOKPDF_PDFIUM)
+                    sidebarDxApplied =
+                        limitValue(side.dx, minSidebarDx, std::max(minSidebarDx, rc.dx - kMinDocCanvasDx));
+#else
                     sidebarDxApplied = side.dx;
-                    win->sidebarDx = side.dx;
+#endif
+                    win->sidebarDx = sidebarDxApplied;
                 }
             }
         }
@@ -13126,12 +13135,17 @@ static LRESULT FrameOnCommand(MainWindow* win, HWND hwnd, UINT msg, WPARAM wp, L
 }
 
 // minimum size of the window
-constexpr LONG kWinMinDx = 500;
 constexpr LONG kWinMinDy = 320;
 
 static LRESULT OnFrameGetMinMaxInfo(MINMAXINFO* info) {
+#if defined(SOLOKPDF_PDFIUM)
+    constexpr LONG kWinMinDx = 430;
+    info->ptMinTrackSize.x = kWinMinDx;
+#else
     // limit windows min width to prevent render loop when siderbar is too big
+    constexpr LONG kWinMinDx = 500;
     info->ptMinTrackSize.x = kWinMinDx - kSidebarMinDx + gSettings->sidebarDx;
+#endif
     info->ptMinTrackSize.y = kWinMinDy;
     return 0;
 }

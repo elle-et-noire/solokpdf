@@ -10,7 +10,7 @@ import {
   sidebarSelectRow,
 } from "./sidebar-tree";
 import { getTestClipboardText, setTestClipboardText } from "./test-clipboard";
-import { assemblePdf, makeTextPdf, pollUntil, runStandalone, tmpPath, USE_NG, writeAppdata } from "./util";
+import { APP_NAME, assemblePdf, makeTextPdf, pollUntil, runStandalone, tmpPath, USE_NG, writeAppdata } from "./util";
 import {
   activateTestFrame,
   choosePopupCommand,
@@ -25,6 +25,7 @@ import {
   getClientRect,
   getControlText,
   getFocusedHwnd,
+  getMenuItemChecked,
   getMenuItemCount,
   getMenuItemId,
   getMenuItemText,
@@ -54,6 +55,8 @@ const kSameLevel = "Collapse Same Level";
 const kSearch = "Search Bookmarks";
 const kClear = "Clear Bookmark Search";
 const kHighlight = "Highlight Only the Current Item";
+const kWrap = "Wrap Bookmark Titles";
+const tocSettings = [kHighlight, "Show Page Numbers", kWrap];
 const kUrl = "https://example.com/bookmark";
 const kAttachment = "Bookmark attachment payload";
 
@@ -151,7 +154,7 @@ FileStates [
         const text = getMenuItemText(menu, i).split("\t")[0]!.replaceAll("&", "");
         if (text) ids.set(text, getMenuItemId(menu, i));
       }
-      return { ids, popup };
+      return { ids, popup, menu };
     };
     const mouseMenu = async (title?: string) => {
       const y = title === undefined ? getClientRect(hwnd).bottom - dy : indexOf(title) * dy + Math.floor(dy / 2);
@@ -187,9 +190,14 @@ FileStates [
           "Expand to Current Page",
           kSearch,
           ...(getControlText(edit) ? [kClear] : []),
-          kHighlight,
+          ...tocSettings,
         ],
       );
+      const wrap = [...Array(getMenuItemCount(menu.menu)).keys()].find(
+        (i) => getMenuItemId(menu.menu, i) === menu.ids.get(kWrap),
+      );
+      assert.notEqual(wrap, undefined);
+      assert.equal(getMenuItemChecked(menu.menu, wrap!), APP_NAME === "SolokPDF");
       return menu;
     };
 
@@ -260,7 +268,7 @@ FileStates [
     sendText(edit, "no matching bookmarks");
     assert.equal(sidebarRows(tree), 0);
     const noMatches = await mouseMenu();
-    assert.deepEqual([...noMatches.ids.keys()], [kSearch, kClear, kHighlight]);
+    assert.deepEqual([...noMatches.ids.keys()], [kSearch, kClear, ...tocSettings]);
     await choose(noMatches, kClear);
     assert.ok(rows().includes("Alpha") && rows().includes("Beta"));
 

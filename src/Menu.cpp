@@ -407,8 +407,6 @@ static MenuDef solokPageView[] = {
 };
 
 static MenuDef solokWindowLayout[] = {
-    {TrN("Show Book&marks"), CmdToggleBookmarks},
-    {TrN("Sho&w Thumbnails"), CmdToggleThumbnails},
     {TrN("Navigate Thumbnails"), CmdNavigateThumbnail},
     {TrN("Show Favorites"), CmdFavoriteToggle},
     {TrN("Show Signatures"), CmdShowSignatures},
@@ -437,6 +435,9 @@ static MenuDef solokView[] = {
     {TrN("Pr&esentation"), CmdTogglePresentationMode},
     {TrN("&Automatically Scroll"), CmdToggleAutomaticallyScroll},
     {StrL(kMenuSeparator)},
+    {TrN("Show Book&marks"), CmdToggleBookmarks},
+    {TrN("Show &Thumbnails"), CmdToggleThumbnails},
+    {StrL(kMenuSeparator)},
     {TrN("Page Display"), (UINT_PTR)solokPageView},
     {TrN("Window Layout"), (UINT_PTR)solokWindowLayout},
     {},
@@ -451,6 +452,7 @@ static MenuDef solokMeasure[] = {
 
 static MenuDef solokTools[] = {
     {TrN("Command Palette"), CmdCommandPalette},
+    {TrN("Edit PDF"), CmdToggleEditPDF},
     {TrN("S&election"), (UINT_PTR)menuDefMainSelection},
     {TrN("Read Aloud"), (UINT_PTR)menuDefReadAloud},
     {TrN("PDF Operations"), (UINT_PTR)menuDefDocumentOperations},

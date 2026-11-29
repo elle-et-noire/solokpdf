@@ -444,11 +444,10 @@ export async function testit(): Promise<void> {
         const positions = Array.from({ length: getMenuItemCount(menu) }, (_, pos) => pos);
         const zoomPos = submenuWith(menu, cmdId("CmdZoomActualSize"));
         const layout = submenuWith(menu, cmdId("CmdChangeScrollbar"));
+        check(ids.includes(cmdId("CmdToggleThumbnails")), "View offers Thumbnails directly");
         check(
-          layout !== undefined &&
-            directIds(getSubMenu(menu, layout)).includes(cmdId("CmdToggleThumbnails")) &&
-            directIds(getSubMenu(menu, layout)).includes(cmdId("CmdFavoriteToggle")),
-          "View puts sidebar and scrollbar actions in Window Layout",
+          layout !== undefined && directIds(getSubMenu(menu, layout)).includes(cmdId("CmdFavoriteToggle")),
+          "View puts Favorites and scrollbar actions in Window Layout",
         );
         const fitPage = positions.find((pos) => getMenuItemId(menu, pos) === cmdId("CmdZoomFitPage"));
         check(fitPage !== undefined && getMenuItemChecked(menu, fitPage), "Fit Page is checked in View");
@@ -481,6 +480,7 @@ export async function testit(): Promise<void> {
       }
       if (i === 4) {
         check(ids[0] === cmdId("CmdCommandPalette"), "Tools begins with Command Palette");
+        check(ids.includes(cmdId("CmdToggleEditPDF")), "Tools offers Edit PDF");
         check(
           items.some((item) => item.items?.some((child) => child.text === "Menu Lookup" && child.disabled)),
           "Tools shows the custom handler disabled without a selection",
@@ -498,6 +498,10 @@ export async function testit(): Promise<void> {
         } else {
           console.log("SKIP Tools Read Aloud submenu");
         }
+      }
+      if (i === 2) {
+        const back = ids.indexOf(cmdId("CmdNavigateBack"));
+        check(back >= 0 && ids[back + 1] === cmdId("CmdNavigateForward"), "Go To groups Back and Forward");
       }
       if (i === 3) {
         check(ids.includes(cmdId("CmdFavoriteToggle")), "Favorites follows Go To");

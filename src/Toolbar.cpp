@@ -2608,6 +2608,13 @@ static void BuildToolbarLayout(MainWindow* win) {
 
     int cyPad = ToolbarCyPad();
     int iconPad = DpiScale(6);
+    int pageGap = DpiScale(kTextPaddingRight) + DpiScale(kButtonSpacingX);
+#if defined(SOLOKPDF_PDFIUM)
+    if (str::IsEmptyOrWhiteSpace(gSettings->toolbarCustomLayout)) {
+        iconPad = DpiScale(2);
+        pageGap = DpiScale(kButtonSpacingX);
+    }
+#endif
     tb->rowDy = ToolbarRowDy(tb->iconSize);
     Color fg = TbTextColor();
     Color dis = TbDisabledColor();
@@ -2623,9 +2630,6 @@ static void BuildToolbarLayout(MainWindow* win) {
         VirtCtrl* w = nullptr;
         bool noTranslate = i >= gLayoutButtonsCount;
         if (bi.cmdId == PageInfoId) {
-            // Old toolbar: label HWND was text + kTextPaddingRight + kButtonSpacingX
-            // (10dpi) so "Page:" and "/ N" were not flush against the edit.
-            int pageGap = DpiScale(kTextPaddingRight) + DpiScale(kButtonSpacingX);
             auto* label = new VirtText(Tr("Page:"), tb->platformFont);
             label->isRtl = box->rtl;
             label->SetColor(kColText, fg);

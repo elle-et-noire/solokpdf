@@ -9,6 +9,12 @@
 #include "SumatraConfig.h"
 #include "Settings.h"
 
+#if defined(SOLOKPDF_PDFIUM)
+constexpr bool kDefaultTocWrapText = true;
+#else
+constexpr bool kDefaultTocWrapText = false;
+#endif
+
 // NOLINTBEGIN(modernize-use-designated-initializers)
 
 static const FieldInfo gReadingBarFields[] = {
@@ -1158,7 +1164,7 @@ static const FieldInfo gSettingsFields[] = {
     {offsetof(Settings, showFileNavigateHint), SettingType::Bool, true},
     {offsetof(Settings, showAnnotationAuthorInTooltip), SettingType::Bool, false},
     {offsetof(Settings, showTocPageNumbers), SettingType::Bool, true},
-    {offsetof(Settings, tocWrapText), SettingType::Bool, false},
+    {offsetof(Settings, tocWrapText), SettingType::Bool, kDefaultTocWrapText},
     {offsetof(Settings, tocHighlightAllMatches), SettingType::Bool, true},
     {offsetof(Settings, autoGenerateTOC), SettingType::Bool, false},
     {offsetof(Settings, showStartPage), SettingType::Bool, true},

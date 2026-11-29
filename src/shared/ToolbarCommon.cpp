@@ -483,6 +483,19 @@ void PopulateToolbarLayout() {
     };
     auto useDefaultLayout = [&addButton]() {
         for (const ToolbarButtonInfo& tbi : gToolbarButtons) {
+#if defined(SOLOKPDF_PDFIUM)
+            // Secondary actions are available from the menu or a custom layout.
+            switch (tbi.cmdId) {
+                case CmdNavigateBack:
+                case CmdNavigateForward:
+                case CmdZoomFitWidthAndContinuous:
+                case CmdZoomFitPageAndSinglePage:
+                case CmdRotateLeft:
+                case CmdRotateRight:
+                case CmdToggleEditPDF:
+                    continue;
+            }
+#endif
             addButton(tbi);
         }
     };

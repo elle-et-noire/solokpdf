@@ -12,8 +12,13 @@ Debug and prerelease builds also show Debug.
   under Settings. File groups other ways to open a document, external viewers
   and email, and file management. Recent documents remain above Exit.
 - View puts page layouts, fit width, fit page, rotation and fullscreen at the
-  top level. Other magnifications are under Zoom. Page Display contains reading
-  and page options, and Window Layout contains sidebar and toolbar controls.
+  top level, along with Bookmarks and Thumbnails. Other magnifications are
+  under Zoom. Page Display contains reading and page options. Window Layout
+  contains other sidebar and toolbar controls. Bookmark titles wrap by default.
+- The default toolbar groups the page field, total and page arrows. It fits
+  one row at a window width of 430 pixels at 125% scaling. Go To offers
+  history Back and Forward. Tools offers Edit PDF. Custom toolbars can
+  include these actions and wrap onto additional rows.
 - Outside a document page, the canvas context menu offers zoom and page layout.
   On a page, **Select Page Text** selects the clicked page, including the other
   page of a spread. The **Select Current Page** shortcut uses the active page.

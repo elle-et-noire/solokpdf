@@ -22,7 +22,7 @@ Review the proposed decisions before implementing the steps below in order.
    Show file search and the view switch when there are file entries to browse.
    Verify first launch, both populated views and a search with no matches.
    A search that filters every entry must keep its field and query.
-3. **Reader layout.** Group the page field, total and page arrows. Put history
+3. **Reader layout (done).** Group the page field, total and page arrows. Put history
    navigation in Go To in the default layout. Keep essential reading controls
    in a single toolbar row at the reference width of 430 pixels by moving
    secondary actions to existing menus. Group Bookmarks and Thumbnails directly
