@@ -343,14 +343,63 @@ static LRESULT CALLBACK WndProcChatSessionName(HWND hwnd, UINT msg, WPARAM wp, L
 
 // --- Settings <-> UI ---
 
-static void PopulateModelCombo(MainWindow* win, AIChatProvider* p) {
-    StrVec models;
-    p->BuildModelsList(models);
+static void PopulateModelCombo(MainWindow* win, const StrVec& models, Str model) {
     StrVec items;
     for (int i = 0; i < len(models); i++) {
         items.Append(AIChatModelDisplayNameTemp(models[i], {}));
     }
     win->aiChatModelCombo->SetItems(items);
+    CbSetCurrentSelection(win->aiChatModelCombo, std::max(AIChatFindModelInList(models, model), 0));
+}
+
+static Str ResolveEffort(AIChatProvider* p, Str model) {
+    Str effort = p->GetEffort();
+    if (len(effort) == 0) return {};
+    StrVec choices;
+    p->BuildEffortList(model, choices);
+    return choices.Contains(effort) ? effort : Str{};
+}
+
+static void PopulateEffortCombo(MainWindow* win, AIChatProvider* p, Str model) {
+    p->BuildEffortList(model, win->aiChatEfforts);
+    int selected = win->aiChatEfforts.Find(p->GetEffort());
+    if (selected < 0 && p->GetEffort()) {
+        p->SetEffort({});
+        ScheduleSaveSettings();
+    }
+
+    StrVec items;
+    items.Append(StrL("Effort: Default"));
+    for (Str effort : win->aiChatEfforts) {
+        items.Append(fmt("Effort: %s", AIChatModelDisplayNameTemp(effort, {})));
+    }
+    win->aiChatEffortCombo->SetItems(items);
+    CbSetCurrentSelection(win->aiChatEffortCombo, selected + 1);
+}
+
+static void OnCodexEffortChange(MainWindow* win) {
+    AIChatProvider* p = CurrentProvider(win);
+    if (!p || p->backend != AIChatBackend::Codex) return;
+    int idx = CbGetCurrentSelection(win->aiChatEffortCombo) - 1;
+    p->SetEffort(idx >= 0 && idx < len(win->aiChatEfforts) ? win->aiChatEfforts[idx] : Str{});
+    ScheduleSaveSettings();
+}
+
+static void ReadChatModel(MainWindow* win, AIChatProvider* p, const StrVec& models) {
+    int idx = AIChatFindModelInList(models, HwndGetTextTemp(win->aiChatModelCombo->hwnd));
+    if (idx >= 0) p->SetModel(models[idx]);
+}
+
+static void OnCodexModelChange(MainWindow* win) {
+    AIChatProvider* p = CurrentProvider(win);
+    if (!p || p->backend != AIChatBackend::Codex) return;
+    StrVec models;
+    p->BuildModelsList(models);
+    ReadChatModel(win, p, models);
+    Str model = AIChatResolveModel(models, p->GetModel(), p->defaultModel);
+    PopulateEffortCombo(win, p, model);
+    ScheduleSaveSettings();
+    LayoutAIChatBox(win);
 }
 
 // Apply persisted settings to the UI controls
@@ -360,12 +409,11 @@ static void ApplyAIChatSettingsToUI(MainWindow* win) {
         return;
     }
     if (win->aiChatModelCombo) {
-        PopulateModelCombo(win, p);
         StrVec models;
         p->BuildModelsList(models);
         Str model = AIChatResolveModel(models, p->GetModel(), p->defaultModel);
-        int modelIdx = std::max(AIChatFindModelInList(models, model), 0);
-        CbSetCurrentSelection(win->aiChatModelCombo, modelIdx);
+        PopulateModelCombo(win, models, model);
+        if (p->backend == AIChatBackend::Codex) PopulateEffortCombo(win, p, model);
     }
     if (win->aiChatOptionCombo) {
         int optionIdx = p->GetOption();
@@ -380,18 +428,15 @@ static void ApplyAIChatSettingsToUI(MainWindow* win) {
 }
 
 // Read current settings from UI controls and save
-static void SyncAIChatSettingsFromUI(MainWindow* win) {
-    AIChatProvider* p = CurrentProvider(win);
-    if (!p) {
-        return;
-    }
+static Str SyncAIChatSettingsFromUI(MainWindow* win, AIChatProvider* p, StrVec& models) {
+    p->BuildModelsList(models);
     if (win->aiChatModelCombo) {
-        StrVec models;
-        p->BuildModelsList(models);
-        int sel = AIChatFindModelInList(models, HwndGetTextTemp(win->aiChatModelCombo->hwnd));
-        if (sel >= 0) {
-            p->SetModel(models[sel]);
-        }
+        ReadChatModel(win, p, models);
+    }
+    Str model = AIChatResolveModel(models, p->GetModel(), p->defaultModel);
+    if (p->backend == AIChatBackend::Codex) {
+        PopulateModelCombo(win, models, model);
+        PopulateEffortCombo(win, p, model);
     }
     if (win->aiChatOptionCombo) {
         p->SetOption(CbGetCurrentSelection(win->aiChatOptionCombo));
@@ -401,6 +446,7 @@ static void SyncAIChatSettingsFromUI(MainWindow* win) {
     }
     AIChatUpdateSidebarDx(win, win->aiChatDx, false);
     ScheduleSaveSettings();
+    return model;
 }
 
 // --- Working state ---
@@ -430,6 +476,9 @@ void UpdateAIChatPanelForCurrentTab(MainWindow* win) {
     }
     if (win->aiChatModelCombo) {
         EnableWindow(win->aiChatModelCombo->hwnd, enableInput);
+    }
+    if (win->aiChatEffortCombo) {
+        EnableWindow(win->aiChatEffortCombo->hwnd, enableInput);
     }
     if (win->aiChatOptionCombo) {
         EnableWindow(win->aiChatOptionCombo->hwnd, enableInput);
@@ -579,6 +628,7 @@ bool RunAIChatSync(AIChatBackend backend, Str filePath, Str message, Str& outTex
     AIChatCmdArgs args;
     args.exePath = exePath;
     args.model = model;
+    args.effort = ResolveEffort(p, model);
     args.sessionId = sessionId;
     args.filePath = filePath;
     args.dir = dir;
@@ -694,12 +744,8 @@ static void SendAIChatMessage(MainWindow* win) {
     Str filePath = tab->filePath;
     TempStr dir = path::GetDirTemp(filePath);
 
-    // sync and save settings from UI
-    SyncAIChatSettingsFromUI(win);
-
     StrVec models;
-    p->BuildModelsList(models);
-    Str model = AIChatResolveModel(models, p->GetModel(), p->defaultModel);
+    Str model = SyncAIChatSettingsFromUI(win, p, models);
     int optionIdx = p->GetOption();
     if (optionIdx < 0 || optionIdx >= p->optionCount) {
         optionIdx = p->optionDefault;
@@ -727,6 +773,7 @@ static void SendAIChatMessage(MainWindow* win) {
     AIChatCmdArgs args;
     args.exePath = exePath;
     args.model = model;
+    args.effort = p->GetEffort();
     args.sessionId = st->sessionId;
     args.filePath = filePath;
     args.dir = dir;
@@ -965,6 +1012,20 @@ static void EnsureWebViewReady(MainWindow* win) {
 
 // --- Provider switching ---
 
+static void LayoutChatModelOptions(MainWindow* win, AIChatBackend backend) {
+    bool showEffort = backend == AIChatBackend::Codex;
+    if (showEffort == !IsCollapsed(win->aiChatEffortCombo)) return;
+
+    // Leave the other providers' model and options together on one row.
+    HBox* from = showEffort ? win->aiChatOptionsRow : win->aiChatModelRow;
+    HBox* to = showEffort ? win->aiChatModelRow : win->aiChatOptionsRow;
+    boxElementInfo model = from->children[0];
+    VecRemoveAt(from->children, 0);
+    VecInsertAt(to->children, 0, model);
+    win->aiChatEffortCombo->SetIsVisible(showEffort);
+    win->aiChatModelRow->SetVisibility(showEffort ? Visibility::Visible : Visibility::Collapse);
+}
+
 // reconfigure the panel's provider-specific parts: title, option combo
 // items, checkbox label, model list and the webview (its chat colors and
 // virtual host are provider-specific, so it's recreated on demand)
@@ -983,6 +1044,7 @@ static void SetPanelProvider(MainWindow* win, int providerId) {
     if (win->aiChatOptionCombo) {
         win->aiChatOptionCombo->SetItemsSeqStrings(p->optionItems);
     }
+    LayoutChatModelOptions(win, p->backend);
     ApplyAIChatSettingsToUI(win);
     UpdateAIChatPanelTitle(win, 0);
     DeleteAIChatWebView(win);
@@ -1087,6 +1149,12 @@ void CreateAIChatPanel(MainWindow* win) {
         args.isRtl = IsUIRtl();
         win->aiChatModelCombo = new DropDown();
         win->aiChatModelCombo->Create(args);
+        win->aiChatModelCombo->onSelectionChanged = MkFunc0(OnCodexModelChange, win);
+
+        win->aiChatEffortCombo = new DropDown();
+        win->aiChatEffortCombo->Create(args);
+        win->aiChatEffortCombo->SetIsVisible(false);
+        win->aiChatEffortCombo->onSelectionChanged = MkFunc0(OnCodexEffortChange, win);
     }
 
     // effort / sandbox combo
@@ -1145,6 +1213,13 @@ void CreateAIChatPanel(MainWindow* win) {
         inputRow->AddChild(win->aiChatInput, 1);
         inputRow->AddChild(win->aiChatStopBtn);
 
+        auto* modelRow = new HBox();
+        modelRow->alignCross = CrossAxisAlign::CrossCenter;
+        modelRow->gap = 2;
+        modelRow->AddChild(win->aiChatEffortCombo, 1);
+        modelRow->SetVisibility(Visibility::Collapse);
+        win->aiChatModelRow = modelRow;
+
         auto* optionsRow = new HBox();
         optionsRow->alignCross = CrossAxisAlign::CrossCenter;
         optionsRow->AddChild(win->aiChatModelCombo, 1);
@@ -1152,6 +1227,7 @@ void CreateAIChatPanel(MainWindow* win) {
         optionsRow->AddChild(win->aiChatOptionCombo, 1);
         optionsRow->AddChild(new Spacer(8, 0));
         optionsRow->AddChild(win->aiChatCheckbox, 1);
+        win->aiChatOptionsRow = optionsRow;
 
         auto* vbox = new VBox();
         vbox->alignCross = CrossAxisAlign::Stretch;
@@ -1166,6 +1242,7 @@ void CreateAIChatPanel(MainWindow* win) {
         vbox->AddChild(win->aiChatWebViewSlot, 1);
         vbox->AddChild(inputRow);
         vbox->AddChild(new Spacer(0, 4));
+        vbox->AddChild(modelRow);
         vbox->AddChild(optionsRow);
         win->aiChatLayout = vbox;
     }
@@ -1188,6 +1265,7 @@ void UpdateAIChatDpi(MainWindow* win, int dpi) {
     win->aiChatSessionCombo->SetFont(font);
     win->aiChatSessionName->SetFont(font);
     win->aiChatModelCombo->SetFont(font);
+    win->aiChatEffortCombo->SetFont(font);
     win->aiChatOptionCombo->SetFont(font);
     win->aiChatCheckbox->SetFont(font);
     win->aiChatInput->SetFont(font);
@@ -1357,6 +1435,10 @@ void DestroyAIChatPanel(MainWindow* win) {
     win->aiChatRenameBtn = nullptr;
     win->aiChatRenaming = false;
     win->aiChatModelCombo = nullptr;
+    win->aiChatEffortCombo = nullptr;
+    win->aiChatEfforts.Reset();
+    win->aiChatModelRow = nullptr;
+    win->aiChatOptionsRow = nullptr;
     win->aiChatOptionCombo = nullptr;
     win->aiChatCheckbox = nullptr;
     win->aiChatStopBtn = nullptr;

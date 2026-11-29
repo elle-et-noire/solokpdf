@@ -85,6 +85,7 @@ void AIChatStreamSetSessionId(AIChatStreamCtx* ctx, Str sessionId);
 struct AIChatCmdArgs {
     Str exePath;
     Str model;
+    Str effort;
     Str sessionId;
     Str filePath; // document the user is reading
     Str dir;      // cwd for the process
@@ -125,9 +126,12 @@ struct AIChatProvider {
     virtual TempStr FindExecutableTemp() = 0;
     // built-in models plus extras from settings
     virtual void BuildModelsList(StrVec& models) = 0;
+    virtual void BuildEffortList(Str, StrVec& efforts) { efforts.Reset(); }
     // settings accessors (resolved on each call: gSettings can be reloaded)
     virtual Str GetModel() = 0;
     virtual void SetModel(Str) = 0;
+    virtual Str GetEffort() { return {}; }
+    virtual void SetEffort(Str) {}
     virtual int GetOption() = 0;
     virtual void SetOption(int) = 0;
     virtual bool GetFlag() = 0;

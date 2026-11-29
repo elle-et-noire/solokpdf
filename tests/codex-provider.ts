@@ -1,5 +1,5 @@
 import { homedir } from "node:os";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { ptr } from "bun:ffi";
 import { delimiter, join } from "node:path";
 import { ControlCommand, withControlledSumatra } from "./control.ts";
@@ -49,15 +49,22 @@ function comboItems(combo: number): string[] {
   });
 }
 
-function chatCombo(panel: number): number {
+function chatCombo(panel: number, prefix = ""): number {
   let combo = 0;
   enumChildWindows(panel, (hwnd) => {
-    if (getClassName(hwnd) !== "ComboBox") return true;
+    if (getClassName(hwnd) !== "ComboBox" || !getControlText(hwnd).startsWith(prefix)) return true;
     combo = hwnd;
     return false;
   });
-  if (!combo) throw new Error("Could not find Codex sessions");
+  if (!combo) throw new Error(`Could not find Codex dropdown ${prefix}`);
   return combo;
+}
+
+function selectCombo(panel: number, combo: number, value: string): void {
+  const idx = comboItems(combo).indexOf(value);
+  if (idx < 0) throw new Error(`Missing dropdown option ${value}`);
+  sendMessage(combo, CB_SETCURSEL, idx, 0);
+  sendMessage(panel, WM_COMMAND, CBN_SELCHANGE << 16, combo);
 }
 
 function selectedSession(combo: number): string {
@@ -84,7 +91,18 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
   writeFileSync(join(appdata, SETTINGS_FILE), "RestoreSession = false\nReuseInstance = false\n");
   const docs = ["a.pdf", "b.pdf"].map((name) => join(root, name));
   for (const doc of docs) copyFileSync(join(ROOT, "ext/a-zlib/zlib.3.pdf"), doc);
-  writeFileSync(join(root, "models_cache.json"), JSON.stringify({ models: [{ slug: "mock", visibility: "list" }] }));
+  const cache = join(root, "models_cache.json");
+  const updateCatalog = (smallEfforts: string[]) =>
+    writeFileSync(
+      cache,
+      JSON.stringify({
+        models: [
+          { slug: "mock", visibility: "list", supported_reasoning_levels: [{ effort: "low" }, { effort: "high" }] },
+          { slug: "small", visibility: "list", supported_reasoning_levels: smallEfforts.map((effort) => ({ effort })) },
+        ],
+      }),
+    );
+  updateCatalog(["low"]);
   const ids = [1, 2, 3, 4].map((n) => `10000000-0000-4000-8000-00000000000${n}`);
   const writeRollout = (id: string, question?: string) => {
     const events: unknown[] = [{ type: "session_meta", payload: { id, cwd: root } }];
@@ -128,7 +146,7 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
         { error: "Codex input did not appear" },
       );
       const panel = getParentWindow(input);
-      return { ...run, combo: chatCombo(panel), panel, input, log };
+      return { ...run, combo: chatCombo(panel), effort: chatCombo(panel, "Effort: "), panel, input, log };
     } catch (e) {
       run.client.close();
       await killAndWait(run.proc);
@@ -155,16 +173,32 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
       ) {
         throw new Error(`Opened a different document's session: ${initial.join(", ")}`);
       }
+      if (i === 0) {
+        if (getControlText(run.effort) !== "Effort: Default") throw new Error("Effort should start at Default");
+        selectCombo(run.panel, run.effort, "Effort: High");
+      } else {
+        if (getControlText(run.effort) !== "Effort: High") throw new Error("Effort did not survive restart");
+        selectCombo(run.panel, chatCombo(run.panel, "Mock"), "Small");
+        if (getControlText(run.effort) !== "Effort: Default" || comboItems(run.effort).length !== 2) {
+          throw new Error("Model change retained an unsupported effort");
+        }
+      }
       const input = run.input;
       const question = `First question about ${i === 0 ? "A" : "B"}`;
       sendText(input, question);
       sendMessage(input, WM_KEYDOWN, VK_RETURN, 0);
       await pollUntil(
-        () => selectedSession(run.combo),
-        (name) => name === question,
+        () =>
+          selectedSession(run.combo) === question &&
+          readFileSync(run.log, "utf8").includes(`<<< text: ${i === 0 ? "mock effort=high" : "small effort=default"}`),
+        Boolean,
+        { error: "New Codex turn did not use the displayed effort" },
       );
       writeRollout(ids[i]);
-      if (i !== 0) continue;
+      if (i !== 0) {
+        selectCombo(run.panel, run.effort, "Effort: Low");
+        continue;
+      }
 
       const rect = getWindowRect(run.combo);
       const origin = clientToScreen(run.panel, 0, 0);
@@ -186,6 +220,7 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
       .join("\n") + "\n",
   );
   for (let i = 0; i < docs.length; i++) {
+    if (i === 1) updateCatalog([]);
     const run = await open(docs[i]);
     try {
       const items = comboItems(run.combo);
@@ -194,14 +229,22 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
         throw new Error(`Wrong session after restart: ${selectedSession(run.combo)} (${items.join(", ")})`);
       }
 
-      const old = items.indexOf("Folder history: Old folder question");
-      if (old < 0) throw new Error("Old Codex history disappeared");
-      sendMessage(run.combo, CB_SETCURSEL, old, 0);
-      sendMessage(run.panel, WM_COMMAND, CBN_SELCHANGE << 16, run.combo);
+      if (getControlText(run.effort) !== (i === 0 ? "Effort: Low" : "Effort: Default")) {
+        throw new Error("Restart did not restore or reset effort to match the catalog");
+      }
+      if (i === 1 && comboItems(run.effort).length !== 1) throw new Error("Unknown effort should only offer Default");
+      selectCombo(run.panel, run.combo, "Folder history: Old folder question");
       sendText(run.input, "Follow up in old folder history");
       sendMessage(run.input, WM_KEYDOWN, VK_RETURN, 0);
       await pollUntil(
-        () => isWindowEnabled(run.input) && readFileSync(run.log, "utf8").includes(`${ids[2]} (resume)`),
+        () => {
+          const log = readFileSync(run.log, "utf8");
+          return (
+            isWindowEnabled(run.input) &&
+            log.includes(`${ids[2]} (resume)`) &&
+            log.includes(`<<< text: small effort=${i === 0 ? "low" : "default"}`)
+          );
+        },
         Boolean,
         { error: "Codex did not resume the selected folder session" },
       );
@@ -261,16 +304,16 @@ export async function testit(): Promise<void> {
   const compile = Bun.spawnSync(["cmd.exe", "/d", "/c", bat]);
   if (compile.exitCode !== 0) throw new Error(compile.stderr.toString() + compile.stdout.toString());
   const cache = join(dir, "models_cache.json");
-  const catalog = (slug: string) =>
+  const catalog = (slug: string, efforts: string[] = []) =>
     JSON.stringify({
       models: [
         { slug: "hidden-model", visibility: "hide" },
-        { visibility: "list", slug },
+        { visibility: "list", supported_reasoning_levels: efforts.map((effort) => ({ effort })), slug },
         { slug, visibility: "list" },
       ],
     });
-  writeFileSync(cache, catalog("gpt-6.1-sol"));
-  const appdata = writeAppdata("codex-provider-settings", "CodexBuild [\n Model = gpt-6.1-sol\n]\n");
+  writeFileSync(cache, catalog("gpt-6.1-sol", ["high"]));
+  const appdata = writeAppdata("codex-provider-settings", "CodexBuild [\n Model = gpt-6.1-sol\n Effort = high\n]\n");
   const failures: string[] = [];
   const withoutPath = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.toLowerCase() !== "path"));
   await withControlledSumatra(
@@ -281,7 +324,8 @@ export async function testit(): Promise<void> {
         await checkChatReopen(await waitForTopWindow(proc.pid!, FRAME_CLASS));
       }
       for (const [prompt, expected] of [
-        ["model", "gpt-6.1-sol"],
+        ["model", `gpt-6.1-sol effort=${USE_NG ? "default" : "high"}`],
+        ["effort-reject", "Requested reasoning effort is unavailable"],
         ["codex-error", "Selected model is unavailable"],
         ["codex-turn-failed", "Selected model requires a newer CLI"],
         ["codex-plain-error", "unexpected argument"],
@@ -301,7 +345,13 @@ export async function testit(): Promise<void> {
       }
       writeFileSync(cache, catalog("fresh-catalog-model"));
       const refreshed = await client.request(ControlCommand.TestAIChat, [2, join(dir, "document.pdf"), "model"]);
-      if (!String(refreshed[1]).includes("fresh-catalog-model")) failures.push(`refresh: ${refreshed[1]}`);
+      if (!String(refreshed[1]).includes("fresh-catalog-model effort=default"))
+        failures.push(`refresh: ${refreshed[1]}`);
+      if (!USE_NG) {
+        unlinkSync(cache);
+        const discovered = await client.request(ControlCommand.TestAIChat, [2, join(dir, "document.pdf"), "model"]);
+        if (!String(discovered[1]).includes("gpt-6.1-sol effort=high")) failures.push(`app-server: ${discovered[1]}`);
+      }
     },
     ["-appdata", appdata, join(ROOT, "ext/a-zlib/zlib.3.pdf")],
     // Windows names it Path; a second PATH key would be ignored, keeping the mock off PATH.

@@ -56,28 +56,89 @@ static TempStr FindCodexExecutableTemp() {
 static Mutex gCodexBuildLogMutex;
 static AIChatLogger gCodexBuildLogger = {&gCodexBuildLogMutex, StrL("gpt-5.5-log.txt"), StrL("gpt-5.5")};
 static bool gTriedCodexModels = false;
-static StrVec gCodexModels;
+
+struct CodexCatalog {
+    StrVec models;
+    StrVec effortModels;
+    StrVec efforts;
+};
+
+enum class CatalogSource {
+    Cache,
+    AppServer
+};
+
+static CodexCatalog gCodexCatalog;
+static CodexCatalog gCodexAppServerCatalog;
+
+static bool ParseCodexCatalog(Str data, CatalogSource source, CodexCatalog& catalog) {
+    bool cache = source == CatalogSource::Cache;
+    bool reply = cache;
+    bool visible = !cache;
+    int index = -1;
+    Str model;
+    StrVec efforts;
+    CodexCatalog parsed;
+
+    auto addModel = [&] {
+        if (!visible || len(model) == 0) return;
+        AIChatAppendModelUnique(parsed.models, model);
+        for (int i = 0; i < len(efforts); i++) {
+            parsed.effortModels.Append(model);
+            parsed.efforts.Append(efforts[i]);
+        }
+    };
+
+    json::Reader reader(data);
+    for (json::Value& v : reader) {
+        StrNode* row = v.path;
+        if (cache) {
+            if (!row || !str::Eq(row->s, StrL("/models"))) continue;
+            row = row->next;
+        } else {
+            if (v.type == json::Type::Number && json::PathMatch(v.path, StrL("/id"))) {
+                reply = str::Eq(v.value, StrL("2"));
+            }
+            if (!row || !str::Eq(row->s, StrL("/result")) || !row->next || !str::Eq(row->next->s, StrL("/data")))
+                continue;
+            row = row->next->next;
+        }
+
+        int current = json::PathSegIndex(row);
+        if (current < 0) continue;
+        if (current != index) {
+            addModel();
+            index = current;
+            model = {};
+            visible = !cache;
+            efforts.Reset();
+        }
+        StrNode* field = row->next;
+        if (v.type == json::Type::String && json::PathMatch(field, cache ? StrL("/slug") : StrL("/model"))) {
+            model = v.value;
+        } else if (cache && v.type == json::Type::String && json::PathMatch(field, StrL("/visibility"))) {
+            visible = str::Eq(v.value, StrL("list"));
+        } else if (!cache && v.type == json::Type::Bool && json::PathMatch(field, StrL("/hidden"))) {
+            visible = str::Eq(v.value, StrL("false"));
+        } else if (v.type == json::Type::String && v.value &&
+                   json::PathMatch(field,
+                                   cache ? StrL("/supported_reasoning_levels") : StrL("/supportedReasoningEfforts"),
+                                   StrL("*"), StrL("/effort"))) {
+            efforts.Append(v.value);
+        }
+    }
+    addModel();
+    if (!reader.Ok() || !reply || len(parsed.models) == 0) return false;
+    catalog = parsed;
+    return true;
+}
 
 // the line that answers the model-list request (id 2) with its models
-static bool ParseCodexModelsResponse(Str output, StrVec& models) {
+static bool ParseCodexModelsResponse(Str output, CodexCatalog& catalog) {
     Str rest = output;
     Str line;
     while (str::NextLine(rest, line, rest)) {
-        bool isModelListResponse = false;
-        StrVec lineModels;
-        json::Reader r(line);
-        for (json::Value& v : r) {
-            if (json::PathMatch(v.path, StrL("/id")) && v.type == json::Type::Number && str::Eq(v.value, StrL("2"))) {
-                isModelListResponse = true;
-            } else if (json::PathMatch(v.path, StrL("/result"), StrL("/data"), StrL("*"), StrL("/model")) &&
-                       v.type == json::Type::String) {
-                AIChatAppendModelUnique(lineModels, v.value);
-            }
-        }
-        if (r.Ok() && isModelListResponse && len(lineModels) > 0) {
-            models = lineModels;
-            return true;
-        }
+        if (ParseCodexCatalog(line, CatalogSource::AppServer, catalog)) return true;
     }
     return false;
 }
@@ -85,7 +146,7 @@ static bool ParseCodexModelsResponse(Str output, StrVec& models) {
 #if OS_WIN
 // Ask the authenticated Codex CLI for the same model catalog used by its picker.
 // The app-server API is experimental, so every failure leaves the built-in list in use.
-static bool QueryCodexModels(Str exePath, StrVec& models) {
+static bool QueryCodexModels(Str exePath, CodexCatalog& catalog) {
     SECURITY_ATTRIBUTES sa = {sizeof(sa), nullptr, TRUE};
     HANDLE hStdoutRead = nullptr;
     HANDLE hStdoutWrite = nullptr;
@@ -131,6 +192,7 @@ static bool QueryCodexModels(Str exePath, StrVec& models) {
     Str request = StrL(
         "{\"method\":\"initialize\",\"id\":1,\"params\":{\"clientInfo\":{\"name\":\"SumatraPDF\",\"version\":\"3.7\"}}}"
         "\n"
+        "{\"method\":\"initialized\"}\n"
         "{\"method\":\"model/list\",\"id\":2,\"params\":{\"limit\":100,\"includeHidden\":false}}\n");
     DWORD nWritten = 0;
     DWORD requestLen = (DWORD)request.len;
@@ -158,7 +220,7 @@ static bool QueryCodexModels(Str exePath, StrVec& models) {
                 break;
             }
             output.Append(Str(buf, (int)nRead));
-            if (ParseCodexModelsResponse(ToStr(output), models)) {
+            if (ParseCodexModelsResponse(ToStr(output), catalog)) {
                 closeHandle(hStdinWrite);
                 TerminateProcess(pi.hProcess, 0);
                 CloseHandle(pi.hProcess);
@@ -181,7 +243,7 @@ static bool QueryCodexModels(Str exePath, StrVec& models) {
     return false;
 }
 #else
-static bool QueryCodexModels(Str, StrVec&) {
+static bool QueryCodexModels(Str, CodexCatalog&) {
     return false;
 }
 #endif
@@ -201,43 +263,10 @@ static TempStr CodexHomeTemp() {
 }
 
 // the models the CLI lists, from the catalog it caches
-static bool ReadCodexModelsCache(StrVec& models) {
+static bool ReadCodexModelsCache(CodexCatalog& catalog) {
     Str data = file::ReadFile(path::JoinTemp(CodexHomeTemp(), StrL("models_cache.json")));
-    StrVec cached;
-    json::Reader reader(data);
-    int index = -1;
-    Str slug;
-    bool visible = false;
-    for (json::Value& v : reader) {
-        bool isSlug = json::PathMatch(v.path, StrL("/models"), StrL("*"), StrL("/slug"));
-        bool isVisibility = json::PathMatch(v.path, StrL("/models"), StrL("*"), StrL("/visibility"));
-        if ((!isSlug && !isVisibility) || v.type != json::Type::String) {
-            continue;
-        }
-        int current = json::PathSegIndex(json::PathNth(v.path, 1));
-        if (current != index) {
-            if (visible) {
-                AIChatAppendModelUnique(cached, slug);
-            }
-            index = current;
-            slug = {};
-            visible = false;
-        }
-        if (isSlug) {
-            slug = str::DupTemp(v.value);
-        }
-        if (isVisibility) {
-            visible = str::Eq(v.value, StrL("list"));
-        }
-    }
-    if (visible) {
-        AIChatAppendModelUnique(cached, slug);
-    }
-    bool ok = reader.Ok() && len(cached) > 0;
+    bool ok = ParseCodexCatalog(data, CatalogSource::Cache, catalog);
     str::Free(data);
-    if (ok) {
-        models = cached;
-    }
     return ok;
 }
 
@@ -694,35 +723,39 @@ struct CodexBuildProvider : AIChatProvider {
     TempStr FindExecutableTemp() override { return FindCodexExecutableTemp(); }
 
     void BuildModelsList(StrVec& models) override {
-        models.Reset();
         // Re-read the CLI-owned cache so a CLI refresh reaches an open viewer.
-        if (ReadCodexModelsCache(models)) {
-            gCodexModels = models;
-            defaultModel = gCodexModels[0];
-            AIChatAppendModels(models, gSettings->codexBuild.models);
-            return;
-        }
-        if (!gTriedCodexModels) {
-            gTriedCodexModels = true;
-            TempStr exePath = FindCodexExecutableTemp();
-            if (exePath && QueryCodexModels(exePath, gCodexModels)) {
-                defaultModel = gCodexModels[0];
+        if (!ReadCodexModelsCache(gCodexCatalog)) {
+            if (!gTriedCodexModels) {
+                gTriedCodexModels = true;
+                TempStr exePath = FindCodexExecutableTemp();
+                if (exePath) QueryCodexModels(exePath, gCodexAppServerCatalog);
             }
+            gCodexCatalog = gCodexAppServerCatalog;
         }
-        if (len(gCodexModels) > 0) {
-            for (int i = 0; i < len(gCodexModels); i++) {
-                AIChatAppendModelUnique(models, gCodexModels[i]);
-            }
-        } else {
+        models = gCodexCatalog.models;
+        if (len(models) == 0) {
             AIChatAppendModelUnique(models, StrL("gpt-5.5"));
             AIChatAppendModelUnique(models, StrL("gpt-5.4"));
             AIChatAppendModelUnique(models, StrL("o3"));
         }
+        defaultModel = len(gCodexCatalog.models) > 0 ? gCodexCatalog.models[0] : StrL("gpt-5.5");
         AIChatAppendModels(models, gSettings->codexBuild.models);
+    }
+
+    void BuildEffortList(Str model, StrVec& efforts) override {
+        efforts.Reset();
+        for (int i = 0; i < len(gCodexCatalog.efforts); i++) {
+            Str effort = gCodexCatalog.efforts[i];
+            if (str::EqI(model, gCodexCatalog.effortModels[i]) && efforts.Find(effort) < 0) {
+                efforts.Append(effort);
+            }
+        }
     }
 
     Str GetModel() override { return gSettings->codexBuild.model; }
     void SetModel(Str model) override { str::ReplaceWithCopy(&gSettings->codexBuild.model, model); }
+    Str GetEffort() override { return gSettings->codexBuild.effort; }
+    void SetEffort(Str effort) override { str::ReplaceWithCopy(&gSettings->codexBuild.effort, effort); }
     int GetOption() override { return gSettings->codexBuild.sandbox; }
     void SetOption(int option) override { gSettings->codexBuild.sandbox = option; }
     bool GetFlag() override { return gSettings->codexBuild.skipSandbox; }
@@ -738,26 +771,30 @@ struct CodexBuildProvider : AIChatProvider {
     TempStr BuildCmdLineTemp(const AIChatCmdArgs& args) override {
         Str sandboxes[] = {StrL("read-only"), StrL("workspace-write"), StrL("danger-full-access")};
         Str skipFlag = args.flag ? StrL("--dangerously-bypass-approvals-and-sandbox") : Str{};
+        TempStr command = QuoteCmdLineArgTemp(args.exePath);
+        if (args.effort) {
+            TempStr config = fmt("model_reasoning_effort=\"%s\"", json::EscapeStrTemp(args.effort));
+            command = fmt("%s -c %s", command, QuoteCmdLineArgTemp(config));
+        }
         // Codex has no system-prompt flag; fold file context into the prompt,
         // then quote the whole prompt as one Windows argv element.
         TempStr prompt = fmt("The user is currently reading the file: %s\n\n%s", args.filePath, args.escapedInput);
         if (args.isNewSession) {
             if (skipFlag) {
-                return fmt("%s exec --json -C %s --skip-git-repo-check -m %s -s %s %s %s",
-                           QuoteCmdLineArgTemp(args.exePath), QuoteCmdLineArgTemp(args.dir),
-                           QuoteCmdLineArgTemp(args.model), sandboxes[args.option], skipFlag,
-                           QuoteCmdLineArgTemp(prompt));
+                return fmt("%s exec --json -C %s --skip-git-repo-check -m %s -s %s %s %s", command,
+                           QuoteCmdLineArgTemp(args.dir), QuoteCmdLineArgTemp(args.model), sandboxes[args.option],
+                           skipFlag, QuoteCmdLineArgTemp(prompt));
             }
-            return fmt("%s exec --json -C %s --skip-git-repo-check -m %s -s %s %s", QuoteCmdLineArgTemp(args.exePath),
+            return fmt("%s exec --json -C %s --skip-git-repo-check -m %s -s %s %s", command,
                        QuoteCmdLineArgTemp(args.dir), QuoteCmdLineArgTemp(args.model), sandboxes[args.option],
                        QuoteCmdLineArgTemp(prompt));
         }
         if (skipFlag) {
-            return fmt("%s exec resume --json --skip-git-repo-check -m %s %s %s %s", QuoteCmdLineArgTemp(args.exePath),
+            return fmt("%s exec resume --json --skip-git-repo-check -m %s %s %s %s", command,
                        QuoteCmdLineArgTemp(args.model), skipFlag, args.sessionId, QuoteCmdLineArgTemp(prompt));
         }
-        return fmt("%s exec resume --json --skip-git-repo-check -m %s %s %s", QuoteCmdLineArgTemp(args.exePath),
-                   QuoteCmdLineArgTemp(args.model), args.sessionId, QuoteCmdLineArgTemp(prompt));
+        return fmt("%s exec resume --json --skip-git-repo-check -m %s %s %s", command, QuoteCmdLineArgTemp(args.model),
+                   args.sessionId, QuoteCmdLineArgTemp(prompt));
     }
 
     void ParseStreamLine(Str line, AIChatStreamCtx* ctx) override {

@@ -318,6 +318,7 @@ static_assert(dimof(gGrokBuildFields) == 5);
 
 static const FieldInfo gCodexBuildFields[] = {
     {offsetof(CodexBuild, model), SettingType::String, (intptr_t)"gpt-5.5"},
+    {offsetof(CodexBuild, effort), SettingType::String, (intptr_t)""},
     {offsetof(CodexBuild, models), SettingType::String, (intptr_t)""},
     {offsetof(CodexBuild, sandbox), SettingType::Int, 1},
     {offsetof(CodexBuild, skipSandbox), SettingType::Bool, false},
@@ -327,13 +328,13 @@ static const StructInfo gCodexBuildInfo = {
     sizeof(CodexBuild),
     (u16)dimof(gCodexBuildFields),
     gCodexBuildFields,
-    "Model\0Models\0Sandbox\0SkipSandbox\0BgColor",
-    "Codex model ID for -m (e.g. gpt-5.5, gpt-5.4, o3)\0extra Codex model IDs for the dropdown, comma-separated; used "
-    "in addition to models reported by Codex\0Codex sandbox mode: 0=read-only, 1=workspace-write, "
-    "2=danger-full-access\0if true, pass --dangerously-bypass-approvals-and-sandbox to Codex\0background color of the "
-    "OpenAI Codex chat panel",
+    "Model\0Effort\0Models\0Sandbox\0SkipSandbox\0BgColor",
+    "Codex model ID for -m (e.g. gpt-5.5, gpt-5.4, o3)\0Codex reasoning effort for the selected model; empty follows "
+    "Codex configuration\0extra Codex model IDs for the dropdown, comma-separated; used in addition to models reported "
+    "by Codex\0Codex sandbox mode: 0=read-only, 1=workspace-write, 2=danger-full-access\0if true, pass "
+    "--dangerously-bypass-approvals-and-sandbox to Codex\0background color of the OpenAI Codex chat panel",
     false};
-static_assert(dimof(gCodexBuildFields) == 5);
+static_assert(dimof(gCodexBuildFields) == 6);
 
 static const FieldInfo gAntiGravityFields[] = {
     {offsetof(AntiGravity, model), SettingType::String, (intptr_t)"gemini-3.8-flash-medium"},

@@ -579,6 +579,9 @@ struct GrokBuild {
 struct CodexBuild {
     // Codex model ID for -m (e.g. gpt-5.5, gpt-5.4, o3)
     Str model;
+    // Codex reasoning effort for the selected model; empty follows Codex
+    // configuration
+    Str effort;
     // extra Codex model IDs for the dropdown, comma-separated; used in
     // addition to models reported by Codex
     Str models;

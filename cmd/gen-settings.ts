@@ -710,6 +710,7 @@ const htmlUI: Field[] = [
 
 const codexBuild: Field[] = [
   field("Model", Str, "gpt-5.5", "Codex model ID for -m (e.g. gpt-5.5, gpt-5.4, o3)"),
+  field("Effort", Str, "", "Codex reasoning effort for the selected model; empty follows Codex configuration"),
   field(
     "Models",
     Str,
