@@ -524,11 +524,12 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
   updateCatalog(["low"]);
   const ids = [1, 2, 3, 4].map((n) => `10000000-0000-4000-8000-00000000000${n}`);
   const writeRollout = (id: string, question?: string, reply?: string) => {
-    const events: unknown[] = [{ type: "session_meta", payload: { id, cwd: root } }];
+    const padding = id === ids[2] ? "x".repeat(8192) : undefined;
+    const events: unknown[] = [{ type: "session_meta", payload: { id, cwd: root, base_instructions: padding } }];
     if (question) {
       events.push({
         type: "response_item",
-        payload: { role: "user", content: [{ type: "input_text", text: question }] },
+        payload: { role: "user", padding, content: [{ type: "input_text", text: question }] },
       });
     }
     if (reply) {
@@ -541,10 +542,10 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
         payload: { role: "assistant", content: [{ type: "output_text", text: reply }] },
       });
     }
-    writeFileSync(
-      join(sessions, `rollout-${id}.jsonl`),
-      events.map((event) => JSON.stringify(event)).join("\n") + "\n",
-    );
+    const lines = events.map((event) => JSON.stringify(event));
+    // The legacy title must survive long records and a final line without a newline.
+    const rollout = padding ? "\r\n" + lines.join("\r\n") : lines.join("\n") + "\n";
+    writeFileSync(join(sessions, `rollout-${id}.jsonl`), rollout);
   };
   writeRollout(ids[2], "Old folder question");
   writeRollout(ids[3]);

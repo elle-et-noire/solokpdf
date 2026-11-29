@@ -618,6 +618,45 @@ static bool ParseCodexRolloutMeta(Str line, Str& id, Str& cwd) {
     return reader.Ok() && str::Eq(type, StrL("session_meta")) && len(id) > 0;
 }
 
+// Listing needs only the metadata and, for an unnamed match, the first question.
+class CodexRolloutReader : NonCopyable {
+    FILE* stream;
+    char buffer[4096];
+    Str rest;
+    str::Builder record;
+
+  public:
+    explicit CodexRolloutReader(Str path) : stream(file::OpenFILE(path)) {}
+    ~CodexRolloutReader() {
+        if (stream) fclose(stream);
+    }
+
+    bool Next(Str& line) {
+        record.Reset();
+        while (stream) {
+            if (len(rest) == 0) {
+                int n = (int)fread(buffer, 1, sizeof(buffer), stream);
+                if (n == 0) {
+                    line = ToStr(record);
+                    return len(line) > 0 && !ferror(stream);
+                }
+                rest = Str(buffer, n);
+            }
+            int available = len(rest);
+            Str part;
+            str::NextLine(rest, part, rest);
+            bool complete = len(part) < available;
+            if ((!complete || len(record) > 0) && (len(record) > INT_MAX - len(part) || !record.Append(part))) {
+                return false;
+            }
+            if (!complete) continue;
+            line = len(record) > 0 ? ToStr(record) : part;
+            if (len(line) > 0) return true;
+        }
+        return false;
+    }
+};
+
 #if !defined(SUMATRA_NG)
 static TempStr CodexManualTitleTemp(Str id) {
     TempStr path = CodexSessionFileTemp(id, StrL(".name"));
@@ -655,7 +694,7 @@ static TempStr CodexProviderTitleTemp(Str names, Str id) {
 
 static TempStr ExtractCodexRolloutUserTextTemp(Str line, Str* source = nullptr);
 
-static TempStr CodexFirstQuestionTemp(AIChatJsonlReader& rollout) {
+static TempStr CodexFirstQuestionTemp(CodexRolloutReader& rollout) {
     Str line;
     while (rollout.Next(line)) {
         TempStr text = ExtractCodexRolloutUserTextTemp(line);
@@ -677,7 +716,7 @@ static TempStr CodexSessionDateTemp(const FILETIME& ft) {
     return fmt("%04d-%02d-%02d %02d:%02d", time.wYear, time.wMonth, time.wDay, time.wHour, time.wMinute);
 }
 
-static Str CodexDocSessionTitle(Str id, Str names, Str recordedTitle, AIChatJsonlReader& rollout, const FILETIME& ft) {
+static Str CodexDocSessionTitle(Str id, Str names, Str recordedTitle, CodexRolloutReader& rollout, const FILETIME& ft) {
     TempStr title = CodexManualTitleTemp(id);
     if (len(title) == 0) title = CodexProviderTitleTemp(names, id);
     if (len(title) == 0) title = recordedTitle;
@@ -693,7 +732,7 @@ static Str CodexDocSessionTitle(Str id, Str names, Str recordedTitle, AIChatJson
 
 static void TryAddCodexSession(Str rolloutPath, const FILETIME& ft, Str matchDir, Vec<AIChatSessionInfo>& sessions,
                                Str document, Str names) {
-    AIChatJsonlReader rollout(rolloutPath);
+    CodexRolloutReader rollout(rolloutPath);
     Str line;
     Str sessionId;
     Str cwd;
@@ -770,6 +809,7 @@ static void CollectCodexSessions(Str dir, Vec<AIChatSessionInfo>& sessions, Str 
         if (!IsCodexRolloutFileName(de->name)) {
             continue;
         }
+        AutoArenaSavepoint saved;
         TryAddCodexSession(de->filePath, de->modificationTime, dir, sessions, document, names);
     }
     str::Free(names);
