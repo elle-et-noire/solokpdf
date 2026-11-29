@@ -112,6 +112,7 @@ PaperFormat GetPaperFormatFromSizeApprox(SizeF size) {
 #include "AIChatTypes.h"
 #include "WindowTab.h"
 #include "Selection.h"
+#include "SumatraConfig.h"
 #include "SumatraDialogs.h"
 #include "Translations.h"
 #include "resource.h"
@@ -1783,7 +1784,7 @@ static void PrintCurrentFileCont(MainWindow* win, bool waitForCompletion, bool s
 
     // the Windows 11 dialog runs the whole job itself; -print-to and friends
     // need the synchronous classic path
-    bool wantsClassic = ui == PrintUI::Classic || PrinterUIWantsClassic();
+    bool wantsClassic = kUseSystemPrintDialog || ui == PrintUI::Classic || PrinterUIWantsClassic();
     if (!waitForCompletion && !selectionByDefault && !wantsClassic) {
         bool usedWin11Dialog = TryPrintCurrentFileWin11(win, MainWindowHwnd(win), defaultScaleAdv);
         logf("PrintCurrentFile: Windows 11 dialog=%d\n", (int)usedWin11Dialog);
@@ -1816,9 +1817,14 @@ static void PrintCurrentFileCont(MainWindow* win, bool waitForCompletion, bool s
     Print_Advanced_Data advanced(PrintRangeAdv::All, defaultScaleAdv);
     advanced.dpiOverride = gSettings->printerDefaults.printDpi;
     advanced.autoRotate = gSettings->printerDefaults.autoRotate;
-    HPROPSHEETPAGE hPsp = CreatePrintAdvancedPropSheet(&advanced);
-    pdex.lphPropertyPages = &hPsp;
-    pdex.nPropertyPages = 1;
+    HPROPSHEETPAGE hPsp = nullptr;
+    if (!kUseSystemPrintDialog) {
+        hPsp = CreatePrintAdvancedPropSheet(&advanced);
+        if (hPsp) {
+            pdex.lphPropertyPages = &hPsp;
+            pdex.nPropertyPages = 1;
+        }
+    }
 
     PrintData* pd = nullptr;
     DEVMODE* devMode = nullptr;
@@ -1859,8 +1865,9 @@ static void PrintCurrentFileCont(MainWindow* win, bool waitForCompletion, bool s
         }
     }
 
-    logf("PrintCurrentFile: PrintDlgEx start flags=0x%x pages=%d hDevMode=%p hDevNames=%p collate=%d\n", pdex.Flags,
-         nPages, pdex.hDevMode, pdex.hDevNames, collatePref);
+    logf(
+        "PrintCurrentFile: PrintDlgEx start flags=0x%x pages=%d hDevMode=%p hDevNames=%p collate=%d propertyPages=%u\n",
+        pdex.Flags, nPages, pdex.hDevMode, pdex.hDevNames, collatePref, pdex.nPropertyPages);
     HRESULT res = PrintDlgExW(&pdex);
     logf("PrintCurrentFile: PrintDlgEx result=0x%08x action=%u flags=0x%x ranges=%u hDevMode=%p hDevNames=%p\n",
          (uint)res, pdex.dwResultAction, pdex.Flags, pdex.nPageRanges, pdex.hDevMode, pdex.hDevNames);
@@ -1917,12 +1924,13 @@ static void PrintCurrentFileCont(MainWindow* win, bool waitForCompletion, bool s
     {
         DEVNAMES* devNames = (DEVNAMES*)GlobalLock(pdex.hDevNames);
         if (devNames) {
-            // printerInfo.pDriverName = (LPWSTR)devNames + devNames->wDriverOffset;
-            WCHAR* printerName = (WCHAR*)devNames + devNames->wDeviceOffset;
-            TempStr name = ToUtf8Temp(printerName);
+            auto* strings = (WCHAR*)devNames;
+            TempStr name = ToUtf8Temp(strings + devNames->wDeviceOffset);
             logf("PrintCurrentFile: selected printer='%s'\n", name);
             printer = NewPrinter(name);
-            // printerInfo.pPortName = (LPWSTR)devNames + devNames->wOutputOffset;
+            if (printer && (pdex.Flags & PD_PRINTTOFILE)) {
+                printer->output = str::Dup(ToUtf8Temp(strings + devNames->wOutputOffset));
+            }
             GlobalUnlock(pdex.hDevNames);
         }
     }

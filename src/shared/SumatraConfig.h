@@ -20,8 +20,10 @@ extern Str gitCommidId;
 
 #if defined(SOLOKPDF_PDFIUM)
 constexpr const char* kExeName = "SolokPDF.exe";
+constexpr bool kUseSystemPrintDialog = true;
 #else
 constexpr const char* kExeName = "SumatraPDF.exe";
+constexpr bool kUseSystemPrintDialog = false;
 #endif
 
 int GetAppIconID();

@@ -18,6 +18,7 @@ SolokPDF Win32 版のエンジンの役割分担、文書の所有権、互換�
 | [ADR-009 PDF 署名の準備を一つの編集として扱う](009-preserve-prepared-signatures.md)            | Accepted |
 | [ADR-010 暗号化 PDF のページを含む結合結果は暗号化する](010-prevent-unencrypted-pdf-merges.md) | Proposed |
 | [ADR-011 Explorer 拡張の登録を製品ごとに管理する](011-own-explorer-handler-registrations.md)   | Proposed |
+| [ADR-012 プリンターの詳細設定を Windows に任せる](012-use-system-print-dialog.md)              | Proposed |
 
 既存判断の根拠、見送り理由、次の調査順は[設計判断の棚卸し](inventory.md)を参照してください。
 

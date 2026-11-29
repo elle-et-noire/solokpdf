@@ -6,6 +6,7 @@
 #include "base/Base.h"
 #include "base/SettingsUtil.h"
 
+#include "SumatraConfig.h"
 #include "Settings.h"
 
 // NOLINTBEGIN(modernize-use-designated-initializers)
@@ -1100,7 +1101,8 @@ static const FieldInfo gSettingsFields[] = {
     {offsetof(Settings, thumbnailsType), SettingType::String, (intptr_t)"legacy", false, false,
      gEnumSettingsThumbnailsType, nullptr},
     {offsetof(Settings, filePicker), SettingType::String, (intptr_t)"", false, false, gEnumSettingsFilePicker, "os"},
-    {offsetof(Settings, printerUI), SettingType::String, (intptr_t)"", false, false, gEnumSettingsPrinterUI, "auto"},
+    {offsetof(Settings, printerUI), SettingType::String, (intptr_t)"", kUseSystemPrintDialog, false,
+     gEnumSettingsPrinterUI, "auto"},
     {offsetof(Settings, reloadModifiedDocuments), SettingType::Bool, true},
     {offsetof(Settings, showSignatureStatus), SettingType::Bool, true},
     {offsetof(Settings, ofdTrustedCertificates), SettingType::StringArray, 0},
