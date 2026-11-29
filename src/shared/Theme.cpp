@@ -730,6 +730,9 @@ void CreateThemeCommands() {
 // preferred light/dark theme from the OS setting and re-resolve when Windows
 // switches modes; gSettings->theme stays "System"
 static bool gThemeFollowsSystem = false;
+#if defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
+static bool gThemePreviewActive = false;
+#endif
 
 // remember the last explicitly used light and dark theme so the light/dark
 // toggle and the System theme know what to switch to
@@ -764,19 +767,25 @@ int ThemeGetCurrentIndex() {
     return gCurrThemeIndex;
 }
 
-void SetThemeByIndex(int themeIdx) {
+enum class ThemeApply {
+    SavePreference,
+    Preview
+};
+
+static void ApplyThemeIndex(int themeIdx, ThemeApply mode) {
     ReportIf((themeIdx < 0) || (themeIdx >= gThemeCount));
     if (themeIdx >= gThemeCount) {
         themeIdx = 0;
     }
-    gThemeFollowsSystem = false;
     bool themeChanged = (gCurrThemeIndex != themeIdx);
     gCurrThemeIndex = themeIdx;
     gCurrSetThemeCmdId = gFirstSetThemeCmdId + themeIdx;
     gCurrentTheme = (*gThemes)[gCurrThemeIndex];
     RecalcUseHighContrast(); // it depends on which theme is current
-    str::ReplaceWithCopy(&gSettings->theme, gCurrentTheme->name);
-    RememberLastLightDarkTheme();
+    if (mode == ThemeApply::SavePreference) {
+        str::ReplaceWithCopy(&gSettings->theme, gCurrentTheme->name);
+        RememberLastLightDarkTheme();
+    }
     ThemeStartPlatformColors();
     // always, not only when the theme changed: the same theme can resolve to
     // different colors (the System theme, high contrast, a settings edit)
@@ -785,7 +794,15 @@ void SetThemeByIndex(int themeIdx) {
         UpdateAfterThemeChange();
     }
     ThemeFinishPlatformColors();
-};
+}
+
+void SetThemeByIndex(int themeIdx) {
+#if defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
+    gThemePreviewActive = false;
+#endif
+    gThemeFollowsSystem = false;
+    ApplyThemeIndex(themeIdx, ThemeApply::SavePreference);
+}
 
 // Map removed / renamed themes so existing settings keep working.
 static Str ResolveThemeAlias(Str name) {
@@ -878,12 +895,35 @@ static int GetPreferredDarkThemeIndex() {
     return idx >= 0 ? idx : 0;
 }
 
+static int GetSystemThemeIndex() {
+    return OsAppsUseDarkMode() ? GetPreferredDarkThemeIndex() : GetPreferredLightThemeIndex();
+}
+
+#if defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
+// Apply the palette without changing Theme or the last light/dark preferences.
+void SetThemePreview(Str name) {
+    int idx = GetThemeByName(name);
+    gThemeFollowsSystem = str::EqI(name, StrL("System"));
+    if (gThemeFollowsSystem) {
+        idx = GetSystemThemeIndex();
+    }
+    gThemePreviewActive = true;
+    ApplyThemeIndex(std::max(idx, 0), ThemeApply::Preview);
+}
+
+void EndThemePreview() {
+    if (gThemePreviewActive) {
+        SetThemePreview(gSettings->theme);
+        gThemePreviewActive = false;
+    }
+}
+#endif
+
 void SetTheme(Str name) {
     if (str::EqI(name, StrL("System"))) {
         // resolve to the preferred light/dark theme from the OS setting; keep
         // "System" in prefs so it persists and keeps following the OS
-        int idx = OsAppsUseDarkMode() ? GetPreferredDarkThemeIndex() : GetPreferredLightThemeIndex();
-        SetThemeByIndex(idx);
+        SetThemeByIndex(GetSystemThemeIndex());
         gThemeFollowsSystem = true;
         str::ReplaceWithCopy(&gSettings->theme, StrL("System"));
         return;
@@ -945,6 +985,12 @@ void UpdateThemeAfterSystemColorChange() {
     if (!gThemeFollowsSystem) {
         return;
     }
+#if defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
+    if (gThemePreviewActive) {
+        SetThemePreview(StrL("System"));
+        return;
+    }
+#endif
     SetTheme(StrL("System")); // no-op unless the resolved theme changed
 }
 

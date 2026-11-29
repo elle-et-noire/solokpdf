@@ -133,6 +133,8 @@ async function testMode(mode: "testing" | "saved"): Promise<void> {
   try {
     if (APP_NAME === "SolokPDF") {
       await typeQuery(client, frame, "=CheckForUpdates", 0);
+      await typeQuery(client, frame, "=UiLanguage", 0);
+      await typeQuery(client, frame, "=UiLanguage = ja", 0);
     }
     // a non-bool setting is in the list at all, and Enter on it asks for a
     // value instead of closing

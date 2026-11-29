@@ -4,7 +4,7 @@
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { IS_MAC } from "./host.ts";
-import { ROOT, cmdId, runStandalone, tmpPath } from "./util.ts";
+import { APP_NAME, ROOT, cmdId, runStandalone, tmpPath } from "./util.ts";
 import {
   enumWindows,
   getWindowOwner,
@@ -153,6 +153,7 @@ export async function testit(): Promise<void> {
       ["CmdZoomCustom", "customzoom"],
       ["CmdSetInverseSearch", "inversesearch"],
     ] as const) {
+      if (APP_NAME === "SolokPDF" && command === "CmdChangeLanguage") continue;
       await openDirect(client, proc.pid!, frame, command, name);
     }
     // Go to page uses the toolbar's page box in normal mode. Presentation mode

@@ -1,6 +1,6 @@
 ---
 id: "016"
-status: Proposed
+status: Accepted
 date: "2026-11-29"
 ---
 
@@ -29,7 +29,7 @@ SolokPDF Win32 の Home は、開いたファイルの履歴を一覧・サム�
 
 ## 参照
 
-2026-11-29 に `3df241765` の実装を照合した。ローカル Debug 版で既存の File 履歴から文書を開き直す試験が通った。 [recent-files-menu.ts](../../../tests/recent-files-menu.ts)
+2026-11-29 に Win32 のメニューと履歴の実装を照合した。非表示デスクトップの Debug で File から履歴が外れ、Home と Ctrl+Shift+T から文書を開けることを確認した。 [recent-files-menu.ts](../../../tests/recent-files-menu.ts)
 
-- `AppendRecentFilesToMenu`、`AddFileMenuItem`、`solokTabBarMenu` と `kFileHistoryMaxRecent`。 [Menu.cpp](../../../src/Menu.cpp) · [FileHistory.h](../../../src/shared/FileHistory.h)
+- File と Tabs の `solokFile`、`solokTabBarMenu`。 [Menu.cpp](../../../src/Menu.cpp)
 - `CollectHomePageFiles` と Home のキーボード操作。 [HomePageCommon.cpp](../../../src/shared/HomePageCommon.cpp) · [Home の機能](../features.md#chrome-style-tabs)

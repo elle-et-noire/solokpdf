@@ -189,6 +189,9 @@ static void FallbackToEnglish() {
 }
 
 void SetCurrentLangByCode(Str langCode) {
+#if defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
+    langCode = StrL("en");
+#endif
     if (str::Eq(langCode, gCurrLangCode)) {
         return;
     }

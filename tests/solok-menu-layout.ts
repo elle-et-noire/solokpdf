@@ -131,10 +131,9 @@ export async function testit(): Promise<void> {
   const pdf = join(dir, "menu.pdf");
   const log = join(dir, "app.log");
   writeFileSync(pdf, makePdf(), "latin1");
-  const language = process.env.SOLOK_MENU_LANGUAGE ?? "en";
   writeFileSync(
     join(dir, SETTINGS_FILE),
-    `UiLanguage = ${language}\nCheckForUpdates = false\nRestoreSession = false\nHomePageViewMode = list\n` +
+    "UiLanguage = ja\nCheckForUpdates = false\nRestoreSession = false\nHomePageViewMode = list\n" +
       "FilePicker = sumatrapdf\nZoomLevels = 75 100 137\n" +
       "SelectionHandlers [\n  [\n    Name = Menu Lookup\n    URL = https://example.invalid/?q=${selection}\n  ]\n]\n" +
       `FileStates [\n  [\n    FilePath = ${pdf}\n    OpenCount = 5\n  ]\n]\n`,
@@ -254,11 +253,11 @@ export async function testit(): Promise<void> {
     }
     sendMessage(frame, WM_COMMAND, cmdId("CmdZoomFitPage"), 0);
     const link = await body("web link", await pagePoint(client, { x: 150, y: 700 }));
-    check(link.items[0]?.text === (language === "ja" ? "リンクを開く" : "Open Link"), "web link starts with Open Link");
+    check(link.items[0]?.text === "Open Link", "web link starts with Open Link");
     await link.run("CmdCopyLinkTarget");
     check((await getTestClipboardText(client)) === "https://example.com/e123", "link action copied its address");
     const web = await body("open web link", await pagePoint(client, { x: 150, y: 700 }));
-    await web.runLabel(language === "ja" ? "リンクを開く" : "Open Link");
+    await web.runLabel("Open Link");
     await pollUntil(
       () => existsSync(log) && readFileSync(log, "utf8").includes("Blocked shell launch during testing"),
       Boolean,
@@ -268,7 +267,7 @@ export async function testit(): Promise<void> {
     );
     const internal = await body("internal link", await pagePoint(client, { x: 460, y: 700 }));
     check(!internal.ids.includes(cmdId("CmdCopyLinkTarget")), "internal link offers address copy");
-    await internal.runLabel(language === "ja" ? "リンク先へ移動" : "Go to Link Destination");
+    await internal.runLabel("Go to Link Destination");
     await pollUntil(
       () => client.chapterInfo(),
       ({ page }) => page === 2,
@@ -391,7 +390,7 @@ export async function testit(): Promise<void> {
       const annots = await client.request(ControlCommand.TestMarkupAnnots, []);
       check(/type=Highlight page=3/.test(String(annots[1])), "highlight was created on page 3");
       const comment = await body("highlight comment", at);
-      await comment.runLabel(language === "ja" ? "コメントを編集" : "Edit Comment");
+      await comment.runLabel("Edit Comment");
       await pollUntil(
         async () => String((await client.request(ControlCommand.TestMarkupAnnots, []))[1]),
         (state) => /annotEditToolbar .*editing=1/.test(state),
@@ -432,6 +431,8 @@ export async function testit(): Promise<void> {
       });
       if (i === 0) {
         check(ids[0] === cmdId("CmdOpenFile"), "File begins with Open");
+        check(ids.includes(cmdId("CmdProperties")), "File offers Properties");
+        check(submenuWith(menu, cmdId("CmdShowInFolder")) !== undefined, "File offers Show in folder");
         const tabs = submenuWith(menu, cmdId("CmdTabGroupSave"));
         check(
           tabs !== undefined && directIds(getSubMenu(menu, tabs)).includes(cmdId("CmdTabGroupRestore")),
@@ -441,6 +442,13 @@ export async function testit(): Promise<void> {
       if (i === 1) {
         check(ids.includes(cmdId("CmdZoomFitWidth")), "View offers Fit Width directly");
         check(ids.includes(cmdId("CmdZoomFitPage")), "View offers Fit Page directly");
+        const pageDisplay = submenuWith(menu, cmdId("CmdToggleTrimEmptyMargins"));
+        const pageDisplayIds = pageDisplay === undefined ? [] : directIds(getSubMenu(menu, pageDisplay));
+        check(
+          ["CmdTrimPagesToSelection", "CmdShowWholePages"].every((cmd) => pageDisplayIds.includes(cmdId(cmd))) &&
+            !pageDisplayIds.includes(cmdId("CmdSaveTrimmedPagesAs")),
+          "Page Display offers trimming and restoring the view",
+        );
         const positions = Array.from({ length: getMenuItemCount(menu) }, (_, pos) => pos);
         const zoomPos = submenuWith(menu, cmdId("CmdZoomActualSize"));
         const layout = submenuWith(menu, cmdId("CmdChangeScrollbar"));
@@ -481,6 +489,16 @@ export async function testit(): Promise<void> {
       if (i === 4) {
         check(ids[0] === cmdId("CmdCommandPalette"), "Tools begins with Command Palette");
         check(ids.includes(cmdId("CmdToggleEditPDF")), "Tools offers Edit PDF");
+        const operations = submenuWith(menu, cmdId("CmdPdfDeletePages"));
+        const operationIds = operations === undefined ? [] : directIds(getSubMenu(menu, operations));
+        check(
+          items.some((item) => item.text === "PDF Operations") && operationIds.includes(cmdId("CmdSaveTrimmedPagesAs")),
+          "PDF Operations offers Save Trimmed Pages As",
+        );
+        check(
+          ["CmdProperties", "CmdShowInFolder"].every((cmd) => !operationIds.includes(cmdId(cmd))),
+          "PDF Operations omits File metadata commands",
+        );
         const annotations = submenuWith(menu, cmdId("CmdCreateAnnotStamp"));
         const annotationsMenu = annotations === undefined ? 0n : getSubMenu(menu, annotations);
         const shapes = annotationsMenu ? submenuWith(annotationsMenu, cmdId("CmdCreateAnnotSquare")) : undefined;
@@ -515,7 +533,12 @@ export async function testit(): Promise<void> {
         check(ids.includes(cmdId("CmdFavoriteToggle")), "Favorites follows Go To");
         check(submenuWith(menu, cmdId("CmdTabGroupSave")) === undefined, "Favorites leaves tab groups to File");
       }
-      if (i === 5) check(ids[0] === cmdId("CmdOptions"), "Settings follows Tools");
+      if (i === 5) {
+        check(
+          items.length === 2 && ids[0] === cmdId("CmdOptions") && ids[1] === cmdId("CmdCustomizeShortcuts"),
+          "Settings menu offers Settings and Customize Keyboard Shortcuts",
+        );
+      }
       if (i === 6) {
         check(
           ["CmdToggleKeyboardHelp", "CmdHelpVisitWebsite", "CmdHelpAbout"].every((cmd, j) => ids[j] === cmdId(cmd)),
@@ -530,11 +553,6 @@ export async function testit(): Promise<void> {
       }
       if (i === 7 && menu) check(ids.includes(cmdId("CmdToggleLinks")), "only Debug may follow Help");
       if (i > 7) check(!menu, `unexpected menubar item ${i}`);
-      if (language === "ja" && i === 4)
-        check(
-          items.some((item) => item.text === "PDF操作"),
-          "Japanese Tools labels",
-        );
       await dismiss();
       if (!menu) break;
     }
@@ -551,24 +569,20 @@ export async function testit(): Promise<void> {
     const home = await inspect("Home/File", async () => {
       postMessage(frame, WM_COMMAND, firstMenu, 0);
     });
-    if (language === "en") {
-      await home.run("CmdOpenFile");
-      const picker = await pollUntil(
-        () => {
-          let found = 0;
-          enumWindows((hwnd) => {
-            if (getWindowPid(hwnd) === proc.pid && getWindowText(hwnd) === "Navigate Files in Folder") found = hwnd;
-            return found === 0;
-          });
-          return found;
-        },
-        Boolean,
-        { timeoutMs: 3000, error: "Open did not open the configured file picker" },
-      );
-      postMessage(picker, 0x0010 /* WM_CLOSE */, 0, 0);
-    } else {
-      await home.dismiss();
-    }
+    await home.run("CmdOpenFile");
+    const picker = await pollUntil(
+      () => {
+        let found = 0;
+        enumWindows((hwnd) => {
+          if (getWindowPid(hwnd) === proc.pid && getWindowText(hwnd) === "Navigate Files in Folder") found = hwnd;
+          return found === 0;
+        });
+        return found;
+      },
+      Boolean,
+      { timeoutMs: 3000, error: "Open did not open the configured file picker" },
+    );
+    postMessage(picker, 0x0010 /* WM_CLOSE */, 0, 0);
     const homeCanvas = findCanvas(frame);
     postMessage(homeCanvas, WM_KEYDOWN, VK_DOWN, 0);
     await pollUntil(

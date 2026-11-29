@@ -21,9 +21,9 @@ SolokPDF Win32 版のエンジンの役割分担、文書の所有権、互換�
 | [ADR-012 プリンターの詳細設定を Windows に任せる](012-use-system-print-dialog.md)              | Proposed |
 | [ADR-013 操作の対象を配置で示す](013-group-controls-by-task.md)                                | Accepted |
 | [ADR-014 設定とヘルプは SolokPDF の機能を示す](014-show-solokpdf-capabilities.md)              | Accepted |
-| [ADR-015 アプリの設定は Settings に集約する](015-centralize-app-settings.md)                   | Proposed |
-| [ADR-016 ファイル履歴は Home から探して開く](016-browse-file-history-on-home.md)               | Proposed |
-| [ADR-017 SolokPDF の UI は英語で提供する](017-use-english-ui.md)                               | Proposed |
+| [ADR-015 アプリの設定は Settings に集約する](015-centralize-app-settings.md)                   | Accepted |
+| [ADR-016 ファイル履歴は Home から探して開く](016-browse-file-history-on-home.md)               | Accepted |
+| [ADR-017 SolokPDF の UI は英語で提供する](017-use-english-ui.md)                               | Accepted |
 
 既存判断の根拠、見送り理由、次の調査順は[設計判断の棚卸し](inventory.md)を参照してください。
 

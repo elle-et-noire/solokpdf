@@ -488,6 +488,16 @@ CommandVisibility GetCommandVisibility(int cmdId, const AppCommandCtx& ctx, Comm
 #endif
     CustomCommand* cmd = FindCustomCommand(cmdId);
     int origCmdId = cmd ? cmd->origId : 0;
+#if defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
+    int baseCmdId = cmd ? origCmdId : cmdId;
+    if (baseCmdId == CmdChangeLanguage || baseCmdId == CmdContributeTranslation) {
+        return CommandVisibility::Hide;
+    }
+    if (surface == CommandSurface::Palette &&
+        (baseCmdId == CmdOpenSettingsFile || baseCmdId == CmdConfigureRestrictedUse)) {
+        return CommandVisibility::Hide;
+    }
+#endif
     // the palette too: typing a theme's name switches to it without the mouse
     if (origCmdId == CmdSetTheme) {
         return CommandVisibility::Show;

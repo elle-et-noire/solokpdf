@@ -777,12 +777,14 @@ static bool ApplyCurrentSettings() {
     SetEngineeringDrawingEnhanceMode(gSettings->engineeringDrawingEnhance);
     ExplorerQuickLookApplyFromSettings();
 
+#if !defined(SOLOKPDF_PDFIUM) || defined(SUMATRA_NG)
     if (trans::ValidateLangCode(gprefs->uiLanguage)) {
         SetCurrentLang(gprefs->uiLanguage);
     } else {
         // guess the ui language on first start
         str::ReplaceWithCopy(&gprefs->uiLanguage, trans::DetectUserLang());
     }
+#endif
 
     // make sure that zoom levels are in the order expected by DisplayModel
     VecSort(*gprefs->zoomLevels, cmpFloat);

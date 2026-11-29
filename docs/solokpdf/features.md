@@ -10,10 +10,12 @@ Debug and prerelease builds also show Debug.
 
 - File starts with **Open…**, which opens the default picker. Change the default
   under Settings. File groups other ways to open a document, external viewers
-  and email, and file management. Recent documents remain above Exit.
+  and email, and file management. **Properties** is in File and **Show in
+  folder** is under **File → File Management**.
 - View puts page layouts, fit width, fit page, rotation and fullscreen at the
   top level, along with Bookmarks and Thumbnails. Other magnifications are
-  under Zoom. Page Display contains reading and page options. Window Layout
+  under Zoom. Page Display contains reading and page options, including
+  trimming and restoring the whole-page view. Window Layout
   contains other sidebar and toolbar controls. Bookmark titles wrap by default.
 - The default toolbar groups the page field, total and page arrows. For PDFs
   it fits one row at a window width of 430 pixels at 125% scaling. Go To offers
@@ -33,13 +35,16 @@ Debug and prerelease builds also show Debug.
   views and the app-wide scrollbar settings.
 - Home rows offer opening the selected file in a new tab or window, copying its
   path, and separate history and disk removal commands. The blank-space menu
-  changes the view, sort order and reading progress display.
+  changes the view, sort order and reading progress display. Search file
+  history in Home. Open Home with Ctrl+T, the tab bar's **+**, or
+  **File → Tabs → New Tab**. Ctrl+Shift+T reopens the last closed document.
 - On an empty Home, **Open…** is the primary action. File search and the view
   buttons appear when history has entries. A search with no matches keeps
   its query and view buttons.
 - Tools starts with Command Palette. It also contains Selection, Read Aloud,
-  PDF Operations, Measurement and document AI chat. The palette offers hex
-  view and either file picker for one-time use.
+  PDF Operations, Measurement and document AI chat. **Save Trimmed Pages As…**
+  is under **Tools → PDF Operations**. The palette offers hex view and either
+  file picker for one-time use.
 - Help opens the in-app keyboard shortcuts dialog or the SolokPDF
   documentation in a browser. F1 opens Keyboard Shortcuts. About links to
   the upstream manual and website.
@@ -598,10 +603,23 @@ input. See [form text tests](testing.md#form-text-and-search-e29).
 
 ## Settings
 
-Settings > Settings and Ctrl+, open one screen. Commonly used settings appear
-first with translated labels; the filter also finds their raw setting names.
-Layout, zoom, and inverse search retain their choices. Advanced Settings
-shortcuts open the same screen.
+**Settings → Settings…** and Ctrl+, open the settings screen. The filter finds
+settings by their labels and raw names. **Commonly used** includes the theme,
+default file picker and Vim key mode. The file picker choices are **Windows
+file picker** and **Built-in file picker**.
+
+The theme picker lists built-in themes, custom themes from the settings file
+and **Follow Windows**. Selecting a theme previews it. **Save** applies the
+choice. **Cancel** or closing the screen restores the saved theme and its
+Windows-following behavior. Theme commands and keyboard shortcuts remain
+available.
+
+**Open Settings File** opens the settings file for editing custom themes,
+external viewers and other entries. **Configure Restricted Use…** opens its
+own profile dialog. Both buttons are at the bottom of the settings screen.
+
+The app UI uses English. SolokPDF continues to read settings files with
+`UiLanguage`. Windows controls the language of its common dialogs.
 
 The palette and settings screen apply changes from memory, including derived
 fonts, colors and shortcuts. Saving remains separate: `-for-testing` applies
@@ -619,8 +637,8 @@ assigning the key to another command. Ng needs a GPUI version of this dialog.
 
 ## Vim key mode
 
-`VimKeys = true` enables the mode; it is off by default. Settings > Vim Key
-Mode and the command palette toggle it. User `Shortcuts` take precedence.
+`VimKeys = true` enables the mode. It is off by default and can be changed
+in Settings or toggled from the command palette. User `Shortcuts` take precedence.
 Keys work in the document canvas or frame, not in edit fields.
 
 | Keys                             | Action                                                       |

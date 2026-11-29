@@ -1,9 +1,10 @@
 // Opt-in check: themes change from the keyboard alone. The command palette finds a theme by name
 // ("solarized dark", Enter), the Change Theme dialog previews with Down and applies with Enter,
-// and T / CmdPrevTheme step through the list, wrapping at both ends.
+// and T / Shift+T step through the list, wrapping at both ends.
 // Uses SolokPDF's settings file; build with solok-build.ts, then use --no-build.
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { ControlCommand } from "./control.ts";
 import { assemblePdf, cmdId, loadPng, pollUntil, runStandalone, tmpPath } from "./util.ts";
 import {
   findCanvas,
@@ -259,12 +260,17 @@ async function checkPaletteAndDialog(dir: string, pdf: string): Promise<string[]
     f = await expectCorner(frame, dir, "dialog-applied", kDraculaBg);
     if (f) failures.push(f);
 
-    // T steps forward, CmdPrevTheme back
+    // T steps forward, Shift+T back
     pressT(frame);
     f = await expectCorner(frame, dir, "key-next", kNebulaBg);
     if (f) failures.push(f);
-    sendCommand(frame, cmdId("CmdPrevTheme"));
-    f = await expectCorner(frame, dir, "cmd-prev", kDraculaBg);
+    await client.request(ControlCommand.TestFocusState, ["shift-down"]);
+    try {
+      pressT(frame);
+      f = await expectCorner(frame, dir, "key-prev", kDraculaBg);
+    } finally {
+      await client.request(ControlCommand.TestFocusState, ["shift-up"]);
+    }
     if (f) failures.push(f);
 
     await client.quit();

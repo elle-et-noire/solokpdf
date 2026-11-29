@@ -1,6 +1,6 @@
 ---
 id: "017"
-status: Proposed
+status: Accepted
 date: "2026-11-29"
 ---
 
@@ -29,7 +29,7 @@ SolokPDF Win32 のアプリ UI は英語で提供する。Change Language をメ
 
 ## 参照
 
-2026-11-29 に依頼者から UI の英語のみの方針を確認した。同日にローカル Debug 版で日本語を選び、翻訳リソースが 0 バイトで、表示が英語のままであることを確認した。`3df241765` の Release CI 定義には翻訳取得の手順がない。
+2026-11-29 に依頼者から英語のみの方針を確認した。独日翻訳を埋め込んだ Win32 Debug を非表示デスクトップで実行し、旧設定や起動引数に言語の指定があっても英語になることを確認した。 [設定・履歴・英語 UI の検証](../testing.md#settings-home-history-and-english-ui)
 
-- `ChangeLanguageWnd::FilterList`、`SetCurrentLangByCode`、`UiLanguage` の定義。 [ChangeLanguageDialog.cpp](../../../src/ChangeLanguageDialog.cpp) · [Translations.cpp](../../../src/shared/Translations.cpp) · [gen-settings.ts](../../../cmd/gen-settings.ts)
-- `translations.txt` の埋め込みと Release ビルド。 [pack-embedded-prebuild.cmd](../../../cmd/pack-embedded-prebuild.cmd) · [SolokPDF CI](../../../.github/workflows/solokpdf-ci.yml)
+- `SetCurrentLangByCode` の言語選択、`UiLanguage` の定義とパレットの `GetCommandVisibility`。 [Translations.cpp](../../../src/shared/Translations.cpp) · [gen-settings.ts](../../../cmd/gen-settings.ts) · [CommandAvailability.cpp](../../../src/shared/CommandAvailability.cpp)
+- `translations.txt` の埋め込み。 [pack-embedded-prebuild.cmd](../../../cmd/pack-embedded-prebuild.cmd)

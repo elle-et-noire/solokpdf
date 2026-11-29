@@ -1113,10 +1113,12 @@ MenuDef menuDefDocumentAIChat[] = {
 
 //[ ACCESSKEY_GROUP Context Menu (Document)
 MenuDef menuDefDocumentOperations[] = {
+#if !defined(SOLOKPDF_PDFIUM) || defined(SUMATRA_NG)
     {
         TrN("P&roperties"),
         CmdProperties,
     },
+#endif
     {
         TrN("Show PDF Info"),
         CmdPdfShowInfo,
@@ -1133,6 +1135,12 @@ MenuDef menuDefDocumentOperations[] = {
         TrN("Delete Pages From PDF"),
         CmdPdfDeletePages,
     },
+#if defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
+    {
+        TrN("Save Trimmed Pages As..."),
+        CmdSaveTrimmedPagesAs,
+    },
+#endif
     {
         TrN("Merge PDF..."),
         CmdMergePDF,
@@ -1193,10 +1201,12 @@ MenuDef menuDefDocumentOperations[] = {
         TrN("Convert CAJ to PDF..."),
         CmdConvertCajToPDF,
     },
+#if !defined(SOLOKPDF_PDFIUM) || defined(SUMATRA_NG)
     {
         TrN("Show in fo&lder"),
         CmdShowInFolder,
     },
+#endif
     {
         {},
         0,

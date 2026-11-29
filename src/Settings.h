@@ -140,7 +140,7 @@ struct Shortcut {
 
 // color themes
 struct Theme {
-    // name of the theme, as shown in the Settings / Theme menu
+    // name shown in the theme picker
     Str name;
     // color of text in menus, toolbar, tabs and sidebars
     ParsedColor textColor;
@@ -992,8 +992,7 @@ struct Settings {
     // background process
     Str thumbnailsType;
     // file open dialog used by Open File: empty or os (standard Windows
-    // file picker), or sumatrapdf (Navigate Files in Folder). Toggled by
-    // Settings / SumatraPDF File Picker
+    // file picker), or sumatrapdf (Navigate Files in Folder)
     Str filePicker;
     // up to 13 custom colors for the background color picker, separated by
     // space (e.g. '#ff0000 #00ff00 #0000ff')
@@ -1041,8 +1040,8 @@ struct Settings {
     // own colors); smart (recolor text and page background, keep
     // photos/images as-is — best for dark reading; default); legacy (also
     // recolor images; pre-3.7 invert-style). Does not change
-    // menus/toolbars — use Theme for UI chrome. Settings / Theme and the
-    // CmdSetDocumentColorsFollowTheme command set all three values.
+    // menus/toolbars — use Theme for UI chrome. The
+    // CmdSetDocumentColorsFollowTheme command sets all three values.
     // Shift+I (Invert Colors) is separate: it swaps the page colors for
     // the session whatever this is set to
     Str documentColorsFollowTheme;

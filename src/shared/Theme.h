@@ -6,6 +6,10 @@ enum class DocumentColorsFollowTheme;
 void SetTheme(Str name);
 void SetCurrentThemeFromSettings();
 void SetThemeByIndex(int themeIdx);
+#if defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
+void SetThemePreview(Str name);
+void EndThemePreview();
+#endif
 int ThemeGetCount();
 Str ThemeGetNameAt(int idx);
 int ThemeGetCurrentIndex();

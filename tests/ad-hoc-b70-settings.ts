@@ -1,28 +1,58 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import assert from "node:assert/strict";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { ControlCommand, type ControlClient } from "./control.ts";
-import { APP_NAME, assemblePdf, cmdId, makeTopBottomPdf, runStandalone, SETTINGS_FILE, tmpPath } from "./util.ts";
+import { ControlCommand, type ControlClient, type VirtCtrlInfo } from "./control.ts";
+import {
+  APP_NAME,
+  assemblePdf,
+  cmdId,
+  makeTopBottomPdf,
+  pollUntil,
+  runStandalone,
+  SETTINGS_FILE,
+  tmpPath,
+} from "./util.ts";
 import {
   choosePopupCommand,
+  findChildByClass,
   killAndWait,
   launchControlled,
+  moveTestCursor,
   pressKey,
   sendCommand,
   waitForContextMenu,
   waitToolWindow,
 } from "./win-automation.ts";
 import {
+  CBN_SELCHANGE,
+  CB_SETCURSEL,
+  clientToScreen,
   enumChildWindows,
+  enumWindows,
   getClassName,
+  getControlText,
   getFocusedHwnd,
   getMenuItemCount,
   getMenuItemId,
   getMenuItemText,
   getPopupMenuHandle,
+  getWindowOwner,
+  getWindowPid,
+  getWindowText,
+  isWindowEnabled,
+  isWindowVisible,
+  MK_LBUTTON,
+  packCoords,
   postMessage,
+  sendMessage,
   sendText,
   sleep,
+  VK_RETURN,
+  WM_CLOSE,
+  WM_COMMAND,
   WM_KEYDOWN,
+  WM_LBUTTONDOWN,
+  WM_LBUTTONUP,
 } from "./winapi.ts";
 
 async function adv(client: ControlClient, action: string, arg = 0): Promise<string> {
@@ -269,9 +299,7 @@ async function check(engine: string): Promise<void> {
   }
 }
 
-export async function testit(): Promise<void> {
-  await check("pdfium");
-  await check("mupdf");
+async function checkTranslatedSettings(): Promise<void> {
   const dir = tmpPath("b70-settings-german");
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, SETTINGS_FILE), "UiLanguage = de\nDefaultDisplayMode = continuous facing\n");
@@ -302,6 +330,157 @@ export async function testit(): Promise<void> {
     await client.quit().catch(() => {});
     await killAndWait(proc);
   }
+}
+
+async function checkSolokSettings(): Promise<void> {
+  const dir = tmpPath("b70-settings-themes");
+  mkdirSync(dir, { recursive: true });
+  const path = join(dir, SETTINGS_FILE);
+  const log = join(dir, "app.log");
+  rmSync(log, { force: true });
+  writeFileSync(
+    path,
+    "UiLanguage = de\nTheme = System\nLastLightTheme = Light Warm\nLastDarkTheme = Dark\n" +
+      "FilePicker = os\nVimKeys = false\nRestoreSession = false\nThemes [\n [\n" +
+      " Name = Test Palette\n TextColor = #abcdef\n BackgroundColor = #112233\n ]\n]\n" +
+      "Shortcuts [\n [\n  Cmd = CmdChangeLanguage\n  Key = Ctrl+F12\n ]\n]\n",
+  );
+  const { proc, client, frame } = await launchControlled(["-appdata", dir, "-lang", "ja", "-log-to-file", log], {
+    saveSettings: true,
+    env: { SUMATRA_DPI_OVERRIDE: "150", SOLOKPDF_BLOCK_SHELL_LAUNCH: "1" },
+  });
+  const paletteColors = async () =>
+    String((await client.request(ControlCommand.TestThemeWindows, []))[1]).split("\n")[0]!;
+  const open = async (cmd = "CmdOptions") => {
+    sendCommand(frame, cmdId(cmd));
+    return waitToolWindow(client, proc.pid!, "advanced-settings", { title: "Advanced Settings" });
+  };
+  const close = async (dialog: number, action: "save" | "cancel") => {
+    await adv(client, action);
+    await pollUntil(() => !isWindowVisible(dialog), Boolean, { error: "Settings did not close" });
+  };
+  const choose = async (dialog: number, field: number, label: string, start: string) => {
+    const labels = (await adv(client, "choices", field)).trim().split("\n");
+    const index = labels.indexOf(label);
+    assert.ok(index >= 0, label);
+    await adv(client, "open-choice", field);
+    const combo = findChildByClass(dialog, "ComboBox");
+    assert.ok(combo);
+    assert.equal(getControlText(combo), start);
+    sendMessage(combo, CB_SETCURSEL, index, 0);
+    sendMessage(dialog, WM_COMMAND, CBN_SELCHANGE << 16, combo);
+    return combo;
+  };
+  const click = async (dialog: number, control: VirtCtrlInfo) => {
+    const x = control.rect.x + Math.floor(control.rect.dx / 2);
+    const y = control.rect.y + Math.floor(control.rect.dy / 2);
+    const screen = clientToScreen(dialog, x, y);
+    await moveTestCursor(screen.x, screen.y, client);
+    postMessage(dialog, WM_LBUTTONDOWN, MK_LBUTTON, packCoords(x, y));
+    postMessage(dialog, WM_LBUTTONUP, 0, packCoords(x, y));
+  };
+  const theme = 10;
+  const picker = 11;
+  const vim = 12;
+  try {
+    const original = await paletteColors();
+    assert.deepEqual(await client.request(ControlCommand.TestShortcutsDialog, ["press", "", "Ctrl+F12"]), [
+      0,
+      "CmdChangeLanguage",
+    ]);
+    enumWindows((hwnd) => {
+      if (getWindowPid(hwnd) === proc.pid) assert.doesNotMatch(getWindowText(hwnd), /^Change Language/);
+      return true;
+    });
+    let dialog = await open("CmdOpenSettingsFile");
+    assert.ok(dialog, "The settings-file command did not open Settings");
+    const common = await adv(client, "common");
+    for (const label of [
+      "Theme|Theme",
+      "FilePicker|File picker",
+      "VimKeys|Vim-style keyboard shortcuts",
+      "ShowToc|Show the bookmarks sidebar when available",
+    ]) {
+      assert.ok(common.includes(label + "\n"), label);
+    }
+    assert.ok(!(await adv(client, "visible")).includes("UiLanguage"));
+    assert.ok((await adv(client, "choices", theme)).split("\n").includes("Light"));
+    for (const command of ["CmdChangeLanguage", "CmdOpenSettingsFile", "CmdConfigureRestrictedUse"]) {
+      const result = await client.request(ControlCommand.TestCommandVisibility, [command, "palette"]);
+      assert.match(String(result[1]), /vis=hide/, command);
+    }
+
+    const controls = (await client.virtTree(getClassName(dialog))).filter((c) => c.hwnd === dialog);
+    const openFile = controls.find((c) => c.text === "Open Settings File");
+    assert.ok(openFile, "Settings has no Open Settings File entry");
+    await click(dialog, openFile);
+    await pollUntil(() => readFileSync(log, "utf8").includes("Blocked shell launch during testing"), Boolean);
+    const restricted = controls.find((c) => c.text === "Configure Restricted Use...");
+    assert.ok(restricted, "Settings has no Restricted Use entry");
+    await click(dialog, restricted);
+    const profile = await pollUntil(
+      () => {
+        let found = 0;
+        enumWindows((hwnd) => {
+          if (getWindowPid(hwnd) === proc.pid && getWindowText(hwnd) === "Configure Restricted Use") found = hwnd;
+          return !found;
+        });
+        return found;
+      },
+      Boolean,
+      { error: "Restricted Use dialog did not open" },
+    );
+    assert.equal(getWindowOwner(profile), dialog);
+    assert.equal(isWindowEnabled(dialog), false);
+    postMessage(profile, WM_CLOSE, 0, 0);
+    await pollUntil(() => isWindowEnabled(dialog), Boolean);
+
+    await choose(dialog, theme, "Dracula", "Follow Windows");
+    assert.notEqual(await paletteColors(), original, "The built-in theme did not preview");
+    await close(dialog, "cancel");
+    assert.equal(await paletteColors(), original, "Cancel did not restore the system theme");
+    dialog = await open();
+    await choose(dialog, theme, "Test Palette", "Follow Windows");
+    assert.match(await paletteColors(), /text=efcdab/i, "The custom theme did not preview");
+    await close(dialog, "cancel");
+    assert.equal(await paletteColors(), original, "Cancel did not undo the custom preview");
+
+    dialog = await open();
+    const combo = await choose(dialog, picker, "Built-in file picker", "Windows file picker");
+    await pressKey(combo, VK_RETURN);
+    assert.match(await adv(client, "toggle-common", vim), /VimKeys=true/);
+    await close(dialog, "save");
+    const persisted = await saved(path, /^FilePicker\s*=\s*sumatrapdf$/m);
+    for (const line of [
+      "Theme = System",
+      "LastLightTheme = Light Warm",
+      "LastDarkTheme = Dark",
+      "UiLanguage = de",
+      "VimKeys = true",
+    ]) {
+      assert.ok(persisted.split(/\r?\n/).includes(line), line);
+    }
+
+    dialog = await open();
+    await choose(dialog, theme, "Test Palette", "Follow Windows");
+    await close(dialog, "save");
+    await saved(path, /^Theme\s*=\s*Test Palette$/m);
+    assert.match(await paletteColors(), /text=efcdab/i);
+    dialog = await open();
+    await choose(dialog, theme, "Follow Windows", "Test Palette");
+    await close(dialog, "save");
+    await saved(path, /^Theme\s*=\s*System$/m);
+  } finally {
+    await client.quit().catch(() => {});
+    await killAndWait(proc);
+  }
+}
+
+export async function testit(): Promise<void> {
+  await check("pdfium");
+  await check("mupdf");
+  if (APP_NAME === "SolokPDF") await checkSolokSettings();
+  else await checkTranslatedSettings();
   const customDir = tmpPath("b70-custom-shortcut");
   mkdirSync(customDir, { recursive: true });
   writeFileSync(

@@ -188,6 +188,11 @@ void ShortcutsWnd::RefreshCommands() {
     str::TrimWs(query);
     for (int i = 0; i < gCommandsCount; i++) {
         int id = gCommands[i].id;
+#ifdef SOLOKPDF_PDFIUM
+        if (id == CmdChangeLanguage || id == CmdContributeTranslation || id == CmdOpenSettingsFile) {
+            continue;
+        }
+#endif
         Str name = GetCommandName(id);
         Str desc = Tr(GetCommandDescription(id));
         TempStr keys = KeysForCommand(id);

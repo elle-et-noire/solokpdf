@@ -68,8 +68,22 @@ constexpr int kAdvSwatchDx = 12;
 constexpr int kAdvDotDx = 6;
 
 static const char* kCommonNames[] = {
-    "DefaultDisplayMode", "DefaultZoom",         "ShowToc",        "RememberStatePerDocument", "UseTabs",
-    "CheckForUpdates",    "RememberOpenedFiles", "RestoreSession", "InverseSearchCmdLine",     "EnableTeXEnhancements"};
+    "DefaultDisplayMode",
+    "DefaultZoom",
+    "ShowToc",
+    "RememberStatePerDocument",
+    "UseTabs",
+    "CheckForUpdates",
+    "RememberOpenedFiles",
+    "RestoreSession",
+    "InverseSearchCmdLine",
+    "EnableTeXEnhancements",
+#ifdef SOLOKPDF_PDFIUM
+    "Theme",
+    "FilePicker",
+    "VimKeys",
+#endif
+};
 
 static Str CommonLabel(Str name) {
     if (str::Eq(name, StrL("DefaultDisplayMode"))) return Tr("Default &Layout:");
@@ -82,6 +96,11 @@ static Str CommonLabel(Str name) {
     if (str::Eq(name, StrL("RestoreSession"))) return Tr("Reopen last &documents at startup");
     if (str::Eq(name, StrL("InverseSearchCmdLine"))) return Tr("Set inverse search command line");
     if (str::Eq(name, StrL("EnableTeXEnhancements"))) return Tr("Enable TeX enhancements");
+#ifdef SOLOKPDF_PDFIUM
+    if (str::Eq(name, StrL("Theme"))) return Tr("Theme");
+    if (str::Eq(name, StrL("FilePicker"))) return Tr("File picker");
+    if (str::Eq(name, StrL("VimKeys"))) return Tr("Vim-style keyboard shortcuts");
+#endif
     return {};
 }
 
@@ -107,13 +126,17 @@ enum class CommonEdit {
     None,
     Layout,
     Zoom,
-    Inverse
+    Inverse,
+    Theme,
 };
 
 static CommonEdit CommonEditFor(Str name) {
     if (str::Eq(name, StrL("DefaultDisplayMode"))) return CommonEdit::Layout;
     if (str::Eq(name, StrL("DefaultZoom"))) return CommonEdit::Zoom;
     if (str::Eq(name, StrL("InverseSearchCmdLine"))) return CommonEdit::Inverse;
+#ifdef SOLOKPDF_PDFIUM
+    if (str::Eq(name, StrL("Theme"))) return CommonEdit::Theme;
+#endif
     return CommonEdit::None;
 }
 
@@ -122,6 +145,16 @@ static Str CommonLayoutLabel(int i) {
         Tr("Automatic"),         Tr("Single Page"),          Tr("Facing"),     Tr("Book View"), Tr("Continuous"),
         Tr("Continuous Facing"), Tr("Continuous Book View"), Tr("Page Aspect")};
     return labels[i];
+}
+
+static Str SettingChoiceLabel([[maybe_unused]] Str name, Str value) {
+#ifdef SOLOKPDF_PDFIUM
+    if (str::Eq(name, StrL("Theme")) && str::EqI(value, StrL("System"))) return Tr("Follow Windows");
+    if (str::Eq(name, StrL("FilePicker"))) {
+        return str::EqI(value, StrL("sumatrapdf")) ? Tr("Built-in file picker") : Tr("Windows file picker");
+    }
+#endif
+    return value;
 }
 
 static TempStr CommonValueTemp(SettingItem* item, Str detected) {
@@ -134,6 +167,7 @@ static TempStr CommonValueTemp(SettingItem* item, Str detected) {
     }
     if (edit == CommonEdit::Zoom) return ZoomLevelStrExact(ZoomFromString(item->strVal, kZoomActualSize));
     if (edit == CommonEdit::Inverse && len(item->strVal) == 0 && !item->changed) return detected;
+    if (item->type == SettingType::String) return SettingChoiceLabel(item->name, item->strVal);
     return FormatSettingValueTemp(item);
 }
 
@@ -221,7 +255,7 @@ struct AdvancedSettingsWnd : WindowBase {
     bool editCreating = false;
     bool pendingCancelEdit = false;
 
-    // bottom buttons (layout-owned; Tab order Save → Cancel → Open → Help)
+    // bottom buttons (layout-owned)
     VirtButton* btnSave = nullptr;
     VirtButton* btnCancel = nullptr;
     VirtButton* btnOpenSettingsFile = nullptr;
@@ -267,6 +301,7 @@ struct AdvancedSettingsWnd : WindowBase {
     void OnSelectionChanged();
 
     Rect ValueRectForItem(int idx); // in listBox client coords
+    CommonEdit EditorForRow(int rowIdx) const;
     void BeginEditValue(int idx);
     bool RestoreSelectedDefault(bool isEditingValue, bool isEditingEnum);
     void CommitEditValue();
@@ -284,6 +319,7 @@ struct AdvancedSettingsWnd : WindowBase {
     void PostedRefocusEditValue();
 
     void OnOpenSettingsFile(VirtMouseEvent* ev = nullptr);
+    void OnRestrictedUse(VirtMouseEvent* ev);
     void OnHelp(VirtMouseEvent* ev = nullptr);
     void OnCancel(VirtMouseEvent* ev = nullptr);
     void OnSave(VirtMouseEvent* ev = nullptr);
@@ -292,6 +328,7 @@ struct AdvancedSettingsWnd : WindowBase {
 };
 
 static AdvancedSettingsWnd* gAdvancedSettingsWnd = nullptr;
+static void ShowRestrictedUseDialog(HWND owner);
 
 AdvancedSettingsWnd::~AdvancedSettingsWnd() {
     // editFilter, listBox and commentText are added to the layout; VBox owns
@@ -302,6 +339,9 @@ AdvancedSettingsWnd::~AdvancedSettingsWnd() {
     // covers every way the dialog goes away (Save, Cancel, Esc, the close box).
     // On Save the value is in gSettings by now, so dropping the preview
     // renders the same thing; on every other path it undoes the preview.
+#ifdef SOLOKPDF_PDFIUM
+    EndThemePreview();
+#endif
     EndPreviewSettingChange();
     delete editValue;
     delete dropDownValue;
@@ -538,7 +578,8 @@ void AdvancedSettingsWnd::DrawListBoxItem(VirtListBox::DrawItemEvent* ev) {
     // the value: muted when it is the default, the text color when not. A
     // color setting gets a swatch, an unsaved edit a yellow dot, before it
     Str detected = len(detectedEditors) > 0 ? detectedEditors[0] : Str{};
-    TempStr val = common ? CommonValueTemp(item, detected) : FormatSettingValueTemp(item);
+    TempStr val =
+        common ? CommonValueTemp(item, detected) : SettingChoiceLabel(item->name, FormatSettingValueTemp(item));
     Color valCol = ev->selected || SettingDiffersFromDefault(item) ? colText : colMuted;
     int valDx = std::min(gfx->MeasureText(val, font).dx, rcVal.dx);
     Rect r = rcVal;
@@ -662,6 +703,15 @@ void AdvancedSettingsWnd::CancelEditValue() {
 }
 
 // show a drop-down with the allowed values over the item's value rect
+CommonEdit AdvancedSettingsWnd::EditorForRow(int rowIdx) const {
+    SettingItem* item = model->ItemAt(rowIdx);
+    if (!item) {
+        return CommonEdit::None;
+    }
+    CommonEdit edit = CommonEditFor(item->name);
+    return model->rows[rowIdx].sectionIdx == commonSectionIdx || edit == CommonEdit::Theme ? edit : CommonEdit::None;
+}
+
 void AdvancedSettingsWnd::BeginEditEnum(int idx) {
     CancelEditValue();
     SettingItem* item = items[idx];
@@ -672,9 +722,7 @@ void AdvancedSettingsWnd::BeginEditEnum(int idx) {
     DropDown::CreateArgs args;
     args.parent = hwnd;
     args.font = GetFont();
-    int selected = listBox->GetCurrentSelection();
-    commonEdit = selected >= 0 && model->rows[selected].sectionIdx == commonSectionIdx ? CommonEditFor(item->name)
-                                                                                       : CommonEdit::None;
+    commonEdit = EditorForRow(listBox->GetCurrentSelection());
     args.isEditable = commonEdit == CommonEdit::Zoom || commonEdit == CommonEdit::Inverse;
     auto* c = new DropDown();
     // Suppress re-entrant CancelEditValue / CloseEnumEdit while Create and
@@ -712,11 +760,25 @@ void AdvancedSettingsWnd::BeginEditEnum(int idx) {
         for (Str editor : detectedEditors) vals.Append(editor);
         if (len(item->strVal) > 0 && vals.Find(item->strVal) < 0) vals.Append(item->strVal);
         if (len(item->strVal) == 0 && !item->changed && len(vals) > 0) currSel = 0;
+    } else if (commonEdit == CommonEdit::Theme) {
+        commonChoices.Append(StrL("System"));
+        for (int i = 0; i < ThemeGetCount(); i++) {
+            Str theme = ThemeGetNameAt(i);
+            if (!str::EqI(theme, StrL("System"))) commonChoices.Append(theme);
+        }
+        for (int i = 0; i < len(commonChoices); i++) {
+            Str value = commonChoices[i];
+            vals.Append(SettingChoiceLabel(item->name, value));
+            if (str::EqI(item->strVal, value)) currSel = i;
+        }
     } else {
         for (int i = 0; item->enumValues[i]; i++) {
-            vals.Append(Str(item->enumValues[i]));
+            vals.Append(SettingChoiceLabel(item->name, Str(item->enumValues[i])));
             if (str::EqI(item->strVal, Str(item->enumValues[i]))) currSel = i;
         }
+#ifdef SOLOKPDF_PDFIUM
+        if (str::Eq(item->name, StrL("FilePicker")) && len(item->strVal) == 0) currSel = 0;
+#endif
     }
     c->SetItems(vals);
     if (currSel >= 0) CbSetCurrentSelection(c, currSel);
@@ -815,7 +877,7 @@ void AdvancedSettingsWnd::OnEnumSelectionChanged() {
     int sel = CbGetCurrentSelection(dropDownValue);
     if (sel >= 0) {
         Color oldBg = ThemeWindowControlBackgroundColor();
-        if (commonEdit == CommonEdit::Layout) {
+        if (commonEdit == CommonEdit::Layout || commonEdit == CommonEdit::Theme) {
             str::ReplaceWithCopy(&item->strVal, commonChoices[sel]);
         } else if (commonEdit == CommonEdit::Zoom) {
             float zoom = zoomLevels[sel];
@@ -949,8 +1011,7 @@ void AdvancedSettingsWnd::ActivateItem(int lbIdx) {
         return;
     }
     int idx = model->rows[lbIdx].itemIdx;
-    if (item->enumValues ||
-        (model->rows[lbIdx].sectionIdx == commonSectionIdx && CommonEditFor(item->name) != CommonEdit::None)) {
+    if (item->enumValues || EditorForRow(lbIdx) != CommonEdit::None) {
         BeginEditEnum(idx);
         return;
     }
@@ -1092,6 +1153,10 @@ void AdvancedSettingsWnd::OnOpenSettingsFile(VirtMouseEvent*) {
     OpenSettingsFileInEditor();
 }
 
+void AdvancedSettingsWnd::OnRestrictedUse(VirtMouseEvent*) {
+    ShowRestrictedUseDialog(hwnd);
+}
+
 void AdvancedSettingsWnd::OnHelp(VirtMouseEvent*) {
     SumatraLaunchBrowser(Str(kSettingsDocsUrl));
 }
@@ -1129,7 +1194,6 @@ bool AdvancedSettingsWnd::HandleTabKey(bool isEditingValue, bool isEditingEnum) 
     } else if (isEditingEnum) {
         CloseEnumEdit(true);
     }
-    // the ring is the layout order: filter → list → Open → Help → Cancel → Save
     TabNavigate(IsShiftPressed());
     return true;
 }
@@ -1177,8 +1241,8 @@ bool AdvancedSettingsWnd::RestoreSelectedDefault(bool isEditingValue, bool isEdi
     }
     Color oldBg = ThemeWindowControlBackgroundColor();
     RestoreSettingDefault(item);
-    RefreshPreviewColors(oldBg);
     NoteItemEdited(item);
+    RefreshPreviewColors(oldBg);
     listBox->Invalidate();
     return true;
 }
@@ -1367,6 +1431,16 @@ void AdvancedSettingsWnd::RefreshPreviewColors(Color oldBg) {
 
 void AdvancedSettingsWnd::NoteItemEdited(SettingItem* item) {
     SetItemChanged(item);
+#ifdef SOLOKPDF_PDFIUM
+    if (str::Eq(item->name, StrL("Theme"))) {
+        if (item->changed) {
+            SetThemePreview(item->strVal);
+        } else {
+            EndThemePreview();
+        }
+        KeepFocus();
+    }
+#endif
     UpdateUnsavedRow();
 }
 
@@ -1533,14 +1607,30 @@ bool AdvancedSettingsWnd::Create(MainWindow* mainWin) {
         row->AddChild(hintRow);
         UpdateHints();
 
+        HBox* actions = row;
+#ifdef SOLOKPDF_PDFIUM
+        actions = new HBox();
+        actions->gap = DpiScale(kAdvGapDx);
+#endif
         PlatformFont* btnFont = DlgUiFont(kAdvTextFontPx);
         btnOpenSettingsFile = NewDlgButton(hwnd, Tr("Open Settings File"), btnFont, DlgButtonStyle::Ghost, false);
         btnOpenSettingsFile->onClick =
             MkMethod1<AdvancedSettingsWnd, VirtMouseEvent*, &AdvancedSettingsWnd::OnOpenSettingsFile>(this);
-        row->AddChild(btnOpenSettingsFile);
+        actions->AddChild(btnOpenSettingsFile);
+#ifdef SOLOKPDF_PDFIUM
+        auto* btnRestricted =
+            NewDlgButton(hwnd, Tr("Configure Restricted Use..."), btnFont, DlgButtonStyle::Ghost, false);
+        btnRestricted->onClick =
+            MkMethod1<AdvancedSettingsWnd, VirtMouseEvent*, &AdvancedSettingsWnd::OnRestrictedUse>(this);
+        actions->AddChild(btnRestricted);
+#endif
         btnHelp = NewDlgButton(hwnd, Tr("Help"), btnFont, DlgButtonStyle::Ghost, false);
         btnHelp->onClick = MkMethod1<AdvancedSettingsWnd, VirtMouseEvent*, &AdvancedSettingsWnd::OnHelp>(this);
-        row->AddChild(btnHelp);
+        actions->AddChild(btnHelp);
+#ifdef SOLOKPDF_PDFIUM
+        vbox->AddChild(new Padding(actions, DpiScaledInsets(0, kAdvPadDx)));
+#endif
+
         row->AddChild(new Spacer(0, 0), 1);
 
         auto* unsaved = new HBox();
@@ -2052,7 +2142,6 @@ struct RestrictedUseListBox : VirtListBox {
 };
 
 struct RestrictedUseWnd : WindowBase {
-    MainWindow* win = nullptr;
     RestrictedUseConfig config;
     RestrictedUseListBox* listBox = nullptr;
     VirtFixedLinesText* commentText = nullptr;
@@ -2061,7 +2150,7 @@ struct RestrictedUseWnd : WindowBase {
     ILayout* deleteLayout = nullptr;
     PlatformFont* fontBold = nullptr;
 
-    bool Create(MainWindow* mainWin);
+    bool Create(HWND owner);
     void ToggleSelected();
     void UpdateSelection();
     void UpdateButtons();
@@ -2181,15 +2270,14 @@ void RestrictedUseWnd::OnHelp(VirtMouseEvent*) {
     SumatraLaunchBrowser(Str(kRestrictedUseDocsUrl));
 }
 
-bool RestrictedUseWnd::Create(MainWindow* mainWin) {
-    win = mainWin;
+bool RestrictedUseWnd::Create(HWND owner) {
     TempStr path = GetPathInExeDirTemp(Str(kRestrictionsFileName));
     bool exists = file::Exists(path);
     LoadRestrictedUseConfig(config, exists ? file::ReadFile(path) : Str(),
                             exists ? RestrictedUseFile::Exists : RestrictedUseFile::Missing);
 
     CreateCustomArgs args;
-    args.owner = win ? win->hwndFrame : nullptr;
+    args.owner = owner;
     args.title = Tr("Configure Restricted Use");
     args.visible = false;
     args.style = WS_POPUPWINDOW | WS_CAPTION;
@@ -2254,7 +2342,7 @@ bool RestrictedUseWnd::Create(MainWindow* mainWin) {
 
     layout = new Padding(vbox, DpiScaledInsets(4, 8));
     UpdateButtons();
-    SizeToLayout(this, layout, DpiScale(520), 0, win ? win->hwndFrame : nullptr);
+    SizeToLayout(this, layout, DpiScale(520), 0, owner);
     UpdateTheme();
     SetIsVisible(true);
     vroot->SetFocus(list);
@@ -2271,17 +2359,17 @@ static void CloseRestrictedUseWnd(WindowBase::CloseEvent*) {
     }
 }
 
-void ShowConfigureRestrictedUseDialog(MainWindow* win) {
+static void ShowRestrictedUseDialog(HWND owner) {
     if (!CanWriteRestrictedUseConfig()) {
         Str msg = fmt(Tr("%s cannot create files in its installation folder.").s, StrL(kAppName));
         if (!IsProcessRunningElevated()) {
-            int res = MsgBox(win ? win->hwndFrame : nullptr, Tr("Administrator access is required. Restart elevated?"),
+            int res = MsgBox(owner, Tr("Administrator access is required. Restart elevated?"),
                              Tr("Configure Restricted Use"), MB_YESNO | MB_ICONERROR);
             if (res == IDYES) {
                 LaunchElevated(GetSelfExePathTemp(), StrL("-configure-restricted-use"));
             }
         } else {
-            MsgBox(win ? win->hwndFrame : nullptr, msg, Tr("Configure Restricted Use"), MB_OK | MB_ICONERROR);
+            MsgBox(owner, msg, Tr("Configure Restricted Use"), MB_OK | MB_ICONERROR);
         }
         return;
     }
@@ -2295,10 +2383,14 @@ void ShowConfigureRestrictedUseDialog(MainWindow* win) {
     wnd->onClose = MkFunc1Void<WindowBase::CloseEvent*>(CloseRestrictedUseWnd);
     wnd->onKeyDown = MkMethod1<RestrictedUseWnd, KeyEvent*, &RestrictedUseWnd::OnKeyDown>(wnd);
     wnd->SetFont(GetAppFont());
-    if (!wnd->Create(win)) {
+    if (!wnd->Create(owner)) {
         delete wnd;
         return;
     }
     gRestrictedUseWnd = wnd;
-    RunModalWindow(wnd->hwnd, win ? win->hwndFrame : nullptr);
+    RunModalWindow(wnd->hwnd, owner);
+}
+
+void ShowConfigureRestrictedUseDialog(MainWindow* win) {
+    ShowRestrictedUseDialog(win ? win->hwndFrame : nullptr);
 }

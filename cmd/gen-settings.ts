@@ -272,7 +272,7 @@ const ebookUI: Field[] = [
 // their doc comments because it's the main thing you need to know when writing
 // a custom theme
 const theme: Field[] = [
-  field("Name", Str, "", "name of the theme, as shown in the Settings / Theme menu"),
+  field("Name", Str, "", "name shown in the theme picker"),
   field("TextColor", Color, "", "color of text in menus, toolbar, tabs and sidebars"),
   field(
     "BackgroundColor",
@@ -1573,7 +1573,7 @@ const globalPrefs: Field[] = [
     Str,
     "",
     "file open dialog used by Open File: empty or os (standard Windows file picker), " +
-      "or sumatrapdf (Navigate Files in Folder). Toggled by Settings / SumatraPDF File Picker",
+      "or sumatrapdf (Navigate Files in Folder)",
   )
     .enum(["os", "sumatrapdf"])
     .emptyMeans("os")
@@ -2122,7 +2122,7 @@ const globalPrefs: Field[] = [
       "use theme colors for the page. Values: off (document's own colors); " +
       "smart (recolor text and page background, keep photos/images as-is — best for dark reading; default); " +
       "legacy (also recolor images; pre-3.7 invert-style). Does not change menus/toolbars — use Theme " +
-      "for UI chrome. Settings / Theme and the CmdSetDocumentColorsFollowTheme command set " +
+      "for UI chrome. The CmdSetDocumentColorsFollowTheme command sets " +
       "all three values. Shift+I (Invert Colors) is separate: it swaps the page colors for " +
       "the session whatever this is set to",
   )

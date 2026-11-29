@@ -8373,10 +8373,14 @@ static void FinishDeferredMainWindowDpiRefresh(MainWindow* win) {
 }
 
 void SetCurrentLanguageAndRefreshUI(Str langCode) {
-    if (len(langCode) == 0 || str::Eq(langCode, trans::GetCurrentLangCode())) {
+    Str previous = trans::GetCurrentLangCode();
+    if (len(langCode) == 0 || str::Eq(langCode, previous)) {
         return;
     }
     SetCurrentLang(langCode);
+    if (str::Eq(previous, trans::GetCurrentLangCode())) {
+        return;
+    }
 
     for (MainWindow* win : gWindows) {
         RebuildMenuBarForWindow(win);
@@ -11825,7 +11829,9 @@ static LRESULT FrameOnCommand(MainWindow* win, HWND hwnd, UINT msg, WPARAM wp, L
         }
 
         case CmdChangeLanguage:
+#ifndef SOLOKPDF_PDFIUM
             ShowChangeLanguageDialog(win);
+#endif
             break;
 
         case CmdToggleBookmarks:
@@ -12232,7 +12238,11 @@ static LRESULT FrameOnCommand(MainWindow* win, HWND hwnd, UINT msg, WPARAM wp, L
             break;
 
         case CmdOpenSettingsFile:
+#ifdef SOLOKPDF_PDFIUM
+            ShowAdvancedSettingsDialog(win);
+#else
             OpenSettingsFileInEditor();
+#endif
             break;
 
         case CmdChangeTheme:

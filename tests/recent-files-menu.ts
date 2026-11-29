@@ -1,18 +1,32 @@
-// The recent files at the bottom of the File menu are CmdFileHistory commands
+// In SumatraPDF the File menu's recent files are CmdFileHistory commands
 // carrying the file path as an argument: each entry needs its own id, the id
 // must survive a menu rebuild, and invoking it must open that file.
+// SolokPDF opens history from Home and uses Ctrl+Shift+T for closed tabs.
+import assert from "node:assert/strict";
 import { join } from "node:path";
-import { ControlCommand } from "./control.ts";
-import { ROOT, USE_NG, cmdId, runStandalone } from "./util.ts";
-import { killAndWait, launchControlled, pressKey, waitForContextMenu, waitForTitle } from "./win-automation.ts";
+import { ControlCommand, waitForHome, type ControlClient } from "./control.ts";
+import { APP_NAME, ROOT, USE_NG, cmdId, runStandalone } from "./util.ts";
+import {
+  findCanvas,
+  findChildByClass,
+  killAndWait,
+  launchControlled,
+  pressKey,
+  waitForContextMenu,
+  waitForTitle,
+} from "./win-automation.ts";
 import {
   getMenuItemCount,
   getMenuItemId,
   getMenuItemText,
+  getFocusedHwnd,
   getPopupMenuHandle,
   postMessage,
   sendMessage,
+  sendText,
   VK_ESCAPE,
+  VK_RETURN,
+  WM_KEYDOWN,
 } from "./winapi.ts";
 
 const WM_COMMAND = 0x0111;
@@ -63,12 +77,44 @@ async function fileMenuIds(
   return ids;
 }
 
+async function checkSolokHistory(frame: number, client: ControlClient): Promise<void> {
+  assert.deepEqual(await fileMenuIds(frame, ["issue-1189", "issue-3219"], client), [0, 0]);
+
+  const press = async (mods: string[], wait: () => Promise<unknown>) => {
+    await client.request(ControlCommand.TestFocusState, ["activate"]);
+    for (const mod of mods) await client.request(ControlCommand.TestFocusState, [`${mod}-down`]);
+    try {
+      postMessage(getFocusedHwnd(frame) || frame, WM_KEYDOWN, 0x54 /* T */, 0);
+      await wait();
+    } finally {
+      for (const mod of mods) await client.request(ControlCommand.TestFocusState, [`${mod}-up`]);
+    }
+  };
+  sendMessage(frame, WM_COMMAND, cmdId("CmdCloseCurrentDocument"), 0);
+  await waitForTitle(frame, (t) => t.includes("issue-1189"));
+  await press(["ctrl", "shift"], () => waitForTitle(frame, (t) => t.includes("issue-3219")));
+  sendMessage(frame, WM_COMMAND, cmdId("CmdCloseCurrentDocument"), 0);
+  await press(["ctrl"], () => waitForHome(client, (s) => s.entries >= 2, "Home did not list the opened documents"));
+  const canvas = findCanvas(frame);
+  const edit = findChildByClass(canvas, "Edit");
+  assert.ok(edit, "Home search is missing");
+  sendText(edit, "issue-3219");
+  const found = await waitForHome(client, (s) => s.entries === 1, "Home did not filter the file history");
+  assert.equal(found.path, docB);
+  await pressKey(canvas, VK_RETURN, 0);
+  await waitForTitle(frame, (t) => t.includes("issue-3219"));
+}
+
 export async function testit(): Promise<void> {
   const { proc, client, frame } = await launchControlled([docA, docB]);
   try {
     await waitForTitle(frame, (t) => t.includes("issue-3219"));
     // the File menu only exists as a menu bar, which is off by default here
     sendMessage(frame, WM_COMMAND, cmdId("CmdToggleMenuBar"), 0);
+    if (APP_NAME === "SolokPDF" && !USE_NG) {
+      await checkSolokHistory(frame, client);
+      return;
+    }
 
     const [idA, idB] = await fileMenuIds(frame, ["issue-1189", "issue-3219"], client);
     if (!idA || !idB) {

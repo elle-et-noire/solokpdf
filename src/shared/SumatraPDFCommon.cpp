@@ -157,11 +157,15 @@ FileEBookUI* GetFileEBookUI(Str filePath) {
 }
 
 void SetCurrentLang(Str langCode) {
+#if defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
+    trans::SetCurrentLangByCode(langCode);
+#else
     if (len(langCode) == 0) {
         return;
     }
     str::ReplaceWithCopy(&gSettings->uiLanguage, langCode);
     trans::SetCurrentLangByCode(gSettings->uiLanguage);
+#endif
 }
 
 void InitializePolicies(bool restrict) {

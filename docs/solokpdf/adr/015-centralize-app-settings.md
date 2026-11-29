@@ -1,6 +1,6 @@
 ---
 id: "015"
-status: Proposed
+status: Accepted
 date: "2026-11-29"
 ---
 
@@ -20,6 +20,7 @@ SolokPDF Win32 の Settings メニューでは、設定画面、テーマ一覧�
 
 - 設定を探す場所が一つになる。メニューからテーマを即時に切り替える経路はなくなるため、既存のテーマ切替コマンド、パレットからの実行、キー割当を保つ。
 - プレビューの取り消しでは、配色と Follow Windows の選択を元に戻す。保存済みのテーマ名とカスタムテーマの定義は引き続き読み込む。
+- 旧 `CmdOpenSettingsFile` のキー割当からは Settings を開く。
 
 ## 検討した案
 
@@ -32,8 +33,8 @@ SolokPDF Win32 の Settings メニューでは、設定画面、テーマ一覧�
 
 ## 参照
 
-2026-11-29 に `3df241765` のメニュー定義と設定画面を照合した。
+2026-11-29 に Win32 のメニューと設定画面を照合し、非表示デスクトップの Debug で設定とテーマ操作を確認した。
 
-- `solokSettings`、`solokAdvanced`、`AppendThemesToMenu`、`Theme` の設定定義。 [Menu.cpp](../../../src/Menu.cpp) · [gen-settings.ts](../../../cmd/gen-settings.ts)
-- `OpenSettingsFileInEditor` と設定画面下部のボタン、`CollectSettingFieldsInStruct` の編集対象。 [AdvancedSettingsDialog.cpp](../../../src/AdvancedSettingsDialog.cpp) · [AppSettings.cpp](../../../src/shared/AppSettings.cpp)
-- `CreateThemeCommands` のテーマ一覧と `ChangeThemeWnd::ApplyPreview`、`OnCancel`。 [Theme.cpp](../../../src/shared/Theme.cpp) · [ChangeThemeDialog.cpp](../../../src/ChangeThemeDialog.cpp)
+- `solokSettings` と設定画面の選択欄・下部ボタン。 [Menu.cpp](../../../src/Menu.cpp) · [AdvancedSettingsDialog.cpp](../../../src/AdvancedSettingsDialog.cpp)
+- テーマ一覧の `CreateThemeCommands` とプレビューの `SetThemePreview`、`EndThemePreview`。 [Theme.cpp](../../../src/shared/Theme.cpp)
+- [設定・履歴・英語 UI の検証](../testing.md#settings-home-history-and-english-ui)

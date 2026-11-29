@@ -396,7 +396,6 @@ static MenuDef solokPageView[] = {
     {TrN("&Trim Empty Margins"), CmdToggleTrimEmptyMargins},
     {TrN("Trim Pages To Selection"), CmdTrimPagesToSelection},
     {TrN("Show Whole Pages"), CmdShowWholePages},
-    {TrN("Save Trimmed Pages As..."), CmdSaveTrimmedPagesAs},
     {TrN("Read &Columns"), CmdToggleReadColumns},
     {TrN("Read Columns: Show &Whole Page"), CmdToggleColumnsWholePage},
     {TrN("Mirror Pages"), CmdToggleMirror},
@@ -481,20 +480,9 @@ static MenuDef solokTools[] = {
     {},
 };
 
-static MenuDef solokAdvanced[] = {
-    {TrN("&Open Advanced Settings File..."), CmdOpenSettingsFile},
-    {TrN("Configure &Restricted Use..."), CmdConfigureRestrictedUse},
-    {},
-};
-
 static MenuDef solokSettings[] = {
     {TrN("&Settings..."), CmdOptions},
-    {TrN("&Theme"), (UINT_PTR)menuDefThemes},
-    {TrN("Change Language"), CmdChangeLanguage},
     {TrN("Customize &Keyboard Shortcuts..."), CmdCustomizeShortcuts},
-    {TrN("Use SumatraPDF File Picker"), CmdToggleFilePicker},
-    {TrN("Vim Key Mode"), CmdToggleVimKeys},
-    {TrN("Advanced"), (UINT_PTR)solokAdvanced},
     {},
 };
 
@@ -673,56 +661,6 @@ static MenuDef solokHomeView[] = {
     {},
 };
 
-static Str SolokMenuTitle(Str title) {
-    if (str::Eq(trans::GetCurrentLangCode(), StrL("ja"))) {
-        static const struct {
-            Str en;
-            Str ja;
-        } labels[] = {
-            {StrL("&Tools"), StrL("ツール(&T)")},
-            {StrL("Other Ways to Open"), StrL("他の方法で開く")},
-            {StrL("Open Externally or Send"), StrL("外部で開く・送る")},
-            {StrL("File &Management"), StrL("ファイル管理(&M)")},
-            {StrL("Fit Page"), StrL("ページに合わせる")},
-            {StrL("Page Display"), StrL("ページ表示")},
-            {StrL("Window Layout"), StrL("画面構成")},
-            {StrL("Tabs"), StrL("タブ")},
-            {StrL("Change Scrollbars (App-wide)..."), StrL("アプリ全体のスクロールバーを変更…")},
-            {StrL("PDF Operations"), StrL("PDF操作")},
-            {StrL("Measurement"), StrL("計測")},
-            {StrL("Advanced"), StrL("詳細設定")},
-            {StrL("Diagnostics"), StrL("診断")},
-            {StrL("Selection Actions"), StrL("選択の操作")},
-            {StrL("Select &Page Text"), StrL("このページのテキストを選択(&P)")},
-            {StrL("&Save Selection As Image..."), StrL("選択範囲を画像として保存…(&S)")},
-            {StrL("Open Link"), StrL("リンクを開く")},
-            {StrL("Go to Link Destination"), StrL("リンク先へ移動")},
-            {StrL("Open Attachment"), StrL("添付ファイルを開く")},
-            {StrL("Edit Comment"), StrL("コメントを編集")},
-            {StrL("Open in New Tab"), StrL("新しいタブで開く")},
-            {StrL("Open in New Window"), StrL("新しいウィンドウで開く")},
-            {StrL("List View"), StrL("一覧表示")},
-            {StrL("Thumbnail View"), StrL("サムネイル表示")},
-            {StrL("Sort by Most Recent"), StrL("最近開いた順")},
-            {StrL("Sort by Most Read"), StrL("よく読む順")},
-            {StrL("Show Reading Progress"), StrL("読書進捗を表示")},
-            {StrL("Trim Pages To &Selection"), StrL("選択範囲に合わせてページを切り抜く(&S)")},
-            {StrL("Image Actions"), StrL("画像の操作")},
-            {StrL("Copy Image"), StrL("画像をコピー")},
-            {StrL("Save Image..."), StrL("画像を保存…")},
-            {StrL("Replace &Image..."), StrL("画像を置換…(&I)")},
-            {StrL("Close Multiple Tabs"), StrL("まとめて閉じる")},
-            {StrL("Tab Details"), StrL("タブの詳細")},
-        };
-        for (const auto& label : labels) {
-            if (str::Eq(title, label.en)) {
-                return label.ja;
-            }
-        }
-    }
-    return trans::GetTranslation(title);
-}
-
 static MenuDef* GetLiveMenuDef(HMENU menu) {
     MENUINFO info{sizeof(info), MIM_MENUDATA};
     GetMenuInfo(menu, &info);
@@ -780,27 +718,24 @@ static int CanvasObjectPos(HMENU popup) {
 static void AddCanvasTarget(HMENU popup, IPageElement* elem, BuildMenuCtx* ctx) {
     int pos = CanvasObjectPos(popup);
     if (ctx->supportsAnnots && ctx->annotationUnderCursor) {
-        InsertMenuW(popup, pos++, MF_BYPOSITION | MF_STRING, kCanvasEditComment,
-                    CWStrTemp(SolokMenuTitle(StrL("Edit Comment"))));
+        InsertMenuW(popup, pos++, MF_BYPOSITION | MF_STRING, kCanvasEditComment, CWStrTemp(Tr("Edit Comment")));
     }
     IPageDestination* dest = elem ? elem->AsLink() : nullptr;
     if (!dest) return;
     Kind kind = dest->GetKind();
     if (PageDestHasAddress(dest) && (CanAccessDisk() || (gPluginMode && kind == kindDestinationLaunchURL))) {
-        InsertMenuW(popup, pos, MF_BYPOSITION | MF_STRING, kCanvasOpenLink,
-                    CWStrTemp(SolokMenuTitle(StrL("Open Link"))));
+        InsertMenuW(popup, pos, MF_BYPOSITION | MF_STRING, kCanvasOpenLink, CWStrTemp(Tr("Open Link")));
     } else if (kind == kindDestinationScrollTo || kind == kindDestinationMupdf || kind == kindDestinationDjVu) {
-        InsertMenuW(popup, pos, MF_BYPOSITION | MF_STRING, kCanvasFollowLink,
-                    CWStrTemp(SolokMenuTitle(StrL("Go to Link Destination"))));
+        InsertMenuW(popup, pos, MF_BYPOSITION | MF_STRING, kCanvasFollowLink, CWStrTemp(Tr("Go to Link Destination")));
     } else if (kind == kindDestinationLaunchEmbedded && CanAccessDisk()) {
-        InsertMenuW(popup, pos, MF_BYPOSITION | MF_STRING, kCanvasOpenAttachment,
-                    CWStrTemp(SolokMenuTitle(StrL("Open Attachment"))));
+        InsertMenuW(popup, pos, MF_BYPOSITION | MF_STRING, kCanvasOpenAttachment, CWStrTemp(Tr("Open Attachment")));
     }
 }
 #endif
 
 #define cmdIdInList(name) CmdIdInList(cmdId, name, dimof(name))
 
+#ifndef SOLOKPDF_PDFIUM
 static void AddFileMenuItem(HMENU menuFile, const FileHistoryEntry& fe, int index) {
     ReportIf(!menuFile);
     if (!menuFile) {
@@ -848,6 +783,7 @@ static void AppendRecentFilesToMenu(HMENU m) {
 
     InsertMenuW(m, CmdExit, MF_BYCOMMAND | MF_SEPARATOR, 0, nullptr);
 }
+#endif
 
 static void AppendCommandsToMenu(HMENU m, const Vec<CustomCommand*>& cmds, bool isEnabled) {
     for (CustomCommand* cmd : cmds) {
@@ -953,11 +889,6 @@ static void RemoveMissingViewers(HMENU menu, BuildMenuCtx* ctx) {
             MenuRemove(menu, cmdId);
         }
     }
-}
-
-static void DynamicPartOfFileMenu(HMENU menu, BuildMenuCtx* ctx) {
-    AppendRecentFilesToMenu(menu);
-    RemoveMissingViewers(menu, ctx);
 }
 
 void RemoveBadMenuSeparators(HMENU menu) {
@@ -1184,11 +1115,7 @@ HMENU BuildMenuFromDef(MenuDef* menuDef, HMENU menu, BuildMenuCtx* ctx) {
         noTranslate |= (subMenuDef == menuDefDebug);
         Str title = md.title;
         if (!noTranslate) {
-#ifdef SOLOKPDF_PDFIUM
-            title = SolokMenuTitle(md.title);
-#else
             title = Str(trans::GetTranslation(md.title));
-#endif
         }
 
         if (isSubMenu) {
@@ -1198,14 +1125,15 @@ HMENU BuildMenuFromDef(MenuDef* menuDef, HMENU menu, BuildMenuCtx* ctx) {
                 continue;
             }
             UINT flags = MF_POPUP | (disableMenu ? MF_DISABLED : MF_ENABLED);
-            if (subMenuDef == menuDefFile) {
-                DynamicPartOfFileMenu(subMenu, ctx);
-            }
 #ifdef SOLOKPDF_PDFIUM
             if (subMenuDef == menuDefZoom) {
                 BuildMenuZoom(subMenu);
             }
 #else
+            if (subMenuDef == menuDefFile) {
+                AppendRecentFilesToMenu(subMenu);
+                RemoveMissingViewers(subMenu, ctx);
+            }
             if (subMenuDef == menuDefReadAloud) {
                 SetReadAloudAppSubmenu(subMenu);
             }
@@ -1233,9 +1161,6 @@ HMENU BuildMenuFromDef(MenuDef* menuDef, HMENU menu, BuildMenuCtx* ctx) {
         }
     }
 #ifdef SOLOKPDF_PDFIUM
-    if (menuDef == solokFile) {
-        AppendRecentFilesToMenu(menu);
-    }
     if (menuDef == solokOpenExternal) {
         RemoveMissingViewers(menu, ctx);
     }
@@ -1404,7 +1329,8 @@ static void RebuildFileMenu(WindowTab* tab, HMENU menu) {
     AutoDelete delCtx(ctx);
     BuildMenuFromDef(def, menu, ctx);
 #ifndef SOLOKPDF_PDFIUM
-    DynamicPartOfFileMenu(menu, ctx);
+    AppendRecentFilesToMenu(menu);
+    RemoveMissingViewers(menu, ctx);
     RemoveBadMenuSeparators(menu);
 #endif
 }
@@ -1633,11 +1559,9 @@ void OnAboutContextMenu(MainWindow* win, Point pt, HomeMenuInput input) {
     if (file::Exists(path)) {
         int pos = 1;
         if (SettingsUseTabs()) {
-            InsertMenuW(popup, pos++, MF_BYPOSITION | MF_STRING, kHomeOpenNewTab,
-                        CWStrTemp(SolokMenuTitle(StrL("Open in New Tab"))));
+            InsertMenuW(popup, pos++, MF_BYPOSITION | MF_STRING, kHomeOpenNewTab, CWStrTemp(Tr("Open in New Tab")));
         }
-        InsertMenuW(popup, pos, MF_BYPOSITION | MF_STRING, kHomeOpenNewWindow,
-                    CWStrTemp(SolokMenuTitle(StrL("Open in New Window"))));
+        InsertMenuW(popup, pos, MF_BYPOSITION | MF_STRING, kHomeOpenNewWindow, CWStrTemp(Tr("Open in New Window")));
     }
 #endif
     MenuSetChecked(popup, CmdPinSelectedDocument, fs->isPinned);

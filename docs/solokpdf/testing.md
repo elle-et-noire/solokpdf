@@ -708,6 +708,25 @@ with 150% scaling.
   directions. `pdf-edit-toolbar-interaction` and `toolbar-hover-dropdown`
   check editing, the Save menu and saving in place.
 
+### Settings, Home history and English UI
+
+Run these tests on the hidden desktop for changes to ADR-015–017.
+
+- `ad-hoc-b70-settings` covers the theme choices, live preview, Cancel and Save,
+  the file picker and Vim defaults, and both Settings footer actions. It also
+  checks that a legacy language shortcut does not open a dialog and that Save
+  preserves the old `UiLanguage` value.
+- `ad-hoc-theme-keyboard` checks palette theme commands and T / Shift+T.
+- `recent-files-menu` checks that File omits history, Ctrl+Shift+T reopens a
+  closed tab, and Home search opens the matching file from the keyboard.
+- `solok-menu-layout` checks menu placement and English labels with
+  `UiLanguage = ja`. `command-palette-settings` checks that the palette omits
+  `UiLanguage`, including when a value is typed.
+
+For the 2026-11-29 verification, the Debug build included a temporary German and
+Japanese catalog with settings and menu labels. The app displayed English with
+both the old setting and `-lang ja`.
+
 ### Startup timeout diagnostics
 
 `ad-hoc-pdfium-window-bg` writes a separate startup log for each app launch.
