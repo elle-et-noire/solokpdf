@@ -185,7 +185,8 @@ enum class SignStage {
     Widget = 1,
     Options,
     Registered,
-    Digest
+    Digest,
+    WriteDigest = 7,
 };
 
 static void TestSignFailure(fz_context* ctx, SignStage stage) {
@@ -331,6 +332,14 @@ bool EngineMupdfSignDocument(EngineBase* engine, const PdfSignArgs& args, Str* e
         if (gForTesting && GetEnvironmentVariableW(L"SOLOKPDF_TEST_SIGN_FAILURE", failure, dimofi(failure)) == 1 &&
             failure[0] == L'0' + (int)SignStage::Digest) {
             signer->max_digest_size = FailSignDigest;
+        }
+        if (gForTesting && failure[0] == L'0' + (int)SignStage::WriteDigest) {
+            static const auto createDigest = signer->create_digest;
+            signer->create_digest = [](fz_context* ctx, pdf_pkcs7_signer* self, fz_stream*, unsigned char*,
+                                       size_t) -> int {
+                self->create_digest = createDigest;
+                fz_throw(ctx, FZ_ERROR_GENERIC, "injected signature write failure");
+            };
         }
 #endif
         if (args.imagePath) {

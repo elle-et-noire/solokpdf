@@ -254,6 +254,9 @@ enum class HeadingTocStart {
 void EngineMupdfStartHeadingToc(EngineBase* engine, const Func0& onDone, HeadingTocStart start);
 void EngineMupdfCancelHeadingToc(EngineBase* engine);
 TempStr EngineMupdfToolPasswordTemp(EngineBase* engine, Str srcPath);
+#if OS_WIN && defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
+bool MatchEncryptedToolInput(EngineBase*, Str source, Str copy, TempStr& password);
+#endif
 bool EngineMupdfSaveUpdated(EngineBase* engine, Str path, const ShowErrorCb& showErrorFunc);
 bool EngineMupdfCanSave(EngineBase* engine);
 bool EngineMupdfSaveCopy(EngineBase* engine, Str path, TempStr* password = nullptr);

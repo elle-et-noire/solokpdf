@@ -29,4 +29,4 @@ Win32 版では UI とワーカーが PDF の読み取りと描画で同じエ�
 
 - E18 の `fcaec8179`、操作側の読み取りを分けた `0d28f2ec0`、描画中断を広げた `b9fc2db89` と `d7adcbf5f`、既存の方針を維持した R12/R22。 [E18](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#e18-read-contracts-2026-11-10) · [E157](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#e157-closure)
 - `ForAction`、`KeyboardLinkFollowingRecompute`、`CachedTextForPage` と `TextForAction`、PDFium の `ReadOwnElements` と `TryFormHighlightRects`。 [DisplayModel.cpp](../../../src/shared/DisplayModel.cpp) · [LinkFollow.cpp](../../../src/shared/LinkFollow.cpp) · [EngineBase.cpp](../../../src/shared/EngineBase.cpp) · [EnginePdfium.cpp](../../../src/solokpdf/EnginePdfium.cpp)
-- 読み取り API の詳細、ロックの中断点、試験で確認した範囲。 [現行設計](../architecture.md#読み取り-api-の契約) · [競合の記録](../limitations.md#engine-contention-e133) · [読み取りの照合](inventory.md#読み取りで許す待機の照合)
+- 読み取り API の詳細、ロックの中断点、試験で確認した範囲。 [現行設計](../architecture.md#読み取り-api-の契約) · [競合の記録](../limitations.md#engine-contention-e133) · [読み取りの照合](inventory.md#読み取りで許す待機の照合) · [追加計測](inventory.md#読み取り待機の追加計測)

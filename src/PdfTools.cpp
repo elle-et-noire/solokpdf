@@ -284,6 +284,22 @@ WindowTab* PdfToolDialog::GetSourceTab() {
 
 bool PdfToolDialog::GetPdfInput(EngineBase* engine, PdfToolInput& input) {
     if (!EngineHasUnsavedAnnotations(engine)) {
+#if defined(SOLOKPDF_PDFIUM)
+        if (engine->isPasswordProtected || EngineMupdfIsEncrypted(engine)) {
+            input.copyPath = str::Dup(GetTempFilePathTemp(StrL("pdf-tool")));
+            TempStr password;
+            if (len(input.copyPath) == 0 || !file::Copy(input.copyPath, srcPath, false) ||
+                !MatchEncryptedToolInput(engine, srcPath, input.copyPath, password)) {
+                logf("GetPdfInput: changed or unreadable encrypted input '%s'\n", srcPath);
+                MessageBoxWarning(hwnd, StrL("The encrypted source changed or could not be read. Reopen the document."),
+                                  {});
+                return false;
+            }
+            input.path = CStrTemp(input.copyPath);
+            input.password = CStrTemp(password);
+            return true;
+        }
+#endif
         input.path = CStrTemp(srcPath);
         input.password = CStrTemp(EngineMupdfToolPasswordTemp(engine, srcPath));
         return true;
@@ -1211,12 +1227,7 @@ void ShowPdfDecryptDialog(MainWindow* win) {
         logf("ShowPdfDecryptDialog: '%s' is not encrypted, skipping\n", tab->filePath);
         return;
     }
-    Str pwd = Str(PdfToolPasswordTemp(win, tab->filePath));
-    if (len(pwd) == 0) {
-        logf("ShowPdfDecryptDialog: '%s' is encrypted but no password available\n", tab->filePath);
-        return;
-    }
-    logf("ShowPdfDecryptDialog: opening for '%s', password len: %d\n", tab->filePath, len(pwd));
+    logf("ShowPdfDecryptDialog: opening for '%s'\n", tab->filePath);
 
     auto* dlg = new PdfDecryptDialog();
     if (!dlg->Create(win, tab)) {

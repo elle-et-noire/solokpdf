@@ -15,8 +15,7 @@
 | 明示操作           | 平文 PDF の Encrypt が指定パスワードで開く暗号化出力を作り、暗号化 PDF の Decrypt が暗号化のない出力を作る。AES-256 の選択は Encrypt の実装を照合した。テキスト抽出は出力テキストを、画像変換は墨消しの画素を確認する。 [暗号化ツール試験](../../../tests/pdf-tools-encrypted.ts) · [PdfTools.cpp](../../../src/PdfTools.cpp)                                                                                                                                                                                                                                                               |
 | 履歴と外部変更     | RC4-40 を MuPDF の記憶済みキーだけで開き、更新時刻を変えると Decrypt が失敗して出力を作らず、開き直すと成功する。PDFium の DPAPI パスワードでは再オープンとページ抽出を確認する。33 MiB の PDF をパスワード入力中に差し替える試験は、記憶する指紋が保持した入力に対応することを確認する。 [復号試験](../../../tests/pdf-decrypt-remembered-key.ts) · [PDFium のパスワード試験](../../../tests/ad-hoc-pdfium-password.ts) · [E156](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#e156-retained-encrypted-pdf-fingerprint) |
 
-- **入力差し替え後の出力。** 単一入力のツールは版の不一致時にキーを渡さないが、入力パスは開き直す。サイズと更新時刻を維持した差し替えを区別できる保証はない。履歴の指紋を確認する処理とは別経路。
-- **空のユーザーパスワードで開ける暗号化 PDF。** 既存の Encrypt／Decrypt 試験は、パスワード入力が必要な PDF を使う。
+当時は入力パスの差し替えと、空のユーザーパスワードで開ける暗号化 PDF が未確認だった。 [暗号化 PDF の追加検証](#暗号化-pdf-の追加検証)
 
 ## SumatraPDF との共存の照合
 
@@ -70,8 +69,6 @@
 - **Explorer 拡張の CLSID 共有と一括解除は廃止した。** SolokPDF 専用 CLSID と DLL パスに基づく移行・解除を実装した。隔離レジストリでユーザー単位と全ユーザーの登録を再現し、旧登録の移行、他製品の登録の保持、明示切り替えを確認した。 [ADR-011 の決定](011-own-explorer-handler-registrations.md#決定) · [PreviewHandlersTest](../../../src/tests/Sumatra_ut.cpp)
 - **Merge PDF のサムネイルは保留。** テーマ色を使い、ファイル別の明度・コントラストとグレースケールは適用しない。E22 はこの挙動を維持した。表示補正が必要な利用者への影響は未評価。 [現行設計](../architecture.md#描画と色処理) · [E22](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#e22-cache-contracts-2026-11-10)
 
-読み取りの時間上限や署名保存の後段失敗は、既存の照合に検証課題として残した。
-
 ## メニューの見直し
 
 2026-11-29 に SolokPDF Win32 のメニューをレビューし、ADR-015〜017 と合わせて追加4件を採用した。 [ADR 一覧](README.md#一覧) · [現行仕様](../features.md#windows-menus)
@@ -85,10 +82,31 @@
 
 2026-11-29 に ADR-007 の共存試験を更新し、非表示デスクトップの Debug 版で PDFium と MuPDF を確認した。一時設定の `ReuseInstance = true` で起動すると、先に見つかる模擬フレームが同じクラス名でも、登録済みの SolokPDF で PDF が開いた。`-dde` の `WM_COPYDATA` を模擬 SolokPDF フレームが拒否した場合も、DDE で既存の SolokPDF が PDF を開いた。模擬 SumatraPDF フレームへの `WM_COPYDATA` は 0 件だった。 [共存試験](../../../tests/ad-hoc-solok-coexist.ts)
 
-## 次回の着手順
+## 読み取り待機の追加計測
 
-ローカルの Debug ビルドと自動試験で進める。アプリを起動する試験は非表示デスクトップで実行する。 [テスト手順](../testing.md#local-windows-runs)
+2026-11-29 に、リンク・画像・空のフォーム欄を含む生成 PDF を非表示デスクトップの Debug 版で計測した。paint の初回はオーバーレイを有効にする操作を含む。画像とフォームの hover は同じページでリンクを調べた後に測った。
 
-1. **ADR-008 の読み取り待機。** リンク・画像・フォームを含む PDF を生成し、既存の競合試験で初回とキャッシュ済みの hover・描画を計測する。ロック競合時に取得を見送る経路と、クリックで待機する経路を特定する。 [hover 試験](../../../tests/ad-hoc-e120-busy-hover.ts) · [描画の競合試験](../../../tests/ad-hoc-e128-busy-render.ts)
-2. **ADR-009 の署名保存。** 両エンジンで、保存先選択の取り消し、署名値の書き込み失敗、出力の公開失敗を自動化する。保存待ちの署名者、既存の編集、出力先の状態を確認し、再試行した PDF の署名を検証する。 [署名の失敗試験](../../../tests/sign-rollback.ts) · [全体保存の試験](../../../tests/atomic-pdf-save.ts)
-3. **ADR-006 の暗号化出力。** 生成 PDF を同名の平文 PDF や別キーの暗号化 PDF に差し替えるケースと、空のユーザーパスワードで開くケースを追加する。差し替えは元と同じサイズ・更新時刻の場合も試す。両エンジンで Encrypt／Decrypt の利用可否、通常ツールを含む出力の暗号化と本文、失敗時に出力が作られないことを確認する。 [暗号化ツール試験](../../../tests/pdf-tools-encrypted.ts)
+| エンジン | リンク hover 初回／再取得 | 画像 hover 初回／再取得 | フォーム hover 初回／再取得 | paint 初回／再描画／競合中 |
+| -------- | ------------------------- | ----------------------- | --------------------------- | -------------------------- |
+| PDFium   | 9.2／3.3 ms               | 0.3／0.2 ms             | 0.1／0.1 ms                 | 11.6／1.6／0.8 ms          |
+| MuPDF    | 5.2／2.8 ms               | 0.2／0.1 ms             | 0.1／0.1 ms                 | 6.5／1.6／1.6 ms           |
+
+- PDFium の全体ロックまたは MuPDF のページロックを保持すると、枠・フォーム強調の取得はその回を見送った。解放後の照会では要素2件と強調1件が取れた。 [hover・paint 試験の `--profile-reads`](../../../tests/ad-hoc-e120-busy-hover.ts)
+- 先読みが約1秒ロックを保持する間にリンクをクリックすると、PDFium は 990 ms、MuPDF は 1,002 ms で遷移した。両エンジンとも先読みの終了まで待った。 [描画競合試験の `--text-prefetch-only`](../../../tests/ad-hoc-e128-busy-render.ts)
+- 中断可能な描画中は両エンジンとも 82 ms でリンクのコンテキストメニューを開き、中断したタイルを再描画した。 [描画競合試験の `--link-menu-only`](../../../tests/ad-hoc-e128-busy-render.ts)
+
+## 署名保存の失敗時の結果
+
+2026-11-29 の非表示デスクトップの Debug 版で、両エンジンとも以下を再現した。いずれの失敗後も先行するフォーム編集はメモリに残った。 [署名試験の `--save-failures-only`](../../../tests/sign-rollback.ts)
+
+| 失敗箇所             | 失敗後と再試行の結果                                                                                                     |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| 保存先選択の取り消し | ファイルは作られず、準備した署名者は残り、再試行した PDF の署名を検証できた。                                            |
+| 増分保存の署名値生成 | `ByteRange` の書き込み後に失敗し、既存の出力が変わった。準備した署名者は残り、再試行で有効な署名を保存できた。           |
+| 全体保存の公開       | 読み取り専用の出力は保持され、一時出力は削除された。準備した署名者を失い、再試行は成功を返したが署名を検証できなかった。 |
+
+全体保存では MuPDF の `complete_signatures` が署名者を解放した後に `SavePdfFile` が出力を公開する。残る修正は、署名付き増分保存の出力を失敗から守り、全体保存では公開が完了するまで署名者を保持すること。再現用の `--save-failures-only` はこの二件を検出して失敗を返す。 [`complete_signatures`](../../../ext/mupdf/source/pdf/pdf-write.c) · [`SavePdfFile`](../../../src/shared/EngineMupdf.cpp) · [全体保存の試験](../../../tests/atomic-pdf-save.ts)
+
+## 暗号化 PDF の追加検証
+
+2026-11-29 の非表示デスクトップの Debug 版で両エンジンを確認した。Compress は平文 PDF や別キーの PDF への差し替えを拒否し、サイズと更新時刻が一致する場合も出力を作らなかった。元に戻して再試行すると、元の暗号化と本文を維持した。空のユーザーパスワードで開ける PDF は、Compress で暗号化を維持し、Decrypt で平文を作れた。復号後の PDF は Encrypt で暗号化し直せた。 [ADR-006](006-preserve-pdf-tool-encryption.md#決定) · [暗号化ツール試験の `--source-versions-only`](../../../tests/pdf-tools-encrypted.ts)

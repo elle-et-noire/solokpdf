@@ -1,12 +1,23 @@
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { strict as assert } from "node:assert";
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { ControlCommand, type ControlClient } from "./control.ts";
-import { verifyPdfSignature, writeTestPfx } from "./pki.ts";
-import { assemblePdf, runStandalone, tmpPath, USE_NG } from "./util.ts";
-import { killAndWait, launchControlled } from "./win-automation.ts";
+import { verifyPdfSignature, writeTestPfx, type TestCert } from "./pki.ts";
+import { APP_NAME, assemblePdf, cmdId, pollUntil, runStandalone, tmpPath, USE_NG } from "./util.ts";
+import { killAndWait, launchControlled, sendCommandAsync } from "./win-automation.ts";
+import { findTopWindow, isWindowVisible, postMessage, WM_CLOSE } from "./winapi.ts";
 
 const password = "sign-rollback-test";
-const stage = { widget: 1, options: 2, registered: 3, digest: 4, noJournal: 5, busyJournal: 6 };
+const stage = { widget: 1, options: 2, registered: 3, digest: 4, noJournal: 5, busyJournal: 6, writeDigest: 7 };
 type Mode = "clean" | "dirty" | "redo" | "pending" | "saved" | "malformed";
 
 async function query(client: ControlClient, ...args: (string | number)[]): Promise<string> {
@@ -37,6 +48,81 @@ function count(state: string, name: string): number {
   return Number(value[1]);
 }
 
+async function checkSaveFailure(
+  engine: string,
+  failure: "cancel" | "digest" | "publish",
+  certPath: string,
+  cert: TestCert,
+): Promise<string | null> {
+  const name = `${engine}-${failure}`;
+  const dir = mkdtempSync(tmpPath(`sign-save-${name}-`));
+  const source = join(dir, "source.pdf");
+  const dest = join(dir, "signed.pdf");
+  const revision = fixture(false, "dirty");
+  writeFileSync(source, revision, "latin1");
+  const log = join(dir, "app.log");
+  const { proc, client, frame } = await launchControlled(["-appdata", dir, "-log-to-file", log, source], {
+    env: { SOLOKPDF_ENGINE: engine },
+  });
+  try {
+    await client.waitForRenderIdle();
+    assert.equal((await client.setFormField(1, 0, "KEPT"))[0], 0);
+    assert.match(
+      await query(client, "sign", certPath, password, "", "", failure === "digest" ? stage.writeDigest : 0),
+      /^ok=1/,
+    );
+    const prepared = await query(client, "sign-state");
+    assert.equal(count(prepared, "pending"), 1);
+    assert.match(prepared, /\/V\s*\(KEPT\)/);
+    if (failure === "cancel") {
+      const saving = sendCommandAsync(frame, cmdId("CmdSaveAnnotationsNewFile"));
+      void saving.catch(() => {});
+      const dialog = await pollUntil(() => findTopWindow(proc.pid, "#32770"), isWindowVisible);
+      postMessage(dialog, WM_CLOSE, 0, 0);
+      await saving;
+      assert.equal(await query(client, "sign-state"), prepared);
+      assert.ok(!existsSync(join(dir, "source Copy.pdf")));
+    } else if (failure === "digest") {
+      copyFileSync(source, dest);
+      assert.equal(await query(client, "sign-save", dest), "save-failed");
+      assert.match(readFileSync(log, "utf8"), /injected signature write failure/);
+    } else {
+      copyFileSync(source, dest);
+      const before = readdirSync(dir).sort();
+      chmodSync(dest, 0o444);
+      try {
+        assert.equal(await query(client, "save-copy", dest), "saved=0");
+      } finally {
+        chmodSync(dest, 0o666);
+      }
+      assert.match(readFileSync(log, "utf8"), /cannot replace PDF/);
+      assert.equal(readFileSync(dest, "latin1"), revision);
+      assert.deepEqual(readdirSync(dir).sort(), before);
+    }
+    assert.equal(readFileSync(source, "latin1"), revision);
+    const after = await query(client, "sign-state");
+    assert.match(after, /\/V\s*\(KEPT\)/);
+    const destinationPreserved = !existsSync(dest) || readFileSync(dest, "latin1") === revision;
+    const retry = await query(client, failure === "publish" ? "save-copy" : "sign-save", dest);
+    const issues: string[] = [];
+    if (after !== prepared) issues.push(`prepared state changed (pending=${count(after, "pending")})`);
+    if (!destinationPreserved) issues.push("failed save changed the destination");
+    if (retry !== (failure === "publish" ? "saved=1" : "saved")) issues.push(`retry returned ${retry}`);
+    try {
+      verifyPdfSignature(dest, cert);
+    } catch (err) {
+      issues.push(`retry signature: ${(err as Error).message}`);
+    }
+    console.log(
+      `${name}: pending=${count(after, "pending")} dirty=${count(after, "dirty")} destination-preserved=${destinationPreserved} retry=${retry}`,
+    );
+    return issues.length ? `${name}: ${issues.join(", ")}` : null;
+  } finally {
+    client.close();
+    await killAndWait(proc);
+  }
+}
+
 export async function testit(): Promise<void> {
   if (USE_NG) {
     console.log("sign-rollback: skips ng's different control protocol");
@@ -46,6 +132,18 @@ export async function testit(): Promise<void> {
   mkdirSync(dir, { recursive: true });
   const certPath = join(dir, "signer.pfx");
   const cert = writeTestPfx(certPath, "Sign Rollback", password);
+  if (process.argv.includes("--save-failures-only")) {
+    assert.equal(APP_NAME, "SolokPDF");
+    const issues: string[] = [];
+    for (const engine of ["mupdf", "pdfium"]) {
+      for (const failure of ["cancel", "digest", "publish"] as const) {
+        const issue = await checkSaveFailure(engine, failure, certPath, cert);
+        if (issue) issues.push(issue);
+      }
+    }
+    if (issues.length) throw new Error(issues.join("\n"));
+    return;
+  }
   const broken = join(dir, "broken.png");
   writeFileSync(broken, "broken PNG");
 

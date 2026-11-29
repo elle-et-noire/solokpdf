@@ -11887,6 +11887,51 @@ TempStr EngineMupdfToolPasswordTemp(EngineBase* engine, Str srcPath) {
     return PdfKeyPasswordTemp(e);
 }
 
+#if OS_WIN && defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
+// Compare the private tool input before releasing the loaded document's key.
+bool MatchEncryptedToolInput(EngineBase* engine, Str source, Str copy, TempStr& password) {
+    auto* e = AnnotEngineMupdf(engine, EditorLoad::Load);
+    if (!e || !e->pdfdoc || !str::EqI(e->FilePath(), source) || !FileUnchangedSinceLoad(e, source)) {
+        return false;
+    }
+    ScopedRecursiveMutex lock(&e->docLock);
+    if (!e->pdfdoc->crypt || !e->pdfdoc->file) {
+        return false;
+    }
+
+    auto* ctx = e->Ctx();
+    fz_stream* current = nullptr;
+    bool same = false;
+    fz_var(current);
+    fz_var(same);
+    fz_try(ctx) {
+        current = fz_open_file_w(ctx, CWStrTemp(copy));
+        fz_stream* loaded = e->pdfdoc->file;
+        fz_seek(ctx, loaded, 0, SEEK_SET);
+        u8 a[16 * 1024], b[sizeof(a)];
+        i64 remaining = e->fileSizeAtLoad;
+        while (remaining > 0) {
+            size_t n = (size_t)std::min<i64>(remaining, sizeof(a));
+            if (fz_read(ctx, loaded, a, n) != n || fz_read(ctx, current, b, n) != n || memcmp(a, b, n) != 0) {
+                break;
+            }
+            remaining -= n;
+        }
+        same = remaining == 0 && fz_read_byte(ctx, loaded) == EOF && fz_read_byte(ctx, current) == EOF;
+    }
+    fz_always(ctx) {
+        fz_drop_stream(ctx, current);
+    }
+    fz_catch_report(ctx) {
+        return false;
+    }
+    if (same && e->isPasswordProtected) {
+        password = PdfKeyPasswordTemp(e);
+    }
+    return same;
+}
+#endif
+
 // Point the document at the whole file in memory. Takes the locks every
 // page-reading path takes, in the same order, so no thread is mid-read.
 static bool SwapDocFileToMemory(EngineMupdf* e, fz_buffer* bytes) {

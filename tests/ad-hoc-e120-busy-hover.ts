@@ -10,6 +10,7 @@
 //
 // Run: bun tools/solokpdf/run-hidden.ts -- bun tests/ad-hoc-e120-busy-hover.ts --no-build
 
+import { strict as assert } from "node:assert";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { goToPage } from "./ad-hoc-e123-busy-actions.ts";
@@ -24,6 +25,7 @@ import {
   getWindowPid,
   isWindowVisible,
   packCoords,
+  repaintWindow,
   sendMessage,
   WM_MOUSEMOVE,
 } from "./winapi.ts";
@@ -72,27 +74,30 @@ function shownTip(pid: number): number {
 }
 
 // another thread holds the lock the hover's lookup tries, as a render does
-async function holdLock(client: ControlClient, engine: Engine): Promise<number> {
-  const hook = engine === "pdfium" ? "hold-pdfium-lock" : "hold-editor-lock";
+async function holdLock(client: ControlClient, engine: Engine, mupdfLock = "hold-editor-lock"): Promise<number> {
+  const hook = engine === "pdfium" ? "hold-pdfium-lock" : mupdfLock;
   const res = await client.request(ControlCommand.TestCurrentPdf, [hook, HOLD_MS]);
   if (res[0] !== 0) throw new Error(`${engine}: ${hook}: ${res[1]}`);
   return Date.now();
 }
 
 // the cursor arrives at canvas point (x, y): Windows sends WM_SETCURSOR, then WM_MOUSEMOVE
-async function hoverAt(client: ControlClient, canvas: number, x: number, y: number, what: string): Promise<void> {
+async function hoverAt(client: ControlClient, canvas: number, x: number, y: number, what: string): Promise<number> {
   const s = clientToScreen(canvas, x, y);
   await moveTestCursor(s.x, s.y, client);
+  let elapsed = 0;
   for (const [msg, wp, lp] of [
     [WM_SETCURSOR, canvas, packCoords(HTCLIENT, WM_MOUSEMOVE)],
     [WM_MOUSEMOVE, 0, packCoords(x, y)],
   ] as const) {
-    const t = Date.now();
+    const t = performance.now();
     sendMessage(canvas, msg, wp, lp);
-    const ms = Date.now() - t;
+    const ms = performance.now() - t;
+    elapsed += ms;
     if (ms > MAX_HANDLE_MS)
       throw new Error(`${what}: the UI thread waited ${ms} ms for the lock (message 0x${msg.toString(16)})`);
   }
+  return elapsed;
 }
 
 async function check(engine: Engine): Promise<void> {
@@ -393,7 +398,103 @@ async function checkE122(engine: Engine, failures: string[]): Promise<void> {
   }
 }
 
+function readFixture(): string {
+  const content = "q 120 0 0 80 72 475 cm /Im0 Do Q";
+  return assemblePdf([
+    "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [7 0 R] /DA (/Helv 12 Tf 0 g) /DR << /Font << /Helv 8 0 R >> >> >> >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /XObject << /Im0 5 0 R >> >> /Contents 4 0 R /Annots [6 0 R 7 0 R] >>",
+    stream(content),
+    "<< /Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /ASCIIHexDecode /Length 8 >>\nstream\nff0000>\nendstream",
+    "<< /Type /Annot /Subtype /Link /Rect [72 675 192 725] /Border [0 0 0] /A << /S /URI /URI (https://example.com/read) >> >>",
+    "<< /Type /Annot /Subtype /Widget /P 3 0 R /F 4 /FT /Tx /T (empty) /Rect [330 275 530 325] >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+  ]);
+}
+
+async function profileReads(engine: Engine, entry: "hover" | "paint"): Promise<void> {
+  const dir = tmpPath(`adr-read-${engine}-${entry}`);
+  mkdirSync(dir, { recursive: true });
+  const file = join(dir, "doc.pdf");
+  writeFileSync(file, readFixture());
+  writeFileSync(join(dir, SETTINGS_FILE), "UiLanguage = en\nShowLinks = false\nHighlightFormFields = false\n");
+  const { proc, client, frame } = await launchControlled(
+    ["-appdata", dir, "-view", "single page", "-zoom", "fit page", file],
+    { env: { ...process.env, SOLOKPDF_ENGINE: engine } },
+  );
+  try {
+    await client.waitForRenderIdle();
+    const canvas = findCanvas(frame);
+    const paint = () => {
+      const start = performance.now();
+      repaintWindow(canvas);
+      return performance.now() - start;
+    };
+    if (entry === "hover") {
+      const { raw } = await client.layout();
+      const page = /page n=1 .* screen=(-?\d+),(-?\d+),(\d+),(\d+)/.exec(raw);
+      assert.ok(page, "missing page rectangle");
+      const [left, top, width, height] = page.slice(1).map(Number);
+      const hover = (x: number, y: number, what: string) =>
+        hoverAt(
+          client,
+          canvas,
+          Math.round(left + (width * x) / 612),
+          Math.round(top + (height * (PAGE_H - y)) / PAGE_H),
+          what,
+        );
+      for (const [what, x, y, cursor] of [
+        ["link", 130, 700, "hand"],
+        ["image", 130, 510, "arrow"],
+        ["form", 430, 300, "ibeam"],
+      ] as const) {
+        const first = await hover(x, y, what);
+        await waitCursor(client, cursor, what);
+        await hover(550, 150, "away");
+        const repeat = await hover(x, y, what);
+        await waitCursor(client, cursor, what);
+        await hover(550, 150, "away");
+        console.log(`${engine} ${what} hover: first ${first.toFixed(1)} ms, repeat ${repeat.toFixed(1)} ms`);
+      }
+    } else {
+      const first = performance.now();
+      for (const cmd of ["CmdToggleLinks", "CmdToggleImages", "CmdToggleHighlightFormFields"]) {
+        sendCommandSync(frame, cmdId(cmd));
+      }
+      paint();
+      const firstMs = performance.now() - first;
+      const repeat = paint();
+      const elements = () => testQuery(client, ["try-elements", 1]);
+      const highlights = () => testQuery(client, ["form-highlights", 1]);
+      assert.equal(await elements(), "ok=1 elements=2 links=1");
+      assert.match(await highlights(), /^rects=1\b/);
+      const start = await holdLock(client, engine, "hold-pages-lock");
+      const busy = paint();
+      assert.equal(await elements(), "ok=0 elements=0 links=0");
+      assert.equal(await highlights(), "rects=0");
+      checkHeld(start, "paint");
+      assert.ok(busy < MAX_HANDLE_MS, `paint waited ${busy} ms`);
+      await pollUntil(highlights, (s) => /^rects=1\b/.test(s));
+      assert.equal(await elements(), "ok=1 elements=2 links=1");
+      console.log(
+        `${engine} paint: enable overlays + first repaint ${firstMs.toFixed(1)} ms, repeat ${repeat.toFixed(1)} ms, busy ${busy.toFixed(1)} ms`,
+      );
+    }
+    if (engine === "pdfium") assert.equal(await testQuery(client, ["editor"]), "editor=none");
+  } finally {
+    client.close();
+    await killAndWait(proc);
+  }
+}
+
 export async function testit(): Promise<void> {
+  if (process.argv.includes("--profile-reads")) {
+    for (const engine of ["pdfium", "mupdf"] as const) {
+      await profileReads(engine, "hover");
+      await profileReads(engine, "paint");
+    }
+    return;
+  }
   await check("pdfium");
   await check("mupdf");
   const failures: string[] = [];

@@ -3,7 +3,17 @@
 // Their output must stay encrypted: only Decrypt PDF removes the password.
 
 import { strict as assert } from "node:assert";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { ControlCommand } from "./control.ts";
 import {
@@ -53,12 +63,18 @@ function encrypt(dir: string, method: string, fixture = makeTopBottomPdf(kPages)
 }
 
 // the output needs the original password, and has the wanted pages
-function checkEncryptedOutput(name: string, out: string, want: string[], notWant: string[] = []): string {
+function checkEncryptedOutput(
+  name: string,
+  out: string,
+  want: string[],
+  notWant: string[] = [],
+  password = kPassword,
+): string {
   if (!readFileSync(out).includes("/Encrypt")) {
     throw new Error(`pdf-tools-encrypted: ${name}: the output lost its encryption`);
   }
   const plain = `${out}.plain.pdf`;
-  const p = Bun.spawnSync([EXE, "clean", "-p", kPassword, "-D", out, plain]);
+  const p = Bun.spawnSync([EXE, "clean", "-p", password, "-D", out, plain]);
   if (p.exitCode !== 0) {
     throw new Error(`pdf-tools-encrypted: ${name}: the password doesn't open the output: ${p.stderr.toString()}`);
   }
@@ -82,7 +98,7 @@ async function stop(app: App): Promise<void> {
   await killAndWait(app.proc);
 }
 
-async function submitDialog(app: App, cmd: string, title: string, input = ""): Promise<string> {
+async function openDialog(app: App, cmd: string, title: string) {
   sendCommand(app.frame, cmdId(cmd));
   const dlg = await waitToolWindow(app.client, app.proc.pid!, "pdftool", { title });
   if (!dlg) {
@@ -99,7 +115,11 @@ async function submitDialog(app: App, cmd: string, title: string, input = ""): P
   if (!destEdit) {
     throw new Error(`pdf-tools-encrypted: '${title}' has no destination edit`);
   }
-  const dest = getControlText(destEdit);
+  return { dlg, destEdit, edits, dest: getControlText(destEdit) };
+}
+
+async function submitDialog(app: App, cmd: string, title: string, input = ""): Promise<string> {
+  const { dlg, destEdit, edits, dest } = await openDialog(app, cmd, title);
   if (input) {
     const extraEdit = edits.find((h) => h !== destEdit);
     if (!extraEdit) throw new Error(`pdf-tools-encrypted: '${title}' has no extra edit`);
@@ -443,6 +463,118 @@ async function checkMixedMerge(dir: string): Promise<void> {
   }
 }
 
+async function checkToolCommands(app: App, encrypted: boolean): Promise<void> {
+  for (const [cmd, visible] of [
+    ["CmdPdfEncrypt", !encrypted],
+    ["CmdPdfDecrypt", encrypted],
+  ] as const) {
+    const [status, result] = await app.client.request(ControlCommand.TestCommandVisibility, [cmd, "palette"]);
+    assert.equal(status, 0);
+    assert.equal(result, `cmd=${cmd} vis=${visible ? "show" : "hide"}`);
+  }
+}
+
+async function checkSourceVersions(dir: string, engine: string): Promise<void> {
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, SETTINGS_FILE), "UiLanguage = en\nReloadModifiedDocuments = false\n");
+  const options = { env: { SOLOKPDF_ENGINE: engine } };
+  const launch = (source: string, password = "") =>
+    launchControlled(["-appdata", dir, ...(password ? ["-pwd", password] : []), source], options);
+  const original = encrypt(dir, "aes-256", makeTextPdf("ORIGINAL PAYLOAD"));
+  const bytes = readFileSync(original);
+  const replacementDir = join(dir, "replacement");
+  mkdirSync(replacementDir, { recursive: true });
+  const other = readFileSync(encrypt(replacementDir, "aes-256", makeTextPdf("REPLACED PAYLOAD"), "different"));
+  const plain = Buffer.from(makeTextPdf("REPLACED PAYLOAD"));
+  const stamp = new Date("2026-01-01T00:00:00Z");
+  const changed = new Date("2026-01-02T00:00:00Z");
+  const source = join(dir, "source.pdf");
+  for (const [name, replacement] of [
+    ["plain", plain],
+    ["other-key", other],
+  ] as const) {
+    for (const sameTime of [false, true]) {
+      const size = Math.max(bytes.length, replacement.length);
+      const padded = (data: Buffer) => Buffer.concat([data, Buffer.alloc(size - data.length, 0x20)]);
+      writeFileSync(source, padded(bytes));
+      utimesSync(source, stamp, stamp);
+      const before = statSync(source, { bigint: true });
+      const app = await launch(source, kPassword);
+      try {
+        await app.client.waitForRenderIdle();
+        await checkToolCommands(app, true);
+        // Test the byte comparison even when the editor already knows the file version.
+        assert.equal((await app.client.request(ControlCommand.TestCurrentPdf, ["editor-text", 1]))[0], 0);
+        const { dlg, destEdit } = await openDialog(app, "CmdPdfCompress", "Compress PDF");
+        const destination = join(dir, `${name}-${sameTime}.pdf`);
+        rmSync(destination, { force: true });
+        sendText(destEdit, destination);
+        const moved = join(dir, "loaded.pdf");
+        renameSync(source, moved);
+        try {
+          writeFileSync(source, padded(replacement));
+          utimesSync(source, stamp, sameTime ? stamp : changed);
+          const after = statSync(source, { bigint: true });
+          assert.equal(after.size, before.size);
+          assert.equal(after.mtimeNs === before.mtimeNs, sameTime);
+          await pressEnter(destEdit);
+          const warning = await pollUntil(() => findTopWindow(app.proc.pid, "#32770"), isWindowVisible, {
+            error: `${engine}: no warning for ${name} replacement (same timestamp=${sameTime})`,
+          });
+          postMessage(warning, WM_CLOSE, 0, 0);
+          await pollUntil(
+            () => isWindowVisible(warning),
+            (visible) => !visible,
+          );
+          assert.ok(isWindowVisible(dlg), "the rejected tool closed");
+          assert.ok(!existsSync(destination), "replacement was exported");
+          assert.deepEqual(readFileSync(source), padded(replacement));
+        } finally {
+          rmSync(source, { force: true });
+          renameSync(moved, source);
+        }
+        await pressEnter(destEdit);
+        await pollUntil(() => existsSync(destination), Boolean, {
+          error: `${engine}: retry did not write ${destination}`,
+        });
+        checkEncryptedOutput(`${engine} retry`, destination, ["ORIGINAL PAYLOAD"], ["REPLACED PAYLOAD"]);
+        console.log(
+          `${engine}: rejected ${name} replacement (${sameTime ? "same" : "changed"} timestamp), retried original`,
+        );
+      } finally {
+        await stop(app);
+      }
+    }
+  }
+
+  const empty = encrypt(dir, "aes-128", makeTextPdf("EMPTY USER PASSWORD"), "");
+  const emptyLaunch = () => launch(empty);
+  for (const [cmd, title, encrypted] of [
+    ["CmdPdfCompress", "Compress PDF", true],
+    ["CmdPdfDecrypt", "Decrypt PDF", false],
+  ] as const) {
+    const app = await emptyLaunch();
+    try {
+      await app.client.waitForRenderIdle();
+      await checkToolCommands(app, true);
+      const out = await submitDialog(app, cmd, title);
+      if (encrypted) {
+        checkEncryptedOutput(title, out, ["EMPTY USER PASSWORD"], [], "");
+      } else {
+        assert.ok(!readFileSync(out).includes("/Encrypt"));
+        assert.match(extractPageText(out), /EMPTY USER PASSWORD/);
+        await app.client.waitForRenderIdle();
+        await checkToolCommands(app, false);
+        const reencrypted = await submitDialog(app, "CmdPdfEncrypt", "Encrypt PDF", kPassword);
+        checkEncryptedOutput("encrypt decrypted PDF", reencrypted, ["EMPTY USER PASSWORD"]);
+      }
+    } finally {
+      await stop(app);
+    }
+  }
+  console.log(`${engine}: empty-password Compress, Decrypt and explicit Encrypt OK`);
+}
+
 export async function testit(): Promise<void> {
   // ng's tool dialogs have no Win32 edit to drive
   if (USE_NG) {
@@ -453,11 +585,18 @@ export async function testit(): Promise<void> {
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
 
+  if (process.argv.includes("--source-versions-only")) {
+    assert.equal(APP_NAME, "SolokPDF");
+    for (const engine of ["pdfium", "mupdf"]) await checkSourceVersions(join(dir, engine), engine);
+    return;
+  }
+
   await checkRedactedTools(join(dir, "redacted"));
   await checkDirtyPageRanges(dir, []);
   const edited = join(dir, "edited");
   mkdirSync(edited);
   await checkDirtyPageRanges(edited, ["-pwd", kPassword]);
+  console.log("page ranges: unsaved annotations preserved");
 
   // unlocked with a key remembered in file history: the engine has no password
   const appdata = join(dir, "appdata");
@@ -489,6 +628,7 @@ export async function testit(): Promise<void> {
   if (!readFileSync(txt, "utf8").includes(kPage1)) {
     throw new Error("pdf-tools-encrypted: extract text: wrong text");
   }
+  console.log("remembered RC4 key: encrypted PDF and text outputs verified");
 
   // AES-256, opened with a password
   const aes = encrypt(dir, "aes-256");
@@ -496,6 +636,8 @@ export async function testit(): Promise<void> {
   checkEncryptedOutput("aes compress", await runDialog(withPwd, "CmdPdfCompress", "Compress PDF"), both);
   if (APP_NAME === "SolokPDF") {
     await checkMixedMerge(join(dir, "mixed-merge"));
+    console.log("mixed merge: encrypted pages and replacement inputs verified");
+    for (const engine of ["pdfium", "mupdf"]) await checkSourceVersions(join(dir, engine), engine);
   }
 }
 

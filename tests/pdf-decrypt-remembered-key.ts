@@ -5,6 +5,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  APP_NAME,
   EXE,
   USE_NG,
   cmdId,
@@ -16,7 +17,7 @@ import {
   SETTINGS_FILE,
 } from "./util.ts";
 import { launchControlled, pressEnter, sendCommand, waitToolWindow } from "./win-automation.ts";
-import { findChildWindow, getControlText } from "./winapi.ts";
+import { findChildWindow, findTopWindow, getControlText, isWindowVisible, postMessage, WM_CLOSE } from "./winapi.ts";
 
 export const kPassword = "pw";
 const kText = "decrypted line";
@@ -163,8 +164,19 @@ export async function testit(): Promise<void> {
     await pressEnter(edit);
     await pollUntil(
       () => (existsSync(log) ? readFileSync(log, "utf8") : ""),
-      (s) => s.includes("PdfDecryptDoIt: failed"),
+      (s) =>
+        s.includes(
+          APP_NAME === "SolokPDF" ? "GetPdfInput: changed or unreadable encrypted input" : "PdfDecryptDoIt: failed",
+        ),
     );
+    if (APP_NAME === "SolokPDF") {
+      const warning = await pollUntil(() => findTopWindow(first.proc.pid, "#32770"), isWindowVisible);
+      postMessage(warning, WM_CLOSE, 0, 0);
+      await pollUntil(
+        () => isWindowVisible(warning),
+        (visible) => !visible,
+      );
+    }
     if (existsSync(dest)) {
       throw new Error("pdf-decrypt-remembered-key: wrote a copy of a file that changed");
     }

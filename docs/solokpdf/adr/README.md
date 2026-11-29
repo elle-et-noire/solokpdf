@@ -25,7 +25,7 @@ SolokPDF Win32 版のエンジンの役割分担、文書の所有権、互換�
 | [ADR-016 ファイル履歴は Home から探して開く](016-browse-file-history-on-home.md)               | Accepted |
 | [ADR-017 SolokPDF の UI は英語で提供する](017-use-english-ui.md)                               | Accepted |
 
-既存判断の根拠、見送り理由、次の調査順は[設計判断の棚卸し](inventory.md)を参照してください。
+既存判断の根拠、見送り理由、検証結果と残件は[設計判断の棚卸し](inventory.md)を参照してください。
 
 ## 作成とレビュー
 

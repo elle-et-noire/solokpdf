@@ -16,7 +16,7 @@ Win32 版の Bake、Compress、Decompress、Extract Pages、Delete Pages、Save 
 
 Encrypt PDF は、非暗号化 PDF から指定したパスワードで開く AES-256 のコピーを作る。Decrypt PDF は、解除済みの PDF から暗号化のないコピーを作る。テキスト抽出と画像変換は、それぞれテキストと画像を出力する。
 
-ディスク上の入力を開き直すときは、開いた文書に対応する資格情報を使う。入力の版を確認できなければ、単一入力のファイルツールはタブの復号キーを渡さない。未保存の編集をツールへ渡すための一時 PDF も、編集元の暗号化を引き継ぐ。
+単一入力のファイルツールが暗号化 PDF をディスクから開き直すときは、タブで開いた版と照合した入力を使う。照合できなければ出力を作らない。ユーザーパスワードが空の暗号化 PDF も、通常ツールでは暗号化を維持し、Decrypt PDF では復号できる。未保存の編集をツールへ渡す一時 PDF も、編集元の暗号化を引き継ぐ。
 
 ## 影響
 
@@ -34,6 +34,6 @@ Encrypt PDF は、非暗号化 PDF から指定したパスワードで開く AE
 2026-11-29 に `fe78a57a5` の実装を照合し、採用済みの判断を遡って記録した。
 
 - 暗号化を維持する採用コミット `7fc59b7cd`、編集結果を使う `24c7c7000`、復号の採用記録。 [R02](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#r02-applied-redactions-in-tool-output) · [R32](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#r15-r30-r31-r32-reload-ci-and-decrypt)
-- `PdfToolDialog::GetPdfInput` と各ダイアログの出力設定、`MergePdfWnd::SaveTo`、`EngineMupdfToolPasswordTemp`、`EngineMupdfSaveCopy`、`EngineMupdfSaveCropped`、`EngineMupdfMergePdfs`。 [PdfTools.cpp](../../../src/PdfTools.cpp) · [MergePdf.cpp](../../../src/MergePdf.cpp) · [EngineMupdf.cpp](../../../src/shared/EngineMupdf.cpp)
-- 元のパスワードで開く出力、明示的な復号、記憶済みキーの再利用。 [暗号化ツール試験](../../../tests/pdf-tools-encrypted.ts) · [記憶済みキーの試験](../../../tests/pdf-decrypt-remembered-key.ts)
+- `PdfToolDialog::GetPdfInput` と各ダイアログの出力設定、`MergePdfWnd::SaveTo`、`MatchEncryptedToolInput`、`EngineMupdfSaveCopy`、`EngineMupdfSaveCropped`、`EngineMupdfMergePdfs`。 [PdfTools.cpp](../../../src/PdfTools.cpp) · [MergePdf.cpp](../../../src/MergePdf.cpp) · [EngineMupdf.cpp](../../../src/shared/EngineMupdf.cpp)
+- 元のパスワードで開く出力、明示的な復号、記憶済みキーの再利用。2026-11-29 の追加試験で両エンジンの差し替え拒否と空のユーザーパスワードでの出力を確認した。 [暗号化ツール試験](../../../tests/pdf-tools-encrypted.ts) · [記憶済みキーの試験](../../../tests/pdf-decrypt-remembered-key.ts) · [追加検証の結果](inventory.md#暗号化-pdf-の追加検証)
 - 出力と資格情報の契約、回帰試験の対象と未確認点。 [現行設計](../architecture.md#pdf-ツール出力の暗号化) · [暗号化 PDF の照合](inventory.md#暗号化-pdf-の出力の照合)
