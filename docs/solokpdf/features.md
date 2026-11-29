@@ -15,8 +15,8 @@ Debug and prerelease builds also show Debug.
   top level, along with Bookmarks and Thumbnails. Other magnifications are
   under Zoom. Page Display contains reading and page options. Window Layout
   contains other sidebar and toolbar controls. Bookmark titles wrap by default.
-- The default toolbar groups the page field, total and page arrows. It fits
-  one row at a window width of 430 pixels at 125% scaling. Go To offers
+- The default toolbar groups the page field, total and page arrows. For PDFs
+  it fits one row at a window width of 430 pixels at 125% scaling. Go To offers
   history Back and Forward. Tools offers Edit PDF. Custom toolbars can
   include these actions and wrap onto additional rows.
 - Outside a document page, the canvas context menu offers zoom and page layout.

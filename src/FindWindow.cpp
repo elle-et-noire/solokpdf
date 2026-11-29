@@ -1013,9 +1013,10 @@ void ShowFindWindow(MainWindow* win, const Str* query) {
     // one find UI at a time: SearchUIFloating can change while the bar is up.
     // Hiding the bar aborts its search; one still running (-search) runs again in the window.
     bool wasFinding = false;
-    bool wasCounting = win->findCountThread != nullptr;
+    bool wasCounting = query && win->findCountThread;
     if (IsFindBarVisible(win)) {
         wasFinding = win->findThread != nullptr;
+        wasCounting = win->findCountThread != nullptr;
         HideFindBar(win);
     }
     // Capture before we re-point findEdit at this window's (possibly empty) edit.

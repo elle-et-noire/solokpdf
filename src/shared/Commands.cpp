@@ -8,6 +8,7 @@
 #include "ShortcutParse.h"
 #include "Accelerators.h"
 #include "AppSettings.h"
+#include "Translations.h"
 #include "Commands.h"
 
 void MaybeDelayedWarningNotification(Str msg);
@@ -521,6 +522,11 @@ Str GetCommandName(int commandId) {
 }
 
 Str GetCommandDescription(int commandId) {
+#if defined(SOLOKPDF_PDFIUM)
+    if (commandId == CmdHelpVisitWebsite) {
+        return TrN("SolokPDF Help");
+    }
+#endif
 #if OS_WASM
     // the folder is the stored documents (/uploads); same names as MenuDefs.cpp
     switch (commandId) {

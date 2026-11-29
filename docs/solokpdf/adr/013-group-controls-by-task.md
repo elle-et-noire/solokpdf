@@ -1,6 +1,6 @@
 ---
 id: "013"
-status: Proposed
+status: Accepted
 date: "2026-11-29"
 ---
 
@@ -34,6 +34,8 @@ SolokPDF Win32 の既定 UI は、対象が同じ操作を近くに置き、異�
 ## 参照
 
 2026-11-29 に `60952f468` 相当の英語 Debug 版で、空の Home と目次付き PDF を幅 960・430 ピクセルで確認した。検索バーと注釈モードを開き、メニューの項目と照合した。
+
+2026-11-29 に、変更後の Debug 版で通常幅と狭い幅の操作と表示を確認した。 [B82 の検証](../testing.md#reader-controls-b82)
 
 - `LayoutHomePage`、`BuildToolbarLayout`、`SidebarTree::SetWrapText`。 [HomePage.cpp](../../../src/HomePage.cpp) · [Toolbar.cpp](../../../src/Toolbar.cpp) · [SidebarTree.cpp](../../../src/SidebarTree.cpp)
 - `solokView`、`solokWindowLayout` と検索・注釈の表示。 [Menu.cpp](../../../src/Menu.cpp) · [FindBar.cpp](../../../src/FindBar.cpp) · [AnnotEditToolbar.cpp](../../../src/AnnotEditToolbar.cpp)

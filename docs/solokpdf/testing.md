@@ -686,6 +686,29 @@ For changes to application, saving or external reloads, use the existing
 check both `-for-testing` and normal saving with dedicated settings files.
 Recorded results are in [history.md](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#e11-settings-application-2026-11-09).
 
+### Reader controls (B82)
+
+Hidden-desktop Debug checks on 2026-11-29 exercised opening from Home,
+switching tabs, entering a page while resizing, opening Find, and highlighting
+selected text at 960 and 430 pixels (125% scaling). At both widths the page
+arrows moved one page, the default PDF toolbar fit one row, and the sidebar
+close button and annotation Save button were visible. Saving to a new PDF
+wrote the highlight to the selected path. A temporary translation
+catalog checked Japanese labels at the same widths and at 960 and 516 pixels
+with 150% scaling.
+
+- `toolbar-wrap` checks the default row, page arrows, wrap in custom layouts,
+  and the file name and bounds of the annotation Save button.
+- `solok-menu-layout`, `ad-hoc-toc-context-menu` and `issue-1139` check menu
+  routes and bookmark wrapping. `print-dialog-multi-file` checks Windows
+  print dialog entry.
+- `ad-hoc-home-empty-search` checks first launch and searches that hide every
+  history entry. `ad-hoc-b70-settings`, `command-palette-settings` and
+  `ad-hoc-keyboard-help-content` check the old update setting and F1.
+- `find-float-switch-results` checks query and match retention in both
+  directions. `pdf-edit-toolbar-interaction` and `toolbar-hover-dropdown`
+  check editing, the Save menu and saving in place.
+
 ### Startup timeout diagnostics
 
 `ad-hoc-pdfium-window-bg` writes a separate startup log for each app launch.

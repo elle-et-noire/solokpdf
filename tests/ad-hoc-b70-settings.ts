@@ -58,6 +58,7 @@ async function check(engine: string): Promise<void> {
   const pdf = join(dir, "history.pdf");
   const pdf2 = join(dir, "second.pdf");
   const settings = join(dir, SETTINGS_FILE);
+  const legacyCheck = APP_NAME === "SolokPDF";
   writeFileSync(pdf, makeTopBottomPdf(1));
   writeFileSync(
     pdf2,
@@ -72,7 +73,7 @@ async function check(engine: string): Promise<void> {
   );
   writeFileSync(
     settings,
-    `UiLanguage = en\nCheckForUpdates = true\nRememberOpenedFiles = true\nRestoreSession = false\nEnableTeXEnhancements = true\nVimKeys = true\nShowCaption = true\nFileStates [\n  [\n    FilePath = ${pdf}\n    OpenCount = 1\n  ]\n]\n`,
+    `UiLanguage = en\nCheckForUpdates = ${legacyCheck}\nRememberOpenedFiles = true\nRestoreSession = false\nEnableTeXEnhancements = true\nVimKeys = true\nShowCaption = true\nFileStates [\n  [\n    FilePath = ${pdf}\n    OpenCount = 1\n  ]\n]\n`,
   );
   const { proc, client, frame } = await launchControlled(["-appdata", dir, pdf, pdf2], {
     saveSettings: true,
@@ -114,7 +115,7 @@ async function check(engine: string): Promise<void> {
       ["ShowToc", "Show the bookmarks sidebar when available"],
       ["RememberStatePerDocument", "Remember these settings for each document"],
       ["UseTabs", "Use tabs"],
-      ...(APP_NAME === "SolokPDF" ? [] : [["CheckForUpdates", "Automatically check for updates"]]),
+      ...(legacyCheck ? [] : [["CheckForUpdates", "Automatically check for updates"]]),
       ["RememberOpenedFiles", "Remember opened files"],
       ["RestoreSession", "Reopen last documents at startup"],
       ["InverseSearchCmdLine", "Set inverse search command line"],
@@ -122,7 +123,7 @@ async function check(engine: string): Promise<void> {
     ]) {
       if (!common.includes(`${name}|${label}\n`)) throw new Error(`Missing common setting ${name}: ${common}`);
     }
-    if (APP_NAME === "SolokPDF" && (common + (await adv(client, "common-values"))).includes("CheckForUpdates")) {
+    if (legacyCheck && (common + (await adv(client, "common-values"))).includes("CheckForUpdates")) {
       throw new Error("Settings exposes the update preference");
     }
     if (!(await adv(client, "choices", 0)).includes("Page Aspect"))
@@ -139,7 +140,9 @@ async function check(engine: string): Promise<void> {
       throw new Error("Detected editor was not offered");
     await adv(client, "save");
     const preferences = await saved(settings, /InverseSearchCmdLine\s*=\s*test-detected-editor %f:%l/);
-    if (!/^CheckForUpdates\s*=\s*true$/m.test(preferences)) throw new Error("The old update preference was not kept");
+    if (legacyCheck && !/^CheckForUpdates\s*=\s*true$/m.test(preferences)) {
+      throw new Error("The old update preference was not kept");
+    }
     await sleep(100);
     await client.request(ControlCommand.TestInvokeCommand, ["CmdOptions"]);
     dialog = await waitToolWindow(client, proc.pid!, "advanced-settings", { title: "Advanced Settings" });
