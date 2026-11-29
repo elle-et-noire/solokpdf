@@ -266,7 +266,8 @@ struct MergePdfWnd : WindowBase {
     MergeSource* AddSource(Str path, EngineBase* engine);
     bool AddPdf(Str path, int at);
     void UpdateUI();
-    bool SaveTo(Str destPath);
+    PdfMergeResult SaveTo(Str destPath);
+    void SaveAndClose(Str destPath);
     void AfterSave(Str path);
     void Paste();
 
@@ -1911,7 +1912,7 @@ static void CancelMergeCopy(file::CopyProgress* progress) {
 #endif
 
 // Stage and publish separately so a failed save preserves every source.
-bool MergePdfWnd::SaveTo(Str destPath) {
+PdfMergeResult MergePdfWnd::SaveTo(Str destPath) {
     Vec<PdfMergePage> pages;
     for (MergeItem& it : grid->items) {
         if (!it.removed) {
@@ -1919,7 +1920,7 @@ bool MergePdfWnd::SaveTo(Str destPath) {
         }
     }
     if (len(pages) == 0) {
-        return false;
+        return PdfMergeResult::Failed;
     }
     Vec<PdfMergeSource> srcs;
     for (MergeSource* src : sources->all) {
@@ -1936,13 +1937,13 @@ bool MergePdfWnd::SaveTo(Str destPath) {
     if (EngineHasUnsavedAnnotations(docEngine)) {
         srcCopy = GetTempFilePathTemp(StrL("merge"));
         if (len(srcCopy) == 0 || !EngineMupdfSaveCopy(docEngine, srcCopy)) {
-            return false;
+            return PdfMergeResult::Failed;
         }
         srcs[0].path = srcCopy;
     }
     TempStr tmpPath = GetTempFilePathTemp(StrL("merge"));
-    bool ok = len(tmpPath) > 0 && EngineMupdfMergePdfs(srcs, pages, tmpPath);
-    if (ok) {
+    auto result = len(tmpPath) > 0 ? EngineMupdfMergePdfs(srcs, pages, tmpPath) : PdfMergeResult::Failed;
+    if (result == PdfMergeResult::Saved) {
 #if IS_DEBUG
         WCHAR failure[2]{};
         auto previous = file::gFileCopyProgressCb;
@@ -1953,17 +1954,18 @@ bool MergePdfWnd::SaveTo(Str destPath) {
             file::gFileCopyProgressCb = MkFunc1Void<file::CopyProgress*>(CancelMergeCopy);
         }
 #endif
-        ok = file::OverwriteAtomicRetry(destPath, tmpPath, 1, 0);
-        WindowTab* tab = ok ? FindTabByFilePath(destPath) : nullptr;
-        if (tab) {
+        if (!file::OverwriteAtomicRetry(destPath, tmpPath, 1, 0)) {
+            result = PdfMergeResult::Failed;
+        } else if (WindowTab* tab = FindTabByFilePath(destPath)) {
             MarkSavedForAutoReload(tab);
         }
     }
     if (len(tmpPath) > 0) {
         file::Delete(tmpPath);
     }
-    logf("MergePdfWnd::SaveTo: %d pages from %d files to '%s', ok: %d\n", len(pages), len(srcs), destPath, (int)ok);
-    return ok;
+    logf("MergePdfWnd::SaveTo: %d pages from %d files to '%s', ok: %d\n", len(pages), len(srcs), destPath,
+         (int)(result == PdfMergeResult::Saved));
+    return result;
 }
 
 // closes the dialog and shows the saved file: reloaded where it's open, else in a new tab
@@ -1984,12 +1986,21 @@ void MergePdfWnd::AfterSave(Str path) {
     StartLoadDocument(&args);
 }
 
-void MergePdfWnd::OnSave(VirtMouseEvent*) {
-    if (!SaveTo(docPath)) {
-        MessageBoxWarning(hwnd, fmt(Tr("Couldn't save '%s'").s, docPath), Tr("Merge PDF"));
+void MergePdfWnd::SaveAndClose(Str destPath) {
+    auto result = SaveTo(destPath);
+    if (result == PdfMergeResult::Saved) {
+        AfterSave(destPath);
         return;
     }
-    AfterSave(docPath);
+    Str msg = result == PdfMergeResult::NeedsEncryptedBase
+                  ? Tr("This merge includes pages from an encrypted PDF. Use Encrypt PDF on the starting document, "
+                       "then restart the merge from the encrypted copy.")
+                  : fmt(Tr("Couldn't save '%s'").s, destPath);
+    MessageBoxWarning(hwnd, msg, Tr("Merge PDF"));
+}
+
+void MergePdfWnd::OnSave(VirtMouseEvent*) {
+    SaveAndClose(docPath);
 }
 
 void MergePdfWnd::OnSaveAs(VirtMouseEvent*) {
@@ -2006,12 +2017,7 @@ void MergePdfWnd::OnSaveAs(VirtMouseEvent*) {
     if (!(TakeTestSaveFileName(&ofn) || GetSaveFileNameW(&ofn)) || tornDown) {
         return;
     }
-    TempStr path = ToUtf8Temp(dstFileName);
-    if (!SaveTo(path)) {
-        MessageBoxWarning(hwnd, fmt(Tr("Couldn't save '%s'").s, path), Tr("Merge PDF"));
-        return;
-    }
-    AfterSave(path);
+    SaveAndClose(ToUtf8Temp(dstFileName));
 }
 
 void MergePdfWnd::OnCancel(VirtMouseEvent*) {
@@ -2193,7 +2199,8 @@ static void ReleaseCtrlKey() {
 // (arg: 0-based items like "0,2", n: in front of that item), "remove" /
 // "restore" (arg: items), "rotate" (arg: items, n: degrees), "copy" / "cut"
 // (arg: items), "paste" (arg: items, the paste goes after the last), "save" /
-// "saveas" (arg: the path), "ctrla" (presses Ctrl+A), "close" or "" (report
+// "saveas" (arg: the path), "save-ui" (arg: "save" or "saveas", runs the button
+// handler), "ctrla" (presses Ctrl+A), "close" or "" (report
 // only). Reports the items as src:page[@rotation] (r: removed, s: selected),
 // the status text (info="...") and,
 // for clicking, the dialog's hwnd and each visible thumbnail and its corner
@@ -2256,12 +2263,19 @@ TempStr MergePdfResultTemp(Str action, Str arg, int n, int* exitCodeOut) {
         w->Paste();
     } else if (str::Eq(action, StrL("save")) || str::Eq(action, StrL("saveas"))) {
         Str path = str::Eq(action, StrL("save")) ? Str(w->docPath) : arg;
-        bool ok = w->SaveTo(path);
+        bool ok = w->SaveTo(path) == PdfMergeResult::Saved;
         TempStr res = fmt("OK saved=%d", (int)ok);
         if (ok) {
             w->AfterSave(path);
         }
         return finish(0, res);
+    } else if (str::Eq(action, StrL("save-ui"))) {
+        if (str::Eq(arg, StrL("saveas"))) {
+            w->OnSaveAs();
+        } else {
+            w->OnSave();
+        }
+        return finish(0, str::DupTemp(StrL("OK")));
     } else if (str::Eq(action, StrL("close"))) {
         w->Close();
         return finish(0, str::DupTemp(StrL("OK closed")));

@@ -13907,17 +13907,13 @@ static void SyncPagesAfterUndoRedo(EngineMupdf* e, Vec<Annotation*>& removedOut)
 
 //--- merging PDFs
 
-static pdf_document* OpenPdfForMerge(fz_context* ctx, const PdfMergeSource& src) {
-    pdf_document* doc = pdf_open_document(ctx, CStrTemp(src.path));
+static void AuthPdfForMerge(fz_context* ctx, pdf_document* doc, Str password) {
     if (!pdf_needs_password(ctx, doc)) {
-        return doc;
+        return;
     }
-    const char* pwd = len(src.password) > 0 ? CStrTemp(src.password) : "";
-    if (!pdf_authenticate_password(ctx, doc, pwd)) {
-        pdf_drop_document(ctx, doc);
+    if (!pdf_authenticate_password(ctx, doc, CStrTemp(password))) {
         fz_throw(ctx, FZ_ERROR_ARGUMENT, "the PDF is password protected");
     }
-    return doc;
 }
 
 // adds degrees to page pageIdx's /Rotate, which may be inherited from its parent
@@ -13932,14 +13928,14 @@ static void RotatePdfPage(fz_context* ctx, pdf_document* doc, int pageIdx, int d
 // srcs[0] is the base: its pages keep annotations, links and bookmarks. Pages of
 // the others are grafted, with annotations and form fields flattened (grafting
 // copies only the content).
-bool EngineMupdfMergePdfs(const Vec<PdfMergeSource>& srcs, const Vec<PdfMergePage>& pages, Str destPath) {
+PdfMergeResult EngineMupdfMergePdfs(const Vec<PdfMergeSource>& srcs, const Vec<PdfMergePage>& pages, Str destPath) {
     int nPages = len(pages);
     if (len(srcs) == 0 || nPages == 0 || len(destPath) == 0) {
-        return false;
+        return PdfMergeResult::Failed;
     }
     fz_context* ctx = NewMupdfContext(FZ_STORE_DEFAULT);
     if (!ctx) {
-        return false;
+        return PdfMergeResult::Failed;
     }
     // index in the base document of each page of the result
     Vec<int> order;
@@ -13948,38 +13944,58 @@ bool EngineMupdfMergePdfs(const Vec<PdfMergeSource>& srcs, const Vec<PdfMergePag
     // so each is a page object of its own (rotated on its own)
     Vec<u8> grafted;
     VecAppendBlanks(grafted, nPages);
-    bool hasRepeated = false;
+    Vec<u8> graftSources;
+    VecAppendBlanks(graftSources, len(srcs));
+    Vec<u8> used;
     pdf_document* doc = nullptr;
     pdf_document* src = nullptr;
     pdf_graft_map* map = nullptr;
-    bool ok = false;
+    PdfMergeResult result = PdfMergeResult::Failed;
     fz_var(doc);
     fz_var(src);
     fz_var(map);
-    fz_var(ok);
+    fz_var(result);
+    fz_var(used);
     fz_try(ctx) {
-        doc = OpenPdfForMerge(ctx, srcs[0]);
+        doc = pdf_open_document(ctx, CStrTemp(srcs[0].path));
+        AuthPdfForMerge(ctx, doc, srcs[0].password);
         int nBase = pdf_count_pages(ctx, doc);
-        Vec<u8> used;
         VecAppendBlanks(used, nBase);
         for (int i = 0; i < nPages; i++) {
-            if (pages[i].src == 0) {
+            int s = pages[i].src;
+            if (s < 0 || s >= len(srcs)) {
+                fz_throw(ctx, FZ_ERROR_ARGUMENT, "no source %d", s);
+            }
+            if (s == 0) {
                 if (pages[i].pageNo < 1 || pages[i].pageNo > nBase) {
                     fz_throw(ctx, FZ_ERROR_ARGUMENT, "no page %d", pages[i].pageNo);
                 }
                 order[i] = pages[i].pageNo - 1;
                 if (used[order[i]]) {
                     grafted[i] = 1;
-                    hasRepeated = true;
                 }
                 used[order[i]] = 1;
             } else {
                 grafted[i] = 1;
             }
+            if (grafted[i]) {
+                graftSources[s] = 1;
+            }
         }
         // the grafted pages go to the end, then into place below
-        for (int s = hasRepeated ? 0 : 1; s < len(srcs); s++) {
-            src = OpenPdfForMerge(ctx, srcs[s]);
+        for (int s = 0; s < len(srcs); s++) {
+            if (!graftSources[s]) {
+                continue;
+            }
+            src = pdf_open_document(ctx, CStrTemp(srcs[s].path));
+#if defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
+            // An empty password can unlock an encrypted source.
+            if (!doc->crypt && src->crypt) {
+                result = PdfMergeResult::NeedsEncryptedBase;
+                fz_throw(ctx, FZ_ERROR_ARGUMENT, "encrypted pages require an encrypted base");
+            }
+#endif
+            AuthPdfForMerge(ctx, src, srcs[s].password);
             // in memory only: the file isn't changed
             pdf_bake_document(ctx, src, 1, 1);
             int nSrc = pdf_count_pages(ctx, src);
@@ -14008,11 +14024,12 @@ bool EngineMupdfMergePdfs(const Vec<PdfMergeSource>& srcs, const Vec<PdfMergePag
         }
 
         pdf_write_options opts = gPdfDefaultWriteOptions;
+        opts.do_encrypt = PDF_ENCRYPT_KEEP;
         opts.do_compress = 1;
         // the dropped pages' objects
         opts.do_garbage = 3;
         SavePdfFile(ctx, doc, destPath, &opts);
-        ok = true;
+        result = PdfMergeResult::Saved;
     }
     fz_always(ctx) {
         pdf_drop_graft_map(ctx, map);
@@ -14023,7 +14040,7 @@ bool EngineMupdfMergePdfs(const Vec<PdfMergeSource>& srcs, const Vec<PdfMergePag
         logf("EngineMupdfMergePdfs: saving '%s' failed: '%s'\n", destPath, Str(fz_caught_message(ctx)));
     }
     fz_drop_context(ctx);
-    return ok;
+    return result;
 }
 
 // Step one operation back (or forward with UndoDir::Redo). Returns false if there was

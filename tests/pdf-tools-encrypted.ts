@@ -3,10 +3,11 @@
 // Their output must stay encrypted: only Decrypt PDF removes the password.
 
 import { strict as assert } from "node:assert";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlCommand } from "./control.ts";
 import {
+  APP_NAME,
   EXE,
   USE_NG,
   assemblePdf,
@@ -14,13 +15,23 @@ import {
   extractPageText,
   loadPng,
   makeTopBottomPdf,
+  makeTextPdf,
   pollUntil,
   runStandalone,
   tmpPath,
   SETTINGS_FILE,
 } from "./util.ts";
 import { killAndWait, launchControlled, pressEnter, sendCommand, waitToolWindow } from "./win-automation.ts";
-import { enumChildWindows, getClassName, getControlText, isWindowVisible, sendText } from "./winapi.ts";
+import {
+  enumChildWindows,
+  findTopWindow,
+  getClassName,
+  getControlText,
+  isWindowVisible,
+  postMessage,
+  sendText,
+  WM_CLOSE,
+} from "./winapi.ts";
 import { kPassword, rememberedKey } from "./pdf-decrypt-remembered-key.ts";
 
 const kPages = 2;
@@ -30,11 +41,11 @@ const kPage2 = "page 2 top";
 type App = Awaited<ReturnType<typeof launchControlled>>;
 type Launch = () => Promise<App>;
 
-function encrypt(dir: string, method: string, fixture = makeTopBottomPdf(kPages)): string {
+function encrypt(dir: string, method: string, fixture = makeTopBottomPdf(kPages), password = kPassword): string {
   const plain = join(dir, `${method}-plain.pdf`);
   const encrypted = join(dir, `${method}.pdf`);
   writeFileSync(plain, fixture);
-  const p = Bun.spawnSync([EXE, "clean", "-E", method, "-U", kPassword, "-O", "owner", plain, encrypted]);
+  const p = Bun.spawnSync([EXE, "clean", "-E", method, "-U", password, "-O", "owner", plain, encrypted]);
   if (p.exitCode !== 0) {
     throw new Error(`pdf-tools-encrypted: encrypting failed: ${p.stderr.toString()}`);
   }
@@ -328,14 +339,108 @@ async function runMerge(launch: Launch, out: string): Promise<void> {
 }
 
 async function saveMerge(app: App, out: string): Promise<void> {
+  await openMerge(app);
+  await merge(app, "saveas", out, "OK saved=1");
+}
+
+async function openMerge(app: App): Promise<void> {
   await app.client.setNotificationsEnabled(false);
   sendCommand(app.frame, cmdId("CmdMergePDF"));
   await pollUntil(
     async () => (await app.client.request(ControlCommand.TestMergePdf, ["", "", 0]))[0],
     (code) => code === 0,
   );
-  const res = await app.client.request(ControlCommand.TestMergePdf, ["saveas", out, 0]);
-  assert.equal(res[1], "OK saved=1");
+}
+
+async function merge(app: App, action: string, arg: string, want: string, n = 0): Promise<void> {
+  const [status, reply] = await app.client.request(ControlCommand.TestMergePdf, [action, arg, n]);
+  assert.equal(status, 0, `${action}: ${reply}`);
+  assert.ok(String(reply).includes(want), `${action}: expected '${want}' in '${reply}'`);
+}
+
+async function expectMergeBlocked(app: App, action: "save" | "saveas", path: string): Promise<void> {
+  const before = existsSync(path) ? readFileSync(path) : undefined;
+  if (action === "saveas") {
+    assert.equal((await app.client.request(ControlCommand.TestSaveFileName, [path]))[0], 0);
+  }
+  const saving = merge(app, "save-ui", action, "OK");
+  void saving.catch(() => {});
+  const warning = await pollUntil(
+    () => findTopWindow(app.proc.pid!, "#32770"),
+    (hwnd) => hwnd !== 0 && isWindowVisible(hwnd),
+    { error: `${action}: no encrypted merge warning` },
+  );
+  const labels: string[] = [];
+  enumChildWindows(warning, (hwnd) => {
+    if (getClassName(hwnd) === "Static") labels.push(getControlText(hwnd));
+    return true;
+  });
+  postMessage(warning, WM_CLOSE, 0, 0);
+  await saving;
+  assert.match(labels.join(" "), /encrypted PDF.*Encrypt PDF.*restart the merge/);
+  assert.deepEqual(existsSync(path) ? readFileSync(path) : undefined, before, `${action}: destination changed`);
+}
+
+async function checkMixedMerge(dir: string): Promise<void> {
+  mkdirSync(dir);
+  writeFileSync(join(dir, SETTINGS_FILE), "ReloadModifiedDocuments = false\n");
+  const plain = join(dir, "base.pdf");
+  const plainText = "Plain merge page";
+  const protectedText = "Protected merge page";
+  const emptyText = "Empty password merge page";
+  const plainPdf = makeTextPdf(plainText);
+  writeFileSync(plain, plainPdf);
+  const locked = encrypt(dir, "aes-256", makeTextPdf(protectedText));
+  const empty = encrypt(dir, "aes-128", makeTextPdf(emptyText), "");
+  const out = join(dir, "merged.pdf");
+  writeFileSync(out, makeTextPdf("Keep existing destination"));
+
+  const launch = (source: string) => launchControlled(["-appdata", dir, "-pwd", kPassword, source]);
+  let app = await launch(plain);
+  try {
+    await openMerge(app);
+    await merge(app, "add", locked, "added=1", 1);
+    await merge(app, "move", "1", "items=1:1s,0:1", 0);
+    await expectMergeBlocked(app, "save", plain);
+    await expectMergeBlocked(app, "saveas", out);
+    await expectMergeBlocked(app, "saveas", join(dir, "absent.pdf"));
+    await merge(app, "remove", "0", "items=1:1rs,0:1");
+    await merge(app, "saveas", out, "OK saved=1");
+    assert.ok(!readFileSync(out).includes("/Encrypt"));
+    assert.match(extractPageText(out), new RegExp(plainText));
+  } finally {
+    await stop(app);
+  }
+
+  const added = join(dir, "added.pdf");
+  writeFileSync(added, plainPdf);
+  app = await launch(plain);
+  try {
+    await openMerge(app);
+    await merge(app, "add", added, "added=1", 1);
+    renameSync(added, `${added}.old`);
+    copyFileSync(empty, added);
+    await expectMergeBlocked(app, "saveas", out);
+  } finally {
+    await stop(app);
+  }
+
+  app = await launch(locked);
+  try {
+    await openMerge(app);
+    await merge(app, "add", plain, "added=1", 0);
+    await merge(app, "add", empty, "added=1", 2);
+    renameSync(locked, `${locked}.old`);
+    writeFileSync(locked, plainPdf);
+    await expectMergeBlocked(app, "saveas", out);
+    renameSync(`${locked}.old`, locked);
+    await merge(app, "saveas", out, "OK saved=1");
+    assert.notEqual(Bun.spawnSync([EXE, "clean", "-D", out, join(dir, "unauthorized.pdf")]).exitCode, 0);
+    const decrypted = checkEncryptedOutput("mixed merge", out, [plainText, protectedText, emptyText]);
+    assert.match(extractPageText(decrypted, 1), new RegExp(plainText));
+  } finally {
+    await stop(app);
+  }
 }
 
 export async function testit(): Promise<void> {
@@ -389,6 +494,9 @@ export async function testit(): Promise<void> {
   const aes = encrypt(dir, "aes-256");
   const withPwd: Launch = () => launchControlled(["-pwd", kPassword, aes]);
   checkEncryptedOutput("aes compress", await runDialog(withPwd, "CmdPdfCompress", "Compress PDF"), both);
+  if (APP_NAME === "SolokPDF") {
+    await checkMixedMerge(join(dir, "mixed-merge"));
+  }
 }
 
 if (import.meta.main) {

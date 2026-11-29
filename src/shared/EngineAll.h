@@ -235,7 +235,12 @@ struct PdfMergePage {
     // degrees clockwise, on top of the page's own /Rotate
     int rotation = 0;
 };
-bool EngineMupdfMergePdfs(const Vec<PdfMergeSource>& srcs, const Vec<PdfMergePage>& pages, Str destPath);
+enum class PdfMergeResult {
+    Failed,
+    Saved,
+    NeedsEncryptedBase,
+};
+PdfMergeResult EngineMupdfMergePdfs(const Vec<PdfMergeSource>& srcs, const Vec<PdfMergePage>& pages, Str destPath);
 
 bool EngineMupdfIsPdf(EngineBase* engine);
 bool EngineMupdfIsEncrypted(EngineBase* engine);

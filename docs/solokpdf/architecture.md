@@ -50,7 +50,7 @@ Decrypt PDF はダイアログを開く時点で利用できる資格情報を�
 
 履歴の MuPDF キーは入力の指紋が一致すれば再利用できる。PDFium は指紋にひも付いた DPAPI 保護済みパスワードで開き、遅延編集エンジンからツール用のキーを得る。履歴のキーで解除できてもパスワードが得られない場合は MuPDF で開く。 [パスワードの扱い](limitations.md#opening-files) · [EnginePdfium.cpp](../../src/solokpdf/EnginePdfium.cpp) · [HwndPasswordUI](../../src/SumatraPDF.cpp)
 
-Save Trimmed Pages As は編集エンジンのコピーを使う。Merge PDF は起点タブの PDF を基準文書とし、ページを並べ替えても出力全体はその基準の暗号化に従う。暗号化されていない基準に暗号化 PDF のページを追加すると、追加ページを含めて暗号化のない出力になる。Merge は入力ごとの資格情報を追加時に保持し、保存ではパスまたは起点タブの編集済みコピーを開く。保存時には元パスの版を再照合しない。 [EngineMupdf.cpp](../../src/shared/EngineMupdf.cpp) · [MergePdf.cpp](../../src/MergePdf.cpp) · [未確認点](adr/inventory.md#暗号化-pdf-の出力の照合) · [平文出力を拒否する提案](adr/010-prevent-unencrypted-pdf-merges.md#決定)
+Save Trimmed Pages As は編集エンジンのコピーを使う。Merge PDF は起点タブの PDF を基準文書とし、ページを並べ替えても出力全体はその基準の暗号化に従う。基準が平文で、出力に含めるページの入力が暗号化されていれば、Save と Save As は保存を拒否する。判定には保存時に実際に開いた PDF を使う。Merge は入力ごとの資格情報を追加時に保持し、保存では入力パスまたは起点タブの編集済みコピーを開く。 [ADR-010 の決定](adr/010-prevent-unencrypted-pdf-merges.md#決定) · [EngineMupdf.cpp](../../src/shared/EngineMupdf.cpp) · [MergePdf.cpp](../../src/MergePdf.cpp)
 
 ## 描画と色処理
 

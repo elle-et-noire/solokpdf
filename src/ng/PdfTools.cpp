@@ -1835,7 +1835,7 @@ static bool MergeSaveTo(Str destPath) {
     }
 
     TempStr tmpPath = GetTempFilePathTemp(StrL("merge"));
-    bool ok = len(tmpPath) > 0 && EngineMupdfMergePdfs(sources, pages, tmpPath);
+    bool ok = len(tmpPath) > 0 && EngineMupdfMergePdfs(sources, pages, tmpPath) == PdfMergeResult::Saved;
     if (ok) {
         WindowTab* tab = FindTabByFilePath(destPath);
         if (tab) {

@@ -96,7 +96,10 @@ Debug and prerelease builds also show Debug.
   annotation list offers **Go to Annotation Page** and shows how many selected
   annotations will be deleted.
 - In Merge PDF, the page menu acts on the selected pages. Blank space offers
-  Add Files, Paste and Select All when available.
+  Add Files, Paste and Select All when available. If the result includes pages
+  from an encrypted PDF, **Save** and **Save As** require an encrypted starting
+  PDF. Use **Encrypt PDF** on the starting document, then start the merge from
+  the encrypted copy.
 - The file navigator's row menu opens files in the current or a new tab,
   copies paths, shows files in Explorer or deletes them. The blank-area menu
   offers Refresh and Go Up.

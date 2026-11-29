@@ -12,7 +12,7 @@ PDF の圧縮やページ抽出は別の PDF を作る。ツールは入力を�
 
 ## 決定
 
-Win32 版の Bake、Compress、Decompress、Extract Pages、Delete Pages、Save Trimmed Pages As は、入力 PDF の暗号化の有無を引き継ぐ。暗号化された入力からの出力は、元のパスワードで開ける状態を保つ。Merge PDF は、結合を開始したタブの PDF を基準に出力全体の暗号化を決める。
+Win32 版の Bake、Compress、Decompress、Extract Pages、Delete Pages、Save Trimmed Pages As は、入力 PDF の暗号化の有無を引き継ぐ。暗号化された入力からの出力は、元のパスワードで開ける状態を保つ。Merge PDF は、結合を開始したタブの PDF を基準に出力全体の暗号化を決める。暗号化されたページを含む場合は [ADR-010 の決定](010-prevent-unencrypted-pdf-merges.md#決定) に従う。
 
 Encrypt PDF は、非暗号化 PDF から指定したパスワードで開く AES-256 のコピーを作る。Decrypt PDF は、解除済みの PDF から暗号化のないコピーを作る。テキスト抽出と画像変換は、それぞれテキストと画像を出力する。
 
@@ -21,12 +21,13 @@ Encrypt PDF は、非暗号化 PDF から指定したパスワードで開く AE
 ## 影響
 
 - 通常の PDF 変換で元のパスワードを使い続けられる。履歴の復号キーだけで開いた場合も、対象の入力に対してツールを実行できる。
-- 出力経路には、入力と資格情報の対応付けと、一時 PDF を含む暗号化の維持が必要になる。混在する入力の Merge では、起点タブの暗号化が追加ページにも適用される。
+- 出力経路には、入力と資格情報の対応付けと、一時 PDF を含む暗号化の維持が必要になる。暗号化された起点からの Merge では、その暗号化が追加ページにも適用される。
 
 ## 関連 ADR
 
 - [ADR-004 の決定](004-preserve-applied-redactions.md#決定) — 出力に使う編集内容。
 - [ADR-005 の決定](005-retain-open-pdf-source.md#決定) — PDFium が保持する元入力。
+- [ADR-010 の決定](010-prevent-unencrypted-pdf-merges.md#決定) — 暗号化されたページを含む結合の平文保存を拒否する。
 
 ## 参照
 

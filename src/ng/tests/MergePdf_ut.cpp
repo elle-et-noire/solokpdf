@@ -31,7 +31,7 @@ void MergePdf_UnitTests() {
     VecAppend(pages, PdfMergePage{1, 1});
     int expectedPages = len(pages);
     RectF addBox = add->PageMediabox(1);
-    utassert(EngineMupdfMergePdfs(sources, pages, destPath));
+    utassert(EngineMupdfMergePdfs(sources, pages, destPath) == PdfMergeResult::Saved);
     SafeEngineRelease(&base);
     SafeEngineRelease(&add);
     utassert(file::Exists(destPath));
