@@ -322,7 +322,54 @@ void CloseAllTabs(MainWindow* win) {
     CloseCollectedTabs(win, toClose);
 }
 
-// TODO: add "Move to another window" sub-menu
+#ifdef SOLOKPDF_PDFIUM
+static MenuDef tabFileMenu[] = {
+    {StrL(kMenuSeparator)},
+    {TrN("Move Tab Left"), CmdMoveTabLeft},
+    {TrN("Move Tab Right"), CmdMoveTabRight},
+    {TrN("Reload"), CmdReloadDocument},
+    {TrN("Re&name..."), CmdRenameFile},
+    {},
+};
+
+static bool CanMoveTab(MainWindow* win, int idx, int target) {
+    return idx >= 0 && idx < win->TabCount() && target >= 0 && target < win->TabCount() &&
+           !win->GetTab(idx)->IsPinnedHomeTab() && !win->GetTab(target)->IsPinnedHomeTab();
+}
+
+static void MoveTabAt(MainWindow* win, int idx, int dir) {
+    int target = idx + dir;
+    if (!CanMoveTab(win, idx, target)) return;
+    WindowTab* active = win->CurrentTab();
+    win->tabsCtrl->SwapTabs(idx, target);
+    win->tabsCtrl->SetSelected(win->GetTabIdx(active));
+    win->tabsCtrl->LayoutTabs();
+}
+
+static void TabBarPopup(MainWindow* win, Point pt, VirtMouseEvent* ev) {
+    auto ctx = NewAppCommandCtx(win);
+    HMENU popup = BuildMenuFromDef(solokTabBarMenu, CreatePopupMenu(), &ctx);
+    ev->didHandle = true;
+    int cmd = TrackPopupMenu(popup, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, win->hwndFrame, nullptr);
+    DestroyMenu(popup);
+    if (cmd && IsMainWindowValidAndNotClosing(win)) {
+        HwndSendCommand(win->hwndFrame, cmd);
+    }
+}
+
+static void SpecialTabPopup(WindowTab* tab, Point pt, VirtMouseEvent* ev) {
+    MainWindow* win = tab->win;
+    HMENU popup = CreatePopupMenu();
+    AppendMenuW(popup, MF_STRING, CmdClose, CWStrTemp(Tr("Close")));
+    ev->didHandle = true;
+    int cmd = TrackPopupMenu(popup, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, win->hwndFrame, nullptr);
+    DestroyMenu(popup);
+    if (cmd == CmdClose && IsMainWindowValidAndNotClosing(win) && win->GetTabIdx(tab) >= 0) {
+        CloseTab(tab, false);
+    }
+}
+#endif
+
 static void TabsContextMenu(TabsCtrl* tabsCtrl, VirtMouseEvent* ev) {
     MainWindow* win = FindMainWindowByHwnd(tabsCtrl->hwnd);
     if (!win) {
@@ -330,15 +377,25 @@ static void TabsContextMenu(TabsCtrl* tabsCtrl, VirtMouseEvent* ev) {
     }
     TabsCtrl::MouseState tabState = tabsCtrl->TabStateFromMousePosition(ev->ptWindow);
     int tabIdx = tabState.tabIdx;
+    Point pt = HwndClientToScreen(tabsCtrl->hwnd, ev->ptWindow);
     if (tabIdx < 0) {
+#ifdef SOLOKPDF_PDFIUM
+        TabBarPopup(win, pt, ev);
+#endif
         return;
     }
 
     WindowTab* tabUnderMouse = win->Tabs()[tabIdx];
+#ifdef SOLOKPDF_PDFIUM
+    if (tabUnderMouse->IsNonDocumentTab()) {
+        if (tabState.tabInfo->canClose) SpecialTabPopup(tabUnderMouse, pt, ev);
+        return;
+    }
+#else
     if (tabUnderMouse->IsAboutTab()) {
         return;
     }
-    Point pt = HwndClientToScreen(tabsCtrl->hwnd, ev->ptWindow);
+#endif
 
     Vec<WindowTab*> toCloseOther;
     Vec<WindowTab*> toCloseRight;
@@ -363,6 +420,23 @@ static void TabsContextMenu(TabsCtrl* tabsCtrl, VirtMouseEvent* ev) {
     ctx->canCloseTabsToLeft = len(toCloseLeft) > 0;
 
     HMENU popup = BuildMenuFromDef(menuDefContextTab, CreatePopupMenu(), ctx);
+#ifdef SOLOKPDF_PDFIUM
+    u64 documentLoadId = tabUnderMouse->documentLoadId;
+    BuildMenuFromDef(tabFileMenu, popup, ctx);
+    if (!CanMoveTab(win, tabIdx, tabIdx - 1)) MenuRemove(popup, CmdMoveTabLeft);
+    if (!CanMoveTab(win, tabIdx, tabIdx + 1)) MenuRemove(popup, CmdMoveTabRight);
+    if (!CanAccessDisk() || !file::Exists(tabUnderMouse->filePath)) {
+        MenuRemove(popup, CmdReloadDocument);
+        MenuRemove(popup, CmdRenameFile);
+        MenuRemove(popup, CmdDuplicateInNewWindow);
+        MenuRemove(popup, CmdDuplicateInNewTab);
+    }
+    for (int pos = GetMenuItemCount(popup) - 1; pos >= 0; --pos) {
+        HMENU sub = GetSubMenu(popup, pos);
+        if (sub && GetMenuItemCount(sub) == 0) DeleteMenu(popup, pos, MF_BYPOSITION);
+    }
+    RemoveBadMenuSeparators(popup);
+#endif
     DeleteBuildMenuCtx(ctx);
 
     if (!tabUnderMouse->ctrl) {
@@ -391,6 +465,22 @@ static void TabsContextMenu(TabsCtrl* tabsCtrl, VirtMouseEvent* ev) {
         return;
     }
     switch (cmdId) {
+#ifdef SOLOKPDF_PDFIUM
+        case CmdMoveTabLeft:
+        case CmdMoveTabRight:
+            MoveTabAt(win, tabIdx, cmdId == CmdMoveTabLeft ? -1 : 1);
+            return;
+        case CmdReloadDocument:
+        case CmdRenameFile:
+            if (tabUnderMouse->documentLoadId == documentLoadId && CanAccessDisk() &&
+                file::Exists(tabUnderMouse->filePath)) {
+                TabsSelect(win, tabIdx);
+                if (IsMainWindowValidAndNotClosing(win) && win->CurrentTab() == tabUnderMouse) {
+                    HwndSendCommand(win->hwndFrame, cmdId);
+                }
+            }
+            return;
+#endif
         case CmdClose: {
             CloseTab(tabUnderMouse, false);
             return;
@@ -765,6 +855,9 @@ void MoveTab(MainWindow* win, int dir) {
     if (!win) {
         return;
     }
+#ifdef SOLOKPDF_PDFIUM
+    MoveTabAt(win, win->tabsCtrl->GetSelected(), dir);
+#else
     int nTabs = win->TabCount();
     int idx = win->tabsCtrl->GetSelected();
     int newIdx = idx + dir;
@@ -780,4 +873,5 @@ void MoveTab(MainWindow* win, int dir) {
     win->tabsCtrl->SwapTabs(idx, newIdx);
     win->tabsCtrl->SetSelected(newIdx);
     win->tabsCtrl->LayoutTabs();
+#endif
 }

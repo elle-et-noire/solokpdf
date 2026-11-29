@@ -15492,6 +15492,9 @@ static bool MaybeTranslateAccelerator(MSG& msg) {
         if (msg.hwnd == countWin->hwndCanvas && countWin->AsFixed() && PostContextMenuKey(msg, msg.hwnd)) {
             return true;
         }
+        if (countWin->tabsCtrl && msg.hwnd == countWin->tabsCtrl->hwnd && PostContextMenuKey(msg, msg.hwnd)) {
+            return true;
+        }
 #endif
         SidebarPanel* panels[] = {countWin->sidebarTop, countWin->sidebarMiddle, countWin->sidebarBottom,
                                   countWin->favoritesTabPanel};

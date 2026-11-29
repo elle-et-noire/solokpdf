@@ -16,7 +16,9 @@ import {
   getPopupMenuHandle,
   getWindowText,
   postMessage,
+  sendMessage,
   sleep,
+  WM_COMMAND,
 } from "./winapi.ts";
 import {
   choosePopupCommand,
@@ -51,18 +53,50 @@ export async function testit(): Promise<void> {
     const cr = getClientRect(tabs);
     if (APP_NAME === "SolokPDF") {
       const tabRows = async () => String((await client.request(ControlCommand.TestTabWidths, []))[1] ?? "");
-      const rows = [...(await tabRows()).matchAll(/^dx=(\d+) text=(.*)$/gm)];
-      const inactive = rows.findIndex((row) => row[2]!.includes("a.pdf"));
-      if (inactive < 0 || !getWindowText(frame).includes("b.pdf")) {
+      const readTabs = async () => [...(await tabRows()).matchAll(/^dx=(\d+) text=(.*)$/gm)];
+      const openAt = async (x: number) => {
+        const point = clientToScreen(tabs, x, Math.floor(cr.bottom / 2));
+        await moveTestCursor(point.x, point.y, client);
+        openContextMenu(tabs, point.x, point.y);
+        const popup = await waitForContextMenu(1500, frame);
+        if (!popup) throw new Error("tab-menu-close: context menu did not open");
+        return popup;
+      };
+      const openTabMenu = async (title: string, last = false) => {
+        const rows = await readTabs();
+        const hasTitle = (row: RegExpMatchArray) => row[2]!.includes(title);
+        const idx = last ? rows.findLastIndex(hasTitle) : rows.findIndex(hasTitle);
+        if (idx < 0) throw new Error(`missing tab ${title}`);
+        const left = rows.slice(0, idx).reduce((sum, row) => sum + Number(row[1]), 0);
+        return openAt(left + Math.floor(Number(rows[idx]![1]) / 2));
+      };
+      if (!getWindowText(frame).includes("b.pdf")) {
         throw new Error("tab-menu-close: expected inactive a.pdf and active b.pdf");
       }
-      const x =
-        rows.slice(0, inactive).reduce((sum, row) => sum + Number(row[1]), 0) +
-        Math.floor(Number(rows[inactive]![1]) / 2);
-      const point = clientToScreen(tabs, x, Math.floor(cr.bottom / 2));
-      await moveTestCursor(point.x, point.y, client);
-      openContextMenu(tabs, point.x, point.y);
-      const inactiveMenu = await waitForContextMenu(1500, frame);
+      const move = await openTabMenu("a.pdf");
+      if (!choosePopupCommand(move, cmdId("CmdMoveTabRight"))) throw new Error("inactive tab has no Move Right action");
+      await pollUntil(tabRows, (raw) => raw.indexOf("b.pdf") < raw.indexOf("a.pdf"), {
+        error: "Move Right did not move the clicked tab",
+      });
+      if (!getWindowText(frame).includes("b.pdf")) throw new Error("moving an inactive tab activated it");
+
+      const reload = await openTabMenu("a.pdf");
+      if (!choosePopupCommand(reload, cmdId("CmdReloadDocument"))) throw new Error("inactive tab has no Reload action");
+      await pollUntil(
+        () => getWindowText(frame),
+        (text) => text.includes("a.pdf"),
+        {
+          error: "Reload did not activate the clicked document",
+        },
+      );
+      await client.waitForRenderIdle();
+      sendMessage(frame, WM_COMMAND, cmdId("CmdPrevTab"), 0);
+      await pollUntil(
+        () => getWindowText(frame),
+        (text) => text.includes("b.pdf"),
+      );
+
+      const inactiveMenu = await openTabMenu("a.pdf");
       const close = cmdId("CmdClose");
       if (
         !inactiveMenu ||
@@ -74,6 +108,21 @@ export async function testit(): Promise<void> {
       await pollUntil(tabRows, (raw) => !raw.includes("a.pdf") && raw.includes("b.pdf"), {
         timeoutMs: 2000,
         error: "tab-menu-close: Close did not act on the inactive tab",
+      });
+      const blank = await openAt(cr.right - 10);
+      if (!choosePopupCommand(blank, cmdId("CmdReopenLastClosedFile"))) {
+        throw new Error("tab bar did not offer to reopen the closed file");
+      }
+      await pollUntil(tabRows, (raw) => raw.includes("a.pdf"), { error: "tab bar did not reopen a.pdf" });
+
+      const oldTabCount = (await readTabs()).length;
+      const newTab = await openAt(cr.right - 10);
+      if (!choosePopupCommand(newTab, cmdId("CmdNewTab"))) throw new Error("tab bar did not offer New Tab");
+      await pollUntil(readTabs, (rows) => rows.length === oldTabCount + 1, { error: "New Tab did not open a tab" });
+      const newHome = await openTabMenu("Home", true);
+      if (!choosePopupCommand(newHome, close)) throw new Error("the extra Home tab did not offer Close");
+      await pollUntil(readTabs, (rows) => rows.length === oldTabCount, {
+        error: "Close did not close the extra Home tab",
       });
     }
     let menu = 0;

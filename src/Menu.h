@@ -12,6 +12,9 @@ struct MenuDef {
 #define kMenuSeparator "-----"
 
 HMENU BuildMenuFromDef(MenuDef* menuDefs, HMENU menu, BuildMenuCtx* ctx);
+#ifdef SOLOKPDF_PDFIUM
+extern MenuDef solokTabBarMenu[];
+#endif
 void RemoveBadMenuSeparators(HMENU menu);
 HMENU BuildMenu(MainWindow* win);
 enum class CanvasMenuInput {

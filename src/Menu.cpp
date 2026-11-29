@@ -353,6 +353,15 @@ static MenuDef solokFileManagement[] = {
     {},
 };
 
+MenuDef solokTabBarMenu[] = {
+    {TrN("New Tab"), CmdNewTab},
+    {TrN("Reopen Last Closed File"), CmdReopenLastClosedFile},
+    {StrL(kMenuSeparator)},
+    {TrN("Save Tab Group"), CmdTabGroupSave},
+    {TrN("Restore Tab Group"), CmdTabGroupRestore},
+    {},
+};
+
 static MenuDef solokFile[] = {
     {TrN("&Open..."), CmdOpenFile},
     {TrN("New &window"), CmdNewWindow},
@@ -364,6 +373,7 @@ static MenuDef solokFile[] = {
     {TrN("Other Ways to Open"), (UINT_PTR)solokOpenOther},
     {TrN("Open Externally or Send"), (UINT_PTR)solokOpenExternal},
     {TrN("File &Management"), (UINT_PTR)solokFileManagement},
+    {TrN("Tabs"), (UINT_PTR)solokTabBarMenu},
     {StrL(kMenuSeparator)},
     {TrN("E&xit"), CmdExit},
     {},
@@ -390,6 +400,11 @@ static MenuDef solokWindowLayout[] = {
     {TrN("Show Book&marks"), CmdToggleBookmarks},
     {TrN("Sho&w Thumbnails"), CmdToggleThumbnails},
     {TrN("Navigate Thumbnails"), CmdNavigateThumbnail},
+    {TrN("Show Favorites"), CmdFavoriteToggle},
+    {TrN("Show Signatures"), CmdShowSignatures},
+    {TrN("Show Layers"), CmdToggleLayers},
+    {TrN("Change Scrollbars (App-wide)..."), CmdChangeScrollbar},
+    {StrL(kMenuSeparator)},
     {TrN("Show Me&nu"), CmdToggleMenuBar},
     {TrN("Sh&ow Toolbar"), CmdToggleToolbar},
     {TrN("Show Caption"), CmdToggleCaption},
@@ -481,7 +496,6 @@ static MenuDef solokFavorites[] = {
 static MenuDef solokFavoritesMore[] = {
     {StrL(kMenuSeparator)},
     {TrN("Edit Favorites..."), CmdEditFavorites},
-    {TrN("Tab Groups"), (UINT_PTR)menuDefTabGroups},
     {},
 };
 
@@ -582,9 +596,10 @@ static MenuDef solokDuplicateTab[] = {
 };
 
 static MenuDef solokTabDetails[] = {
-    {TrN("Properties..."), CmdProperties},          {TrN("Copy File Path"), CmdCopyFilePath},
-    {TrN("Change Tab Color"), CmdSetTabColor},      {TrN("Save Tab Group"), CmdTabGroupSave},
-    {TrN("Restore Tab Group"), CmdTabGroupRestore}, {},
+    {TrN("Properties..."), CmdProperties},
+    {TrN("Copy File Path"), CmdCopyFilePath},
+    {TrN("Change Tab Color"), CmdSetTabColor},
+    {},
 };
 
 static MenuDef solokTab[] = {
@@ -631,6 +646,8 @@ static Str SolokMenuTitle(Str title) {
             {StrL("Fit Page"), StrL("ページに合わせる")},
             {StrL("Page Display"), StrL("ページ表示")},
             {StrL("Window Layout"), StrL("画面構成")},
+            {StrL("Tabs"), StrL("タブ")},
+            {StrL("Change Scrollbars (App-wide)..."), StrL("アプリ全体のスクロールバーを変更…")},
             {StrL("PDF Operations"), StrL("PDF操作")},
             {StrL("Measurement"), StrL("計測")},
             {StrL("Advanced"), StrL("詳細設定")},
@@ -1447,6 +1464,10 @@ static void MenuUpdateStateForWindow(MainWindow* win, HMENU menu) {
     MenuSetChecked(menu, CmdToggleMenuBar, gSettings->showMenubar);
     MenuSetChecked(menu, CmdToggleCaption, gSettings->showCaption);
     MenuSetChecked(menu, CmdToggleSidebarAutoHide, gSettings->sidebarAutoHide);
+#ifdef SOLOKPDF_PDFIUM
+    MenuSetChecked(menu, CmdShowSignatures, IsSidebarViewShown(win, SidebarView::Signatures));
+    MenuSetChecked(menu, CmdToggleLayers, IsSidebarViewShown(win, SidebarView::Layers));
+#endif
     // CmdChangeScrollbar doesn't need a check mark - it opens a dialog
     MenuUpdateDisplayMode(win, menu);
     MenuUpdateZoom(win, menu);

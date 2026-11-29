@@ -1146,6 +1146,25 @@ LRESULT TabsCtrl::WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (VirtTreeOnMessage(hwnd, vroot, msg, wp, lp, res)) {
                 return res;
             }
+#ifdef SOLOKPDF_PDFIUM
+            if (msg == WM_CONTEXTMENU) {
+                Point pt{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
+                Rect client = HwndClientRect(hwnd);
+                if (pt == Point{-1, -1}) {
+                    Rect target = IsValidIdx(selectedIdx) ? tabCtrls[selectedIdx]->BoundsInWindow() : client;
+                    pt = {target.x + target.dx / 2, target.y + target.dy / 2};
+                } else {
+                    pt = HwndScreenToClient(hwnd, pt);
+                }
+                if (client.Contains(pt)) {
+                    VirtMouseEvent ev;
+                    ev.ptWindow = pt;
+                    auto notify = onContextMenu;
+                    notify.Call(&ev);
+                    if (ev.didHandle) return 0;
+                }
+            }
+#endif
             break;
         }
 

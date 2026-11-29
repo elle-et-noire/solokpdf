@@ -22,6 +22,10 @@ Debug and prerelease builds also show Debug.
   the selection. The Menu key and Shift+F10 use the selected text or region
   and otherwise the active page. The context menu can follow links, open or
   save attachments, and edit or delete the annotation under the pointer.
+- **File → Tabs** and the tab bar's blank space offer tab groups, New Tab
+  and reopening closed documents. A document tab's menu also offers moving,
+  reloading and renaming that tab. **View → Window Layout** includes sidebar
+  views and the app-wide scrollbar settings.
 - Tools starts with Command Palette. It also contains Selection, Read Aloud,
   PDF Operations, Measurement and document AI chat. The palette offers hex
   view and either file picker for one-time use.

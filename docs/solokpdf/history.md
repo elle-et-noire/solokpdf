@@ -5546,3 +5546,14 @@ clicked annotation. It rechecks the page element before opening or editing it.
 `ctx-menu-reload` and `text-snippets` passed with both engines in Debug.
 `ad-hoc-e123-busy-actions` passed with both engines, and `ctx-menu-reload`
 passed with both engines in ASan.
+
+## B80 tab and menu bar actions (2026-11-29)
+
+The tab menu offers movement, reload, rename and close for the clicked tab.
+Empty tab bar space shares the tab actions in File → Tabs. View → Window
+Layout includes the sidebar views and app-wide scrollbar control.
+
+`tab-menu-close` passed in Debug and ASan. It checked moving, reloading and
+closing an inactive tab, reopening it, adding and closing an extra Home tab,
+and closing the window while its tab menu was open. `solok-menu-layout`
+checked File and View, hidden menus and fullscreen recovery in Debug.

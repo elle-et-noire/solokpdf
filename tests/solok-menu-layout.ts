@@ -430,12 +430,26 @@ export async function testit(): Promise<void> {
       const { ids, menu, popup, dismiss, items } = await inspect(`menubar[${i}]`, async () => {
         postMessage(frame, WM_COMMAND, firstMenu + i, 0);
       });
-      if (i === 0) check(ids[0] === cmdId("CmdOpenFile"), "File begins with Open");
+      if (i === 0) {
+        check(ids[0] === cmdId("CmdOpenFile"), "File begins with Open");
+        const tabs = submenuWith(menu, cmdId("CmdTabGroupSave"));
+        check(
+          tabs !== undefined && directIds(getSubMenu(menu, tabs)).includes(cmdId("CmdTabGroupRestore")),
+          "File offers both tab-group actions under Tabs",
+        );
+      }
       if (i === 1) {
         check(ids.includes(cmdId("CmdZoomFitWidth")), "View offers Fit Width directly");
         check(ids.includes(cmdId("CmdZoomFitPage")), "View offers Fit Page directly");
         const positions = Array.from({ length: getMenuItemCount(menu) }, (_, pos) => pos);
         const zoomPos = submenuWith(menu, cmdId("CmdZoomActualSize"));
+        const layout = submenuWith(menu, cmdId("CmdChangeScrollbar"));
+        check(
+          layout !== undefined &&
+            directIds(getSubMenu(menu, layout)).includes(cmdId("CmdToggleThumbnails")) &&
+            directIds(getSubMenu(menu, layout)).includes(cmdId("CmdFavoriteToggle")),
+          "View puts sidebar and scrollbar actions in Window Layout",
+        );
         const fitPage = positions.find((pos) => getMenuItemId(menu, pos) === cmdId("CmdZoomFitPage"));
         check(fitPage !== undefined && getMenuItemChecked(menu, fitPage), "Fit Page is checked in View");
         const zoomPopup = zoomPos === undefined ? 0 : await openPopupSubmenu(popup, zoomPos);
@@ -485,7 +499,10 @@ export async function testit(): Promise<void> {
           console.log("SKIP Tools Read Aloud submenu");
         }
       }
-      if (i === 3) check(ids.includes(cmdId("CmdFavoriteToggle")), "Favorites follows Go To");
+      if (i === 3) {
+        check(ids.includes(cmdId("CmdFavoriteToggle")), "Favorites follows Go To");
+        check(submenuWith(menu, cmdId("CmdTabGroupSave")) === undefined, "Favorites leaves tab groups to File");
+      }
       if (i === 5) check(ids[0] === cmdId("CmdOptions"), "Settings follows Tools");
       if (i === 6) check(ids.includes(cmdId("CmdHelpAbout")), "Help follows Settings");
       if (i === 7 && menu) check(ids.includes(cmdId("CmdToggleLinks")), "only Debug may follow Help");
