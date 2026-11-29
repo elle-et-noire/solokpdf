@@ -42,6 +42,7 @@ import {
   getWindowPid,
   getWindowRect,
   getWindowText,
+  isWindowVisible,
   MK_LBUTTON,
   packCoords,
   postMessage,
@@ -165,7 +166,7 @@ export async function testit(): Promise<void> {
         dismiss: async () => {
           if (!popup) return;
           postMessage(popup, WM_KEYDOWN, VK_ESCAPE, 0);
-          await sleep(150);
+          await pollUntil(() => !isWindowVisible(popup), Boolean, { error: `${name} stayed open after Escape` });
         },
         run: async (cmd: string) => {
           if (!choosePopupCommand(popup, cmdId(cmd))) {
@@ -190,6 +191,10 @@ export async function testit(): Promise<void> {
     };
     await client.request(ControlCommand.TestClipboardText, ["enable"]);
     const margin = await body("PDF margin", await pagePoint(client, { x: 310, y: 350 }), "CmdFavoriteAdd");
+    check(
+      submenuWith(margin.menu, cmdId("CmdCountWords")) === undefined,
+      "selection menu hides Count Words without a selection",
+    );
     const speechPos = submenuWith(margin.menu, cmdId("CmdReadAloudFromTopPage"));
     if (speechPos !== undefined) {
       const speech = await openPopupSubmenu(margin.popup, speechPos);
@@ -203,13 +208,21 @@ export async function testit(): Promise<void> {
       console.log("SKIP canvas Read Aloud submenu");
     }
     await margin.dismiss();
-    const outside = await body("outside the page", { x: 0, y: 0 });
+    const beforeFit = await pagePoint(client, { x: 612, y: 792 });
+    const outside = await body("outside the page", { x: 0, y: 0 }, "CmdZoomFitWidth", "CmdZoomFitPage");
     check(
       !outside.ids.includes(cmdId("CmdFavoriteAdd")) &&
+        !outside.ids.includes(cmdId("CmdSelectCurrentPage")) &&
         submenuWith(outside.menu, cmdId("CmdReadAloudFromTopPage")) === undefined,
       "page actions are hidden outside the page",
     );
-    await outside.dismiss();
+    check(getMenuItemChecked(outside.menu, 1), "outside menu checks the active Fit Page zoom");
+    await outside.run("CmdZoomFitWidth");
+    const afterFit = await pagePoint(client, { x: 612, y: 792 });
+    if (frameRect.right - frameRect.left >= 750) {
+      check(afterFit.x > beforeFit.x, "outside menu Fit Width expands the page");
+    }
+    sendMessage(frame, WM_COMMAND, cmdId("CmdZoomFitPage"), 0);
     const link = await body("web link", await pagePoint(client, { x: 150, y: 700 }), "CmdCopyLinkTarget");
     await link.run("CmdCopyLinkTarget");
     check((await getTestClipboardText(client)) === "https://example.com/e123", "link action copied its address");
@@ -303,6 +316,17 @@ export async function testit(): Promise<void> {
     } else {
       await selection.dismiss();
     }
+
+    sendMessage(frame, WM_COMMAND, cmdId("CmdBookView"), 0);
+    await goToPage(client, 2);
+    const facing = await body("text on the other page", await pagePoint(client, { x: 102, y: 410 }, 3));
+    await facing.run("CmdSelectCurrentPage");
+    check((await selectedText(client)).includes("Select"), "Select Page Text selects the clicked page's text");
+    check((await client.chapterInfo()).page === 2, "Select Page Text leaves the active page where it was");
+    sendMessage(frame, WM_COMMAND, cmdId("CmdSelectCurrentPage"), 0);
+    check((await selectedText(client)) === "", "Select Current Page still selects the active page's text");
+    sendMessage(frame, WM_COMMAND, cmdId("CmdSinglePageView"), 0);
+    await goToPage(client, 3);
 
     for (const mode of ["CmdToggleFullscreen", "CmdTogglePresentationMode"]) {
       sendMessage(frame, WM_COMMAND, cmdId(mode), 0);

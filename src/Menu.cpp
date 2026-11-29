@@ -32,6 +32,7 @@
 #include "SumatraPDF.h"
 #include "Canvas.h"
 #include "MainWindow.h"
+#include "Selection.h"
 #include "AIChatTypes.h"
 #include "WindowTab.h"
 #include "Commands.h"
@@ -498,7 +499,6 @@ static MenuDef solokContextSelection[] = {
     {StrL(kMenuSeparator)},
     {TrN("&Translate with"), (UINT_PTR)menuDefTranslateWith},
     {TrN("S&earch with"), (UINT_PTR)menuDefSearchWith},
-    {TrN("Select C&urrent Page"), CmdSelectCurrentPage},
     {TrN("Select &All"), CmdSelectAll},
     {},
 };
@@ -533,11 +533,25 @@ static MenuDef solokContext[] = {
     {StrL("Add to favorites"), CmdFavoriteAdd},
     {StrL("Remove from favorites"), CmdFavoriteDel},
     {StrL(kMenuSeparator)},
+    {TrN("Select &Page Text"), CmdSelectCurrentPage},
     {TrN("Selection Actions"), (UINT_PTR)solokContextSelection},
     {TrN("Image Actions"), (UINT_PTR)solokContextImage},
     {TrN("Annotations"), (UINT_PTR)menuDefContextAnnotations},
     {TrN("Read Aloud"), (UINT_PTR)menuDefContextReadAloud},
     {TrN("Visual Search With Google &Lens"), (UINT_PTR)solokPageLens},
+    {},
+};
+
+static MenuDef solokOutsidePage[] = {
+    {TrN("E&xit Fullscreen"), CmdToggleFullscreen},
+    {TrN("Fit &Width"), CmdZoomFitWidth},
+    {TrN("Fit Page"), CmdZoomFitPage},
+    {TrN("&Zoom"), (UINT_PTR)menuDefZoom},
+    {StrL(kMenuSeparator)},
+    {TrN("&Single Page"), CmdSinglePageView},
+    {TrN("&Facing"), CmdFacingView},
+    {TrN("&Book View"), CmdBookView},
+    {TrN("Show &Pages Continuously"), CmdToggleContinuousView},
     {},
 };
 
@@ -610,6 +624,7 @@ static Str SolokMenuTitle(Str title) {
             {StrL("Advanced"), StrL("詳細設定")},
             {StrL("Diagnostics"), StrL("診断")},
             {StrL("Selection Actions"), StrL("選択の操作")},
+            {StrL("Select &Page Text"), StrL("このページのテキストを選択(&P)")},
             {StrL("Trim Pages To &Selection"), StrL("選択範囲に合わせてページを切り抜く(&S)")},
             {StrL("Image Actions"), StrL("画像の操作")},
             {StrL("Copy Image"), StrL("画像をコピー")},
@@ -1017,8 +1032,7 @@ HMENU BuildMenuFromDef(MenuDef* menuDef, HMENU menu, BuildMenuCtx* ctx) {
         if (ctx && menuDef == solokContext) {
             removeMenu |= cmdId == CmdCopySelection && !ctx->hasTextSelection;
             removeMenu |= cmdId == CmdCreateAnnotHighlight && !ctx->hasTextSelection;
-            removeMenu |= !ctx->isCursorOnPage &&
-                          (subMenuDef == menuDefContextAnnotations || subMenuDef == menuDefContextReadAloud);
+            removeMenu |= cmdId == CmdSelectCurrentPage && ctx->isImageCollection;
             removeMenu |= subMenuDef == menuDefContextReadAloud && (!ctx->ttsAvailable || ctx->isImageCollection);
         }
         if (ctx && menuDef == solokContextSelection) {
@@ -1026,7 +1040,7 @@ HMENU BuildMenuFromDef(MenuDef* menuDef, HMENU menu, BuildMenuCtx* ctx) {
             bool isTextAction = subMenuDef == menuDefTranslateWith || subMenuDef == menuDefSearchWith;
             removeMenu |= isTextAction && !ctx->hasTextSelection;
             removeMenu |= (cmdId == CmdSearchGoogleLens || cmdId == CmdZoomToSelection) && !isRect;
-            removeMenu |= cmdId == CmdSelectCurrentPage && !ctx->isCursorOnPage;
+            removeMenu |= cmdId == CmdCountWords && !ctx->hasSelection;
         }
         if (ctx && menuDef == menuDefCreateAnnotFromSelection && ctx->hasTextSelection) {
             removeMenu |= cmdId == CmdCreateAnnotHighlight;
@@ -1566,6 +1580,7 @@ void OnWindowContextMenu(MainWindow* win, int x, int y) {
 
     Point cursorPos{x, y};
     WindowTab* tab = win->CurrentTab();
+    int pageNoUnderCursor = dm->GetPageNoByPoint(cursorPos);
     int pageNoUnderEl = 0;
     IPageElement* pageEl = dm->GetElementAtPos(cursorPos, &pageNoUnderEl);
 
@@ -1578,7 +1593,13 @@ void OnWindowContextMenu(MainWindow* win, int x, int y) {
     AutoDelete delCtx(ctx);
     ctx->selectedAnnotation = nullptr;
     AnnotationTarget annotTarget = CaptureAnnotationTarget(ctx->annotationUnderCursor);
-    HMENU popup = BuildMenuFromDef(menuDefContext, CreatePopupMenu(), ctx);
+    MenuDef* def = menuDefContext;
+#ifdef SOLOKPDF_PDFIUM
+    if (pageNoUnderCursor <= 0) {
+        def = solokOutsidePage;
+    }
+#endif
+    HMENU popup = BuildMenuFromDef(def, CreatePopupMenu(), ctx);
 
     bool isFullScreen = win->IsFullScreenOrPresentation();
 #ifndef SOLOKPDF_PDFIUM
@@ -1595,7 +1616,6 @@ void OnWindowContextMenu(MainWindow* win, int x, int y) {
     }
 #endif
 
-    int pageNoUnderCursor = dm->GetPageNoByPoint(cursorPos);
     EngineBase* engine = dm->GetEngine();
 
     bool onImage = pageEl && pageEl->Is(kindPageElementImage);
@@ -1738,6 +1758,10 @@ void OnWindowContextMenu(MainWindow* win, int x, int y) {
         MenuRemove(popup, CmdToggleToolbar);
     }
 #ifdef SOLOKPDF_PDFIUM
+    if (def == solokOutsidePage) {
+        MenuUpdateDisplayMode(win, popup);
+        MenuUpdateZoom(win, popup);
+    }
     PruneMenuTree(popup);
     if (isFullScreen) {
         auto appCtx = NewAppCommandCtx(win);
@@ -1801,6 +1825,9 @@ void OnWindowContextMenu(MainWindow* win, int x, int y) {
 
     switch (cmdId) {
 #ifdef SOLOKPDF_PDFIUM
+        case CmdSelectCurrentPage:
+            SelectPageText(win, pageNoUnderCursor);
+            return;
         case CmdToggleFullscreen:
             if (isFullScreen) {
                 ExitFullScreen(win);

@@ -67,6 +67,7 @@ void CopySelectionAsImageToClipboard(MainWindow* win);
 #endif
 void OnSelectAll(MainWindow* win, bool textOnly = false);
 void OnSelectCurrentPage(MainWindow* win);
+void SelectPageText(MainWindow* win, int pageNo);
 bool NeedsSelectionEdgeAutoscroll(MainWindow* win, int x, int y);
 void OnSelectionEdgeAutoscroll(MainWindow* win, int x, int y);
 #if defined(SUMATRA_NG)

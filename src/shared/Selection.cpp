@@ -1024,17 +1024,18 @@ void OnSelectAll(MainWindow* win, bool textOnly) {
     RepaintSelection(win);
 }
 
-// like Select All, but only the text of the current page
 void OnSelectCurrentPage(MainWindow* win) {
+    if (auto* dm = win->AsFixed()) {
+        SelectPageText(win, dm->CurrentPageNo());
+    }
+}
+
+void SelectPageText(MainWindow* win, int pageNo) {
     if (!HasPermission(Perm::CopySelection)) {
         return;
     }
     DisplayModel* dm = win->AsFixed();
-    if (!dm) {
-        return;
-    }
-    int pageNo = dm->CurrentPageNo();
-    if (!win->ctrl->ValidPageNo(pageNo)) {
+    if (!dm || !dm->ValidPageNo(pageNo)) {
         return;
     }
     dm->textSelection->StartAt(pageNo, 0);

@@ -14,6 +14,10 @@ Debug and prerelease builds also show Debug.
 - View puts page layouts, fit width, fit page, rotation and fullscreen at the
   top level. Other magnifications are under Zoom. Page Display contains reading
   and page options, and Window Layout contains sidebar and toolbar controls.
+- Outside a document page, the canvas context menu offers zoom and page layout.
+  On a page, **Select Page Text** selects the clicked page, including the other
+  page of a spread. The **Select Current Page** shortcut uses the active page.
+  The context menu offers **Count Words** only when there is a selection.
 - Tools starts with Command Palette. It also contains Selection, Read Aloud,
   PDF Operations, Measurement and document AI chat. The palette offers hex
   view and either file picker for one-time use.

@@ -5511,3 +5511,12 @@ open menu's row action.
 The menu probe passed in ASan on both engines, including switching away from a
 signed document with its menu open. Debug also passed
 `ad-hoc-toc-highlight-menu`, `ad-hoc-thumbnail-context-menu` and `issue-6486`.
+
+## B80 page and outside-page menus (2026-11-29)
+
+`solok-menu-layout` passed on the hidden desktop with Debug PDFium at 750 px
+and MuPDF at 430 px. It selected text on the other page of a book spread,
+verified the active-page command still used the active page, and chose Fit
+Width from outside the page. It also checked that Count Words is absent when
+nothing is selected. The Japanese run lacked bundled translations and failed
+the existing Tools label check.
