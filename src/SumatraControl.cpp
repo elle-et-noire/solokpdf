@@ -21,6 +21,7 @@
 #include "gui/win/WinGui.h"
 #include "gui/win/TabsCtrl.h"
 #include "gui/win/BrowserDocView.h"
+#include "gui/win/WebView.h"
 
 #include "Settings.h"
 #include "DisplayMode.h"
@@ -1514,6 +1515,13 @@ static bool PostTestClientClick(HWND target, LPARAM at) {
     }
     return true;
 }
+
+#if IS_DEBUG
+static void CompleteChatEval(ControlRequest* req, Str result) {
+    AppendTestResult(req, result ? 0 : 1, result ? result : StrL("WebView2 did not evaluate the script"));
+    req->done.Set();
+}
+#endif
 
 static void ExecuteControlRequest(ControlRequest* req) {
     // test commands create engines, which need GDI+ and a few gSettings fields
@@ -3707,6 +3715,18 @@ static void ExecuteControlRequest(ControlRequest* req) {
         }
 
         case ControlCmd::TestAIChat: {
+#if IS_DEBUG
+            if (gForTesting && str::Eq(StringArg(req, 0), StrL("eval"))) {
+                MainWindow* win = len(gWindows) > 0 ? gWindows[0] : nullptr;
+                WebviewWnd* view = win ? win->aiChatWebView : nullptr;
+                Str script = StringArg(req, 1);
+                if (script && view && view->EvalForTest(script, MkFunc1(CompleteChatEval, req))) {
+                    return;
+                }
+                AppendTestResult(req, 2, StrL("Chat WebView2 is not ready"));
+                break;
+            }
+#endif
             if (str::Eq(StringArg(req, 0), StrL("installed"))) {
                 bool installed = GetClaudeCodeProvider()->IsInstalled();
                 AppendTestResult(req, 0, installed ? StrL("installed=1") : StrL("installed=0"));

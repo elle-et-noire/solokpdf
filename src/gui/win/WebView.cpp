@@ -1536,6 +1536,35 @@ void WebviewWnd::Eval(Str js) {
     webview->ExecuteScript(ws, nullptr);
 }
 
+#if IS_DEBUG
+struct TestEvalHandler : Microsoft::WRL::RuntimeClass<Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>,
+                                                      ICoreWebView2ExecuteScriptCompletedHandler> {
+    Func1<Str> done;
+
+    explicit TestEvalHandler(const Func1<Str>& fn) : done(fn) {}
+
+    ~TestEvalHandler() override {
+        // Closing the WebView can release the handler without invoking it.
+        if (done.IsValid()) done.Call({});
+    }
+
+    HRESULT STDMETHODCALLTYPE Invoke(HRESULT status, LPCWSTR json) override {
+        auto callback = done;
+        done = {};
+        callback.Call(SUCCEEDED(status) && json ? ToUtf8Temp(WStr(json)) : TempStr{});
+        return S_OK;
+    }
+};
+
+bool WebviewWnd::EvalForTest(Str js, const Func1<Str>& done) {
+    if (!webview) return false;
+    auto handler = Microsoft::WRL::Make<TestEvalHandler>(done);
+    if (!handler) return false;
+    webview->ExecuteScript(CWStrTemp(js), handler.Get());
+    return true;
+}
+#endif
+
 void WebviewWnd::SetHtml(Str html) {
     if (initFailed || len(html) == 0) {
         return;

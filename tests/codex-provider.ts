@@ -132,66 +132,31 @@ async function checkCodexPage(run: ChatWindow): Promise<void> {
   await checkPagePrompt(run, "question only");
 }
 
-async function chatDebugEnv(profile: string) {
-  // An explicit port also works when WebView2 doesn't publish DevToolsActivePort.
-  const listener = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response(null) });
-  const port = listener.port!;
-  await listener.stop(true);
-  return {
-    port,
-    env: {
-      WEBVIEW2_USER_DATA_FOLDER: profile,
-      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`,
-    },
-  };
+async function evalChat<T>(client: ControlClient, expression: string): Promise<T> {
+  const script = `(() => { try { return {value: (${expression})}; } catch (error) { return {error: String(error)}; } })()`;
+  const [status, result] = await client.request(ControlCommand.TestAIChat, ["eval", script]);
+  if (status !== 0) throw new Error(String(result));
+  const response = JSON.parse(String(result)) as { value: T; error?: string } | null;
+  if (!response || response.error) throw new Error(response?.error ?? "Chat WebView2 returned no result");
+  return response.value;
 }
 
-async function chatDebugUrl(port: number, provider = "codex"): Promise<string> {
-  return pollUntil(
-    async () => {
-      const response = await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(1000) }).catch(
-        () => null,
-      );
-      if (!response?.ok) return "";
-      const targets = (await response.json()) as { url: string; webSocketDebuggerUrl: string }[];
-      return (
-        targets.find((target) => target.url === `https://sumatrapdf.${provider}/index.html`)?.webSocketDebuggerUrl ?? ""
-      );
-    },
-    Boolean,
-    { timeoutMs: 15000, error: `${provider} chat WebView did not register with DevTools on port ${port}` },
+async function waitChat(client: ControlClient, provider = "codex"): Promise<ControlClient> {
+  const expected = `https://sumatrapdf.${provider}/index.html`;
+  const script = "[location.href, document.readyState, typeof appendText]";
+  await pollUntil(
+    () => client.request(ControlCommand.TestAIChat, ["eval", script]),
+    ([status, result]) => status === 0 && String(result) === JSON.stringify([expected, "complete", "function"]),
+    { timeoutMs: 15000, error: ([, result]) => `${provider} chat WebView2 did not load: ${result}` },
   );
+  return client;
 }
 
-async function evalChat<T>(url: string, expression: string): Promise<T> {
-  const socket = new WebSocket(url);
-  try {
-    return await new Promise<T>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error(`DevTools timed out evaluating ${expression}`)), 3000);
-      socket.onopen = () =>
-        socket.send(JSON.stringify({ id: 1, method: "Runtime.evaluate", params: { expression, returnByValue: true } }));
-      socket.onerror = () => {
-        clearTimeout(timer);
-        reject(new Error("Could not connect to the chat WebView"));
-      };
-      socket.onmessage = ({ data }) => {
-        const result = JSON.parse(String(data));
-        if (result.id !== 1) return;
-        clearTimeout(timer);
-        if (result.error || result.result.exceptionDetails) reject(new Error(String(data)));
-        else resolve(result.result.result.value as T);
-      };
-    });
-  } finally {
-    socket.close();
-  }
-}
-
-async function checkCitationView(run: ChatWindow, url: string, citation: string): Promise<void> {
+async function checkCitationView(run: ChatWindow, chat: ControlClient, citation: string): Promise<void> {
   const snapshot = await pollUntil(
     () =>
       evalChat<{ buttons: string[]; code: string[]; links: string[]; text: string }>(
-        url,
+        chat,
         `(() => {
           const reply = document.querySelector('.assistant:last-of-type');
           if (!reply) return null;
@@ -218,7 +183,7 @@ async function checkCitationView(run: ChatWindow, url: string, citation: string)
   await pollUntil(currentTab, ([status, state]) => status === 0 && /\bpage=1$/.test(String(state)), {
     error: ([, state]) => `Could not start the citation test on page 1: ${state}`,
   });
-  await evalChat(url, "document.querySelector('button.citation').click()");
+  await evalChat(chat, "document.querySelector('button.citation').click()");
   await pollUntil(currentTab, ([status, state]) => status === 0 && /\bpage=2$/.test(String(state)), {
     error: ([, state]) => `Clicking the citation did not go to page 2: ${state}`,
   });
@@ -265,9 +230,9 @@ function chatEdit(panel: number, visible: boolean, skip = 0): number {
   return edit;
 }
 
-async function checkChatScroll(url: string): Promise<void> {
+async function checkChatScroll(chat: ControlClient): Promise<void> {
   const result = await evalChat<{ reading: number; updates: number[]; remaining: number }>(
-    url,
+    chat,
     `(() => {
     const view = document.scrollingElement;
     clearChat();
@@ -298,9 +263,9 @@ async function checkChatScroll(url: string): Promise<void> {
 
 const toolCommand = "echo '<img src=x>'\nsecond line";
 
-async function checkToolDetails(url: string, label: string, expected: string): Promise<void> {
+async function checkToolDetails(chat: ControlClient, label: string, expected: string): Promise<void> {
   const result = await evalChat<{ label: string; closed: boolean; expanded: boolean; text: string; html: boolean }>(
-    url,
+    chat,
     `(() => {
     const tool = document.querySelector('details.tool');
     const summary = tool?.querySelector('summary');
@@ -333,7 +298,6 @@ async function checkClaudePages(mockDir: string): Promise<void> {
   let sessionId = "";
   const reply = 'Source: :codex-file-citation{path="a.pdf" page_number="2" purpose="source"}';
   for (const phase of wslPdf ? ["live", "history"] : ["live", "history", "other"]) {
-    const debug = await chatDebugEnv(join(root, phase));
     const log = join(root, `${phase}.log`);
     const run = await launchControlled(["-appdata", root, "-log-to-file", log, phase === "other" ? otherDoc : doc], {
       env: {
@@ -341,7 +305,6 @@ async function checkClaudePages(mockDir: string): Promise<void> {
         SOLOKPDF_CITATION_PROMPT: captured,
         SOLOKPDF_CITATION_REPLY: JSON.stringify(reply),
         SOLOKPDF_CLAUDE_STOP_TRACE: stopTrace,
-        ...debug.env,
       },
     });
     try {
@@ -368,7 +331,7 @@ async function checkClaudePages(mockDir: string): Promise<void> {
         if (selectedSession(combo) !== legacy) throw new Error("Claude folder history could not be selected");
         continue;
       }
-      const url = await chatDebugUrl(debug.port, "claude");
+      const chat = await waitChat(run.client, "claude");
       const readPrompt = async () => {
         if (existsSync(captured)) unlinkSync(captured);
         sendText(input, question);
@@ -445,17 +408,17 @@ async function checkClaudePages(mockDir: string): Promise<void> {
       await pollUntil(
         () =>
           evalChat(
-            url,
+            chat,
             `Array.from(document.querySelectorAll('.user'), e => e.textContent.replace(/^You: /, '')).join('|')`,
           ),
         (text) => text === question,
       );
       await pollUntil(
-        () => evalChat(url, "document.querySelector('button.citation')?.textContent"),
+        () => evalChat(chat, "document.querySelector('button.citation')?.textContent"),
         (text) => text === "a.pdf · page 2",
       );
-      await checkToolDetails(url, "Tool: Bash", toolCommand);
-      await evalChat(url, "document.querySelector('button.citation').click()");
+      await checkToolDetails(chat, "Tool: Bash", toolCommand);
+      await evalChat(chat, "document.querySelector('button.citation').click()");
       await pollUntil(
         () => run.client.request(ControlCommand.TestCurrentTab, []),
         ([status, state]) => status === 0 && /\bpage=2$/.test(String(state)),
@@ -464,7 +427,7 @@ async function checkClaudePages(mockDir: string): Promise<void> {
         sendText(input, "reject page image");
         sendMessage(input, WM_KEYDOWN, VK_RETURN, 0);
         await pollUntil(
-          () => evalChat(url, "document.body.textContent.includes('The selected model cannot read images')"),
+          () => evalChat(chat, "document.body.textContent.includes('The selected model cannot read images')"),
           Boolean,
         );
         await pollUntil(() => isWindowEnabled(input), Boolean);
@@ -478,13 +441,13 @@ async function checkClaudePages(mockDir: string): Promise<void> {
       if (phase === "history") {
         sendText(input, "hold claude turn");
         sendMessage(input, WM_KEYDOWN, VK_RETURN, 0);
-        await pollUntil(() => evalChat(url, "document.body.textContent.includes('Claude partial')"), Boolean);
+        await pollUntil(() => evalChat(chat, "document.body.textContent.includes('Claude partial')"), Boolean);
         if (!postMessage(panel, WM_KEYDOWN, VK_ESCAPE, 0)) throw new Error("Could not send Escape to Claude chat");
         await pollUntil(() => existsSync(stopTrace) && isWindowEnabled(input), Boolean);
         if (JSON.parse(readFileSync(stopTrace, "utf8")).request.subtype !== "interrupt") {
           throw new Error("Claude did not receive an interrupt control request");
         }
-        await checkChatScroll(url);
+        await checkChatScroll(chat);
         if (!wslPdf) {
           sendMessage(page, BM_CLICK, 0, 0);
           const moved = join(root, "moved.pdf");
@@ -495,7 +458,7 @@ async function checkClaudePages(mockDir: string): Promise<void> {
               throw new Error("Claude did not continue with the attached pages and limited tools");
             }
             await pollUntil(
-              () => evalChat(url, "document.body.textContent.includes('The PDF path is unavailable')"),
+              () => evalChat(chat, "document.body.textContent.includes('The PDF path is unavailable')"),
               Boolean,
             );
           } finally {
@@ -621,25 +584,23 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
     const doc = join(folder, "a.pdf");
     const moved = join(root, "moved-native-doc");
     const trace = join(root, "native.jsonl");
-    const debug = await chatDebugEnv(join(root, "native-webview"));
     writeFileSync(doc, makeTopBottomPdf(3));
     const run = await open(doc, [], {
       SOLOKPDF_NATIVE_CHAT_TRACE: trace,
-      ...debug.env,
     });
     const send = (text: string) => {
       sendText(run.input, text);
       sendMessage(run.input, WM_KEYDOWN, VK_RETURN, 0);
     };
     try {
-      const url = await chatDebugUrl(debug.port);
+      const chat = await waitChat(run.client);
       sendCommandSync(run.frame, cmdId("CmdGoToNextPage"));
       await pollUntil(() => findPageOption(run.panel, "Page 2 text"), Boolean);
       enablePageImages(run.panel);
       selectCombo(run.panel, run.effort, "Effort: High");
       renameSync(folder, moved);
       send("hold native turn");
-      await pollUntil(() => evalChat(url, "document.body?.textContent.includes('native partial') ?? false"), Boolean);
+      await pollUntil(() => evalChat(chat, "document.body?.textContent.includes('native partial') ?? false"), Boolean);
       const readRequests = () =>
         readFileSync(trace, "utf8")
           .trim()
@@ -672,7 +633,7 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
           `Codex did not submit the PDF context or interrupt the active turn: ${JSON.stringify(requests)}`,
         );
       }
-      if (!(await evalChat(url, "document.body.textContent.includes('native partial')"))) {
+      if (!(await evalChat(chat, "document.body.textContent.includes('native partial')"))) {
         throw new Error("Stopping the Codex turn removed the partial answer");
       }
       renameSync(moved, folder);
@@ -879,23 +840,21 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
     const captured = join(root, "citation-prompt.txt");
     const images = join(root, "images");
     mkdirSync(images);
-    const liveDebug = await chatDebugEnv(join(root, "live-webview"));
     const live = await open(docs[0], [], {
-      ...liveDebug.env,
       SOLOKPDF_CITATION_PROMPT: captured,
       SOLOKPDF_CITATION_REPLY: JSON.stringify(reply),
       SOLOKPDF_IMAGE_COPY_DIR: images,
     });
     try {
-      const url = await chatDebugUrl(liveDebug.port);
+      const chat = await waitChat(live.client);
       sendCommandSync(live.frame, cmdId("CmdGoToLastPage"));
       await pollUntil(() => findPageOption(live.panel, "Page 3 text"), Boolean);
       sendText(findPageRange(live.panel), "1-2");
       enablePageImages(live.panel);
       sendText(live.input, "check page citations");
       sendMessage(live.input, WM_KEYDOWN, VK_RETURN, 0);
-      await checkCitationView(live, url, citation);
-      await checkToolDetails(url, "Tool: Shell command", toolCommand);
+      await checkCitationView(live, chat, citation);
+      await checkToolDetails(chat, "Tool: Shell command", toolCommand);
       const prompt = readFileSync(captured, "utf8");
       if (!prompt.includes("page 1 top") || !prompt.includes("page 2 top") || prompt.includes("page 3 top")) {
         throw new Error("Codex did not receive exactly the selected range");
@@ -918,12 +877,11 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
     } finally {
       await close(live);
     }
-    const replayDebug = await chatDebugEnv(join(root, "replay-webview"));
-    const replay = await open(docs[0], [], replayDebug.env);
+    const replay = await open(docs[0]);
     try {
-      const url = await chatDebugUrl(replayDebug.port);
-      await checkCitationView(replay, url, citation);
-      await checkToolDetails(url, "Tool: shell_command", JSON.stringify({ command: toolCommand }));
+      const chat = await waitChat(replay.client);
+      await checkCitationView(replay, chat, citation);
+      await checkToolDetails(chat, "Tool: shell_command", JSON.stringify({ command: toolCommand }));
     } finally {
       await close(replay);
     }

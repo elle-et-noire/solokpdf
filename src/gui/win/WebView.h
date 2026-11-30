@@ -102,6 +102,9 @@ struct WebviewWnd : WindowBase {
     HWND Create(const CreateWebViewArgs&);
 
     void Eval(Str js);
+#if IS_DEBUG
+    bool EvalForTest(Str js, const Func1<Str>& done);
+#endif
     void SetHtml(Str html);
     void Init(Str js);
     int AddInitScript(Str js);
