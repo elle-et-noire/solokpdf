@@ -3716,7 +3716,11 @@ static void ExecuteControlRequest(ControlRequest* req) {
 
         case ControlCmd::TestAIChat: {
 #if IS_DEBUG
-            if (gForTesting && str::Eq(StringArg(req, 0), StrL("eval"))) {
+            if (str::Eq(StringArg(req, 0), StrL("eval"))) {
+                if (!gForTesting && !str::Eq(GetEnvVariableTemp(StrL("SOLOKPDF_TEST_CHAT_EVAL")), StrL("1"))) {
+                    AppendError(req, StrL("Chat evaluation requires test mode"));
+                    break;
+                }
                 MainWindow* win = len(gWindows) > 0 ? gWindows[0] : nullptr;
                 WebviewWnd* view = win ? win->aiChatWebView : nullptr;
                 Str script = StringArg(req, 1);

@@ -529,7 +529,7 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
     const log = join(root, `gui-${++launch}.log`);
     const run = await launchControlled(["-appdata", appdata, "-log-to-file", log, ...args, doc], {
       saveSettings: true,
-      env: { ...env, ...extraEnv },
+      env: { ...env, ...extraEnv, SOLOKPDF_TEST_CHAT_EVAL: "1" },
     });
     try {
       await run.client.waitForRenderIdle();
