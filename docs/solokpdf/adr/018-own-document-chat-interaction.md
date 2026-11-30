@@ -1,6 +1,6 @@
 ---
 id: "018"
-status: Proposed
+status: Accepted
 date: "2026-11-30"
 ---
 
@@ -90,6 +90,8 @@ PDF の文脈、下書きの所有範囲、会話の継続と中断の規則は�
 
 2026-12-01 に `a6868b12f` の Win32 実装を確認し、非表示デスクトップの Debug 版とローカルの模擬 API で Custom AI の添付、履歴、タブ切り替えを照合した。
 
+`61ef435ad` の Win32 Debug 版では、模擬 CLI とローカルの模擬 API を使い、会話の再開、実効権限、応答の中断、添付と引用、スクロール位置、下書きと送信履歴の切り替えを確認した。模擬 Codex と模擬 Claude Code で、Windows パスと WSL の UNC パスから開いた PDF のページ添付も確認した。
+
 - `GetCodexSessionDescription`、`CollectCodexSessions`、`BuildCmdLineTemp`、`ParseStreamLine`。 [AICodexBuild.cpp](../../../src/shared/AICodexBuild.cpp)
 - `UpdateAIChatPanelTitle`、`PopulateSessionCombo`、`WndProcAIChatInput`、`SetAIChatWorking`。 [AIChatPanel.cpp](../../../src/AIChatPanel.cpp)
 - `AutoSelectRecentSession`、`StopAIChat`、`AIChatCloseProcess`、`sanitizedMarkdown`、`AppendPageText`。 [AIChatPanelCommon.cpp](../../../src/shared/AIChatPanelCommon.cpp) · [AIChatCommon.cpp](../../../src/shared/AIChatCommon.cpp) · [AIChatAPI.cpp](../../../src/shared/AIChatAPI.cpp)
@@ -99,5 +101,6 @@ PDF の文脈、下書きの所有範囲、会話の継続と中断の規則は�
 - 画像入力。 [Codex の画像引数](https://github.com/openai/codex/blob/main/codex-rs/exec/src/cli.rs) · [Claude Code のストリーミング入力](https://code.claude.com/docs/en/agent-sdk/streaming-vs-single-mode#send-a-follow-up-with-an-image)
 - 中断とパスを参照できない場合の処理。`StopAIChat`、`OriginalChatPath`、`RunCodexChat`、`ClaudeInterruptTemp`。 [AIChatPanel.cpp](../../../src/AIChatPanel.cpp) · [AICodexBuild.cpp](../../../src/shared/AICodexBuild.cpp) · [AIClaudeCode.cpp](../../../src/shared/AIClaudeCode.cpp)
 - ページ添付、引用の再表示、スクロール位置。 [模擬 CLI の回帰試験](../../../tests/codex-provider.ts)
+- コピー制限、過去の添付の再送、接続設定の変更、バックグラウンドの応答と下書き。 [Custom AI の回帰試験](../../../tests/custom-ai-ui.ts)
 - `SendAIChatMessage`、`OnAIChatTabChanged`、`OriginalChatPath`、`StartCodexThread`、`AIChatStartAPI`、`AIChatFinishAPI`。 [AIChatPanel.cpp](../../../src/AIChatPanel.cpp) · [AICodexBuild.cpp](../../../src/shared/AICodexBuild.cpp) · [AIChatAPI.cpp](../../../src/shared/AIChatAPI.cpp)
 - 2026-12-01 のレビューの再現結果と修正項目。 [Issue #1](https://github.com/elle-et-noire/solokpdf/issues/1)

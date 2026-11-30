@@ -1,6 +1,6 @@
 ---
 id: "019"
-status: Proposed
+status: Accepted
 date: "2026-11-30"
 ---
 
@@ -34,7 +34,9 @@ Keyboard Shortcuts と Advanced Settings は、Advanced Settings を基準に、
 
 2026-11-30 に `fa08c3e0d` の Win32 実装と、利用者が示したコマンド引数欄の画像を照合した。
 
+2026-12-01 に `61ef435ad` の Win32 Debug 版で回帰試験を実行した。非表示デスクトップで Light と Dark、`SUMATRA_DPI_OVERRIDE` の 100% と 200% を組み合わせ、両画面の入力欄、選択行、フッターを確認した。入力欄の左右余白は 6 px と 12 px で、Advanced Settings の一覧は 1 行あたり 24 px と 48 px でスクロールした。
+
 - `ShortcutsWnd::Create` と `EditSetFieldMargins`。 [ShortcutsDialog.cpp](../../../src/ShortcutsDialog.cpp) · [Edit.cpp](../../../src/gui/win/Edit.cpp)
 - `VirtListBox::Paint`、`AdvSettingsItemColumns`、`AdvancedSettingsWnd::DrawListBoxItem` と `Create`。 [VirtCtrl.cpp](../../../src/gui/VirtCtrl.cpp) · [AdvancedSettingsDialog.cpp](../../../src/AdvancedSettingsDialog.cpp)
-- `NewDlgButton` と `NewDlgFooter`。 [SumatraDialogs.cpp](../../../src/SumatraDialogs.cpp)
-- 共通スタイル導入は `b30f5de86`。引数欄の余白、一覧の行高とキー割り当て。 [Keyboard Shortcuts の回帰試験](../../../tests/ad-hoc-shortcuts-dialog.ts)
+- `NewDlgBorderedEdit`、`StyleSettingsList`、`NewDlgButton`、`NewSettingsFooter`。 [共通スタイル導入 `b30f5de86`](https://github.com/elle-et-noire/solokpdf/commit/b30f5de86dec0e0cc94430b85965530758fe6d8a) · [SumatraDialogs.cpp](../../../src/SumatraDialogs.cpp)
+- 入力欄の余白、右クリック対象、キー割り当て。 [Keyboard Shortcuts の回帰試験](../../../tests/ad-hoc-shortcuts-dialog.ts)

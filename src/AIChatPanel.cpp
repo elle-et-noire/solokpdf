@@ -1482,8 +1482,8 @@ static void ChatDiagnostics(HWND parent) {
     bool enabled = AIChatDetailsEnabled();
     Str text =
         fmt("Detailed logging is %s for this app session. Enable it to record working folders and message sizes "
-            "for troubleshooting.\n\nLog: %s\nRetention: up to 7 days. Delete logs also removes older provider "
-            "diagnostic files.",
+            "for troubleshooting.\n\nLog: %s\nAfter 7 days, the file is deleted the next time the app starts or "
+            "writes to it. Delete logs also removes older provider diagnostic files.",
             enabled ? StrL("on") : StrL("off"), AIChatLogPathTemp());
     TASKDIALOG_BUTTON buttons[] = {{toggle, enabled ? L"Disable detailed logging" : L"Enable detailed logging"},
                                    {erase, L"Delete logs and disable"}};

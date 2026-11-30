@@ -290,6 +290,7 @@ ng も共有の基底実装とフォーム結果の呼び出し側を使う。�
 - アプリ全体の設定は Settings… から開く。テーマのプレビューは表示にだけ適用し、Save まで `Theme` と直近の明・暗テーマを更新しない。設定ファイルと Restricted Use には設定画面から入る。 [ADR-015 の決定](adr/015-centralize-app-settings.md#決定)
 - File メニューの構成は履歴件数に依存しない。履歴を探して開く画面は Home とし、閉じた文書の再オープンには Ctrl+Shift+T を使う。 [ADR-016 の決定](adr/016-browse-file-history-on-home.md#決定)
 - アプリ UI の言語は英語とする。既存の `UiLanguage` は設定ファイルの値として扱い、表示言語の選択には使わない。 [ADR-017 の決定](adr/017-use-english-ui.md#決定)
+- Keyboard Shortcuts と Advanced Settings は、`SumatraDialogs` の入力欄、一覧の行、ボタンとフッターのスタイルを共有する。設定値の編集とキー割り当ては各画面が管理する。 [ADR-019 の決定](adr/019-share-settings-dialog-controls.md#決定) · [SumatraDialogs.cpp](../../src/SumatraDialogs.cpp)
 - 未確定入力の種類と確定順は `kTabInputs` に登録する。自動再読み込みは同じ一覧で入力を検出し、
   保存・閉じる・PDF ツールは `CommitTabInput` で順に確定する。各確定後にタブと文書を再検証する。
 - 通知は `ShowNotification()` で作成し、`groupId` が上書きの単位を決める。フレームの Esc 処理も
@@ -455,9 +456,9 @@ ng も共有の基底実装とフォーム結果の呼び出し側を使う。�
 
 ### 文書 AI Chat
 
-Win32 パネルは、文書タブとプロバイダーにひも付く会話を表示し、CLI または HTTP API へ質問を渡す。 [AIChatPanel.cpp](../../src/AIChatPanel.cpp) · [AIChatAPI.cpp](../../src/shared/AIChatAPI.cpp)
+Win32 パネルは、文書タブとプロバイダーにひも付く会話を表示し、CLI または HTTP API へ質問を渡す。パネルが下書き、送信前の資料と実効権限の表示、応答単位の中断を管理する。 [ADR-018 の決定](adr/018-own-document-chat-interaction.md#決定) · [AIChatPanel.cpp](../../src/AIChatPanel.cpp) · [AIChatAPI.cpp](../../src/shared/AIChatAPI.cpp)
 
-会話・下書きの所有範囲、送信資料と実効権限、応答の停止に関する設計案は ADR-018 に記録する。診断ログの保存方針は ADR-020 で扱う。 [ADR-018 の決定](adr/018-own-document-chat-interaction.md#決定) · [ADR-020 の決定](adr/020-limit-document-chat-diagnostics.md#決定)
+診断ログは既定で実行状態を記録する。診断画面で詳細ログを有効にすると、作業フォルダーとメッセージのバイト数をアプリデータに記録できる。 [ADR-020 の決定](adr/020-limit-document-chat-diagnostics.md#決定) · [AIChatCommon.cpp](../../src/shared/AIChatCommon.cpp)
 
 ## レビューで確認した欠落
 
