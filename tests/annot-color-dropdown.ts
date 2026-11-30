@@ -11,7 +11,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlClient, ControlCommand } from "./control.ts";
 import { IS_MAC } from "./host.ts";
-import { SETTINGS_FILE, assemblePdf, cmdId, pollUntil, runStandalone, tmpPath, USE_NG } from "./util.ts";
+import { APP_NAME, SETTINGS_FILE, assemblePdf, cmdId, pollUntil, runStandalone, tmpPath, USE_NG } from "./util.ts";
 import {
   clientToScreen,
   enumWindows,
@@ -451,6 +451,7 @@ async function testShape(): Promise<void> {
 }
 
 // the buttons that offer the preset colors, and what they make
+const solok = APP_NAME === "SolokPDF";
 const COLOR_BUTTONS = [
   "CmdCreateAnnotText",
   "CmdCreateAnnotFreeText",
@@ -597,7 +598,7 @@ async function testToolbarButtons(): Promise<void> {
     // none of them has a color set, so each one's default is marked as the one
     // in use, and joins the presets when it is not one of them yet
     const presets = PRESETS.split(" ");
-    for (const name of COLOR_BUTTONS) {
+    for (const name of solok ? COLOR_BUTTONS.slice(0, 2) : COLOR_BUTTONS) {
       const b = await waitAnnotButton(client, cmdId(name), name);
       await rightClickToolbar(client, toolbar, b.x + (b.dx >> 1), b.y + (b.dy >> 1));
       const def = DEFAULT_COLORS[name]!;
@@ -638,7 +639,8 @@ async function testToolbarButtons(): Promise<void> {
     }
 
     // picking a color is the color the next annotation of that type is made in
-    const square = await waitAnnotButton(client, cmdId("CmdCreateAnnotSquare"), "CmdCreateAnnotSquare");
+    const colorTool = solok ? "CmdCreateAnnotText" : "CmdCreateAnnotSquare";
+    const square = await waitAnnotButton(client, cmdId(colorTool), colorTool);
     await rightClickToolbar(client, toolbar, square.x + (square.dx >> 1), square.y + (square.dy >> 1));
     const raw = await pollUntil(
       async () => hoverDump(client),
@@ -681,16 +683,17 @@ async function testToolbarButtons(): Promise<void> {
       );
     }
 
-    sendMessage(frame, WM_COMMAND, cmdId("CmdCreateAnnotSquare"), packCoords(300, 300));
+    sendMessage(frame, WM_COMMAND, cmdId(colorTool), packCoords(300, 300));
     await client.waitForRenderIdle();
     const got = await selectedColor(client);
     if (got.color !== "#00ff00") {
-      throw new Error(`annot-color-dropdown: the new square is ${got.color}, want #00ff00`);
+      throw new Error(`annot-color-dropdown: the new annotation is ${got.color}, want #00ff00`);
     }
 
     // clicking the button picks the tool: its colors go away, and resting on
     // the button does not bring them back
-    const line = await waitAnnotButton(client, cmdId("CmdCreateAnnotLine"), "CmdCreateAnnotLine");
+    const placementTool = solok ? "CmdCreateAnnotFreeText" : "CmdCreateAnnotLine";
+    const line = await waitAnnotButton(client, cmdId(placementTool), placementTool);
     const lx = line.x + (line.dx >> 1);
     const ly = line.y + (line.dy >> 1);
     await rightClickToolbar(client, toolbar, lx, ly);
@@ -701,14 +704,14 @@ async function testToolbarButtons(): Promise<void> {
         async () => hoverDump(client),
         (s) => /dropdown cmd=0 /.test(s),
         {
-          error: "annot-color-dropdown: clicking the Line button left its color drop-down up",
+          error: "annot-color-dropdown: clicking the placement tool left its color drop-down up",
         },
       );
       const stayClosedUntil = Date.now() + 1500;
       while (Date.now() < stayClosedUntil) {
         await client.request(ControlCommand.TestInput, ["move", lx, ly, 0, 0]);
         if (!/dropdown cmd=0 /.test(await hoverDump(client))) {
-          throw new Error("annot-color-dropdown: clicking the Line button left its color drop-down up");
+          throw new Error("annot-color-dropdown: clicking the placement tool left its color drop-down up");
         }
         await sleep(100);
       }
@@ -717,7 +720,7 @@ async function testToolbarButtons(): Promise<void> {
       await pollUntil(
         () => findTopWindow(pid, HOVER_MENU_CLASS),
         (hwnd) => hwnd === 0 || !isWindowVisible(hwnd),
-        { error: "annot-color-dropdown: clicking the Line button left its color drop-down up" },
+        { error: "annot-color-dropdown: clicking the placement tool left its color drop-down up" },
       );
       const stayClosedUntil = Date.now() + 1500;
       while (Date.now() < stayClosedUntil) {
@@ -726,7 +729,7 @@ async function testToolbarButtons(): Promise<void> {
         sendMessage(toolbar, WM_MOUSEMOVE, 0, packCoords(lx, ly));
         const h = findTopWindow(pid, HOVER_MENU_CLASS);
         if (h && isWindowVisible(h)) {
-          throw new Error("annot-color-dropdown: clicking the Line button left its color drop-down up");
+          throw new Error("annot-color-dropdown: clicking the placement tool left its color drop-down up");
         }
         await sleep(100);
       }
@@ -754,7 +757,7 @@ async function testCurrentColorAdded(): Promise<void> {
       "CheckForUpdates = false",
       "Annotations [",
       `\tPresetColors = ${PRESETS}`,
-      "\tLineColor = #123456",
+      solok ? "\tTextIconColor = #123456" : "\tLineColor = #123456",
       `\tInkColors = ${INK_PRESETS}`,
       "]",
       "",
@@ -780,16 +783,24 @@ async function testCurrentColorAdded(): Promise<void> {
     sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
     const toolbar = findChildByClass(frame, MAIN_TOOLBAR_CLASS);
 
-    for (const [name, want] of [
-      ["CmdCreateAnnotLine", `${PRESETS} #123456*`],
-      // it stays in the presets, for every button; a square has no color set,
-      // so its default joins them too
-      ["CmdCreateAnnotSquare", `${PRESETS} #123456 #ff0000*`],
-      // the highlighter makes highlights, in HighlightColor (yellow)
-      ["CmdAnnotationHighlightBrush", `${PRESETS} #123456 #ff0000 #ffff00*`],
-      // ink has colors of its own, translucent; its default 40% yellow joins them
-      ["CmdCreateAnnotInk", `${INK_PRESETS} #66ffff00*`],
-    ] as const) {
+    const cases = solok
+      ? [
+          ["CmdCreateAnnotText", PRESETS + " #123456*"],
+          ["CmdCreateAnnotFreeText", PRESETS + " #123456 #000000*"],
+          ["CmdAnnotationHighlightBrush", PRESETS + " #123456 #000000 #ffff00*"],
+          ["CmdCreateAnnotInk", INK_PRESETS + " #66ffff00*"],
+        ]
+      : [
+          ["CmdCreateAnnotLine", `${PRESETS} #123456*`],
+          // it stays in the presets, for every button; a square has no color set,
+          // so its default joins them too
+          ["CmdCreateAnnotSquare", `${PRESETS} #123456 #ff0000*`],
+          // the highlighter makes highlights, in HighlightColor (yellow)
+          ["CmdAnnotationHighlightBrush", `${PRESETS} #123456 #ff0000 #ffff00*`],
+          // ink has colors of its own, translucent; its default 40% yellow joins them
+          ["CmdCreateAnnotInk", `${INK_PRESETS} #66ffff00*`],
+        ];
+    for (const [name, want] of cases) {
       const b = await waitAnnotButton(client, cmdId(name), name);
       await rightClickToolbar(client, toolbar, b.x + (b.dx >> 1), b.y + (b.dy >> 1));
       const colors = (await waitForHoverColors(client, want)).join(" ");

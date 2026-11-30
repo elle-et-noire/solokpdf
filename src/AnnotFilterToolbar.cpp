@@ -666,7 +666,7 @@ static void ShowListContextMenu(AnnotFilterToolbar* f, int idx, Point pt) {
             break;
         case AnnotListMenu::Edit:
             SetSelectedAnnotation(tab, annot);
-            uitask::Post(MkFunc0(StartSelectedAnnotContentsEdit, win), "StartAnnotContentsEdit");
+            PostForWindow(win, StartSelectedAnnotContentsEdit, "StartAnnotContentsEdit");
             break;
         case AnnotListMenu::Delete: {
             Vec<Annotation*> toDelete;

@@ -8,7 +8,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlCommand, type ControlClient } from "./control.ts";
-import { assemblePdf, runStandalone, SLOW_BUILD_FACTOR, tmpPath, USE_NG } from "./util.ts";
+import { APP_NAME, assemblePdf, runStandalone, SLOW_BUILD_FACTOR, tmpPath, USE_NG } from "./util.ts";
 import {
   clientToScreen,
   findTopWindow,
@@ -186,12 +186,16 @@ export async function testit(): Promise<void> {
     const menu = USE_NG ? ngMenu(client) : origMenu(proc.pid!, client);
 
     const labels = await menu.open();
-    if (JSON.stringify(labels) !== JSON.stringify(MENU)) {
+    const expected = APP_NAME === "SolokPDF" ? ["Go to Annotation Page", ...MENU] : MENU;
+    const copy = expected.indexOf("Copy Comment");
+    const edit = expected.indexOf("Edit Note");
+    const remove = expected.indexOf("Delete Annotation");
+    if (JSON.stringify(labels) !== JSON.stringify(expected)) {
       menu.close();
-      throw new Error(`issue-6365: menu ${JSON.stringify(labels)}, want ${JSON.stringify(MENU)}`);
+      throw new Error(`issue-6365: menu ${JSON.stringify(labels)}, want ${JSON.stringify(expected)}`);
     }
     await clearTestClipboard(client);
-    await menu.click(0);
+    await menu.click(copy);
     const copied = await getTestClipboardText(client);
     if (copied !== NOTE) {
       throw new Error(`issue-6365: Copy Comment copied '${copied}', want '${NOTE}'`);
@@ -204,20 +208,20 @@ export async function testit(): Promise<void> {
       const list = findTopWindow(proc.pid!, FLOAT_CLASS);
       await clickAt(list, 24, filtered.listY + Math.floor(filtered.itemDy / 2), 0, 0, client);
     }
-    await menu.pick(2);
+    await menu.pick(remove);
     await waitFor(client, "Delete Annotation did not delete", (st) => st.nAll === 1);
 
     if (!USE_NG) {
       await client.request(ControlCommand.TestAnnotFilter, ["set", ""]);
       await menu.open();
-      await menu.pick(0);
+      await menu.pick(copy);
       const remaining = await getTestClipboardText(client);
       if (remaining !== "second note")
         throw new Error(`issue-6365: remaining note is '${remaining}', want 'second note'`);
     }
 
     await menu.open();
-    await menu.pick(1);
+    await menu.pick(edit);
     const deadline = Date.now() + 3000 * SLOW_BUILD_FACTOR;
     for (;;) {
       const res = await client.request(ControlCommand.TestMarkupAnnots, []);

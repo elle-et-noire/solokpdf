@@ -69,6 +69,7 @@ import {
   getPopupMenuHandle,
   getMenuItemCount,
   getMenuItemId,
+  getMenuItemText,
   getSubMenu,
   readMenuTree,
   getWindowText,
@@ -619,6 +620,39 @@ export async function openPopupSubmenu(popup: number, pos: number): Promise<numb
     await sleep(40);
   }
   return 0;
+}
+
+export async function openSolokToolsMenu(frame: number, ...submenus: string[]): Promise<number> {
+  const toolsButton = 50004;
+  sendCommand(frame, toolsButton);
+  let popup = await waitForContextMenu(550, frame);
+  if (!popup) {
+    // A second click just after dismissal toggles the menubar popup closed.
+    sendCommand(frame, toolsButton);
+    popup = await waitForContextMenu(3000, frame);
+  }
+  if (!popup) throw new Error("Tools menu did not open");
+  for (const label of submenus) {
+    const menu = getPopupMenuHandle(popup);
+    const pos = Array.from({ length: getMenuItemCount(menu) }, (_, i) => i).find(
+      (i) => getMenuItemText(menu, i) === label,
+    );
+    const child = pos === undefined ? 0 : await openPopupSubmenu(popup, pos);
+    if (!child) {
+      postMessage(popup, WM_KEYDOWN, VK_ESCAPE, 0);
+      throw new Error(`Tools submenu did not open: ${label}`);
+    }
+    popup = child;
+  }
+  return popup;
+}
+
+export async function chooseSolokAnnotation(frame: number, command: string, ...submenus: string[]): Promise<void> {
+  const popup = await openSolokToolsMenu(frame, "Annotations", ...submenus);
+  if (!choosePopupCommand(popup, cmdId(command))) {
+    postMessage(popup, WM_KEYDOWN, VK_ESCAPE, 0);
+    throw new Error(`Tools > Annotations is missing ${command}`);
+  }
 }
 
 // Wait for a popup menu window (#32768) to appear; returns its hwnd or 0.

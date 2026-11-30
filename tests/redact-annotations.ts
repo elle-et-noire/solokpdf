@@ -7,7 +7,16 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlClient, ControlCommand } from "./control.ts";
-import { cmdId, runStandalone, SLOW_BUILD_FACTOR, tmpPath, makeTextPdf, SETTINGS_FILE } from "./util.ts";
+import {
+  APP_NAME,
+  cmdId,
+  pollUntil,
+  runStandalone,
+  SLOW_BUILD_FACTOR,
+  tmpPath,
+  makeTextPdf,
+  SETTINGS_FILE,
+} from "./util.ts";
 import {
   MK_LBUTTON,
   WM_LBUTTONDOWN,
@@ -102,6 +111,15 @@ function annotBtnHidden(dump: string, cmd: number): string | null {
 // toolbar as marks come and go, so poll rather than read once. Redact is the
 // reference: while the whole row is down every button in it reads as hidden.
 async function waitApplyButton(client: ControlClient, want: boolean, what: string): Promise<void> {
+  if (APP_NAME === "SolokPDF") {
+    const visibility = want ? "show" : "disable";
+    await pollUntil(
+      () => client.request(ControlCommand.TestCommandVisibility, ["CmdApplyRedactions", "menu"]),
+      ([status, result]) => status === 0 && String(result).includes(`vis=${visibility}`),
+      { error: ([, result]) => `redact-annotations: Apply Redactions menu state should be ${visibility}: ${result}` },
+    );
+    return;
+  }
   const apply = cmdId("CmdApplyRedactions");
   const redact = cmdId("CmdCreateAnnotRedact");
   const deadline = Date.now() + 8000 * SLOW_BUILD_FACTOR;

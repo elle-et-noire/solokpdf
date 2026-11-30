@@ -15,7 +15,9 @@ import { findChildByClass, killAndWait, launchControlled, moveTestCursor, sendCo
 import {
   clientToScreen,
   getClientRect,
+  getWindowRect,
   MK_LBUTTON,
+  moveWindow,
   packCoords,
   postMessage,
   readWindowDCRow,
@@ -116,6 +118,16 @@ function tabColors(tabs: number): number {
 // enough pages that the thumbnails don't fit; widths 600.. keep them apart
 const MANY_PAGES = 40;
 
+function thumbnailRows(state: string) {
+  const entries = state.split(" rects=")[1] ?? "";
+  const rects = [...entries.matchAll(/\d+:-?\d+,(-?\d+),\d+,(\d+);/g)];
+  return [...new Map(rects.filter((r) => +r[2]! > 0).map((r) => [+r[1]!, +r[2]!]))];
+}
+
+function thumbnailBottom(state: string): number {
+  return Number(/viewportBottom=(\d+)/.exec(state)?.[1]);
+}
+
 // a row cut by the sidebar's bottom edge is drawn, so its thumbnails have a rect
 async function checkPartialRow(): Promise<void> {
   const pdf = tmpPath("issue-6469-many.pdf");
@@ -125,22 +137,22 @@ async function checkPartialRow(): Promise<void> {
     await client.waitForRenderIdle();
     sendCommand(frame, cmdId("CmdToggleThumbnails"));
     const state = async () => String((await client.request(ControlCommand.TestSidebarThumbnails, []))[1] ?? "");
-    const shown = await pollUntil(state, (s) => /thumbnails=1 .*rects=1:\d+,\d+,[1-9]/.test(s), {
-      error: (s) => `issue-6469: the thumbnails didn't show: ${s}`,
+    const shown = await pollUntil(state, (s) => /thumbnails=1 /.test(s) && thumbnailRows(s).length >= 2, {
+      error: (s) => `issue-6469: the first two thumbnail rows didn't show: ${s}`,
     });
-    const hwnd = +/hwnd=(\d+)/.exec(shown)![1]!;
-    const rc = getClientRect(hwnd);
-    const panelDy = rc.bottom - rc.top;
-    const rects = [...shown.matchAll(/(\d+):(-?\d+),(-?\d+),(\d+),(\d+);/g)].map((m) => ({
-      y: +m[3]!,
-      dy: +m[5]!,
-    }));
-    const cut = rects.some((r) => r.dy > 0 && r.y < panelDy && r.y + r.dy > panelDy);
-    // a row can end exactly at the edge; only then is nothing cut
-    const fits = rects.some((r) => r.dy > 0 && r.y + r.dy === panelDy);
-    if (!cut && !fits) {
-      throw new Error(`issue-6469: no thumbnail row is cut by the bottom edge (panel ${panelDy}): ${shown}`);
-    }
+    const rows = thumbnailRows(shown);
+    const fullHeight = rows[0]![1];
+    const rowTop = rows[1]![0];
+    const target = rowTop + Math.floor(fullHeight / 2);
+    const rc = getWindowRect(frame);
+    moveWindow(frame, rc.left, rc.top, rc.right - rc.left, rc.bottom - rc.top + target - thumbnailBottom(shown));
+    await pollUntil(
+      state,
+      (s) =>
+        thumbnailBottom(s) === target &&
+        thumbnailRows(s).some(([y, height]) => y === rowTop && height === target - rowTop),
+      { error: (s) => `issue-6469: the second thumbnail row wasn't clipped at ${target}: ${s}` },
+    );
   } finally {
     client.close();
     await killAndWait(proc);

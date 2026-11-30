@@ -1329,7 +1329,7 @@ TempStr SidebarThumbnailsResultTemp(int* exitCodeOut) {
             sb.Append(fmt(j == 0 ? "%d,%d,%d,%d" : ";%d,%d,%d,%d", r.x, r.y, r.dx, r.dy));
         }
     }
-    sb.Append(StrL(" rects="));
+    sb.Append(fmt(" viewportBottom=%d rects=", thumbs->ContentRectInWindow().y + thumbs->UsableDy()));
     for (int pageNo = 1; pageNo <= thumbs->pageCount; pageNo++) {
         Rect r = thumbs->PageRect(pageNo);
         sb.Append(fmt("%d:%d,%d,%d,%d;", pageNo, r.x, r.y, r.dx, r.dy));

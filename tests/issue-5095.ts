@@ -15,7 +15,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlCommand, withControlledSumatra } from "./control.ts";
-import { SETTINGS_FILE, cmdId, EXE, runStandalone, tmpPath, assemblePdf } from "./util.ts";
+import { APP_NAME, SETTINGS_FILE, cmdId, EXE, runStandalone, tmpPath, assemblePdf } from "./util.ts";
 
 type Button = { visible: boolean; idx: number };
 
@@ -26,6 +26,10 @@ const DEFAULT_LAYOUT =
   "CmdNavigateBack CmdNavigateForward | CmdToggleReadAloud | " +
   "CmdZoomFitWidthAndContinuous CmdZoomFitPageAndSinglePage CmdRotateLeft CmdRotateRight " +
   "CmdZoomOut CmdZoomIn | CmdFindFirst | CmdToggleEditPDF";
+
+const SOLOK_LAYOUT =
+  "CmdOpenFile CmdPrint | PageInfo CmdGoToPrevPage CmdGoToNextPage | | " +
+  "CmdToggleReadAloud | CmdZoomOut CmdZoomIn | CmdFindFirst |";
 
 function makePdf(): string {
   // a bookmark, so the chapter buttons have something to go to
@@ -111,7 +115,12 @@ export async function testit(): Promise<void> {
   // the standard layout: everything is there, Open comes before Find
   writeSettings(appdata, "");
   const std = await readToolbar(appdata, pdf, cmds);
+  const solok = APP_NAME === "SolokPDF";
   for (const name of cmds) {
+    if (solok && name === "CmdToggleEditPDF") {
+      if (std.get(name)!.visible) throw new Error("Edit PDF is on the default SolokPDF toolbar");
+      continue;
+    }
     if (!std.get(name)!.visible) {
       throw new Error(`${name} has no visible toolbar button in the standard layout`);
     }
@@ -121,14 +130,14 @@ export async function testit(): Promise<void> {
   }
 
   // a custom layout: Find first, then the page buttons; no Open, no Print
-  writeSettings(appdata, "CmdFindFirst | CmdGoToNextPage CmdGoToPrevPage");
+  writeSettings(appdata, "CmdFindFirst | CmdGoToNextPage CmdGoToPrevPage CmdToggleEditPDF");
   const custom = await readToolbar(appdata, pdf, cmds);
   for (const name of ["CmdOpenFile", "CmdPrint"]) {
     if (custom.get(name)!.visible) {
       throw new Error(`${name} is on the toolbar although the layout leaves it out`);
     }
   }
-  for (const name of ["CmdFindFirst", "CmdGoToNextPage", "CmdGoToPrevPage"]) {
+  for (const name of ["CmdFindFirst", "CmdGoToNextPage", "CmdGoToPrevPage", "CmdToggleEditPDF"]) {
     if (!custom.get(name)!.visible) {
       throw new Error(`${name} is missing although the layout lists it`);
     }
@@ -140,7 +149,7 @@ export async function testit(): Promise<void> {
     throw new Error(`the buttons are not in the order the layout asks for: Find=${find}, Next=${next}, Prev=${prev}`);
   }
   // the layout documented as "the standard one, written out" must really be it
-  writeSettings(appdata, DEFAULT_LAYOUT);
+  writeSettings(appdata, solok ? SOLOK_LAYOUT : DEFAULT_LAYOUT);
   const explicit = await readToolbar(appdata, pdf, cmds);
   for (const name of cmds) {
     const a = std.get(name)!;

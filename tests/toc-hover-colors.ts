@@ -109,6 +109,7 @@ export async function testit(): Promise<void> {
   writeFileSync(
     join(appdata, SETTINGS_FILE),
     "Theme = Selection Test\nShowToc = true\nShowTocPageNumbers = false\nShowFavorites = false\n" +
+      "ToolbarCustomLayout = CmdZoomFitPageAndSinglePage\n" +
       "RestoreSession = false\nCheckForUpdates = false\nThemes [\n [\n Name = Selection Test\n" +
       " TextColor = #ffffff\n BackgroundColor = #193247\n ControlBackgroundColor = #193247\n" +
       " LinkColor = #ffffff\n SelectionBackgroundColor = #336699\n SelectionTextColor = #00ff00\n ]\n]\n",

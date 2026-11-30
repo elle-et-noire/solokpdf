@@ -146,7 +146,8 @@ async function testHomeHeader(nFiles: number): Promise<void> {
   const dir = makeAppDir(`header-${nFiles}`, nFiles, "ShowTips = true\n");
   const { proc, client, frame } = await launchControlled(["-appdata", dir]);
   try {
-    for (const w of [900, 558, 557, 450, 380]) {
+    const minWidth = APP_NAME === "SolokPDF" ? 430 : 380;
+    for (const w of [900, 558, 557, 450, minWidth]) {
       moveWindow(frame, 100, 100, w, 450);
       let last: HomeSelection | null = null;
       // wait for the layout of this width: the tip band spans the client area

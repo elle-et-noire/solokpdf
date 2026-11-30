@@ -132,12 +132,23 @@ async function checkCodexPage(run: ChatWindow): Promise<void> {
   await checkPagePrompt(run, "question only");
 }
 
-async function chatDebugUrl(profile: string, provider = "codex"): Promise<string> {
-  const portFile = join(profile, "EBWebView", "DevToolsActivePort");
+async function chatDebugEnv(profile: string) {
+  // An explicit port also works when WebView2 doesn't publish DevToolsActivePort.
+  const listener = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response(null) });
+  const port = listener.port!;
+  await listener.stop(true);
+  return {
+    port,
+    env: {
+      WEBVIEW2_USER_DATA_FOLDER: profile,
+      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`,
+    },
+  };
+}
+
+async function chatDebugUrl(port: number, provider = "codex"): Promise<string> {
   return pollUntil(
     async () => {
-      if (!existsSync(portFile)) return "";
-      const [port] = readFileSync(portFile, "utf8").split(/\r?\n/);
       const response = await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(1000) }).catch(
         () => null,
       );
@@ -148,7 +159,7 @@ async function chatDebugUrl(profile: string, provider = "codex"): Promise<string
       );
     },
     Boolean,
-    { timeoutMs: 15000, error: `${provider} chat WebView did not register with DevTools` },
+    { timeoutMs: 15000, error: `${provider} chat WebView did not register with DevTools on port ${port}` },
   );
 }
 
@@ -322,7 +333,7 @@ async function checkClaudePages(mockDir: string): Promise<void> {
   let sessionId = "";
   const reply = 'Source: :codex-file-citation{path="a.pdf" page_number="2" purpose="source"}';
   for (const phase of wslPdf ? ["live", "history"] : ["live", "history", "other"]) {
-    const profile = join(root, phase);
+    const debug = await chatDebugEnv(join(root, phase));
     const log = join(root, `${phase}.log`);
     const run = await launchControlled(["-appdata", root, "-log-to-file", log, phase === "other" ? otherDoc : doc], {
       env: {
@@ -330,8 +341,7 @@ async function checkClaudePages(mockDir: string): Promise<void> {
         SOLOKPDF_CITATION_PROMPT: captured,
         SOLOKPDF_CITATION_REPLY: JSON.stringify(reply),
         SOLOKPDF_CLAUDE_STOP_TRACE: stopTrace,
-        WEBVIEW2_USER_DATA_FOLDER: profile,
-        WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=0",
+        ...debug.env,
       },
     });
     try {
@@ -358,7 +368,7 @@ async function checkClaudePages(mockDir: string): Promise<void> {
         if (selectedSession(combo) !== legacy) throw new Error("Claude folder history could not be selected");
         continue;
       }
-      const url = await chatDebugUrl(profile, "claude");
+      const url = await chatDebugUrl(debug.port, "claude");
       const readPrompt = async () => {
         if (existsSync(captured)) unlinkSync(captured);
         sendText(input, question);
@@ -611,19 +621,18 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
     const doc = join(folder, "a.pdf");
     const moved = join(root, "moved-native-doc");
     const trace = join(root, "native.jsonl");
-    const profile = join(root, "native-webview");
+    const debug = await chatDebugEnv(join(root, "native-webview"));
     writeFileSync(doc, makeTopBottomPdf(3));
     const run = await open(doc, [], {
       SOLOKPDF_NATIVE_CHAT_TRACE: trace,
-      WEBVIEW2_USER_DATA_FOLDER: profile,
-      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=0",
+      ...debug.env,
     });
     const send = (text: string) => {
       sendText(run.input, text);
       sendMessage(run.input, WM_KEYDOWN, VK_RETURN, 0);
     };
     try {
-      const url = await chatDebugUrl(profile, "codex");
+      const url = await chatDebugUrl(debug.port);
       sendCommandSync(run.frame, cmdId("CmdGoToNextPage"));
       await pollUntil(() => findPageOption(run.panel, "Page 2 text"), Boolean);
       enablePageImages(run.panel);
@@ -870,19 +879,15 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
     const captured = join(root, "citation-prompt.txt");
     const images = join(root, "images");
     mkdirSync(images);
-    const debug = (profile: string) => ({
-      WEBVIEW2_USER_DATA_FOLDER: profile,
-      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=0",
-    });
-    const liveProfile = join(root, "live-webview");
+    const liveDebug = await chatDebugEnv(join(root, "live-webview"));
     const live = await open(docs[0], [], {
-      ...debug(liveProfile),
+      ...liveDebug.env,
       SOLOKPDF_CITATION_PROMPT: captured,
       SOLOKPDF_CITATION_REPLY: JSON.stringify(reply),
       SOLOKPDF_IMAGE_COPY_DIR: images,
     });
     try {
-      const url = await chatDebugUrl(liveProfile);
+      const url = await chatDebugUrl(liveDebug.port);
       sendCommandSync(live.frame, cmdId("CmdGoToLastPage"));
       await pollUntil(() => findPageOption(live.panel, "Page 3 text"), Boolean);
       sendText(findPageRange(live.panel), "1-2");
@@ -913,10 +918,10 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
     } finally {
       await close(live);
     }
-    const replayProfile = join(root, "replay-webview");
-    const replay = await open(docs[0], [], debug(replayProfile));
+    const replayDebug = await chatDebugEnv(join(root, "replay-webview"));
+    const replay = await open(docs[0], [], replayDebug.env);
     try {
-      const url = await chatDebugUrl(replayProfile);
+      const url = await chatDebugUrl(replayDebug.port);
       await checkCitationView(replay, url, citation);
       await checkToolDetails(url, "Tool: shell_command", JSON.stringify({ command: toolCommand }));
     } finally {

@@ -36,6 +36,7 @@ import {
 import {
   killAndWait,
   launchControlled,
+  openSolokToolsMenu,
   paletteSetText,
   paletteState,
   sendCommand,
@@ -129,12 +130,28 @@ async function checkTrimmedSave(client: ControlClient, frame: number, dir: strin
     const group = positions(view).find((i) => getMenuItemText(view, i) === "Page Display");
     assert.ok(group !== undefined, "Page Display submenu");
     const menu = getSubMenu(view, group);
-    const save = positions(menu).find((i) => getMenuItemId(menu, i) === command);
     const margins = positions(menu).find((i) => getMenuItemId(menu, i) === cmdId("CmdToggleTrimEmptyMargins"));
-    assert.ok(save !== undefined && margins !== undefined, mode);
-    assert.equal(!getMenuItemDisabled(menu, save), trimmed, mode);
+    assert.ok(margins !== undefined, mode);
     assert.equal(getMenuItemChecked(menu, margins), mode === "automatic", mode);
     postMessage(popup, WM_KEYDOWN, VK_ESCAPE, 0);
+    await pollUntil(
+      () => waitForContextMenu(100, frame),
+      (menu) => !menu,
+    );
+
+    const toolsPopup = await openSolokToolsMenu(frame);
+    const tools = getPopupMenuHandle(toolsPopup);
+    const operations = positions(tools).find((i) => getMenuItemText(tools, i) === "PDF Operations");
+    assert.ok(operations !== undefined, "PDF Operations submenu");
+    const pdf = getSubMenu(tools, operations);
+    const save = positions(pdf).find((i) => getMenuItemId(pdf, i) === command);
+    assert.ok(save !== undefined, mode);
+    assert.equal(!getMenuItemDisabled(pdf, save), trimmed, mode);
+    postMessage(toolsPopup, WM_KEYDOWN, VK_ESCAPE, 0);
+    await pollUntil(
+      () => waitForContextMenu(100, frame),
+      (menu) => !menu,
+    );
 
     sendCommand(frame, cmdId("CmdCommandPalette"));
     const handles = await waitForPalette(client, frame);

@@ -6,7 +6,16 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlClient, ControlCommand } from "./control.ts";
 import { IS_MAC } from "./host.ts";
-import { cmdId, runStandalone, SLOW_BUILD_FACTOR, tmpPath, USE_NG, makeBlankPdf, SETTINGS_FILE } from "./util.ts";
+import {
+  APP_NAME,
+  cmdId,
+  runStandalone,
+  SLOW_BUILD_FACTOR,
+  tmpPath,
+  USE_NG,
+  makeBlankPdf,
+  SETTINGS_FILE,
+} from "./util.ts";
 import {
   captureWindowPixels,
   clientToScreen,
@@ -20,6 +29,7 @@ import {
   WM_MOUSEMOVE,
 } from "./winapi.ts";
 import {
+  chooseSolokAnnotation,
   moveTestCursor,
   clickAt,
   findChildByClass,
@@ -115,7 +125,7 @@ export async function testit(): Promise<void> {
   writeFileSync(pdf, makeBlankPdf(), "latin1");
   writeFileSync(
     join(appdata, SETTINGS_FILE),
-    "UiLanguage = en\nRestoreSession = false\nShowStartPage = false\nCheckForUpdates = false\n",
+    "UiLanguage = en\nRestoreSession = false\nShowStartPage = false\nShowMenubarWithTabs = true\nCheckForUpdates = false\n",
   );
 
   const { proc, client, frame } = await launchControlled([
@@ -137,27 +147,33 @@ export async function testit(): Promise<void> {
     const outside = { x: 2, y: center.y };
 
     sendMessage(frame, WM_COMMAND, cmdId("CmdToggleEditPDF"), 0);
-    const buttonDeadline = Date.now() + 5_000 * SLOW_BUILD_FACTOR;
     let lineButton = { x: 0, y: 0, dx: 0, dy: 0 };
-    let toolbarDump = "";
-    for (;;) {
-      toolbarDump = String((await client.request(ControlCommand.TestToolbarButtons, []))[1] ?? "");
-      try {
-        lineButton = toolbarButtonRect(toolbarDump, "CmdCreateAnnotLine");
-      } catch {
-        lineButton = { x: 0, y: 0, dx: 0, dy: 0 };
+    if (APP_NAME !== "SolokPDF") {
+      const buttonDeadline = Date.now() + 5_000 * SLOW_BUILD_FACTOR;
+      let toolbarDump = "";
+      for (;;) {
+        toolbarDump = String((await client.request(ControlCommand.TestToolbarButtons, []))[1] ?? "");
+        try {
+          lineButton = toolbarButtonRect(toolbarDump, "CmdCreateAnnotLine");
+        } catch {
+          lineButton = { x: 0, y: 0, dx: 0, dy: 0 };
+        }
+        if (lineButton.dx > 0 && lineButton.dy > 0) {
+          break;
+        }
+        if (Date.now() > buttonDeadline) {
+          throw new Error(`line-annotation-placement: toolbar button not laid out\n${toolbarDump}`);
+        }
+        await sleep(40);
       }
-      if (lineButton.dx > 0 && lineButton.dy > 0) {
-        break;
-      }
-      if (Date.now() > buttonDeadline) {
-        throw new Error(`line-annotation-placement: toolbar button not laid out\n${toolbarDump}`);
-      }
-      await sleep(40);
     }
     const bx = lineButton.x + Math.floor(lineButton.dx / 2);
     const by = lineButton.y + Math.floor(lineButton.dy / 2);
-    const clickLineToolbar = async () => {
+    const chooseTool = async () => {
+      if (APP_NAME === "SolokPDF") {
+        await chooseSolokAnnotation(frame, "CmdCreateAnnotLine", "Shapes");
+        return;
+      }
       if (USE_NG) {
         // a button laid out or re-enabled this frame can't be hit until the frame
         // is painted: click until the tool takes
@@ -178,7 +194,7 @@ export async function testit(): Promise<void> {
       await clickAt(toolbar, bx, by, 0);
     };
 
-    await clickLineToolbar();
+    await chooseTool();
     let state = await waitForPlacement(client, true);
     // a cursor query from another window (toolbar repaint, notification)
     // after the move resets the cross cursor: move again until it sticks
@@ -197,7 +213,7 @@ export async function testit(): Promise<void> {
       state.command !== cmdId("CmdCreateAnnotLine") ||
       state.message !== "Place line annotation. **Shift** to snap to multiples of 45 degrees. **Esc** to cancel."
     ) {
-      throw new Error(`line-annotation-placement: toolbar did not start clean placement mode\n${state.raw}`);
+      throw new Error(`line-annotation-placement: tool did not start clean placement mode\n${state.raw}`);
     }
 
     await clickAt(canvas, outside.x, outside.y, 0);
@@ -206,7 +222,7 @@ export async function testit(): Promise<void> {
       throw new Error(`line-annotation-placement: outside first click did not cancel cleanly\n${state.raw}`);
     }
 
-    await clickLineToolbar();
+    await chooseTool();
     await waitForPlacement(client, true);
     await clickAt(canvas, start.x, start.y, 0);
     state = await placementState(client);

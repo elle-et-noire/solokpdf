@@ -6,7 +6,16 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlClient, ControlCommand } from "./control.ts";
-import { cmdId, runStandalone, SLOW_BUILD_FACTOR, tmpPath, USE_NG, makeBlankPdf, SETTINGS_FILE } from "./util.ts";
+import {
+  APP_NAME,
+  cmdId,
+  runStandalone,
+  SLOW_BUILD_FACTOR,
+  tmpPath,
+  USE_NG,
+  makeBlankPdf,
+  SETTINGS_FILE,
+} from "./util.ts";
 import {
   clientToScreen,
   getClientRect,
@@ -18,6 +27,7 @@ import {
   WM_MOUSEMOVE,
 } from "./winapi.ts";
 import {
+  chooseSolokAnnotation,
   moveTestCursor,
   clickAt,
   findChildByClass,
@@ -142,40 +152,44 @@ async function testKind(
   const pagePoint = { x: Math.floor(canvasRect.right / 2), y: Math.floor(canvasRect.bottom / 2) };
   const wantCmd = cmdId(cmdName(kind));
 
-  const buttonDeadline = Date.now() + 5_000 * SLOW_BUILD_FACTOR;
-  let button = { x: 0, y: 0, dx: 0, dy: 0 };
-  let toolbarDump = "";
-  for (;;) {
-    toolbarDump = String((await client.request(ControlCommand.TestToolbarButtons, []))[1] ?? "");
-    try {
-      button = toolbarRect(toolbarDump, kind);
-    } catch {
-      button = { x: 0, y: 0, dx: 0, dy: 0 };
-    }
-    if (button.dx > 0 && button.dy > 0) {
-      break;
-    }
-    if (Date.now() > buttonDeadline) {
-      throw new Error(`stamp-caret-annotation-placement: ${kind} toolbar button not laid out\n${toolbarDump}`);
-    }
-    await sleep(40);
-  }
-  const bx = button.x + Math.floor(button.dx / 2);
-  const by = button.y + Math.floor(button.dy / 2);
-  if (USE_NG) {
-    const res = await client.request(ControlCommand.TestInput, ["click", bx, by, 0, 0]);
-    const raw = String(res[1] ?? "");
-    if (res[0] !== 0 || !raw.startsWith("OK")) {
-      throw new Error(`stamp-caret-annotation-placement: ${kind} toolbar click failed: ${raw}`);
-    }
+  if (APP_NAME === "SolokPDF") {
+    await chooseSolokAnnotation(frame, cmdName(kind));
   } else {
-    const toolbar = findChildByClass(frame, "SUMATRA_VIRT_TOOLBAR");
-    await clickAt(toolbar, bx, by, 0);
+    const buttonDeadline = Date.now() + 5_000 * SLOW_BUILD_FACTOR;
+    let button = { x: 0, y: 0, dx: 0, dy: 0 };
+    let toolbarDump = "";
+    for (;;) {
+      toolbarDump = String((await client.request(ControlCommand.TestToolbarButtons, []))[1] ?? "");
+      try {
+        button = toolbarRect(toolbarDump, kind);
+      } catch {
+        button = { x: 0, y: 0, dx: 0, dy: 0 };
+      }
+      if (button.dx > 0 && button.dy > 0) {
+        break;
+      }
+      if (Date.now() > buttonDeadline) {
+        throw new Error(`stamp-caret-annotation-placement: ${kind} toolbar button not laid out\n${toolbarDump}`);
+      }
+      await sleep(40);
+    }
+    const bx = button.x + Math.floor(button.dx / 2);
+    const by = button.y + Math.floor(button.dy / 2);
+    if (USE_NG) {
+      const res = await client.request(ControlCommand.TestInput, ["click", bx, by, 0, 0]);
+      const raw = String(res[1] ?? "");
+      if (res[0] !== 0 || !raw.startsWith("OK")) {
+        throw new Error(`stamp-caret-annotation-placement: ${kind} toolbar click failed: ${raw}`);
+      }
+    } else {
+      const toolbar = findChildByClass(frame, "SUMATRA_VIRT_TOOLBAR");
+      await clickAt(toolbar, bx, by, 0);
+    }
   }
 
   let state = await waitForPlacement(client, kind, true);
   if (!state.notification || state.annotations !== annotationsBefore || state.message !== expectedMessage(kind)) {
-    throw new Error(`stamp-caret-annotation-placement: ${kind} toolbar did not start placement\n${state.raw}`);
+    throw new Error(`stamp-caret-annotation-placement: ${kind} tool did not start placement\n${state.raw}`);
   }
 
   const screenPoint = clientToScreen(canvas, pagePoint.x, pagePoint.y);
@@ -233,7 +247,7 @@ export async function testit(): Promise<void> {
   writeFileSync(pdf, makeBlankPdf(), "latin1");
   writeFileSync(
     join(appdata, SETTINGS_FILE),
-    "UiLanguage = en\nRestoreSession = false\nShowStartPage = false\nCheckForUpdates = false\n",
+    "UiLanguage = en\nRestoreSession = false\nShowStartPage = false\nShowMenubarWithTabs = true\nCheckForUpdates = false\n",
   );
 
   const { proc, client, frame } = await launchControlled([

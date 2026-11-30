@@ -6,7 +6,16 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlClient, ControlCommand } from "./control.ts";
 import { IS_MAC } from "./host.ts";
-import { cmdId, runStandalone, SLOW_BUILD_FACTOR, tmpPath, USE_NG, makeBlankPdf, SETTINGS_FILE } from "./util.ts";
+import {
+  APP_NAME,
+  cmdId,
+  runStandalone,
+  SLOW_BUILD_FACTOR,
+  tmpPath,
+  USE_NG,
+  makeBlankPdf,
+  SETTINGS_FILE,
+} from "./util.ts";
 import {
   captureWindowPixels,
   clientToScreen,
@@ -22,6 +31,7 @@ import {
   WM_MOUSEMOVE,
 } from "./winapi.ts";
 import {
+  chooseSolokAnnotation,
   moveTestCursor,
   clickAt,
   findChildByClass,
@@ -149,7 +159,7 @@ export async function testit(): Promise<void> {
   writeFileSync(pdf, makeBlankPdf(), "latin1");
   writeFileSync(
     join(appdata, SETTINGS_FILE),
-    "UiLanguage = en\nRestoreSession = false\nShowStartPage = false\nCheckForUpdates = false\n",
+    "UiLanguage = en\nRestoreSession = false\nShowStartPage = false\nShowMenubarWithTabs = true\nCheckForUpdates = false\n",
   );
 
   const { proc, client, frame } = await launchControlled([
@@ -172,27 +182,33 @@ export async function testit(): Promise<void> {
     const outside = { x: 2, y: center.y };
 
     sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
-    const buttonDeadline = Date.now() + 5_000 * SLOW_BUILD_FACTOR;
     let squareButton = { x: 0, y: 0, dx: 0, dy: 0 };
-    let toolbarDump = "";
-    for (;;) {
-      toolbarDump = String((await client.request(ControlCommand.TestToolbarButtons, []))[1] ?? "");
-      try {
-        squareButton = toolbarButtonRect(toolbarDump, "CmdCreateAnnotSquare");
-      } catch {
-        squareButton = { x: 0, y: 0, dx: 0, dy: 0 };
+    if (APP_NAME !== "SolokPDF") {
+      const buttonDeadline = Date.now() + 5_000 * SLOW_BUILD_FACTOR;
+      let toolbarDump = "";
+      for (;;) {
+        toolbarDump = String((await client.request(ControlCommand.TestToolbarButtons, []))[1] ?? "");
+        try {
+          squareButton = toolbarButtonRect(toolbarDump, "CmdCreateAnnotSquare");
+        } catch {
+          squareButton = { x: 0, y: 0, dx: 0, dy: 0 };
+        }
+        if (squareButton.dx > 0 && squareButton.dy > 0) {
+          break;
+        }
+        if (Date.now() > buttonDeadline) {
+          throw new Error(`shape-annotation-placement: toolbar button not laid out\n${toolbarDump}`);
+        }
+        await sleep(40);
       }
-      if (squareButton.dx > 0 && squareButton.dy > 0) {
-        break;
-      }
-      if (Date.now() > buttonDeadline) {
-        throw new Error(`shape-annotation-placement: toolbar button not laid out\n${toolbarDump}`);
-      }
-      await sleep(40);
     }
     const bx = squareButton.x + Math.floor(squareButton.dx / 2);
     const by = squareButton.y + Math.floor(squareButton.dy / 2);
-    const clickSquareToolbar = async () => {
+    const chooseTool = async () => {
+      if (APP_NAME === "SolokPDF") {
+        await chooseSolokAnnotation(frame, "CmdCreateAnnotSquare", "Shapes");
+        return;
+      }
       if (USE_NG) {
         // a button laid out or re-enabled this frame can't be hit until the frame
         // is painted: click until the tool takes
@@ -213,7 +229,7 @@ export async function testit(): Promise<void> {
       await clickAt(toolbar, bx, by, 0);
     };
 
-    await clickSquareToolbar();
+    await chooseTool();
     let state = await waitForPlacement(client, true);
     // Toolbar and notification cursor queries can overwrite the canvas cursor.
     const cursorDeadline = Date.now() + 2_000 * SLOW_BUILD_FACTOR;
@@ -232,7 +248,7 @@ export async function testit(): Promise<void> {
       state.command !== cmdId("CmdCreateAnnotSquare") ||
       state.message !== "Place rectangle annotation. Drag or click twice. **Shift** for a square. **Esc** to cancel."
     ) {
-      throw new Error(`shape-annotation-placement: toolbar did not start clean rectangle placement\n${state.raw}`);
+      throw new Error(`shape-annotation-placement: tool did not start clean rectangle placement\n${state.raw}`);
     }
 
     await clickAt(canvas, outside.x, outside.y, 0);
@@ -241,7 +257,7 @@ export async function testit(): Promise<void> {
       throw new Error(`shape-annotation-placement: outside first click did not cancel cleanly\n${state.raw}`);
     }
 
-    await clickSquareToolbar();
+    await chooseTool();
     await waitForPlacement(client, true);
     await clickAt(canvas, start.x, start.y, 0);
     state = await placementState(client);

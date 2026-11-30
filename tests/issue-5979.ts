@@ -20,9 +20,11 @@ export async function testit(): Promise<void> {
     console.log("SKIP issue-5979: per-monitor DPI uses a Win32 hidden window and WM_DPICHANGED");
     return;
   }
+  const pdf = join(ROOT, "ext", "a-zlib", "zlib.3.pdf");
   const dir = writeAppdata(
     "issue-5979",
-    "UiLanguage = en\nCheckForUpdates = false\nRestoreSession = false\nShowToc = true\nSearchUIFloating = true\n",
+    "UiLanguage = en\nCheckForUpdates = false\nRestoreSession = false\nShowToc = true\nSearchUIFloating = true\n" +
+      `RememberOpenedFiles = true\nFileStates [\n [\n FilePath = ${pdf}\n OpenCount = 1\n ]\n]\n`,
   );
 
   const home = await launchControlled(["-appdata", dir]);
@@ -41,7 +43,6 @@ export async function testit(): Promise<void> {
     await killAndWait(home.proc);
   }
 
-  const pdf = join(ROOT, "ext", "a-zlib", "zlib.3.pdf");
   const find = await launchControlled(["-appdata", dir, pdf]);
   try {
     await find.client.waitForRenderIdle();

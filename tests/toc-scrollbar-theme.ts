@@ -25,7 +25,7 @@ export async function testit(): Promise<void> {
   writeFileSync(pdf, assemblePdf(objects), "latin1");
   const appdata = writeAppdata(
     "toc-scrollbar-theme",
-    "RestoreSession = false\nShowToc = true\nSidebarDx = 220\nScrollbars = windows\nTheme = Bar Test\nThemes [\n [\n Name = Bar Test\n TextColor = #ffffff\n BackgroundColor = #222222\n ControlBackgroundColor = #222222\n ScrollbarColor = #a13377\n ScrollbarThumbColor = #34be56\n ]\n]\n",
+    "RestoreSession = false\nShowToc = true\nTocWrapText = false\nSidebarDx = 220\nScrollbars = windows\nTheme = Bar Test\nThemes [\n [\n Name = Bar Test\n TextColor = #ffffff\n BackgroundColor = #222222\n ControlBackgroundColor = #222222\n ScrollbarColor = #a13377\n ScrollbarThumbColor = #34be56\n ]\n]\n",
   );
   const { proc, client, frame } = await launchControlled(["-appdata", appdata, pdf]);
   try {
