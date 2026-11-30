@@ -387,9 +387,15 @@ static bool InitCodexChat(CodexChatPipe& pipe) {
            pipe.Send(StrL("{\"method\":\"initialized\"}\n"));
 }
 
+Str CodexSandboxName(int option, CodexFolder folder) {
+    constexpr Str names[] = {StrL("read-only"), StrL("workspace-write"), StrL("danger-full-access")};
+    if (folder == CodexFolder::Attachments || option < 0 || option >= (int)dimof(names)) return names[0];
+    return names[option];
+}
+
 static bool StartCodexThread(CodexChatPipe& pipe, const AIChatCmdArgs& args) {
-    constexpr Str kSandboxes[] = {StrL("read-only"), StrL("workspace-write"), StrL("danger-full-access")};
-    Str sandbox = args.pageContextOnly ? kSandboxes[0] : args.flag ? kSandboxes[2] : kSandboxes[args.option];
+    Str sandbox =
+        CodexSandboxName(args.option, args.pageContextOnly ? CodexFolder::Attachments : CodexFolder::Document);
     str::Builder params;
     params.Append(fmt("{\"model\":\"%s\",\"cwd\":\"%s\",\"approvalPolicy\":\"never\",\"sandbox\":\"%s\"",
                       json::EscapeStrTemp(args.model), json::EscapeStrTemp(args.dir), sandbox));
@@ -574,7 +580,7 @@ void RecordCodexSession(Str id, Str document, Str question) {
     TempStr data =
         fmt("{\"document\":\"%s\",\"title\":\"%s\"}\n", json::EscapeStrTemp(document), json::EscapeStrTemp(title));
     if (!AIChatSaveSessionFile(dst, data)) {
-        logf("Could not save Codex session %s\n", id);
+        logf("Could not save Codex session\n");
     }
 }
 
@@ -995,13 +1001,12 @@ struct CodexBuildProvider : AIChatProvider {
     }
 
     TempStr BuildCmdLineTemp(const AIChatCmdArgs& args) override {
-        Str sandboxes[] = {StrL("read-only"), StrL("workspace-write"), StrL("danger-full-access")};
-        Str skipFlag = args.flag ? StrL("--dangerously-bypass-approvals-and-sandbox") : Str{};
         TempStr command = QuoteCmdLineArgTemp(args.exePath);
 #if !defined(SUMATRA_NG)
-        if (args.pageContextOnly) {
-            command = fmt("%s --ask-for-approval never", command);
-        }
+        command = fmt("%s -c %s", command, QuoteCmdLineArgTemp(StrL("approval_policy=\"never\"")));
+#else
+        Str sandboxes[] = {StrL("read-only"), StrL("workspace-write"), StrL("danger-full-access")};
+        Str skipFlag = args.flag ? StrL("--dangerously-bypass-approvals-and-sandbox") : Str{};
 #endif
         if (args.effort) {
             TempStr config = fmt("model_reasoning_effort=\"%s\"", json::EscapeStrTemp(args.effort));
@@ -1021,30 +1026,21 @@ struct CodexBuildProvider : AIChatProvider {
             }
             promptArgs = ToStrTemp(withImages);
         }
-        if (args.pageContextOnly) {
-            command = fmt("%s exec -C %s --sandbox read-only", command, QuoteCmdLineArgTemp(args.dir));
-            Str resume = args.isNewSession ? Str{} : fmt("resume %s", QuoteCmdLineArgTemp(args.sessionId));
-            return fmt("%s --json --skip-git-repo-check -m %s %s %s", command, QuoteCmdLineArgTemp(args.model), resume,
-                       promptArgs);
-        }
-#endif
-        if (args.isNewSession) {
-            if (skipFlag) {
-                return fmt("%s exec --json -C %s --skip-git-repo-check -m %s -s %s %s %s", command,
-                           QuoteCmdLineArgTemp(args.dir), QuoteCmdLineArgTemp(args.model), sandboxes[args.option],
-                           skipFlag, promptArgs);
-            }
-            return fmt("%s exec --json -C %s --skip-git-repo-check -m %s -s %s %s", command,
-                       QuoteCmdLineArgTemp(args.dir), QuoteCmdLineArgTemp(args.model), sandboxes[args.option],
-                       promptArgs);
-        }
-#if !defined(SUMATRA_NG)
-        command = fmt("%s exec --sandbox %s", command, sandboxes[args.option]);
+        CodexFolder folder = args.pageContextOnly ? CodexFolder::Attachments : CodexFolder::Document;
+        command = fmt("%s exec --sandbox %s -C %s", command, CodexSandboxName(args.option, folder),
+                      QuoteCmdLineArgTemp(args.dir));
+        Str resume = args.isNewSession ? Str{} : fmt("resume %s", QuoteCmdLineArgTemp(args.sessionId));
+        return fmt("%s --json --skip-git-repo-check -m %s %s %s", command, QuoteCmdLineArgTemp(args.model), resume,
+                   promptArgs);
 #else
-        command = fmt("%s exec", command);
+        if (args.isNewSession) {
+            return fmt("%s exec --json -C %s --skip-git-repo-check -m %s -s %s %s %s", command,
+                       QuoteCmdLineArgTemp(args.dir), QuoteCmdLineArgTemp(args.model), sandboxes[args.option], skipFlag,
+                       promptArgs);
+        }
+        return fmt("%s exec resume --json --skip-git-repo-check -m %s %s %s %s", command,
+                   QuoteCmdLineArgTemp(args.model), skipFlag, QuoteCmdLineArgTemp(args.sessionId), promptArgs);
 #endif
-        return fmt("%s resume --json --skip-git-repo-check -m %s %s %s %s", command, QuoteCmdLineArgTemp(args.model),
-                   skipFlag, QuoteCmdLineArgTemp(args.sessionId), promptArgs);
     }
 
     void ParseStreamLine(Str line, AIChatStreamCtx* ctx) override {

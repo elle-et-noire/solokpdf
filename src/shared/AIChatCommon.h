@@ -141,6 +141,12 @@ struct AIChatCmdArgs {
 };
 
 #if !defined(SUMATRA_NG)
+enum class CodexFolder {
+    Document,
+    Attachments,
+};
+Str CodexSandboxName(int option, CodexFolder folder);
+
 enum class CodexChatResult {
     Unavailable,
     Finished,
@@ -243,6 +249,13 @@ void AIChatSortSessionsByTimestampDesc(Vec<AIChatSessionInfo>& sessions);
 i64 AIChatFileTimeToMs(const FILETIME& ft);
 
 void AIChatLog(AIChatLogger* logger, Str direction, Str text);
+#if defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
+Str AIChatLogPathTemp();
+bool AIChatDetailsEnabled();
+void AIChatEnableDetails(bool enabled);
+bool AIChatDeleteLogs();
+void AIChatExpireLog();
+#endif
 
 // in-memory record of the most recent chat traffic, for debugging failures
 void AIChatDebugReset();

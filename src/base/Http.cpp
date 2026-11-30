@@ -811,65 +811,128 @@ ExitDl:
 #endif
 
 #if OS_WIN
+struct HttpStreamOp {
+    HANDLE complete = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    HANDLE closed = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    DWORD status = 0;
+    DWORD received = 0;
+    char bytes[4096];
+
+    ~HttpStreamOp() {
+        SafeCloseHandle(&complete);
+        SafeCloseHandle(&closed);
+    }
+
+    static void CALLBACK OnStatus(HINTERNET, DWORD_PTR context, DWORD status, void*, DWORD length) {
+        auto* op = (HttpStreamOp*)context;
+        if (!op) return;
+        switch (status) {
+            case WINHTTP_CALLBACK_STATUS_HANDLE_CLOSING:
+                SetEvent(op->closed);
+                return;
+            case WINHTTP_CALLBACK_STATUS_READ_COMPLETE:
+                op->received = length;
+                [[fallthrough]];
+            case WINHTTP_CALLBACK_STATUS_SENDREQUEST_COMPLETE:
+            case WINHTTP_CALLBACK_STATUS_HEADERS_AVAILABLE:
+            case WINHTTP_CALLBACK_STATUS_REQUEST_ERROR:
+                op->status = status;
+                SetEvent(op->complete);
+                return;
+        }
+    }
+
+    bool Wait(HANDLE cancel, DWORD expected) const {
+        HANDLE events[] = {cancel, complete};
+        return WaitForMultipleObjects(dimof(events), events, FALSE, INFINITE) == WAIT_OBJECT_0 + 1 &&
+               status == expected;
+    }
+};
+
 bool HttpPostStream(Str url, Str headers, Str body, HttpStreamSink* sink, HttpStreamCancel* cancel) {
     URL_COMPONENTS parts{};
     parts.dwStructSize = sizeof(parts);
     parts.dwSchemeLength = parts.dwHostNameLength = parts.dwUrlPathLength = parts.dwExtraInfoLength = (DWORD)-1;
     TempWStr wide = ToWStrTemp(url);
-    if (!InternetCrackUrlW(wide.s, 0, 0, &parts) || sink->IsCanceled()) return false;
+    if (!cancel->wake || sink->IsCanceled() || !InternetCrackUrlW(wide.s, 0, 0, &parts)) return false;
     TempWStr host = str::DupTemp(WStr(parts.lpszHostName, (int)parts.dwHostNameLength));
     TempWStr path = str::DupTemp(WStr(parts.lpszUrlPath, (int)(parts.dwUrlPathLength + parts.dwExtraInfoLength)));
-    HINTERNET session =
-        WinHttpOpen(kUserAgent, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    HINTERNET session = WinHttpOpen(kUserAgent, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME,
+                                    WINHTTP_NO_PROXY_BYPASS, WINHTTP_FLAG_ASYNC);
     if (!session) return false;
+    defer {
+        WinHttpCloseHandle(session);
+    };
     HINTERNET connect = WinHttpConnect(session, host.s, parts.nPort, 0);
+    if (!connect) return false;
+    defer {
+        WinHttpCloseHandle(connect);
+    };
     DWORD flags = parts.nScheme == INTERNET_SCHEME_HTTPS ? WINHTTP_FLAG_SECURE : 0;
-    HINTERNET request = connect ? WinHttpOpenRequest(connect, L"POST", path.s, nullptr, WINHTTP_NO_REFERER,
-                                                     WINHTTP_DEFAULT_ACCEPT_TYPES, flags)
-                                : nullptr;
-    bool ok = false;
-    if (request) {
-        AtomicPtrExchange(&cancel->request, request);
-        if (cancel->IsCanceled()) cancel->Cancel();
-        constexpr int kConnectTimeoutMs = 30000;
-        constexpr int kStreamTimeoutMs = 180000;
-        WinHttpSetTimeouts(request, kConnectTimeoutMs, kConnectTimeoutMs, kConnectTimeoutMs, kStreamTimeoutMs);
-        DWORD policy = WINHTTP_OPTION_REDIRECT_POLICY_NEVER;
-        TempWStr wideHeaders = ToWStrTemp(headers);
-        if (WinHttpSetOption(request, WINHTTP_OPTION_REDIRECT_POLICY, &policy, sizeof(policy)) &&
-            WinHttpSendRequest(request, wideHeaders.s, (DWORD)len(wideHeaders), (void*)body.s, (DWORD)len(body),
-                               (DWORD)len(body), 0) &&
-            WinHttpReceiveResponse(request, nullptr)) {
-            DWORD status = 0, size = sizeof(status);
-            if (WinHttpQueryHeaders(request, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
-                                    WINHTTP_HEADER_NAME_BY_INDEX, &status, &size, WINHTTP_NO_HEADER_INDEX)) {
-                sink->OnStatus((int)status);
-                char bytes[4096];
-                DWORD received;
-                while (!sink->IsCanceled()) {
-                    if (!WinHttpReadData(request, bytes, sizeof(bytes), &received)) break;
-                    if (received == 0) {
-                        ok = true;
-                        break;
-                    }
-                    if (!sink->OnData(Str(bytes, (int)received))) break;
-                }
-            }
-        }
-        HINTERNET live = (HINTERNET)AtomicPtrExchange(&cancel->request, nullptr);
-        if (live) WinHttpCloseHandle(live);
+    HttpStreamOp op;
+    if (!op.complete || !op.closed) return false;
+    HINTERNET request =
+        WinHttpOpenRequest(connect, L"POST", path.s, nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, flags);
+    if (!request) return false;
+    bool hasCallback = false;
+    defer {
+        // WinHTTP can still use the read buffer and callback context until close completes.
+        if (WinHttpCloseHandle(request) && hasCallback) WaitForSingleObject(op.closed, INFINITE);
+    };
+    DWORD_PTR context = (DWORD_PTR)&op;
+    if (!WinHttpSetOption(request, WINHTTP_OPTION_CONTEXT_VALUE, &context, sizeof(context))) return false;
+    constexpr DWORD notifications = WINHTTP_CALLBACK_FLAG_SENDREQUEST_COMPLETE |
+                                    WINHTTP_CALLBACK_FLAG_HEADERS_AVAILABLE | WINHTTP_CALLBACK_FLAG_READ_COMPLETE |
+                                    WINHTTP_CALLBACK_FLAG_REQUEST_ERROR | WINHTTP_CALLBACK_FLAG_HANDLES;
+    hasCallback =
+        WinHttpSetStatusCallback(request, HttpStreamOp::OnStatus, notifications, 0) != WINHTTP_INVALID_STATUS_CALLBACK;
+    if (!hasCallback) return false;
+
+    constexpr int kConnectTimeoutMs = 30000;
+    constexpr int kStreamTimeoutMs = 180000;
+    WinHttpSetTimeouts(request, kConnectTimeoutMs, kConnectTimeoutMs, kConnectTimeoutMs, kStreamTimeoutMs);
+    DWORD policy = WINHTTP_OPTION_REDIRECT_POLICY_NEVER;
+    TempWStr wideHeaders = ToWStrTemp(headers);
+    if (!WinHttpSetOption(request, WINHTTP_OPTION_REDIRECT_POLICY, &policy, sizeof(policy)) || sink->IsCanceled() ||
+        !WinHttpSendRequest(request, wideHeaders.s, (DWORD)len(wideHeaders), (void*)body.s, (DWORD)len(body),
+                            (DWORD)len(body), context) ||
+        !op.Wait(cancel->wake, WINHTTP_CALLBACK_STATUS_SENDREQUEST_COMPLETE) ||
+        !WinHttpReceiveResponse(request, nullptr) ||
+        !op.Wait(cancel->wake, WINHTTP_CALLBACK_STATUS_HEADERS_AVAILABLE)) {
+        return false;
     }
-    if (connect) WinHttpCloseHandle(connect);
-    WinHttpCloseHandle(session);
-    return ok && !sink->IsCanceled();
+
+    DWORD status = 0;
+    DWORD size = sizeof(status);
+    if (!WinHttpQueryHeaders(request, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+                             WINHTTP_HEADER_NAME_BY_INDEX, &status, &size, WINHTTP_NO_HEADER_INDEX)) {
+        return false;
+    }
+    sink->OnStatus((int)status);
+    while (!sink->IsCanceled()) {
+        if (!WinHttpReadData(request, op.bytes, sizeof(op.bytes), nullptr) ||
+            !op.Wait(cancel->wake, WINHTTP_CALLBACK_STATUS_READ_COMPLETE)) {
+            return false;
+        }
+        if (op.received == 0) return true;
+        if (!sink->OnData(Str(op.bytes, (int)op.received))) return !sink->IsCanceled();
+    }
+    return false;
+}
+
+HttpStreamCancel::HttpStreamCancel() {
+    wake = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+}
+
+HttpStreamCancel::~HttpStreamCancel() {
+    SafeCloseHandle(&wake);
 }
 #endif
 
 void HttpStreamCancel::Cancel() {
     AtomicBoolSet(&canceled, true);
 #if OS_WIN
-    HINTERNET live = (HINTERNET)AtomicPtrExchange(&request, nullptr);
-    if (live) WinHttpCloseHandle(live);
+    if (wake) SetEvent(wake);
 #endif
 }
 

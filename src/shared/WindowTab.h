@@ -81,6 +81,22 @@ struct VimMark {
 #endif
 
 // per-tab state of one AI chat provider (see AIChatPanel.cpp)
+#if !defined(SUMATRA_NG)
+struct AIChatDraft {
+    Str sessionId;
+    Str text;
+};
+
+struct AIChatSavedAPI {
+    Str id;
+    Str title;
+    Str identity;
+    Str messages;
+    Str chatLog;
+    bool hasPages = false;
+};
+#endif
+
 struct AIChatTabState {
     ~AIChatTabState();
     Str sessionId;
@@ -88,6 +104,15 @@ struct AIChatTabState {
     Str codexNewDocument;
     Str codexNewQuestion;
     Str chatPageRange;
+    Vec<AIChatDraft> drafts;
+    Vec<AIChatSavedAPI> apiSessions;
+    Str sessionTitle;
+    Str pendingQuestion;
+    bool apiHasPages = false;
+    bool apiConversationChanged = false;
+    bool turnFailed = false;
+    bool turnAnswered = false;
+    bool originalChatPath = false;
     bool documentSessionChosen = false;
     bool omitChatPage = false;
     bool chatPageImages = false;

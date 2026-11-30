@@ -12,6 +12,8 @@
 #include "base/Pixmap.h"
 #include "base/Win.h"
 #include "base/UITask.h"
+#include <commctrl.h>
+
 #include "gui/Dpi.h"
 
 #include "gui/UIModels.h"
@@ -37,6 +39,7 @@
 #include "DarkMode.h"
 #include "EmbeddedResources.h"
 #include "PngOptimizer.h"
+#include "Notifications.h"
 
 #include "AIChatCommon.h"
 #include "AIChatPanel.h"
@@ -44,7 +47,6 @@
 #include "AIChatAPI.h"
 
 // timer ids on hwndAiChatBox
-constexpr UINT_PTR kTimerAutoSelectSession = 42;
 constexpr UINT_PTR kTimerWebViewSize = 43;
 constexpr UINT_PTR kTimerChatStop = 44;
 constexpr u32 kChatStopPollMs = 50;
@@ -179,15 +181,111 @@ static void LayoutAIChatBox(MainWindow* win) {
 
 // --- Session combo ---
 
+static void UpdateChatScope(MainWindow* win);
+static void UpdateBackgroundChat(MainWindow* win);
+static bool OriginalChatPath(WindowTab* tab);
+
+static Str ChatDraft(AIChatTabState* st) {
+    for (const auto& draft : st->drafts) {
+        if (str::Eq(draft.sessionId, st->sessionId)) return draft.text;
+    }
+    return {};
+}
+
+static void SetChatDraft(AIChatTabState* st, Str id, Str text) {
+    for (int i = 0; i < len(st->drafts); i++) {
+        auto& draft = st->drafts[i];
+        if (!str::Eq(draft.sessionId, id)) continue;
+        if (text) {
+            str::ReplaceWithCopy(&draft.text, text);
+        } else {
+            str::Free(draft.sessionId);
+            str::Free(draft.text);
+            VecRemoveAt(st->drafts, i);
+        }
+        return;
+    }
+    if (text) VecAppend(st->drafts, AIChatDraft{str::Dup(id), str::Dup(text)});
+}
+
+static void ShowChatDraft(MainWindow* win) {
+    AIChatTabState* st = GetTabState(win->CurrentTab(), win->aiChatProvider);
+    Str text = st ? ChatDraft(st) : Str{};
+    if (!str::Eq(text, win->aiChatInput->GetTextTemp())) win->aiChatInput->SetText(text);
+}
+
+static void UpdateChatSend(MainWindow* win) {
+    Str text = win->aiChatInput->GetTextTemp();
+    str::TrimWsBoth(text);
+    win->aiChatSendBtn->SetIsEnabled(IsWindowEnabled(win->aiChatInput->hwnd) && len(text) > 0);
+}
+
+static void OnChatInput(MainWindow* win) {
+    AIChatTabState* st = GetTabState(win->CurrentTab(), win->aiChatProvider);
+    Str text = win->aiChatInput->GetTextTemp();
+    if (st && !str::Eq(ChatDraft(st), text)) SetChatDraft(st, st->sessionId, text);
+    UpdateChatSend(win);
+}
+
+static void ArchiveAPIChat(AIChatTabState* st) {
+    if (len(st->sessionId) == 0) return;
+    AIChatSavedAPI chat;
+    chat.id = str::Dup(st->sessionId);
+    chat.title = str::Dup(st->sessionTitle);
+    chat.identity = str::Dup(st->apiIdentity);
+    chat.messages = st->apiMessages.TakeStr();
+    chat.chatLog = st->chatLog.TakeStr();
+    chat.hasPages = st->apiHasPages;
+    VecAppend(st->apiSessions, chat);
+}
+
+static void RestoreAPIChat(AIChatTabState* st) {
+    for (int i = 0; i < len(st->apiSessions); i++) {
+        const auto& chat = st->apiSessions[i];
+        if (!str::Eq(chat.id, st->sessionId)) continue;
+        str::ReplaceWithCopy(&st->sessionTitle, chat.title);
+        str::ReplaceWithCopy(&st->apiIdentity, chat.identity);
+        st->apiMessages.Append(chat.messages);
+        st->chatLog.Append(chat.chatLog);
+        st->apiHasPages = chat.hasPages;
+        str::Free(chat.id);
+        str::Free(chat.title);
+        str::Free(chat.identity);
+        str::Free(chat.messages);
+        str::Free(chat.chatLog);
+        VecRemoveAt(st->apiSessions, i);
+        return;
+    }
+}
+
+static Str CustomModel(MainWindow* win) {
+    if (win->aiChatProvider != (int)AIChatBackend::CustomAPI) return {};
+    auto* provider = GetCustomAIProvider();
+    StrVec models;
+    provider->BuildModelsList(models);
+    int selected = AIChatFindModelInList(models, win->aiChatModelCombo->GetTextTemp());
+    if (selected >= 0) return str::DupTemp(models[selected]);
+    return gSettings->customAI.model;
+}
+
 static void LoadChatSession(MainWindow* win, AIChatProvider* p, WindowTab* tab, Str id) {
     AIChatTabState* st = GetTabState(tab, win->aiChatProvider);
     str::FreePtr(&st->codexNewDocument);
     str::FreePtr(&st->codexNewQuestion);
+    bool custom = p->backend == AIChatBackend::CustomAPI;
+    if (custom) ArchiveAPIChat(st);
+    str::FreePtr(&st->sessionTitle);
     str::ReplaceWithCopy(&st->sessionId, id);
     st->chatLog.Reset();
     AIChatResetAPI(st);
     WebViewClearChat(win);
-    if (id && !p->LoadPageSessionHistory(win, id, tab->filePath)) {
+    if (custom) {
+        RestoreAPIChat(st);
+        ReplayChatLog(win, st);
+    }
+    ShowChatDraft(win);
+    UpdateChatScope(win);
+    if (id && !custom && !p->LoadPageSessionHistory(win, id, tab->filePath)) {
         p->LoadSessionHistory(win, st->sessionId, path::GetDirTemp(tab->filePath));
     }
 }
@@ -236,11 +334,25 @@ static void PopulateSessionCombo(MainWindow* win) {
         p->CollectSessions(dir, sessions);
     }
 
+    if (p->backend == AIChatBackend::CustomAPI) {
+        Str identity = AIChatAPIIdentityTemp(CustomModel(win));
+        DisplayModel* dm = tab->AsFixed();
+        bool canAttach = dm && AIChatCanAttach(dm->GetEngine());
+        for (const auto& chat : st->apiSessions) {
+            if (len(identity) == 0 || !str::Eq(chat.identity, identity) || (chat.hasPages && !canAttach)) continue;
+            AIChatSessionInfo session{};
+            session.sessionId = str::Dup(chat.id);
+            session.display = str::Dup(chat.title);
+            VecAppend(sessions, session);
+        }
+    }
+
     if (docSessions && !st->documentSessionChosen && IsAIChatSupportedForTab(tab)) {
         st->documentSessionChosen = true;
         for (const AIChatSessionInfo& session : sessions) {
             if (session.folderHistory) continue;
             str::ReplaceWithCopy(&st->sessionId, session.sessionId);
+            str::ReplaceWithCopy(&st->sessionTitle, session.display);
             break;
         }
     }
@@ -253,17 +365,21 @@ static void PopulateSessionCombo(MainWindow* win) {
             display = StrL("(no description)");
         }
         display = ShortenStringUtf8Temp(display, 50);
-        items.Append(sessions[i].folderHistory ? fmt("Folder history: %s", display) : display);
+        items.Append(sessions[i].folderHistory || (!docSessions && p->backend != AIChatBackend::CustomAPI)
+                         ? fmt("Folder history: %s", display)
+                         : display);
         win->aiChatSessionIds.Append(sessions[i].sessionId);
         if (st->sessionId && str::Eq(st->sessionId, sessions[i].sessionId)) {
             selectedIdx = i + 1;
             foundCurrent = true;
+            str::ReplaceWithCopy(&st->sessionTitle, display);
         }
     }
 
     // if current tab has a session but it wasn't found on disk, add it anyway
     if (st->sessionId && !foundCurrent) {
-        TempStr title = p->backend == AIChatBackend::Codex ? CodexSavedTitleTemp(st->sessionId) : TempStr{};
+        Str title = p->backend == AIChatBackend::Codex ? CodexSavedTitleTemp(st->sessionId) : st->sessionTitle;
+        if (len(title) == 0) title = st->sessionTitle;
         items.Append(len(title) ? title : StrL("(current session)"));
         win->aiChatSessionIds.Append(st->sessionId);
         selectedIdx = len(sessions) + 1;
@@ -289,12 +405,12 @@ static void OnSessionComboChange(MainWindow* win) {
         return;
     }
 
+    st->apiConversationChanged = false;
     if (sel == 0) {
         // "New Session" — clear current session
         AIChatLog(p->logger, StrL("session"), StrL("new"));
         LoadChatSession(win, p, tab, {});
-        UpdateRenameSession(win);
-        LayoutAIChatBox(win);
+        PopulateSessionCombo(win);
         return;
     }
 
@@ -302,9 +418,12 @@ static void OnSessionComboChange(MainWindow* win) {
     if (sessionIdx >= 0 && sessionIdx < len(win->aiChatSessionIds)) {
         Str id = win->aiChatSessionIds[sessionIdx];
         AIChatLog(p->logger, StrL("session"), id);
-        if (!str::Eq(id, st->sessionId)) LoadChatSession(win, p, tab, id);
-        UpdateRenameSession(win);
-        LayoutAIChatBox(win);
+        if (!str::Eq(id, st->sessionId)) {
+            Str title = win->aiChatSessionCombo->items[sel];
+            LoadChatSession(win, p, tab, id);
+            if (len(st->sessionTitle) == 0) str::ReplaceWithCopy(&st->sessionTitle, title);
+        }
+        PopulateSessionCombo(win);
     }
 }
 
@@ -414,6 +533,32 @@ static void OnCodexModelChange(MainWindow* win) {
     LayoutAIChatBox(win);
 }
 
+static bool RefreshAPIChat(MainWindow* win, Str model) {
+    AIChatProvider* p = CurrentProvider(win);
+    if (!p || p->backend != AIChatBackend::CustomAPI) return false;
+    WindowTab* tab = win->CurrentTab();
+    AIChatTabState* st = GetTabState(tab, win->aiChatProvider);
+    if (!st || st->turnId || len(st->apiIdentity) == 0) return false;
+    DisplayModel* dm = tab->AsFixed();
+    bool canAttach = dm && AIChatCanAttach(dm->GetEngine());
+    if (str::Eq(st->apiIdentity, AIChatAPIIdentityTemp(model)) && (!st->apiHasPages || canAttach)) return false;
+    st->apiConversationChanged = true;
+    LoadChatSession(win, p, tab, {});
+    PopulateSessionCombo(win);
+    return true;
+}
+
+static void OnChatModelChange(MainWindow* win) {
+    OnCodexModelChange(win);
+    if (win->aiChatProvider == (int)AIChatBackend::CustomAPI) {
+        Str model = CustomModel(win);
+        GetCustomAIProvider()->SetModel(model);
+        ScheduleSaveSettings();
+        RefreshAPIChat(win, model);
+    }
+    UpdateChatScope(win);
+}
+
 // Apply persisted settings to the UI controls
 static void ApplyAIChatSettingsToUI(MainWindow* win) {
     AIChatProvider* p = CurrentProvider(win);
@@ -454,7 +599,8 @@ static Str SyncAIChatSettingsFromUI(MainWindow* win, AIChatProvider* p, StrVec& 
         p->SetOption(CbGetCurrentSelection(win->aiChatOptionCombo));
     }
     if (win->aiChatCheckbox) {
-        p->SetFlag(win->aiChatCheckbox->IsChecked());
+        if (p->backend != AIChatBackend::Codex && win->aiChatCheckbox->IsEnabled())
+            p->SetFlag(win->aiChatCheckbox->IsChecked());
     }
     AIChatUpdateSidebarDx(win, win->aiChatDx, false);
     ScheduleSaveSettings();
@@ -463,20 +609,18 @@ static Str SyncAIChatSettingsFromUI(MainWindow* win, AIChatProvider* p, StrVec& 
 
 // --- Working state ---
 
-static bool CanAttachPage(EngineBase* engine) {
-    return engine && HasPermission(Perm::CopySelection) && engine->allowsCopyingText;
-}
-
 constexpr int kAIChatMaxPages = 20;
 constexpr int kAIChatRangeChars = 24;
 
 void AIChatPageChanged(MainWindow* win, int pageNo) {
-    if (!win->aiChatAttachPage || !AIChatUsesPageContext(win->aiChatProvider)) return;
+    if (!win->aiChatAttachPage) return;
+    UpdateChatScope(win);
+    if (!AIChatUsesPageContext(win->aiChatProvider)) return;
     WindowTab* tab = win->CurrentTab();
     DisplayModel* dm = tab ? tab->AsFixed() : nullptr;
     if (!dm || !dm->ValidPageNo(pageNo)) return;
     Str label = StrL("Page text: copy restricted");
-    if (CanAttachPage(dm->GetEngine())) {
+    if (AIChatCanAttach(dm->GetEngine())) {
         AIChatTabState* st = GetTabState(tab, win->aiChatProvider);
         Str file = path::GetBaseNameTemp(tab->filePath);
         Str range = st ? st->chatPageRange : Str();
@@ -502,15 +646,17 @@ static void SetAIChatPageOption(MainWindow* win) {
     EnableWindow(win->aiChatPageRange->hwnd, !st->omitChatPage);
     win->aiChatPageImages->SetIsChecked(!st->omitChatPage && st->chatPageImages);
     EnableWindow(win->aiChatPageImages->hwnd, !st->omitChatPage);
+    UpdateChatScope(win);
 }
 
 static void SetAIChatImages(MainWindow* win) {
     AIChatTabState* st = GetTabState(win->CurrentTab(), win->aiChatProvider);
     if (st) st->chatPageImages = win->aiChatPageImages->IsChecked();
+    UpdateChatScope(win);
 }
 
 static bool ChatIsWorking(AIChatTabState* st) {
-    return st && (st->process || st->apiRequest || st->preparingChatPages);
+    return st && st->turnId != 0;
 }
 
 void UpdateAIChatPanelForCurrentTab(MainWindow* win) {
@@ -520,6 +666,7 @@ void UpdateAIChatPanelForCurrentTab(MainWindow* win) {
     WindowTab* tab = win->CurrentTab();
     AIChatTabState* st = GetTabState(tab, win->aiChatProvider);
     bool supported = IsAIChatSupportedForTab(tab);
+    if (supported && win->uiState.aiChatVisible && !ChatIsWorking(st)) st->originalChatPath = OriginalChatPath(tab);
     bool working = supported && ChatIsWorking(st);
     bool stopping = working && st->stopDeadline != 0;
     bool enableInput = supported && !working;
@@ -553,12 +700,16 @@ void UpdateAIChatPanelForCurrentTab(MainWindow* win) {
         EnableWindow(win->aiChatOptionCombo->hwnd, enableInput);
     }
     if (win->aiChatCheckbox) {
-        EnableWindow(win->aiChatCheckbox->hwnd, enableInput);
+        bool custom = win->aiChatProvider == (int)AIChatBackend::CustomAPI;
+        DisplayModel* dm = tab ? tab->AsFixed() : nullptr;
+        bool canAttach = dm && AIChatCanAttach(dm->GetEngine());
+        if (custom) win->aiChatCheckbox->SetIsChecked(canAttach && gSettings->customAI.includeCurrentPage);
+        EnableWindow(win->aiChatCheckbox->hwnd, enableInput && (!custom || canAttach));
     }
     if (win->aiChatAttachPage) {
         DisplayModel* dm = tab ? tab->AsFixed() : nullptr;
         bool show = AIChatUsesPageContext(win->aiChatProvider) && supported && dm;
-        bool allowed = show && CanAttachPage(dm->GetEngine());
+        bool allowed = show && AIChatCanAttach(dm->GetEngine());
         win->aiChatAttachPage->SetIsVisible(show);
         win->aiChatPageRange->SetIsVisible(allowed);
         win->aiChatPageImages->SetIsVisible(allowed);
@@ -582,11 +733,16 @@ void UpdateAIChatPanelForCurrentTab(MainWindow* win) {
     if (win->aiChatWebView) {
         win->aiChatWebView->Eval(fmt("window.chatTurnId = %d", working && !stopping ? st->turnId : 0));
     }
+    win->aiChatSendBtn->SetIsVisible(!working);
+    win->aiChatDetailsBtn->SetIsEnabled(supported);
+    UpdateChatSend(win);
+    UpdateChatScope(win);
     UpdateRenameSession(win);
     LayoutAIChatBox(win);
 }
 
 void CompleteAIChatStop(MainWindow* win, AIChatTabState* st, AIChatStopResult result) {
+    str::FreePtr(&st->pendingQuestion);
     st->stopDeadline = 0;
     st->stopKillAt = 0;
     st->stopStreamFinished = false;
@@ -600,7 +756,8 @@ void CompleteAIChatStop(MainWindow* win, AIChatTabState* st, AIChatStopResult re
     bool stopped = result == AIChatStopResult::Stopped;
     Str status = stopped ? StrL("Stopped") : StrL("Could not confirm that the response stopped.");
     logf("AI chat: %s\n", status);
-    bool active = st == GetTabState(win->CurrentTab(), win->aiChatProvider);
+    bool active = win->uiState.aiChatVisible && st == GetTabState(win->CurrentTab(), win->aiChatProvider);
+    UpdateBackgroundChat(win);
     if (!active) {
         st->chatLog.Append(fmt("%s('%s')\n", stopped ? StrL("addTool") : StrL("addError"), AIChatJsEscapeTemp(status)));
         return;
@@ -636,25 +793,103 @@ static void CheckChatStops(MainWindow* win) {
     if (!pending) KillTimer(win->hwndAiChatBox, kTimerChatStop);
 }
 
-void StopAIChat(MainWindow* win) {
-    AIChatProvider* p = CurrentProvider(win);
-    AIChatTabState* st = p ? GetTabState(win->CurrentTab(), win->aiChatProvider) : nullptr;
+static void StopChatTurn(MainWindow* win, AIChatProvider* p, AIChatTabState* st) {
     if (!ChatIsWorking(st) || st->stopDeadline) return;
     u64 now = GetTickCount64();
     if (st->chatInterrupt && SetEvent(st->chatInterrupt)) {
         st->stopKillAt = now + kChatInterruptGraceMs;
     } else if (st->process && !AIChatStopJob(st->processJob)) {
-        WebViewAddError(win, StrL("Could not stop the response."));
+        CompleteAIChatStop(win, st, AIChatStopResult::Unconfirmed);
         return;
     }
     if (st->apiRequest) AIChatRequestAPICancel(st);
     if (st->preparingChatPages) SetEvent(st->preparingChatPages);
     st->stopDeadline = now + kChatStopTimeoutMs;
-    AIChatLog(p->logger, StrL("stop"), st->sessionId ? st->sessionId : kAIChatPendingSessionId());
+    AIChatLog(p->logger, StrL("stop"), {});
     UpdateAIChatPanelForCurrentTab(win);
+    UpdateBackgroundChat(win);
     if (!SetTimer(win->hwndAiChatBox, kTimerChatStop, kChatStopPollMs, nullptr)) {
         CompleteAIChatStop(win, st, AIChatStopResult::Unconfirmed);
     }
+}
+
+void StopAIChat(MainWindow* win) {
+    AIChatProvider* p = CurrentProvider(win);
+    if (p) StopChatTurn(win, p, GetTabState(win->CurrentTab(), win->aiChatProvider));
+}
+
+struct BackgroundTurn {
+    int provider;
+    int turnId;
+};
+
+static bool IsBackgroundChat(MainWindow* win, WindowTab* tab, int provider) {
+    return ChatIsWorking(GetTabState(tab, provider)) &&
+           (!IsCurrentTab(win, tab) || (int)AIChatGetTabPanelOpen(tab) != provider);
+}
+
+static void ShowBackgroundTurns(HWND frame) {
+    MainWindow* win = AIChatFindMainWindowByFrame(frame);
+    if (!IsMainWindowValidAndNotClosing(win)) return;
+    HMENU menu = CreatePopupMenu();
+    if (!menu) return;
+    Vec<BackgroundTurn> turns;
+    for (WindowTab* tab : win->Tabs()) {
+        for (int i = 0; i < kAIChatProviderCount; i++) {
+            if (!IsBackgroundChat(win, tab, i)) continue;
+            AIChatTabState* st = GetTabState(tab, i);
+            Str title = st->sessionTitle ? st->sessionTitle : StrL("New conversation");
+            Str doc = path::GetBaseNameTemp(tab->filePath);
+            Str name = GetAIChatProvider(i)->TitleTemp();
+            Str action = st->stopDeadline ? StrL("Stopping") : StrL("Stop");
+            Str label = fmt("%s %s \u00B7 %s \u00B7 %s", action, doc, name, title);
+            Str literal = str::ReplaceTemp(label, StrL("&"), StrL("&&"));
+            VecAppend(turns, BackgroundTurn{i, st->turnId});
+            AppendMenuW(menu, MF_STRING | (st->stopDeadline ? MF_GRAYED : 0), len(turns), ToWStrTemp(literal).s);
+        }
+    }
+    Point at = GetCursorPosition();
+    int selected = len(turns) ? TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY, at.x, at.y, 0, frame, nullptr) : 0;
+    DestroyMenu(menu);
+    if (selected <= 0 || selected > len(turns)) return;
+    win = AIChatFindMainWindowByFrame(frame);
+    if (!IsMainWindowValidAndNotClosing(win)) return;
+    BackgroundTurn target = turns[selected - 1];
+    WindowTab* tab = FindAIChatUpdateTab(win, target.provider, target.turnId);
+    if (tab) StopChatTurn(win, GetAIChatProvider(target.provider), GetTabState(tab, target.provider));
+}
+
+static void OnBackgroundChat(MainWindow* win) {
+    uitask::Post(MkFunc0(ShowBackgroundTurns, win->hwndFrame), "ShowBackgroundTurns");
+}
+
+static Kind kNotifBackgroundChat = "background AI chat";
+
+static void UpdateBackgroundChat(MainWindow* win) {
+    int count = 0;
+    for (WindowTab* tab : win->Tabs()) {
+        for (int i = 0; i < kAIChatProviderCount; i++) {
+            if (IsBackgroundChat(win, tab, i)) count++;
+        }
+    }
+    if (count == 0) {
+        RemoveNotificationsForGroup(win, kNotifBackgroundChat);
+        return;
+    }
+    Str text = fmt("AI Chat \u00B7 %d in background\u2026", count);
+    NotificationWnd* existing = GetNotificationForGroup(win, kNotifBackgroundChat);
+    if (existing && str::Eq(text, NotificationGetMessageTemp(existing))) return;
+    RemoveNotificationsForGroup(win, kNotifBackgroundChat);
+    NotificationCreateArgs args;
+    SetNotifWindow(args, win);
+    args.corner = NotifCorner::TopRight;
+    args.groupId = kNotifBackgroundChat;
+    args.msg = text;
+    args.plainText = true;
+    auto* button = NewThemedButton(win->hwndCanvas, text, GetAppFont(), false);
+    button->onClick = MkFunc0(OnBackgroundChat, win);
+    args.content = button;
+    ShowNotification(args);
 }
 
 static bool StopChatOnEscape(MainWindow* win) {
@@ -680,16 +915,25 @@ void OnAIChatFinished(MainWindow* win, AIChatProvider* p, AIChatTabState* st, bo
         if (WaitForSingleObject(st->process, 0) == WAIT_OBJECT_0) {
             DWORD exitCode = 0;
             GetExitCodeProcess(st->process, &exitCode);
+            if (exitCode) st->turnFailed = true;
             AIChatLog(p->logger, StrL("exit"), fmt("%lu", exitCode));
         }
         using Close = AIChatTabState::ProcessClose;
         st->CloseProcess(p->terminateOnFinish ? Close::Terminate : Close::Release);
     }
+    if (st && st->pendingQuestion) {
+        if ((st->turnFailed || st->apiFailed) && !st->turnAnswered)
+            SetChatDraft(st, st->sessionId, st->pendingQuestion);
+        str::FreePtr(&st->pendingQuestion);
+    }
     if (isActiveTab) {
+        RefreshAPIChat(win, CustomModel(win));
+        ShowChatDraft(win);
         WebViewFlushBlock(win);
         SetAIChatWorking(win, false);
         PopulateSessionCombo(win);
     }
+    UpdateBackgroundChat(win);
 }
 
 // the window may be gone by the time an update arrives: look it up again
@@ -702,6 +946,10 @@ bool AIChatPanelShown(MainWindow* win) {
 }
 
 void AIChatUpdateApplied(MainWindow*) {}
+
+void AIChatTabClosed(MainWindow* win) {
+    if (win->hwndAiChatBox) UpdateBackgroundChat(win);
+}
 
 // --- Reader thread ---
 
@@ -826,7 +1074,7 @@ bool RunAIChatSync(AIChatBackend backend, Str filePath, Str message, Str& outTex
     args.dir = dir;
     args.escapedInput = message;
     args.option = optionIdx;
-    args.flag = p->GetFlag();
+    args.flag = p->backend != AIChatBackend::Codex && p->GetFlag();
     args.isNewSession = true;
     TempStr cmdLine = p->BuildCmdLineTemp(args);
 
@@ -1149,11 +1397,140 @@ static bool CanReadChatFile(Str path) {
     return true;
 }
 
-static bool GetChatWorkDir(AIChatCmdArgs& args) {
-    if (!args.pageContextOnly && dir::Exists(args.dir) && CanReadChatFile(args.filePath)) return true;
-    args.pageContextOnly = true;
-    args.dir = AIChatPageWorkDirTemp(args.filePath);
-    return dir::CreateAll(args.dir);
+static bool OriginalChatPath(WindowTab* tab) {
+    if (!tab || len(tab->filePath) == 0 || AIChatGetTabPanelOpen(tab) == AIChatBackend::CustomAPI) return false;
+    return dir::Exists(path::GetDirTemp(tab->filePath)) && CanReadChatFile(tab->filePath);
+}
+
+enum class ChatScopeView {
+    Summary,
+    Details,
+};
+
+static Str ChatScopeTemp(MainWindow* win, ChatScopeView view) {
+    WindowTab* tab = win->CurrentTab();
+    AIChatProvider* p = CurrentProvider(win);
+    AIChatTabState* st = GetTabState(tab, win->aiChatProvider);
+    if (!p || !st || !IsAIChatSupportedForTab(tab)) return {};
+    DisplayModel* dm = tab->AsFixed();
+    bool copy = dm && AIChatCanAttach(dm->GetEngine());
+    bool custom = p->backend == AIChatBackend::CustomAPI;
+    bool usesPages = AIChatUsesPageContext(win->aiChatProvider);
+    int page = dm ? dm->CurrentPageNo() : 0;
+    Str file = path::GetBaseNameTemp(tab->filePath);
+    Str question = StrL("Question only");
+    if (custom) {
+        if (copy && win->aiChatCheckbox->IsChecked()) question = fmt("Question + page %d text", page);
+        if (!copy && dm) question = StrL("Question only \u00B7 copying restricted");
+        if (st->apiHasPages) question = fmt("%s \u00B7 prior page text also sent", question);
+        if (st->apiConversationChanged) question = fmt("New conversation \u00B7 %s", question);
+        if (view == ChatScopeView::Summary) return question;
+        return fmt(
+            "%s\n\nDocument: %s\nConversation history: %s\nCustom AI makes an HTTP request to the configured "
+            "endpoint.",
+            question, file, len(st->apiMessages) ? StrL("included") : StrL("none"));
+    }
+    if (!usesPages && !st->originalChatPath) {
+        return StrL("PDF path unavailable. Reopen the PDF to use this provider.");
+    }
+    if (!usesPages) question = StrL("Question + PDF path");
+    if (usesPages && !copy) question = StrL("Question only \u00B7 copying restricted");
+    if (usesPages && copy && !st->omitChatPage) {
+        PageRange pages;
+        if (GetAIChatPages(st->chatPageRange, dm, pages)) {
+            Str range = pages.start == pages.end ? fmt("page %d", pages.start)
+                                                 : fmt("pages %d\u2013%d", pages.start, pages.end);
+            question = fmt("Question + %s %s", range, st->chatPageImages ? StrL("text and images") : StrL("text"));
+        } else {
+            question = StrL("Invalid page range");
+        }
+    }
+
+    CodexFolder folder = st->originalChatPath ? CodexFolder::Document : CodexFolder::Attachments;
+    Str access = st->originalChatPath ? StrL("PDF folder") : StrL("attachment workspace");
+    Str permissions = {};
+    if (p->backend == AIChatBackend::Codex) {
+        permissions = CodexSandboxName(CbGetCurrentSelection(win->aiChatOptionCombo), folder);
+    } else if (p->backend == AIChatBackend::Claude && !st->originalChatPath) {
+        permissions = StrL("tools disabled");
+    } else {
+        permissions = win->aiChatCheckbox->IsChecked() ? p->checkboxLabel : StrL("CLI permissions");
+    }
+    if (view == ChatScopeView::Summary) return fmt("%s \u00B7 %s \u00B7 %s", question, access, permissions);
+
+    Str dir = st->originalChatPath ? path::GetDirTemp(tab->filePath) : AIChatPageWorkDirTemp(tab->filePath);
+    Str history =
+        st->sessionId ? StrL("Resume selected conversation with its existing context.") : StrL("New conversation.");
+    Str original =
+        st->originalChatPath ? tab->filePath : StrL("Unavailable to the CLI. Reopen the PDF to use its folder.");
+    return fmt("%s\n\nDocument: %s\n%s\n\nWorking folder: %s\nOriginal PDF: %s\nPermissions: %s", question, file,
+               history, dir, original, permissions);
+}
+
+static void UpdateChatScope(MainWindow* win) {
+    if (!win->aiChatScope) return;
+    Str text = ChatScopeTemp(win, ChatScopeView::Summary);
+    if (str::Eq(win->aiChatScope->s, text)) return;
+    win->aiChatScope->SetText(text);
+    LayoutAIChatBox(win);
+}
+
+#if defined(SOLOKPDF_PDFIUM)
+static void ChatDiagnostics(HWND parent) {
+    constexpr int toggle = 100;
+    constexpr int erase = 101;
+    bool enabled = AIChatDetailsEnabled();
+    Str text =
+        fmt("Detailed logging is %s for this app session. Enable it to record working folders and message sizes "
+            "for troubleshooting.\n\nLog: %s\nRetention: up to 7 days. Delete logs also removes older provider "
+            "diagnostic files.",
+            enabled ? StrL("on") : StrL("off"), AIChatLogPathTemp());
+    TASKDIALOG_BUTTON buttons[] = {{toggle, enabled ? L"Disable detailed logging" : L"Enable detailed logging"},
+                                   {erase, L"Delete logs and disable"}};
+    TASKDIALOGCONFIG dialog{};
+    dialog.cbSize = sizeof(dialog);
+    dialog.hwndParent = parent;
+    dialog.dwCommonButtons = TDCBF_CLOSE_BUTTON;
+    dialog.pszWindowTitle = L"AI Chat diagnostics";
+    dialog.pszContent = ToWStrTemp(text).s;
+    dialog.cButtons = dimof(buttons);
+    dialog.pButtons = buttons;
+    int choice = 0;
+    if (FAILED(TaskDialogIndirect(&dialog, &choice, nullptr, nullptr))) return;
+    if (choice == toggle) AIChatEnableDetails(!enabled);
+    if (choice == erase && !AIChatDeleteLogs()) {
+        MessageBoxW(parent, L"Some diagnostic files could not be deleted.", L"AI Chat diagnostics",
+                    MB_OK | MB_ICONWARNING);
+    }
+}
+#endif
+
+static void ShowChatDetails(MainWindow* win) {
+    HWND parent = win->hwndFrame;
+    TASKDIALOGCONFIG dialog{};
+    dialog.cbSize = sizeof(dialog);
+    dialog.hwndParent = parent;
+    dialog.dwCommonButtons = TDCBF_CLOSE_BUTTON;
+    dialog.pszWindowTitle = L"AI Chat send details";
+    dialog.pszContent = ToWStrTemp(ChatScopeTemp(win, ChatScopeView::Details)).s;
+#if defined(SOLOKPDF_PDFIUM)
+    constexpr int diagnostics = 100;
+    TASKDIALOG_BUTTON button = {diagnostics, L"Diagnostics\u2026"};
+    dialog.cButtons = 1;
+    dialog.pButtons = &button;
+#endif
+    int choice = 0;
+    if (FAILED(TaskDialogIndirect(&dialog, &choice, nullptr, nullptr))) return;
+#if defined(SOLOKPDF_PDFIUM)
+    if (choice == diagnostics && IsWindow(parent)) ChatDiagnostics(parent);
+#endif
+}
+
+void RefreshAIChatSettings(MainWindow* win) {
+    if (!win->aiChatInput || !win->uiState.aiChatVisible) return;
+    ApplyAIChatSettingsToUI(win);
+    RefreshAPIChat(win, CustomModel(win));
+    UpdateAIChatPanelForCurrentTab(win);
 }
 
 enum class ChatTransport {
@@ -1178,19 +1555,17 @@ static void SetClaudeInterrupt(AIChatTabState* st, AIChatPromptWriter* writer) {
 static void LaunchChatTurn(MainWindow* win, AIChatTabState* st, AIChatCmdArgs args, AIChatPromptWriter* writer,
                            ChatTransport transport = ChatTransport::Preferred) {
     AIChatProvider* p = GetAIChatProvider(writer->stream.providerId);
-    if (transport == ChatTransport::Preferred && args.promptMode == AIChatPromptMode::Stdin) {
-        if (writer->prepared && !GetChatWorkDir(args)) {
-            AIChatPostUpdate(&writer->stream, AIChatUpdateType::Error,
-                             StrL("Could not open a working folder for the attachments."));
-            AIChatPostUpdate(&writer->stream, AIChatUpdateType::Finished, {});
-            delete writer;
-            return;
-        }
-        if (args.pageContextOnly) {
-            AIChatPostUpdate(&writer->stream, AIChatUpdateType::Tool,
-                             StrL("The PDF path is unavailable. Continuing with the question and available page "
-                                  "attachments. Reopen the PDF to use its original folder."));
-        }
+    if (!dir::Exists(args.dir) || (!args.pageContextOnly && !CanReadChatFile(args.filePath))) {
+        AIChatPostUpdate(&writer->stream, AIChatUpdateType::Error,
+                         StrL("The PDF or working folder changed. Review the send details and retry."));
+        AIChatPostUpdate(&writer->stream, AIChatUpdateType::Finished, {});
+        delete writer;
+        return;
+    }
+    if (transport == ChatTransport::Preferred && args.pageContextOnly) {
+        AIChatPostUpdate(&writer->stream, AIChatUpdateType::Tool,
+                         StrL("The PDF path is unavailable. Continuing with the question and available page "
+                              "attachments. Reopen the PDF to use its original folder."));
     }
     if (transport == ChatTransport::Preferred && p->backend == AIChatBackend::Codex &&
         args.promptMode == AIChatPromptMode::Stdin && LaunchCodexChat(win, st, args, writer)) {
@@ -1341,7 +1716,9 @@ static bool LaunchCodexChat(MainWindow* win, AIChatTabState* st, const AIChatCmd
     }
     st->process = launch.hProcess;
     st->processJob = launch.hJob;
-    AIChatLog(GetAIChatProvider(writer->stream.providerId)->logger, StrL(">>> cmd"), command);
+    AIChatProvider* provider = GetAIChatProvider(writer->stream.providerId);
+    AIChatLog(provider->logger, StrL(">>> cmd"), command);
+    AIChatLog(provider->logger, StrL(">>> start"), {});
     if (args.isNewSession) {
         str::ReplaceWithCopy(&st->codexNewDocument, args.filePath);
         str::ReplaceWithCopy(&st->codexNewQuestion, writer->question);
@@ -1386,7 +1763,7 @@ static void SendPreparedChat(AIChatTurnDraft* draft) {
     st->preparingChatPages = nullptr;
     DisplayModel* dm = tab->AsFixed();
     EngineBase* engine = dm ? dm->GetEngine() : nullptr;
-    if (engine != writer->engine || !CanAttachPage(engine) || engine->TextGeneration() != writer->textGeneration) {
+    if (engine != writer->engine || !AIChatCanAttach(engine) || engine->TextGeneration() != writer->textGeneration) {
         writer->prepared->Discard();
     }
     writer->engine->Release();
@@ -1447,8 +1824,36 @@ static void SendAIChatMessage(MainWindow* win) {
 
     DisplayModel* dm = tab->AsFixed();
     EngineBase* engine = dm ? dm->GetEngine() : nullptr;
-    bool attach = AIChatUsesPageContext(win->aiChatProvider) && !st->omitChatPage && CanAttachPage(engine);
+    bool attach = AIChatUsesPageContext(win->aiChatProvider) && !st->omitChatPage && AIChatCanAttach(engine);
     PageRange pages;
+    TempStr input = win->aiChatInput->GetTextTemp();
+    Str question = input;
+    str::TrimWsBoth(question);
+    if (len(question) == 0) return;
+    StrVec models;
+    Str model = SyncAIChatSettingsFromUI(win, p, models);
+    if (p->backend == AIChatBackend::CustomAPI) {
+        Str id = st->sessionId;
+        if (RefreshAPIChat(win, model) || !AIChatStartAPI(win, input, model)) return;
+        st->apiConversationChanged = false;
+        st->turnFailed = false;
+        st->turnAnswered = false;
+        str::ReplaceWithCopy(&st->pendingQuestion, input);
+        if (len(st->sessionTitle) == 0) str::ReplaceWithCopy(&st->sessionTitle, ShortenStringUtf8Temp(question, 50));
+        SetChatDraft(st, id, {});
+        AIChatLog(p->logger, StrL(">>> user"), input);
+        ShowChatDraft(win);
+        WebViewAddUser(win, input);
+        return;
+    }
+
+    bool original = OriginalChatPath(tab);
+    if (original != st->originalChatPath) {
+        UpdateAIChatPanelForCurrentTab(win);
+        WebViewAddError(win, StrL("The PDF path changed. Review the send details before retrying."));
+        return;
+    }
+
     if (attach && !GetAIChatPages(st->chatPageRange, dm, pages)) {
         WebViewAddError(
             win, fmt("Enter a page number or a range such as 2-5 (up to %d pages in this PDF).", kAIChatMaxPages));
@@ -1459,32 +1864,23 @@ static void SendAIChatMessage(MainWindow* win) {
     AIChatCmdArgs args;
     args.filePath = filePath;
     args.dir = path::GetDirTemp(filePath);
-    if (AIChatUsesPageContext(win->aiChatProvider) && !GetChatWorkDir(args)) {
-        WebViewAddError(
-            win,
-            StrL("Could not open a working folder for the attachments. Reopen the PDF from an accessible folder."));
-        return;
+    if (!original) {
+        if (!AIChatUsesPageContext(win->aiChatProvider)) {
+            WebViewAddError(win, StrL("Reopen the PDF from an accessible folder to send to this provider."));
+            return;
+        }
+        args.pageContextOnly = true;
+        args.dir = AIChatPageWorkDirTemp(filePath);
+        if (!dir::CreateAll(args.dir)) {
+            WebViewAddError(win, StrL("Could not open a working folder for the attachments."));
+            return;
+        }
     }
 
-    TempWStr inputW = HwndGetTextWTemp(hwndInput);
-    TempStr input = ToUtf8Temp(inputW);
-    HwndSetText(hwndInput, StrL(""));
-
-    WebViewAddUser(win, input);
     bool isNewSession = len(st->sessionId) == 0;
     Str sessionId = isNewSession && p->generatesSessionId ? AIChatGenerateSessionIdTemp() : st->sessionId;
-
-    StrVec models;
-    Str model = SyncAIChatSettingsFromUI(win, p, models);
     int optionIdx = p->GetOption();
-    if (optionIdx < 0 || optionIdx >= p->optionCount) {
-        optionIdx = p->optionDefault;
-    }
-
-    if (p->backend == AIChatBackend::CustomAPI) {
-        AIChatStartAPI(win, input, model);
-        return;
-    }
+    if (optionIdx < 0 || optionIdx >= p->optionCount) optionIdx = p->optionDefault;
 
     TempStr exePath = p->FindExecutableTemp();
     if (len(exePath) == 0) {
@@ -1493,6 +1889,14 @@ static void SendAIChatMessage(MainWindow* win) {
         SetAIChatWorking(win, false);
         return;
     }
+
+    st->turnFailed = false;
+    st->turnAnswered = false;
+    str::ReplaceWithCopy(&st->pendingQuestion, input);
+    if (len(st->sessionTitle) == 0) str::ReplaceWithCopy(&st->sessionTitle, ShortenStringUtf8Temp(question, 50));
+    SetChatDraft(st, st->sessionId, {});
+    ShowChatDraft(win);
+    WebViewAddUser(win, input);
 
     AIChatLog(p->logger, StrL(">>> user"), input);
     AIChatLog(p->logger, StrL(">>> session"),
@@ -1507,10 +1911,11 @@ static void SendAIChatMessage(MainWindow* win) {
     // CreateProcessW command line (naive " -> \" is not enough on Windows).
     args.escapedInput = input;
     args.option = optionIdx;
-    args.flag = p->GetFlag();
+    args.flag = p->backend != AIChatBackend::Codex && p->GetFlag();
     args.isNewSession = isNewSession;
     if (AIChatUsesPageContext(win->aiChatProvider)) args.promptMode = AIChatPromptMode::Stdin;
     st->turnId = AIChatNewTurnId();
+    UpdateAIChatPanelForCurrentTab(win);
     auto* writer = new AIChatPromptWriter();
     writer->stream.hwndFrame = win->hwndFrame;
     writer->stream.providerId = win->aiChatProvider;
@@ -1541,10 +1946,15 @@ static void SendAIChatMessage(MainWindow* win) {
 static LRESULT CALLBACK WndProcAIChatInput(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR /*idSubclass*/,
                                            DWORD_PTR data) {
     MainWindow* win = (MainWindow*)data;
+    if (msg == WM_SETTEXT) {
+        LRESULT result = DefSubclassProc(hwnd, msg, wp, lp);
+        OnChatInput(win);
+        return result;
+    }
     if (msg == WM_KEYDOWN && wp == VK_ESCAPE && StopChatOnEscape(win)) return 0;
-    if (msg == WM_KEYDOWN && wp == VK_RETURN && !IsShiftPressed()) {
-        SendAIChatMessage(win);
-        return 0;
+    if (wp == VK_RETURN && !IsShiftPressed()) {
+        if (msg == WM_KEYDOWN) SendAIChatMessage(win);
+        if (msg == WM_KEYDOWN || msg == WM_CHAR) return 0;
     }
     return DefSubclassProc(hwnd, msg, wp, lp);
 }
@@ -1586,14 +1996,7 @@ static LRESULT CALLBACK WndProcAIChatBox(HWND hwnd, UINT msg, WPARAM wp, LPARAM 
             LayoutAIChatBox(win);
             break;
         case WM_TIMER:
-            if (wp == kTimerAutoSelectSession) {
-                KillTimer(hwnd, kTimerAutoSelectSession);
-                AIChatProvider* p = CurrentProvider(win);
-                if (p && !HasDocSessions(p) && !ChatIsWorking(GetTabState(win->CurrentTab(), win->aiChatProvider))) {
-                    AutoSelectRecentSession(win);
-                    PopulateSessionCombo(win);
-                }
-            } else if (wp == kTimerWebViewSize) {
+            if (wp == kTimerWebViewSize) {
                 KillTimer(hwnd, kTimerWebViewSize);
                 if (win->aiChatWebView) {
                     win->aiChatWebView->UpdateWebviewSize();
@@ -1807,6 +2210,7 @@ static void SetPanelProvider(MainWindow* win, int providerId) {
     }
     win->aiChatProvider = providerId;
     if (win->aiChatCheckbox) {
+        win->aiChatCheckbox->SetIsVisible(p->backend != AIChatBackend::Codex);
         HwndSetText(win->aiChatCheckbox->hwnd, p->checkboxLabel);
     }
     if (win->aiChatOptionCombo) {
@@ -1858,6 +2262,9 @@ void UpdateAIChatTheme(MainWindow* win) {
 // --- Public API ---
 
 void CreateAIChatPanel(MainWindow* win) {
+#if defined(SOLOKPDF_PDFIUM)
+    if (HasPermission(Perm::DiskAccess)) AIChatExpireLog();
+#endif
     if (!IsAIChatAvailable()) {
         return;
     }
@@ -1920,7 +2327,7 @@ void CreateAIChatPanel(MainWindow* win) {
         args.isRtl = IsUIRtl();
         win->aiChatModelCombo = new DropDown();
         win->aiChatModelCombo->Create(args);
-        win->aiChatModelCombo->onSelectionChanged = MkFunc0(OnCodexModelChange, win);
+        win->aiChatModelCombo->onSelectionChanged = MkFunc0(OnChatModelChange, win);
 
         win->aiChatEffortCombo = new DropDown();
         win->aiChatEffortCombo->Create(args);
@@ -1936,6 +2343,7 @@ void CreateAIChatPanel(MainWindow* win) {
         args.isRtl = IsUIRtl();
         win->aiChatOptionCombo = new DropDown();
         win->aiChatOptionCombo->Create(args);
+        win->aiChatOptionCombo->onSelectionChanged = MkFunc0(UpdateChatScope, win);
     }
 
     // skip-permissions / always-approve / skip-sandbox checkbox
@@ -1947,6 +2355,7 @@ void CreateAIChatPanel(MainWindow* win) {
         args.isRtl = IsUIRtl();
         win->aiChatCheckbox = new Checkbox();
         win->aiChatCheckbox->Create(args);
+        win->aiChatCheckbox->onStateChanged = MkFunc0(UpdateChatScope, win);
     }
 
     // stop button (hidden by default, shown when agent is working)
@@ -2003,7 +2412,16 @@ void CreateAIChatPanel(MainWindow* win) {
         args.font = font;
         win->aiChatInput = new Edit();
         win->aiChatInput->Create(args);
+        win->aiChatInput->onTextChanged = MkFunc0(OnChatInput, win);
     }
+
+    win->aiChatScope = NewVirtText({.font = font, .ellipsis = true});
+    win->aiChatDetailsBtn = NewThemedButton(win->hwndAiChatBox, StrL("Details…"), font, false);
+    win->aiChatDetailsBtn->onClick = MkFunc0(ShowChatDetails, win);
+    win->aiChatKeys =
+        NewVirtText({.s = StrL("Enter to send \u00B7 Shift+Enter for a new line"), .font = font, .ellipsis = true});
+    win->aiChatSendBtn = NewThemedButton(win->hwndAiChatBox, StrL("Send"), font, false);
+    win->aiChatSendBtn->onClick = MkFunc0(SendAIChatMessage, win);
 
     UINT_PTR inputSubclassId = NextSubclassId();
     SetWindowSubclass(win->aiChatInput->hwnd, WndProcAIChatInput, inputSubclassId, (DWORD_PTR)win);
@@ -2017,6 +2435,7 @@ void CreateAIChatPanel(MainWindow* win) {
         auto* inputRow = new HBox();
         inputRow->alignCross = CrossAxisAlign::Stretch;
         inputRow->AddChild(win->aiChatInput, 1);
+        inputRow->AddChild(win->aiChatSendBtn);
         inputRow->AddChild(win->aiChatStopBtn);
 
         auto* modelRow = new HBox();
@@ -2049,7 +2468,13 @@ void CreateAIChatPanel(MainWindow* win) {
         vbox->AddChild(win->aiChatAttachPage);
         vbox->AddChild(win->aiChatPageRange);
         vbox->AddChild(win->aiChatPageImages);
+        auto* scopeRow = new HBox();
+        scopeRow->alignCross = CrossAxisAlign::CrossCenter;
+        scopeRow->AddChild(win->aiChatScope, 1);
+        scopeRow->AddChild(win->aiChatDetailsBtn);
+        vbox->AddChild(scopeRow);
         vbox->AddChild(inputRow);
+        vbox->AddChild(win->aiChatKeys);
         vbox->AddChild(new Spacer(0, 4));
         vbox->AddChild(modelRow);
         vbox->AddChild(optionsRow);
@@ -2082,9 +2507,15 @@ void UpdateAIChatDpi(MainWindow* win, int dpi) {
     win->aiChatPageImages->SetFont(font);
     EditSetFieldMargins(win->aiChatPageRange, win->hwndAiChatBox);
     win->aiChatInput->SetFont(font);
+    win->aiChatScope->font = font;
+    win->aiChatDetailsBtn->font = font;
+    win->aiChatKeys->font = font;
+    win->aiChatSendBtn->font = font;
     win->aiChatStopBtn->font = font;
     int padY = DpiScaleByDpi(dpi, 5);
     int padX = DpiScaleByDpi(dpi, 12);
+    win->aiChatSendBtn->textPadding = Insets{padY, padX, padY, padX};
+    win->aiChatDetailsBtn->textPadding = Insets{padY, padX, padY, padX};
     win->aiChatStopBtn->textPadding = Insets{padY, padX, padY, padX};
     win->aiChatRenameBtn->font = font;
     win->aiChatRenameBtn->textPadding = Insets{padY, padX, padY, padX};
@@ -2103,6 +2534,7 @@ static void CloseAIChatPanelFromLabel(MainWindow* win) {
     }
     AIChatSetTabPanelOpen(tab, AIChatBackend::None);
     AIChatSyncPanelsToCurrentTab(win);
+    UpdateBackgroundChat(win);
     ScheduleUiUpdate(win);
 }
 
@@ -2119,7 +2551,7 @@ void OnAIChatToggle(MainWindow* win, int providerId) {
         return;
     }
     if (!p->IsInstalled()) {
-        logf("OnAIChatToggle: provider %s is not installed (exePath=%s)\n", p->name, p->FindExecutableTemp());
+        logf("OnAIChatToggle: provider %s is not installed\n", p->name);
         AIChatNotInstalledDialogArgs args;
         args.windowTitle = p->TitleTemp();
         args.mainInstruction = p->NotInstalledInstructionTemp();
@@ -2141,13 +2573,14 @@ void OnAIChatToggle(MainWindow* win, int providerId) {
         AIChatSetTabPanelOpen(tab, AIChatBackend::None);
     } else {
         if (!IsAIChatSupportedForTab(tab)) {
-            logf("OnAIChatToggle: IsAIChatSupportedForTab returned false for tab (filePath=%s)\n", tab->filePath);
+            logf("OnAIChatToggle: IsAIChatSupportedForTab returned false\n");
             return;
         }
         logf("OnAIChatToggle: opening panel for backend %d\n", (int)p->backend);
         AIChatSetTabPanelOpen(tab, p->backend);
     }
     AIChatSyncPanelsToCurrentTab(win);
+    UpdateBackgroundChat(win);
 
     if (win->uiState.aiChatVisible) {
         SetPanelProvider(win, providerId);
@@ -2158,10 +2591,6 @@ void OnAIChatToggle(MainWindow* win, int providerId) {
         } else {
             HwndSetFocus(win->hwndAiChatBox);
         }
-        // if the webview was recreated (provider change), its navigationCompleted
-        // callback replays the chat once the new page has loaded
-        // defer auto-select so SetHtml has time to load the page
-        if (!HasDocSessions(p)) SetTimer(win->hwndAiChatBox, kTimerAutoSelectSession, 500, nullptr);
     }
     ScheduleUiUpdate(win);
 }
@@ -2183,7 +2612,13 @@ void OnAIChatTabChanged(MainWindow* win) {
 
     UpdateAIChatPanelTitle(win, 0);
     bool supported = IsAIChatSupportedForTab(tab);
+    if (win->uiState.aiChatVisible && supported) {
+        RefreshAPIChat(win, CustomModel(win));
+        PopulateSessionCombo(win);
+    }
+    ShowChatDraft(win);
     UpdateAIChatPanelForCurrentTab(win);
+    UpdateBackgroundChat(win);
 
     if (!win->uiState.aiChatVisible) {
         return;
@@ -2194,7 +2629,6 @@ void OnAIChatTabChanged(MainWindow* win) {
         return;
     }
 
-    PopulateSessionCombo(win);
     WebViewClearChat(win);
 
     AIChatTabState* st = GetTabState(tab, win->aiChatProvider);
@@ -2221,7 +2655,6 @@ void DestroyAIChatPanel(MainWindow* win) {
     win->aiChatWebViewReady = false;
 
     if (win->hwndAiChatBox) {
-        KillTimer(win->hwndAiChatBox, kTimerAutoSelectSession);
         KillTimer(win->hwndAiChatBox, kTimerWebViewSize);
         KillTimer(win->hwndAiChatBox, kTimerChatStop);
         if (win->aiChatBoxSubclassId) {
@@ -2263,6 +2696,10 @@ void DestroyAIChatPanel(MainWindow* win) {
     win->aiChatAttachPage = nullptr;
     win->aiChatPageRange = nullptr;
     win->aiChatPageImages = nullptr;
+    win->aiChatScope = nullptr;
+    win->aiChatDetailsBtn = nullptr;
+    win->aiChatKeys = nullptr;
+    win->aiChatSendBtn = nullptr;
     win->aiChatStopBtn = nullptr;
     win->aiChatInput = nullptr;
 

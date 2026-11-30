@@ -202,7 +202,6 @@ struct AntiGravityProvider : AIChatProvider {
         TempStr res = fmt("%s --model %s --effort %s --output-format stream-json %s %s -p %s",
                           QuoteCmdLineArgTemp(args.exePath), QuoteCmdLineArgTemp(args.model), efforts[effortIdx],
                           autoApproveFlag, conversationArg, QuoteCmdLineArgTemp(prompt));
-        logf("AntiGravity BuildCmdLineTemp: %s\n", res);
         return res;
     }
 

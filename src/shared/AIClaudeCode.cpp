@@ -189,7 +189,7 @@ void RecordClaudeSession(Str id, Str document) {
     Str path = ClaudeDocFileTemp(id);
     if (len(path) == 0 || file::Exists(path) || !HasPermission(Perm::SavePreferences)) return;
     if (!AIChatSaveSessionFile(path, AIChatDocKeyTemp(document))) {
-        logf("Could not save Claude Code session %s\n", id);
+        logf("Could not save Claude Code session\n");
     }
 }
 

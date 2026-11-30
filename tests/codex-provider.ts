@@ -302,6 +302,7 @@ async function checkClaudePages(mockDir: string): Promise<void> {
     const run = await launchControlled(["-appdata", root, "-log-to-file", log, phase === "other" ? otherDoc : doc], {
       env: {
         SOLOKPDF_TEST_AI_HOME: root,
+        SOLOKPDF_TEST_CHAT_LOG: "1",
         SOLOKPDF_CITATION_PROMPT: captured,
         SOLOKPDF_CITATION_REPLY: JSON.stringify(reply),
         SOLOKPDF_CLAUDE_STOP_TRACE: stopTrace,
@@ -332,17 +333,18 @@ async function checkClaudePages(mockDir: string): Promise<void> {
         continue;
       }
       const chat = await waitChat(run.client, "claude");
-      const readPrompt = async () => {
+      const readPrompt = async (path = "original") => {
         if (existsSync(captured)) unlinkSync(captured);
         sendText(input, question);
         sendMessage(input, WM_KEYDOWN, VK_RETURN, 0);
+        if (path === "moved" && getControlText(input) === question) sendMessage(input, WM_KEYDOWN, VK_RETURN, 0);
         return pollUntil(
           () => (existsSync(captured) && isWindowEnabled(input) ? readFileSync(captured, "utf8") : ""),
           Boolean,
         );
       };
       const command = () =>
-        [...readFileSync(log, "utf8").matchAll(/claude-code >>> cmd: (.*?)claude-code >>> start:/g)].at(-1)?.[1] ?? "";
+        [...readFileSync(log, "utf8").matchAll(/claude-code >>> cmd: ([^\r\n]*)/g)].at(-1)?.[1] ?? "";
       if (phase === "live") {
         const page = findPageOption(panel, "Page 1 text");
         if (!page || sendMessage(page, BM_GETCHECK, 0, 0) !== 1n)
@@ -453,7 +455,7 @@ async function checkClaudePages(mockDir: string): Promise<void> {
           const moved = join(root, "moved.pdf");
           renameSync(doc, moved);
           try {
-            const prompt = JSON.parse(await readPrompt()).message.content[0].text;
+            const prompt = JSON.parse(await readPrompt("moved")).message.content[0].text;
             if (!prompt.includes("page 2 top") || !command().includes('--tools ""')) {
               throw new Error("Claude did not continue with the attached pages and limited tools");
             }
@@ -474,13 +476,98 @@ async function checkClaudePages(mockDir: string): Promise<void> {
   console.log(`Claude page attachment and history verified (${wslPdf ? "WSL UNC" : "Windows path"})`);
 }
 
+async function checkFolderChats(mockDir: string): Promise<void> {
+  const home = mkdtempSync(join(mockDir, "folder-chats-"));
+  const bin = join(home, ".local", "bin");
+  mkdirSync(bin, { recursive: true });
+  const folder = join(home, "PDFs");
+  mkdirSync(folder);
+  const docs = ["a.pdf", "b.pdf"].map((name) => join(folder, name));
+  for (const doc of docs) writeFileSync(doc, makeTopBottomPdf(1));
+  const session = "10000000-0000-4000-8000-000000000001";
+  const question = "Question from a.pdf";
+  const grok = join(home, ".grok", "sessions", encodeURIComponent(folder));
+  mkdirSync(join(grok, session), { recursive: true });
+  writeFileSync(join(grok, "prompt_history.jsonl"), JSON.stringify({ session_id: session, prompt: question }) + "\n");
+  writeFileSync(
+    join(grok, session, "chat_history.jsonl"),
+    JSON.stringify({
+      type: "user",
+      content: "<user_query>" + question + "</user_query>",
+    }) + "\n",
+  );
+  const agy = join(home, ".gemini", "antigravity", "projects", folder.replace(/[:\\/_ ]/g, "-"));
+  mkdirSync(agy, { recursive: true });
+  writeFileSync(join(agy, session + ".jsonl"), JSON.stringify({ role: "user", content: question }) + "\n");
+  copyFileSync(join(mockDir, "codex.exe"), join(bin, "grok.exe"));
+  copyFileSync(join(mockDir, "codex.exe"), join(bin, "agy.exe"));
+
+  await withControlledSumatra(
+    EXE,
+    async (client, proc) => {
+      const frame = await waitForTopWindow(proc.pid!, FRAME_CLASS);
+      await client.waitForRenderIdle();
+      for (const idx of [0, 1]) {
+        await client.selectTab(idx);
+        let grokDraft = "";
+        for (const provider of ["CmdAIChatWithGrokBuild", "CmdAIChatWithAntiGravity", "CmdAIChatWithGrokBuild"]) {
+          sendCommandSync(frame, cmdId(provider));
+          const input = await pollUntil(() => {
+            let result = 0;
+            enumChildWindows(frame, (hwnd) => {
+              if (
+                isWindowVisible(hwnd) &&
+                getClassName(hwnd) === "Edit" &&
+                getWindowLong(hwnd, GWL_STYLE) & ES_MULTILINE
+              ) {
+                result = hwnd;
+                return false;
+              }
+              return true;
+            });
+            return result;
+          }, Boolean);
+          const panel = getParentWindow(input);
+          const combo = chatCombo(panel);
+          const title = "Folder history: " + question;
+          const host = provider === "CmdAIChatWithGrokBuild" ? "grok" : "antigravity";
+          const chat = await waitChat(client, host);
+          if (!comboItems(combo).includes(title)) throw new Error(provider + " did not offer the folder conversation");
+          if (provider === "CmdAIChatWithGrokBuild" && grokDraft) {
+            if (getControlText(input) !== grokDraft) throw new Error("Provider switch did not restore the Grok draft");
+          } else {
+            if (
+              selectedSession(combo) !== "+ New Session" ||
+              (await evalChat(chat, "document.body.textContent.includes('Question from a.pdf')"))
+            ) {
+              throw new Error(provider + " automatically opened a folder conversation");
+            }
+            selectCombo(panel, combo, title);
+            await pollUntil(() => evalChat(chat, "document.body.textContent.includes('Question from a.pdf')"), Boolean);
+            if (getControlText(input)) throw new Error(provider + " inherited another provider or document's draft");
+            if (provider === "CmdAIChatWithGrokBuild") {
+              grokDraft = "Grok draft for tab " + idx;
+              sendText(input, grokDraft);
+            }
+          }
+        }
+      }
+    },
+    ["-appdata", home, ...docs],
+    { env: { ...process.env, SOLOKPDF_TEST_AI_HOME: home, SOLOKPDF_TEST_CHAT_EVAL: "1" } },
+  );
+}
+
 async function checkCodexSessions(mockDir: string): Promise<void> {
   const root = mkdtempSync(join(mockDir, "session-test-"));
   const sessions = join(root, "sessions");
   const appdata = join(root, "appdata");
   mkdirSync(sessions);
   mkdirSync(appdata);
-  writeFileSync(join(appdata, SETTINGS_FILE), "RestoreSession = false\nReuseInstance = false\n");
+  writeFileSync(
+    join(appdata, SETTINGS_FILE),
+    "RestoreSession = false\nReuseInstance = false\nCodexBuild [\n SkipSandbox = true\n]\n",
+  );
   const docs = ["a.pdf", "b.pdf"].map((name) => join(root, name));
   for (const doc of docs) writeFileSync(doc, makeTopBottomPdf(3));
   const cache = join(root, "models_cache.json");
@@ -529,7 +616,7 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
     const log = join(root, `gui-${++launch}.log`);
     const run = await launchControlled(["-appdata", appdata, "-log-to-file", log, ...args, doc], {
       saveSettings: true,
-      env: { ...env, ...extraEnv, SOLOKPDF_TEST_CHAT_EVAL: "1" },
+      env: { ...env, ...extraEnv, SOLOKPDF_TEST_CHAT_EVAL: "1", SOLOKPDF_TEST_CHAT_LOG: "1" },
     });
     try {
       await run.client.waitForRenderIdle();
@@ -600,6 +687,7 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
       selectCombo(run.panel, run.effort, "Effort: High");
       renameSync(folder, moved);
       send("hold native turn");
+      if (getControlText(run.input) === "hold native turn") sendMessage(run.input, WM_KEYDOWN, VK_RETURN, 0);
       await pollUntil(() => evalChat(chat, "document.body?.textContent.includes('native partial') ?? false"), Boolean);
       const readRequests = () =>
         readFileSync(trace, "utf8")
@@ -641,6 +729,7 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
       selectCombo(run.panel, sandbox, "Read-only");
       selectCombo(run.panel, sandbox, "Workspace write");
       send("native follow-up");
+      if (getControlText(run.input) === "native follow-up") sendMessage(run.input, WM_KEYDOWN, VK_RETURN, 0);
       await pollUntil(
         () => isWindowEnabled(run.input) && readFileSync(run.log, "utf8").includes("<<< text: native follow-up"),
         Boolean,
@@ -654,16 +743,22 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
       selectCombo(run.panel, sandbox, "Read-only");
       const normalLog = await checkPagePrompt(run, "page 2 only");
       const normalExec = normalLog.split("gpt-5.5 >>> cmd: ").at(-1) ?? "";
-      if (!normalExec.includes("exec --sandbox read-only resume") || !normalExec.includes(`"${stop.threadId}"`)) {
+      if (
+        !normalExec.includes("exec --sandbox read-only -C") ||
+        !normalExec.includes(" resume ") ||
+        !normalExec.includes(`"${stop.threadId}"`)
+      ) {
         throw new Error("The CLI fallback did not resume the conversation with the selected Sandbox");
       }
       renameSync(folder, moved);
       selectCombo(run.panel, sandbox, "Full access");
+      send("check page context");
+      if (getControlText(run.input) !== "check page context") throw new Error("Path change did not retain the draft");
       const restrictedLog = await checkPagePrompt(run, "page 2 only");
       const exec = restrictedLog.split("gpt-5.5 >>> cmd: ").at(-1) ?? "";
       if (
-        !exec.includes("exec -C") ||
-        !exec.includes("--sandbox read-only") ||
+        !exec.includes("exec --sandbox read-only -C") ||
+        exec.includes("--dangerously-bypass-approvals-and-sandbox") ||
         !exec.includes(`resume "${stop.threadId}"`)
       ) {
         throw new Error("The CLI fallback did not resume the conversation in its read-only working directory");
@@ -869,7 +964,7 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
       }
       const log = readFileSync(live.log, "utf8");
       const args = [...log.matchAll(/--image=(?:"([^"]+\.png)"|([^\s]+\.png))/g)];
-      if (!/\bexec --sandbox \S+ resume\b/.test(log) || args.length !== 2) {
+      if (!/\bexec --sandbox \S+ -C .* resume\b/.test(log) || args.length !== 2) {
         throw new Error("Codex resume did not receive two images");
       }
       await pollUntil(() => args.every((arg) => !existsSync(arg[1] ?? arg[2]!)), Boolean);
@@ -1005,6 +1100,7 @@ export async function testit(): Promise<void> {
   if (compile.exitCode !== 0) throw new Error(compile.stderr.toString() + compile.stdout.toString());
   if (!USE_NG && APP_NAME === "SolokPDF") await checkClaudePages(dir);
   if (process.argv.includes("--claude-pages-only")) return;
+  if (!USE_NG && APP_NAME === "SolokPDF" && !process.argv.includes("--wsl-pages-only")) await checkFolderChats(dir);
   if ([".codex", ".local"].some((root) => existsSync(join(homedir(), root, "bin", "codex.exe")))) {
     console.log("Skipping Codex mock test: a user CLI takes precedence over PATH");
     return;

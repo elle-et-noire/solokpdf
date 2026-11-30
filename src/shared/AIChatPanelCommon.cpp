@@ -356,6 +356,9 @@ static void ApplyAIChatUpdate(MainWindow* win, AIChatProvider* p, AIChatUpdateDa
     }
     switch (data->updateType) {
         case AIChatUpdateType::Text:
+#if !defined(SUMATRA_NG)
+            if (data->text) st->turnAnswered = true;
+#endif
             if (st && st->apiRequest) st->apiReply.Append(data->text);
             if (data->text) {
                 AIChatLog(p->logger, StrL("<<< text"), data->text);
@@ -373,6 +376,9 @@ static void ApplyAIChatUpdate(MainWindow* win, AIChatProvider* p, AIChatUpdateDa
             }
             break;
         case AIChatUpdateType::Error:
+#if !defined(SUMATRA_NG)
+            st->turnFailed = true;
+#endif
             if (st && st->apiRequest) st->apiFailed = true;
             if (isActiveTab) {
                 WebViewAddError(win, data->text);
@@ -411,11 +417,10 @@ static void ApplyAIChatUpdate(MainWindow* win, AIChatProvider* p, AIChatUpdateDa
             }
             break;
         case AIChatUpdateType::Finished:
+            AIChatLog(p->logger, StrL("finish"), {});
             AIChatFinishAPI(st);
+            st->turnId = 0;
             OnAIChatFinished(win, p, st, isActiveTab);
-            if (st) {
-                st->turnId = 0;
-            }
             break;
     }
 }
@@ -434,6 +439,9 @@ static void OnAIChatUpdate(AIChatUpdateData* data) {
         return;
     }
     bool isActiveTab = IsCurrentTab(win, tab) && win->aiChatProvider == pid;
+#if !defined(SUMATRA_NG)
+    isActiveTab = isActiveTab && win->uiState.aiChatVisible;
+#endif
     ApplyAIChatUpdate(win, p, data, GetTabState(tab, pid), isActiveTab);
     FreeAIChatUpdateData(data);
     AIChatUpdateApplied(win);

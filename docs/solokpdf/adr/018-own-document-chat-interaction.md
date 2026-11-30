@@ -27,6 +27,7 @@ PDF の文脈、下書きの所有範囲、会話の継続と中断の規則は�
 - パネル見出しにはプロバイダーと対象文書を表示する。セッション一覧には会話の名前を表示する。新規会話は最初の質問から短い名前を作り、ユーザーが変更できる。名前のための追加の AI リクエストは不要とする。
 - 名前はセッション ID にひも付け、パネルを開き直したときやアプリを再起動したときも復元する。既存の会話には、手動で付けた名前、プロバイダーの名前、取得できた最初の質問の順で使う。どれも取得できなければ日時を表示する。
 - Codex と Claude Code の新規会話には文書との対応を記録する。自動再開は同じ文書とプロバイダーに対応する会話に限る。フォルダーでしか照合できない従来の会話は、一覧から選んで再開できる。
+- Grok と Antigravity のフォルダー履歴は一覧から選んで再開する。
 - 下書きは文書タブ、プロバイダー、会話にひも付ける。切り替え先にはその会話の下書きを表示する。送信前の失敗で質問を修正できるよう、元の会話に下書きを残す。
 - 接続先、認証情報、モデルなどの変更でプロバイダーに会話を引き継げない場合は、送信前に伝え、画面上も新しい会話として始める。
 
@@ -34,7 +35,7 @@ PDF の文脈、下書きの所有範囲、会話の継続と中断の規則は�
 
 - Codex の `Effort` はモデルと並べて選べるようにする。選択肢は利用中の Codex がそのモデル向けに報告する値と `Default`。`Default` は、SolokPDF から effort を上書きせず、Codex の設定に従う。対応状況が不明なら `Default` のみを使用する。
 - 選んだ値はアプリを開き直しても復元する。モデル変更や起動時にその値が使えなくなったら `Default` に戻し、画面にも反映する。明示値は新規・再開の両方で次の応答から適用する。送信した設定を Codex が拒否した場合は理由を表示し、別の値で自動再送しない。`Sandbox` は独立した設定として扱う。
-- 選択した `Sandbox` は、新規・再開の両方で次の応答に適用する。App Server から CLI に切り替えた場合も適用する。PDF の元のパスを参照できない場合は読み取り専用で実行する。
+- 選択した `Sandbox` は、新規・再開の両方で次の応答に適用する。App Server と CLI は同じ Sandbox 選択を使い、承認を求めずに実行する。PDF の元のパスを参照できない場合は読み取り専用で実行する。
 - 選択と実行環境から決まる実効権限を送信前に表示する。複数の設定が競合する場合も、画面と起動引数が同じ権限を示す。権限を広げるには利用者の明示操作を求める。
 
 ### 応答の表示と中断
@@ -96,7 +97,7 @@ PDF の文脈、下書きの所有範囲、会話の継続と中断の規則は�
 - Claude Code の標準入力と `--resume`。 [Claude Code の CLI](https://code.claude.com/docs/en/headless)
 - Claude Code のストリーミング入力での中断。 [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/typescript#sdkcontrolinterruptresponse)
 - 画像入力。 [Codex の画像引数](https://github.com/openai/codex/blob/main/codex-rs/exec/src/cli.rs) · [Claude Code のストリーミング入力](https://code.claude.com/docs/en/agent-sdk/streaming-vs-single-mode#send-a-follow-up-with-an-image)
-- 中断とパスを参照できない場合の処理。`StopAIChat`、`GetChatWorkDir`、`RunCodexChat`、`ClaudeInterruptTemp`。 [AIChatPanel.cpp](../../../src/AIChatPanel.cpp) · [AICodexBuild.cpp](../../../src/shared/AICodexBuild.cpp) · [AIClaudeCode.cpp](../../../src/shared/AIClaudeCode.cpp)
+- 中断とパスを参照できない場合の処理。`StopAIChat`、`OriginalChatPath`、`RunCodexChat`、`ClaudeInterruptTemp`。 [AIChatPanel.cpp](../../../src/AIChatPanel.cpp) · [AICodexBuild.cpp](../../../src/shared/AICodexBuild.cpp) · [AIClaudeCode.cpp](../../../src/shared/AIClaudeCode.cpp)
 - ページ添付、引用の再表示、スクロール位置。 [模擬 CLI の回帰試験](../../../tests/codex-provider.ts)
-- `SendAIChatMessage`、`OnAIChatTabChanged`、`GetChatWorkDir`、`StartCodexThread`、`AIChatStartAPI`、`AIChatFinishAPI`。 [AIChatPanel.cpp](../../../src/AIChatPanel.cpp) · [AICodexBuild.cpp](../../../src/shared/AICodexBuild.cpp) · [AIChatAPI.cpp](../../../src/shared/AIChatAPI.cpp)
+- `SendAIChatMessage`、`OnAIChatTabChanged`、`OriginalChatPath`、`StartCodexThread`、`AIChatStartAPI`、`AIChatFinishAPI`。 [AIChatPanel.cpp](../../../src/AIChatPanel.cpp) · [AICodexBuild.cpp](../../../src/shared/AICodexBuild.cpp) · [AIChatAPI.cpp](../../../src/shared/AIChatAPI.cpp)
 - 2026-12-01 のレビューの再現結果と修正項目。 [Issue #1](https://github.com/elle-et-noire/solokpdf/issues/1)

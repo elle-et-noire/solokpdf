@@ -46,13 +46,19 @@ struct HttpStreamSink {
 };
 
 struct HttpStreamCancel {
+#if OS_WIN
+    HttpStreamCancel();
+    ~HttpStreamCancel();
+    HttpStreamCancel(const HttpStreamCancel&) = delete;
+    HttpStreamCancel& operator=(const HttpStreamCancel&) = delete;
+#endif
     void Cancel();
     bool IsCanceled();
 
   private:
     AtomicBool canceled = 0;
 #if OS_WIN
-    AtomicPtr request = nullptr;
+    HANDLE wake = nullptr;
     friend bool HttpPostStream(Str, Str, Str, HttpStreamSink*, HttpStreamCancel*);
 #endif
 };

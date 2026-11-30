@@ -453,7 +453,104 @@ static TempStr LocalTimeStampTemp() {
                lt.tm_sec);
 }
 
+#if defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
+static Mutex gAIChatLogMu;
+static bool gAIChatDetails = false;
+constexpr int kAIChatLogDays = 7;
+constexpr int kAIChatLogLimit = 1024 * 1024;
+
+Str AIChatLogPathTemp() {
+    return path::JoinTemp(GetAppDataDirTemp(), StrL("ai-chat-details.txt"));
+}
+
+bool AIChatDetailsEnabled() {
+    ScopedMutex lock(&gAIChatLogMu);
+    return gAIChatDetails;
+}
+
+void AIChatEnableDetails(bool enabled) {
+    ScopedMutex lock(&gAIChatLogMu);
+    gAIChatDetails = enabled;
+}
+
+static bool DeleteChatLog(Str path) {
+    return file::Delete(path) || !file::Exists(path);
+}
+
+bool AIChatDeleteLogs() {
+    ScopedMutex lock(&gAIChatLogMu);
+    gAIChatDetails = false;
+    bool ok = DeleteChatLog(AIChatLogPathTemp());
+    constexpr Str legacy[] = {StrL("claude-code-log.txt"), StrL("gpt-5.5-log.txt"), StrL("grok-build-log.txt"),
+                              StrL("antigravity-log.txt")};
+    Str dir = gForTesting ? GetAppDataDirTemp() : GetSumatraDataDirTemp();
+    if (len(dir) == 0) return ok;
+    for (Str name : legacy) {
+        if (!DeleteChatLog(path::JoinTemp(dir, name))) ok = false;
+    }
+    return ok;
+}
+
+static bool ExpireChatLog(Str path) {
+    WIN32_FILE_ATTRIBUTE_DATA data{};
+    if (!GetFileAttributesExW(ToWStrTemp(path).s, GetFileExInfoStandard, &data)) return true;
+    FILETIME now;
+    GetSystemTimeAsFileTime(&now);
+    constexpr int secsPerDay = 24 * 60 * 60;
+    bool expired = FileTimeDiffInSecs(now, data.ftCreationTime) >= kAIChatLogDays * secsPerDay;
+    return !expired || DeleteChatLog(path);
+}
+
+void AIChatExpireLog() {
+    ScopedMutex lock(&gAIChatLogMu);
+    ExpireChatLog(AIChatLogPathTemp());
+}
+
+static void LogChatStage(AIChatLogger* logger, Str direction, Str text) {
+    Str provider = logger ? logger->logTag : StrL("custom-ai");
+    bool started = str::Eq(direction, StrL(">>> start"));
+    bool sent = str::Eq(direction, StrL(">>> user"));
+    bool exited = str::Eq(direction, StrL("exit"));
+    bool finished = str::Eq(direction, StrL("finish"));
+    bool error = str::Eq(direction, StrL("error"));
+    bool stopped = str::Eq(direction, StrL("stop"));
+    bool eof = str::Eq(direction, StrL("eof"));
+    if (started || sent || exited || finished || error || stopped || eof) {
+        Str phase = sent ? StrL("send") : started ? StrL("start") : direction;
+        Str status = exited ? fmt(" %d", ParseInt(text)) : Str{};
+        logf("AI chat [%s] %s%s\n", provider, phase, status);
+    }
+
+    ScopedMutex lock(&gAIChatLogMu);
+    if (!gAIChatDetails) return;
+    Str path = AIChatLogPathTemp();
+    if (!ExpireChatLog(path) || file::GetSize(path) >= kAIChatLogLimit) return;
+    if (!dir::CreateAll(path::GetDirTemp(path))) return;
+    Str detail = str::Eq(direction, StrL(">>> cwd")) ? text : fmt("%d bytes", len(text));
+    Str entry = fmt("[%s] %s %s: %s\n", LocalTimeStampTemp(), provider, direction, detail);
+    auto file = file::OpenReadWrite(path, true);
+    if (file == file::kInvalidFileHandle) return;
+    if (file::SeekEnd(file) == 0) {
+        // Windows can carry a recently deleted file's creation time into its replacement.
+        FILETIME now;
+        GetSystemTimeAsFileTime(&now);
+        SetFileTime(file, &now, nullptr, nullptr);
+    }
+    file::WriteAll(file, entry);
+    file::Close(file);
+}
+#endif
+
 void AIChatLog(AIChatLogger* logger, Str direction, Str text) {
+#if defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
+    LogChatStage(logger, direction, text);
+#if IS_DEBUG
+    bool test = gForTesting || str::Eq(GetEnvVariableTemp(StrL("SOLOKPDF_TEST_CHAT_EVAL")), StrL("1"));
+    if (!test || !str::Eq(GetEnvVariableTemp(StrL("SOLOKPDF_TEST_CHAT_LOG")), StrL("1"))) return;
+#else
+    return;
+#endif
+#endif
     if (len(text) == 0) {
         text = StrL("");
     }
@@ -480,6 +577,7 @@ void AIChatLog(AIChatLogger* logger, Str direction, Str text) {
         logf("%s %s: %s", logger->logTag, direction, text);
     }
 
+#if !defined(SOLOKPDF_PDFIUM) || defined(SUMATRA_NG)
     TempStr dir = GetSumatraDataDirTemp();
     if (len(dir) == 0 || len(logger->logFileName) == 0) {
         return;
@@ -497,6 +595,7 @@ void AIChatLog(AIChatLogger* logger, Str direction, Str text) {
         file::Close(h);
     }
     logger->mutex->Unlock();
+#endif
 }
 
 #if defined(SUMATRA_NG)

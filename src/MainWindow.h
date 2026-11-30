@@ -355,10 +355,14 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
     HBox* aiChatModelRow = nullptr;
     HBox* aiChatOptionsRow = nullptr;
     DropDown* aiChatOptionCombo = nullptr; // effort / sandbox
-    Checkbox* aiChatCheckbox = nullptr;    // skip permissions / always approve / skip sandbox
+    Checkbox* aiChatCheckbox = nullptr;
     Checkbox* aiChatAttachPage = nullptr;
     Edit* aiChatPageRange = nullptr;
     Checkbox* aiChatPageImages = nullptr;
+    VirtText* aiChatScope = nullptr;
+    VirtButton* aiChatDetailsBtn = nullptr;
+    VirtButton* aiChatSendBtn = nullptr;
+    VirtText* aiChatKeys = nullptr;
     VirtButton* aiChatStopBtn = nullptr;
     Edit* aiChatInput = nullptr;
     WebviewWnd* aiChatWebView = nullptr;

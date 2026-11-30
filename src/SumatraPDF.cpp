@@ -3368,6 +3368,7 @@ void UpdateAfterThemeChange() {
 
 void ReloadSettingsUpdateWindows(bool showToolbarBefore) {
     for (MainWindow* win : gWindows) {
+        RefreshAIChatSettings(win);
         if (gSettings->showToolbar != showToolbarBefore) {
             ShowOrHideToolbar(win);
         }
@@ -5821,6 +5822,7 @@ void CloseTab(WindowTab* tab, bool quitIfLast) {
         return;
     }
 
+    AIChatTabClosed(win);
     tabCount = win->TabCount();
     WindowTab* lastTab = (tabCount == 1) ? win->GetTab(0) : nullptr;
     if (lastTab && lastTab->type == WindowTab::Type::About && !closedHome) {
@@ -10084,10 +10086,9 @@ void ApplyChangedSettingsAndRelayout(const SettingsApplyState& before) {
     bool aiChatStyleChanged = !str::Eq(prevStyle, nowStyle);
     str::Free(prevStyle);
     str::Free(nowStyle);
-    if (aiChatStyleChanged) {
-        for (MainWindow* w : gWindows) {
-            UpdateAIChatTheme(w);
-        }
+    for (MainWindow* w : gWindows) {
+        RefreshAIChatSettings(w);
+        if (aiChatStyleChanged) UpdateAIChatTheme(w);
     }
 
     bool thumbnailsTypeChanged = !str::EqI(before.thumbnailsType, p->thumbnailsType);
