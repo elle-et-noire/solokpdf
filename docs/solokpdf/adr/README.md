@@ -26,6 +26,7 @@ SolokPDF Win32 版のエンジンの役割分担、文書の所有権、互換�
 | [ADR-017 SolokPDF の UI は英語で提供する](017-use-english-ui.md)                               | Accepted |
 | [ADR-018 文書 AI Chat のやりとりを SolokPDF が管理する](018-own-document-chat-interaction.md)  | Proposed |
 | [ADR-019 設定ダイアログの部品を共有する](019-share-settings-dialog-controls.md)                | Proposed |
+| [ADR-020 文書 AI Chat の診断ログを絞る](020-limit-document-chat-diagnostics.md)                | Proposed |
 
 既存判断の根拠、見送り理由、検証結果と残件は[設計判断の棚卸し](inventory.md)を参照してください。
 

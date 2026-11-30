@@ -453,6 +453,12 @@ ng も共有の基底実装とフォーム結果の呼び出し側を使う。�
 接頭キーを保持する。対応コマンドが両方を消費し、フォーカス喪失、非アクティブ化、
 タブ切替などで破棄する。 [入力テスト](testing.md#keyboard-input-e12e13)
 
+### 文書 AI Chat
+
+Win32 パネルは、文書タブとプロバイダーにひも付く会話を表示し、CLI または HTTP API へ質問を渡す。 [AIChatPanel.cpp](../../src/AIChatPanel.cpp) · [AIChatAPI.cpp](../../src/shared/AIChatAPI.cpp)
+
+会話・下書きの所有範囲、送信資料と実効権限、応答の停止に関する設計案は ADR-018 に記録する。診断ログの保存方針は ADR-020 で扱う。 [ADR-018 の決定](adr/018-own-document-chat-interaction.md#決定) · [ADR-020 の決定](adr/020-limit-document-chat-diagnostics.md#決定)
+
 ## レビューで確認した欠落
 
 E25 時点では、自動再読み込み・元パス消失・署名途中失敗・フォームのテキストキャッシュに欠落があった。
