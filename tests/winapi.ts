@@ -342,6 +342,10 @@ const kernel32 = loadDll("kernel32.dll", {
     returns: FFIType.u64,
   },
   LockFile: { args: [FFIType.u64, FFIType.u32, FFIType.u32, FFIType.u32, FFIType.u32], returns: FFIType.bool },
+  SetFileInformationByHandle: {
+    args: [FFIType.u64, FFIType.u32, FFIType.ptr, FFIType.u32],
+    returns: FFIType.bool,
+  },
   DeleteFileW: { args: [FFIType.ptr], returns: FFIType.bool },
   GlobalLock: { args: [FFIType.u64], returns: FFIType.ptr },
   GlobalUnlock: { args: [FFIType.u64], returns: FFIType.bool },
@@ -1415,6 +1419,35 @@ export function tryDeleteFile(path: string): { ok: boolean; error: number } {
     return { ok: true, error: 0 };
   }
   return { ok: false, error: kernel32.symbols.GetLastError() };
+}
+
+// Keep the file delete-pending until the last open handle closes.
+export function markDeletePending(path: string): void {
+  const DELETE = 0x10000;
+  const FileDispositionInfo = 4;
+  const share = FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
+  const h = kernel32.symbols.CreateFileW(
+    ptr(wideZ(path)),
+    DELETE,
+    share,
+    null,
+    OPEN_EXISTING,
+    FILE_ATTRIBUTE_NORMAL,
+    0n,
+  );
+  if (h === 0xffffffffffffffffn || h === -1n) {
+    throw new Error(`Cannot open ${path} for deletion (Win32 error ${kernel32.symbols.GetLastError()})`);
+  }
+  try {
+    const disposition = new Uint8Array([1]);
+    if (
+      !kernel32.symbols.SetFileInformationByHandle(h, FileDispositionInfo, ptr(disposition), disposition.byteLength)
+    ) {
+      throw new Error(`Cannot mark ${path} for deletion (Win32 error ${kernel32.symbols.GetLastError()})`);
+    }
+  } finally {
+    kernel32.symbols.CloseHandle(h);
+  }
 }
 
 export function getWindowText(hwnd: number): string {

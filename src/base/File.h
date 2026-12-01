@@ -108,6 +108,11 @@ i64 SeekEnd(FileHandle);
 bool WriteAll(FileHandle, Str data);
 bool Flush(FileHandle);
 
+#if OS_WIN
+FileHandle DupHandle(FileHandle);
+bool ReadAt(FileHandle, u64 offset, void* data, u32 count);
+#endif
+
 Str ReadFileWithArena(Str path, Arena*);
 Str ReadFile(Str path);
 int ReadN(Str path, u8* buf, size_t toRead);

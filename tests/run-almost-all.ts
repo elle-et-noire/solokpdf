@@ -620,6 +620,7 @@ import { testit as annotTextPopupReload } from "./annot-text-popup-reload.ts";
 import { testit as controlPipeBusy } from "./control-pipe-busy.ts";
 import { testit as overlayScrollbarTheme } from "./overlay-scrollbar-theme.ts";
 import { testit as keyboardInputTargets } from "./keyboard-input-targets.ts";
+import { testit as sourceLifetime } from "./ad-hoc-pdfium-source-lifetime.ts";
 
 async function annotationClipboardTests(): Promise<void> {
   beginSharedControlledSession();
@@ -637,6 +638,7 @@ export const tests: NamedTest[] = [
   // first: it drives the home page, whose thumbnail selection follows the
   // mouse, so it is the one test that cares what the machine was doing before
   ["issue-5978", issue5978],
+  ["ad-hoc-pdfium-source-lifetime", sourceLifetime],
   ["lint-posted-tasks", lintPostedTasks],
   ["codex-provider", codexProvider],
   ["line-annotation-placement", lineAnnotationPlacement],

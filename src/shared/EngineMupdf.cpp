@@ -6513,11 +6513,7 @@ struct PdfHandleInput {
 
 static int ReadPdfHandle(void* user, u32 offset, u8* data, u32 count) {
     auto* input = (PdfHandleInput*)user;
-    LARGE_INTEGER pos{};
-    pos.QuadPart = offset;
-    DWORD read = 0;
-    return SetFilePointerEx(input->file, pos, nullptr, FILE_BEGIN) &&
-           ReadFile(input->file, data, count, &read, nullptr) && read == count;
+    return file::ReadAt(input->file, offset, data, count);
 }
 
 static void DropPdfHandle(fz_context*, void* state) {
@@ -6527,10 +6523,8 @@ static void DropPdfHandle(fz_context*, void* state) {
     delete input;
 }
 
-// Reopen the same file object with an independent position; its path may now name another PDF.
 static fz_stream* OpenPdfHandle(fz_context* ctx, HANDLE file) {
-    DWORD share = FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
-    HANDLE copy = ReOpenFile(file, GENERIC_READ, share, FILE_FLAG_RANDOM_ACCESS);
+    HANDLE copy = file::DupHandle(file);
     LARGE_INTEGER size{};
     if (copy == INVALID_HANDLE_VALUE) {
         return nullptr;
@@ -11958,7 +11952,7 @@ static bool SwapDocFileToMemory(EngineMupdf* e, fz_buffer* bytes) {
     return true;
 }
 
-// Retain the open input, including a PDFium editor's independently reopened handle.
+// Retain the open input, including a PDFium editor's duplicate handle.
 static bool RetainPdfSource(EngineMupdf* e) {
     auto* ctx = e->Ctx();
     fz_buffer* bytes = nullptr;
@@ -12802,7 +12796,7 @@ EngineBase* CreateEngineMupdfFromData(Str data, Str nameHint, PasswordUI* pwdUI,
 }
 
 #if OS_WIN && defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
-// The stream owns its reopened handle, so the editor can outlive its PDFium owner.
+// The stream owns its duplicate handle, so the editor can outlive its PDFium owner.
 EngineBase* CreateEngineMupdfFromHandle(HANDLE file, Str path, PasswordUI* pwdUI) {
     auto* engine = new EngineMupdf();
     engine->sourceRetained = true;

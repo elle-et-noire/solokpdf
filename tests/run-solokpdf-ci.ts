@@ -119,6 +119,7 @@ import { testit as upstreamD14 } from "./ad-hoc-pdfium-d14.ts";
 
 const tests: NamedTest[] = [
   ["solok-menu-layout", menuLayout],
+  ["ad-hoc-pdfium-source-lifetime", sourceLifetime],
   ["lint-app-input", lintAppInput],
   ["issue-6464-no-home-default", testNoHomeDefault],
   ["ad-hoc-sidebar-tree-bars", sidebarTreeBars],
@@ -149,7 +150,6 @@ const tests: NamedTest[] = [
   ["redact-no-journal", redactNoJournal],
   ["auto-reload-unsaved", autoReloadUnsaved],
   ["missing-source-unsaved", missingSourceUnsaved],
-  ["ad-hoc-pdfium-source-lifetime", sourceLifetime],
   ["ad-hoc-pdfium-try-reads", tryReads],
   ...treeTests,
   ["ad-hoc-pdfium-bookmarks", bookmarks],

@@ -1362,6 +1362,22 @@ bool Flush(FileHandle h) {
     return FlushFileBuffers(h) != 0;
 }
 
+// Keep the file object alive even when Windows has marked it for deletion.
+FileHandle DupHandle(FileHandle h) {
+    HANDLE process = GetCurrentProcess();
+    HANDLE copy = nullptr;
+    return DuplicateHandle(process, h, process, &copy, 0, FALSE, DUPLICATE_SAME_ACCESS) ? copy : kInvalidFileHandle;
+}
+
+// Synchronous handles can read at an explicit offset even when they share a file position.
+bool ReadAt(FileHandle h, u64 offset, void* data, u32 count) {
+    OVERLAPPED pos{};
+    pos.Offset = (DWORD)offset;
+    pos.OffsetHigh = (DWORD)(offset >> 32);
+    DWORD read = 0;
+    return ::ReadFile(h, data, count, &read, &pos) && read == count;
+}
+
 // Reads up to toRead bytes from the front of the file, zero-filling the rest of
 // buf. Returns the number of bytes read or -1 on failure.
 //

@@ -746,7 +746,6 @@ class EnginePdfium : public EngineBase {
     EngineBase* editor = nullptr;
     bool editorFailed = false;
     Mutex editorLock;
-    Mutex fileLock;
     Mutex themeLock;
     // Guards renderProbe, its idle timer state and every use of its MuPDF parse. Taken after themeLock
     // or gPdfiumLock (only TryLock under gPdfiumLock); nothing else is locked while it's held.
@@ -794,12 +793,7 @@ class EnginePdfium : public EngineBase {
             memcpy(data, e->fileData.s + offset, count);
             return 1;
         }
-        LARGE_INTEGER pos{};
-        pos.QuadPart = offset;
-        DWORD read = 0;
-        ScopedMutex lock(&e->fileLock);
-        return SetFilePointerEx(e->file, pos, nullptr, FILE_BEGIN) && ReadFile(e->file, data, count, &read, nullptr) &&
-               read == count;
+        return file::ReadAt(e->file, offset, data, count);
     }
 
     static int ReadThemeSource(void* user, u32 offset, u8* data, u32 count) {
@@ -958,8 +952,7 @@ class EnginePdfium : public EngineBase {
     bool ReadIntoMemory() {
         int n = (int)access.m_FileLen;
         char* d = AllocArray<char>(n + 1);
-        DWORD read = 0;
-        bool ok = d && ReadFile(file, d, (DWORD)n, &read, nullptr) && read == (DWORD)n;
+        bool ok = d && file::ReadAt(file, 0, d, n);
         CloseHandle(file);
         file = INVALID_HANDLE_VALUE;
         if (!ok) {
@@ -2321,7 +2314,7 @@ class EnginePdfium : public EngineBase {
         } else {
             // Share writes so producers can overwrite a file kept open; it then reloads.
             DWORD share = FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
-            file = source ? ReOpenFile(source->file, GENERIC_READ, share, FILE_FLAG_RANDOM_ACCESS)
+            file = source ? file::DupHandle(source->file)
                           : CreateFileW(CWStrTemp(ToWStrTemp(path)), GENERIC_READ, share, nullptr, OPEN_EXISTING,
                                         FILE_ATTRIBUTE_NORMAL, nullptr);
             LARGE_INTEGER size{};

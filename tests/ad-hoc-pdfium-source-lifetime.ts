@@ -1,8 +1,8 @@
-import { linkSync, mkdirSync, readFileSync, renameSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { linkSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlCommand, withControlledSumatra, type ControlClient } from "./control.ts";
-import { assemblePdf, EXE, runStandalone, SETTINGS_FILE, tmpPath } from "./util.ts";
-import { postMessage, processGuiResources, waitForTopWindow, WM_CLOSE } from "./winapi.ts";
+import { APP_NAME, assemblePdf, EXE, runStandalone, SETTINGS_FILE, skipTest, tmpPath } from "./util.ts";
+import { markDeletePending, postMessage, processGuiResources, waitForTopWindow, WM_CLOSE } from "./winapi.ts";
 
 const kTag = "ad-hoc-pdfium-source-lifetime";
 const kOriginal = "ORIGINALWORD";
@@ -53,8 +53,11 @@ async function check(size: "small" | "big", action: "rename" | "replace" | "dele
       if ((await query(client, ["editor"])) !== "editor=none") throw new Error("editor loaded before test");
       const before = new Map<string, string>();
       for (const command of kCopyCommands) before.set(command, await query(client, [command, 1]));
-      if (action === "delete") unlinkSync(path);
-      else renameSync(path, moved);
+      if (action === "delete") {
+        markDeletePending(path);
+      } else {
+        renameSync(path, moved);
+      }
       if (action === "replace") writeFileSync(path, fixture(kReplacement, "small"), "latin1");
 
       const errors: string[] = [];
@@ -105,7 +108,7 @@ async function check(size: "small" | "big", action: "rename" | "replace" | "dele
         const result = await client.request(ControlCommand.TestSaveFileAs, [path]);
         if (result[0] !== 0 || !readFileSync(path).equals(original)) errors.push(`copy over replacement: ${result}`);
       }
-      if (errors.length) throw new Error(`${size} ${action}: ${errors.join("; ")}`);
+      if (errors.length) throw new Error(errors.join("; "));
     },
     ["-appdata", appdata, "-log-to-file", join(dir, "app.log"), "-view", "single page", "-page", "2", path],
     { env: { ...process.env, SOLOKPDF_ENGINE: "pdfium" } },
@@ -113,14 +116,15 @@ async function check(size: "small" | "big", action: "rename" | "replace" | "dele
   console.log(`${size} ${action}: clone, editor and source copy retained the open document`);
 }
 
-export async function testit(): Promise<void> {
+export async function testit() {
+  if (APP_NAME !== "SolokPDF") return skipTest("requires SolokPDF's PDFium engine");
   const errors: string[] = [];
   for (const size of ["small", "big"] as const) {
     for (const action of ["rename", "replace", "delete"] as const) {
       try {
         await check(size, action);
       } catch (error) {
-        errors.push(String(error));
+        errors.push(`${size} ${action}: ${error}`);
       }
     }
   }
