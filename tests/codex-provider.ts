@@ -296,8 +296,12 @@ async function checkClaudePages(mockDir: string): Promise<void> {
   const question = "check page citations";
   const legacy = "Folder history: legacy Claude question";
   let sessionId = "";
+  let transcript = "";
   const reply = 'Source: :codex-file-citation{path="a.pdf" page_number="2" purpose="source"}';
-  for (const phase of wslPdf ? ["live", "history"] : ["live", "history", "other"]) {
+  for (const phase of wslPdf ? ["live", "history"] : ["live", "history", "other", "title"]) {
+    if (phase === "title") {
+      writeFileSync(transcript, JSON.stringify({ role: "assistant", content: [{ type: "text", text: reply }] }) + "\n");
+    }
     const log = join(root, `${phase}.log`);
     const run = await launchControlled(["-appdata", root, "-log-to-file", log, phase === "other" ? otherDoc : doc], {
       env: {
@@ -323,6 +327,10 @@ async function checkClaudePages(mockDir: string): Promise<void> {
       }, Boolean);
       const panel = getParentWindow(input);
       const combo = chatCombo(panel);
+      if (phase === "title") {
+        if (selectedSession(combo) !== question) throw new Error("Claude lost the saved title on restart");
+        continue;
+      }
       if (phase === "other") {
         const items = comboItems(combo);
         if (selectedSession(combo) !== "+ New Session" || items.includes(question) || !items.includes(legacy)) {
@@ -346,6 +354,18 @@ async function checkClaudePages(mockDir: string): Promise<void> {
       const command = () =>
         [...readFileSync(log, "utf8").matchAll(/claude-code >>> cmd: ([^\r\n]*)/g)].at(-1)?.[1] ?? "";
       if (phase === "live") {
+        const firstQuestion = "hold claude turn and keep the first question as the conversation title";
+        sendText(input, firstQuestion);
+        sendMessage(input, WM_KEYDOWN, VK_RETURN, 0);
+        await pollUntil(() => evalChat(chat, "document.body.textContent.includes('Claude partial')"), Boolean);
+        if (selectedSession(combo) !== firstQuestion.slice(0, 47) + "...") {
+          throw new Error(`Claude did not show the title during the first reply: ${selectedSession(combo)}`);
+        }
+        if (!postMessage(panel, WM_KEYDOWN, VK_ESCAPE, 0)) throw new Error("Could not stop the new Claude session");
+        await pollUntil(() => isWindowEnabled(input), Boolean);
+        unlinkSync(stopTrace);
+        selectCombo(panel, combo, "+ New Session");
+
         const page = findPageOption(panel, "Page 1 text");
         if (!page || sendMessage(page, BM_GETCHECK, 0, 0) !== 1n)
           throw new Error("Claude did not select the current page");
@@ -382,8 +402,9 @@ async function checkClaudePages(mockDir: string): Promise<void> {
           .replace(/-$/, "");
         const history = join(root, ".claude", "projects", project);
         mkdirSync(history, { recursive: true });
+        transcript = join(history, `${sessionId}.jsonl`);
         writeFileSync(
-          join(history, `${sessionId}.jsonl`),
+          transcript,
           [
             { role: "user", content: blocks },
             {

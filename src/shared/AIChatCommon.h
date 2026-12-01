@@ -23,8 +23,9 @@ struct AIChatSessionInfo {
 
 #if !defined(SUMATRA_NG)
 void RecordCodexSession(Str id, Str document, Str question);
-void RecordClaudeSession(Str id, Str document);
+void RecordClaudeSession(Str id, Str document, Str title);
 TempStr CodexSavedTitleTemp(Str id);
+TempStr ClaudeSavedTitleTemp(Str id);
 bool RenameCodexSession(Str id, Str name);
 #endif
 

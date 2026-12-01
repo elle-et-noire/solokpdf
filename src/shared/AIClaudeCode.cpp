@@ -185,11 +185,28 @@ static TempStr ClaudeDocFileTemp(Str id) {
     return AIChatSessionFileTemp(StrL("claude-sessions"), id, StrL(".document"));
 }
 
-void RecordClaudeSession(Str id, Str document) {
+static TempStr ClaudeTitleFileTemp(Str id) {
+    return AIChatSessionFileTemp(StrL("claude-sessions"), id, StrL(".name"));
+}
+
+TempStr ClaudeSavedTitleTemp(Str id) {
+    Str path = ClaudeTitleFileTemp(id);
+    if (len(path) == 0) return {};
+    Str saved = file::ReadFile(path);
+    TempStr title = str::DupTemp(saved);
+    str::Free(saved);
+    return title;
+}
+
+void RecordClaudeSession(Str id, Str document, Str title) {
     Str path = ClaudeDocFileTemp(id);
     if (len(path) == 0 || file::Exists(path) || !HasPermission(Perm::SavePreferences)) return;
     if (!AIChatSaveSessionFile(path, AIChatDocKeyTemp(document))) {
         logf("Could not save Claude Code session\n");
+        return;
+    }
+    if (title && !AIChatSaveSessionFile(ClaudeTitleFileTemp(id), title)) {
+        logf("Could not save Claude Code session title\n");
     }
 }
 
@@ -288,6 +305,9 @@ struct ClaudeCodeProvider : AIChatProvider {
             }
             // The attachment-only working directory is already specific to this PDF.
             session.folderHistory = !hasKey && !path::IsSame(session.project, dir);
+            if (Str title = ClaudeSavedTitleTemp(session.sessionId)) {
+                str::ReplaceWithCopy(&session.display, title);
+            }
         }
     }
 

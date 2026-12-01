@@ -378,7 +378,9 @@ static void PopulateSessionCombo(MainWindow* win) {
 
     // if current tab has a session but it wasn't found on disk, add it anyway
     if (st->sessionId && !foundCurrent) {
-        Str title = p->backend == AIChatBackend::Codex ? CodexSavedTitleTemp(st->sessionId) : st->sessionTitle;
+        Str title;
+        if (p->backend == AIChatBackend::Codex) title = CodexSavedTitleTemp(st->sessionId);
+        if (p->backend == AIChatBackend::Claude) title = ClaudeSavedTitleTemp(st->sessionId);
         if (len(title) == 0) title = st->sessionTitle;
         items.Append(len(title) ? title : StrL("(current session)"));
         win->aiChatSessionIds.Append(st->sessionId);
@@ -1615,7 +1617,12 @@ static void LaunchChatTurn(MainWindow* win, AIChatTabState* st, AIChatCmdArgs ar
     }
     SafeCloseThreadHandle(&readThread);
     if (args.isNewSession && p->generatesSessionId) str::ReplaceWithCopy(&st->sessionId, args.sessionId);
-    if (args.isNewSession && writer->claudeStream) RecordClaudeSession(args.sessionId, args.filePath);
+    if (args.isNewSession && writer->claudeStream) {
+        RecordClaudeSession(args.sessionId, args.filePath, st->sessionTitle);
+        if (win->uiState.aiChatVisible && st == GetTabState(win->CurrentTab(), win->aiChatProvider)) {
+            PopulateSessionCombo(win);
+        }
+    }
     if (p->backend == AIChatBackend::Codex && args.isNewSession) {
         str::ReplaceWithCopy(&st->codexNewDocument, args.filePath);
         str::ReplaceWithCopy(&st->codexNewQuestion, writer->question);
