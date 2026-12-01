@@ -80,6 +80,7 @@ PDF の文脈、下書きの所有範囲、会話の継続と中断の規則は�
 - 適用済みの墨消しを読み取りに反映する契約。 [ADR-004 の決定](004-preserve-applied-redactions.md#決定)
 - 操作を対象の近くに置く方針。 [ADR-013 の決定](013-group-controls-by-task.md#決定)
 - 会話内容を含む診断ログの保存条件。 [ADR-020 の決定](020-limit-document-chat-diagnostics.md#決定)
+- チャット入力欄の Vim 編集。 [ADR-021 の決定案](021-separate-chat-vim-editing.md#決定案)
 
 ## 受け入れ条件
 
