@@ -118,8 +118,8 @@ import { testit as printCloseReentry } from "./print-close-reentry.ts";
 import { testit as upstreamD14 } from "./ad-hoc-pdfium-d14.ts";
 
 const tests: NamedTest[] = [
-  ["lint-app-input", lintAppInput],
   ["solok-menu-layout", menuLayout],
+  ["lint-app-input", lintAppInput],
   ["issue-6464-no-home-default", testNoHomeDefault],
   ["ad-hoc-sidebar-tree-bars", sidebarTreeBars],
   ["ad-hoc-e98-anchored-popups", anchoredPopupsE98],

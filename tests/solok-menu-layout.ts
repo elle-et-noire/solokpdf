@@ -60,6 +60,7 @@ import {
 } from "./winapi";
 
 const WM_COMMAND = 0x0111;
+const WM_CANCELMODE = 0x001f;
 const WM_SYSCOMMAND = 0x0112;
 const SC_KEYMENU = 0xf100;
 const VK_APPS = 0x5d;
@@ -110,7 +111,7 @@ async function checkRestrictedMenu(dir: string, pdf: string): Promise<void> {
       if (!ids.includes(cmdId("CmdFavoriteAdd")) || ids.includes(cmdId("CmdCopyLinkTarget"))) {
         throw new Error("restricted canvas still offers link copy, or lost the page favorite");
       }
-      postMessage(popup, WM_KEYDOWN, VK_ESCAPE, 0);
+      sendMessage(frame, WM_CANCELMODE, 0, 0);
     } finally {
       client.close();
       await killAndWait(proc);
@@ -173,9 +174,10 @@ export async function testit(): Promise<void> {
         menu,
         popup,
         dismiss: async () => {
-          if (!popup) return;
-          postMessage(popup, WM_KEYDOWN, VK_ESCAPE, 0);
-          await pollUntil(() => !isWindowVisible(popup), Boolean, { error: `${name} stayed open after Escape` });
+          if (!popup || !isWindowVisible(popup)) return;
+          // Cancel the owner's menu loop even when a submenu has focus.
+          sendMessage(frame, WM_CANCELMODE, 0, 0);
+          await pollUntil(() => !isWindowVisible(popup), Boolean, { error: `${name} stayed open after cancellation` });
         },
         run: async (cmd: string) => {
           if (!choosePopupCommand(popup, cmdId(cmd))) {
@@ -220,8 +222,6 @@ export async function testit(): Promise<void> {
         !directIds(getPopupMenuHandle(speech)).includes(ttsReadFromCursor),
         "canvas Read Aloud hides the click-position command when the page has no text",
       );
-      if (speech) postMessage(speech, WM_KEYDOWN, VK_ESCAPE, 0);
-      await sleep(100);
     } else {
       console.log("SKIP canvas Read Aloud submenu");
     }
@@ -362,8 +362,6 @@ export async function testit(): Promise<void> {
         readMenuTree(speechMenu).some((item) => item.text === "Start Reading From Current View"),
         "Read Aloud distinguishes the current view from a selection",
       );
-      if (speech) postMessage(speech, WM_KEYDOWN, VK_ESCAPE, 0);
-      await sleep(100);
     }
     await keyboardSelection.dismiss();
     await client.request(ControlCommand.TestFocusState, ["shift-down"]);
@@ -480,9 +478,6 @@ export async function testit(): Promise<void> {
               "custom zoom is checked and Fit Page is cleared",
             );
             await view.dismiss();
-          } else {
-            postMessage(zoomPopup, WM_KEYDOWN, VK_ESCAPE, 0);
-            await sleep(100);
           }
         }
       }
@@ -519,8 +514,6 @@ export async function testit(): Promise<void> {
             speechIds.includes(ttsReadCurrentPage) && !speechIds.includes(ttsReadFromCursor),
             "Tools Read Aloud uses the active page",
           );
-          if (speech) postMessage(speech, WM_KEYDOWN, VK_ESCAPE, 0);
-          await sleep(100);
         } else {
           console.log("SKIP Tools Read Aloud submenu");
         }
