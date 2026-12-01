@@ -399,6 +399,11 @@ static void ApplyAIChatUpdate(MainWindow* win, AIChatProvider* p, AIChatUpdateDa
             }
             break;
 #if !defined(SUMATRA_NG)
+        case AIChatUpdateType::TokenUsage:
+            st->usageTokens = ParseInt64(data->text);
+            st->contextLimit = ParseInt64(data->details);
+            if (isActiveTab) AIChatUsageChanged(win);
+            break;
         case AIChatUpdateType::PageSource:
             if (isActiveTab) {
                 AIChatHistoryPageSource(win, data->text);
@@ -481,3 +486,19 @@ void AIChatPostUpdate(AIChatStreamCtx* ctx, AIChatUpdateType type, Str text, Str
     data->updateType = type;
     uitask::Post(MkFunc0(OnAIChatUpdate, data), "AIChatUpdate");
 }
+
+#if !defined(SUMATRA_NG)
+i64 AIChatTokenCount(Str value) {
+    // Bound the decimal input from providers before converting it.
+    if (len(value) == 0 || len(value) > 15) return -1;
+    for (int i = 0; i < len(value); i++) {
+        if (!str::IsDigit(value.s[i])) return -1;
+    }
+    return ParseInt64(value);
+}
+
+void AIChatPostUsage(AIChatStreamCtx* ctx, i64 tokens, i64 limit) {
+    if (tokens >= 0 && !ctx->capture)
+        AIChatPostUpdate(ctx, AIChatUpdateType::TokenUsage, fmt("%d", tokens), fmt("%d", limit > 0 ? limit : 0));
+}
+#endif

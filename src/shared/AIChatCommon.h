@@ -103,6 +103,7 @@ enum class AIChatUpdateType {
     SessionId,
 #if !defined(SUMATRA_NG)
     PageSource,
+    TokenUsage,
 #endif
     Finished,
 };
@@ -121,6 +122,10 @@ struct AIChatStreamCtx {
 
 void AIChatPostUpdate(AIChatStreamCtx* ctx, AIChatUpdateType type, Str text, Str details = {});
 void AIChatStreamSetSessionId(AIChatStreamCtx* ctx, Str sessionId);
+#if !defined(SUMATRA_NG)
+i64 AIChatTokenCount(Str value);
+void AIChatPostUsage(AIChatStreamCtx* ctx, i64 tokens, i64 limit = 0);
+#endif
 
 // everything needed to build a provider's command line
 struct AIChatCmdArgs {

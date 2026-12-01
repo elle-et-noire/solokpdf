@@ -44,6 +44,8 @@ PDF の文脈、下書きの所有範囲、会話の継続と中断の規則は�
 ### 応答の表示と中断
 
 - WebView2 がチャット本文のレイアウト、選択、スクロールを担当し、SolokPDF がテーマとスクロールバーの表示設定を適用する。表示設定は会話を再読み込みせずに反映する。
+- 質問と回答は吹き出し単位でコピーできる。コピーは表示中のメッセージ本文を対象とし、PDF の参照は表示用の文書名とページ番号を使う。貼り付け先に応じて書式付きテキストまたはプレーンテキストを使える。
+- 使用量は会話ごとにプロバイダーが報告した最新値を表示する。コンテキスト量と上限がそろえば使用率を表示し、入力トークン数だけが分かる場合は直近の入力として表示する。
 - チャットの末尾を表示しているときは新着に追従し、上にスクロールしている間は応答、ツールの状態、エラーが追加されても読んでいる位置を保つ。
 - 応答待ちとツール実行中は入力欄のそばに `Stop` を表示する。中断は `Stop` で行う。`Ctrl+C` は選択範囲のコピーに使う。
 - 対象はその文書タブとセッションの実行中の応答。中断を受け付けたら `Stopping…`、終了を確認したら `Stopped` と表示する。送信した質問と受信済みの応答は履歴に残し、遅れて届いた出力を次の応答に混ぜない。中断できなければその状態を明示する。
@@ -54,7 +56,7 @@ PDF の文脈、下書きの所有範囲、会話の継続と中断の規則は�
 
 ### PDF の文脈と引用
 
-- 送信前に、対象の文書とページ範囲を入力欄のそばに表示する。添付範囲の既定は送信時点の現在のページとする。送信前に添付を外したり、対応する範囲に変更したりできる。送信後にページやタブを切り替えても、送信済みの範囲は変わらない。
+- 入力欄の `+` からページ添付の設定を開く。Codex と Claude Code では本文と画像を個別に選び、同じページ範囲を使う。送信前に対象の文書と添付内容を入力欄のそばで確認できる。添付範囲の既定は送信時点の現在のページとし、送信後にページやタブを切り替えても送信済みの範囲は変わらない。
 - 今回の添付、会話から引き継ぐ資料、CLI が参照できる元の PDF や作業フォルダーを区別して表示する。添付を外す操作は今回の添付に適用する。以前の資料を使わずに続けたい場合は、送信前に新しい会話を始められるようにする。
 - SolokPDF がプロバイダーにページ本文や画像を添付するときは、アプリのコピー権限と PDF のコピー制限を確認する。どちらかがコピーを禁止していれば、本文と画像の添付を止める。この送信条件は、ローカルの閲覧・編集操作に適用する制限とは独立して扱う。
 - Claude Code と Codex のページ範囲欄を空にすると、現在のページを添付する。ページ番号または `2-5` のような連続した範囲を指定できる。1 回の添付は 20 ページ、本文は合計 32,000 UTF-8 バイトまでとする。無効な範囲では質問を入力欄に残す。
@@ -91,6 +93,7 @@ PDF の文脈、下書きの所有範囲、会話の継続と中断の規則は�
 - 模擬 Claude Code と Codex で、通常の Windows パスと WSL の UNC パスから開いたページが質問に渡る。同じ資料でテキスト取得不可とパス参照不可を試し、渡せた情報が画面で分かる。既知の文書の引用、対象不明の引用、引用に似たコード例がライブ表示と履歴で同じように扱われる。
 - 応答の途中で上にスクロールすると、本文、ツールの状態、エラーを追加しても位置を保持する。末尾に戻ると新着に追従する。
 - チャットを開いたままスクロールバーの表示を切り替えると、同じページのまま配色、幅、表示の有無が切り替わる。
+- 模擬 CLI で本文のみ、画像のみ、本文と画像、添付なしを確認する。吹き出しのコピーでは、プレーンテキストの引用と HTML の見出しを確認する。使用量は模擬 Codex の最新コンテキストと、模擬 Claude Code・Custom AI の直近の入力を確認する。
 
 ## 参照
 
@@ -107,6 +110,8 @@ PDF の文脈、下書きの所有範囲、会話の継続と中断の規則は�
 - Claude Code の標準入力と `--resume`。 [Claude Code の CLI](https://code.claude.com/docs/en/headless)
 - Claude Code のストリーミング入力での中断。 [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/typescript#sdkcontrolinterruptresponse)
 - 画像入力。 [Codex の画像引数](https://github.com/openai/codex/blob/main/codex-rs/exec/src/cli.rs) · [Claude Code のストリーミング入力](https://code.claude.com/docs/en/agent-sdk/streaming-vs-single-mode#send-a-follow-up-with-an-image)
+- 使用量の通知と応答の形式。 [Codex App Server のスキーマ](https://github.com/openai/codex/blob/main/codex-rs/app-server-protocol/schema/json/v2/ThreadTokenUsageUpdatedNotification.json) · [Claude Code の使用量](https://code.claude.com/docs/en/agent-sdk/typescript#sdkcontextusage)
+- 添付の切り替え、吹き出しのコピー、使用量、チャットを開くキー割り当て。 [模擬 CLI の回帰試験](../../../tests/codex-provider.ts) · [Custom AI の回帰試験](../../../tests/custom-ai-ui.ts)
 - 中断とパスを参照できない場合の処理。`StopAIChat`、`OriginalChatPath`、`RunCodexChat`、`ClaudeInterruptTemp`。 [AIChatPanel.cpp](../../../src/AIChatPanel.cpp) · [AICodexBuild.cpp](../../../src/shared/AICodexBuild.cpp) · [AIClaudeCode.cpp](../../../src/shared/AIClaudeCode.cpp)
 - ページ添付、引用の再表示、スクロール位置。 [模擬 CLI の回帰試験](../../../tests/codex-provider.ts)
 - 2026-12-01 に `UpdateAIChatScrollbar` と `checkChatScrollbars` を照合した。 [スクロールバー設定の適用](../../../src/AIChatPanel.cpp) · [表示切り替えの回帰試験](../../../tests/codex-provider.ts)

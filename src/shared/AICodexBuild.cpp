@@ -453,6 +453,15 @@ static void CollectCodexTurn(CodexChatPipe& pipe, Str threadId, AIChatStreamCtx&
             continue;
         }
         if (!str::Eq(threadId, CodexRpcValue(line, StrL("/params"), StrL("/threadId")))) continue;
+        if (str::Eq(method, StrL("thread/tokenUsage/updated")) && turnId &&
+            str::Eq(turnId, CodexRpcValue(line, StrL("/params"), StrL("/turnId")))) {
+            i64 used = AIChatTokenCount(
+                CodexRpcValue(line, StrL("/params"), StrL("/tokenUsage"), StrL("/last"), StrL("/totalTokens")));
+            i64 limit = AIChatTokenCount(
+                CodexRpcValue(line, StrL("/params"), StrL("/tokenUsage"), StrL("/modelContextWindow")));
+            if (limit > 0) AIChatPostUsage(&stream, used, limit);
+            continue;
+        }
         if (str::Eq(method, StrL("turn/started")) && len(turnId) == 0) {
             turnId = str::Dup(CodexRpcValue(line, StrL("/params"), StrL("/turn"), StrL("/id")));
         } else if (str::Eq(method, StrL("turn/completed")) &&

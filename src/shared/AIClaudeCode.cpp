@@ -144,6 +144,33 @@ static TempStr ClaudeErrorTemp(Str line) {
     return message ? message : StrL("Claude Code could not complete the response. Check the Claude Code CLI log.");
 }
 
+#if !defined(SUMATRA_NG)
+static void ClaudePostUsage(Str line, AIChatStreamCtx* ctx) {
+    json::Reader reader(line);
+    i64 context = -1, limit = -1, input = -1, cached = 0;
+    for (auto& value : reader) {
+        if (value.type == json::Type::String && json::PathMatch(value.path, StrL("/parent_tool_use_id"))) return;
+        if (value.type != json::Type::Number) continue;
+        if (json::PathMatch(value.path, StrL("/context_usage"), StrL("/total_tokens")))
+            context = AIChatTokenCount(value.value);
+        if (json::PathMatch(value.path, StrL("/context_usage"), StrL("/raw_max_tokens")))
+            limit = AIChatTokenCount(value.value);
+        if (json::PathMatch(value.path, StrL("/message"), StrL("/usage"), StrL("/input_tokens")))
+            input = AIChatTokenCount(value.value);
+        if (json::PathMatch(value.path, StrL("/message"), StrL("/usage"), StrL("/cache_read_input_tokens")) ||
+            json::PathMatch(value.path, StrL("/message"), StrL("/usage"), StrL("/cache_creation_input_tokens"))) {
+            i64 tokens = AIChatTokenCount(value.value);
+            if (tokens > 0) cached += tokens;
+        }
+    }
+    if (!reader.Ok()) return;
+    if (limit > 0 && context >= 0)
+        AIChatPostUsage(ctx, context, limit);
+    else if (input >= 0)
+        AIChatPostUsage(ctx, input + cached);
+}
+#endif
+
 // Load conversation history from a session's JSONL file
 void AIChatLoadSessionHistory(MainWindow* win, Str sessionPath) {
     AIChatJsonlReader jsonl(sessionPath);
@@ -375,6 +402,9 @@ struct ClaudeCodeProvider : AIChatProvider {
             return;
         }
         if (str::Eq(eventType, StrL("assistant"))) {
+#if !defined(SUMATRA_NG)
+            ClaudePostUsage(line, ctx);
+#endif
             if (str::Contains(line, StrL("\"type\":\"text\""))) {
                 TempStr text = AIChatJsonStrTemp(line, StrL("text"));
                 if (len(text) > 0) {

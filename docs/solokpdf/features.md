@@ -649,6 +649,9 @@ reloads accelerators immediately; Cancel discards edits. Built-in keys cannot
 be removed because the settings format has no way to suppress them without
 assigning the key to another command. Ng needs a GPUI version of this dialog.
 
+Search for `Codex chat`, `Claude chat`, or the name of another AI chat command
+to assign a shortcut that opens its panel for the current document.
+
 ## Vim key mode
 
 `VimKeys = true` enables the mode. It is off by default and can be changed

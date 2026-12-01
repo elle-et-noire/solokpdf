@@ -115,8 +115,15 @@ struct AIChatAPIRequest : HttpStreamSink {
         Str text;
         Str failure;
         bool tools = false;
+#if !defined(SUMATRA_NG)
+        i64 inputTokens = -1;
+#endif
         for (json::Value& v : reader) {
             bool isStr = v.type == json::Type::String;
+#if !defined(SUMATRA_NG)
+            if (v.type == json::Type::Number && json::PathMatch(v.path, StrL("/usage"), StrL("/prompt_tokens")))
+                inputTokens = AIChatTokenCount(v.value);
+#endif
             if (isStr && json::PathMatch(v.path, StrL("/choices"), StrL("i0"), StrL("/delta"), StrL("/content"))) {
                 text = str::DupTemp(v.value);
             }
@@ -140,6 +147,9 @@ struct AIChatAPIRequest : HttpStreamSink {
             Fail(StrL("Tool calls are not supported by Custom AI chat."));
             return;
         }
+#if !defined(SUMATRA_NG)
+        if (mode == APIRequestMode::Async && !IsCanceled()) AIChatPostUsage(&stream, inputTokens);
+#endif
         if (len(text) == 0) {
             return;
         }
@@ -616,7 +626,7 @@ struct CustomAIProvider : AIChatProvider {
     CustomAIProvider() {
         backend = AIChatBackend::CustomAPI;
         name = StrL("Custom AI");
-        virtualHost = StrL("custom-ai.local");
+        virtualHost = StrL("https://custom-ai.local/");
         webViewDataDirPrefix = StrL("CustomAIWebView");
         docUri = StrL("AI-chat");
         optionItems = "Chat Completions\0";

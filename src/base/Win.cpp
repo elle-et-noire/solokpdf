@@ -1659,6 +1659,39 @@ bool CopyTextToClipboard(Str s) {
     return CopyOrAppendTextToClipboard(ToWStrTemp(s), false);
 }
 
+bool CopyHtmlToClipboard(Str text, Str fragment) {
+    if (!OpenClipboardForUpdate()) return false;
+    defer {
+        CloseClipboardAfterUpdate();
+    };
+    bool copied = CopyOrAppendTextToClipboard(ToWStrTemp(text), true);
+    if (len(fragment) == 0) return copied;
+
+    // CF_HTML uses fixed-width byte offsets into the UTF-8 payload.
+    constexpr auto header =
+        "Version:1.0\r\nStartHTML:%010d\r\nEndHTML:%010d\r\nStartFragment:%010d\r\nEndFragment:%010d\r\n";
+    constexpr Str prefix = StrL("<html><body><!--StartFragment-->");
+    constexpr Str suffix = StrL("<!--EndFragment--></body></html>");
+    char offsets[128];
+    int begin = snprintf(offsets, sizeof(offsets), header, 0, 0, 0, 0);
+    int first = begin + len(prefix);
+    int last = first + len(fragment);
+    snprintf(offsets, sizeof(offsets), header, begin, last + len(suffix), first, last);
+    Str data = fmt("%s%s%s%s", Str(offsets, begin), prefix, fragment, suffix);
+    UINT format = RegisterClipboardFormatW(L"HTML Format");
+    if (!format) return copied;
+    HGLOBAL handle = GlobalAlloc(GMEM_MOVEABLE, len(data) + 1);
+    if (!handle) return copied;
+    void* bytes = GlobalLock(handle);
+    if (bytes) {
+        memcpy(bytes, data.s, len(data) + 1);
+        GlobalUnlock(handle);
+        if (ClipboardSetData(format, handle)) return true;
+    }
+    GlobalFree(handle);
+    return copied;
+}
+
 bool AppendTextToClipboard(Str s) {
     return CopyOrAppendTextToClipboard(ToWStrTemp(s), true);
 }

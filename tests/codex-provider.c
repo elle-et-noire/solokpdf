@@ -73,6 +73,9 @@ static int app_server(void) {
                     fflush(stdout);
                     continue;
                 }
+                printf("{\"method\":\"thread/tokenUsage/updated\",\"params\":{\"threadId\":\"%s\",\"turnId\":\"turn-1\","
+                       "\"tokenUsage\":{\"last\":{\"totalTokens\":48000},\"total\":{\"totalTokens\":93000},"
+                       "\"modelContextWindow\":200000}}}\n", thread);
                 printf("{\"method\":\"turn/completed\",\"params\":{\"threadId\":\"%s\","
                        "\"turn\":{\"id\":\"turn-1\",\"status\":\"completed\"}}}\n", thread);
             } else if (strstr(line, "turn/interrupt")) {
@@ -161,7 +164,9 @@ int main(int argc, char** argv) {
         if (claude) {
             puts("{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"tool_use\",\"name\":\"Bash\","
                  "\"input\":{\"command\":\"echo '<img src=x>'\\nsecond line\"}}]}}");
-            printf("{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":%s}]}}\n", reply);
+            printf("{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":%s}],"
+                   "\"usage\":{\"input_tokens\":23,\"cache_read_input_tokens\":100,"
+                   "\"cache_creation_input_tokens\":2}}}\n", reply);
             puts("{\"type\":\"result\",\"subtype\":\"success\"}");
         } else {
             puts("{\"type\":\"item.completed\",\"item\":{\"type\":\"command_execution\","

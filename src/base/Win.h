@@ -332,6 +332,7 @@ bool HandleTestEditClipboard(HWND hwnd, UINT msg);
 bool OpenClipboardForUpdate();
 void CloseClipboardAfterUpdate();
 bool CopyTextToClipboard(Str s);
+bool CopyHtmlToClipboard(Str text, Str fragment);
 Str GetTestClipboardText();
 bool AppendTextToClipboard(Str s);
 bool CopyImageToClipboard(HBITMAP hbmp, bool appendOnly);

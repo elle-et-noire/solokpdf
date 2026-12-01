@@ -148,9 +148,11 @@ export async function testit(): Promise<void> {
           { headers: { "content-type": "text/event-stream", connection: "close" } },
         );
       }
-      return new Response('data: {"choices":[{"index":0,"delta":{"content":"mock answer"}}]}\n\ndata: [DONE]\n\n', {
-        headers: { "content-type": "text/event-stream" },
-      });
+      return new Response(
+        'data: {"choices":[{"index":0,"delta":{"content":"mock answer"}}]}\n\n' +
+          'data: {"choices":[],"usage":{"prompt_tokens":120}}\n\ndata: [DONE]\n\n',
+        { headers: { "content-type": "text/event-stream" } },
+      );
     },
   });
   const endpoint = "http://127.0.0.1:" + server.port + "/v1";
@@ -210,6 +212,15 @@ export async function testit(): Promise<void> {
         const idle = () => pollUntil(() => isWindowEnabled(session), Boolean);
         await send("first message", 1);
         await idle();
+        assert.ok(
+          (await client.virtTree()).some((row) => row.hwnd === panel && row.text === "Last input: 120 tokens"),
+          "Custom AI did not show request usage returned by the endpoint",
+        );
+        await pollUntil(
+          () => client.request(ControlCommand.TestAIChat, ["eval", "document.querySelector('.assistant')?.innerText"]),
+          ([status, result]) => status === 0 && result === '"mock answer"',
+          { error: "Custom AI did not display the answer in its WebView" },
+        );
         await send("second message", 2);
         await idle();
         for (const [key, prompt] of [

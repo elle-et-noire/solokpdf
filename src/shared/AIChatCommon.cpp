@@ -832,6 +832,16 @@ body { font-family: var(--font); font-size: var(--font-size); line-height: var(-
 .user { align-self: flex-end; margin-left: 24px; background: var(--user-bg);
   border-bottom-right-radius: 3px; white-space: pre-wrap; }
 .assistant { background: var(--assistant-bg); border: 1px solid var(--border); border-bottom-left-radius: 3px; }
+.user, .assistant { position: relative; }
+.chat-copy-enabled body .user, .chat-copy-enabled body .assistant { padding-inline-end: 28px; }
+.message-copy { display: none; position: absolute; inset-block-start: 3px; inset-inline-end: 3px;
+  background: var(--bg); color: var(--fg); border: 1px solid var(--border); border-radius: 4px;
+  font: inherit; cursor: pointer; padding: 0 4px; opacity: 0; }
+.chat-copy-enabled .message-copy { display: block; }
+.user:hover .message-copy, .assistant:hover .message-copy, .message-copy:focus-visible { opacity: 1; }
+.message-copy::before { content: '⧉'; }
+.message-copy[data-state='copied']::before { content: '✓'; }
+.message-copy[data-state='failed']::before { content: '!'; }
 .tool { color: var(--muted); font-size: 0.85em; font-style: italic; padding: 1px 0 1px 8px;
   border-left: 3px solid var(--border); white-space: pre-wrap; }
 .tool summary { cursor: pointer; }
@@ -844,8 +854,8 @@ body.plain .user { align-self: stretch; margin: 6px 0 0 0; padding: 6px 0 2px 0;
 body.plain .assistant { background: none; border: none; padding: 0; border-radius: 0; }
 body.plain .error { background: none; border: none; padding: 2px 0; font-weight: bold; }
 /* markdown inside replies */
-.assistant > :first-child { margin-top: 0; }
-.assistant > :last-child { margin-bottom: 0; }
+.assistant .message-body > :first-child { margin-top: 0; }
+.assistant .message-body > :last-child { margin-bottom: 0; }
 p { margin: 0 0 0.6em 0; }
 h1, h2, h3, h4, h5, h6 { margin: 0.8em 0 0.3em 0; line-height: 1.25; }
 h1 { font-size: 1.3em; } h2 { font-size: 1.2em; } h3 { font-size: 1.1em; } h4, h5, h6 { font-size: 1em; }
@@ -933,12 +943,45 @@ function citationNode(attributes) {
   button.addEventListener('click', () => window.__sumatra__.notify('openChatCitation', viewId, page, key));
   return button;
 }
+function addCopyButton(message, body) {
+  var button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'message-copy';
+  button.title = 'Copy message';
+  button.setAttribute('aria-label', button.title);
+  var timer;
+  button.addEventListener('click', async () => {
+    var fragment = body.cloneNode(true);
+    if (fragment.tagName === 'SPAN') fragment.style.whiteSpace = 'pre-wrap';
+    for (var citation of fragment.querySelectorAll('button.citation')) citation.replaceWith(citation.textContent);
+    try {
+      await window.__sumatra__.call('copyChatMessage', body.innerText, fragment.outerHTML);
+      button.dataset.state = 'copied';
+      button.title = 'Copied';
+    } catch (_) {
+      button.dataset.state = 'failed';
+      button.title = 'Copy failed';
+    }
+    button.setAttribute('aria-label', button.title);
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      delete button.dataset.state;
+      button.title = 'Copy message';
+      button.setAttribute('aria-label', button.title);
+    }, 1500);
+  });
+  message.appendChild(button);
+}
 function addUser(text) {
   var position = chatScrollPosition();
   flushBlock();
   var d = document.createElement('div');
   d.className = 'user';
-  d.textContent = plain ? 'You: ' + text : text;
+  if (plain) d.append('You: ');
+  var body = document.createElement('span');
+  body.textContent = text;
+  d.appendChild(body);
+  addCopyButton(d, body);
   chatDiv.appendChild(d);
   restoreChatScroll(position);
 }
@@ -1005,9 +1048,13 @@ function sanitizedMarkdown(markdown) {
 function appendText(text) {
   var position = chatScrollPosition();
   if (!currentBlock) {
+    var message = document.createElement('div');
+    message.className = 'assistant';
     currentBlock = document.createElement('div');
-    currentBlock.className = 'assistant';
-    chatDiv.appendChild(currentBlock);
+    currentBlock.className = 'message-body';
+    message.appendChild(currentBlock);
+    addCopyButton(message, currentBlock);
+    chatDiv.appendChild(message);
     currentRaw = '';
   }
   currentRaw += text;

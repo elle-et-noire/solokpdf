@@ -58,6 +58,7 @@ import {
   sendText,
   VK_DOWN,
   VK_ESCAPE,
+  VK_F20,
   VK_HOME,
   VK_RETURN,
   VK_UP,
@@ -81,6 +82,39 @@ async function clickChatStop(client: ControlClient, input: number): Promise<void
   const rect = getWindowRect(input);
   const origin = clientToScreen(panel, 0, 0);
   await clickAt(panel, rect.right + 8 - origin.x, ((rect.top + rect.bottom) >> 1) - origin.y, 0, 0, client);
+}
+
+async function openChatAttachments(client: ControlClient, panel: number): Promise<void> {
+  const button = (await client.virtTree()).find((row) => row.hwnd === panel && row.text === "+");
+  if (!button) throw new Error("The PDF attachment button did not appear");
+  const r = button.rect;
+  await clickAt(panel, r.x + (r.dx >> 1), r.y + (r.dy >> 1), 0, 0, client);
+}
+
+async function checkMessageCopy(chat: ControlClient): Promise<void> {
+  await chat.request(ControlCommand.TestClipboardText, ["enable"]);
+  await evalChat(chat, "document.querySelector('.user .message-copy').click()");
+  await pollUntil(
+    async () => String((await chat.request(ControlCommand.TestClipboardText, ["get"]))[1]),
+    (text) => text === "check page citations",
+    { error: "Copy did not preserve the question" },
+  );
+  await evalChat(chat, "document.querySelector('.assistant .message-copy').click()");
+  await pollUntil(
+    async () => String((await chat.request(ControlCommand.TestClipboardText, ["get"]))[1]),
+    (text) => text.includes("a.pdf · page 2"),
+    { error: "Copy did not include the visible PDF citation" },
+  );
+  const [, format] = await chat.request(ControlCommand.TestClipboardFormat, ["register", "HTML Format"]);
+  const [, hex] = await chat.request(ControlCommand.TestClipboardFormat, ["get", Number(format)]);
+  const html = Buffer.from(String(hex), "hex").toString("utf8");
+  if (
+    !html.includes("<!--StartFragment-->") ||
+    !html.includes("<h2>Page source</h2>") ||
+    !html.includes("a.pdf · page 2")
+  ) {
+    throw new Error("Copy did not produce a formatted answer");
+  }
 }
 
 function findPageOption(panel: number, prefix: string): number {
@@ -334,6 +368,7 @@ async function checkClaudePages(mockDir: string): Promise<void> {
   const otherDoc = join(root, "b.pdf");
   if (!wslPdf) writeFileSync(doc, makeTopBottomPdf(3));
   if (!wslPdf) writeFileSync(otherDoc, makeTopBottomPdf(3));
+  writeFileSync(join(root, SETTINGS_FILE), "Shortcuts [\n [\n  Cmd = CmdAIChatWithClaudeCode\n  Key = F20\n ]\n]\n");
   if (!existsSync(doc)) throw new Error(`Missing PDF fixture at ${doc}`);
   const captured = join(root, "prompt.txt");
   const stopTrace = join(root, "claude-stop.jsonl");
@@ -341,7 +376,7 @@ async function checkClaudePages(mockDir: string): Promise<void> {
   const legacy = "Folder history: legacy Claude question";
   let sessionId = "";
   let transcript = "";
-  const reply = 'Source: :codex-file-citation{path="a.pdf" page_number="2" purpose="source"}';
+  const reply = '## Page source\n\nSource: :codex-file-citation{path="a.pdf" page_number="2" purpose="source"}';
   for (const phase of wslPdf ? ["live", "history"] : ["live", "history", "other", "title"]) {
     if (phase === "title") {
       writeFileSync(transcript, JSON.stringify({ role: "assistant", content: [{ type: "text", text: reply }] }) + "\n");
@@ -358,7 +393,7 @@ async function checkClaudePages(mockDir: string): Promise<void> {
     });
     try {
       await run.client.waitForRenderIdle();
-      sendCommandSync(run.frame, cmdId("CmdAIChatWithClaudeCode"));
+      await pressKey(run.frame, VK_F20, 50);
       const input = await pollUntil(() => {
         let result = 0;
         enumChildWindows(run.frame, (hwnd) => {
@@ -385,6 +420,7 @@ async function checkClaudePages(mockDir: string): Promise<void> {
         continue;
       }
       const chat = await waitChat(run.client, "claude");
+      await openChatAttachments(run.client, panel);
       const readPrompt = async (path = "original") => {
         if (existsSync(captured)) unlinkSync(captured);
         sendText(input, question);
@@ -489,6 +525,12 @@ async function checkClaudePages(mockDir: string): Promise<void> {
         (text) => text === "a.pdf · page 2",
       );
       await checkToolDetails(chat, "Tool: Bash", toolCommand);
+      if (phase === "live") {
+        await checkMessageCopy(chat);
+        if (!(await run.client.virtTree()).some((row) => row.hwnd === panel && row.text === "Last input: 125 tokens")) {
+          throw new Error("Claude did not report the latest input, including cached tokens");
+        }
+      }
       await evalChat(chat, "document.querySelector('button.citation').click()");
       await pollUntil(
         () => run.client.request(ControlCommand.TestCurrentTab, []),
@@ -502,6 +544,19 @@ async function checkClaudePages(mockDir: string): Promise<void> {
           Boolean,
         );
         await pollUntil(() => isWindowEnabled(combo), Boolean);
+        const page = findPageOption(panel, "Page");
+        const images = findPageOption(panel, "Include page images");
+        sendMessage(page, BM_CLICK, 0, 0);
+        const imageOnly = JSON.parse(await readPrompt()).message.content;
+        if (
+          imageOnly.length !== 3 ||
+          imageOnly[0].text.includes("page 1 top") ||
+          !imageOnly[0].text.includes('"image":1')
+        ) {
+          throw new Error("Claude did not send only the selected page images");
+        }
+        sendMessage(page, BM_CLICK, 0, 0);
+        sendMessage(images, BM_CLICK, 0, 0);
       }
       const page = findPageOption(panel, "Page");
       sendMessage(page, BM_CLICK, 0, 0);
@@ -717,6 +772,7 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
         { error: "Codex input did not appear" },
       );
       const panel = getParentWindow(input);
+      if (APP_NAME === "SolokPDF") await openChatAttachments(run.client, panel);
       return { ...run, combo: chatCombo(panel), effort: chatCombo(panel, "Effort: "), panel, input, log };
     } catch (e) {
       run.client.close();
@@ -816,6 +872,9 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
         Boolean,
       );
       const resume = readRequests().find(({ method }) => method === "thread/resume")?.params;
+      if (!(await run.client.virtTree()).some((row) => row.hwnd === run.panel && row.text === "Context 24%")) {
+        throw new Error("The latest Codex context usage was not shown");
+      }
       if (resume?.threadId !== stop.threadId || resume?.sandbox !== "workspace-write") {
         throw new Error("The follow-up did not resume the interrupted conversation with the selected Sandbox");
       }
