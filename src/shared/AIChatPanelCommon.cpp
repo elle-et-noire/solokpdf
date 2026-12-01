@@ -402,7 +402,6 @@ static void ApplyAIChatUpdate(MainWindow* win, AIChatProvider* p, AIChatUpdateDa
         case AIChatUpdateType::TokenUsage:
             st->usageTokens = ParseInt64(data->text);
             st->contextLimit = ParseInt64(data->details);
-            if (isActiveTab) AIChatUsageChanged(win);
             break;
         case AIChatUpdateType::PageSource:
             if (isActiveTab) {

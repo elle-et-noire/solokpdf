@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { dirname, join } from "node:path";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chatButton, checkChatUsage, clickChatButton, openChatDetails } from "./ai-chat-ui.ts";
 import { ControlClient, ControlCommand, withControlledSumatra } from "./control.ts";
 import { APP_NAME, EXE, ROOT, USE_NG, cmdId, pollUntil, runStandalone, SETTINGS_FILE, writeAppdata } from "./util.ts";
 import {
@@ -35,7 +36,6 @@ import {
   getControlText,
   getPopupMenuHandle,
   getMenuItemId,
-  getWindowRect,
   postMessage,
   readMenuTree,
   getParentWindow,
@@ -77,30 +77,6 @@ function pageOption(panel: number): number {
 function chooseCombo(panel: number, combo: number, idx: number): void {
   sendMessage(combo, CB_SETCURSEL, idx, 0);
   sendMessage(panel, WM_COMMAND, CBN_SELCHANGE << 16, combo);
-}
-
-async function clickChatButton(client: ControlClient, input: number, row: "input" | "details"): Promise<void> {
-  const panel = getParentWindow(input);
-  const inputRect = getWindowRect(input);
-  const panelRect = getWindowRect(panel);
-  const inputTop = inputRect.top - panelRect.top;
-  const layout = String((await client.request(ControlCommand.TestLayout, ["get"]))[1]);
-  const buttons = Array.from(
-    layout.matchAll(/layout path=aiChat\S* kind=virtCtrlButton visibility=0 rect=(-?\d+),(-?\d+),(\d+),(\d+)/g),
-  );
-  const button =
-    row === "input"
-      ? buttons.find(([, , top, , height]) => inputTop + 4 >= +top! && inputTop + 4 < +top! + +height!)
-      : buttons.filter(([, , top]) => +top! < inputTop).at(-1);
-  assert.ok(button, "Chat button was not shown");
-  const x = +button[1]! + Math.floor(+button[3]! / 2);
-  const y = +button[2]! + Math.floor(+button[4]! / 2);
-  const screen = clientToScreen(panel, x, y);
-  await moveTestCursor(screen.x, screen.y, client);
-  const point = (y << 16) | (x & 0xffff);
-  sendMessage(panel, WM_MOUSEMOVE, 0, point);
-  sendMessage(panel, WM_LBUTTONDOWN, MK_LBUTTON, point);
-  postMessage(panel, WM_LBUTTONUP, 0, point);
 }
 
 async function dialogButton(pid: number, title: string, name: string): Promise<number> {
@@ -212,10 +188,7 @@ export async function testit(): Promise<void> {
         const idle = () => pollUntil(() => isWindowEnabled(session), Boolean);
         await send("first message", 1);
         await idle();
-        assert.ok(
-          (await client.virtTree()).some((row) => row.hwnd === panel && row.text === "Last input: 120 tokens"),
-          "Custom AI did not show request usage returned by the endpoint",
-        );
+        await checkChatUsage(client, panel, "Last input: 120 tokens");
         await pollUntil(
           () => client.request(ControlCommand.TestAIChat, ["eval", "document.querySelector('.assistant')?.innerText"]),
           ([status, result]) => status === 0 && result === '"mock answer"',
@@ -258,10 +231,12 @@ export async function testit(): Promise<void> {
         await send("new session", 3);
         await idle();
         if (requests[2]!.messages.length !== 1) throw new Error("New Session retained the previous conversation");
+        const sendButton = await chatButton(client, panel, "Send");
         await send("stop me", 4);
         assert.ok(isWindowEnabled(input), "Custom AI input must allow drafting during a turn");
         sendText(input, "after stop");
-        await clickChatButton(client, input, "input");
+        assert.deepEqual(await chatButton(client, panel, "Stop"), sendButton, "Send and Stop moved between turns");
+        await clickChatButton(client, panel, "Stop");
         await idle();
         assert.equal(getControlText(input), "after stop");
         if (!readFileSync(log, "utf8").includes("AI chat: Stopped")) {
@@ -308,7 +283,7 @@ export async function testit(): Promise<void> {
         await client.selectTab(otherTab);
         assert.equal(getControlText(input), "draft in the other tab");
         sendText(input, "check Send button");
-        await clickChatButton(client, input, "input");
+        await clickChatButton(client, panel, "Send");
         await later(10);
         await idle();
         assert.deepEqual(requests[9]!.messages, [{ role: "user", content: "check Send button" }]);
@@ -399,7 +374,7 @@ export async function testit(): Promise<void> {
         assert.deepEqual(requests[13]!.messages, [{ role: "user", content: "question after credential change" }]);
 
         const diagnostics = async (button: string) => {
-          await clickChatButton(client, input, "details");
+          await openChatDetails(client, panel);
           postMessage(await dialogButton(proc.pid!, "AI Chat send details", "Diagnostics\u2026"), BM_CLICK, 0, 0);
           postMessage(await dialogButton(proc.pid!, "AI Chat diagnostics", button), BM_CLICK, 0, 0);
           await pollUntil(() => findTopWindow(proc.pid!, "#32770") === 0, Boolean);

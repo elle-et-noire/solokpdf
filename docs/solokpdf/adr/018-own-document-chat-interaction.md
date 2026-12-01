@@ -24,6 +24,13 @@ PDF の文脈、下書きの所有範囲、会話の継続と中断の規則は�
 
 ## 操作仕様
 
+### パネルの配置
+
+- 上部に対象文書とプロバイダー、会話の切り替えと詳細を置き、中央を会話本文に使う。
+- 入力欄の上にページ添付の操作と今回送る本文・画像の範囲を置く。過去のページ本文が再送される場合はここで示す。
+- 入力欄の下にモデル、実効権限、送信・停止を置く。モデルと権限は現在値から変更を開ける。幅が狭いときは操作を折り返す。送信と停止は同じ位置を使う。
+- 操作の対象は配置と現在値で示す。使用量は会話の詳細、入力キーは送信ボタンのツールチップで確認できる。
+
 ### 会話の名前と再開
 
 - パネル見出しにはプロバイダーと対象文書を表示する。セッション一覧には会話の名前を表示する。新規会話は最初の質問から短い名前を作り、ユーザーが変更できる。名前のための追加の AI リクエストは不要とする。
@@ -45,7 +52,7 @@ PDF の文脈、下書きの所有範囲、会話の継続と中断の規則は�
 
 - WebView2 がチャット本文のレイアウト、選択、スクロールを担当し、SolokPDF がテーマとスクロールバーの表示設定を適用する。表示設定は会話を再読み込みせずに反映する。
 - 質問と回答は吹き出し単位でコピーできる。コピーは表示中のメッセージ本文を対象とし、PDF の参照は表示用の文書名とページ番号を使う。貼り付け先に応じて書式付きテキストまたはプレーンテキストを使える。
-- 使用量は会話ごとにプロバイダーが報告した最新値を表示する。コンテキスト量と上限がそろえば使用率を表示し、入力トークン数だけが分かる場合は直近の入力として表示する。
+- 使用量は会話ごとにプロバイダーが報告した最新値を会話の詳細に表示する。コンテキスト量と上限がそろえば使用率を表示し、入力トークン数だけが分かる場合は直近の入力として表示する。
 - チャットの末尾を表示しているときは新着に追従し、上にスクロールしている間は応答、ツールの状態、エラーが追加されても読んでいる位置を保つ。
 - 応答待ちとツール実行中は入力欄のそばに `Stop` を表示する。中断は `Stop` で行う。`Ctrl+C` は選択範囲のコピーに使う。
 - 対象はその文書タブとセッションの実行中の応答。中断を受け付けたら `Stopping…`、終了を確認したら `Stopped` と表示する。送信した質問と受信済みの応答は履歴に残し、遅れて届いた出力を次の応答に混ぜない。中断できなければその状態を明示する。
@@ -96,6 +103,7 @@ PDF の文脈、下書きの所有範囲、会話の継続と中断の規則は�
 - チャットを開いたままスクロールバーの表示を切り替えると、同じページのまま配色、幅、表示の有無が切り替わる。
 - 模擬 CLI で本文のみ、画像のみ、本文と画像、添付なしを確認する。吹き出しのコピーでは、プレーンテキストの引用と HTML の見出しを確認する。使用量は模擬 Codex の最新コンテキストと、模擬 Claude Code・Custom AI の直近の入力を確認する。
 - 20 ページを超える範囲では、容量内の本文が選択範囲から送られ、画像の対象範囲を送信前に確認できる。省いた画像の範囲を応答欄に表示する。
+- 添付と実行設定が入力欄の上下に分かれ、狭いパネルでも実効権限と送信・停止を操作できる。使用量は会話の詳細で確認できる。
 
 ## 参照
 
@@ -107,6 +115,7 @@ PDF の文脈、下書きの所有範囲、会話の継続と中断の規則は�
 
 - `GetCodexSessionDescription`、`CollectCodexSessions`、`BuildCmdLineTemp`、`ParseStreamLine`。 [AICodexBuild.cpp](../../../src/shared/AICodexBuild.cpp)
 - `UpdateAIChatPanelTitle`、`PopulateSessionCombo`、`WndProcAIChatInput`、`SetAIChatWorking`。 [AIChatPanel.cpp](../../../src/AIChatPanel.cpp)
+- 2026-12-02 に Win32 Debug 版で、幅 180 のパネルの配置、実効権限、送信と停止の位置、詳細の使用量を確認した。 [模擬 CLI の回帰試験](../../../tests/codex-provider.ts) · [Custom AI の回帰試験](../../../tests/custom-ai-ui.ts)
 - `AutoSelectRecentSession`、`StopAIChat`、`AIChatCloseProcess`、`sanitizedMarkdown`、`AppendPageText`。 [AIChatPanelCommon.cpp](../../../src/shared/AIChatPanelCommon.cpp) · [AIChatCommon.cpp](../../../src/shared/AIChatCommon.cpp) · [AIChatAPI.cpp](../../../src/shared/AIChatAPI.cpp)
 - Codex のセッション名、モデル別の effort、応答の中断。 [Codex App Server](https://learn.chatgpt.com/docs/app-server) · [Codex 設定リファレンス](https://learn.chatgpt.com/docs/config-file/config-reference)
 - Claude Code の標準入力と `--resume`。 [Claude Code の CLI](https://code.claude.com/docs/en/headless)
