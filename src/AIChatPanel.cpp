@@ -106,6 +106,25 @@ void WebViewEval(MainWindow* win, Str js, bool record) {
     }
 }
 
+void UpdateAIChatScrollbar(MainWindow* win) {
+    if (!win->aiChatWebView) return;
+
+    int mode = ScrollbarModeFromPrefs();
+    Str width = StrL("auto");
+    if (mode == kScrollbarSmart) width = StrL("thin");
+    if (mode == kScrollbarHidden) width = StrL("none");
+    Str colors = StrL("auto");
+    if ((mode == kScrollbarOverlay || mode == kScrollbarSmart) && ThemeTintsScrollbars()) {
+        colors = fmt("%s %s", ColorToCssTemp(ThemeScrollbarThumbColor()), ColorToCssTemp(ThemeScrollbarColor()));
+    }
+    Str scheme = DarkModeScrollBarsAreDark() ? StrL("dark") : StrL("light");
+    Str js =
+        fmt("Object.assign(document.documentElement.style, "
+            "{colorScheme:'%s', scrollbarWidth:'%s', scrollbarColor:'%s'})",
+            scheme, width, colors);
+    WebViewEval(win, js, false);
+}
+
 // Replay a tab's chat log into the WebView
 static void ReplayChatLog(MainWindow* win, AIChatTabState* st) {
     if (!st || len(st->chatLog) == 0) {
@@ -2084,6 +2103,7 @@ static void OnAIChatWebViewNavigated(void* ctx, Str, bool) {
         // that the page has loaded and the panel is laid out, re-run the layout
         // to move/size the webview into its slot and make its controller visible.
         RelayoutAIChatPanel(win);
+        UpdateAIChatScrollbar(win);
     }
     OnAIChatTabChanged(win);
 }

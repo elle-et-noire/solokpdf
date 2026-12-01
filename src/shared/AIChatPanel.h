@@ -31,6 +31,7 @@ void RefreshAIChatSettings(MainWindow* win);
 void AIChatTabClosed(MainWindow* win);
 void AIChatPageChanged(MainWindow* win, int pageNo);
 void AIChatHistoryPageSource(MainWindow* win, Str source);
+void UpdateAIChatScrollbar(MainWindow* win);
 #endif
 void UpdateAIChatTheme(MainWindow* win);
 void UpdateAIChatDpi(MainWindow* win, int dpi);

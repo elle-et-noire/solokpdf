@@ -29,7 +29,17 @@ import {
   vcvarsPath,
   writeAppdata,
 } from "./util.ts";
-import { clickAt, FRAME_CLASS, killAndWait, launchControlled, sendCommandSync } from "./win-automation.ts";
+import {
+  clickAt,
+  FRAME_CLASS,
+  killAndWait,
+  launchControlled,
+  pressEnter,
+  pressKey,
+  sendCommand,
+  sendCommandSync,
+  waitToolWindow,
+} from "./win-automation.ts";
 import {
   CBN_SELCHANGE,
   clientToScreen,
@@ -47,7 +57,9 @@ import {
   sendCopyDataW,
   sendMessage,
   sendText,
+  VK_DOWN,
   VK_ESCAPE,
+  VK_HOME,
   VK_RETURN,
   waitForTopWindow,
   waitForProcessExit,
@@ -150,6 +162,31 @@ async function waitChat(client: ControlClient, provider = "codex"): Promise<Cont
     { timeoutMs: 15000, error: ([, result]) => `${provider} chat WebView2 did not load: ${result}` },
   );
   return client;
+}
+
+async function checkChatScrollbars(frame: number, pid: number, chat: ControlClient): Promise<void> {
+  const state = `(() => {
+    const style = getComputedStyle(document.documentElement);
+    return [style.scrollbarWidth, style.scrollbarColor !== 'auto', window.scrollbarTestReady === true];
+  })()`;
+  await evalChat(chat, "window.scrollbarTestReady = true");
+  for (const [key, width, tinted] of [
+    [VK_HOME, "auto", false],
+    [VK_DOWN, "thin", true],
+    [VK_DOWN, "auto", true],
+    [VK_DOWN, "none", false],
+  ] as const) {
+    sendCommand(frame, cmdId("CmdChangeScrollbar"));
+    const dialog = await waitToolWindow(chat, pid, "changescrollbar", { title: "Change Scrollbar" });
+    if (!dialog) throw new Error("Scrollbar settings dialog missing");
+    await pressKey(dialog, key, 50);
+    await pressEnter(dialog);
+    await pollUntil(
+      () => evalChat<[string, boolean, boolean]>(chat, state),
+      ([actualWidth, actualTint, samePage]) => actualWidth === width && actualTint === tinted && samePage,
+      { error: (actual) => `Chat scrollbar expected ${width} (tinted=${tinted}), got ${actual}` },
+    );
+  }
 }
 
 async function checkCitationView(run: ChatWindow, chat: ControlClient, citation: string): Promise<void> {
@@ -354,6 +391,7 @@ async function checkClaudePages(mockDir: string): Promise<void> {
       const command = () =>
         [...readFileSync(log, "utf8").matchAll(/claude-code >>> cmd: ([^\r\n]*)/g)].at(-1)?.[1] ?? "";
       if (phase === "live") {
+        await checkChatScrollbars(run.frame, run.proc.pid!, chat);
         const firstQuestion = "hold claude turn and keep the first question as the conversation title";
         sendText(input, firstQuestion);
         sendMessage(input, WM_KEYDOWN, VK_RETURN, 0);

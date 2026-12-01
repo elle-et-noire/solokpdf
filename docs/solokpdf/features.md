@@ -76,7 +76,7 @@ Debug and prerelease builds also show Debug.
 - Right-click a sidebar header to switch to an available view, close the panel
   or toggle sidebar auto-hide. The header also offers the current view's settings.
   **Change Scrollbars (App-wide)** opens the shared setting for the document
-  canvas and app-controlled lists, including bookmark and Favorites trees.
+  canvas, app-controlled lists and the AI chat transcript.
 - Right-click a signature for its properties and, when available, its signer's
   certificate. In MuPDF, right-click an unlocked layer to show or hide it.
   Restore default visibility from the Layers header or list. The Menu key and
@@ -489,6 +489,11 @@ Added 2026-11-01.
 
 `Scrollbars = overlay` is the default (upstream: `windows`); a settings file
 that saved `windows` keeps it.
+
+In AI chat, `windows` uses the browser's default scrollbar in the current
+light or dark scheme. `overlay` uses the theme's track and thumb colors,
+and `smart` uses the same colors on a thin bar. `hidden` hides the bar while
+the transcript remains scrollable. WebView2 controls hover and fade behavior.
 
 `Scrollbars = smart` and `overlay` draw with the theme native scrollbars use
 (`DarkMode_Explorer` in dark themes), so they look like `windows` ones: on

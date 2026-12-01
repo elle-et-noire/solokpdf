@@ -14,6 +14,8 @@ date: "2026-11-30"
 
 プロバイダーによって、PDF へのアクセス方法と過去の資料の扱いが異なる。Custom AI は添付済みの本文を履歴の一部として再送する。また、画面上は同じ会話に見えても、接続先などが変わると履歴が途切れる。下書きと会話の対象、今回渡す資料、CLI の実効権限を SolokPDF が利用者に示す必要がある。
 
+チャット本文には Markdown の表やコード、文書への引用が含まれる。WebView2 でこれらを表示できる一方、標準のスクロールバーには SolokPDF のテーマと表示設定が自動で伝わらない。
+
 ## 決定
 
 SolokPDF Win32 は、文書と会話の対応、送信するページの範囲、会話の操作と状態表示を管理する。利用者は会話を名前で見つけ、次の応答の設定を確認し、実行中の応答を中断できる。プロバイダーは推論、利用可能な設定、実行と中断を担当する。応答に文書への参照があれば、SolokPDF が確認できる文書とページへの操作として表示する。
@@ -40,6 +42,7 @@ PDF の文脈、下書きの所有範囲、会話の継続と中断の規則は�
 
 ### 応答の表示と中断
 
+- WebView2 がチャット本文のレイアウト、選択、スクロールを担当し、SolokPDF がテーマとスクロールバーの表示設定を適用する。表示設定は会話を再読み込みせずに反映する。
 - チャットの末尾を表示しているときは新着に追従し、上にスクロールしている間は応答、ツールの状態、エラーが追加されても読んでいる位置を保つ。
 - 応答待ちとツール実行中は入力欄のそばに `Stop` を表示する。AI Chat 内でメニューや候補リストを閉じる操作が優先される場面を除き、`Esc` でも同じ操作を実行できる。`Ctrl+C` は選択範囲のコピーに使う。
 - 対象はその文書タブとセッションの実行中の応答。中断を受け付けたら `Stopping…`、終了を確認したら `Stopped` と表示する。送信した質問と受信済みの応答は履歴に残し、遅れて届いた出力を次の応答に混ぜない。中断できなければその状態を明示する。
@@ -83,6 +86,7 @@ PDF の文脈、下書きの所有範囲、会話の継続と中断の規則は�
 - 模擬 Codex の応答中に `Stop` と `Esc` でそれぞれ停止し、部分応答、`Ctrl+C` でのコピー、次の送信、別タブの応答と子プロセスの扱いを確認する。
 - 模擬 Claude Code と Codex で、通常の Windows パスと WSL の UNC パスから開いたページが質問に渡る。同じ資料でテキスト取得不可とパス参照不可を試し、渡せた情報が画面で分かる。既知の文書の引用、対象不明の引用、引用に似たコード例がライブ表示と履歴で同じように扱われる。
 - 応答の途中で上にスクロールすると、本文、ツールの状態、エラーを追加しても位置を保持する。末尾に戻ると新着に追従する。
+- チャットを開いたままスクロールバーの表示を切り替えると、同じページのまま配色、幅、表示の有無が切り替わる。
 
 ## 参照
 
@@ -101,6 +105,7 @@ PDF の文脈、下書きの所有範囲、会話の継続と中断の規則は�
 - 画像入力。 [Codex の画像引数](https://github.com/openai/codex/blob/main/codex-rs/exec/src/cli.rs) · [Claude Code のストリーミング入力](https://code.claude.com/docs/en/agent-sdk/streaming-vs-single-mode#send-a-follow-up-with-an-image)
 - 中断とパスを参照できない場合の処理。`StopAIChat`、`OriginalChatPath`、`RunCodexChat`、`ClaudeInterruptTemp`。 [AIChatPanel.cpp](../../../src/AIChatPanel.cpp) · [AICodexBuild.cpp](../../../src/shared/AICodexBuild.cpp) · [AIClaudeCode.cpp](../../../src/shared/AIClaudeCode.cpp)
 - ページ添付、引用の再表示、スクロール位置。 [模擬 CLI の回帰試験](../../../tests/codex-provider.ts)
+- 2026-12-01 に `UpdateAIChatScrollbar` と `checkChatScrollbars` を照合した。 [スクロールバー設定の適用](../../../src/AIChatPanel.cpp) · [表示切り替えの回帰試験](../../../tests/codex-provider.ts)
 - コピー制限、過去の添付の再送、接続設定の変更、バックグラウンドの応答と下書き。 [Custom AI の回帰試験](../../../tests/custom-ai-ui.ts)
 - `SendAIChatMessage`、`OnAIChatTabChanged`、`OriginalChatPath`、`StartCodexThread`、`AIChatStartAPI`、`AIChatFinishAPI`。 [AIChatPanel.cpp](../../../src/AIChatPanel.cpp) · [AICodexBuild.cpp](../../../src/shared/AICodexBuild.cpp) · [AIChatAPI.cpp](../../../src/shared/AIChatAPI.cpp)
 - 2026-12-01 のレビューの再現結果と修正項目。 [Issue #1](https://github.com/elle-et-noire/solokpdf/issues/1)

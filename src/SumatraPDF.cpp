@@ -5002,6 +5002,7 @@ void UpdateFixedPageScrollbarsVisibility() {
         OverlayScrollbarSetMode(w->overlayScrollH, mode);
         if (w->tocTreeView) w->tocTreeView->UpdateScrollbars();
         if (w->favTreeView) w->favTreeView->UpdateScrollbars();
+        UpdateAIChatScrollbar(w);
         // no document (about / empty window): never show bars (issue #6062)
         if (!w->AsFixed()) {
             HideCanvasScrollbars(w);
