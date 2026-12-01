@@ -257,6 +257,23 @@ TempStr ClaudeInterruptTemp() {
 }
 #endif
 
+static constexpr Str kClaudePermissionModes[] = {StrL("settings"), StrL("auto"), StrL("bypassPermissions")};
+
+ClaudeChatPermission GetClaudeChatPermission() {
+    const auto& settings = gSettings->claudeCode;
+    if (len(settings.permissionMode) == 0 && settings.skipPermissions) return ClaudeChatPermission::Bypass;
+    for (int i = 0; i < dimof(kClaudePermissionModes); i++) {
+        if (str::Eq(settings.permissionMode, kClaudePermissionModes[i])) return (ClaudeChatPermission)i;
+    }
+    return ClaudeChatPermission::Default;
+}
+
+void SetClaudeChatPermission(ClaudeChatPermission mode) {
+    auto& settings = gSettings->claudeCode;
+    str::ReplaceWithCopy(&settings.permissionMode, kClaudePermissionModes[(int)mode]);
+    settings.skipPermissions = mode == ClaudeChatPermission::Bypass;
+}
+
 // --- The provider ---
 
 struct ClaudeCodeProvider : AIChatProvider {
@@ -303,8 +320,12 @@ struct ClaudeCodeProvider : AIChatProvider {
     void SetModel(Str model) override { str::ReplaceWithCopy(&gSettings->claudeCode.model, model); }
     int GetOption() override { return gSettings->claudeCode.effort; }
     void SetOption(int option) override { gSettings->claudeCode.effort = option; }
-    bool GetFlag() override { return gSettings->claudeCode.skipPermissions; }
-    void SetFlag(bool flag) override { gSettings->claudeCode.skipPermissions = flag; }
+    bool GetFlag() override { return GetClaudeChatPermission() == ClaudeChatPermission::Bypass; }
+    void SetFlag(bool flag) override {
+        if (flag != GetFlag()) {
+            SetClaudeChatPermission(flag ? ClaudeChatPermission::Bypass : ClaudeChatPermission::Default);
+        }
+    }
     Str GetBgColor() override { return gSettings->claudeCode.bgColor.s; }
 
     void CollectSessions(Str dir, Vec<AIChatSessionInfo>& sessions) override {
@@ -359,7 +380,9 @@ struct ClaudeCodeProvider : AIChatProvider {
 
     TempStr BuildCmdLineTemp(const AIChatCmdArgs& args) override {
         Str efforts[] = {StrL("low"), StrL("medium"), StrL("high"), StrL("max")};
-        Str permsFlag = args.flag ? StrL("--dangerously-skip-permissions") : StrL("");
+        Str permsFlag;
+        if (args.claudePermission == ClaudeChatPermission::Auto) permsFlag = StrL("--permission-mode auto");
+        if (args.claudePermission == ClaudeChatPermission::Bypass) permsFlag = StrL("--dangerously-skip-permissions");
         TempStr sessionName = path::GetBaseNameTemp(args.filePath);
         bool pageContext = args.promptMode == AIChatPromptMode::Stdin;
         Str sysPrompt = pageContext ? StrL(

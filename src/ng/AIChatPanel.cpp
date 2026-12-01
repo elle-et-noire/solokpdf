@@ -498,6 +498,7 @@ bool RunAIChatSync(AIChatBackend backend, Str filePath, Str message, Str& outTex
     args.escapedInput = message;
     args.option = optionIdx;
     args.flag = p->GetFlag();
+    if (p->backend == AIChatBackend::Claude) args.claudePermission = GetClaudeChatPermission();
     args.isNewSession = true;
     TempStr cmdLine = p->BuildCmdLineTemp(args);
 
@@ -638,6 +639,7 @@ static void SendAIChatMessage(MainWindow* win) {
     args.escapedInput = input;
     args.option = optionIdx;
     args.flag = provider->GetFlag();
+    if (provider->backend == AIChatBackend::Claude) args.claudePermission = GetClaudeChatPermission();
     args.isNewSession = isNewSession;
     TempStr cmdLine = provider->BuildCmdLineTemp(args);
 

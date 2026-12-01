@@ -555,6 +555,8 @@ struct ClaudeCode {
     int effort;
     // if true, pass --dangerously-skip-permissions to Claude Code
     bool skipPermissions;
+    // permission mode for Claude Code chat
+    Str permissionMode;
     // background color of the Claude Code chat panel
     ParsedColor bgColor;
 };

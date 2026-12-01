@@ -1,4 +1,4 @@
-// #6017: Skip Permissions checkbox in the AI chat panel used a different
+// #6017: A checkbox in the AI chat panel used a different
 // background than the rest of the panel. The close-button size is a DPI
 // issue covered by #5979 (and the header now uses the window's DPI).
 //
@@ -105,17 +105,17 @@ export async function testit(): Promise<void> {
       if (!panelHwnd) {
         throw new Error("issue-6017: could not find AI chat panel HWND");
       }
-      let permissions = 0;
+      let pageText = 0;
       enumChildWindows(panelHwnd, (hwnd) => {
-        if (getClassName(hwnd) !== "Button" || getControlText(hwnd) !== "Skip Permissions") return true;
-        permissions = hwnd;
+        if (getClassName(hwnd) !== "Button" || getControlText(hwnd) !== "Page text") return true;
+        pageText = hwnd;
         return false;
       });
-      if (!permissions || !isWindowVisible(permissions)) {
-        throw new Error("issue-6017: Skip Permissions is missing from the AI chat panel");
+      if (!pageText || !isWindowVisible(pageText)) {
+        throw new Error("issue-6017: Page text is missing from the AI chat panel");
       }
       const origin = clientToScreen(panelHwnd, 0, 0);
-      const rect = getWindowRect(permissions);
+      const rect = getWindowRect(pageText);
       const checkbox = { x: rect.left - origin.x, y: rect.top - origin.y, dx: rect.right - rect.left };
       const cr = getClientRect(panelHwnd);
       const pw = cr.right - cr.left;

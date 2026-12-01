@@ -220,6 +220,7 @@ static void LayoutAIChatBox(MainWindow* win) {
     UpdateChatEditMode(win);
     UpdateAIChatPanelTitle(win, rc.dx);
     win->aiChatModelCombo->maxDx = rc.dx;
+    win->aiChatClaudePermissionCombo->maxDx = rc.dx;
     LayoutTreeToSize(win->hwndAiChatBox, win->aiChatLayout, {rc.dx, rc.dy}, &win->aiChatRoot);
 
     // the webview is created lazily so it's not part of the layout; a flex
@@ -693,6 +694,18 @@ static void OnChatModelChange(MainWindow* win) {
     UpdateChatScope(win);
 }
 
+static void OnClaudePermissionChange(MainWindow* win) {
+    if (win->aiChatProvider != (int)AIChatBackend::Claude) return;
+    auto* combo = win->aiChatClaudePermissionCombo;
+    if (CbIsDropped(combo)) return;
+    int selected = CbGetCurrentSelection(combo);
+    if (selected < 0) return;
+    auto mode = (ClaudeChatPermission)selected;
+    if (mode == GetClaudeChatPermission()) return;
+    SetClaudeChatPermission(mode);
+    ScheduleSaveSettings();
+}
+
 // Apply persisted settings to the UI controls
 static void ApplyAIChatSettingsToUI(MainWindow* win) {
     AIChatProvider* p = CurrentProvider(win);
@@ -712,6 +725,9 @@ static void ApplyAIChatSettingsToUI(MainWindow* win) {
             optionIdx = p->optionDefault;
         }
         CbSetCurrentSelection(win->aiChatOptionCombo, optionIdx);
+    }
+    if (p->backend == AIChatBackend::Claude) {
+        CbSetCurrentSelection(win->aiChatClaudePermissionCombo, (int)GetClaudeChatPermission());
     }
     if (win->aiChatCheckbox) {
         win->aiChatCheckbox->SetIsChecked(p->GetFlag());
@@ -735,8 +751,7 @@ static Str SyncAIChatSettingsFromUI(MainWindow* win, AIChatProvider* p, StrVec& 
     if (win->aiChatCheckbox) {
         if (p->backend == AIChatBackend::CustomAPI && win->aiChatAttachPage->IsEnabled())
             p->SetFlag(win->aiChatAttachPage->IsChecked());
-        else if (p->backend != AIChatBackend::Codex && p->backend != AIChatBackend::CustomAPI &&
-                 win->aiChatCheckbox->IsEnabled())
+        else if (p->backend != AIChatBackend::CustomAPI && win->aiChatCheckbox->IsEnabled())
             p->SetFlag(win->aiChatCheckbox->IsChecked());
     }
     AIChatUpdateSidebarDx(win, win->aiChatDx, false);
@@ -805,6 +820,7 @@ void UpdateAIChatPanelForCurrentTab(MainWindow* win) {
     bool working = supported && ChatIsWorking(st);
     bool enableOptions = supported && !working;
     bool codex = win->aiChatProvider == (int)AIChatBackend::Codex;
+    bool claude = win->aiChatProvider == (int)AIChatBackend::Claude;
     bool custom = win->aiChatProvider == (int)AIChatBackend::CustomAPI;
 
     if (win->aiChatInput) {
@@ -836,10 +852,11 @@ void UpdateAIChatPanelForCurrentTab(MainWindow* win) {
         win->aiChatOptionCombo->SetIsVisible(supported && !custom);
         EnableWindow(win->aiChatOptionCombo->hwnd, enableOptions);
     }
-    if (win->aiChatCheckbox) {
-        win->aiChatCheckbox->SetIsVisible(supported && !codex && !custom);
-        EnableWindow(win->aiChatCheckbox->hwnd, enableOptions);
-    }
+    win->aiChatClaudePermissionCombo->SetIsVisible(supported && claude);
+    EnableWindow(win->aiChatClaudePermissionCombo->hwnd, enableOptions);
+    bool approval = !codex && !custom && !claude;
+    win->aiChatCheckbox->SetIsVisible(supported && approval);
+    EnableWindow(win->aiChatCheckbox->hwnd, enableOptions && approval);
     if (win->aiChatAttachPage) {
         DisplayModel* dm = tab ? tab->AsFixed() : nullptr;
         bool pageContext = AIChatUsesPageContext(win->aiChatProvider);
@@ -1205,6 +1222,7 @@ bool RunAIChatSync(AIChatBackend backend, Str filePath, Str message, Str& outTex
     args.escapedInput = message;
     args.option = optionIdx;
     args.flag = p->backend != AIChatBackend::Codex && p->GetFlag();
+    if (p->backend == AIChatBackend::Claude) args.claudePermission = GetClaudeChatPermission();
     args.isNewSession = true;
     TempStr cmdLine = p->BuildCmdLineTemp(args);
 
@@ -1604,7 +1622,9 @@ static Str ChatPermissionTemp(MainWindow* win, AIChatProvider* p, AIChatTabState
         if (str::Eq(sandbox, StrL("workspace-write"))) return StrL("Workspace write");
         return StrL("Full access");
     }
-    if (p->backend == AIChatBackend::Claude && !st->originalChatPath) return StrL("Tools disabled");
+    if (p->backend == AIChatBackend::Claude) {
+        return st->originalChatPath ? win->aiChatClaudePermissionCombo->GetTextTemp() : StrL("Tools disabled");
+    }
     return win->aiChatCheckbox->IsChecked() ? p->checkboxLabel : StrL("CLI permissions");
 }
 
@@ -2108,6 +2128,7 @@ static void SendAIChatMessage(MainWindow* win) {
     args.escapedInput = input;
     args.option = optionIdx;
     args.flag = p->backend != AIChatBackend::Codex && p->GetFlag();
+    if (p->backend == AIChatBackend::Claude) args.claudePermission = GetClaudeChatPermission();
     args.isNewSession = isNewSession;
     if (AIChatUsesPageContext(win->aiChatProvider)) args.promptMode = AIChatPromptMode::Stdin;
     st->turnId = AIChatNewTurnId();
@@ -2241,6 +2262,10 @@ static LRESULT CALLBACK WndProcAIChatBox(HWND hwnd, UINT msg, WPARAM wp, LPARAM 
     MainWindow* win = (MainWindow*)data;
     if (!win) {
         return DefSubclassProc(hwnd, msg, wp, lp);
+    }
+    auto* permissions = win->aiChatClaudePermissionCombo;
+    if (msg == WM_COMMAND && HIWORD(wp) == CBN_SELENDCANCEL && permissions && (HWND)lp == permissions->hwnd) {
+        CbSetCurrentSelection(permissions, (int)GetClaudeChatPermission());
     }
     LRESULT res = TryReflectMessages(hwnd, msg, wp, lp);
     if (res) {
@@ -2616,13 +2641,18 @@ void CreateAIChatPanel(MainWindow* win) {
         win->aiChatOptionCombo = new DropDown();
         win->aiChatOptionCombo->Create(args);
         win->aiChatOptionCombo->onSelectionChanged = MkFunc0(UpdateChatScope, win);
+
+        win->aiChatClaudePermissionCombo = new DropDown();
+        win->aiChatClaudePermissionCombo->Create(args);
+        win->aiChatClaudePermissionCombo->SetItemsSeqStrings("Claude Code settings\0Auto\0Bypass permissions\0");
+        win->aiChatClaudePermissionCombo->onSelectionChanged = MkFunc0(OnClaudePermissionChange, win);
+        win->aiChatClaudePermissionCombo->onCloseUp = MkFunc0(OnClaudePermissionChange, win);
     }
 
-    // skip-permissions / always-approve / skip-sandbox checkbox
+    // Approval checkbox for Grok and Antigravity.
     {
         Checkbox::CreateArgs args;
         args.parent = win->hwndAiChatBox;
-        args.text = StrL("Skip Permissions");
         args.font = font;
         args.isRtl = IsUIRtl();
         win->aiChatCheckbox = new Checkbox();
@@ -2739,6 +2769,7 @@ void CreateAIChatPanel(MainWindow* win) {
         actions->AddChild(win->aiChatModelCombo);
         actions->AddChild(win->aiChatEffortCombo);
         actions->AddChild(win->aiChatOptionCombo);
+        actions->AddChild(win->aiChatClaudePermissionCombo);
         actions->AddChild(win->aiChatCheckbox);
         actions->AddChild(win->aiChatPermissionNotice);
         actions->AddChild(send, 1);
@@ -2766,6 +2797,7 @@ void UpdateAIChatDpi(MainWindow* win, int dpi) {
     win->aiChatModelCombo->SetFont(font);
     win->aiChatEffortCombo->SetFont(font);
     win->aiChatOptionCombo->SetFont(font);
+    win->aiChatClaudePermissionCombo->SetFont(font);
     win->aiChatCheckbox->SetFont(font);
     win->aiChatAttachPage->SetFont(font);
     win->aiChatPageRange->SetFont(font);
@@ -2957,6 +2989,7 @@ void DestroyAIChatPanel(MainWindow* win) {
     win->aiChatEffortCombo = nullptr;
     win->aiChatEfforts.Reset();
     win->aiChatOptionCombo = nullptr;
+    win->aiChatClaudePermissionCombo = nullptr;
     win->aiChatCheckbox = nullptr;
     win->aiChatAttachPage = nullptr;
     win->aiChatPageRange = nullptr;

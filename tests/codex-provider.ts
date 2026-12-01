@@ -290,6 +290,13 @@ function selectCombo(panel: number, combo: number, value: string): void {
   sendMessage(panel, WM_COMMAND, CBN_SELCHANGE << 16, combo);
 }
 
+async function openChatDropdown(client: ControlClient, combo: number): Promise<void> {
+  const rect = getWindowRect(combo);
+  const halfHeight = (rect.bottom - rect.top) >> 1;
+  await clickAt(combo, rect.right - rect.left - halfHeight, halfHeight, 0, 0, client);
+  if (!sendMessage(combo, CB_GETDROPPEDSTATE, 0, 0)) throw new Error("One click did not open the chat dropdown");
+}
+
 function selectedSession(combo: number): string {
   return getControlText(combo);
 }
@@ -365,7 +372,8 @@ async function checkClaudePages(mockDir: string): Promise<void> {
   const otherDoc = join(root, "b.pdf");
   if (!wslPdf) writeFileSync(doc, makeTopBottomPdf(3));
   if (!wslPdf) writeFileSync(otherDoc, makeTopBottomPdf(3));
-  writeFileSync(join(root, SETTINGS_FILE), "Shortcuts [\n [\n  Cmd = CmdAIChatWithClaudeCode\n  Key = F20\n ]\n]\n");
+  const settings = "Shortcuts [\n [\n  Cmd = CmdAIChatWithClaudeCode\n  Key = F20\n ]\n]\n";
+  writeFileSync(join(root, SETTINGS_FILE), settings + "ClaudeCode [\n SkipPermissions = true\n]\n");
   if (!existsSync(doc)) throw new Error(`Missing PDF fixture at ${doc}`);
   const captured = join(root, "prompt.txt");
   const stopTrace = join(root, "claude-stop.jsonl");
@@ -375,6 +383,9 @@ async function checkClaudePages(mockDir: string): Promise<void> {
   let transcript = "";
   const reply = '## Page source\n\nSource: :codex-file-citation{path="a.pdf" page_number="2" purpose="source"}';
   for (const phase of wslPdf ? ["live", "history"] : ["live", "history", "other", "title"]) {
+    if (phase === "history") {
+      writeFileSync(join(root, SETTINGS_FILE), settings + "ClaudeCode [\n PermissionMode = auto\n]\n");
+    }
     if (phase === "title") {
       writeFileSync(transcript, JSON.stringify({ role: "assistant", content: [{ type: "text", text: reply }] }) + "\n");
     }
@@ -403,6 +414,7 @@ async function checkClaudePages(mockDir: string): Promise<void> {
       }, Boolean);
       const panel = getParentWindow(input);
       const combo = chatCombo(panel);
+      const permissions = chatCombo(panel, phase === "live" ? "Bypass permissions" : "Auto");
       if (phase === "title") {
         if (selectedSession(combo) !== question) throw new Error("Claude lost the saved title on restart");
         continue;
@@ -430,19 +442,28 @@ async function checkClaudePages(mockDir: string): Promise<void> {
       const command = () =>
         [...readFileSync(log, "utf8").matchAll(/claude-code >>> cmd: ([^\r\n]*)/g)].at(-1)?.[1] ?? "";
       if (phase === "live") {
-        const permissions = findPageOption(panel, "Skip Permissions");
-        if (!permissions || !isWindowVisible(permissions) || !isWindowEnabled(permissions)) {
-          throw new Error("Claude's Skip Permissions checkbox must be directly available");
+        if (
+          !isWindowVisible(permissions) ||
+          !isWindowEnabled(permissions) ||
+          comboItems(permissions).join("|") !== "Claude Code settings|Auto|Bypass permissions"
+        ) {
+          throw new Error("Claude's three permission options must be directly available");
         }
-        if (sendMessage(permissions, BM_GETCHECK, 0, 0) !== 0n) throw new Error("Skip Permissions must be opt-in");
-        sendMessage(permissions, BM_CLICK, 0, 0);
-        if (sendMessage(permissions, BM_GETCHECK, 0, 0) !== 1n) throw new Error("Skip Permissions did not toggle");
-        sendMessage(permissions, BM_CLICK, 0, 0);
+        await openChatDropdown(run.client, permissions);
+        await pressKey(permissions, VK_UP, 0);
+        await pressKey(permissions, VK_ESCAPE, 0);
+        await pollUntil(() => sendMessage(permissions, CB_GETDROPPEDSTATE, 0, 0) === 0n, Boolean);
+        if (getControlText(permissions) !== "Bypass permissions") {
+          throw new Error("Canceling the Claude permission dropdown changed the selected mode");
+        }
         await checkChatScrollbars(run.frame, run.proc.pid!, chat);
         const firstQuestion = "hold claude turn and keep the first question as the conversation title";
         sendText(input, firstQuestion);
         sendMessage(input, WM_KEYDOWN, VK_RETURN, 0);
         await pollUntil(() => evalChat(chat, "document.body.textContent.includes('Claude partial')"), Boolean);
+        if (!wslPdf && !command().includes("--dangerously-skip-permissions")) {
+          throw new Error("Claude did not retain the legacy SkipPermissions setting");
+        }
         if (selectedSession(combo) !== firstQuestion.slice(0, 47) + "...") {
           throw new Error(`Claude did not show the title during the first reply: ${selectedSession(combo)}`);
         }
@@ -450,6 +471,10 @@ async function checkClaudePages(mockDir: string): Promise<void> {
         await pollUntil(() => isWindowEnabled(combo), Boolean);
         unlinkSync(stopTrace);
         selectCombo(panel, combo, "+ New Session");
+        await openChatDropdown(run.client, permissions);
+        await pressKey(permissions, VK_UP, 0);
+        await pressEnter(permissions);
+        if (getControlText(permissions) !== "Auto") throw new Error("Could not select Auto mode from the dropdown");
 
         const page = findPageOption(panel, "Page text");
         if (!page || sendMessage(page, BM_GETCHECK, 0, 0) !== 1n)
@@ -457,6 +482,9 @@ async function checkClaudePages(mockDir: string): Promise<void> {
         sendText(findPageRange(panel), "1-2");
         enablePageImages(panel);
         const wire = JSON.parse(await readPrompt());
+        if (!wslPdf && !command().includes("--permission-mode auto")) {
+          throw new Error("Claude did not start a new conversation in Auto mode");
+        }
         const blocks = wire.message.content;
         const prompt = blocks[0].text as string;
         if (!prompt.includes("page 1 top") || !prompt.includes("page 2 top") || prompt.includes("page 3 top")) {
@@ -566,6 +594,9 @@ async function checkClaudePages(mockDir: string): Promise<void> {
       if (resumed.length !== 1 || resumed[0].text !== question || !command().includes(`--resume "${sessionId}"`)) {
         throw new Error("Claude resume should send only the question when attachment is off");
       }
+      if (!wslPdf && !command().includes("--permission-mode auto")) {
+        throw new Error("Claude did not resume the conversation in Auto mode");
+      }
       if (phase === "history") {
         sendText(input, "hold claude turn");
         sendMessage(input, WM_KEYDOWN, VK_RETURN, 0);
@@ -594,7 +625,11 @@ async function checkClaudePages(mockDir: string): Promise<void> {
           renameSync(doc, moved);
           try {
             const prompt = JSON.parse(await readPrompt("moved")).message.content[0].text;
-            if (!prompt.includes("page 2 top") || !command().includes('--tools ""')) {
+            if (
+              !prompt.includes("page 2 top") ||
+              !command().includes('--tools ""') ||
+              command().includes("--permission-mode")
+            ) {
               throw new Error("Claude did not continue with the attached pages and limited tools");
             }
             await pollUntil(
@@ -603,6 +638,11 @@ async function checkClaudePages(mockDir: string): Promise<void> {
             );
           } finally {
             renameSync(moved, doc);
+          }
+          selectCombo(panel, permissions, "Claude Code settings");
+          await readPrompt("moved");
+          if (/--permission-mode|--dangerously-skip-permissions|--disallowedTools/.test(command())) {
+            throw new Error("Claude Code settings must defer permission selection to the CLI");
           }
         }
       }
@@ -849,10 +889,7 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
           throw new Error("Chat dropdown is not directly available below the composer: " + getControlText(hwnd));
         }
       }
-      const modelRect = getWindowRect(model);
-      const height = modelRect.bottom - modelRect.top;
-      await clickAt(model, modelRect.right - modelRect.left - (height >> 1), height >> 1, 0, 0, run.client);
-      if (!sendMessage(model, CB_GETDROPPEDSTATE, 0, 0)) throw new Error("One click did not open the model dropdown");
+      await openChatDropdown(run.client, model);
       await pressKey(model, VK_ESCAPE, 0);
       enablePageImages(run.panel);
       selectCombo(run.panel, run.effort, "Effort: High");

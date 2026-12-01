@@ -127,6 +127,14 @@ i64 AIChatTokenCount(Str value);
 void AIChatPostUsage(AIChatStreamCtx* ctx, i64 tokens, i64 limit = 0);
 #endif
 
+enum class ClaudeChatPermission {
+    Default,
+    Auto,
+    Bypass,
+};
+ClaudeChatPermission GetClaudeChatPermission();
+void SetClaudeChatPermission(ClaudeChatPermission);
+
 // everything needed to build a provider's command line
 struct AIChatCmdArgs {
     Str exePath;
@@ -143,8 +151,9 @@ struct AIChatCmdArgs {
     bool pageContextOnly = false;
 #endif
     AIChatPromptMode promptMode = AIChatPromptMode::Argument;
-    int option = 0;    // effort / sandbox index
-    bool flag = false; // skip permissions / always approve / skip sandbox
+    int option = 0; // effort / sandbox index
+    ClaudeChatPermission claudePermission = ClaudeChatPermission::Default;
+    bool flag = false; // always approve / skip sandbox
     bool isNewSession = false;
 };
 

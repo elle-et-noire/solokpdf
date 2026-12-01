@@ -750,6 +750,9 @@ const claudeCode: Field[] = [
   ),
   field("Effort", Int, 1, "Claude effort level: 0=Low, 1=Medium, 2=High, 3=Max"),
   field("SkipPermissions", Bool, false, "if true, pass --dangerously-skip-permissions to Claude Code"),
+  field("PermissionMode", Str, "", "permission mode for Claude Code chat")
+    .enum(["settings", "auto", "bypassPermissions"])
+    .emptyMeans("the legacy SkipPermissions setting"),
   field("BgColor", Color, "#ffffff", "background color of the Claude Code chat panel"),
 ];
 

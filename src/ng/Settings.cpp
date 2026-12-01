@@ -279,24 +279,27 @@ static const StructInfo gHtmlUIInfo = {
     false};
 static_assert(dimof(gHtmlUIFields) == 1);
 
+static const char* gEnumClaudeCodePermissionMode[] = {"", "settings", "auto", "bypassPermissions", nullptr};
 static const FieldInfo gClaudeCodeFields[] = {
     {offsetof(ClaudeCode, model), SettingType::String, (intptr_t)"sonnet"},
     {offsetof(ClaudeCode, models), SettingType::String, (intptr_t)""},
     {offsetof(ClaudeCode, effort), SettingType::Int, 1},
     {offsetof(ClaudeCode, skipPermissions), SettingType::Bool, false},
+    {offsetof(ClaudeCode, permissionMode), SettingType::String, (intptr_t)"", false, false,
+     gEnumClaudeCodePermissionMode, "the legacy SkipPermissions setting"},
     {offsetof(ClaudeCode, bgColor), SettingType::Color, (intptr_t)"#ffffff"},
 };
 static const StructInfo gClaudeCodeInfo = {
     sizeof(ClaudeCode),
     (u16)dimof(gClaudeCodeFields),
     gClaudeCodeFields,
-    "Model\0Models\0Effort\0SkipPermissions\0BgColor",
+    "Model\0Models\0Effort\0SkipPermissions\0PermissionMode\0BgColor",
     "Claude model alias for --model (e.g. sonnet, opus, haiku); uses opus if not in the model list\0extra Claude model "
     "aliases for the dropdown, comma-separated; documented Claude Code aliases are always included\0Claude effort "
-    "level: 0=Low, 1=Medium, 2=High, 3=Max\0if true, pass --dangerously-skip-permissions to Claude Code\0background "
-    "color of the Claude Code chat panel",
+    "level: 0=Low, 1=Medium, 2=High, 3=Max\0if true, pass --dangerously-skip-permissions to Claude Code\0permission "
+    "mode for Claude Code chat\0background color of the Claude Code chat panel",
     false};
-static_assert(dimof(gClaudeCodeFields) == 5);
+static_assert(dimof(gClaudeCodeFields) == 6);
 
 static const FieldInfo gGrokBuildFields[] = {
     {offsetof(GrokBuild, model), SettingType::String, (intptr_t)"grok-4.5"},
