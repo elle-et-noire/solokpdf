@@ -58,6 +58,7 @@ import {
   sendMessage,
   sendText,
   VK_DOWN,
+  VK_END,
   VK_ESCAPE,
   VK_F20,
   VK_HOME,
@@ -192,7 +193,7 @@ async function evalChat<T>(client: ControlClient, expression: string): Promise<T
 }
 
 async function waitChat(client: ControlClient, provider = "codex"): Promise<ControlClient> {
-  const expected = `https://sumatrapdf.${provider}/index.html`;
+  const expected = `https://sumatrapdf.${USE_NG ? provider : "chat"}/index.html`;
   const script = "[location.href, document.readyState, typeof appendText]";
   await pollUntil(
     () => client.request(ControlCommand.TestAIChat, ["eval", script]),
@@ -200,6 +201,61 @@ async function waitChat(client: ControlClient, provider = "codex"): Promise<Cont
     { timeoutMs: 15000, error: ([, result]) => `${provider} chat WebView2 did not load: ${result}` },
   );
   return client;
+}
+
+async function checkChatRendering(chat: ControlClient): Promise<void> {
+  const setTheme = async (name: string) => {
+    const [status, result] = await chat.request(ControlCommand.TestInvokeCommand, [`CmdSetTheme ${name}`]);
+    if (status !== 0) throw new Error(`Could not set theme ${name}: ${result}`);
+  };
+  await setTheme("Light");
+  const text = [
+    "これは**「重要」**です。式は$x^2$と" + String.raw`\(y^2\)` + "。",
+    "",
+    "$$",
+    String.raw`\frac{1}{2}`,
+    "$$",
+    "",
+    String.raw`\[\sqrt{2}\]`,
+    "",
+    '`$x$` <img src="https://example.invalid/image.png">',
+  ].join("\n");
+  const before = await evalChat<{ correct: boolean; color: string; scroll: number }>(
+    chat,
+    `(() => {
+      addUser(${JSON.stringify(text)});
+      appendText(${JSON.stringify(text)});
+      const bodies = Array.from(document.querySelectorAll('.message-body'));
+      const correct = bodies.length === 2 && bodies.every(body =>
+        body.querySelector('strong')?.textContent === '「重要」' &&
+        body.querySelectorAll('.katex').length === 4 && body.querySelectorAll('.katex-display').length === 2 &&
+        getComputedStyle(body.querySelector('.katex')).fontFamily.includes('KaTeX_Main') &&
+        body.querySelector('code')?.textContent === '$x$' &&
+        body.textContent.includes('<img') && !body.querySelector('img'));
+      flushBlock();
+      addTool('Tool output', 'a line\\n'.repeat(120));
+      window.chatThemeTest = document.querySelector('.user');
+      const tool = document.querySelector('details');
+      tool.open = true;
+      document.scrollingElement.scrollTop = 40;
+      return {correct, color: getComputedStyle(document.body).backgroundColor, scroll: document.scrollingElement.scrollTop};
+    })()`,
+  );
+  if (!before.correct || before.scroll === 0) throw new Error(`Incorrect chat rendering: ${JSON.stringify(before)}`);
+  await setTheme("Dark");
+  await pollUntil(
+    () =>
+      evalChat<boolean>(
+        chat,
+        `getComputedStyle(document.body).backgroundColor !== ${JSON.stringify(before.color)} &&
+         document.querySelector('.user') === window.chatThemeTest && document.querySelector('details')?.open &&
+         document.scrollingElement.scrollTop === ${before.scroll}`,
+      ),
+    Boolean,
+    { error: "Theme change did not recolor the existing chat and preserve its scroll position" },
+  );
+  await setTheme("Light");
+  await evalChat(chat, "(clearChat(chatViewId, chatDocumentKey, chatDocumentPath), true)");
 }
 
 async function checkChatScrollbars(frame: number, pid: number, chat: ControlClient): Promise<void> {
@@ -367,6 +423,7 @@ async function checkClaudePages(mockDir: string): Promise<void> {
   const bin = join(root, ".local", "bin");
   mkdirSync(bin, { recursive: true });
   copyFileSync(join(mockDir, "codex.exe"), join(bin, "claude.exe"));
+  copyFileSync(join(mockDir, "codex.exe"), join(bin, "codex.exe"));
   const wslPdf = process.env.SOLOKPDF_TEST_WSL_PDF;
   const doc = wslPdf || join(root, "a.pdf");
   const otherDoc = join(root, "b.pdf");
@@ -457,6 +514,7 @@ async function checkClaudePages(mockDir: string): Promise<void> {
           throw new Error("Canceling the Claude permission dropdown changed the selected mode");
         }
         await checkChatScrollbars(run.frame, run.proc.pid!, chat);
+        await checkChatRendering(chat);
         const firstQuestion = "hold claude turn and keep the first question as the conversation title";
         sendText(input, firstQuestion);
         sendMessage(input, WM_KEYDOWN, VK_RETURN, 0);
@@ -467,6 +525,45 @@ async function checkClaudePages(mockDir: string): Promise<void> {
         if (selectedSession(combo) !== firstQuestion.slice(0, 47) + "...") {
           throw new Error(`Claude did not show the title during the first reply: ${selectedSession(combo)}`);
         }
+        const provider = chatCombo(panel, "Claude Code");
+        const draft = "Claude follow-up draft";
+        sendText(input, draft);
+        await openChatDropdown(chat, provider);
+        await pressKey(provider, VK_HOME, 0);
+        await pressKey(provider, VK_DOWN, 0);
+        await pressKey(provider, VK_ESCAPE, 0);
+        if (getControlText(provider) !== "Claude Code" || getControlText(input) !== draft) {
+          throw new Error("Canceling the provider dropdown changed the active conversation");
+        }
+        await evalChat(chat, "window.providerSwitchTest = true");
+        await openChatDropdown(chat, provider);
+        await pressKey(provider, VK_END, 0);
+        await pressEnter(provider);
+        await pollUntil(() => getControlText(provider) === "Custom AI" && getControlText(input) === "", Boolean, {
+          error: "The provider dropdown did not switch to Custom AI in the current panel",
+        });
+        if (!(await evalChat(chat, "window.providerSwitchTest === true && !document.querySelector('.assistant')"))) {
+          throw new Error("Switching providers reloaded the page or retained the previous provider's transcript");
+        }
+        selectCombo(panel, provider, "OpenAI Codex");
+        if (getControlText(provider) !== "OpenAI Codex" || !isWindowVisible(chatCombo(panel, "Effort: "))) {
+          throw new Error("Switching to Codex did not show its controls");
+        }
+        await openChatDropdown(chat, provider);
+        await pressKey(provider, VK_HOME, 0);
+        await pressEnter(provider);
+        await pollUntil(
+          () =>
+            getControlText(provider) === "Claude Code" &&
+            getControlText(input) === draft &&
+            evalChat<boolean>(
+              chat,
+              "document.body.textContent.includes('Claude partial') && window.providerSwitchTest",
+            ),
+          Boolean,
+          { error: "Switching back did not restore the active Claude turn and draft" },
+        );
+        sendText(input, "");
         await clickChatStop(run.client, input);
         await pollUntil(() => isWindowEnabled(combo), Boolean);
         unlinkSync(stopTrace);
@@ -546,15 +643,14 @@ async function checkClaudePages(mockDir: string): Promise<void> {
       }
       await pollUntil(
         () =>
-          evalChat(
-            chat,
-            `Array.from(document.querySelectorAll('.user'), e => e.textContent.replace(/^You: /, '')).join('|')`,
-          ),
+          evalChat(chat, `Array.from(document.querySelectorAll('.user .message-body'), e => e.innerText).join('|')`),
         (text) => text === question,
+        { error: (text) => `Unexpected user transcript: ${text}` },
       );
       await pollUntil(
         () => evalChat(chat, "document.querySelector('button.citation')?.textContent"),
         (text) => text === "a.pdf · page 2",
+        { error: "The Claude reply did not display the page citation" },
       );
       await checkToolDetails(chat, "Tool: Bash", toolCommand);
       if (phase === "live") {

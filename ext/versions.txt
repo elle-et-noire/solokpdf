@@ -149,6 +149,12 @@ microlighter    2.2.0      2026-09-11
   syntax highlighting of markdown code blocks (CSS Custom Highlight API)
   ext/microlighter.min.js: core + all grammars bundled by cmd/update-microlighter.ts
 
+katex           0.19.1     2026-12-02
+  https://github.com/KaTeX/KaTeX
+  Offline chat math with WOFF2 fonts in ext/chat-math.min.css.
+  cmd/update-chat-markdown.ts also bundles markdown-it-cjk-friendly 3.0.0
+  and @mdit/plugin-tex 0.22.2 into ext/chat-markdown.min.js.
+
 zopfli         1.0.3+     2024-04-11
   https://github.com/google/zopfli
   https://github.com/google/zopfli/commit/ccf9f0588d4a4509cb1040310ec122243e670ee6

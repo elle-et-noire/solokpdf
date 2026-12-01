@@ -937,7 +937,6 @@ struct CodexBuildProvider : AIChatProvider {
         name = StrL("OpenAI Codex");
         exeName = StrL("codex");
         virtualHost = StrL("https://sumatrapdf.codex/");
-        webViewDataDirPrefix = StrL("CodexWebView");
         docUri = StrL("/AI-Chat-with-document#openai-codex");
         defaultModel = StrL("gpt-5.5");
         optionItems = "Read-only\0Workspace write\0Full access\0";

@@ -193,7 +193,6 @@ struct AIChatProvider {
     Str name;    // "Claude Code", used in user-visible messages
     Str exeName; // "claude", used in error messages
     Str virtualHost;
-    Str webViewDataDirPrefix;         // e.g. "ClaudeWebView"
     Str docUri;                       // documentation anchor for the not-installed dialog
     Str defaultModel;                 // fallback when the saved model isn't in the list
     SeqStrings optionItems = nullptr; // items of the effort / sandbox combo
@@ -319,7 +318,8 @@ int AIChatFindModelInList(const StrVec& models, Str model);
 Str AIChatResolveModel(const StrVec& models, Str model, Str defaultModel);
 TempStr AIChatModelDisplayNameTemp(Str model, Str defaultDisplay);
 
-TempStr AIChatFormatChatHtmlTemp(Str virtualHost, Str bgColor);
+Str AIChatHtml();
+TempStr AIChatThemeJsTemp(Str bgColor);
 Str AIChatStyleSnapshot();
 
 void AIChatCloseProcess(void** processHandle, bool terminateIfRunning);

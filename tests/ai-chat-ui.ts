@@ -21,7 +21,7 @@ const BM_CLICK = 0x00f5;
 
 export async function chatButton(client: ControlClient, panel: number, label: string) {
   const button = (await client.virtTree()).find(
-    (row) => row.hwnd === panel && row.kind === "virtCtrlButton" && (row.text === label || row.name === label),
+    (row) => row.hwnd === panel && row.kind === "virtCtrlIconButton" && row.name === label,
   );
   if (!button) throw new Error("Missing chat button: " + label);
   return button.rect;

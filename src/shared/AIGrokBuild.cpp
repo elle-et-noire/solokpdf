@@ -280,7 +280,6 @@ struct GrokBuildProvider : AIChatProvider {
         name = StrL("Grok Build");
         exeName = StrL("grok");
         virtualHost = StrL("https://sumatrapdf.grok/");
-        webViewDataDirPrefix = StrL("GrokWebView");
         docUri = StrL("/AI-Chat-with-document#grok-build");
         defaultModel = StrL("grok-4.5");
         optionItems = "Low\0Medium\0High\0XHigh\0Max\0";

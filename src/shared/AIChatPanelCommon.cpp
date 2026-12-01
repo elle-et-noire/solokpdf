@@ -32,6 +32,26 @@ bool AIChatPathIs(Str path, Str name) {
     return path.len > 0 && path.s[0] == '/' && str::EqI(Str(path.s + 1, path.len - 1), name);
 }
 
+Str AIChatAssetData(Str path, Str* mime) {
+    constexpr Str scripts[] = {StrL("markdown-it.min.js"), StrL("chat-markdown.min.js")};
+    constexpr Str css = StrL("chat-math.min.css");
+    Str name;
+    Str type = StrL("text/javascript");
+    for (Str script : scripts) {
+        if (AIChatPathIs(path, script)) name = script;
+    }
+    if (AIChatPathIs(path, css)) {
+        name = css;
+        type = StrL("text/css");
+    }
+    if (len(name) == 0) return {};
+
+    int size;
+    u8* bytes = GetEmbeddedFileData(name, &size);
+    if (mime) *mime = type;
+    return Str((char*)bytes, size);
+}
+
 // providerId is an AIChatBackend value
 AIChatProvider* GetAIChatProvider(int providerId) {
     switch ((AIChatBackend)providerId) {

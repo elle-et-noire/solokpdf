@@ -817,12 +817,14 @@ TempStr AIChatModelDisplayNameTemp(Str model, Str defaultDisplay) {
     return dup;
 }
 
-// no stray '%' in the CSS or JS: this goes through fmt(). Placeholders:
-// markdown-it.min.js host, the :root css variables, the body class
-static const char* kAIChatHtmlFmt = R"CHAT(<!DOCTYPE html><html><head><meta charset='utf-8'>
-<script src='%smarkdown-it.min.js'></script>
+Str AIChatHtml() {
+    return StrL(R"CHAT(<!DOCTYPE html><html><head><meta charset='utf-8'>
+<meta http-equiv='Content-Security-Policy' content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src data:">
+<script src='markdown-it.min.js'></script>
+<script src='chat-markdown.min.js'></script>
+<link rel='stylesheet' href='chat-math.min.css'>
+<style id='chat-theme'></style>
 <style>
-:root { %s }
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
 body { font-family: var(--font); font-size: var(--font-size); line-height: var(--line-height);
@@ -830,7 +832,7 @@ body { font-family: var(--font); font-size: var(--font-size); line-height: var(-
 #chat { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
 .user, .assistant, .error { padding: var(--pad); border-radius: 10px; }
 .user { align-self: flex-end; margin-left: 24px; background: var(--user-bg);
-  border-bottom-right-radius: 3px; white-space: pre-wrap; }
+  border-bottom-right-radius: 3px; max-width: calc(100% - 24px); }
 .assistant { background: var(--assistant-bg); border: 1px solid var(--border); border-bottom-left-radius: 3px; }
 .user, .assistant { position: relative; }
 .chat-copy-enabled body .user, .chat-copy-enabled body .assistant { padding-inline-end: 28px; }
@@ -847,15 +849,17 @@ body { font-family: var(--font); font-size: var(--font-size); line-height: var(-
 .tool summary { cursor: pointer; }
 .tool pre { margin: 4px 0 0 0; white-space: pre-wrap; font-size: 1em; font-style: normal; }
 .error { color: var(--error); background: var(--error-bg); border: 1px solid var(--error); }
-/* the classic look: plain text, a line before each question */
 body.plain #chat { gap: 4px; }
-body.plain .user { align-self: stretch; margin: 6px 0 0 0; padding: 6px 0 2px 0; background: none;
+body.plain .user { align-self: stretch; margin: 6px 0 0 0; padding: 6px 0 2px 0; background: none; max-width: none;
   color: var(--user); font-weight: bold; border-radius: 0; border-top: 1px solid var(--border); }
+body.plain .user::before { content: 'You: '; }
 body.plain .assistant { background: none; border: none; padding: 0; border-radius: 0; }
 body.plain .error { background: none; border: none; padding: 2px 0; font-weight: bold; }
-/* markdown inside replies */
-.assistant .message-body > :first-child { margin-top: 0; }
-.assistant .message-body > :last-child { margin-bottom: 0; }
+.message-body > :first-child { margin-top: 0; }
+.message-body > :last-child { margin-bottom: 0; }
+.message-body.plain-text { white-space: pre-wrap; }
+.math-display { display: block; overflow-x: auto; }
+.math-error { white-space: pre-wrap; }
 p { margin: 0 0 0.6em 0; }
 h1, h2, h3, h4, h5, h6 { margin: 0.8em 0 0.3em 0; line-height: 1.25; }
 h1 { font-size: 1.3em; } h2 { font-size: 1.2em; } h3 { font-size: 1.1em; } h4, h5, h6 { font-size: 1em; }
@@ -875,10 +879,9 @@ pre code { background: none; padding: 0; font-size: 1em; }
 table { border-collapse: collapse; margin: 0 0 0.6em 0; }
 th, td { border: 1px solid var(--border); padding: 3px 6px; text-align: left; vertical-align: top; }
 th { background: var(--code-bg); }
-</style></head><body class='%s'><div id='chat'></div>
+</style></head><body><div id='chat'></div>
 <script>
 var chatDiv = document.getElementById('chat');
-var plain = document.body.classList.contains('plain');
 var currentBlock = null;
 var currentRaw = '';
 var chatViewId = 0;
@@ -886,12 +889,22 @@ var chatDocumentKey = '';
 var chatDocumentPath = '';
 var pageSources = new Map();
 // raw HTML stays text; bare URLs become links, like GitHub
-var md = typeof markdownit === 'function' ? markdownit({ linkify: true }) : null;
+var md = typeof markdownit === 'function' ? markdownit({ linkify: true, breaks: true }) : null;
+var extensions = globalThis.chatMarkdown;
+if (md && extensions) {
+  md.use(extensions.cjk).use(extensions.tex, {
+    delimiters: 'all',
+    render(content, displayMode, env) {
+      var index = env.math.push({content, displayMode}) - 1;
+      return '<span data-math="' + index + '"></span>';
+    }
+  });
+}
 if (md) {
   // Parse before Markdown escapes paths or creates links. Code spans and fences stay literal.
   md.inline.ruler.before('text', 'codex_citation', (state, silent) => {
     var prefix = ':codex-file-citation';
-    if (!chatViewId || state.linkLevel || !state.src.startsWith(prefix, state.pos)) return false;
+    if (!state.env.readCitations || !chatViewId || state.linkLevel || !state.src.startsWith(prefix, state.pos)) return false;
     var rest = state.src.slice(state.pos + prefix.length, Math.min(state.posMax, state.pos + 4096));
     var match = /^(?:\[[^\]\r\n]*\])?\{((?:[^{}"\r\n]|"(?:[^"\\\r\n]|\\[^\r\n])*")*)\}/.exec(rest);
     if (!match) return false;
@@ -906,6 +919,12 @@ if (md) {
     var index = env.citations.push(tokens[i].content) - 1;
     return '<span data-citation="' + index + '"></span>';
   };
+}
+function applyChatTheme(css, plain) {
+  var position = chatScrollPosition();
+  document.getElementById('chat-theme').textContent = css;
+  document.body.classList.toggle('plain', plain);
+  restoreChatScroll(position);
 }
 function citationPath(path) {
   var normalized = path.replace(/\\/g, '/').replace(/\/+/g, (run, i) => i === 0 && run.length > 1 ? '//' : '/');
@@ -952,7 +971,6 @@ function addCopyButton(message, body) {
   var timer;
   button.addEventListener('click', async () => {
     var fragment = body.cloneNode(true);
-    if (fragment.tagName === 'SPAN') fragment.style.whiteSpace = 'pre-wrap';
     for (var citation of fragment.querySelectorAll('button.citation')) citation.replaceWith(citation.textContent);
     try {
       await window.__sumatra__.call('copyChatMessage', body.innerText, fragment.outerHTML);
@@ -977,9 +995,9 @@ function addUser(text) {
   flushBlock();
   var d = document.createElement('div');
   d.className = 'user';
-  if (plain) d.append('You: ');
-  var body = document.createElement('span');
-  body.textContent = text;
+  var body = document.createElement('div');
+  body.className = 'message-body';
+  renderMessage(body, text, false);
   d.appendChild(body);
   addCopyButton(d, body);
   chatDiv.appendChild(d);
@@ -1011,14 +1029,32 @@ function addError(text) {
   chatDiv.appendChild(d);
   restoreChatScroll(position);
 }
-function sanitizedMarkdown(markdown) {
+function mathNode({content, displayMode}) {
+  var node = document.createElement('span');
+  if (displayMode) node.className = 'math-display';
+  try {
+    if (content.length <= 4096) {
+      extensions.katex.render(content, node, {displayMode, trust: false, maxExpand: 500, maxSize: 20, strict: 'ignore'});
+      return node;
+    }
+  } catch (_) {}
+  var delimiter = displayMode ? '$$' : '$';
+  node.classList.add('math-error');
+  node.textContent = delimiter + content + delimiter;
+  return node;
+}
+function sanitizedMarkdown(markdown, readCitations) {
   var t = document.createElement('template');
-  var env = { citations: [] };
+  var env = { readCitations, citations: [], math: [] };
   t.innerHTML = md.render(markdown, env);
   var allowed = new Set(['A', 'BLOCKQUOTE', 'BR', 'CODE', 'DEL', 'S', 'EM', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6',
                          'HR', 'LI', 'OL', 'P', 'PRE', 'STRONG', 'TABLE', 'TBODY', 'TD', 'TH', 'THEAD', 'TR', 'UL']);
   var nodes = Array.from(t.content.querySelectorAll('*'));
   for (var el of nodes) {
+    if (el.tagName === 'SPAN' && el.hasAttribute('data-math')) {
+      el.replaceWith(mathNode(env.math[Number(el.getAttribute('data-math'))]));
+      continue;
+    }
     if (el.tagName === 'SPAN' && el.hasAttribute('data-citation')) {
       el.replaceWith(citationNode(env.citations[Number(el.getAttribute('data-citation'))]));
       continue;
@@ -1045,6 +1081,14 @@ function sanitizedMarkdown(markdown) {
   }
   return t.content;
 }
+function renderMessage(body, text, readCitations) {
+  if (md) {
+    body.replaceChildren(sanitizedMarkdown(text, readCitations));
+  } else {
+    body.classList.add('plain-text');
+    body.textContent = text;
+  }
+}
 function appendText(text) {
   var position = chatScrollPosition();
   if (!currentBlock) {
@@ -1058,11 +1102,7 @@ function appendText(text) {
     currentRaw = '';
   }
   currentRaw += text;
-  if (md) {
-    currentBlock.replaceChildren(sanitizedMarkdown(currentRaw));
-  } else {
-    currentBlock.textContent = currentRaw;
-  }
+  renderMessage(currentBlock, currentRaw, true);
   restoreChatScroll(position);
 }
 function flushBlock() {
@@ -1085,7 +1125,8 @@ function restoreChatScroll(position) {
   var view = document.scrollingElement;
   view.scrollTop = position === null ? view.scrollHeight : position;
 }
-</script></body></html>)CHAT";
+</script></body></html>)CHAT");
+}
 
 constexpr int kAIChatDefaultFontSize = 13;
 constexpr float kAIChatDefaultLineSpacing = 1.5f;
@@ -1122,12 +1163,12 @@ static TempStr AIChatTextCssVarsTemp() {
 // bgColor is the per-backend BgColor setting; "#ffffff" is its default value
 // and means "follow the theme". An explicitly different color keeps the
 // classic light chat colors on top of that background.
-TempStr AIChatFormatChatHtmlTemp(Str virtualHost, Str bgColor) {
-    Str host = virtualHost ? virtualHost : StrL("");
-    bool followTheme = str::IsEmptyOrWhiteSpace(bgColor) || str::EqI(bgColor, StrL("#ffffff"));
+TempStr AIChatThemeJsTemp(Str bgColor) {
     Color themeBg = ThemeControlBackgroundColor();
+    Color customBg;
+    bool followTheme = !ParseColor(&customBg, bgColor) || customBg == MkGray(255);
     bool dark = followTheme && !IsLightColor(themeBg);
-    TempStr bg = followTheme ? ColorToCssTemp(themeBg) : str::DupTemp(bgColor);
+    TempStr bg = ColorToCssTemp(followTheme ? themeBg : customBg);
     TempStr fg = dark ? ColorToCssTemp(ThemeWindowTextColor()) : str::DupTemp(StrL("#222222"));
     Str muted = dark ? StrL("#a0a0a0") : StrL("#555555");
     Str user = dark ? StrL("#7fb3d5") : StrL("#1a5276");
@@ -1143,20 +1184,18 @@ TempStr AIChatFormatChatHtmlTemp(Str virtualHost, Str bgColor) {
         fmt("--bg:%s; --fg:%s; --muted:%s; --user:%s; --user-bg:%s; --assistant-bg:%s; --border:%s; --code-bg:%s; "
             "--link:%s; --error:%s; --error-bg:%s;",
             bg, fg, muted, user, userBg, assistantBg, border, codeBg, link, error, errorBg);
-    TempStr cssVars = fmt("%s %s", colorVars, AIChatTextCssVarsTemp());
-    Str bodyClass = gSettings->aiChat.bubbles ? StrL("bubbles") : StrL("plain");
-    return fmt(kAIChatHtmlFmt, host, cssVars, bodyClass);
+    TempStr css = fmt(":root { %s %s }", colorVars, AIChatTextCssVarsTemp());
+    return fmt("applyChatTheme('%s', %d)", AIChatJsEscapeTemp(css), gSettings->aiChat.bubbles ? 0 : 1);
 }
 
-// what a change to the chat's look has to rebuild the page for
 Str AIChatStyleSnapshot() {
     if (!gSettings) {
         return {};
     }
     AIChat* s = &gSettings->aiChat;
-    TempStr res = fmt("%s|%d|%g|%d|%d|%s|%s|%s|%s", s->fontName, s->fontSize, s->lineSpacing, s->messagePadding,
+    TempStr res = fmt("%s|%d|%g|%d|%d|%s|%s|%s|%s|%s", s->fontName, s->fontSize, s->lineSpacing, s->messagePadding,
                       s->bubbles ? 1 : 0, gSettings->claudeCode.bgColor.s, gSettings->grokBuild.bgColor.s,
-                      gSettings->codexBuild.bgColor.s, gSettings->antiGravity.bgColor.s);
+                      gSettings->codexBuild.bgColor.s, gSettings->antiGravity.bgColor.s, gSettings->customAI.bgColor.s);
     return str::Dup(res);
 }
 

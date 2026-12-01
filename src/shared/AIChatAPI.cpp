@@ -627,7 +627,6 @@ struct CustomAIProvider : AIChatProvider {
         backend = AIChatBackend::CustomAPI;
         name = StrL("Custom AI");
         virtualHost = StrL("https://custom-ai.local/");
-        webViewDataDirPrefix = StrL("CustomAIWebView");
         docUri = StrL("AI-chat");
         optionItems = "Chat Completions\0";
         optionCount = 1;

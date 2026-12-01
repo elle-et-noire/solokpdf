@@ -120,7 +120,6 @@ struct AntiGravityProvider : AIChatProvider {
         name = StrL("Antigravity");
         exeName = StrL("antigravity");
         virtualHost = StrL("https://sumatrapdf.antigravity/");
-        webViewDataDirPrefix = StrL("AntiGravityWebView");
         docUri = StrL("/AI-Chat-with-document#antigravity");
         defaultModel = Str(kAntiGravityDefaultModel);
         optionItems = "Low\0Medium\0High\0Max\0";

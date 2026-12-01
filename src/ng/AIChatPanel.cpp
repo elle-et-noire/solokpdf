@@ -32,7 +32,6 @@
 #include "SumatraPDF.h"
 #include "Translations.h"
 #include "Theme.h"
-#include "EmbeddedResources.h"
 #include "gui/AppShell.h"
 #include "gui/BrowserView.h"
 #include "gui/DialogWidgets.h"
@@ -48,22 +47,11 @@
 // the page has loaded by then
 constexpr int kAutoSelectDelayMs = 500;
 
-// markdown-it.min.js, unpacked once (orig reads it out of IDR_EMBEDDED_PAK)
-static u8* gMarkdownJs = nullptr;
-static int gMarkdownJsLen = 0;
-
-static void EnsureMarkdownJsLoaded() {
-    if (gMarkdownJs) {
-        return;
-    }
-    gMarkdownJs = GetEmbeddedFileData(StrL("markdown-it.min.js"), &gMarkdownJsLen);
-}
-
 // --- the panel --------------------------------------------------------------
 
 struct AIChatPanel;
 
-// serves the chat page and markdown-it.min.js from the provider's virtual host
+// Serves the chat page and embedded scripts from the virtual host.
 struct AIChatResources : BrowserViewCallback {
     AIChatPanel* panel = nullptr;
 
@@ -80,7 +68,6 @@ struct AIChatPanel {
     BrowserView* view = nullptr;
     // the chat page has finished loading and accepts js
     bool viewReady = false;
-    Str html; // owned; the chat page for the current provider
 
     DialogSelect sessionSel;
     DialogSelect modelSel;
@@ -114,15 +101,12 @@ Str AIChatResources::GetDataForUrl(Str url) {
         return {};
     }
     if (AIChatPathIs(url, StrL("index.html")) || len(url) == 0) {
-        return panel->html;
+        return AIChatHtml();
     }
-    if (AIChatPathIs(url, StrL("markdown-it.min.js"))) {
-        EnsureMarkdownJsLoaded();
-        if (gMarkdownJs && gMarkdownJsLen > 0) {
-            return Str((char*)gMarkdownJs, gMarkdownJsLen);
-        }
-    }
-    return {};
+    Str data = AIChatAssetData(url);
+    Str result = data ? str::DupTemp(data) : Str{};
+    str::Free(data);
+    return result;
 }
 
 bool AIChatResources::OnBeforeNavigate(Str url, bool newWindow) {
@@ -141,6 +125,7 @@ void AIChatResources::OnDocumentComplete(Str) {
         return;
     }
     panel->viewReady = true;
+    UpdateAIChatTheme(panel->win);
     logf("AIChat: chat page loaded\n%s", AIChatPanelStateTemp(panel->win));
     OnAIChatTabChanged(panel->win);
 }
@@ -180,12 +165,6 @@ static void ReplayChatLog(MainWindow* win, AIChatTabState* st) {
 
 // --- the chat page ----------------------------------------------------------
 
-static void MakeChatPage(AIChatPanel* p, AIChatProvider* provider) {
-    str::ReplaceWithCopy(&p->html, AIChatFormatChatHtmlTemp(provider->virtualHost, BgColorForProvider(provider)));
-}
-
-// the browser view is per provider (its virtual host and its chat colors are),
-// so a provider or a theme change throws the old one away
 static void DeleteAIChatWebView(AIChatPanel* p) {
     if (p->view) {
         BrowserViewDelete(p->view);
@@ -203,8 +182,6 @@ static void EnsureWebViewReady(MainWindow* win) {
     if (!BrowserViewAvailable()) {
         return;
     }
-    EnsureMarkdownJsLoaded();
-    MakeChatPage(p, provider);
     p->res.panel = p;
     p->view = BrowserViewCreate(win, nullptr, &p->res, provider->virtualHost);
     if (!p->view) {
@@ -668,9 +645,7 @@ static void SendAIChatMessage(MainWindow* win) {
 
 // --- Provider switching ---
 
-// reconfigure the panel's provider-specific parts: title, option combo
-// items, checkbox label, model list and the webview (its chat colors and
-// virtual host are provider-specific, so it's recreated on demand)
+// Changing providers also changes the WebView's virtual host.
 static void SetPanelProvider(MainWindow* win, int providerId) {
     if (win->aiChatProvider == providerId) {
         return;
@@ -687,16 +662,13 @@ static void SetPanelProvider(MainWindow* win, int providerId) {
 
 // --- Theme ---
 
-// the chat colors are baked into the page html, so a theme change throws the
-// webview away; the chat log is replayed into the new one once it has loaded
 void UpdateAIChatTheme(MainWindow* win) {
     AIChatPanel* p = PanelOf(win);
     if (!p || !p->view) {
         return;
     }
-    DeleteAIChatWebView(p);
-    if (win->uiState.aiChatVisible) {
-        EnsureWebViewReady(win);
+    if (p->viewReady) {
+        WebViewEval(win, AIChatThemeJsTemp(BgColorForProvider(CurrentProvider(win))), false);
     }
     AppShellInvalidate(win);
 }
@@ -854,7 +826,6 @@ void DestroyAIChatPanel(MainWindow* win) {
     p->modelSel.Free();
     p->optionSel.Free();
     delete p->input;
-    str::Free(p->html);
     delete p;
 }
 

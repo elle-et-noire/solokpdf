@@ -40,6 +40,7 @@ struct VirtCaptionButton;
 struct DropDown;
 struct Checkbox;
 struct VirtButton;
+struct VirtIconButton;
 struct TabsCtrl;
 struct TocTree;
 struct TocItem;
@@ -344,9 +345,10 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
     // HBox(label, close button), the panel's header row
     HBox* aiChatHeader = nullptr;
     VirtRoot* aiChatRoot = nullptr;
+    DropDown* aiChatProviderCombo = nullptr;
     DropDown* aiChatSessionCombo = nullptr;
     StrVec aiChatSessionIds;
-    VirtButton* aiChatRenameBtn = nullptr;
+    VirtIconButton* aiChatRenameBtn = nullptr;
     Edit* aiChatSessionName = nullptr;
     bool aiChatRenaming = false;
     DropDown* aiChatModelCombo = nullptr;
@@ -360,8 +362,8 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
     VirtText* aiChatScope = nullptr;
     VirtText* aiChatContextNotice = nullptr;
     VirtText* aiChatPermissionNotice = nullptr;
-    VirtButton* aiChatDetailsBtn = nullptr;
-    VirtButton* aiChatActionBtn = nullptr;
+    VirtIconButton* aiChatDetailsBtn = nullptr;
+    VirtIconButton* aiChatActionBtn = nullptr;
     Edit* aiChatInput = nullptr;
     VirtText* aiChatEditLabel = nullptr;
     enum class ChatEditMode {

@@ -13,6 +13,7 @@ REM
 REM Staged (in-archive names are relative to the staging dir):
 REM   .work\translations.txt  (created empty when trans-dl.ts never ran)
 REM   ext\markdown-it.min.js, ext\pele.min.js, ext\microlighter.min.js
+REM   ext\chat-markdown.min.js, ext\chat-math.min.css
 REM   fonts\*                 mupdf's built-in fonts, picked from
 REM                           ext\mupdf\resources\fonts (see :fonts below).
 REM                           Skipped when SUMATRA_NO_EMBED_FONTS=1; the app
@@ -79,6 +80,8 @@ if exist "%WORK%\scripts.js" (
   if exist "%STAGING%\scripts.js" del /q "%STAGING%\scripts.js"
 )
 copy /y "%ROOT%\ext\markdown-it.min.js" "%STAGING%\markdown-it.min.js" >nul || exit /b 1
+copy /y "%ROOT%\ext\chat-markdown.min.js" "%STAGING%\chat-markdown.min.js" >nul || exit /b 1
+copy /y "%ROOT%\ext\chat-math.min.css" "%STAGING%\chat-math.min.css" >nul || exit /b 1
 copy /y "%ROOT%\ext\pele.min.js" "%STAGING%\pele.min.js" >nul || exit /b 1
 copy /y "%ROOT%\ext\microlighter.min.js" "%STAGING%\microlighter.min.js" >nul || exit /b 1
 

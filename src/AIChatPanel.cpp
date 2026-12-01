@@ -23,6 +23,7 @@
 #include "gui/win/WinGui.h"
 #include "gui/PlatformFont.h"
 #include "gui/Gfx.h"
+#include "gui/GuiColors.h"
 #include "gui/VirtCtrl.h"
 #include "gui/win/WebView.h"
 
@@ -40,9 +41,9 @@
 #include "Translations.h"
 #include "Theme.h"
 #include "DarkMode.h"
-#include "EmbeddedResources.h"
 #include "PngOptimizer.h"
 #include "Notifications.h"
+#include "SvgIcons.h"
 
 #include "AIChatCommon.h"
 #include "AIChatPanel.h"
@@ -56,41 +57,25 @@ constexpr u32 kChatStopPollMs = 50;
 constexpr u32 kChatInterruptGraceMs = 1500;
 constexpr u32 kChatStopTimeoutMs = 5000;
 
-// The chat page and its markdown-it.min.js are both served to WebView2 from the
-// provider's virtual host (https://<provider>/). NavigateToString/SetHtml does
-// not reliably load in the current WebView2 runtime (the page stays blank),
-// whereas Navigate() to a resource-served URL does - the same mechanism the
-// in-app manual and CHM viewers use. markdown-it.min.js comes from IDR_EMBEDDED_PAK.
-struct AIChatWebResources {
-    u8* markdownJs = nullptr; // owned (malloc); from GetEmbeddedFileData
-    int markdownJsLen = 0;
-    Str html; // owned; the chat page HTML
-};
-static AIChatWebResources gAIChatWebResources;
+constexpr Str kChatHost = StrL("https://sumatrapdf.chat/");
+constexpr Str kChatPage = StrL("index.html");
 
-static bool AIChatGetResource(void* ctx, Str path, WebViewResourceResult* res) {
-    auto* r = (AIChatWebResources*)ctx;
-    if (!r || !res || len(path) == 0) {
-        return false;
-    }
-    if (AIChatPathIs(path, StrL("index.html")) || str::Eq(path, StrL("/")) || str::Eq(path, StrL(""))) {
-        if (len(r->html) == 0) {
-            return false;
-        }
-        res->data = (const u8*)r->html.s;
-        res->dataLen = (size_t)r->html.len;
-        res->contentType = str::Dup(StrL("text/html; charset=utf-8"));
+static bool AIChatGetResource(void*, Str path, WebViewResourceResult* res) {
+    Str data;
+    Str mime;
+    if (AIChatPathIs(path, kChatPage)) {
+        data = AIChatHtml();
+        mime = StrL("text/html; charset=utf-8");
         res->ownsData = false;
-        return true;
+    } else {
+        data = AIChatAssetData(path, &mime);
     }
-    if (r->markdownJs && r->markdownJsLen > 0 && AIChatPathIs(path, StrL("markdown-it.min.js"))) {
-        res->data = r->markdownJs;
-        res->dataLen = (size_t)r->markdownJsLen;
-        res->contentType = str::Dup(StrL("text/javascript"));
-        res->ownsData = false;
-        return true;
-    }
-    return false;
+    if (len(data) == 0) return false;
+
+    res->data = (const u8*)data.s;
+    res->dataLen = (size_t)len(data);
+    res->contentType = str::Dup(mime);
+    return true;
 }
 
 // --- WebView helpers ---
@@ -150,8 +135,7 @@ static void ReplayChatLog(MainWindow* win, AIChatTabState* st) {
 // --- Panel title ---
 
 static void UpdateAIChatPanelTitle(MainWindow* win, int labelDx) {
-    AIChatProvider* p = CurrentProvider(win);
-    if (!win || !win->aiChatLabel || !p) {
+    if (!win->aiChatLabel) {
         return;
     }
     Str docName = StrL("document");
@@ -171,8 +155,7 @@ static void UpdateAIChatPanelTitle(MainWindow* win, int labelDx) {
         labelDx = HwndClientRect(win->hwndAiChatBox).dx;
     }
     int maxDx = AIChatLabelMaxTextDx(labelDx);
-    TempStr prefix = str::JoinTemp(p->TitleTemp(), StrL(" with "));
-    TempStr label = AIChatFitPanelTitleTemp(font, prefix, docName, maxDx);
+    TempStr label = AIChatFitPanelTitleTemp(font, StrL("AI Chat · "), docName, maxDx);
     win->aiChatLabel->SetText(label);
 }
 
@@ -285,15 +268,55 @@ static void ShowChatDraft(MainWindow* win) {
 
 constexpr Str kChatStopping = StrL("Stopping…");
 
-static void SizeChatAction(MainWindow* win, Str label) {
-    // Reserve the same width for Send, Stop and Stopping.
-    auto* button = win->aiChatActionBtn;
+struct ChatIconButton : VirtIconButton {
+    void Paint(VirtPaintCtx& ctx) override {
+        VirtIconButton::Paint(ctx);
+        if (!HasFlag(vwfFocused)) return;
+        Rect r = ctx.bounds;
+        r.SubTB(highlightInsets.top, highlightInsets.bottom);
+        r.SubLR(highlightInsets.left, highlightInsets.right);
+        ctx.gfx->DrawRect(r, ThemeWindowTextColor(), DpiScale(1));
+    }
+};
+
+static VirtIconButton* NewChatButton(Str label, const VirtMouseHandler& onClick) {
+    auto* button = new ChatIconButton();
+    button->name = label;
+    button->SetTooltip(label);
+    button->SetFlag(vwfFocusable, true);
+    button->onClick = onClick;
+    button->onKeyDown = MkFunc1Void(+[](VirtKeyEvent* ev) {
+        if (ev->vkey != VK_RETURN && ev->vkey != VK_SPACE) return;
+        auto* button = ev->target;
+        if (!button->IsEnabled()) return;
+        VirtMouseEvent click{.target = button, .hit = button};
+        button->onClick.Call(&click);
+        ev->didHandle = true;
+    });
+    return button;
+}
+
+constexpr Str kChatRename = StrL("Rename");
+constexpr Str kChatSaveName = StrL("Save Name");
+
+static void StyleChatButton(VirtIconButton* button, const char* icon) {
+    int size = RoundUp(DpiScale(16), 4);
+    Color bg = ThemeControlBackgroundColor();
+    button->padding = DpiScaledInsets(5, 6);
+    button->highlightInsets = DpiScaledInsets(2, 2);
+    button->highlightRadius = DpiScale(8);
+    button->SetColor(kColIconBtnBgHover, ThemeHoverColorOn(bg));
+    button->pixmap = GetCachedPixmapForSvg(Str(icon), size, size, ThemeWindowTextColor(), bg);
+    button->pixmapDisabled = GetCachedPixmapForSvg(Str(icon), size, size, ThemeWindowTextDisabledColor(), bg);
+}
+
+static void UpdateChatIcons(MainWindow* win) {
     DpiSetFromHwnd(win->hwndAiChatBox);
-    button->textPadding = DpiScaledInsets(5, 12);
-    int extra =
-        PlatformFontMeasureText(button->font, kChatStopping).dx - PlatformFontMeasureText(button->font, label).dx;
-    button->textPadding.left += extra / 2;
-    button->textPadding.right += extra - extra / 2;
+    const char* rename = str::Eq(win->aiChatRenameBtn->name, kChatSaveName) ? gIconSave : gIconEditAnnotations;
+    StyleChatButton(win->aiChatRenameBtn, rename);
+    StyleChatButton(win->aiChatDetailsBtn, gIconHelpCircle);
+    bool send = str::Eq(win->aiChatActionBtn->name, StrL("Send"));
+    StyleChatButton(win->aiChatActionBtn, send ? gIconArrowUp : gIconAnnotSquare);
 }
 
 static void UpdateChatAction(MainWindow* win) {
@@ -305,10 +328,11 @@ static void UpdateChatAction(MainWindow* win) {
     Str label = working ? (stopping ? kChatStopping : StrL("Stop")) : StrL("Send");
     auto* button = win->aiChatActionBtn;
     button->SetIsEnabled(IsWindowEnabled(win->aiChatInput->hwnd) && (working ? !stopping : len(text) > 0));
-    if (button->tooltip && str::Eq(label, button->s)) return;
-    button->SetText(label);
-    button->SetTooltip(working ? label : StrL("Enter to send · Shift+Enter for a new line"));
-    SizeChatAction(win, label);
+    if (str::Eq(label, button->name)) return;
+    button->name = label;
+    button->SetTooltip(working ? label : StrL("Send · Enter (Shift+Enter for a new line)"));
+    DpiSetFromHwnd(win->hwndAiChatBox);
+    StyleChatButton(button, working ? gIconAnnotSquare : gIconArrowUp);
     button->Invalidate();
 }
 
@@ -433,7 +457,15 @@ static void UpdateRenameSession(MainWindow* win) {
     win->aiChatSessionCombo->SetIsVisible(!editing);
     win->aiChatRenameBtn->SetIsVisible(canRename);
     win->aiChatRenameBtn->SetIsEnabled(canRename && !st->process && !st->preparingChatPages);
-    win->aiChatRenameBtn->SetText(editing ? StrL("Save Name") : StrL("Rename"));
+    auto* button = win->aiChatRenameBtn;
+    Str label = editing ? kChatSaveName : kChatRename;
+    if (!str::Eq(button->name, label)) {
+        button->name = label;
+        button->SetTooltip(label);
+        DpiSetFromHwnd(win->hwndAiChatBox);
+        StyleChatButton(button, editing ? gIconSave : gIconEditAnnotations);
+        button->Invalidate();
+    }
 }
 
 static bool HasDocSessions(AIChatProvider* p) {
@@ -616,7 +648,9 @@ static void PopulateModelCombo(MainWindow* win, const StrVec& models, Str model)
         items.Append(AIChatModelDisplayNameTemp(models[i], {}));
     }
     win->aiChatModelCombo->SetItems(items);
-    CbSetCurrentSelection(win->aiChatModelCombo, std::max(AIChatFindModelInList(models, model), 0));
+    if (len(items) > 0) {
+        CbSetCurrentSelection(win->aiChatModelCombo, std::max(AIChatFindModelInList(models, model), 0));
+    }
 }
 
 static Str ResolveEffort(AIChatProvider* p, Str model) {
@@ -848,6 +882,7 @@ void UpdateAIChatPanelForCurrentTab(MainWindow* win) {
     bool enableOptions = supported && !working;
     bool codex = win->aiChatProvider == (int)AIChatBackend::Codex;
     bool custom = win->aiChatProvider == (int)AIChatBackend::CustomAPI;
+    EnableWindow(win->aiChatProviderCombo->hwnd, supported);
 
     if (win->aiChatInput) {
         if (!supported) HwndMoveFocus(win->aiChatInput->hwnd, win->hwndAiChatBox);
@@ -2289,6 +2324,17 @@ static LRESULT CALLBACK WndProcAIChatInput(HWND hwnd, UINT msg, WPARAM wp, LPARA
 
 static void CloseAIChatPanelFromLabel(MainWindow* win);
 
+static void SelectChatProvider(MainWindow* win) {
+    int selected = CbGetCurrentSelection(win->aiChatProviderCombo);
+    if (selected < 0 || selected == win->aiChatProvider) return;
+    CbSetCurrentSelection(win->aiChatProviderCombo, win->aiChatProvider);
+    OnAIChatToggle(win, selected);
+}
+
+static void OnChatProviderChange(MainWindow* win) {
+    if (!SendMessageW(win->aiChatProviderCombo->hwnd, CB_GETDROPPEDSTATE, 0, 0)) SelectChatProvider(win);
+}
+
 static LRESULT CALLBACK WndProcAIChatBox(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR /*idSubclass*/,
                                          DWORD_PTR data) {
     MainWindow* win = (MainWindow*)data;
@@ -2297,7 +2343,9 @@ static LRESULT CALLBACK WndProcAIChatBox(HWND hwnd, UINT msg, WPARAM wp, LPARAM 
     }
     if (msg == WM_COMMAND && HIWORD(wp) == CBN_SELENDCANCEL) {
         AIChatProvider* p = CurrentProvider(win);
-        if (HasChatApproval(p) && (HWND)lp == win->aiChatApprovalCombo->hwnd) {
+        if ((HWND)lp == win->aiChatProviderCombo->hwnd) {
+            CbSetCurrentSelection(win->aiChatProviderCombo, win->aiChatProvider);
+        } else if (HasChatApproval(p) && (HWND)lp == win->aiChatApprovalCombo->hwnd) {
             CbSetCurrentSelection(win->aiChatApprovalCombo, ChatApprovalIndex(p));
         } else if (p && p->backend == AIChatBackend::Codex && (HWND)lp == win->aiChatOptionCombo->hwnd) {
             CbSetCurrentSelection(win->aiChatOptionCombo, ChatOption(p));
@@ -2389,32 +2437,22 @@ void RelayoutAIChatPanel(MainWindow* win) {
 
 // --- Lazy WebView2 init ---
 
-static void DeleteAIChatWebView(MainWindow* win) {
-    delete win->aiChatWebView;
-    win->aiChatWebView = nullptr;
-    win->aiChatWebViewReady = false;
+static void UpdateChatPageTheme(MainWindow* win) {
+    if (win->aiChatWebViewReady) WebViewEval(win, AIChatThemeJsTemp(BgColorForProvider(CurrentProvider(win))), false);
 }
 
-// WebView2 loads the chat HTML asynchronously, so appendText()/marked and the
-// rest of the page's JS don't exist until the navigation finishes. Anything the
-// app evals before then is lost (it only lands in st->chatLog). This fires when
-// the page is actually loaded, so we (re)render the current tab's chat into it -
-// replacing the old "wait 600ms and hope" timer.
-static void OnAIChatWebViewNavigated(void* ctx, Str, bool) {
+// Chat updates received during navigation are replayed once the page accepts JS.
+static void OnAIChatWebViewNavigated(void* ctx, Str, bool success) {
     MainWindow* win = (MainWindow*)ctx;
-    if (!IsMainWindowValidAndNotClosing(win) || !win->hwndAiChatBox) {
+    if (!success || !IsMainWindowValidAndNotClosing(win) || !win->aiChatWebView) {
         return;
     }
-    if (win->aiChatWebView) {
-        // the webview is created lazily, often before the panel has its final
-        // size, leaving its window (and so the WebView2 controller) at 0x0. Now
-        // that the page has loaded and the panel is laid out, re-run the layout
-        // to move/size the webview into its slot and make its controller visible.
-        RelayoutAIChatPanel(win);
-        UpdateAIChatScrollbar(win);
-        if (HasPermission(Perm::CopySelection)) {
-            WebViewEval(win, StrL("document.documentElement.classList.add('chat-copy-enabled')"), false);
-        }
+    win->aiChatWebViewReady = true;
+    RelayoutAIChatPanel(win);
+    UpdateChatPageTheme(win);
+    UpdateAIChatScrollbar(win);
+    if (HasPermission(Perm::CopySelection)) {
+        WebViewEval(win, StrL("document.documentElement.classList.add('chat-copy-enabled')"), false);
     }
     OnAIChatTabChanged(win);
 }
@@ -2449,14 +2487,10 @@ static void CopyChatMessage(MainWindow* win, Str id, Str params) {
 }
 
 static void EnsureWebViewReady(MainWindow* win) {
-    if (win->aiChatWebViewReady) {
+    if (win->aiChatWebView) {
         return;
     }
     if (!HasWebView()) {
-        return;
-    }
-    AIChatProvider* p = CurrentProvider(win);
-    if (!p) {
         return;
     }
     auto* webView = new WebviewWnd();
@@ -2480,7 +2514,7 @@ static void EnsureWebViewReady(MainWindow* win) {
     webView->events.openContextLink = [](Str url) { SumatraLaunchBrowser(url); };
 #endif
     webView->events.navigationStarting = [](void*, Str url, bool newWindow) {
-        if (!newWindow && AIChatPathIs(url, StrL("index.html"))) return true;
+        if (!newWindow && AIChatPathIs(url, kChatPage)) return true;
         if (str::StartsWithI(url, StrL("https://")) || str::StartsWithI(url, StrL("http://")) ||
             str::StartsWithI(url, StrL("mailto:"))) {
             SumatraLaunchBrowser(url);
@@ -2488,24 +2522,10 @@ static void EnsureWebViewReady(MainWindow* win) {
         return false;
     };
     TempStr localAppData = GetSpecialFolderTemp(CSIDL_LOCAL_APPDATA);
-    // use unique data dir per process to avoid locking conflicts
-    webView->dataDir =
-        str::Dup(fmt("%s\\SumatraPDF\\%s_%d", localAppData, p->webViewDataDirPrefix, (int)GetCurrentProcessId()));
-    int markdownJsLen = 0;
-    u8* markdownJs = GetEmbeddedFileData(StrL("markdown-it.min.js"), &markdownJsLen);
-    if (!markdownJs || markdownJsLen <= 0) {
-        free(markdownJs);
-        delete webView;
-        return;
-    }
+    webView->dataDir = str::Dup(fmt("%s\\SumatraPDF\\AIChatWebView_%d_%p", localAppData, (int)GetCurrentProcessId(),
+                                    (const void*)win->hwndAiChatBox));
     wstr::Free(webView->resourceUriPrefix);
-    webView->resourceUriPrefix = wstr::Dup(ToWStrTemp(p->virtualHost));
-    // serve both the chat page and markdown-it.min.js from the virtual host
-    free(gAIChatWebResources.markdownJs);
-    gAIChatWebResources.markdownJs = markdownJs;
-    gAIChatWebResources.markdownJsLen = markdownJsLen;
-    str::ReplaceWithCopy(&gAIChatWebResources.html, AIChatFormatChatHtmlTemp(p->virtualHost, BgColorForProvider(p)));
-    webView->resourceProvider.ctx = &gAIChatWebResources;
+    webView->resourceUriPrefix = wstr::Dup(ToWStrTemp(kChatHost));
     webView->resourceProvider.getResource = AIChatGetResource;
 
     Rect rc = HwndClientRect(win->hwndAiChatBox);
@@ -2515,14 +2535,12 @@ static void EnsureWebViewReady(MainWindow* win) {
     webView->Create(wvArgs);
 
     if (webView->hwnd) {
-        TempStr url = fmt("%sindex.html", p->virtualHost);
-        webView->Navigate(url);
+        win->aiChatWebView = webView;
+        webView->Navigate(str::JoinTemp(kChatHost, kChatPage));
         // make the webview visible, like the manual browser does; without this
         // the embedded controller stays hidden (isVisible defaults to false) and
         // the loaded page never paints
         webView->SetIsVisible(true);
-        win->aiChatWebView = webView;
-        win->aiChatWebViewReady = true;
         RelayoutAIChatPanel(win);
     } else {
         delete webView;
@@ -2531,9 +2549,6 @@ static void EnsureWebViewReady(MainWindow* win) {
 
 // --- Provider switching ---
 
-// reconfigure the panel's provider-specific parts: title, option and approval
-// items, model list and the webview (its chat colors and
-// virtual host are provider-specific, so it's recreated on demand)
 static void SetPanelProvider(MainWindow* win, int providerId) {
     if (win->aiChatProvider == providerId) {
         return;
@@ -2543,6 +2558,7 @@ static void SetPanelProvider(MainWindow* win, int providerId) {
         return;
     }
     win->aiChatProvider = providerId;
+    CbSetCurrentSelection(win->aiChatProviderCombo, providerId);
     if (HasChatApproval(p)) {
         StrVec items;
         items.Append(ChatApprovalLabel(p, AIChatApproval::Settings));
@@ -2555,15 +2571,11 @@ static void SetPanelProvider(MainWindow* win, int providerId) {
         win->aiChatOptionCombo->SetItemsSeqStrings(p->optionItems);
     }
     ApplyAIChatSettingsToUI(win);
-    UpdateAIChatPanelTitle(win, 0);
-    DeleteAIChatWebView(win);
+    UpdateChatPageTheme(win);
 }
 
 // --- Theme ---
 
-// apply theme colors to the panel's native controls and, since the chat
-// colors are baked into the WebView's html, recreate the WebView (the chat
-// log is replayed into it once the new page has loaded)
 void UpdateAIChatTheme(MainWindow* win) {
     if (!win || !win->hwndAiChatBox) {
         return;
@@ -2582,14 +2594,9 @@ void UpdateAIChatTheme(MainWindow* win) {
     // the panel is created after the frame-wide dark mode pass, so its
     // controls (e.g. the checkbox) need their own subclass + theme pass
     DarkModeApplyToChildControls(win->hwndAiChatBox);
-    if (win->aiChatWebView) {
-        DeleteAIChatWebView(win);
-        if (win->uiState.aiChatVisible) {
-            EnsureWebViewReady(win);
-            // the new webview's navigationCompleted callback replays the chat
-            // once its page has loaded
-        }
-    }
+    UpdateChatIcons(win);
+    UpdateChatPageTheme(win);
+    UpdateAIChatScrollbar(win);
     RedrawWindow(win->hwndAiChatBox, nullptr, nullptr, RDW_ERASE | RDW_INVALIDATE | RDW_ALLCHILDREN);
 }
 
@@ -2644,9 +2651,21 @@ void CreateAIChatPanel(MainWindow* win) {
         win->aiChatSessionName->SetIsVisible(false);
         SetWindowSubclass(win->aiChatSessionName->hwnd, WndProcChatSessionName, NextSubclassId(), (DWORD_PTR)win);
 
-        win->aiChatRenameBtn = NewThemedButton(win->hwndAiChatBox, StrL("Rename"), font, false);
-        win->aiChatRenameBtn->onClick = MkFunc0(RenameChatSession, win);
+        win->aiChatRenameBtn = NewChatButton(kChatRename, MkFunc0(RenameChatSession, win));
         win->aiChatRenameBtn->SetIsVisible(false);
+    }
+    {
+        DropDown::CreateArgs args;
+        args.parent = win->hwndAiChatBox;
+        args.font = font;
+        args.isRtl = IsUIRtl();
+        win->aiChatProviderCombo = new DropDown();
+        win->aiChatProviderCombo->Create(args);
+        win->aiChatProviderCombo->onSelectionChanged = MkFunc0(OnChatProviderChange, win);
+        win->aiChatProviderCombo->onCloseUp = MkFunc0(SelectChatProvider, win);
+        StrVec providers;
+        for (int i = 0; i < kAIChatProviderCount; i++) providers.Append(GetAIChatProvider(i)->name);
+        win->aiChatProviderCombo->SetItems(providers);
     }
 
     // webview deferred
@@ -2743,10 +2762,9 @@ void CreateAIChatPanel(MainWindow* win) {
     win->aiChatEditLabel = NewVirtText({.font = font});
     win->aiChatEditLabel->name = StrL("chat-edit-mode");
     win->aiChatEditLabel->SetIsVisible(false);
-    win->aiChatDetailsBtn = NewThemedButton(win->hwndAiChatBox, StrL("Details…"), font, false);
-    win->aiChatDetailsBtn->onClick = MkFunc0(ShowChatDetails, win);
-    win->aiChatActionBtn = NewThemedButton(win->hwndAiChatBox, StrL("Send"), font, false);
-    win->aiChatActionBtn->onClick = MkFunc0(RunChatAction, win);
+    win->aiChatDetailsBtn = NewChatButton(StrL("Details…"), MkFunc0(ShowChatDetails, win));
+    win->aiChatActionBtn = NewChatButton(StrL("Send"), MkFunc0(RunChatAction, win));
+    win->aiChatActionBtn->SetTooltip(StrL("Send · Enter (Shift+Enter for a new line)"));
 
     UINT_PTR inputSubclassId = NextSubclassId();
     SetWindowSubclass(win->aiChatInput->hwnd, WndProcAIChatInput, inputSubclassId, (DWORD_PTR)win);
@@ -2759,6 +2777,7 @@ void CreateAIChatPanel(MainWindow* win) {
         auto* vbox = new VBox();
         vbox->alignCross = CrossAxisAlign::Stretch;
         vbox->AddChild(win->aiChatHeader);
+        vbox->AddChild(win->aiChatProviderCombo);
         auto* sessionRow = new HBox();
         sessionRow->alignCross = CrossAxisAlign::Stretch;
         sessionRow->AddChild(win->aiChatSessionCombo, 1);
@@ -2817,6 +2836,7 @@ void UpdateAIChatDpi(MainWindow* win, int dpi) {
     PlatformFont* font = GetAppFontForDpi(dpi);
     PlatformFont* labelFont = GetAppSidebarLabelFontForDpi(dpi);
     win->aiChatLabel->font = labelFont;
+    win->aiChatProviderCombo->SetFont(font);
     win->aiChatSessionCombo->SetFont(font);
     win->aiChatSessionName->SetFont(font);
     win->aiChatModelCombo->SetFont(font);
@@ -2834,14 +2854,7 @@ void UpdateAIChatDpi(MainWindow* win, int dpi) {
     win->aiChatContextNotice->font = font;
     win->aiChatPermissionNotice->font = font;
     win->aiChatEditLabel->font = font;
-    int padY = DpiScaleByDpi(dpi, 5);
-    int padX = DpiScaleByDpi(dpi, 12);
-    VirtButton* buttons[] = {win->aiChatDetailsBtn, win->aiChatRenameBtn, win->aiChatActionBtn};
-    for (auto* button : buttons) {
-        button->font = font;
-        button->textPadding = Insets{padY, padX, padY, padX};
-    }
-    SizeChatAction(win, win->aiChatActionBtn->s);
+    UpdateChatIcons(win);
     if (win->aiChatHeader && win->aiChatHeader->ChildrenCount() > 1) {
         ApplyLabelWithCloseDpi(win->aiChatLabel, AsVirtCloseButton(win->aiChatHeader->LayoutChildAt(1)), dpi);
     }
@@ -3004,6 +3017,7 @@ void DestroyAIChatPanel(MainWindow* win) {
     win->aiChatHeader = nullptr;
     win->aiChatWebViewSlot = nullptr;
     win->aiChatLabel = nullptr;
+    win->aiChatProviderCombo = nullptr;
     win->aiChatSessionCombo = nullptr;
     win->aiChatSessionIds.Reset();
     win->aiChatSessionName = nullptr;

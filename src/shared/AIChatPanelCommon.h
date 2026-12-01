@@ -4,6 +4,7 @@
 // --- shared by AIChatPanelCommon.cpp and each app's AIChatPanel.cpp ---
 
 bool AIChatPathIs(Str path, Str name);
+Str AIChatAssetData(Str path, Str* mime = nullptr);
 AIChatProvider* CurrentProvider(MainWindow* win);
 AIChatApproval GetAIChatApproval(AIChatProvider*);
 AIChatPermissions ResolveAIChatPermissions(AIChatProvider*, int option, AIChatSource);

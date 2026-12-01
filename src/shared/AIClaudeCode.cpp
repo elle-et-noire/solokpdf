@@ -283,7 +283,6 @@ struct ClaudeCodeProvider : AIChatProvider {
         name = StrL("Claude Code");
         exeName = StrL("claude");
         virtualHost = StrL("https://sumatrapdf.claude/");
-        webViewDataDirPrefix = StrL("ClaudeWebView");
         docUri = StrL("/AI-Chat-with-document#claude-code");
         defaultModel = StrL("opus");
         optionItems = "Low\0Medium\0High\0Max\0";
