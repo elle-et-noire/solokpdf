@@ -458,6 +458,8 @@ ng も共有の基底実装とフォーム結果の呼び出し側を使う。�
 
 Win32 パネルは、文書タブとプロバイダーにひも付く会話を表示し、CLI または HTTP API へ質問を渡す。パネルが下書き、送信前の資料と実効権限の表示、応答単位の中断を管理する。 [ADR-018 の決定](adr/018-own-document-chat-interaction.md#決定) · [AIChatPanel.cpp](../../src/AIChatPanel.cpp) · [AIChatAPI.cpp](../../src/shared/AIChatAPI.cpp)
 
+Settings で `AIChat.VimEditing` を有効にすると、チャット入力欄は Normal から始まる。`h` / `j` / `k` / `l` でカーソルを移動し、`0` / `$` で表示行の先頭・末尾へ移動する。`x` は削除、`u` は取り消し、`i` / `a` はカーソル位置・直後からの入力を開始する。Insert では日本語 IME と質問履歴を使え、`Esc` で Normal に戻る。文書内の操作は `VimKeys` で別に設定する。 [ADR-021 の決定](adr/021-separate-chat-vim-editing.md#決定)
+
 診断ログは既定で実行状態を記録する。診断画面で詳細ログを有効にすると、作業フォルダーとメッセージのバイト数をアプリデータに記録できる。 [ADR-020 の決定](adr/020-limit-document-chat-diagnostics.md#決定) · [AIChatCommon.cpp](../../src/shared/AIChatCommon.cpp)
 
 ## レビューで確認した欠落

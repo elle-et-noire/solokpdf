@@ -32,3 +32,6 @@ AI Chat の入力欄に、文書用の `VimKeys` と独立した、既定でオ�
 ## 参照
 
 2026-12-01 に、文書キーの対象を判定する `IsDocKeyInput` とチャット入力欄の `WndProcAIChatInput` を確認した。 [VimKeys.cpp](../../../src/VimKeys.cpp) · [AIChatPanel.cpp](../../../src/AIChatPanel.cpp)
+
+- 設定と操作キー。 [文書 AI Chat](../architecture.md#文書-ai-chat)
+- モード切り替え、IME、質問履歴、フォーカス境界、中断。 [Custom AI の回帰試験](../../../tests/custom-ai-ui.ts)

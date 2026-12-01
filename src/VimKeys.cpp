@@ -590,7 +590,8 @@ static TempStr TestImeTemp(MainWindow* win, Str action, int* exitCode) {
     }
     HWND edit = str::Eq(action, StrL("ime-start")) ? GetFocus() : gTestImeEdit;
     HWND findEdit = win->findEdit ? CbEditHwnd(win->findEdit->hwnd) : nullptr;
-    if (!edit || (edit != win->vimCmdEdit && edit != findEdit) || !IsWindow(edit)) {
+    HWND chatEdit = win->aiChatInput ? win->aiChatInput->hwnd : nullptr;
+    if (!edit || (edit != win->vimCmdEdit && edit != findEdit && edit != chatEdit) || !IsWindow(edit)) {
         *exitCode = 1;
         return StrL("ERROR no-focused-edit");
     }
@@ -629,7 +630,7 @@ static TempStr TestImeTemp(MainWindow* win, Str action, int* exitCode) {
     WCHAR buf[128]{};
     LONG size = ImmGetCompositionStringW(context, GCS_COMPSTR, buf, sizeof(buf));
     TempStr composition = size > 0 ? ToUtf8Temp(WStr(buf, size / sizeof(WCHAR))) : StrL("");
-    int composing = win->vimCmdComposing ? 1 : 0;
+    int composing = (edit == chatEdit ? win->aiChatComposing : win->vimCmdComposing) ? 1 : 0;
     ImmReleaseContext(edit, context);
     *exitCode = ok ? 0 : 1;
     return fmt("ok=%d composing=%d bytes=%d text=%s", ok ? 1 : 0, composing, (int)size, composition);

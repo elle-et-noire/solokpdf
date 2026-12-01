@@ -632,8 +632,10 @@ struct CustomAI {
     ParsedColor bgColor;
 };
 
-// appearance of the AI chat sidebar, shared by all backends
+// appearance and editing of the AI chat sidebar, shared by all backends
 struct AIChat {
+    // if true, use Vim-style editing in the SolokPDF chat input
+    bool vimEditing;
     // font of the chat messages; empty uses Segoe UI
     Str fontName;
     // font size of the chat messages in pixels; 0 means the default (13)
@@ -1108,7 +1110,8 @@ struct Settings {
     AntiGravity antiGravity;
     // settings for an OpenAI-compatible Chat Completions provider
     CustomAI customAI;
-    // appearance of the AI chat sidebar, shared by all backends
+    // appearance and editing of the AI chat sidebar, shared by all
+    // backends
     AIChat aiChat;
     // customization options for the ebook UI (EPUB, MOBI, FB2, PDB and
     // plain text)

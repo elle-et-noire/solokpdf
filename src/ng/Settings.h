@@ -630,6 +630,8 @@ struct CustomAI {
 
 // appearance of the AI chat sidebar, shared by all backends
 struct AIChat {
+    // if true, use Vim-style editing in the SolokPDF chat input
+    bool vimEditing;
     // font of the chat messages; empty uses Segoe UI
     Str fontName;
     // font size of the chat messages in pixels; 0 means the default (13)

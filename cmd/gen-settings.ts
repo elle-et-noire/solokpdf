@@ -789,6 +789,9 @@ const customAI: Field[] = [
 ];
 
 const aiChat: Field[] = [
+  field("VimEditing", Bool, false, "if true, use Vim-style editing in the SolokPDF chat input")
+    .internalWhen("!kHasChatVimEditing")
+    .ver("3.7"),
   field("FontName", Str, "", "font of the chat messages; empty uses Segoe UI"),
   field("FontSize", Int, 0, "font size of the chat messages in pixels; 0 means the default (13)"),
   field(
@@ -2314,7 +2317,7 @@ const globalPrefs: Field[] = [
   emptyLine(),
   struct("CustomAI", customAI, "settings for an OpenAI-compatible Chat Completions provider").ver("3.7"),
   emptyLine(),
-  struct("AIChat", aiChat, "appearance of the AI chat sidebar, shared by all backends").ver("3.7"),
+  struct("AIChat", aiChat, "appearance and editing of the AI chat sidebar, shared by all backends").ver("3.7"),
   emptyLine(),
   field(
     "AIChatSidebarDx",

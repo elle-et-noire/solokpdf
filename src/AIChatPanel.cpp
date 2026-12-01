@@ -14,6 +14,7 @@
 #include "base/Win.h"
 #include "base/UITask.h"
 #include <commctrl.h>
+#include <imm.h>
 
 #include "gui/Dpi.h"
 
@@ -34,6 +35,7 @@
 #include "MainWindow.h"
 #include "AIChatTypes.h"
 #include "WindowTab.h"
+#include "SumatraConfig.h"
 #include "SumatraPDF.h"
 #include "Translations.h"
 #include "Theme.h"
@@ -176,6 +178,36 @@ static void UpdateAIChatPanelTitle(MainWindow* win, int labelDx) {
 
 // --- Layout ---
 
+using ChatEditMode = MainWindow::ChatEditMode;
+
+static void SetChatEditMode(MainWindow* win, ChatEditMode mode) {
+    ChatEditMode previous = win->aiChatEditMode;
+    if (previous == mode) return;
+
+    win->aiChatEditMode = mode;
+    HWND input = win->aiChatInput->hwnd;
+    // Preserve the input's IME context for Insert without changing the shared IME state.
+    if (mode == ChatEditMode::Normal) {
+        win->aiChatInputContext = ImmAssociateContext(input, nullptr);
+    } else if (previous == ChatEditMode::Normal) {
+        ImmAssociateContext(input, (HIMC)win->aiChatInputContext);
+        win->aiChatInputContext = nullptr;
+    }
+    auto* label = win->aiChatEditLabel;
+    label->SetText(mode == ChatEditMode::Normal ? StrL("Normal") : StrL("Insert"));
+    label->Invalidate();
+}
+
+static bool UpdateChatEditMode(MainWindow* win) {
+    bool enabled = kHasChatVimEditing && gSettings->aiChat.vimEditing && IsWindowEnabled(win->aiChatInput->hwnd);
+    bool active = win->aiChatEditMode != ChatEditMode::Text;
+    if (enabled == active || win->aiChatComposing) return false;
+
+    SetChatEditMode(win, enabled ? ChatEditMode::Normal : ChatEditMode::Text);
+    win->aiChatEditLabel->SetIsVisible(enabled);
+    return true;
+}
+
 static void LayoutAIChatBox(MainWindow* win) {
     if (!win->aiChatLayout) {
         return;
@@ -185,6 +217,7 @@ static void LayoutAIChatBox(MainWindow* win) {
         return;
     }
 
+    UpdateChatEditMode(win);
     UpdateAIChatPanelTitle(win, rc.dx);
     auto* model = win->aiChatModelBtn;
     if (model->tooltip) {
@@ -2139,21 +2172,95 @@ static void SendAIChatMessage(MainWindow* win) {
 
 // --- WndProcs ---
 
-static LRESULT CALLBACK WndProcAIChatInput(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR /*idSubclass*/,
+static void MoveChatLineEdge(HWND hwnd, WPARAM key) {
+    DWORD start = 0;
+    SendMessageW(hwnd, EM_GETSEL, (WPARAM)&start, 0);
+    LRESULT line = SendMessageW(hwnd, EM_LINEFROMCHAR, start, 0);
+    LRESULT edge = SendMessageW(hwnd, EM_LINEINDEX, line, 0);
+    if (key == '$') edge += SendMessageW(hwnd, EM_LINELENGTH, edge, 0);
+    SendMessageW(hwnd, EM_SETSEL, edge, edge);
+    SendMessageW(hwnd, EM_SCROLLCARET, 0, 0);
+}
+
+static void ChatNormalChar(MainWindow* win, HWND hwnd, WPARAM key, LPARAM lp) {
+    WPARAM motion = 0;
+    switch (key) {
+        case 'i':
+            SetChatEditMode(win, ChatEditMode::Insert);
+            return;
+        case 'a':
+            DefSubclassProc(hwnd, WM_KEYDOWN, VK_RIGHT, lp);
+            SetChatEditMode(win, ChatEditMode::Insert);
+            return;
+        case 'h':
+            motion = VK_LEFT;
+            break;
+        case 'j':
+            motion = VK_DOWN;
+            break;
+        case 'k':
+            motion = VK_UP;
+            break;
+        case 'l':
+            motion = VK_RIGHT;
+            break;
+        case '0':
+        case '$':
+            MoveChatLineEdge(hwnd, key);
+            return;
+        case 'x':
+            motion = VK_DELETE;
+            break;
+        case 'u':
+            SendMessageW(hwnd, EM_UNDO, 0, 0);
+            return;
+        default:
+            return;
+    }
+    DefSubclassProc(hwnd, WM_KEYDOWN, motion, lp);
+}
+
+static LRESULT CALLBACK WndProcAIChatInput(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR idSubclass,
                                            DWORD_PTR data) {
     MainWindow* win = (MainWindow*)data;
+    if (msg == WM_DESTROY) {
+        RemoveWindowSubclass(hwnd, WndProcAIChatInput, idSubclass);
+        if (win->aiChatEditMode == ChatEditMode::Normal) ImmAssociateContext(hwnd, (HIMC)win->aiChatInputContext);
+        return DefSubclassProc(hwnd, msg, wp, lp);
+    }
     if (msg == WM_SETTEXT) {
         LRESULT result = DefSubclassProc(hwnd, msg, wp, lp);
         OnChatInput(win);
         return result;
     }
-    if (msg == WM_KEYDOWN && (wp == VK_UP || wp == VK_DOWN) && !IsShiftPressed() && !IsCtrlPressed() &&
-        !IsAltPressed() && RecallChatPrompt(win, wp)) {
+    if (msg == WM_IME_STARTCOMPOSITION) {
+        if (win->aiChatEditMode == ChatEditMode::Normal) return 0;
+        win->aiChatComposing = true;
+    } else if (msg == WM_IME_ENDCOMPOSITION) {
+        LRESULT result = DefSubclassProc(hwnd, msg, wp, lp);
+        win->aiChatComposing = false;
+        if (UpdateChatEditMode(win)) LayoutAIChatBox(win);
+        return result;
+    }
+    if (win->aiChatComposing) return DefSubclassProc(hwnd, msg, wp, lp);
+
+    ChatEditMode mode = win->aiChatEditMode;
+    if (msg == WM_KEYDOWN && wp == VK_ESCAPE && mode != ChatEditMode::Text && GetFocus() == hwnd) {
+        SetChatEditMode(win, ChatEditMode::Normal);
+        return 0;
+    }
+    if (mode != ChatEditMode::Normal && msg == WM_KEYDOWN && (wp == VK_UP || wp == VK_DOWN) && !IsShiftPressed() &&
+        !IsCtrlPressed() && !IsAltPressed() && RecallChatPrompt(win, wp)) {
         return 0;
     }
     if (wp == VK_RETURN && !IsShiftPressed()) {
         if (msg == WM_KEYDOWN) SendAIChatMessage(win);
         if (msg == WM_KEYDOWN || msg == WM_CHAR) return 0;
+    }
+    if (mode == ChatEditMode::Normal && msg == WM_CHAR &&
+        (wp >= ' ' || wp == VK_BACK || wp == VK_TAB || wp == VK_RETURN || wp == VK_ESCAPE)) {
+        if (GetFocus() == hwnd) ChatNormalChar(win, hwnd, wp, lp);
+        return 0;
     }
     return DefSubclassProc(hwnd, msg, wp, lp);
 }
@@ -2609,6 +2716,9 @@ void CreateAIChatPanel(MainWindow* win) {
     win->aiChatScope = NewVirtText({.font = font, .ellipsis = true});
     win->aiChatContextNotice = NewVirtText({.font = font, .ellipsis = true});
     win->aiChatContextNotice->SetIsVisible(false);
+    win->aiChatEditLabel = NewVirtText({.font = font});
+    win->aiChatEditLabel->name = StrL("chat-edit-mode");
+    win->aiChatEditLabel->SetIsVisible(false);
     win->aiChatAttachBtn = NewThemedButton(win->hwndAiChatBox, StrL("+"), font, false);
     win->aiChatAttachBtn->SetTooltip(StrL("PDF attachments"));
     win->aiChatAttachBtn->onClick = MkFunc0(ToggleChatAttachments, win);
@@ -2656,6 +2766,7 @@ void CreateAIChatPanel(MainWindow* win) {
         vbox->AddChild(win->aiChatAttachPage);
         vbox->AddChild(win->aiChatPageRange);
         vbox->AddChild(win->aiChatPageImages);
+        vbox->AddChild(win->aiChatEditLabel);
         vbox->AddChild(win->aiChatInput);
 
         auto* actions = new Wrap();
@@ -2703,6 +2814,7 @@ void UpdateAIChatDpi(MainWindow* win, int dpi) {
     win->aiChatAttachBtn->font = font;
     win->aiChatScope->font = font;
     win->aiChatContextNotice->font = font;
+    win->aiChatEditLabel->font = font;
     int padY = DpiScaleByDpi(dpi, 5);
     int padX = DpiScaleByDpi(dpi, 12);
     VirtButton* buttons[] = {win->aiChatAttachBtn, win->aiChatDetailsBtn,     win->aiChatRenameBtn,
@@ -2897,6 +3009,10 @@ void DestroyAIChatPanel(MainWindow* win) {
     win->aiChatDetailsBtn = nullptr;
     win->aiChatActionBtn = nullptr;
     win->aiChatInput = nullptr;
+    win->aiChatEditLabel = nullptr;
+    win->aiChatEditMode = ChatEditMode::Text;
+    win->aiChatInputContext = nullptr;
+    win->aiChatComposing = false;
 
     if (win->aiChatSplitter) {
         // owned by the frame's content row, so just park it

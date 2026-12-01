@@ -386,6 +386,7 @@ static const StructInfo gCustomAIInfo = {
 static_assert(dimof(gCustomAIFields) == 8);
 
 static const FieldInfo gAIChatFields[] = {
+    {offsetof(AIChat, vimEditing), SettingType::Bool, false, !kHasChatVimEditing},
     {offsetof(AIChat, fontName), SettingType::String, (intptr_t)""},
     {offsetof(AIChat, fontSize), SettingType::Int, 0},
     {offsetof(AIChat, lineSpacing), SettingType::Float, (intptr_t)"0"},
@@ -396,13 +397,14 @@ static const StructInfo gAIChatInfo = {
     sizeof(AIChat),
     (u16)dimof(gAIChatFields),
     gAIChatFields,
-    "FontName\0FontSize\0LineSpacing\0MessagePadding\0Bubbles",
-    "font of the chat messages; empty uses Segoe UI\0font size of the chat messages in pixels; 0 means the default "
-    "(13)\0line-height multiplier for chat text (e.g. 1.6); 0 means the default (1.5). values from 1 to 3 are "
-    "accepted\0space inside a message box in pixels; -1 means the default (8)\0if true, your questions and the replies "
-    "are shown in message boxes; if false, as plain text separated by lines",
+    "VimEditing\0FontName\0FontSize\0LineSpacing\0MessagePadding\0Bubbles",
+    "if true, use Vim-style editing in the SolokPDF chat input\0font of the chat messages; empty uses Segoe UI\0font "
+    "size of the chat messages in pixels; 0 means the default (13)\0line-height multiplier for chat text (e.g. 1.6); 0 "
+    "means the default (1.5). values from 1 to 3 are accepted\0space inside a message box in pixels; -1 means the "
+    "default (8)\0if true, your questions and the replies are shown in message boxes; if false, as plain text "
+    "separated by lines",
     false};
-static_assert(dimof(gAIChatFields) == 5);
+static_assert(dimof(gAIChatFields) == 6);
 
 static const char* gEnumAnnotationsFreeTextAlignment[] = {"left", "center", "right", nullptr};
 static const char* gEnumAnnotationsTextIconType[] = {"",     "comment",   "help", "insert", "key", "new paragraph",
@@ -1489,9 +1491,9 @@ const StructInfo gSettingsInfo = {
     "available\0\0customization options for HTML UI. If UseFixedPageUI is true, MuPDF is used; otherwise WebView2 "
     "browser view is used when available\0\0settings for the Claude Code chat sidebar\0\0settings for the Grok Build "
     "chat sidebar\0\0settings for the OpenAI Codex chat sidebar\0\0settings for the Antigravity chat "
-    "sidebar\0\0settings for an OpenAI-compatible Chat Completions provider\0\0appearance of the AI chat sidebar, "
-    "shared by all backends\0\0width of the AI chat sidebar (0 = use default); shared by Claude Code, Grok Build, and "
-    "OpenAI Codex (internal)\0\0remembered destination language for selection translation; empty uses OS UI "
+    "sidebar\0\0settings for an OpenAI-compatible Chat Completions provider\0\0appearance and editing of the AI chat "
+    "sidebar, shared by all backends\0\0width of the AI chat sidebar (0 = use default); shared by Claude Code, Grok "
+    "Build, and OpenAI Codex (internal)\0\0remembered destination language for selection translation; empty uses OS UI "
     "language\0remembered source language for selection translation; empty means Auto\0remembered engine for Translate "
     "Selection: Google, DeepL, Grok Build, Claude Code, OpenAI Codex or Antigravity\0\0default values for annotations "
     "in PDF documents\0\0list of additional external viewers for various file types. See [docs for more "

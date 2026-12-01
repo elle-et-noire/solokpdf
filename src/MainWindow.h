@@ -372,6 +372,15 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
     VirtButton* aiChatDetailsBtn = nullptr;
     VirtButton* aiChatActionBtn = nullptr;
     Edit* aiChatInput = nullptr;
+    VirtText* aiChatEditLabel = nullptr;
+    enum class ChatEditMode {
+        Text,
+        Normal,
+        Insert,
+    };
+    ChatEditMode aiChatEditMode = ChatEditMode::Text;
+    HANDLE aiChatInputContext = nullptr;
+    bool aiChatComposing = false;
     WebviewWnd* aiChatWebView = nullptr;
     bool aiChatWebViewReady = false;
     int aiChatCitationViewId = 0;

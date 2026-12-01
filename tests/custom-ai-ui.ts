@@ -9,9 +9,13 @@ import {
   activateTestFrame,
   canActivateTestFrame,
   choosePopupCommand,
+  clickAt,
   moveTestCursor,
+  paletteSetText,
+  paletteState,
   sendCommandSync,
   waitForContextMenu,
+  waitForPalette,
 } from "./win-automation.ts";
 import {
   BM_SETCHECK,
@@ -22,8 +26,10 @@ import {
   GWL_STYLE,
   MK_LBUTTON,
   VK_DOWN,
+  VK_ESCAPE,
   VK_RETURN,
   VK_UP,
+  WM_CHAR,
   WM_COMMAND,
   WM_KEYDOWN,
   WM_LBUTTONDOWN,
@@ -34,6 +40,7 @@ import {
   findTopWindow,
   getClassName,
   getControlText,
+  getFocusedHwnd,
   getPopupMenuHandle,
   getMenuItemId,
   postMessage,
@@ -49,6 +56,8 @@ import {
 } from "./winapi.ts";
 
 const BM_CLICK = 0x00f5;
+const WM_IME_STARTCOMPOSITION = 0x010d;
+const WM_IME_ENDCOMPOSITION = 0x010e;
 
 type ChatBody = { model: string; messages: { role: string; content: string }[] };
 
@@ -62,6 +71,37 @@ function chatInput(frame: number): number {
     return true;
   });
   return input;
+}
+
+async function chatEditMode(client: ControlClient, panel: number): Promise<string> {
+  const rows = await client.virtTree();
+  return rows.find((row) => row.hwnd === panel && row.name === "chat-edit-mode")?.text ?? "";
+}
+
+async function commitJapanese(client: ControlClient, input: number): Promise<void> {
+  const ime = (action: string) => client.request(ControlCommand.TestVimKeys, [action, ""]);
+  const [status, result] = await ime("ime-start");
+  if (status === 2 && process.env.SOLOKPDF_REQUIRE_JAPANESE_IME !== "1") {
+    console.log(`Custom AI chat IME: ${result}; checking committed text messages`);
+    for (const ch of "かな") sendMessage(input, WM_CHAR, ch.charCodeAt(0), 1);
+    return;
+  }
+  assert.equal(status, 0, String(result));
+  try {
+    await pollUntil(
+      () => ime("ime-state"),
+      ([code, state]) => code === 0 && String(state).includes("composing=1"),
+    );
+    const [code, value] = await ime("ime-commit");
+    assert.equal(code, 0, String(value));
+    await pollUntil(
+      () => getControlText(input),
+      (text) => text === "かな",
+    );
+  } finally {
+    const [code, value] = await ime("ime-close");
+    assert.equal(code, 0, String(value));
+  }
 }
 
 function pageOption(panel: number): number {
@@ -186,6 +226,9 @@ export async function testit(): Promise<void> {
           await later(count);
         };
         const idle = () => pollUntil(() => isWindowEnabled(session), Boolean);
+        assert.equal(await chatEditMode(client, panel), "");
+        sendMessage(input, WM_CHAR, "i".charCodeAt(0), 1);
+        assert.equal(getControlText(input), "i", "Vim editing should be off by default");
         await send("first message", 1);
         await idle();
         await checkChatUsage(client, panel, "Last input: 120 tokens");
@@ -392,7 +435,108 @@ export async function testit(): Promise<void> {
           error: "Deleting diagnostics left a current or legacy log on disk",
         });
 
-        writeFileSync(configPath, settings("invalid"));
+        const vimSettingsBlock = "\nAIChat [\n VimEditing = true\n]\n";
+        const vimSettings = settings(endpoint, "replacement-fixture-secret") + vimSettingsBlock;
+        writeFileSync(configPath, vimSettings);
+        const mode = () => chatEditMode(client, panel);
+        await pollUntil(mode, (value) => value === "Normal");
+        const focusInput = async () => {
+          await clickAt(input, 8, 8, 0, 0, client);
+          assert.equal(getFocusedHwnd(frame), input);
+        };
+        await focusInput();
+        const chars = (keys: string) => {
+          for (const key of keys) sendMessage(input, WM_CHAR, key.charCodeAt(0), 1);
+        };
+        const key = (vk: number) => sendMessage(input, WM_KEYDOWN, vk, 1);
+        sendText(input, "one\r\ntwo");
+        chars("0jxk0x");
+        assert.equal(getControlText(input), "ne\r\nwo");
+        sendText(input, "abc");
+        chars("zh0lx");
+        assert.equal(getControlText(input), "ac");
+        chars("u");
+        assert.equal(getControlText(input), "abc");
+        chars("$a!");
+        assert.equal(await mode(), "Insert");
+        assert.equal(getControlText(input), "abc!");
+        postMessage(input, WM_KEYDOWN, VK_ESCAPE, 1);
+        await pollUntil(mode, (value) => value === "Normal");
+        assert.equal(getControlText(input), "abc!");
+
+        sendText(input, "");
+        key(VK_UP);
+        assert.equal(getControlText(input), "", "Normal Up should only move the caret");
+        chars("i");
+        sendMessage(input, WM_IME_STARTCOMPOSITION, 0, 0);
+        key(VK_UP);
+        assert.equal(getControlText(input), "", "IME Up recalled a question");
+        chars("compose");
+        key(VK_ESCAPE);
+        key(VK_RETURN);
+        assert.equal(await mode(), "Insert", "IME Escape changed the edit mode");
+        assert.equal(getControlText(input), "compose", "IME Enter changed the draft");
+        assert.equal(requests.length, 15, "IME Enter sent a question");
+        sendMessage(input, WM_IME_ENDCOMPOSITION, 0, 0);
+        sendText(input, "");
+        key(VK_UP);
+        assert.equal(getControlText(input), "detailed logging question");
+        key(VK_DOWN);
+        assert.equal(getControlText(input), "");
+        await commitJapanese(client, input);
+        assert.equal(getControlText(input), "かな");
+
+        if (canActivateTestFrame()) {
+          writeFileSync(configPath, vimSettings + "VimKeys = true\n");
+          const vimState = async () => String((await client.request(ControlCommand.TestVimKeys, ["state", ""]))[1]);
+          await pollUntil(vimState, (value) => value.startsWith("mode=1 "));
+          await focusInput();
+          key(VK_ESCAPE);
+          postMessage(input, WM_KEYDOWN, "G".charCodeAt(0), 1);
+          assert.match(await vimState(), /focus=0 .*prefix=-/);
+          await activateTestFrame(client);
+          postMessage(getFocusedHwnd(frame), WM_KEYDOWN, "G".charCodeAt(0), 1);
+          await pollUntil(vimState, (value) => value.includes("prefix=g"));
+          await focusInput();
+          assert.equal(await mode(), "Normal");
+          assert.equal(getControlText(input), "かな", "Focus change discarded the draft");
+        }
+
+        await send("stop me in Vim mode", 16);
+        await focusInput();
+        key(VK_ESCAPE);
+        chars("i");
+        chars("draft");
+        key(VK_ESCAPE);
+        assert.equal(await mode(), "Normal");
+        assert.ok(pending.has("stop me in Vim mode"), "Escape interrupted the response");
+        await clickChatButton(client, panel, "Stop");
+        await idle();
+        assert.equal(getControlText(input), "draft");
+        sendCommandSync(frame, cmdId("CmdCommandPalette"));
+        const palette = await waitForPalette(client, frame);
+        assert.ok(palette.edit);
+        const query = "=AIChat.VimEditing";
+        await paletteSetText(client, palette, query);
+        await pollUntil(
+          () => paletteState(client),
+          (state) => state.items === 1 && state.selText === "AIChat.VimEditing" && state.selValue === "true",
+          { error: (state) => `Vim editing setting did not appear: ${state.raw}` },
+        );
+        postMessage(palette.edit, WM_KEYDOWN, VK_RETURN, 1);
+        await pollUntil(mode, (value) => value === "", { error: "Palette did not turn off Vim editing" });
+        postMessage(palette.edit, WM_KEYDOWN, VK_ESCAPE, 1);
+        await pollUntil(
+          () => paletteState(client),
+          (state) => !state.open,
+        );
+        await focusInput();
+        sendText(input, "");
+        chars("i");
+        assert.equal(getControlText(input), "i", "Disabling Vim editing did not restore normal typing");
+
+        writeFileSync(configPath, settings("invalid") + vimSettingsBlock);
+        await pollUntil(mode, (value) => value === "Normal");
         await pollUntil(
           () => getControlText(session),
           (text) => text === "+ New Session",
@@ -400,7 +544,7 @@ export async function testit(): Promise<void> {
         sendText(input, "draft after invalid settings");
         sendMessage(input, WM_KEYDOWN, VK_RETURN, 0);
         assert.equal(getControlText(input), "draft after invalid settings");
-        assert.equal(requests.length, 15);
+        assert.equal(requests.length, 16);
       },
       ["-appdata", appdata, "-log-to-file", log, doc, secondDoc],
     );

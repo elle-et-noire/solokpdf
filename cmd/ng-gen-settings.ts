@@ -779,6 +779,9 @@ const customAI: Field[] = [
 ];
 
 const aiChat: Field[] = [
+  field("VimEditing", Bool, false, "if true, use Vim-style editing in the SolokPDF chat input")
+    .internal()
+    .omitFromDocs(),
   field("FontName", Str, "", "font of the chat messages; empty uses Segoe UI"),
   field("FontSize", Int, 0, "font size of the chat messages in pixels; 0 means the default (13)"),
   field(
