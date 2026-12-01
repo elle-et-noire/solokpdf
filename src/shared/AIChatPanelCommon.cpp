@@ -82,6 +82,13 @@ void WebViewAppendText(MainWindow* win, Str text) {
 }
 
 void WebViewAddUser(MainWindow* win, Str text) {
+#if !defined(SUMATRA_NG)
+    if (AIChatTabState* st = GetTabState(win->CurrentTab(), win->aiChatProvider)) {
+        if (!st->prompts) st->prompts = new StrVec();
+        st->prompts->AppendNonEmpty(text);
+        st->promptIndex = -1;
+    }
+#endif
     TempStr js = fmt("addUser('%s')", AIChatJsEscapeTemp(text));
     WebViewEval(win, js);
 }
@@ -412,8 +419,10 @@ static void ApplyAIChatUpdate(MainWindow* win, AIChatProvider* p, AIChatUpdateDa
                     str::FreePtr(&st->codexNewDocument);
                     str::FreePtr(&st->codexNewQuestion);
                 }
-#endif
+                SetAIChatSessionId(st, data->text);
+#else
                 str::ReplaceWithCopy(&st->sessionId, data->text);
+#endif
             }
             break;
         case AIChatUpdateType::Finished:
@@ -450,6 +459,7 @@ static void OnAIChatUpdate(AIChatUpdateData* data) {
 // per stream, not global: a chat streaming on its reader thread while a
 // one-shot request parses must keep its own output
 void AIChatPostUpdate(AIChatStreamCtx* ctx, AIChatUpdateType type, Str text, Str details) {
+    if (type == AIChatUpdateType::Finished) ctx->finished = true;
     if (AIChatCaptureSink* capture = ctx->capture) {
         if (type == AIChatUpdateType::Text) {
             capture->text.Append(text ? text : Str(""));

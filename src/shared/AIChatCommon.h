@@ -75,6 +75,7 @@ enum class AIChatJobState {
     Unknown
 };
 bool AIChatLaunchTurnProcess(Str cmdLine, Str cwd, AIChatPromptMode mode, AIChatProcessLaunchResult* out);
+int AIChatReadTurnPipe(HANDLE pipe, HANDLE process, char* buf, int size);
 bool AIChatStopJob(void* job);
 AIChatJobState AIChatGetJobState(void* job);
 bool AIChatUsesPageContext(int provider);
@@ -115,6 +116,7 @@ struct AIChatStreamCtx {
     int turnId = 0; // AIChatTabState::turnId of the turn this streams
     // a one-shot request collects its output here instead of the chat panel
     struct AIChatCaptureSink* capture = nullptr;
+    bool finished = false;
 };
 
 void AIChatPostUpdate(AIChatStreamCtx* ctx, AIChatUpdateType type, Str text, Str details = {});

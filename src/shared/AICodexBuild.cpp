@@ -306,6 +306,7 @@ struct CodexChatPipe {
     HANDLE read;
     HANDLE write;
     HANDLE interrupt;
+    HANDLE process;
     str::Builder pending;
     bool connected = true;
 
@@ -325,20 +326,17 @@ struct CodexChatPipe {
         if (!str::CutChar(ToStr(pending), '\n', &line, nullptr)) {
             constexpr int kMaxReplyBytes = 8 * 1024 * 1024;
             char buf[4096];
-            DWORD available = 0, n = 0;
-            if (len(pending) >= kMaxReplyBytes || !PeekNamedPipe(read, nullptr, 0, nullptr, &available, nullptr)) {
+            if (len(pending) >= kMaxReplyBytes) {
                 connected = false;
                 return {};
             }
-            if (!available) {
-                SleepInMs(10);
-                return {};
-            }
-            if (!ReadFile(read, buf, std::min<DWORD>(available, dimof(buf)), &n, nullptr) || !n) {
+            int n = AIChatReadTurnPipe(read, process, buf, sizeofi(buf));
+            if (n < 0) {
                 connected = false;
-                return {};
+                return str::DupTemp(ToStr(pending));
             }
-            pending.Append(Str(buf, (int)n));
+            if (n == 0) return {};
+            pending.Append(Str(buf, n));
             if (!str::CutChar(ToStr(pending), '\n', &line, nullptr)) return {};
         }
         Str copy = str::DupTemp(line);
@@ -488,7 +486,7 @@ static void CollectCodexTurn(CodexChatPipe& pipe, Str threadId, AIChatStreamCtx&
 
 CodexChatResult RunCodexChat(const AIChatProcessLaunchResult& process, HANDLE interrupt, const AIChatCmdArgs& args,
                              Str prompt, AIChatStreamCtx& stream, Func0 publishPages) {
-    CodexChatPipe pipe{process.hReadPipe, process.hWritePipe, interrupt};
+    CodexChatPipe pipe{process.hReadPipe, process.hWritePipe, interrupt, process.hProcess};
     if (!InitCodexChat(pipe)) return CodexChatResult::Unavailable;
     if (pipe.IsInterrupted()) return CodexChatResult::Finished;
     Str reply;
@@ -1065,6 +1063,9 @@ struct CodexBuildProvider : AIChatProvider {
             TempStr message = CodexErrorMessageTemp(line);
             AIChatPostUpdate(ctx, AIChatUpdateType::Error,
                              fmt("%s\nCheck that the installed Codex CLI supports the selected model.", message));
+#if !defined(SUMATRA_NG)
+            AIChatPostUpdate(ctx, AIChatUpdateType::Finished, {});
+#endif
             return;
         }
 
@@ -1094,6 +1095,9 @@ struct CodexBuildProvider : AIChatProvider {
             }
         } else if (eventType && str::Eq(eventType, StrL("turn.completed"))) {
             AIChatPostUpdate(ctx, AIChatUpdateType::Flush, {});
+#if !defined(SUMATRA_NG)
+            AIChatPostUpdate(ctx, AIChatUpdateType::Finished, {});
+#endif
         }
     }
 };

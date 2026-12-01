@@ -20,7 +20,9 @@ import {
   ES_MULTILINE,
   GWL_STYLE,
   MK_LBUTTON,
+  VK_DOWN,
   VK_RETURN,
+  VK_UP,
   WM_COMMAND,
   WM_KEYDOWN,
   WM_LBUTTONDOWN,
@@ -186,6 +188,13 @@ export async function testit(): Promise<void> {
         sendCommandSync(frame, cmdId("CmdAIChatWithCustomAPI"));
         const input = await pollUntil(() => chatInput(frame), Boolean, { error: "Custom AI input did not appear" });
         assert.ok(!existsSync(detailsLog), "Expired diagnostic file was retained on startup");
+        const panel = getParentWindow(input);
+        let session = 0;
+        enumChildWindows(panel, (hwnd) => {
+          if (!session && getClassName(hwnd) === "ComboBox") session = hwnd;
+          return true;
+        });
+        if (!session) throw new Error("Missing Custom AI session controls");
         const tabs = await client.selectTab();
         const otherTab = tabs.idx === 0 ? 1 : 0;
         const later = async (count: number) =>
@@ -198,11 +207,23 @@ export async function testit(): Promise<void> {
           sendMessage(input, WM_KEYDOWN, VK_RETURN, 0);
           await later(count);
         };
-        const idle = () => pollUntil(() => isWindowEnabled(input), Boolean);
+        const idle = () => pollUntil(() => isWindowEnabled(session), Boolean);
         await send("first message", 1);
         await idle();
         await send("second message", 2);
         await idle();
+        for (const [key, prompt] of [
+          [VK_UP, "second message"],
+          [VK_UP, "first message"],
+          [VK_DOWN, "second message"],
+          [VK_DOWN, ""],
+        ] as const) {
+          sendMessage(input, WM_KEYDOWN, key, 0);
+          assert.equal(getControlText(input), prompt);
+        }
+        sendText(input, "editing my own question");
+        sendMessage(input, WM_KEYDOWN, VK_UP, 0);
+        assert.equal(getControlText(input), "editing my own question");
         if (
           requests[0]!.messages.length !== 1 ||
           requests[1]!.messages.length !== 3 ||
@@ -210,27 +231,28 @@ export async function testit(): Promise<void> {
         ) {
           throw new Error("Custom AI did not preserve multi-turn history");
         }
-        const panel = getParentWindow(input);
-        let session = 0;
-        enumChildWindows(panel, (hwnd) => {
-          if (!session && getClassName(hwnd) === "ComboBox") session = hwnd;
-          return true;
-        });
-        if (!session) throw new Error("Missing Custom AI session/Stop controls");
         sendText(input, "draft for first conversation");
         chooseCombo(panel, session, 0);
+        assert.equal(getControlText(input), "");
+        sendMessage(input, WM_KEYDOWN, VK_UP, 0);
         assert.equal(getControlText(input), "");
         sendText(input, "draft for a new conversation");
         chooseCombo(panel, session, 1);
         assert.equal(getControlText(input), "draft for first conversation");
+        sendText(input, "");
+        sendMessage(input, WM_KEYDOWN, VK_UP, 0);
+        assert.equal(getControlText(input), "second message");
         chooseCombo(panel, session, 0);
         assert.equal(getControlText(input), "draft for a new conversation");
         await send("new session", 3);
         await idle();
         if (requests[2]!.messages.length !== 1) throw new Error("New Session retained the previous conversation");
         await send("stop me", 4);
+        assert.ok(isWindowEnabled(input), "Custom AI input must allow drafting during a turn");
+        sendText(input, "after stop");
         await clickChatButton(client, input, "input");
         await idle();
+        assert.equal(getControlText(input), "after stop");
         if (!readFileSync(log, "utf8").includes("AI chat: Stopped")) {
           throw new Error("Custom AI did not acknowledge the stopped request");
         }

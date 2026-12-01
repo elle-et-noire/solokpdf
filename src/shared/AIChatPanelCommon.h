@@ -42,6 +42,7 @@ enum class AIChatStopResult {
     Unconfirmed
 };
 void CompleteAIChatStop(MainWindow*, AIChatTabState*, AIChatStopResult);
+void SetAIChatSessionId(AIChatTabState*, Str id);
 #endif
 
 // implemented by each app

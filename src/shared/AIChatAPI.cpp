@@ -322,6 +322,7 @@ AIChatTabState::~AIChatTabState() {
     str::Free(chatPageRange);
     str::Free(sessionTitle);
     str::Free(pendingQuestion);
+    delete prompts;
     for (const auto& draft : drafts) {
         str::Free(draft.sessionId);
         str::Free(draft.text);
@@ -332,6 +333,7 @@ AIChatTabState::~AIChatTabState() {
         str::Free(session.identity);
         str::Free(session.messages);
         str::Free(session.chatLog);
+        delete session.prompts;
     }
 #endif
 }

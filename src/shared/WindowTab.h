@@ -93,6 +93,7 @@ struct AIChatSavedAPI {
     Str identity;
     Str messages;
     Str chatLog;
+    StrVec* prompts = nullptr;
     bool hasPages = false;
 };
 #endif
@@ -106,6 +107,8 @@ struct AIChatTabState {
     Str chatPageRange;
     Vec<AIChatDraft> drafts;
     Vec<AIChatSavedAPI> apiSessions;
+    StrVec* prompts = nullptr;
+    int promptIndex = -1;
     Str sessionTitle;
     Str pendingQuestion;
     bool apiHasPages = false;

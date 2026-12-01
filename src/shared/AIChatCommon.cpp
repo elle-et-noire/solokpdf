@@ -1213,6 +1213,22 @@ bool AIChatLaunchTurnProcess(Str cmdLine, Str cwd, AIChatPromptMode mode, AIChat
     return false;
 }
 
+// Drain output already written by the CLI even if a child still owns stdout.
+int AIChatReadTurnPipe(HANDLE pipe, HANDLE process, char* buf, int size) {
+    DWORD state = WaitForSingleObject(process, 0);
+    DWORD available = 0;
+    if (!PeekNamedPipe(pipe, nullptr, 0, nullptr, &available, nullptr)) return -1;
+    if (available > 0) {
+        DWORD read = 0;
+        if (!ReadFile(pipe, buf, std::min<DWORD>(available, size), &read, nullptr) || read == 0) return -1;
+        return (int)read;
+    }
+    if (state != WAIT_TIMEOUT) return -1;
+    constexpr DWORD kPipePollMs = 10;
+    WaitForSingleObject(process, kPipePollMs);
+    return 0;
+}
+
 AIChatJobState AIChatGetJobState(void* job) {
     JOBOBJECT_BASIC_ACCOUNTING_INFORMATION accounting{};
     if (!job || !QueryInformationJobObject(job, JobObjectBasicAccountingInformation, &accounting, sizeof(accounting),

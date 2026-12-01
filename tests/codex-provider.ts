@@ -53,7 +53,6 @@ import {
   GWL_STYLE,
   isWindowVisible,
   isWindowEnabled,
-  postMessage,
   sendCopyDataW,
   sendMessage,
   sendText,
@@ -61,6 +60,7 @@ import {
   VK_ESCAPE,
   VK_HOME,
   VK_RETURN,
+  VK_UP,
   waitForTopWindow,
   waitForProcessExit,
   WM_COMMAND,
@@ -75,6 +75,13 @@ const BM_GETCHECK = 0x00f0;
 const BM_CLICK = 0x00f5;
 
 type ChatWindow = { client: ControlClient; frame: number; panel: number; input: number; log: string };
+
+async function clickChatStop(client: ControlClient, input: number): Promise<void> {
+  const panel = getParentWindow(input);
+  const rect = getWindowRect(input);
+  const origin = clientToScreen(panel, 0, 0);
+  await clickAt(panel, rect.right + 8 - origin.x, ((rect.top + rect.bottom) >> 1) - origin.y, 0, 0, client);
+}
 
 function findPageOption(panel: number, prefix: string): number {
   let page = 0;
@@ -112,7 +119,7 @@ async function checkPagePrompt(run: ChatWindow, expected: string): Promise<strin
   sendMessage(run.input, WM_KEYDOWN, VK_RETURN, 0);
   return pollUntil(
     () => readFileSync(run.log, "utf8"),
-    (log) => isWindowEnabled(run.input) && log.includes(`<<< text: ${expected}`),
+    (log) => isWindowEnabled(chatCombo(run.panel)) && log.includes(`<<< text: ${expected}`),
     { error: `Codex did not receive ${expected}` },
   );
 }
@@ -384,7 +391,7 @@ async function checkClaudePages(mockDir: string): Promise<void> {
         sendMessage(input, WM_KEYDOWN, VK_RETURN, 0);
         if (path === "moved" && getControlText(input) === question) sendMessage(input, WM_KEYDOWN, VK_RETURN, 0);
         return pollUntil(
-          () => (existsSync(captured) && isWindowEnabled(input) ? readFileSync(captured, "utf8") : ""),
+          () => (existsSync(captured) && isWindowEnabled(combo) ? readFileSync(captured, "utf8") : ""),
           Boolean,
         );
       };
@@ -399,8 +406,8 @@ async function checkClaudePages(mockDir: string): Promise<void> {
         if (selectedSession(combo) !== firstQuestion.slice(0, 47) + "...") {
           throw new Error(`Claude did not show the title during the first reply: ${selectedSession(combo)}`);
         }
-        if (!postMessage(panel, WM_KEYDOWN, VK_ESCAPE, 0)) throw new Error("Could not stop the new Claude session");
-        await pollUntil(() => isWindowEnabled(input), Boolean);
+        await clickChatStop(run.client, input);
+        await pollUntil(() => isWindowEnabled(combo), Boolean);
         unlinkSync(stopTrace);
         selectCombo(panel, combo, "+ New Session");
 
@@ -465,6 +472,9 @@ async function checkClaudePages(mockDir: string): Promise<void> {
         if (selectedSession(combo) !== question || !items.includes(legacy)) {
           throw new Error(`Claude did not automatically restore the document's session: ${items.join(", ")}`);
         }
+        sendMessage(input, WM_KEYDOWN, VK_UP, 0);
+        if (getControlText(input) !== question) throw new Error("Claude did not recall the restored prompt");
+        sendMessage(input, WM_KEYDOWN, VK_DOWN, 0);
       }
       await pollUntil(
         () =>
@@ -491,7 +501,7 @@ async function checkClaudePages(mockDir: string): Promise<void> {
           () => evalChat(chat, "document.body.textContent.includes('The selected model cannot read images')"),
           Boolean,
         );
-        await pollUntil(() => isWindowEnabled(input), Boolean);
+        await pollUntil(() => isWindowEnabled(combo), Boolean);
       }
       const page = findPageOption(panel, "Page");
       sendMessage(page, BM_CLICK, 0, 0);
@@ -503,8 +513,20 @@ async function checkClaudePages(mockDir: string): Promise<void> {
         sendText(input, "hold claude turn");
         sendMessage(input, WM_KEYDOWN, VK_RETURN, 0);
         await pollUntil(() => evalChat(chat, "document.body.textContent.includes('Claude partial')"), Boolean);
-        if (!postMessage(panel, WM_KEYDOWN, VK_ESCAPE, 0)) throw new Error("Could not send Escape to Claude chat");
-        await pollUntil(() => existsSync(stopTrace) && isWindowEnabled(input), Boolean);
+        if (!isWindowEnabled(input) || isWindowEnabled(combo)) throw new Error("Claude draft input is not editable");
+        const followUp = "draft while Claude is responding";
+        sendText(input, followUp);
+        sendMessage(input, WM_KEYDOWN, VK_RETURN, 0);
+        if (getControlText(input) !== followUp) throw new Error("Enter consumed the draft while Claude was responding");
+        sendMessage(input, WM_KEYDOWN, VK_ESCAPE, 0);
+        sendMessage(panel, WM_KEYDOWN, VK_ESCAPE, 0);
+        await evalChat(chat, "document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}))");
+        if (getControlText(input) !== followUp || isWindowEnabled(combo) || existsSync(stopTrace)) {
+          throw new Error("Escape interrupted the Claude turn or changed the draft");
+        }
+        await clickChatStop(run.client, input);
+        await pollUntil(() => existsSync(stopTrace) && isWindowEnabled(combo), Boolean);
+        if (getControlText(input) !== followUp) throw new Error("Stopping Claude lost the follow-up draft");
         if (JSON.parse(readFileSync(stopTrace, "utf8")).request.subtype !== "interrupt") {
           throw new Error("Claude did not receive an interrupt control request");
         }
@@ -759,9 +781,9 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
       }
       const image = turn.input[1].path;
       loadPng(image);
-      if (!postMessage(run.panel, WM_KEYDOWN, VK_ESCAPE, 0)) throw new Error("Could not send Escape to the chat");
+      await clickChatStop(run.client, run.input);
       await pollUntil(
-        () => isWindowEnabled(run.input) && readFileSync(run.log, "utf8").includes("AI chat: Stopped"),
+        () => isWindowEnabled(run.combo) && readFileSync(run.log, "utf8").includes("AI chat: Stopped"),
         Boolean,
       );
       await pollUntil(() => !existsSync(image), Boolean);
@@ -790,7 +812,7 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
       send("native follow-up");
       if (getControlText(run.input) === "native follow-up") sendMessage(run.input, WM_KEYDOWN, VK_RETURN, 0);
       await pollUntil(
-        () => isWindowEnabled(run.input) && readFileSync(run.log, "utf8").includes("<<< text: native follow-up"),
+        () => isWindowEnabled(run.combo) && readFileSync(run.log, "utf8").includes("<<< text: native follow-up"),
         Boolean,
       );
       const resume = readRequests().find(({ method }) => method === "thread/resume")?.params;
@@ -829,6 +851,27 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
   };
   await checkNativeTurn();
   if (process.argv.includes("--native-only")) return;
+  const checkCompletions = async () => {
+    const run = await open(docs[0]);
+    try {
+      for (const [question, answer] of [
+        ["complete-before-exit", "reply before exit"],
+        ["exit-with-stdout-child", "last reply without newline"],
+      ] as const) {
+        sendText(run.input, question);
+        sendMessage(run.input, WM_KEYDOWN, VK_RETURN, 0);
+        await pollUntil(
+          () => isWindowEnabled(run.combo) && readFileSync(run.log, "utf8").includes(`<<< text: ${answer}`),
+          Boolean,
+          { timeoutMs: 8000, error: `Codex did not finish ${question}` },
+        );
+      }
+    } finally {
+      await close(run);
+    }
+  };
+  await checkCompletions();
+  if (process.argv.includes("--completion-only")) return;
   const checkStops = async (run: Awaited<ReturnType<typeof open>>) => {
     const log = () => readFileSync(run.log, "utf8");
     const send = (text: string) => {
@@ -845,7 +888,7 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
     const waitForStop = async (pid: number, count: number) => {
       await pollUntil(
         () =>
-          isWindowEnabled(run.input) &&
+          isWindowEnabled(run.combo) &&
           waitForProcessExit(pid, 0) &&
           log().split("AI chat: Stopped").length === count + 1,
         Boolean,
@@ -861,26 +904,28 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
     const { idx: tabB } = await run.client.selectTab();
     if (tabA === tabB) throw new Error("The second Codex document did not open in a separate tab");
     sendCommandSync(run.frame, cmdId("CmdAIChatWithOpenAICodex"));
-    await pollUntil(() => isWindowVisible(run.input) && isWindowEnabled(run.input), Boolean);
+    await pollUntil(() => isWindowVisible(run.input) && isWindowEnabled(run.combo), Boolean);
     const childB = await hold("B");
 
     await run.client.selectTab(tabA);
-    const rect = getWindowRect(run.input);
-    const origin = clientToScreen(run.panel, 0, 0);
-    await clickAt(run.panel, rect.right + 8 - origin.x, ((rect.top + rect.bottom) >> 1) - origin.y, 0, 0, run.client);
+    await clickChatStop(run.client, run.input);
     await waitForStop(childA, 1);
     if (waitForProcessExit(childB, 0)) throw new Error("Stop terminated a different tab's child");
     send("Follow up after Stop");
-    await pollUntil(() => isWindowEnabled(run.input) && log().includes("Follow up after Stop"), Boolean);
+    await pollUntil(() => isWindowEnabled(run.combo) && log().includes("Follow up after Stop"), Boolean);
 
     await run.client.selectTab(tabB);
-    await pollUntil(() => isWindowVisible(run.input) && !isWindowEnabled(run.input), Boolean, {
-      error: "The second tab's running chat did not reopen",
-    });
-    if (!postMessage(run.panel, WM_KEYDOWN, VK_ESCAPE, 0)) throw new Error("Could not send Escape to the chat");
+    await pollUntil(
+      () => isWindowVisible(run.input) && isWindowEnabled(run.input) && !isWindowEnabled(run.combo),
+      Boolean,
+      {
+        error: "The second tab's running chat did not reopen",
+      },
+    );
+    await clickChatStop(run.client, run.input);
     await waitForStop(childB, 2);
-    send("Follow up after Escape");
-    await pollUntil(() => isWindowEnabled(run.input) && log().includes("Follow up after Escape"), Boolean);
+    send("Follow up in second tab");
+    await pollUntil(() => isWindowEnabled(run.combo) && log().includes("Follow up in second tab"), Boolean);
   };
   for (let i = 0; i < docs.length; i++) {
     const run = await open(docs[i]);
@@ -961,7 +1006,7 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
         () => {
           const log = readFileSync(run.log, "utf8");
           return (
-            isWindowEnabled(run.input) &&
+            isWindowEnabled(run.combo) &&
             log.includes(`${ids[2]} (resume)`) &&
             log.includes(`<<< text: small effort=${i === 0 ? "low" : "default"}`)
           );
@@ -1157,9 +1202,11 @@ export async function testit(): Promise<void> {
   writeFileSync(bat, `@echo off\r\n${script}\r\n`);
   const compile = Bun.spawnSync(["cmd.exe", "/d", "/c", bat]);
   if (compile.exitCode !== 0) throw new Error(compile.stderr.toString() + compile.stdout.toString());
-  if (!USE_NG && APP_NAME === "SolokPDF") await checkClaudePages(dir);
+  const completionOnly = process.argv.includes("--completion-only");
+  if (!completionOnly && !USE_NG && APP_NAME === "SolokPDF") await checkClaudePages(dir);
   if (process.argv.includes("--claude-pages-only")) return;
-  if (!USE_NG && APP_NAME === "SolokPDF" && !process.argv.includes("--wsl-pages-only")) await checkFolderChats(dir);
+  if (!completionOnly && !USE_NG && APP_NAME === "SolokPDF" && !process.argv.includes("--wsl-pages-only"))
+    await checkFolderChats(dir);
   if ([".codex", ".local"].some((root) => existsSync(join(homedir(), root, "bin", "codex.exe")))) {
     console.log("Skipping Codex mock test: a user CLI takes precedence over PATH");
     return;
