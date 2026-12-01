@@ -352,23 +352,14 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
     DropDown* aiChatModelCombo = nullptr;
     DropDown* aiChatEffortCombo = nullptr;
     StrVec aiChatEfforts;
-    enum class ChatOptions {
-        None,
-        Model,
-        Permissions
-    };
-    ChatOptions aiChatOptions = ChatOptions::None;
     DropDown* aiChatOptionCombo = nullptr;
     Checkbox* aiChatCheckbox = nullptr;
-    VirtButton* aiChatAttachBtn = nullptr;
-    bool aiChatAttachmentsOpen = false;
     Checkbox* aiChatAttachPage = nullptr;
     Edit* aiChatPageRange = nullptr;
     Checkbox* aiChatPageImages = nullptr;
     VirtText* aiChatScope = nullptr;
     VirtText* aiChatContextNotice = nullptr;
-    VirtButton* aiChatModelBtn = nullptr;
-    VirtButton* aiChatPermissionsBtn = nullptr;
+    VirtText* aiChatPermissionNotice = nullptr;
     VirtButton* aiChatDetailsBtn = nullptr;
     VirtButton* aiChatActionBtn = nullptr;
     Edit* aiChatInput = nullptr;

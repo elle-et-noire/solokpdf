@@ -219,15 +219,7 @@ static void LayoutAIChatBox(MainWindow* win) {
 
     UpdateChatEditMode(win);
     UpdateAIChatPanelTitle(win, rc.dx);
-    auto* model = win->aiChatModelBtn;
-    if (model->tooltip) {
-        int maxDx = rc.dx - model->textPadding.left - model->textPadding.right;
-        Str label = AIChatFitPanelTitleTemp(model->font, {}, model->tooltip, maxDx);
-        if (!str::Eq(label, model->s)) {
-            model->SetText(label);
-            model->Invalidate();
-        }
-    }
+    win->aiChatModelCombo->maxDx = rc.dx;
     LayoutTreeToSize(win->hwndAiChatBox, win->aiChatLayout, {rc.dx, rc.dy}, &win->aiChatRoot);
 
     // the webview is created lazily so it's not part of the layout; a flex
@@ -657,7 +649,6 @@ static void OnCodexEffortChange(MainWindow* win) {
     int idx = CbGetCurrentSelection(win->aiChatEffortCombo) - 1;
     p->SetEffort(idx >= 0 && idx < len(win->aiChatEfforts) ? win->aiChatEfforts[idx] : Str{});
     ScheduleSaveSettings();
-    UpdateChatScope(win);
 }
 
 static void ReadChatModel(MainWindow* win, AIChatProvider* p, const StrVec& models) {
@@ -674,7 +665,6 @@ static void OnCodexModelChange(MainWindow* win) {
     Str model = AIChatResolveModel(models, p->GetModel(), p->defaultModel);
     PopulateEffortCombo(win, p, model);
     ScheduleSaveSettings();
-    LayoutAIChatBox(win);
 }
 
 static bool RefreshAPIChat(MainWindow* win, Str model) {
@@ -804,16 +794,6 @@ static void SetAIChatImages(MainWindow* win) {
     UpdateChatScope(win);
 }
 
-static void ToggleChatAttachments(MainWindow* win) {
-    win->aiChatAttachmentsOpen = !win->aiChatAttachmentsOpen;
-    UpdateAIChatPanelForCurrentTab(win);
-}
-
-static void ToggleChatOptions(MainWindow* win, MainWindow::ChatOptions options) {
-    win->aiChatOptions = win->aiChatOptions == options ? MainWindow::ChatOptions::None : options;
-    UpdateAIChatPanelForCurrentTab(win);
-}
-
 void UpdateAIChatPanelForCurrentTab(MainWindow* win) {
     if (!win || !win->hwndAiChatBox) {
         return;
@@ -826,8 +806,6 @@ void UpdateAIChatPanelForCurrentTab(MainWindow* win) {
     bool enableOptions = supported && !working;
     bool codex = win->aiChatProvider == (int)AIChatBackend::Codex;
     bool custom = win->aiChatProvider == (int)AIChatBackend::CustomAPI;
-    bool model = supported && win->aiChatOptions == MainWindow::ChatOptions::Model;
-    bool permissions = supported && win->aiChatOptions == MainWindow::ChatOptions::Permissions;
 
     if (win->aiChatInput) {
         if (!supported) HwndMoveFocus(win->aiChatInput->hwnd, win->hwndAiChatBox);
@@ -847,19 +825,19 @@ void UpdateAIChatPanelForCurrentTab(MainWindow* win) {
         EnableWindow(win->aiChatSessionCombo->hwnd, enableOptions);
     }
     if (win->aiChatModelCombo) {
-        win->aiChatModelCombo->SetIsVisible(model);
+        win->aiChatModelCombo->SetIsVisible(supported);
         EnableWindow(win->aiChatModelCombo->hwnd, enableOptions);
     }
     if (win->aiChatEffortCombo) {
-        win->aiChatEffortCombo->SetIsVisible(model && codex);
+        win->aiChatEffortCombo->SetIsVisible(supported && codex);
         EnableWindow(win->aiChatEffortCombo->hwnd, enableOptions);
     }
     if (win->aiChatOptionCombo) {
-        win->aiChatOptionCombo->SetIsVisible(codex ? permissions : model && !custom);
+        win->aiChatOptionCombo->SetIsVisible(supported && !custom);
         EnableWindow(win->aiChatOptionCombo->hwnd, enableOptions);
     }
     if (win->aiChatCheckbox) {
-        win->aiChatCheckbox->SetIsVisible(permissions && !codex && !custom);
+        win->aiChatCheckbox->SetIsVisible(supported && !codex && !custom);
         EnableWindow(win->aiChatCheckbox->hwnd, enableOptions);
     }
     if (win->aiChatAttachPage) {
@@ -867,13 +845,9 @@ void UpdateAIChatPanelForCurrentTab(MainWindow* win) {
         bool pageContext = AIChatUsesPageContext(win->aiChatProvider);
         bool show = (pageContext || custom) && supported && dm;
         bool allowed = show && AIChatCanAttach(dm->GetEngine());
-        bool expanded = show && win->aiChatAttachmentsOpen;
-        win->aiChatAttachBtn->SetIsVisible(show);
-        win->aiChatAttachBtn->SetIsEnabled(enableOptions);
-        win->aiChatAttachBtn->SetText(expanded ? StrL("−") : StrL("+"));
-        win->aiChatAttachPage->SetIsVisible(expanded);
-        win->aiChatPageRange->SetIsVisible(expanded && pageContext && allowed);
-        win->aiChatPageImages->SetIsVisible(expanded && pageContext && allowed);
+        win->aiChatAttachPage->SetIsVisible(show);
+        win->aiChatPageRange->SetIsVisible(pageContext && allowed);
+        win->aiChatPageImages->SetIsVisible(pageContext && allowed);
         if (show) {
             bool text = allowed && (custom ? gSettings->customAI.includeCurrentPage : !st->omitChatPage);
             bool images = pageContext && allowed && st->chatPageImages;
@@ -886,8 +860,6 @@ void UpdateAIChatPanelForCurrentTab(MainWindow* win) {
             if (!str::Eq(range, win->aiChatPageRange->GetTextTemp())) win->aiChatPageRange->SetText(range);
         }
     }
-    win->aiChatModelBtn->SetIsEnabled(enableOptions);
-    win->aiChatPermissionsBtn->SetIsEnabled(enableOptions);
     win->aiChatDetailsBtn->SetIsEnabled(supported);
     UpdateChatAction(win);
     UpdateChatScope(win);
@@ -1664,27 +1636,26 @@ static void UpdateChatScope(MainWindow* win) {
     bool supported = IsAIChatSupportedForTab(tab);
     Str notice = {};
     Str attachment = supported ? ChatAttachmentTemp(tab, p, st, notice) : Str{};
-    Str model = win->aiChatModelCombo->GetTextTemp();
-    if (len(model) == 0) model = StrL("Default");
-    if (p->backend == AIChatBackend::Codex && p->GetEffort()) {
-        model = fmt("%s · %s", model, AIChatModelDisplayNameTemp(p->GetEffort(), {}));
-    } else if (p->backend != AIChatBackend::Codex && p->backend != AIChatBackend::CustomAPI) {
-        Str effort = win->aiChatOptionCombo->GetTextTemp();
-        if (effort) model = fmt("%s · %s", model, effort);
+    Str permissionNotice;
+    if (supported && !st->originalChatPath) {
+        if (p->backend == AIChatBackend::Codex) {
+            Str effective = ChatPermissionTemp(win, p, st);
+            if (!str::Eq(effective, win->aiChatOptionCombo->GetTextTemp())) {
+                permissionNotice = fmt("%s for this PDF", effective);
+            }
+        } else if (p->backend == AIChatBackend::Claude) {
+            permissionNotice = ChatPermissionTemp(win, p, st);
+        }
     }
-    Str permissions = supported ? ChatPermissionTemp(win, p, st) : Str{};
     win->aiChatScope->SetText(attachment);
     win->aiChatScope->SetIsVisible(len(attachment) > 0);
     win->aiChatScope->Invalidate();
     win->aiChatContextNotice->SetText(notice);
     win->aiChatContextNotice->SetIsVisible(len(notice) > 0);
     win->aiChatContextNotice->Invalidate();
-    win->aiChatModelBtn->SetTooltip(model);
-    win->aiChatModelBtn->SetIsVisible(supported);
-    win->aiChatPermissionsBtn->SetText(permissions);
-    win->aiChatPermissionsBtn->SetIsVisible(len(permissions) > 0);
-    win->aiChatPermissionsBtn->SetTooltip(permissions);
-    win->aiChatPermissionsBtn->Invalidate();
+    win->aiChatPermissionNotice->SetText(permissionNotice);
+    win->aiChatPermissionNotice->SetIsVisible(len(permissionNotice) > 0);
+    win->aiChatPermissionNotice->Invalidate();
     LayoutAIChatBox(win);
 }
 
@@ -2082,8 +2053,6 @@ static void SendAIChatMessage(MainWindow* win) {
 
     if (attach && !GetAIChatPages(st->chatPageRange, dm, pages)) {
         WebViewAddError(win, StrL("Enter a page number or a range such as 2-5 within this PDF."));
-        win->aiChatAttachmentsOpen = true;
-        UpdateAIChatPanelForCurrentTab(win);
         HwndSetFocus(win->aiChatPageRange->hwnd);
         return;
     }
@@ -2513,13 +2482,10 @@ static void SetPanelProvider(MainWindow* win, int providerId) {
         return;
     }
     win->aiChatProvider = providerId;
-    win->aiChatAttachmentsOpen = false;
-    win->aiChatOptions = MainWindow::ChatOptions::None;
     if (win->aiChatCheckbox) {
-        HwndSetText(win->aiChatCheckbox->hwnd, p->checkboxLabel);
+        win->aiChatCheckbox->SetText(p->checkboxLabel);
     }
-    win->aiChatAttachPage->SetText(p->backend == AIChatBackend::CustomAPI ? p->checkboxLabel
-                                                                          : StrL("Include page text"));
+    win->aiChatAttachPage->SetText(p->backend == AIChatBackend::CustomAPI ? p->checkboxLabel : StrL("Page text"));
     if (win->aiChatOptionCombo) {
         win->aiChatOptionCombo->SetItemsSeqStrings(p->optionItems);
     }
@@ -2664,7 +2630,6 @@ void CreateAIChatPanel(MainWindow* win) {
         win->aiChatCheckbox->onStateChanged = MkFunc0(UpdateChatScope, win);
     }
 
-    // input box
     {
         Checkbox::CreateArgs args;
         args.parent = win->hwndAiChatBox;
@@ -2678,11 +2643,12 @@ void CreateAIChatPanel(MainWindow* win) {
     {
         Edit::CreateArgs args;
         args.parent = win->hwndAiChatBox;
-        args.cueText = StrL("Page range (blank for current page)");
+        args.cueText = StrL("Current page");
         args.withBorder = true;
         args.font = font;
         win->aiChatPageRange = new Edit();
         win->aiChatPageRange->Create(args);
+        win->aiChatPageRange->idealDx = win->aiChatPageRange->maxDx = PlatformFontMeasureText(font, args.cueText).dx;
         EditSetFieldMargins(win->aiChatPageRange, win->hwndAiChatBox);
         SendMessageW(win->aiChatPageRange->hwnd, EM_SETLIMITTEXT, kAIChatRangeChars, 0);
         win->aiChatPageRange->SetIsVisible(false);
@@ -2693,7 +2659,7 @@ void CreateAIChatPanel(MainWindow* win) {
         Checkbox::CreateArgs args;
         args.parent = win->hwndAiChatBox;
         args.font = font;
-        args.text = StrL("Include page images");
+        args.text = StrL("Page images");
         win->aiChatPageImages = new Checkbox();
         win->aiChatPageImages->Create(args);
         win->aiChatPageImages->SetIsVisible(false);
@@ -2716,22 +2682,13 @@ void CreateAIChatPanel(MainWindow* win) {
     win->aiChatScope = NewVirtText({.font = font, .ellipsis = true});
     win->aiChatContextNotice = NewVirtText({.font = font, .ellipsis = true});
     win->aiChatContextNotice->SetIsVisible(false);
+    win->aiChatPermissionNotice = NewVirtText({.font = font, .ellipsis = true});
+    win->aiChatPermissionNotice->SetIsVisible(false);
     win->aiChatEditLabel = NewVirtText({.font = font});
     win->aiChatEditLabel->name = StrL("chat-edit-mode");
     win->aiChatEditLabel->SetIsVisible(false);
-    win->aiChatAttachBtn = NewThemedButton(win->hwndAiChatBox, StrL("+"), font, false);
-    win->aiChatAttachBtn->SetTooltip(StrL("PDF attachments"));
-    win->aiChatAttachBtn->onClick = MkFunc0(ToggleChatAttachments, win);
     win->aiChatDetailsBtn = NewThemedButton(win->hwndAiChatBox, StrL("Details…"), font, false);
     win->aiChatDetailsBtn->onClick = MkFunc0(ShowChatDetails, win);
-    win->aiChatModelBtn = NewThemedButton(win->hwndAiChatBox, StrL("Default"), font, false);
-    win->aiChatModelBtn->name = StrL("chat-model");
-    win->aiChatModelBtn->onClick =
-        MkFunc0(+[](MainWindow* w) { ToggleChatOptions(w, MainWindow::ChatOptions::Model); }, win);
-    win->aiChatPermissionsBtn = NewThemedButton(win->hwndAiChatBox, StrL("CLI permissions"), font, false);
-    win->aiChatPermissionsBtn->name = StrL("chat-permissions");
-    win->aiChatPermissionsBtn->onClick =
-        MkFunc0(+[](MainWindow* w) { ToggleChatOptions(w, MainWindow::ChatOptions::Permissions); }, win);
     win->aiChatActionBtn = NewThemedButton(win->hwndAiChatBox, StrL("Send"), font, false);
     win->aiChatActionBtn->onClick = MkFunc0(RunChatAction, win);
 
@@ -2756,32 +2713,36 @@ void CreateAIChatPanel(MainWindow* win) {
         win->aiChatWebViewSlot = new Spacer(0, 0);
         vbox->AddChild(win->aiChatWebViewSlot, 1);
 
+        auto* attachments = new Wrap();
+        attachments->alignCross = CrossAxisAlign::CrossCenter;
+        attachments->colGap = 4;
+        attachments->rowGap = 4;
+        attachments->AddChild(win->aiChatAttachPage);
+        attachments->AddChild(win->aiChatPageImages);
+        vbox->AddChild(attachments);
         auto* scopeRow = new HBox();
         scopeRow->alignCross = CrossAxisAlign::CrossCenter;
         scopeRow->gap = 4;
-        scopeRow->AddChild(win->aiChatAttachBtn);
+        scopeRow->AddChild(win->aiChatPageRange);
         scopeRow->AddChild(win->aiChatScope, 1);
         vbox->AddChild(scopeRow);
         vbox->AddChild(win->aiChatContextNotice);
-        vbox->AddChild(win->aiChatAttachPage);
-        vbox->AddChild(win->aiChatPageRange);
-        vbox->AddChild(win->aiChatPageImages);
         vbox->AddChild(win->aiChatEditLabel);
         vbox->AddChild(win->aiChatInput);
 
         auto* actions = new Wrap();
-        actions->alignCross = CrossAxisAlign::Stretch;
+        actions->alignCross = CrossAxisAlign::CrossCenter;
         actions->colGap = 4;
+        actions->rowGap = 4;
         auto* send = new Align(win->aiChatActionBtn);
         send->HAlign = AlignEnd;
-        actions->AddChild(win->aiChatModelBtn);
-        actions->AddChild(win->aiChatPermissionsBtn);
+        actions->AddChild(win->aiChatModelCombo);
+        actions->AddChild(win->aiChatEffortCombo);
+        actions->AddChild(win->aiChatOptionCombo);
+        actions->AddChild(win->aiChatCheckbox);
+        actions->AddChild(win->aiChatPermissionNotice);
         actions->AddChild(send, 1);
         vbox->AddChild(actions);
-        vbox->AddChild(win->aiChatModelCombo);
-        vbox->AddChild(win->aiChatEffortCombo);
-        vbox->AddChild(win->aiChatOptionCombo);
-        vbox->AddChild(win->aiChatCheckbox);
         win->aiChatLayout = vbox;
     }
 
@@ -2808,17 +2769,18 @@ void UpdateAIChatDpi(MainWindow* win, int dpi) {
     win->aiChatCheckbox->SetFont(font);
     win->aiChatAttachPage->SetFont(font);
     win->aiChatPageRange->SetFont(font);
+    win->aiChatPageRange->idealDx = win->aiChatPageRange->maxDx =
+        PlatformFontMeasureText(font, win->aiChatPageRange->cueText).dx;
     win->aiChatPageImages->SetFont(font);
     EditSetFieldMargins(win->aiChatPageRange, win->hwndAiChatBox);
     win->aiChatInput->SetFont(font);
-    win->aiChatAttachBtn->font = font;
     win->aiChatScope->font = font;
     win->aiChatContextNotice->font = font;
+    win->aiChatPermissionNotice->font = font;
     win->aiChatEditLabel->font = font;
     int padY = DpiScaleByDpi(dpi, 5);
     int padX = DpiScaleByDpi(dpi, 12);
-    VirtButton* buttons[] = {win->aiChatAttachBtn, win->aiChatDetailsBtn,     win->aiChatRenameBtn,
-                             win->aiChatModelBtn,  win->aiChatPermissionsBtn, win->aiChatActionBtn};
+    VirtButton* buttons[] = {win->aiChatDetailsBtn, win->aiChatRenameBtn, win->aiChatActionBtn};
     for (auto* button : buttons) {
         button->font = font;
         button->textPadding = Insets{padY, padX, padY, padX};
@@ -2907,7 +2869,6 @@ void OnAIChatTabChanged(MainWindow* win) {
     }
     WindowTab* tab = win->CurrentTab();
     win->aiChatRenaming = false;
-    win->aiChatOptions = MainWindow::ChatOptions::None;
 
     // the tab we switched to may have a different provider's panel open
     AIChatBackend open = AIChatGetTabPanelOpen(tab);
@@ -2995,17 +2956,14 @@ void DestroyAIChatPanel(MainWindow* win) {
     win->aiChatModelCombo = nullptr;
     win->aiChatEffortCombo = nullptr;
     win->aiChatEfforts.Reset();
-    win->aiChatOptions = MainWindow::ChatOptions::None;
     win->aiChatOptionCombo = nullptr;
     win->aiChatCheckbox = nullptr;
     win->aiChatAttachPage = nullptr;
-    win->aiChatAttachBtn = nullptr;
     win->aiChatPageRange = nullptr;
     win->aiChatPageImages = nullptr;
     win->aiChatScope = nullptr;
     win->aiChatContextNotice = nullptr;
-    win->aiChatModelBtn = nullptr;
-    win->aiChatPermissionsBtn = nullptr;
+    win->aiChatPermissionNotice = nullptr;
     win->aiChatDetailsBtn = nullptr;
     win->aiChatActionBtn = nullptr;
     win->aiChatInput = nullptr;

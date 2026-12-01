@@ -11,7 +11,7 @@ import {
 } from "node:fs";
 import { ptr } from "bun:ffi";
 import { delimiter, dirname, join } from "node:path";
-import { chatButton, checkChatUsage, clickChatButton } from "./ai-chat-ui.ts";
+import { checkChatUsage, clickChatButton } from "./ai-chat-ui.ts";
 import { type ControlClient, ControlCommand, withControlledSumatra } from "./control.ts";
 import {
   APP_NAME,
@@ -71,6 +71,7 @@ import {
 
 const CB_GETLBTEXT = 0x0148;
 const CB_GETCOUNT = 0x0146;
+const CB_GETDROPPEDSTATE = 0x0157;
 const CB_SETCURSEL = 0x014e;
 const DDE_COPYDATA = 0x44646557;
 const BM_GETCHECK = 0x00f0;
@@ -80,10 +81,6 @@ type ChatWindow = { client: ControlClient; frame: number; panel: number; input: 
 
 async function clickChatStop(client: ControlClient, input: number): Promise<void> {
   await clickChatButton(client, getParentWindow(input), "Stop");
-}
-
-async function openChatAttachments(client: ControlClient, panel: number): Promise<void> {
-  await clickChatButton(client, panel, "+");
 }
 
 async function checkMessageCopy(chat: ControlClient): Promise<void> {
@@ -143,7 +140,7 @@ function findPageRange(panel: number): number {
 }
 
 function enablePageImages(panel: number): void {
-  const images = findPageOption(panel, "Include page images");
+  const images = findPageOption(panel, "Page images");
   if (!images || !isWindowVisible(images) || !isWindowEnabled(images))
     throw new Error("Missing image attachment option");
   if (sendMessage(images, BM_GETCHECK, 0, 0) !== 0n) throw new Error("Page images must be opt-in");
@@ -162,7 +159,7 @@ async function checkPagePrompt(run: ChatWindow, expected: string): Promise<strin
 }
 
 async function checkCodexPage(run: ChatWindow): Promise<void> {
-  const page = findPageOption(run.panel, "Include page text");
+  const page = findPageOption(run.panel, "Page text");
   if (!page || sendMessage(page, BM_GETCHECK, 0, 0) !== 1n) {
     throw new Error("Current-page attachment must be selected by default");
   }
@@ -420,7 +417,6 @@ async function checkClaudePages(mockDir: string): Promise<void> {
         continue;
       }
       const chat = await waitChat(run.client, "claude");
-      await openChatAttachments(run.client, panel);
       const readPrompt = async (path = "original") => {
         if (existsSync(captured)) unlinkSync(captured);
         sendText(input, question);
@@ -434,6 +430,14 @@ async function checkClaudePages(mockDir: string): Promise<void> {
       const command = () =>
         [...readFileSync(log, "utf8").matchAll(/claude-code >>> cmd: ([^\r\n]*)/g)].at(-1)?.[1] ?? "";
       if (phase === "live") {
+        const permissions = findPageOption(panel, "Skip Permissions");
+        if (!permissions || !isWindowVisible(permissions) || !isWindowEnabled(permissions)) {
+          throw new Error("Claude's Skip Permissions checkbox must be directly available");
+        }
+        if (sendMessage(permissions, BM_GETCHECK, 0, 0) !== 0n) throw new Error("Skip Permissions must be opt-in");
+        sendMessage(permissions, BM_CLICK, 0, 0);
+        if (sendMessage(permissions, BM_GETCHECK, 0, 0) !== 1n) throw new Error("Skip Permissions did not toggle");
+        sendMessage(permissions, BM_CLICK, 0, 0);
         await checkChatScrollbars(run.frame, run.proc.pid!, chat);
         const firstQuestion = "hold claude turn and keep the first question as the conversation title";
         sendText(input, firstQuestion);
@@ -447,7 +451,7 @@ async function checkClaudePages(mockDir: string): Promise<void> {
         unlinkSync(stopTrace);
         selectCombo(panel, combo, "+ New Session");
 
-        const page = findPageOption(panel, "Include page text");
+        const page = findPageOption(panel, "Page text");
         if (!page || sendMessage(page, BM_GETCHECK, 0, 0) !== 1n)
           throw new Error("Claude did not select the current page");
         sendText(findPageRange(panel), "1-2");
@@ -542,8 +546,8 @@ async function checkClaudePages(mockDir: string): Promise<void> {
           Boolean,
         );
         await pollUntil(() => isWindowEnabled(combo), Boolean);
-        const page = findPageOption(panel, "Include page text");
-        const images = findPageOption(panel, "Include page images");
+        const page = findPageOption(panel, "Page text");
+        const images = findPageOption(panel, "Page images");
         sendMessage(page, BM_CLICK, 0, 0);
         const imageOnly = JSON.parse(await readPrompt()).message.content;
         if (
@@ -556,7 +560,7 @@ async function checkClaudePages(mockDir: string): Promise<void> {
         sendMessage(page, BM_CLICK, 0, 0);
         sendMessage(images, BM_CLICK, 0, 0);
       }
-      const page = findPageOption(panel, "Include page text");
+      const page = findPageOption(panel, "Page text");
       sendMessage(page, BM_CLICK, 0, 0);
       const resumed = JSON.parse(await readPrompt()).message.content;
       if (resumed.length !== 1 || resumed[0].text !== question || !command().includes(`--resume "${sessionId}"`)) {
@@ -770,7 +774,6 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
         { error: "Codex input did not appear" },
       );
       const panel = getParentWindow(input);
-      if (APP_NAME === "SolokPDF") await openChatAttachments(run.client, panel);
       return { ...run, combo: chatCombo(panel), effort: chatCombo(panel, "Effort: "), panel, input, log };
     } catch (e) {
       run.client.close();
@@ -818,31 +821,46 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
       const chat = await waitChat(run.client);
       sendCommandSync(run.frame, cmdId("CmdGoToNextPage"));
       await waitPageScope(run.client, run.panel, "page 2 text");
-      enablePageImages(run.panel);
       const panelOrigin = clientToScreen(run.panel, 0, 0);
+      const panelRect = getWindowRect(run.panel);
       const inputRect = getWindowRect(run.input);
-      const modelButton = await chatButton(run.client, run.panel, "chat-model");
-      const permissionsButton = await chatButton(run.client, run.panel, "chat-permissions");
-      const attachment = await chatButton(run.client, run.panel, "−");
-      const sendButton = await chatButton(run.client, run.panel, "Send");
-      const panelWidth = getWindowRect(run.panel).right - panelOrigin.x;
+      const range = getWindowRect(findPageRange(run.panel));
+      const summary = (await run.client.virtTree()).find((row) => row.hwnd === run.panel && row.text === "page 2 text");
       if (
-        attachment.y + attachment.dy > inputRect.top - panelOrigin.y ||
-        modelButton.y < inputRect.bottom - panelOrigin.y ||
-        permissionsButton.y < inputRect.bottom - panelOrigin.y ||
-        [modelButton, permissionsButton, sendButton].some((rect) => rect.x < 0 || rect.x + rect.dx > panelWidth)
+        !summary ||
+        range.bottom > inputRect.top ||
+        range.right > panelOrigin.x + summary.rect.x ||
+        range.bottom <= panelOrigin.y + summary.rect.y ||
+        range.top >= panelOrigin.y + summary.rect.y + summary.rect.dy
       ) {
-        throw new Error("Chat controls overlap the composer or sit on the wrong side of it");
+        throw new Error("The page range and attachment summary must share the row above the composer");
       }
-      if (isWindowVisible(run.effort)) throw new Error("Effort should start collapsed");
-      await clickChatButton(run.client, run.panel, "chat-model");
-      if (!isWindowVisible(run.effort)) throw new Error("The model button did not reveal Effort");
+      const model = chatCombo(run.panel, "Mock");
+      const sandbox = chatCombo(run.panel, "Workspace write");
+      for (const hwnd of [model, run.effort, sandbox]) {
+        const rect = getWindowRect(hwnd);
+        if (
+          !isWindowVisible(hwnd) ||
+          rect.top < inputRect.bottom ||
+          rect.left < panelRect.left ||
+          rect.right > panelRect.right ||
+          rect.bottom > panelRect.bottom
+        ) {
+          throw new Error("Chat dropdown is not directly available below the composer: " + getControlText(hwnd));
+        }
+      }
+      const modelRect = getWindowRect(model);
+      const height = modelRect.bottom - modelRect.top;
+      await clickAt(model, modelRect.right - modelRect.left - (height >> 1), height >> 1, 0, 0, run.client);
+      if (!sendMessage(model, CB_GETDROPPEDSTATE, 0, 0)) throw new Error("One click did not open the model dropdown");
+      await pressKey(model, VK_ESCAPE, 0);
+      enablePageImages(run.panel);
       selectCombo(run.panel, run.effort, "Effort: High");
       renameSync(folder, moved);
       send("hold native turn");
       if (getControlText(run.input) === "hold native turn") sendMessage(run.input, WM_KEYDOWN, VK_RETURN, 0);
       await pollUntil(() => evalChat(chat, "document.body?.textContent.includes('native partial') ?? false"), Boolean);
-      await chatButton(run.client, run.panel, "Read-only");
+      await waitPageScope(run.client, run.panel, "Read-only for this PDF");
       const readRequests = () =>
         readFileSync(trace, "utf8")
           .trim()
@@ -879,11 +897,6 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
         throw new Error("Stopping the Codex turn removed the partial answer");
       }
       renameSync(moved, folder);
-      const sandbox = chatCombo(run.panel, "Workspace write");
-      await clickChatButton(run.client, run.panel, "chat-permissions");
-      if (!isWindowVisible(sandbox) || isWindowVisible(run.effort)) {
-        throw new Error("The permissions button did not reveal Sandbox separately");
-      }
       selectCombo(run.panel, sandbox, "Read-only");
       selectCombo(run.panel, sandbox, "Workspace write");
       send("native follow-up");
@@ -898,7 +911,7 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
         throw new Error("The follow-up did not resume the interrupted conversation with the selected Sandbox");
       }
       writeFileSync(`${trace}.exec`, "");
-      sendMessage(findPageOption(run.panel, "Include page images"), BM_CLICK, 0, 0);
+      sendMessage(findPageOption(run.panel, "Page images"), BM_CLICK, 0, 0);
       selectCombo(run.panel, sandbox, "Read-only");
       const normalLog = await checkPagePrompt(run, "page 2 only");
       const normalExec = normalLog.split("gpt-5.5 >>> cmd: ").at(-1) ?? "";
@@ -1265,11 +1278,11 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
     const blocked = await open(restricted, ["-pwd", "user"]);
     try {
       await waitPageScope(blocked.client, blocked.panel, "Copying restricted");
-      const page = findPageOption(blocked.panel, "Include page text");
+      const page = findPageOption(blocked.panel, "Page text");
       if (!page || isWindowEnabled(page) || sendMessage(page, BM_GETCHECK, 0, 0) !== 0n) {
         throw new Error("Copy-restricted PDF exposed the page attachment");
       }
-      const imageOption = findPageOption(blocked.panel, "Include page images");
+      const imageOption = findPageOption(blocked.panel, "Page images");
       if (imageOption && isWindowVisible(imageOption)) throw new Error("Copy-restricted PDF exposed image attachment");
       await checkPagePrompt(blocked, "question only");
     } finally {

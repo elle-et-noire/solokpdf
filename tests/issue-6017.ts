@@ -10,9 +10,12 @@ import { EXE, ROOT, cmdId, runStandalone, SLOW_BUILD_FACTOR } from "./util.ts";
 import { FRAME_CLASS, sendCommandSync } from "./win-automation.ts";
 import {
   captureWindowDCRegionPixels,
+  clientToScreen,
   enumChildWindows,
   getClientRect,
   getClassName,
+  getControlText,
+  getWindowRect,
   isWindowVisible,
   postMessage,
   setProcessDpiAware,
@@ -30,16 +33,6 @@ function parseItem(raw: string, name: string): { visible: boolean; rect: Rect } 
     return null;
   }
   return { visible: m[1] === "1", rect: { x: +m[2]!, y: +m[3]!, dx: +m[4]!, dy: +m[5]! } };
-}
-
-function parseLayoutKind(raw: string, kind: string): Rect | null {
-  const m = new RegExp(
-    `layout path=aiChat\\S* kind=${kind} visibility=\\d+ rect=(-?\\d+),(-?\\d+),(-?\\d+),(-?\\d+)`,
-  ).exec(raw);
-  if (!m) {
-    return null;
-  }
-  return { x: +m[1]!, y: +m[2]!, dx: +m[3]!, dy: +m[4]! };
 }
 
 function pixelAt(data: Uint8Array, w: number, x: number, y: number): [number, number, number] {
@@ -108,16 +101,22 @@ export async function testit(): Promise<void> {
         return;
       }
 
-      const checkbox = parseLayoutKind(raw, "checkbox");
-      if (!checkbox || checkbox.dx < 20 || checkbox.dy < 10) {
-        throw new Error(`issue-6017: no checkbox layout in AI chat panel\n${raw.slice(0, 800)}`);
-      }
-      console.log(`issue-6017: panel=${JSON.stringify(panel.rect)} checkbox=${JSON.stringify(checkbox)}`);
-
       const panelHwnd = findPanelHwnd(frame, panel.rect);
       if (!panelHwnd) {
         throw new Error("issue-6017: could not find AI chat panel HWND");
       }
+      let permissions = 0;
+      enumChildWindows(panelHwnd, (hwnd) => {
+        if (getClassName(hwnd) !== "Button" || getControlText(hwnd) !== "Skip Permissions") return true;
+        permissions = hwnd;
+        return false;
+      });
+      if (!permissions || !isWindowVisible(permissions)) {
+        throw new Error("issue-6017: Skip Permissions is missing from the AI chat panel");
+      }
+      const origin = clientToScreen(panelHwnd, 0, 0);
+      const rect = getWindowRect(permissions);
+      const checkbox = { x: rect.left - origin.x, y: rect.top - origin.y, dx: rect.right - rect.left };
       const cr = getClientRect(panelHwnd);
       const pw = cr.right - cr.left;
       const ph = cr.bottom - cr.top;
@@ -126,13 +125,12 @@ export async function testit(): Promise<void> {
         throw new Error("issue-6017: could not capture AI chat panel");
       }
       // Sample above the label glyphs (right of the ~13px box) vs the same
-      // row just left of the checkbox (panel chrome).
+      // row just outside the checkbox (panel chrome).
       const cx = checkbox.x + Math.min(checkbox.dx - 6, 40);
       const cy = checkbox.y + 2;
-      // 8px spacer immediately left of the checkbox, not the combo
-      const px = checkbox.x - 4;
+      const px = checkbox.x > 0 ? checkbox.x - 1 : checkbox.x + checkbox.dx;
       const py = checkbox.y + 2;
-      if (cx < 0 || cy < 0 || cx >= pw || cy >= ph) {
+      if (cx < 0 || cy < 0 || cx >= pw || cy >= ph || px >= pw) {
         throw new Error(`issue-6017: sample out of panel ${pw}x${ph} checkbox@${cx},${cy}`);
       }
       const check = pixelAt(bits, pw, cx, cy);

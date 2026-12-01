@@ -298,11 +298,12 @@ export async function testit(): Promise<void> {
           throw new Error("Stopped request was committed to conversation history");
         }
         const includePage = pageOption(panel);
-        sendMessage(includePage, BM_SETCHECK, BST_CHECKED, 0);
+        assert.ok(isWindowVisible(includePage), "Current-page attachment must be directly available");
+        sendMessage(includePage, BM_CLICK, 0, 0);
         await send("read this page", 6);
         await idle();
         assert.match(requests[5]!.messages.at(-1)!.content, /zlib/i);
-        sendMessage(includePage, BM_SETCHECK, 0, 0);
+        sendMessage(includePage, BM_CLICK, 0, 0);
         await send("follow up without a new attachment", 7);
         await idle();
         assert.equal(requests[6]!.messages.at(-1)!.content, "follow up without a new attachment");
