@@ -681,8 +681,17 @@ static Str SyncAIChatSettingsFromUI(MainWindow* win, AIChatProvider* p, StrVec& 
 
 // --- Working state ---
 
-constexpr int kAIChatMaxPages = 20;
+constexpr int kAIChatMaxImagePages = 20;
 constexpr int kAIChatRangeChars = 24;
+
+static PageRange ChatImageRange(PageRange pages) {
+    int offset = std::min(pages.end - pages.start, kAIChatMaxImagePages - 1);
+    return {pages.start, pages.start + offset};
+}
+
+static Str ChatPageLabelTemp(PageRange pages) {
+    return pages.start == pages.end ? fmt("page %d", pages.start) : fmt("pages %d–%d", pages.start, pages.end);
+}
 
 void AIChatPageChanged(MainWindow* win, int pageNo) {
     if (!win->aiChatAttachPage) return;
@@ -763,7 +772,7 @@ void UpdateAIChatPanelForCurrentTab(MainWindow* win) {
         } else if (stopping) {
             cue = WStrL(L"Stopping…");
         } else if (working && st->preparingChatPages) {
-            cue = WStrL(L"Preparing page images…");
+            cue = WStrL(L"Preparing PDF attachments…");
         } else if (working) {
             cue = WStrL(L"Draft a follow-up...");
         }
@@ -825,6 +834,9 @@ void UpdateAIChatPanelForCurrentTab(MainWindow* win) {
 }
 
 void CompleteAIChatStop(MainWindow* win, AIChatTabState* st, AIChatStopResult result) {
+    if (st->preparingChatPages && st->pendingQuestion && len(ChatDraft(st)) == 0) {
+        SetChatDraft(st, st->sessionId, st->pendingQuestion);
+    }
     str::FreePtr(&st->pendingQuestion);
     st->stopDeadline = 0;
     st->stopKillAt = 0;
@@ -849,6 +861,7 @@ void CompleteAIChatStop(MainWindow* win, AIChatTabState* st, AIChatStopResult re
         WebViewAddTool(win, status);
     else
         WebViewAddError(win, status);
+    ShowChatDraft(win);
     SetAIChatWorking(win, false);
     PopulateSessionCombo(win);
 }
@@ -1263,6 +1276,7 @@ struct AIChatPromptWriter {
     int textGeneration = 0;
     bool claudeStream = false;
     bool includePageText = true;
+    bool includePageImages = false;
     AIChatPreparedPages* prepared = nullptr;
 
     ~AIChatPromptWriter() {
@@ -1334,26 +1348,53 @@ static bool AddChatPageImage(AIChatPreparedPages& out, Str png, int pageNo) {
     return true;
 }
 
-static void CollectAIChatPages(AIChatPromptWriter* ctx, AIChatPreparedPages& out, HANDLE cancel = nullptr) {
+static void CollectAIChatPages(AIChatPromptWriter* ctx, AIChatPreparedPages& out, HANDLE cancel) {
     constexpr int kTextBudget = 32000;
     constexpr int kImageBudget = 12 * 1024 * 1024;
     constexpr int kMaxImageBytes = 3 * 1024 * 1024;
     int budget = kTextBudget;
     int imageBudget = kImageBudget;
+    int lastTextPage = ctx->pages.start - 1;
+    int lastImagePage = lastTextPage;
+    int textPages = 0;
+    int unreadable = 0;
+    int firstUnreadable = 0;
+    PageRange images = ChatImageRange(ctx->pages);
     EngineBase* engine = ctx->engine;
     for (int offset = 0; offset <= ctx->pages.end - ctx->pages.start; offset++) {
-        if (cancel && WaitForSingleObject(cancel, 0) == WAIT_OBJECT_0) return;
+        if (WaitForSingleObject(cancel, 0) == WAIT_OBJECT_0) return;
         if (engine->TextGeneration() != ctx->textGeneration) break;
         int pageNo = ctx->pages.start + offset;
+        bool readText = ctx->includePageText && budget > 0;
+        bool renderImage = ctx->includePageImages && pageNo <= images.end && imageBudget > 0;
+        if (!readText && !renderImage) break;
+
+        AutoArenaSavepoint saved;
         bool shortened = false;
-        Str text = ctx->includePageText && budget > 0 ? AIChatPageTextTemp(engine, pageNo, budget, shortened) : Str();
+        Str text;
+        if (readText) {
+            lastTextPage = pageNo;
+            text = AIChatPageTextTemp(engine, pageNo, budget, shortened);
+            budget = shortened ? 0 : budget - len(text);
+            if (len(text) > 0) {
+                textPages++;
+                if (shortened)
+                    out.statuses.Append(fmt("Page %d text shortened to fit. Sending the beginning only.", pageNo));
+            } else if (shortened) {
+                out.statuses.Append(fmt("Page %d omitted because the attachment reached its text limit.", pageNo));
+            } else if (unreadable++ == 0) {
+                firstUnreadable = pageNo;
+            }
+        }
+
         int image = 0;
-        if (cancel) {
-            Str png = imageBudget > 0 ? RenderChatPagePng(engine, pageNo) : Str();
+        if (renderImage) {
+            lastImagePage = pageNo;
+            Str png = RenderChatPagePng(engine, pageNo);
             defer {
                 str::Free(png);
             };
-            if (imageBudget == 0 || len(png) > imageBudget || len(png) > kMaxImageBytes) {
+            if (len(png) > imageBudget || len(png) > kMaxImageBytes) {
                 out.statuses.Append(fmt("Page %d image omitted because of the attachment size limit.", pageNo));
             } else if (len(png) == 0 || !AddChatPageImage(out, png, pageNo)) {
                 out.statuses.Append(fmt("Page %d image could not be attached.", pageNo));
@@ -1363,18 +1404,7 @@ static void CollectAIChatPages(AIChatPromptWriter* ctx, AIChatPreparedPages& out
                 out.statuses.Append(fmt("Page %d attached as an image.", pageNo));
             }
         }
-        if (len(text) == 0) {
-            if (ctx->includePageText && (budget == 0 || shortened)) {
-                out.statuses.Append(fmt("Page %d omitted because the attachment reached its text limit.", pageNo));
-            } else if (ctx->includePageText) {
-                out.statuses.Append(fmt("Page %d text could not be read.", pageNo));
-            }
-            if (!image) continue;
-        } else {
-            budget -= len(text);
-            out.statuses.Append(shortened ? fmt("Page %d text shortened to fit. Sending the beginning only.", pageNo)
-                                          : fmt("Page %d attached as text.", pageNo));
-        }
+        if (len(text) == 0 && !image) continue;
         Str source = AIChatPageSourceTemp(ctx->document, pageNo);
         if (len(out.sources) > 0) {
             out.sources.AppendChar(',');
@@ -1383,16 +1413,27 @@ static void CollectAIChatPages(AIChatPromptWriter* ctx, AIChatPreparedPages& out
         out.sources.Append(source);
         out.pages.Append(AIChatPageEntryTemp(source, text, image));
     }
-    if (engine->TextGeneration() != ctx->textGeneration) out.Discard();
-}
-
-static void PrepareChatText(AIChatPromptWriter* ctx) {
-    if (!ctx->prepared && ctx->engine) {
-        ctx->prepared = new AIChatPreparedPages();
-        CollectAIChatPages(ctx, *ctx->prepared);
-        ctx->engine->ReleaseThreadContext();
-        ctx->engine->Release();
-        ctx->engine = nullptr;
+    if (engine->TextGeneration() != ctx->textGeneration) {
+        out.Discard();
+        return;
+    }
+    if (textPages == 1) out.statuses.Append(StrL("Text attached from one selected page."));
+    if (textPages > 1) out.statuses.Append(fmt("Text attached from %d selected pages.", textPages));
+    if (unreadable == 1) out.statuses.Append(fmt("Page %d text could not be read.", firstUnreadable));
+    if (unreadable > 1) out.statuses.Append(fmt("Text could not be read on %d selected pages.", unreadable));
+    if (budget == 0 && lastTextPage < ctx->pages.end) {
+        out.statuses.Append(fmt("Text omitted for %s because of the attachment size limit.",
+                                ChatPageLabelTemp({lastTextPage + 1, ctx->pages.end})));
+    }
+    if (ctx->includePageImages && lastImagePage < ctx->pages.end) {
+        if (imageBudget == 0 && lastImagePage < images.end) {
+            out.statuses.Append(fmt("Images omitted for %s because of the attachment size limit.",
+                                    ChatPageLabelTemp({lastImagePage + 1, images.end})));
+        }
+        if (images.end < ctx->pages.end) {
+            out.statuses.Append(fmt("Images omitted for %s. Up to %d pages are rendered per send.",
+                                    ChatPageLabelTemp({images.end + 1, ctx->pages.end}), kAIChatMaxImagePages));
+        }
     }
 }
 
@@ -1420,7 +1461,6 @@ static void WriteAIChatPrompt(AIChatPromptWriter* ctx) {
     defer {
         delete ctx;
     };
-    PrepareChatText(ctx);
     Str prompt = ChatPromptTemp(ctx);
     str::Builder message;
     AIChatPreparedPages* data = ctx->prepared;
@@ -1471,7 +1511,7 @@ static bool GetAIChatPages(Str range, DisplayModel* dm, PageRange& out) {
     Str first, last;
     if (!str::CutChar(range, '-', &first, &last)) first = last = range;
     out = {ParseAIChatPage(first), ParseAIChatPage(last)};
-    return out.start > 0 && out.start <= out.end && dm->ValidPageNo(out.end) && out.end - out.start < kAIChatMaxPages;
+    return out.start > 0 && out.start <= out.end && dm->ValidPageNo(out.end);
 }
 
 static bool CanReadChatFile(Str path) {
@@ -1532,12 +1572,15 @@ static Str ChatScopeTemp(MainWindow* win, ChatScopeView view) {
     if (usesPages && copy && (!st->omitChatPage || st->chatPageImages)) {
         PageRange pages;
         if (GetAIChatPages(st->chatPageRange, dm, pages)) {
-            Str range = pages.start == pages.end ? fmt("page %d", pages.start)
-                                                 : fmt("pages %d\u2013%d", pages.start, pages.end);
-            Str content = st->omitChatPage     ? StrL("images")
-                          : st->chatPageImages ? StrL("text and images")
-                                               : StrL("text");
-            question = fmt("Question + %s %s", range, content);
+            PageRange images = ChatImageRange(pages);
+            Str range = ChatPageLabelTemp(pages);
+            if (st->omitChatPage) {
+                question = fmt("Question + %s images", ChatPageLabelTemp(images));
+            } else if (st->chatPageImages && images.end < pages.end) {
+                question = fmt("Question + %s text · %s images", range, ChatPageLabelTemp(images));
+            } else {
+                question = fmt("Question + %s %s", range, st->chatPageImages ? StrL("text and images") : StrL("text"));
+            }
         } else {
             question = StrL("Invalid page range");
         }
@@ -1798,7 +1841,6 @@ struct CodexChatWork {
 static void ReadCodexChat(CodexChatWork* work) {
     AIChatTurnDraft* draft = work->draft;
     AIChatPromptWriter* writer = draft->writer;
-    PrepareChatText(writer);
     if (writer->prepared && writer->prepared->files) draft->args.imagePaths = &writer->prepared->files->paths;
     CodexChatResult result = RunCodexChat(work->process, draft->cancel, draft->args, ChatPromptTemp(writer),
                                           writer->stream, MkFunc0(PublishChatPages, writer));
@@ -1891,10 +1933,10 @@ static void SendPreparedChat(AIChatTurnDraft* draft) {
     LaunchChatTurn(win, st, draft->args, writer);
 }
 
-static void PrepareChatImages(AIChatTurnDraft* draft) {
+static void PrepareChatPages(AIChatTurnDraft* draft) {
     auto* writer = draft->writer;
     writer->prepared = new AIChatPreparedPages();
-    if (writer->stream.providerId == (int)AIChatBackend::Codex) {
+    if (writer->includePageImages && writer->stream.providerId == (int)AIChatBackend::Codex) {
         writer->prepared->files = new AIChatImageFiles();
     }
     CollectAIChatPages(writer, *writer->prepared, draft->cancel);
@@ -1903,12 +1945,12 @@ static void PrepareChatImages(AIChatTurnDraft* draft) {
     uitask::Post(MkFunc0(SendPreparedChat, draft), "SendPreparedChat");
 }
 
-static bool StartChatImages(AIChatTabState* st, AIChatTurnDraft* draft) {
+static bool StartChatPages(AIChatTabState* st, AIChatTurnDraft* draft) {
     HANDLE ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!ready) return false;
     HANDLE proc = GetCurrentProcess();
     bool copied = DuplicateHandle(proc, ready, proc, &draft->cancel, SYNCHRONIZE, FALSE, 0) != 0;
-    ThreadHandle thread = copied ? StartThread(MkFunc0(PrepareChatImages, draft), StrL("PrepareChatImages")) : nullptr;
+    ThreadHandle thread = copied ? StartThread(MkFunc0(PrepareChatPages, draft), StrL("PrepareChatPages")) : nullptr;
     if (!thread) {
         CloseHandle(ready);
         return false;
@@ -1975,8 +2017,7 @@ static void SendAIChatMessage(MainWindow* win) {
     }
 
     if (attach && !GetAIChatPages(st->chatPageRange, dm, pages)) {
-        WebViewAddError(
-            win, fmt("Enter a page number or a range such as 2-5 (up to %d pages in this PDF).", kAIChatMaxPages));
+        WebViewAddError(win, StrL("Enter a page number or a range such as 2-5 within this PDF."));
         win->aiChatAttachmentsOpen = true;
         UpdateAIChatPanelForCurrentTab(win);
         HwndSetFocus(win->aiChatPageRange->hwnd);
@@ -2047,21 +2088,20 @@ static void SendAIChatMessage(MainWindow* win) {
         writer->document = str::Dup(filePath);
         writer->pages = pages;
         writer->includePageText = !st->omitChatPage;
+        writer->includePageImages = st->chatPageImages;
         writer->textGeneration = engine->TextGeneration();
         engine->AddRef();
         writer->engine = engine;
-        if (st->chatPageImages) {
-            auto* draft = new AIChatTurnDraft(writer, args);
-            if (StartChatImages(st, draft)) {
-                UpdateAIChatPanelForCurrentTab(win);
-                return;
-            }
-            draft->writer = nullptr;
+        auto* draft = new AIChatTurnDraft(writer, args);
+        if (StartChatPages(st, draft)) {
+            UpdateAIChatPanelForCurrentTab(win);
+        } else {
+            AIChatPostUpdate(&writer->stream, AIChatUpdateType::Error,
+                             StrL("Could not start preparing PDF attachments."));
+            AIChatPostUpdate(&writer->stream, AIChatUpdateType::Finished, {});
             delete draft;
-            WebViewAddTool(win, writer->includePageText
-                                    ? StrL("Could not prepare page images. Continuing with page text.")
-                                    : StrL("Could not prepare page images. Sending the question only."));
         }
+        return;
     }
     LaunchChatTurn(win, st, args, writer);
 }

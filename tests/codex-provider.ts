@@ -1082,6 +1082,46 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
     }
   }
   if (APP_NAME === "SolokPDF") {
+    const longDoc = join(root, "long-range.pdf");
+    const longPrompt = join(root, "long-range-prompt.txt");
+    const longImages = join(root, "long-range-images");
+    writeFileSync(longDoc, makeTopBottomPdf(23));
+    mkdirSync(longImages);
+    const long = await open(longDoc, [], {
+      SOLOKPDF_CITATION_PROMPT: longPrompt,
+      SOLOKPDF_CITATION_REPLY: JSON.stringify("Long range received"),
+      SOLOKPDF_IMAGE_COPY_DIR: longImages,
+    });
+    try {
+      sendText(findPageRange(long.panel), "1-23");
+      enablePageImages(long.panel);
+      const summary = (await long.client.virtTree()).find((row) => row.text.includes("pages 1–23 text"));
+      if (!summary?.text.includes("pages 1–20 images")) throw new Error("Image range was not shown before sending");
+      sendText(long.input, "check page citations");
+      sendMessage(long.input, WM_KEYDOWN, VK_RETURN, 0);
+      const prompt = await pollUntil(
+        () => (existsSync(longPrompt) && isWindowEnabled(long.combo) ? readFileSync(longPrompt, "utf8") : ""),
+        Boolean,
+        { error: "Codex did not accept an attachment range over 20 pages" },
+      );
+      const sent = JSON.parse(prompt.slice(prompt.lastIndexOf("\n[") + 1)) as {
+        source: { page: number };
+        text: string;
+        image?: number;
+      }[];
+      if (sent.length !== 23 || sent.some((item, i) => item.source.page !== i + 1 || !item.text)) {
+        throw new Error("Long PDF selection did not send text from all selected pages");
+      }
+      if (sent.some((item, i) => item.image !== (i < 20 ? i + 1 : undefined))) {
+        throw new Error("Long PDF selection rendered images outside the first 20 pages");
+      }
+      if (!readFileSync(long.log, "utf8").includes("Images omitted for pages 21–23")) {
+        throw new Error("The chat did not report the omitted image range");
+      }
+    } finally {
+      await close(long);
+    }
+
     const citation = ':codex-file-citation{path="a.pdf" page_number="2" purpose="source"}';
     const absolute = citation.replace('"a.pdf"', `"${docs[0].replaceAll("\\", "\\\\")}"`);
     const reply = [
