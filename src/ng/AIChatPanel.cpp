@@ -497,8 +497,8 @@ bool RunAIChatSync(AIChatBackend backend, Str filePath, Str message, Str& outTex
     args.dir = dir;
     args.escapedInput = message;
     args.option = optionIdx;
-    args.flag = p->GetFlag();
-    if (p->backend == AIChatBackend::Claude) args.claudePermission = GetClaudeChatPermission();
+    args.skipSandbox = p->backend == AIChatBackend::Codex && p->GetFlag();
+    args.permissions = ResolveAIChatPermissions(p, optionIdx, AIChatSource::Document);
     args.isNewSession = true;
     TempStr cmdLine = p->BuildCmdLineTemp(args);
 
@@ -638,8 +638,8 @@ static void SendAIChatMessage(MainWindow* win) {
     // command line (naive " -> \" is not enough on Windows).
     args.escapedInput = input;
     args.option = optionIdx;
-    args.flag = provider->GetFlag();
-    if (provider->backend == AIChatBackend::Claude) args.claudePermission = GetClaudeChatPermission();
+    args.skipSandbox = provider->backend == AIChatBackend::Codex && provider->GetFlag();
+    args.permissions = ResolveAIChatPermissions(provider, optionIdx, AIChatSource::Document);
     args.isNewSession = isNewSession;
     TempStr cmdLine = provider->BuildCmdLineTemp(args);
 

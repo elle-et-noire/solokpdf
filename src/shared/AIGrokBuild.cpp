@@ -332,7 +332,7 @@ struct GrokBuildProvider : AIChatProvider {
 
     TempStr BuildCmdLineTemp(const AIChatCmdArgs& args) override {
         Str efforts[] = {StrL("low"), StrL("medium"), StrL("high"), StrL("xhigh"), StrL("max")};
-        Str permsFlag = args.flag ? StrL("--always-approve") : Str{};
+        Str permsFlag = args.permissions.approval == AIChatApproval::Bypass ? StrL("--always-approve") : Str{};
         TempStr rules = fmt("The user is currently reading the file: %s", args.filePath);
         if (args.isNewSession) {
             return fmt("%s -p %s --cwd %s --output-format streaming-json --model %s --effort %s %s --rules %s",

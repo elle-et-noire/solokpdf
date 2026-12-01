@@ -46,7 +46,7 @@ PDF の文脈、下書きの所有範囲、会話の継続と中断の規則は�
 - Codex の `Effort` はモデルと並べて選べるようにする。選択肢は利用中の Codex がそのモデル向けに報告する値と `Default`。`Default` は、SolokPDF から effort を上書きせず、Codex の設定に従う。対応状況が不明なら `Default` のみを使用する。
 - 選んだ値はアプリを開き直しても復元する。モデル変更や起動時にその値が使えなくなったら `Default` に戻し、画面にも反映する。明示値は新規・再開の両方で次の応答から適用する。送信した設定を Codex が拒否した場合は理由を表示し、別の値で自動再送しない。`Sandbox` は独立した設定として扱う。
 - 選択した `Sandbox` は、新規・再開の両方で次の応答に適用する。App Server と CLI は同じ Sandbox 選択を使い、承認を求めずに実行する。PDF の元のパスを参照できない場合は読み取り専用で実行する。
-- 選択と実行環境から決まる実効権限を送信前に表示する。複数の設定が競合する場合も、画面と起動引数が同じ権限を示す。権限を広げるには利用者の明示操作を求める。
+- 送信前の権限表示と起動条件の規則は ADR-022 で定める。
 - Claude Code の権限は `Claude Code settings`、`Auto`、`Bypass permissions` から選べる。既定では CLI の設定を使う。操作の審査を Claude Code に任せたいときは `Auto` を指定でき、利用可否は CLI が判断する。従来の `SkipPermissions` が有効なら `Bypass permissions` を引き継ぐ。元の PDF のパスを参照できない場合はツールを無効にする。
 
 ### 応答の表示と中断
@@ -90,6 +90,7 @@ PDF の文脈、下書きの所有範囲、会話の継続と中断の規則は�
 
 - 適用済みの墨消しを読み取りに反映する契約。 [ADR-004 の決定](004-preserve-applied-redactions.md#決定)
 - 操作を対象の近くに置く方針。 [ADR-013 の決定](013-group-controls-by-task.md#決定)
+- 権限表示と起動条件。 [ADR-022 の決定](022-resolve-chat-permissions.md#決定)
 - 会話内容を含む診断ログの保存条件。 [ADR-020 の決定](020-limit-document-chat-diagnostics.md#決定)
 - チャット入力欄の Vim 編集。 [ADR-021 の決定案](021-separate-chat-vim-editing.md#決定案)
 

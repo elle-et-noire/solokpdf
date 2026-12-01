@@ -679,6 +679,8 @@ async function checkFolderChats(mockDir: string): Promise<void> {
   writeFileSync(join(agy, session + ".jsonl"), JSON.stringify({ role: "user", content: question }) + "\n");
   copyFileSync(join(mockDir, "codex.exe"), join(bin, "grok.exe"));
   copyFileSync(join(mockDir, "codex.exe"), join(bin, "agy.exe"));
+  writeFileSync(join(home, SETTINGS_FILE), "GrokBuild [\n AlwaysApprove = true\n]\n");
+  const trace = join(home, "permissions.txt");
 
   await withControlledSumatra(
     EXE,
@@ -710,6 +712,25 @@ async function checkFolderChats(mockDir: string): Promise<void> {
           const title = "Folder history: " + question;
           const host = provider === "CmdAIChatWithGrokBuild" ? "grok" : "antigravity";
           const chat = await waitChat(client, host);
+          if (idx === 0 && (!grokDraft || host === "antigravity")) {
+            const isGrok = host === "grok";
+            const settings = isGrok ? "Grok settings" : "Antigravity settings";
+            const bypass = isGrok ? "Always Approve" : "Bypass permissions";
+            const flag = isGrok ? "--always-approve" : "--dangerously-skip-permissions";
+            const approval = chatCombo(panel, isGrok ? bypass : settings);
+            if (!isWindowVisible(approval) || comboItems(approval).join("|") !== `${settings}|${bypass}`) {
+              throw new Error(`${provider} should offer its CLI settings and explicit approval bypass`);
+            }
+            for (const mode of [isGrok ? bypass : settings, isGrok ? settings : bypass]) {
+              selectCombo(panel, approval, mode);
+              if (existsSync(trace)) unlinkSync(trace);
+              await client.request(ControlCommand.TestAIChat, [isGrok ? 1 : 3, docs[idx]!, "check approval flag"]);
+              const command = existsSync(trace) ? readFileSync(trace, "utf8") : "";
+              if (!command || command.includes(flag) !== (mode === bypass)) {
+                throw new Error(`${provider} did not launch with the selected approval mode ${mode}`);
+              }
+            }
+          }
           if (!comboItems(combo).includes(title)) throw new Error(provider + " did not offer the folder conversation");
           if (provider === "CmdAIChatWithGrokBuild" && grokDraft) {
             if (getControlText(input) !== grokDraft) throw new Error("Provider switch did not restore the Grok draft");
@@ -732,7 +753,7 @@ async function checkFolderChats(mockDir: string): Promise<void> {
       }
     },
     ["-appdata", home, ...docs],
-    { env: { ...process.env, SOLOKPDF_TEST_AI_HOME: home, SOLOKPDF_TEST_CHAT_EVAL: "1" } },
+    { env: { SOLOKPDF_TEST_AI_HOME: home, SOLOKPDF_TEST_CHAT_EVAL: "1", SOLOKPDF_APPROVAL_TRACE: trace } },
   );
 }
 
@@ -877,6 +898,12 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
       }
       const model = chatCombo(run.panel, "Mock");
       const sandbox = chatCombo(run.panel, "Workspace write");
+      await checkChatUsage(run.client, run.panel, "Approval policy: never");
+      await openChatDropdown(run.client, sandbox);
+      await pressKey(sandbox, VK_DOWN, 0);
+      await pressKey(sandbox, VK_ESCAPE, 0);
+      await pollUntil(() => sendMessage(sandbox, CB_GETDROPPEDSTATE, 0, 0) === 0n, Boolean);
+      if (getControlText(sandbox) !== "Workspace write") throw new Error("Canceling elevated the Codex sandbox");
       for (const hwnd of [model, run.effort, sandbox]) {
         const rect = getWindowRect(hwnd);
         if (

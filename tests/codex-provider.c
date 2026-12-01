@@ -99,6 +99,16 @@ int main(int argc, char** argv) {
         return 0;
     }
     if (argc > 1 && strcmp(argv[1], "app-server") == 0) return app_server();
+    for (int i = 1; i < argc; i++) {
+        if (!strstr(argv[i], "check approval flag")) continue;
+        char path[MAX_PATH];
+        DWORD len = GetEnvironmentVariableA("SOLOKPDF_APPROVAL_TRACE", path, sizeof(path));
+        if (len == 0 || len >= sizeof(path)) return 1;
+        FILE* trace = fopen(path, "wb");
+        if (!trace) return 1;
+        fputs(GetCommandLineA(), trace);
+        return fclose(trace);
+    }
     const char* prompt = argc > 1 ? argv[argc - 1] : "";
     int claude = argc > 1 && strcmp(argv[1], "-p") == 0;
     int piped = claude;

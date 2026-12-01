@@ -750,13 +750,7 @@ const antiGravity: Field[] = [
   field("Model", Str, "gemini-3.8-flash-medium", "Antigravity model ID for --model (e.g. gemini-3.8-flash-medium)"),
   field("Models", Str, "", "extra Antigravity model IDs for the dropdown, comma-separated"),
   field("Effort", Int, 1, "Antigravity effort level: 0=Low, 1=Medium, 2=High, 3=Max"),
-  field(
-    "AutoApprove",
-    Bool,
-    true,
-    "if true, pass --dangerously-skip-permissions to Antigravity CLI so it can read the current file " +
-      "etc. in headless print mode (agy cannot prompt for permissions with -p)",
-  ),
+  field("AutoApprove", Bool, false, "bypass Antigravity CLI permission prompts with --dangerously-skip-permissions"),
   field("BgColor", Color, "#ffffff", "background color of the Antigravity chat panel"),
 ];
 

@@ -353,8 +353,7 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
     DropDown* aiChatEffortCombo = nullptr;
     StrVec aiChatEfforts;
     DropDown* aiChatOptionCombo = nullptr;
-    DropDown* aiChatClaudePermissionCombo = nullptr;
-    Checkbox* aiChatCheckbox = nullptr;
+    DropDown* aiChatApprovalCombo = nullptr;
     Checkbox* aiChatAttachPage = nullptr;
     Edit* aiChatPageRange = nullptr;
     Checkbox* aiChatPageImages = nullptr;

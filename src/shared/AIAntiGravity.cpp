@@ -126,7 +126,7 @@ struct AntiGravityProvider : AIChatProvider {
         optionItems = "Low\0Medium\0High\0Max\0";
         optionCount = 4;
         optionDefault = 1;
-        checkboxLabel = StrL("Auto Approve");
+        checkboxLabel = StrL("Bypass permissions");
         generatesSessionId = true;
         terminateOnFinish = true;
     }
@@ -187,7 +187,8 @@ struct AntiGravityProvider : AIChatProvider {
         if (effortIdx < 0 || effortIdx >= 4) {
             effortIdx = 1;
         }
-        Str autoApproveFlag = args.flag ? StrL("--dangerously-skip-permissions") : StrL("");
+        Str permsFlag =
+            args.permissions.approval == AIChatApproval::Bypass ? StrL("--dangerously-skip-permissions") : Str{};
         // agy has no --append-system-prompt (or any system-prompt) flag, so fold
         // the file context into the user prompt itself.
         TempStr prompt = fmt("The user is currently reading the file: %s\n\n%s", args.filePath, args.escapedInput);
@@ -201,7 +202,7 @@ struct AntiGravityProvider : AIChatProvider {
         }
         TempStr res = fmt("%s --model %s --effort %s --output-format stream-json %s %s -p %s",
                           QuoteCmdLineArgTemp(args.exePath), QuoteCmdLineArgTemp(args.model), efforts[effortIdx],
-                          autoApproveFlag, conversationArg, QuoteCmdLineArgTemp(prompt));
+                          permsFlag, conversationArg, QuoteCmdLineArgTemp(prompt));
         return res;
     }
 

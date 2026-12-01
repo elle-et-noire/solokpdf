@@ -28,6 +28,7 @@ SolokPDF Win32 版のエンジンの役割分担、文書の所有権、互換�
 | [ADR-019 設定ダイアログの部品を共有する](019-share-settings-dialog-controls.md)                | Accepted |
 | [ADR-020 文書 AI Chat の診断ログを絞る](020-limit-document-chat-diagnostics.md)                | Accepted |
 | [ADR-021 チャットの Vim 編集を個別に設定する](021-separate-chat-vim-editing.md)                | Accepted |
+| [ADR-022 文書 AI Chat の権限表示を起動時の判定にそろえる](022-resolve-chat-permissions.md)     | Accepted |
 
 既存判断の根拠、見送り理由、検証結果と残件は[設計判断の棚卸し](inventory.md)を参照してください。
 

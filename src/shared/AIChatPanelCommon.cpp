@@ -57,6 +57,28 @@ AIChatProvider* CurrentProvider(MainWindow* win) {
     return GetAIChatProvider(win->aiChatProvider);
 }
 
+AIChatApproval GetAIChatApproval(AIChatProvider* p) {
+    if (p->backend == AIChatBackend::Claude) return GetClaudeChatPermission();
+    bool hasApproval = p->backend == AIChatBackend::Grok || p->backend == AIChatBackend::AntiGravity;
+    return hasApproval && p->GetFlag() ? AIChatApproval::Bypass : AIChatApproval::Settings;
+}
+
+AIChatPermissions ResolveAIChatPermissions(AIChatProvider* p, int option, AIChatSource source) {
+    AIChatPermissions permissions;
+    permissions.approval = GetAIChatApproval(p);
+#if !defined(SUMATRA_NG)
+    if (source == AIChatSource::Attachments && p->backend != AIChatBackend::CustomAPI &&
+        !AIChatUsesPageContext((int)p->backend)) {
+        permissions.tools = AIChatToolAccess::RequiresDocument;
+    } else if (p->backend == AIChatBackend::Codex) {
+        permissions.sandbox = CodexSandboxName(option, source);
+    } else if (source == AIChatSource::Attachments && p->backend == AIChatBackend::Claude) {
+        permissions.tools = AIChatToolAccess::Disabled;
+    }
+#endif
+    return permissions;
+}
+
 AIChatTabState* GetTabState(WindowTab* tab, int providerId) {
     if (!tab || providerId < 0 || providerId >= kAIChatProviderCount) {
         return nullptr;

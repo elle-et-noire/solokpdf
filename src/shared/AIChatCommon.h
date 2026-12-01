@@ -127,13 +127,28 @@ i64 AIChatTokenCount(Str value);
 void AIChatPostUsage(AIChatStreamCtx* ctx, i64 tokens, i64 limit = 0);
 #endif
 
-enum class ClaudeChatPermission {
-    Default,
+enum class AIChatApproval {
+    Settings,
     Auto,
     Bypass,
 };
-ClaudeChatPermission GetClaudeChatPermission();
-void SetClaudeChatPermission(ClaudeChatPermission);
+AIChatApproval GetClaudeChatPermission();
+void SetClaudeChatPermission(AIChatApproval);
+
+enum class AIChatSource {
+    Document,
+    Attachments
+};
+enum class AIChatToolAccess {
+    Enabled,
+    Disabled,
+    RequiresDocument
+};
+struct AIChatPermissions {
+    AIChatApproval approval = AIChatApproval::Settings;
+    AIChatToolAccess tools = AIChatToolAccess::Enabled;
+    Str sandbox;
+};
 
 // everything needed to build a provider's command line
 struct AIChatCmdArgs {
@@ -152,17 +167,14 @@ struct AIChatCmdArgs {
 #endif
     AIChatPromptMode promptMode = AIChatPromptMode::Argument;
     int option = 0; // effort / sandbox index
-    ClaudeChatPermission claudePermission = ClaudeChatPermission::Default;
-    bool flag = false; // always approve / skip sandbox
+    AIChatPermissions permissions;
+    bool skipSandbox = false;
     bool isNewSession = false;
 };
 
 #if !defined(SUMATRA_NG)
-enum class CodexFolder {
-    Document,
-    Attachments,
-};
-Str CodexSandboxName(int option, CodexFolder folder);
+Str CodexSandboxName(int option, AIChatSource source);
+constexpr Str kCodexApprovalPolicy = StrL("never");
 
 enum class CodexChatResult {
     Unavailable,

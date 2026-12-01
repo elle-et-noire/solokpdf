@@ -429,7 +429,7 @@ static TempStr DpiResultTemp(Str action, int* exitCodeOut) {
         FontHeight(win->tocFilterEdit ? win->tocFilterEdit->GetFont() : nullptr), top ? top->closeBtn->idealSize.dy : 0,
         bottom ? bottom->closeBtn->idealSize.dy : 0, FontHeight(win->aiChatLabel ? win->aiChatLabel->font : nullptr),
         FontHeight(win->aiChatInput ? win->aiChatInput->GetFont() : nullptr),
-        FontHeight(win->aiChatCheckbox ? win->aiChatCheckbox->GetFont() : nullptr), aiClose, findH, findBarDy));
+        FontHeight(win->aiChatAttachPage ? win->aiChatAttachPage->GetFont() : nullptr), aiClose, findH, findBarDy));
     return finish(0);
 }
 

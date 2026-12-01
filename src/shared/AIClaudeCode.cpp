@@ -259,19 +259,19 @@ TempStr ClaudeInterruptTemp() {
 
 static constexpr Str kClaudePermissionModes[] = {StrL("settings"), StrL("auto"), StrL("bypassPermissions")};
 
-ClaudeChatPermission GetClaudeChatPermission() {
+AIChatApproval GetClaudeChatPermission() {
     const auto& settings = gSettings->claudeCode;
-    if (len(settings.permissionMode) == 0 && settings.skipPermissions) return ClaudeChatPermission::Bypass;
+    if (len(settings.permissionMode) == 0 && settings.skipPermissions) return AIChatApproval::Bypass;
     for (int i = 0; i < dimof(kClaudePermissionModes); i++) {
-        if (str::Eq(settings.permissionMode, kClaudePermissionModes[i])) return (ClaudeChatPermission)i;
+        if (str::Eq(settings.permissionMode, kClaudePermissionModes[i])) return (AIChatApproval)i;
     }
-    return ClaudeChatPermission::Default;
+    return AIChatApproval::Settings;
 }
 
-void SetClaudeChatPermission(ClaudeChatPermission mode) {
+void SetClaudeChatPermission(AIChatApproval mode) {
     auto& settings = gSettings->claudeCode;
     str::ReplaceWithCopy(&settings.permissionMode, kClaudePermissionModes[(int)mode]);
-    settings.skipPermissions = mode == ClaudeChatPermission::Bypass;
+    settings.skipPermissions = mode == AIChatApproval::Bypass;
 }
 
 // --- The provider ---
@@ -320,10 +320,10 @@ struct ClaudeCodeProvider : AIChatProvider {
     void SetModel(Str model) override { str::ReplaceWithCopy(&gSettings->claudeCode.model, model); }
     int GetOption() override { return gSettings->claudeCode.effort; }
     void SetOption(int option) override { gSettings->claudeCode.effort = option; }
-    bool GetFlag() override { return GetClaudeChatPermission() == ClaudeChatPermission::Bypass; }
+    bool GetFlag() override { return GetClaudeChatPermission() == AIChatApproval::Bypass; }
     void SetFlag(bool flag) override {
         if (flag != GetFlag()) {
-            SetClaudeChatPermission(flag ? ClaudeChatPermission::Bypass : ClaudeChatPermission::Default);
+            SetClaudeChatPermission(flag ? AIChatApproval::Bypass : AIChatApproval::Settings);
         }
     }
     Str GetBgColor() override { return gSettings->claudeCode.bgColor.s; }
@@ -381,8 +381,8 @@ struct ClaudeCodeProvider : AIChatProvider {
     TempStr BuildCmdLineTemp(const AIChatCmdArgs& args) override {
         Str efforts[] = {StrL("low"), StrL("medium"), StrL("high"), StrL("max")};
         Str permsFlag;
-        if (args.claudePermission == ClaudeChatPermission::Auto) permsFlag = StrL("--permission-mode auto");
-        if (args.claudePermission == ClaudeChatPermission::Bypass) permsFlag = StrL("--dangerously-skip-permissions");
+        if (args.permissions.approval == AIChatApproval::Auto) permsFlag = StrL("--permission-mode auto");
+        if (args.permissions.approval == AIChatApproval::Bypass) permsFlag = StrL("--dangerously-skip-permissions");
         TempStr sessionName = path::GetBaseNameTemp(args.filePath);
         bool pageContext = args.promptMode == AIChatPromptMode::Stdin;
         Str sysPrompt = pageContext ? StrL(
@@ -394,7 +394,9 @@ struct ClaudeCodeProvider : AIChatProvider {
         Str resume = args.sessionId;
 #if !defined(SUMATRA_NG)
         if (pageContext) prompt = StrL("--input-format stream-json");
-        if (args.pageContextOnly) permsFlag = StrL("--tools \"\" --disallowedTools \"*\" --strict-mcp-config");
+        if (args.permissions.tools == AIChatToolAccess::Disabled) {
+            permsFlag = StrL("--tools \"\" --disallowedTools \"*\" --strict-mcp-config");
+        }
         if (pageContext && !args.isNewSession) {
             Str other = args.pageContextOnly ? path::GetDirTemp(args.filePath) : AIChatPageWorkDirTemp(args.filePath);
             if (Str transcript = PageSessionPathTemp(resume, other)) resume = transcript;

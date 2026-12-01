@@ -220,7 +220,7 @@ static void LayoutAIChatBox(MainWindow* win) {
     UpdateChatEditMode(win);
     UpdateAIChatPanelTitle(win, rc.dx);
     win->aiChatModelCombo->maxDx = rc.dx;
-    win->aiChatClaudePermissionCombo->maxDx = rc.dx;
+    win->aiChatApprovalCombo->maxDx = rc.dx;
     LayoutTreeToSize(win->hwndAiChatBox, win->aiChatLayout, {rc.dx, rc.dy}, &win->aiChatRoot);
 
     // the webview is created lazily so it's not part of the layout; a flex
@@ -694,16 +694,53 @@ static void OnChatModelChange(MainWindow* win) {
     UpdateChatScope(win);
 }
 
-static void OnClaudePermissionChange(MainWindow* win) {
-    if (win->aiChatProvider != (int)AIChatBackend::Claude) return;
-    auto* combo = win->aiChatClaudePermissionCombo;
+static bool HasChatApproval(AIChatProvider* p) {
+    return p && (p->backend == AIChatBackend::Claude || p->backend == AIChatBackend::Grok ||
+                 p->backend == AIChatBackend::AntiGravity);
+}
+
+static Str ChatApprovalLabel(AIChatProvider* p, AIChatApproval approval) {
+    if (approval == AIChatApproval::Auto) return StrL("Auto");
+    if (approval == AIChatApproval::Bypass) {
+        return p->backend == AIChatBackend::Grok ? p->checkboxLabel : StrL("Bypass permissions");
+    }
+    return p->backend == AIChatBackend::Grok ? StrL("Grok settings") : fmt("%s settings", p->name);
+}
+
+static int ChatApprovalIndex(AIChatProvider* p) {
+    auto approval = GetAIChatApproval(p);
+    if (p->backend == AIChatBackend::Claude) return (int)approval;
+    return approval == AIChatApproval::Bypass ? 1 : 0;
+}
+
+static void OnChatApprovalChange(MainWindow* win) {
+    AIChatProvider* p = CurrentProvider(win);
+    if (!HasChatApproval(p)) return;
+    auto* combo = win->aiChatApprovalCombo;
     if (CbIsDropped(combo)) return;
     int selected = CbGetCurrentSelection(combo);
-    if (selected < 0) return;
-    auto mode = (ClaudeChatPermission)selected;
-    if (mode == GetClaudeChatPermission()) return;
-    SetClaudeChatPermission(mode);
+    if (selected < 0 || selected == ChatApprovalIndex(p)) return;
+    if (p->backend == AIChatBackend::Claude) {
+        SetClaudeChatPermission((AIChatApproval)selected);
+    } else {
+        p->SetFlag(selected == 1);
+    }
     ScheduleSaveSettings();
+}
+
+static int ChatOption(AIChatProvider* p) {
+    int option = p->GetOption();
+    return option >= 0 && option < p->optionCount ? option : p->optionDefault;
+}
+
+static void OnChatSandboxChange(MainWindow* win) {
+    AIChatProvider* p = CurrentProvider(win);
+    if (!p || p->backend != AIChatBackend::Codex || CbIsDropped(win->aiChatOptionCombo)) return;
+    int selected = CbGetCurrentSelection(win->aiChatOptionCombo);
+    if (selected < 0 || selected == ChatOption(p)) return;
+    p->SetOption(selected);
+    ScheduleSaveSettings();
+    UpdateChatScope(win);
 }
 
 // Apply persisted settings to the UI controls
@@ -720,17 +757,10 @@ static void ApplyAIChatSettingsToUI(MainWindow* win) {
         if (p->backend == AIChatBackend::Codex) PopulateEffortCombo(win, p, model);
     }
     if (win->aiChatOptionCombo) {
-        int optionIdx = p->GetOption();
-        if (optionIdx < 0 || optionIdx >= p->optionCount) {
-            optionIdx = p->optionDefault;
-        }
-        CbSetCurrentSelection(win->aiChatOptionCombo, optionIdx);
+        CbSetCurrentSelection(win->aiChatOptionCombo, ChatOption(p));
     }
-    if (p->backend == AIChatBackend::Claude) {
-        CbSetCurrentSelection(win->aiChatClaudePermissionCombo, (int)GetClaudeChatPermission());
-    }
-    if (win->aiChatCheckbox) {
-        win->aiChatCheckbox->SetIsChecked(p->GetFlag());
+    if (HasChatApproval(p)) {
+        CbSetCurrentSelection(win->aiChatApprovalCombo, ChatApprovalIndex(p));
     }
 }
 
@@ -745,14 +775,11 @@ static Str SyncAIChatSettingsFromUI(MainWindow* win, AIChatProvider* p, StrVec& 
         PopulateModelCombo(win, models, model);
         PopulateEffortCombo(win, p, model);
     }
-    if (win->aiChatOptionCombo) {
+    if (win->aiChatOptionCombo && p->backend != AIChatBackend::Codex) {
         p->SetOption(CbGetCurrentSelection(win->aiChatOptionCombo));
     }
-    if (win->aiChatCheckbox) {
-        if (p->backend == AIChatBackend::CustomAPI && win->aiChatAttachPage->IsEnabled())
-            p->SetFlag(win->aiChatAttachPage->IsChecked());
-        else if (p->backend != AIChatBackend::CustomAPI && win->aiChatCheckbox->IsEnabled())
-            p->SetFlag(win->aiChatCheckbox->IsChecked());
+    if (p->backend == AIChatBackend::CustomAPI && win->aiChatAttachPage->IsEnabled()) {
+        p->SetFlag(win->aiChatAttachPage->IsChecked());
     }
     AIChatUpdateSidebarDx(win, win->aiChatDx, false);
     ScheduleSaveSettings();
@@ -820,7 +847,6 @@ void UpdateAIChatPanelForCurrentTab(MainWindow* win) {
     bool working = supported && ChatIsWorking(st);
     bool enableOptions = supported && !working;
     bool codex = win->aiChatProvider == (int)AIChatBackend::Codex;
-    bool claude = win->aiChatProvider == (int)AIChatBackend::Claude;
     bool custom = win->aiChatProvider == (int)AIChatBackend::CustomAPI;
 
     if (win->aiChatInput) {
@@ -852,11 +878,8 @@ void UpdateAIChatPanelForCurrentTab(MainWindow* win) {
         win->aiChatOptionCombo->SetIsVisible(supported && !custom);
         EnableWindow(win->aiChatOptionCombo->hwnd, enableOptions);
     }
-    win->aiChatClaudePermissionCombo->SetIsVisible(supported && claude);
-    EnableWindow(win->aiChatClaudePermissionCombo->hwnd, enableOptions);
-    bool approval = !codex && !custom && !claude;
-    win->aiChatCheckbox->SetIsVisible(supported && approval);
-    EnableWindow(win->aiChatCheckbox->hwnd, enableOptions && approval);
+    win->aiChatApprovalCombo->SetIsVisible(supported && HasChatApproval(CurrentProvider(win)));
+    EnableWindow(win->aiChatApprovalCombo->hwnd, enableOptions);
     if (win->aiChatAttachPage) {
         DisplayModel* dm = tab ? tab->AsFixed() : nullptr;
         bool pageContext = AIChatUsesPageContext(win->aiChatProvider);
@@ -1202,10 +1225,7 @@ bool RunAIChatSync(AIChatBackend backend, Str filePath, Str message, Str& outTex
     StrVec models;
     p->BuildModelsList(models);
     Str model = AIChatResolveModel(models, p->GetModel(), p->defaultModel);
-    int optionIdx = p->GetOption();
-    if (optionIdx < 0 || optionIdx >= p->optionCount) {
-        optionIdx = p->optionDefault;
-    }
+    int optionIdx = ChatOption(p);
     TempStr sessionId = p->generatesSessionId ? AIChatGenerateSessionIdTemp() : Str{};
     TempStr dir = len(filePath) > 0 ? path::GetDirTemp(filePath) : str::DupTemp(StrL("."));
     if (len(dir) == 0) {
@@ -1221,8 +1241,7 @@ bool RunAIChatSync(AIChatBackend backend, Str filePath, Str message, Str& outTex
     args.dir = dir;
     args.escapedInput = message;
     args.option = optionIdx;
-    args.flag = p->backend != AIChatBackend::Codex && p->GetFlag();
-    if (p->backend == AIChatBackend::Claude) args.claudePermission = GetClaudeChatPermission();
+    args.permissions = ResolveAIChatPermissions(p, optionIdx, AIChatSource::Document);
     args.isNewSession = true;
     TempStr cmdLine = p->BuildCmdLineTemp(args);
 
@@ -1613,19 +1632,21 @@ static Str ChatAttachmentTemp(WindowTab* tab, AIChatProvider* p, AIChatTabState*
     return fmt("%s %s", range, st->chatPageImages ? StrL("text and images") : StrL("text"));
 }
 
-static Str ChatPermissionTemp(MainWindow* win, AIChatProvider* p, AIChatTabState* st) {
-    if (p->backend == AIChatBackend::CustomAPI) return {};
-    if (p->backend == AIChatBackend::Codex) {
-        CodexFolder folder = st->originalChatPath ? CodexFolder::Document : CodexFolder::Attachments;
-        Str sandbox = CodexSandboxName(CbGetCurrentSelection(win->aiChatOptionCombo), folder);
-        if (str::Eq(sandbox, StrL("read-only"))) return StrL("Read-only");
-        if (str::Eq(sandbox, StrL("workspace-write"))) return StrL("Workspace write");
-        return StrL("Full access");
-    }
-    if (p->backend == AIChatBackend::Claude) {
-        return st->originalChatPath ? win->aiChatClaudePermissionCombo->GetTextTemp() : StrL("Tools disabled");
-    }
-    return win->aiChatCheckbox->IsChecked() ? p->checkboxLabel : StrL("CLI permissions");
+static Str ChatSandboxLabel(Str sandbox) {
+    if (str::Eq(sandbox, StrL("read-only"))) return StrL("Read-only");
+    if (str::Eq(sandbox, StrL("workspace-write"))) return StrL("Workspace write");
+    return StrL("Full access");
+}
+
+static AIChatPermissions ChatPermissions(AIChatProvider* p, AIChatTabState* st) {
+    auto source = st->originalChatPath ? AIChatSource::Document : AIChatSource::Attachments;
+    return ResolveAIChatPermissions(p, ChatOption(p), source);
+}
+
+static Str ChatRestriction(AIChatToolAccess tools) {
+    if (tools == AIChatToolAccess::Disabled) return StrL("Tools disabled");
+    if (tools == AIChatToolAccess::RequiresDocument) return StrL("Original PDF path required");
+    return {};
 }
 
 static Str ChatScopeTemp(MainWindow* win, AIChatTabState* st) {
@@ -1639,13 +1660,24 @@ static Str ChatScopeTemp(MainWindow* win, AIChatTabState* st) {
         return fmt("%s\n\nDocument: %s\nConversation history: %s\nCustom AI sends to the configured endpoint.",
                    attachment, file, len(st->apiMessages) ? StrL("included") : StrL("none"));
     }
+    auto permissions = ChatPermissions(p, st);
+    Str restriction = ChatRestriction(permissions.tools);
+    Str policy;
+    if (permissions.sandbox) {
+        policy = fmt("Sandbox: %s\nApproval policy: %s", ChatSandboxLabel(permissions.sandbox), kCodexApprovalPolicy);
+    } else if (restriction) {
+        policy = fmt("Permissions: %s", restriction);
+    } else {
+        policy = fmt("Approval: %s", ChatApprovalLabel(p, permissions.approval));
+    }
     Str dir = st->originalChatPath ? path::GetDirTemp(tab->filePath) : AIChatPageWorkDirTemp(tab->filePath);
+    if (permissions.tools == AIChatToolAccess::RequiresDocument) dir = StrL("Unavailable");
     Str history =
         st->sessionId ? StrL("Resume selected conversation with its existing context.") : StrL("New conversation.");
     Str original =
         st->originalChatPath ? tab->filePath : StrL("Unavailable to the CLI. Reopen the PDF to use its folder.");
-    return fmt("%s\n\nDocument: %s\n%s\n\nWorking folder: %s\nOriginal PDF: %s\nPermissions: %s", attachment, file,
-               history, dir, original, ChatPermissionTemp(win, p, st));
+    return fmt("%s\n\nDocument: %s\n%s\n\nWorking folder: %s\nOriginal PDF: %s\n%s", attachment, file, history, dir,
+               original, policy);
 }
 
 static void UpdateChatScope(MainWindow* win) {
@@ -1658,13 +1690,13 @@ static void UpdateChatScope(MainWindow* win) {
     Str attachment = supported ? ChatAttachmentTemp(tab, p, st, notice) : Str{};
     Str permissionNotice;
     if (supported && !st->originalChatPath) {
-        if (p->backend == AIChatBackend::Codex) {
-            Str effective = ChatPermissionTemp(win, p, st);
-            if (!str::Eq(effective, win->aiChatOptionCombo->GetTextTemp())) {
+        auto permissions = ChatPermissions(p, st);
+        permissionNotice = ChatRestriction(permissions.tools);
+        if (permissions.sandbox) {
+            Str effective = ChatSandboxLabel(permissions.sandbox);
+            if (!str::Eq(permissions.sandbox, CodexSandboxName(ChatOption(p), AIChatSource::Document))) {
                 permissionNotice = fmt("%s for this PDF", effective);
             }
-        } else if (p->backend == AIChatBackend::Claude) {
-            permissionNotice = ChatPermissionTemp(win, p, st);
         }
     }
     win->aiChatScope->SetText(attachment);
@@ -2077,11 +2109,15 @@ static void SendAIChatMessage(MainWindow* win) {
         return;
     }
     Str filePath = tab->filePath;
+    int optionIdx = ChatOption(p);
+
     AIChatCmdArgs args;
     args.filePath = filePath;
     args.dir = path::GetDirTemp(filePath);
+    auto source = original ? AIChatSource::Document : AIChatSource::Attachments;
+    args.permissions = ResolveAIChatPermissions(p, optionIdx, source);
     if (!original) {
-        if (!AIChatUsesPageContext(win->aiChatProvider)) {
+        if (args.permissions.tools == AIChatToolAccess::RequiresDocument) {
             WebViewAddError(win, StrL("Reopen the PDF from an accessible folder to send to this provider."));
             return;
         }
@@ -2095,8 +2131,6 @@ static void SendAIChatMessage(MainWindow* win) {
 
     bool isNewSession = len(st->sessionId) == 0;
     Str sessionId = isNewSession && p->generatesSessionId ? AIChatGenerateSessionIdTemp() : st->sessionId;
-    int optionIdx = p->GetOption();
-    if (optionIdx < 0 || optionIdx >= p->optionCount) optionIdx = p->optionDefault;
 
     TempStr exePath = p->FindExecutableTemp();
     if (len(exePath) == 0) {
@@ -2127,8 +2161,6 @@ static void SendAIChatMessage(MainWindow* win) {
     // CreateProcessW command line (naive " -> \" is not enough on Windows).
     args.escapedInput = input;
     args.option = optionIdx;
-    args.flag = p->backend != AIChatBackend::Codex && p->GetFlag();
-    if (p->backend == AIChatBackend::Claude) args.claudePermission = GetClaudeChatPermission();
     args.isNewSession = isNewSession;
     if (AIChatUsesPageContext(win->aiChatProvider)) args.promptMode = AIChatPromptMode::Stdin;
     st->turnId = AIChatNewTurnId();
@@ -2263,9 +2295,13 @@ static LRESULT CALLBACK WndProcAIChatBox(HWND hwnd, UINT msg, WPARAM wp, LPARAM 
     if (!win) {
         return DefSubclassProc(hwnd, msg, wp, lp);
     }
-    auto* permissions = win->aiChatClaudePermissionCombo;
-    if (msg == WM_COMMAND && HIWORD(wp) == CBN_SELENDCANCEL && permissions && (HWND)lp == permissions->hwnd) {
-        CbSetCurrentSelection(permissions, (int)GetClaudeChatPermission());
+    if (msg == WM_COMMAND && HIWORD(wp) == CBN_SELENDCANCEL) {
+        AIChatProvider* p = CurrentProvider(win);
+        if (HasChatApproval(p) && (HWND)lp == win->aiChatApprovalCombo->hwnd) {
+            CbSetCurrentSelection(win->aiChatApprovalCombo, ChatApprovalIndex(p));
+        } else if (p && p->backend == AIChatBackend::Codex && (HWND)lp == win->aiChatOptionCombo->hwnd) {
+            CbSetCurrentSelection(win->aiChatOptionCombo, ChatOption(p));
+        }
     }
     LRESULT res = TryReflectMessages(hwnd, msg, wp, lp);
     if (res) {
@@ -2495,8 +2531,8 @@ static void EnsureWebViewReady(MainWindow* win) {
 
 // --- Provider switching ---
 
-// reconfigure the panel's provider-specific parts: title, option combo
-// items, checkbox label, model list and the webview (its chat colors and
+// reconfigure the panel's provider-specific parts: title, option and approval
+// items, model list and the webview (its chat colors and
 // virtual host are provider-specific, so it's recreated on demand)
 static void SetPanelProvider(MainWindow* win, int providerId) {
     if (win->aiChatProvider == providerId) {
@@ -2507,8 +2543,12 @@ static void SetPanelProvider(MainWindow* win, int providerId) {
         return;
     }
     win->aiChatProvider = providerId;
-    if (win->aiChatCheckbox) {
-        win->aiChatCheckbox->SetText(p->checkboxLabel);
+    if (HasChatApproval(p)) {
+        StrVec items;
+        items.Append(ChatApprovalLabel(p, AIChatApproval::Settings));
+        if (p->backend == AIChatBackend::Claude) items.Append(ChatApprovalLabel(p, AIChatApproval::Auto));
+        items.Append(ChatApprovalLabel(p, AIChatApproval::Bypass));
+        win->aiChatApprovalCombo->SetItems(items);
     }
     win->aiChatAttachPage->SetText(p->backend == AIChatBackend::CustomAPI ? p->checkboxLabel : StrL("Page text"));
     if (win->aiChatOptionCombo) {
@@ -2535,9 +2575,6 @@ void UpdateAIChatTheme(MainWindow* win) {
     }
     if (win->aiChatSessionName) {
         win->aiChatSessionName->SetColors(txtCol, bgCol);
-    }
-    if (win->aiChatCheckbox) {
-        win->aiChatCheckbox->SetColors(txtCol, bgCol);
     }
     if (win->aiChatAttachPage) win->aiChatAttachPage->SetColors(txtCol, bgCol);
     if (win->aiChatPageRange) win->aiChatPageRange->SetColors(txtCol, bgCol);
@@ -2640,24 +2677,13 @@ void CreateAIChatPanel(MainWindow* win) {
         args.isRtl = IsUIRtl();
         win->aiChatOptionCombo = new DropDown();
         win->aiChatOptionCombo->Create(args);
-        win->aiChatOptionCombo->onSelectionChanged = MkFunc0(UpdateChatScope, win);
+        win->aiChatOptionCombo->onSelectionChanged = MkFunc0(OnChatSandboxChange, win);
+        win->aiChatOptionCombo->onCloseUp = MkFunc0(OnChatSandboxChange, win);
 
-        win->aiChatClaudePermissionCombo = new DropDown();
-        win->aiChatClaudePermissionCombo->Create(args);
-        win->aiChatClaudePermissionCombo->SetItemsSeqStrings("Claude Code settings\0Auto\0Bypass permissions\0");
-        win->aiChatClaudePermissionCombo->onSelectionChanged = MkFunc0(OnClaudePermissionChange, win);
-        win->aiChatClaudePermissionCombo->onCloseUp = MkFunc0(OnClaudePermissionChange, win);
-    }
-
-    // Approval checkbox for Grok and Antigravity.
-    {
-        Checkbox::CreateArgs args;
-        args.parent = win->hwndAiChatBox;
-        args.font = font;
-        args.isRtl = IsUIRtl();
-        win->aiChatCheckbox = new Checkbox();
-        win->aiChatCheckbox->Create(args);
-        win->aiChatCheckbox->onStateChanged = MkFunc0(UpdateChatScope, win);
+        win->aiChatApprovalCombo = new DropDown();
+        win->aiChatApprovalCombo->Create(args);
+        win->aiChatApprovalCombo->onSelectionChanged = MkFunc0(OnChatApprovalChange, win);
+        win->aiChatApprovalCombo->onCloseUp = MkFunc0(OnChatApprovalChange, win);
     }
 
     {
@@ -2769,8 +2795,7 @@ void CreateAIChatPanel(MainWindow* win) {
         actions->AddChild(win->aiChatModelCombo);
         actions->AddChild(win->aiChatEffortCombo);
         actions->AddChild(win->aiChatOptionCombo);
-        actions->AddChild(win->aiChatClaudePermissionCombo);
-        actions->AddChild(win->aiChatCheckbox);
+        actions->AddChild(win->aiChatApprovalCombo);
         actions->AddChild(win->aiChatPermissionNotice);
         actions->AddChild(send, 1);
         vbox->AddChild(actions);
@@ -2797,8 +2822,7 @@ void UpdateAIChatDpi(MainWindow* win, int dpi) {
     win->aiChatModelCombo->SetFont(font);
     win->aiChatEffortCombo->SetFont(font);
     win->aiChatOptionCombo->SetFont(font);
-    win->aiChatClaudePermissionCombo->SetFont(font);
-    win->aiChatCheckbox->SetFont(font);
+    win->aiChatApprovalCombo->SetFont(font);
     win->aiChatAttachPage->SetFont(font);
     win->aiChatPageRange->SetFont(font);
     win->aiChatPageRange->idealDx = win->aiChatPageRange->maxDx =
@@ -2989,8 +3013,7 @@ void DestroyAIChatPanel(MainWindow* win) {
     win->aiChatEffortCombo = nullptr;
     win->aiChatEfforts.Reset();
     win->aiChatOptionCombo = nullptr;
-    win->aiChatClaudePermissionCombo = nullptr;
-    win->aiChatCheckbox = nullptr;
+    win->aiChatApprovalCombo = nullptr;
     win->aiChatAttachPage = nullptr;
     win->aiChatPageRange = nullptr;
     win->aiChatPageImages = nullptr;

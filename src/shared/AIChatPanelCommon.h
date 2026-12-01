@@ -5,6 +5,8 @@
 
 bool AIChatPathIs(Str path, Str name);
 AIChatProvider* CurrentProvider(MainWindow* win);
+AIChatApproval GetAIChatApproval(AIChatProvider*);
+AIChatPermissions ResolveAIChatPermissions(AIChatProvider*, int option, AIChatSource);
 AIChatTabState* GetTabState(WindowTab* tab, int providerId);
 Str kAIChatPendingSessionId();
 Str BgColorForProvider(AIChatProvider* p);

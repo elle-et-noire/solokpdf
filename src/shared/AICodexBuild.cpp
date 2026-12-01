@@ -385,18 +385,17 @@ static bool InitCodexChat(CodexChatPipe& pipe) {
            pipe.Send(StrL("{\"method\":\"initialized\"}\n"));
 }
 
-Str CodexSandboxName(int option, CodexFolder folder) {
+Str CodexSandboxName(int option, AIChatSource source) {
     constexpr Str names[] = {StrL("read-only"), StrL("workspace-write"), StrL("danger-full-access")};
-    if (folder == CodexFolder::Attachments || option < 0 || option >= (int)dimof(names)) return names[0];
+    if (source == AIChatSource::Attachments || option < 0 || option >= (int)dimof(names)) return names[0];
     return names[option];
 }
 
 static bool StartCodexThread(CodexChatPipe& pipe, const AIChatCmdArgs& args) {
-    Str sandbox =
-        CodexSandboxName(args.option, args.pageContextOnly ? CodexFolder::Attachments : CodexFolder::Document);
     str::Builder params;
-    params.Append(fmt("{\"model\":\"%s\",\"cwd\":\"%s\",\"approvalPolicy\":\"never\",\"sandbox\":\"%s\"",
-                      json::EscapeStrTemp(args.model), json::EscapeStrTemp(args.dir), sandbox));
+    params.Append(fmt("{\"model\":\"%s\",\"cwd\":\"%s\",\"approvalPolicy\":\"%s\",\"sandbox\":\"%s\"",
+                      json::EscapeStrTemp(args.model), json::EscapeStrTemp(args.dir), kCodexApprovalPolicy,
+                      args.permissions.sandbox));
     if (args.isNewSession) {
         params.Append(StrL(",\"historyMode\":\"legacy\""));
     } else {
@@ -1010,10 +1009,10 @@ struct CodexBuildProvider : AIChatProvider {
     TempStr BuildCmdLineTemp(const AIChatCmdArgs& args) override {
         TempStr command = QuoteCmdLineArgTemp(args.exePath);
 #if !defined(SUMATRA_NG)
-        command = fmt("%s -c %s", command, QuoteCmdLineArgTemp(StrL("approval_policy=\"never\"")));
+        command = fmt("%s -c %s", command, QuoteCmdLineArgTemp(fmt("approval_policy=\"%s\"", kCodexApprovalPolicy)));
 #else
         Str sandboxes[] = {StrL("read-only"), StrL("workspace-write"), StrL("danger-full-access")};
-        Str skipFlag = args.flag ? StrL("--dangerously-bypass-approvals-and-sandbox") : Str{};
+        Str skipFlag = args.skipSandbox ? StrL("--dangerously-bypass-approvals-and-sandbox") : Str{};
 #endif
         if (args.effort) {
             TempStr config = fmt("model_reasoning_effort=\"%s\"", json::EscapeStrTemp(args.effort));
@@ -1033,9 +1032,7 @@ struct CodexBuildProvider : AIChatProvider {
             }
             promptArgs = ToStrTemp(withImages);
         }
-        CodexFolder folder = args.pageContextOnly ? CodexFolder::Attachments : CodexFolder::Document;
-        command = fmt("%s exec --sandbox %s -C %s", command, CodexSandboxName(args.option, folder),
-                      QuoteCmdLineArgTemp(args.dir));
+        command = fmt("%s exec --sandbox %s -C %s", command, args.permissions.sandbox, QuoteCmdLineArgTemp(args.dir));
         Str resume = args.isNewSession ? Str{} : fmt("resume %s", QuoteCmdLineArgTemp(args.sessionId));
         return fmt("%s --json --skip-git-repo-check -m %s %s %s", command, QuoteCmdLineArgTemp(args.model), resume,
                    promptArgs);

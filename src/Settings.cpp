@@ -350,7 +350,7 @@ static const FieldInfo gAntiGravityFields[] = {
     {offsetof(AntiGravity, model), SettingType::String, (intptr_t)"gemini-3.8-flash-medium"},
     {offsetof(AntiGravity, models), SettingType::String, (intptr_t)""},
     {offsetof(AntiGravity, effort), SettingType::Int, 1},
-    {offsetof(AntiGravity, autoApprove), SettingType::Bool, true},
+    {offsetof(AntiGravity, autoApprove), SettingType::Bool, false},
     {offsetof(AntiGravity, bgColor), SettingType::Color, (intptr_t)"#ffffff"},
 };
 static const StructInfo gAntiGravityInfo = {
@@ -359,9 +359,8 @@ static const StructInfo gAntiGravityInfo = {
     gAntiGravityFields,
     "Model\0Models\0Effort\0AutoApprove\0BgColor",
     "Antigravity model ID for --model (e.g. gemini-3.8-flash-medium)\0extra Antigravity model IDs for the dropdown, "
-    "comma-separated\0Antigravity effort level: 0=Low, 1=Medium, 2=High, 3=Max\0if true, pass "
-    "--dangerously-skip-permissions to Antigravity CLI so it can read the current file etc. in headless print mode "
-    "(agy cannot prompt for permissions with -p)\0background color of the Antigravity chat panel",
+    "comma-separated\0Antigravity effort level: 0=Low, 1=Medium, 2=High, 3=Max\0bypass Antigravity CLI permission "
+    "prompts with --dangerously-skip-permissions\0background color of the Antigravity chat panel",
     false};
 static_assert(dimof(gAntiGravityFields) == 5);
 
