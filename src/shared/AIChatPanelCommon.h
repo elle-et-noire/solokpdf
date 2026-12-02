@@ -17,6 +17,9 @@ void WebViewAddTool(MainWindow* win, Str text);
 void WebViewAddError(MainWindow* win, Str text);
 void WebViewFlushBlock(MainWindow* win);
 void WebViewClearChat(MainWindow* win);
+#if !defined(SUMATRA_NG)
+void UpdateChatProgress(MainWindow* win);
+#endif
 void WebViewShowUnsupportedFileType(MainWindow* win);
 void SetAIChatWorking(MainWindow* win, bool /*working*/);
 WindowTab* FindAIChatUpdateTab(MainWindow* win, int pid, int turnId);

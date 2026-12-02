@@ -135,6 +135,8 @@ struct AIChatTabState {
     void* processJob = nullptr;
     u64 stopDeadline = 0;
     u64 stopKillAt = 0;
+    u64 turnStartedAt = 0;
+    bool turnGenerating = false;
     bool stopStreamFinished = false;
 #endif
     str::Builder chatLog;

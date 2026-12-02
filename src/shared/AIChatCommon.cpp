@@ -849,6 +849,8 @@ html, body { margin: 0; padding: 0; }
 body { font-family: var(--font); font-size: var(--font-size); line-height: var(--line-height);
   background: var(--bg); color: var(--fg); padding: 8px 10px 12px 10px; overflow-wrap: anywhere; }
 #chat { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+.turn-status { color: var(--muted); font-size: 0.85em; }
+#chat-progress { margin-top: 8px; }
 .user, .assistant, .error { padding: var(--pad); border-radius: 10px; }
 .user { align-self: flex-end; margin-left: 24px; background: var(--user-bg);
   border-bottom-right-radius: 3px; max-width: calc(100% - 24px); }
@@ -878,6 +880,8 @@ body.plain .error { background: none; border: none; padding: 2px 0; font-weight:
 .message-body > :last-child { margin-bottom: 0; }
 .message-body.plain-text { white-space: pre-wrap; }
 .math-display { display: block; overflow-x: auto; }
+html, .math-display { scrollbar-color: var(--chat-scrollbar-color, auto);
+  scrollbar-width: var(--chat-scrollbar-width, auto); }
 .math-error { white-space: pre-wrap; }
 p { margin: 0 0 0.6em 0; }
 h1, h2, h3, h4, h5, h6 { margin: 0.8em 0 0.3em 0; line-height: 1.25; }
@@ -899,8 +903,11 @@ table { border-collapse: collapse; margin: 0 0 0.6em 0; }
 th, td { border: 1px solid var(--border); padding: 3px 6px; text-align: left; vertical-align: top; }
 th { background: var(--code-bg); }
 </style></head><body><div id='chat'></div>
+<div id='chat-progress' class='turn-status' hidden><span role='status'></span><span aria-hidden='true'></span></div>
 <script>
 var chatDiv = document.getElementById('chat');
+var chatProgress = document.getElementById('chat-progress');
+var chatProgressTimer;
 var currentBlock = null;
 var currentRaw = '';
 var chatViewId = 0;
@@ -1127,7 +1134,41 @@ function appendText(text) {
 function flushBlock() {
   currentBlock = null; currentRaw = '';
 }
+function chatDuration(seconds) {
+  var hours = Math.floor(seconds / 3600);
+  var minutes = Math.floor(seconds / 60) % 60;
+  return (hours ? hours + 'h ' : '') + (hours || minutes ? minutes + 'm ' : '') + seconds % 60 + 's';
+}
+function setChatProgress(label, seconds) {
+  var position = chatScrollPosition();
+  clearInterval(chatProgressTimer);
+  chatProgress.hidden = !label;
+  if (label) {
+    var started = performance.now() - seconds * 1000;
+    var elapsed = chatProgress.lastElementChild;
+    var update = () => {
+      elapsed.textContent = ' · ' + chatDuration(Math.floor((performance.now() - started) / 1000));
+    };
+    var status = chatProgress.firstElementChild;
+    if (status.textContent !== label) status.textContent = label;
+    update();
+    chatProgressTimer = setInterval(update, 1000);
+  }
+  restoreChatScroll(position);
+}
+function finishChatTurn(label, seconds, time) {
+  var position = chatScrollPosition();
+  setChatProgress('');
+  flushBlock();
+  var status = document.createElement('div');
+  status.className = 'turn-status';
+  status.title = time;
+  status.textContent = label + ' ' + chatDuration(seconds) + ' · ' + time.slice(-8);
+  chatDiv.appendChild(status);
+  restoreChatScroll(position);
+}
 function clearChat(viewId = 0, key = '', path = '') {
+  setChatProgress('');
   chatDiv.innerHTML = '';
   flushBlock();
   chatViewId = viewId;

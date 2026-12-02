@@ -110,8 +110,9 @@ void UpdateAIChatScrollbar(MainWindow* win) {
     }
     Str scheme = DarkModeScrollBarsAreDark() ? StrL("dark") : StrL("light");
     Str js =
-        fmt("Object.assign(document.documentElement.style, "
-            "{colorScheme:'%s', scrollbarWidth:'%s', scrollbarColor:'%s'})",
+        fmt("document.documentElement.style.colorScheme='%s';"
+            "document.documentElement.style.setProperty('--chat-scrollbar-width','%s');"
+            "document.documentElement.style.setProperty('--chat-scrollbar-color','%s')",
             scheme, width, colors);
     WebViewEval(win, js, false);
 }
@@ -319,6 +320,40 @@ static void ShowChatDraft(MainWindow* win) {
 }
 
 constexpr Str kChatStopping = StrL("Stopping…");
+
+void UpdateChatProgress(MainWindow* win) {
+    if (!win->aiChatWebViewReady) return;
+    auto* st = GetTabState(win->CurrentTab(), win->aiChatProvider);
+    if (!win->uiState.aiChatVisible || !ChatIsWorking(st) || !st->turnStartedAt) {
+        WebViewEval(win, StrL("setChatProgress('')"), false);
+        return;
+    }
+
+    Str label = StrL("Working…");
+    if (st->stopDeadline)
+        label = kChatStopping;
+    else if (st->turnGenerating)
+        label = StrL("Generating…");
+    u64 seconds = (GetTickCount64() - st->turnStartedAt) / 1000;
+    WebViewEval(win, fmt("setChatProgress('%s',%u)", label, seconds), false);
+}
+
+static void FinishChatProgress(MainWindow* win, AIChatTabState* st, Str label) {
+    if (!st->turnStartedAt) return;
+    u64 seconds = (GetTickCount64() - st->turnStartedAt) / 1000;
+    st->turnStartedAt = 0;
+    st->turnGenerating = false;
+    SYSTEMTIME now;
+    GetLocalTime(&now);
+    Str time = fmt("%04d-%02d-%02d %02d:%02d:%02d", (int)now.wYear, (int)now.wMonth, (int)now.wDay, (int)now.wHour,
+                   (int)now.wMinute, (int)now.wSecond);
+    Str js = fmt("finishChatTurn('%s',%u,'%s')", label, seconds, time);
+    st->chatLog.Append(js);
+    st->chatLog.AppendChar('\n');
+    if (win->uiState.aiChatVisible && st == GetTabState(win->CurrentTab(), win->aiChatProvider)) {
+        WebViewEval(win, js, false);
+    }
+}
 
 struct ChatIconButton : VirtIconButton {
     void Paint(VirtPaintCtx& ctx) override {
@@ -1051,6 +1086,7 @@ void UpdateAIChatPanelForCurrentTab(MainWindow* win) {
         }
     }
     win->aiChatDetailsBtn->SetIsEnabled(supported);
+    UpdateChatProgress(win);
     UpdatePastedImages(win);
     UpdateChatAction(win);
     UpdateChatScope(win);
@@ -1074,15 +1110,13 @@ void CompleteAIChatStop(MainWindow* win, AIChatTabState* st, AIChatStopResult re
     Str status = stopped ? StrL("Stopped") : StrL("Could not confirm that the response stopped.");
     logf("AI chat: %s\n", status);
     bool active = win->uiState.aiChatVisible && st == GetTabState(win->CurrentTab(), win->aiChatProvider);
+    FinishChatProgress(win, st, stopped ? StrL("Cancelled after") : StrL("Stop unconfirmed after"));
     UpdateBackgroundChat(win);
     if (!active) {
-        st->chatLog.Append(fmt("%s('%s')\n", stopped ? StrL("addTool") : StrL("addError"), AIChatJsEscapeTemp(status)));
+        if (!stopped) st->chatLog.Append(fmt("addError('%s')\n", AIChatJsEscapeTemp(status)));
         return;
     }
-    if (stopped)
-        WebViewAddTool(win, status);
-    else
-        WebViewAddError(win, status);
+    if (!stopped) WebViewAddError(win, status);
     ShowChatDraft(win);
     SetAIChatWorking(win, false);
     PopulateSessionCombo(win);
@@ -1230,6 +1264,10 @@ void OnAIChatFinished(MainWindow* win, AIChatProvider* p, AIChatTabState* st, bo
     if (st && st->pendingQuestion) {
         bool retry = (st->turnFailed || st->apiFailed) && !st->turnAnswered;
         FinishChatDraft(st, retry ? ChatDraftResult::Restore : ChatDraftResult::Clear);
+    }
+    if (st) {
+        Str label = (st->turnFailed || st->apiFailed) ? StrL("Failed after") : StrL("Worked for");
+        FinishChatProgress(win, st, label);
     }
     if (isActiveTab) {
         RefreshAPIChat(win, CustomModel(win));
@@ -2254,6 +2292,7 @@ static void SendAIChatMessage(MainWindow* win) {
         input = len(images->pngs) == 1 ? StrL("Describe the attached image.") : StrL("Describe the attached images.");
         question = input;
     }
+    u64 startedAt = GetTickCount64();
     StrVec models;
     Str model = SyncAIChatSettingsFromUI(win, p, models);
     if (p->backend == AIChatBackend::CustomAPI) {
@@ -2262,12 +2301,14 @@ static void SendAIChatMessage(MainWindow* win) {
         st->apiConversationChanged = false;
         st->turnFailed = false;
         st->turnAnswered = false;
+        st->turnStartedAt = startedAt;
         str::ReplaceWithCopy(&st->pendingQuestion, input);
         if (len(st->sessionTitle) == 0) str::ReplaceWithCopy(&st->sessionTitle, ShortenStringUtf8Temp(question, 50));
         SetChatDraft(st, id, {});
         AIChatLog(p->logger, StrL(">>> user"), input);
         ShowChatDraft(win);
         WebViewAddUser(win, input);
+        UpdateChatProgress(win);
         return;
     }
 
@@ -2343,6 +2384,7 @@ static void SendAIChatMessage(MainWindow* win) {
     args.isNewSession = isNewSession;
     if (pageContext) args.promptMode = AIChatPromptMode::Stdin;
     st->turnId = AIChatNewTurnId();
+    st->turnStartedAt = startedAt;
     UpdateAIChatPanelForCurrentTab(win);
     auto* writer = new AIChatPromptWriter();
     writer->stream.hwndFrame = win->hwndFrame;
@@ -2950,13 +2992,13 @@ void CreateAIChatPanel(MainWindow* win) {
         attachments->rowGap = 4;
         attachments->AddChild(win->aiChatAttachPage);
         attachments->AddChild(win->aiChatPageImages);
+        auto* scope = new HBox();
+        scope->alignCross = CrossAxisAlign::CrossCenter;
+        scope->gap = 4;
+        scope->AddChild(win->aiChatPageRange);
+        scope->AddChild(win->aiChatScope, 1);
+        attachments->AddChild(scope, 1);
         vbox->AddChild(attachments);
-        auto* scopeRow = new HBox();
-        scopeRow->alignCross = CrossAxisAlign::CrossCenter;
-        scopeRow->gap = 4;
-        scopeRow->AddChild(win->aiChatPageRange);
-        scopeRow->AddChild(win->aiChatScope, 1);
-        vbox->AddChild(scopeRow);
         vbox->AddChild(win->aiChatContextNotice);
         auto* pasted = new HBox();
         pasted->AddChild(win->aiChatRemoveImage);
@@ -3030,6 +3072,7 @@ static void CloseAIChatPanelFromLabel(MainWindow* win) {
     }
     AIChatSetTabPanelOpen(tab, AIChatBackend::None);
     AIChatSyncPanelsToCurrentTab(win);
+    UpdateChatProgress(win);
     UpdateBackgroundChat(win);
     ScheduleUiUpdate(win);
 }
@@ -3109,6 +3152,8 @@ void OnAIChatToggle(MainWindow* win, int providerId) {
         } else {
             HwndSetFocus(win->hwndAiChatBox);
         }
+    } else {
+        UpdateChatProgress(win);
     }
     ScheduleUiUpdate(win);
 }
@@ -3154,9 +3199,6 @@ void OnAIChatTabChanged(MainWindow* win) {
         return;
     }
 
-    // update working state for this tab
-    SetAIChatWorking(win, (st->process != nullptr || st->apiRequest != nullptr));
-
     // if tab has in-memory chat log, replay it (fast, includes current session)
     if (len(st->chatLog) > 0) {
         ReplayChatLog(win, st);
@@ -3167,6 +3209,7 @@ void OnAIChatTabChanged(MainWindow* win) {
         if (!p->LoadPageSessionHistory(win, st->sessionId, tab->filePath))
             p->LoadSessionHistory(win, st->sessionId, dir);
     }
+    UpdateChatProgress(win);
 }
 
 void DestroyAIChatPanel(MainWindow* win) {

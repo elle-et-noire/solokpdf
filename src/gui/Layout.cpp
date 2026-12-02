@@ -1572,6 +1572,7 @@ Size Wrap::Layout(const Constraints bc) {
     cbc.min.dx = 0;
     cbc.max.dx = Inf;
     cbc = cbc.LoosenHeight();
+    int maxWidth = bc.HasBoundedWidth() ? bc.max.dx : Inf;
     for (int i = 0; i < n; i++) {
         auto& v = children[i];
         if (!v.layout || IsCollapsed(v.layout)) {
@@ -1579,9 +1580,9 @@ Size Wrap::Layout(const Constraints bc) {
             continue;
         }
         v.size = v.layout->Layout(cbc);
+        if (v.flex > 0 && v.size.dx > maxWidth) v.size = v.layout->Layout(cbc.TightenWidth(maxWidth));
     }
 
-    int maxWidth = bc.HasBoundedWidth() ? bc.max.dx : Inf;
     PackRows(maxWidth);
 
     // flex extra width per row among that row's flex children

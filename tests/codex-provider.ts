@@ -294,11 +294,28 @@ async function checkChatRendering(chat: ControlClient): Promise<void> {
 }
 
 async function checkChatScrollbars(frame: number, pid: number, chat: ControlClient): Promise<void> {
+  const setTheme = async (name: string) => {
+    const [status, result] = await chat.request(ControlCommand.TestInvokeCommand, [`CmdSetTheme ${name}`]);
+    if (status !== 0) throw new Error(`Could not set theme ${name}: ${result}`);
+  };
+  await setTheme("Light");
   const state = `(() => {
     const style = getComputedStyle(document.documentElement);
-    return [style.scrollbarWidth, style.scrollbarColor !== 'auto', window.scrollbarTestReady === true];
+    const math = document.querySelector('#scrollbar-test');
+    const mathStyle = math && getComputedStyle(math);
+    const sameStyle = mathStyle && mathStyle.scrollbarWidth === style.scrollbarWidth &&
+      mathStyle.scrollbarColor === style.scrollbarColor && mathStyle.colorScheme === style.colorScheme;
+    return [style.scrollbarWidth, style.scrollbarColor !== 'auto', sameStyle && math.scrollWidth > math.clientWidth];
   })()`;
-  await evalChat(chat, "window.scrollbarTestReady = true");
+  await evalChat(
+    chat,
+    `(() => {
+    const math = mathNode({content: ${JSON.stringify("x+".repeat(140) + "y")}, displayMode: true});
+    math.id = 'scrollbar-test';
+    document.body.appendChild(math);
+    return !!math.querySelector('.katex-display');
+  })()`,
+  );
   for (const [key, width, tinted] of [
     [VK_HOME, "auto", false],
     [VK_DOWN, "thin", true],
@@ -312,10 +329,24 @@ async function checkChatScrollbars(frame: number, pid: number, chat: ControlClie
     await pressEnter(dialog);
     await pollUntil(
       () => evalChat<[string, boolean, boolean]>(chat, state),
-      ([actualWidth, actualTint, samePage]) => actualWidth === width && actualTint === tinted && samePage,
+      ([actualWidth, actualTint, sameStyle]) => actualWidth === width && actualTint === tinted && sameStyle,
       { error: (actual) => `Chat scrollbar expected ${width} (tinted=${tinted}), got ${actual}` },
     );
+    if (width === "thin") {
+      const color = "getComputedStyle(document.querySelector('#scrollbar-test')).scrollbarColor";
+      const light = await evalChat<string>(chat, color);
+      await setTheme("Dark");
+      await pollUntil(
+        () => evalChat<string>(chat, color),
+        (dark) => dark !== "auto" && dark !== light,
+        {
+          error: "The math scrollbar did not adopt the Dark theme colors",
+        },
+      );
+      await setTheme("Light");
+    }
   }
+  await evalChat(chat, "(document.querySelector('#scrollbar-test').remove(), true)");
 }
 
 async function checkCitationView(run: ChatWindow, chat: ControlClient, citation: string): Promise<void> {
@@ -324,7 +355,7 @@ async function checkCitationView(run: ChatWindow, chat: ControlClient, citation:
       evalChat<{ buttons: string[]; code: string[]; links: string[]; text: string }>(
         chat,
         `(() => {
-          const reply = document.querySelector('.assistant:last-of-type');
+          const reply = Array.from(document.querySelectorAll('.assistant')).at(-1);
           if (!reply) return null;
           const text = selector => Array.from(reply.querySelectorAll(selector), el => el.textContent.trim());
           return {buttons: text('button.citation'), code: text('code'), links: text('a[href]'), text: reply.textContent};
@@ -464,7 +495,7 @@ async function checkClaudePages(mockDir: string): Promise<void> {
   const otherDoc = join(root, "b.pdf");
   if (!wslPdf) writeFileSync(doc, makeTopBottomPdf(3));
   if (!wslPdf) writeFileSync(otherDoc, makeTopBottomPdf(3));
-  const settings = "Shortcuts [\n [\n  Cmd = CmdAIChatWithClaudeCode\n  Key = F20\n ]\n]\n";
+  const settings = "AIChatSidebarDx = 500\nShortcuts [\n [\n  Cmd = CmdAIChatWithClaudeCode\n  Key = F20\n ]\n]\n";
   writeFileSync(join(root, SETTINGS_FILE), settings + "ClaudeCode [\n SkipPermissions = true\n]\n");
   if (!existsSync(doc)) throw new Error(`Missing PDF fixture at ${doc}`);
   const captured = join(root, "prompt.txt");
@@ -482,15 +513,18 @@ async function checkClaudePages(mockDir: string): Promise<void> {
       writeFileSync(transcript, JSON.stringify({ role: "assistant", content: [{ type: "text", text: reply }] }) + "\n");
     }
     const log = join(root, `${phase}.log`);
-    const run = await launchControlled(["-appdata", root, "-log-to-file", log, phase === "other" ? otherDoc : doc], {
-      env: {
-        SOLOKPDF_TEST_AI_HOME: root,
-        SOLOKPDF_TEST_CHAT_LOG: "1",
-        SOLOKPDF_CITATION_PROMPT: captured,
-        SOLOKPDF_CITATION_REPLY: JSON.stringify(reply),
-        SOLOKPDF_CLAUDE_STOP_TRACE: stopTrace,
+    const run = await launchControlled(
+      ["-appdata", root, "-log-to-file", log, "-window-pos", "1200x740@80x80", phase === "other" ? otherDoc : doc],
+      {
+        env: {
+          SOLOKPDF_TEST_AI_HOME: root,
+          SOLOKPDF_TEST_CHAT_LOG: "1",
+          SOLOKPDF_CITATION_PROMPT: captured,
+          SOLOKPDF_CITATION_REPLY: JSON.stringify(reply),
+          SOLOKPDF_CLAUDE_STOP_TRACE: stopTrace,
+        },
       },
-    });
+    );
     try {
       await run.client.waitForRenderIdle();
       await pressKey(run.frame, VK_F20, 50);
@@ -534,6 +568,15 @@ async function checkClaudePages(mockDir: string): Promise<void> {
       const command = () =>
         [...readFileSync(log, "utf8").matchAll(/claude-code >>> cmd: ([^\r\n]*)/g)].at(-1)?.[1] ?? "";
       if (phase === "live") {
+        const range = getWindowRect(findPageRange(panel));
+        for (const text of ["Page text", "Page images"]) {
+          const option = getWindowRect(findPageOption(panel, text));
+          if (option.bottom <= range.top || option.top >= range.bottom || option.right > range.left) {
+            throw new Error(
+              `${text} and the page range should share a row: ${JSON.stringify({ option, range, panel: getWindowRect(panel) })}`,
+            );
+          }
+        }
         if (
           !isWindowVisible(permissions) ||
           !isWindowEnabled(permissions) ||
@@ -1083,6 +1126,11 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
       send("hold native turn");
       if (getControlText(run.input) === "hold native turn") sendMessage(run.input, WM_KEYDOWN, VK_RETURN, 0);
       await pollUntil(() => evalChat(chat, "document.body?.textContent.includes('native partial') ?? false"), Boolean);
+      await pollUntil(
+        () => evalChat(chat, "document.querySelector('#chat-progress').textContent.includes('Generating…')"),
+        Boolean,
+        { error: "The active turn did not show that it was generating" },
+      );
       await waitPageScope(run.client, run.panel, "Read-only for this PDF");
       const readRequests = () =>
         readFileSync(trace, "utf8")
@@ -1104,6 +1152,15 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
         Boolean,
       );
       await pollUntil(() => !existsSync(image) && !existsSync(pasted), Boolean);
+      const finished = `(() => {
+        const status = document.querySelector('#chat > .turn-status:last-child');
+        return status?.textContent ?? '';
+      })()`;
+      await pollUntil(
+        () => evalChat<string>(chat, finished),
+        (text) => /^Cancelled after .+ · \d{2}:\d{2}:\d{2}$/.test(text),
+        { error: (text) => `Missing cancellation time: ${text}` },
+      );
       const requests = readRequests();
       const thread = requests.find(({ method }) => method === "thread/start")?.params;
       const stop = requests.find(({ method }) => method === "turn/interrupt")?.params;
@@ -1132,6 +1189,11 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
         Boolean,
       );
       const resume = readRequests().find(({ method }) => method === "thread/resume")?.params;
+      await pollUntil(
+        () => evalChat<string>(chat, finished),
+        (text) => /^Worked for .+ · \d{2}:\d{2}:\d{2}$/.test(text),
+        { error: (text) => `Missing elapsed time and completion time: ${text}` },
+      );
       const followUp = readRequests()
         .filter(({ method }) => method === "turn/start")
         .at(-1)?.params;

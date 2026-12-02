@@ -276,6 +276,12 @@ export async function testit(): Promise<void> {
         if (requests[2]!.messages.length !== 1) throw new Error("New Session retained the previous conversation");
         const sendButton = await chatButton(client, panel, "Send");
         await send("stop me", 4);
+        await pollUntil(
+          () =>
+            client.request(ControlCommand.TestAIChat, ["eval", "document.querySelector('#chat-progress').innerText"]),
+          ([status, result]) => status === 0 && String(result).includes("Working…"),
+          { error: "The pending Custom AI request did not show Working" },
+        );
         assert.ok(isWindowEnabled(input), "Custom AI input must allow drafting during a turn");
         sendText(input, "after stop");
         assert.deepEqual(await chatButton(client, panel, "Stop"), sendButton, "Send and Stop moved between turns");

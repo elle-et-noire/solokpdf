@@ -406,7 +406,13 @@ static void ApplyAIChatUpdate(MainWindow* win, AIChatProvider* p, AIChatUpdateDa
     switch (data->updateType) {
         case AIChatUpdateType::Text:
 #if !defined(SUMATRA_NG)
-            if (data->text) st->turnAnswered = true;
+            if (data->text) {
+                st->turnAnswered = true;
+                if (!st->turnGenerating) {
+                    st->turnGenerating = true;
+                    if (isActiveTab) UpdateChatProgress(win);
+                }
+            }
 #endif
             if (st && st->apiRequest) st->apiReply.Append(data->text);
             if (data->text) {
@@ -417,6 +423,12 @@ static void ApplyAIChatUpdate(MainWindow* win, AIChatProvider* p, AIChatUpdateDa
             }
             break;
         case AIChatUpdateType::Tool:
+#if !defined(SUMATRA_NG)
+            if (st->turnGenerating) {
+                st->turnGenerating = false;
+                if (isActiveTab) UpdateChatProgress(win);
+            }
+#endif
             if (data->text) {
                 AIChatLog(p->logger, StrL("<<< tool"), data->text);
             }
