@@ -1384,6 +1384,7 @@ static void OffsetThumbnailLayouts(Vec<ThumbnailLayout>& thumbs, int dy) {
         t.rcListFileName.y += dy;
         t.rcListPath.y += dy;
         t.rcListSize.y += dy;
+        t.rcListProgress.y += dy;
         t.rcListRemove.y += dy;
         t.rcListPin.y += dy;
     }
@@ -2149,8 +2150,8 @@ TempStr HomeSelectionForWindowTemp(int* exitCodeOut, int winIdx) {
                          gSelectedTipIdx, RectCsvTemp(tipRect), tail));
 }
 
-// What the home page list drew for each row: the path, the size text as drawn,
-// and the size column's rect. Reads the layout cache, so it needs a paint to
+// What the home page list drew for each row: the path, size, and reading
+// progress, with the size and progress rects. Reads the layout cache, so it needs a paint to
 // have happened; NOTREADY until then. A test can't sample the size text from
 // the pixels instead: the column's position depends on the window width, the
 // DPI and the theme, so a fixed sample band lands on the path (identical for
@@ -2194,6 +2195,7 @@ TempStr HomeListRowsResultTemp(int* exitCodeOut) {
         }
         out.Append(fmt("row=%d size='%s' sizeRect=%d,%d,%d,%d progress='%s' path=%s\n", i,
                        FileSizeForHomeListTemp(t.fileSize), r.x, r.y, r.dx, r.dy, progress, path));
+        out.Append(fmt("progressRect=%s\n", RectCsvTemp(t.rcListProgress)));
     }
     return finish(0);
 }

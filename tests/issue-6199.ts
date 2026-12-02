@@ -1,11 +1,16 @@
-// #6199: show reading progress on the home page (list column and thumbnail
-// badge). Seed FileStates with PageNo / PageCount and check the list dump.
+// #6199: Home list reading progress follows its row when scrolling.
 import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlClient, ControlCommand, withControlledSumatra } from "./control";
-import { SETTINGS_FILE, EXE, ROOT, runStandalone, tmpPath } from "./util";
+import { SETTINGS_FILE, EXE, ROOT, runStandalone, tmpPath, USE_NG } from "./util";
+import { findCanvas, waitForFrame } from "./win-automation";
+import { sendMessage } from "./winapi";
 
-type Row = { size: string; progress: string; path: string };
+const WM_VSCROLL = 0x0115;
+const SB_LINEDOWN = 1;
+const SB_LINEUP = 0;
+
+type Row = { y: number; progressY: number | undefined; progress: string; path: string };
 
 async function homeListRows(client: ControlClient): Promise<Row[]> {
   const deadline = Date.now() + 20_000;
@@ -15,13 +20,15 @@ async function homeListRows(client: ControlClient): Promise<Row[]> {
     const out = String(res[1] ?? "");
     if (exitCode === 0) {
       const rows: Row[] = [];
-      for (const line of out.split("\n")) {
-        const m = /^row=\d+ size='([^']*)' sizeRect=(-?\d+),(-?\d+),(-?\d+),(-?\d+) progress='([^']*)' path=(.*)$/.exec(
-          line,
-        );
-        if (m) {
-          rows.push({ size: m[1]!, progress: m[6]!, path: m[7]! });
-        }
+      const row =
+        /^row=\d+ size='[^']*' sizeRect=-?\d+,(-?\d+),-?\d+,-?\d+ progress='([^']*)' path=(.*)$(?:\nprogressRect=-?\d+,(-?\d+),-?\d+,-?\d+$)?/gm;
+      for (const m of out.matchAll(row)) {
+        rows.push({
+          y: Number(m[1]),
+          progress: m[2]!,
+          path: m[3]!,
+          progressY: m[4] !== undefined ? Number(m[4]) : undefined,
+        });
       }
       return rows;
     }
@@ -64,7 +71,34 @@ async function rowsFor(
   files: { path: string; pageNo: string; pageCount: number }[],
 ): Promise<Row[]> {
   writeFileSync(join(dir, SETTINGS_FILE), settingsFor(dir, showProgress, files));
-  return withControlledSumatra(EXE, (client) => homeListRows(client), ["-appdata", dir]);
+  return withControlledSumatra(
+    EXE,
+    async (client, proc) => {
+      const rows = await homeListRows(client);
+      if (showProgress && !USE_NG) {
+        const canvas = findCanvas(await waitForFrame(proc.pid));
+        if (!canvas || !rows[0]) {
+          throw new Error("issue-6199: Home list was not ready to scroll");
+        }
+        sendMessage(canvas, WM_VSCROLL, SB_LINEDOWN, 0);
+        const scrolled = await homeListRows(client);
+        if (scrolled.length !== rows.length || !scrolled[0] || scrolled[0].y >= rows[0].y) {
+          throw new Error("issue-6199: Home list did not scroll down");
+        }
+        const misaligned = scrolled.find((row) => row.progress && row.progressY !== row.y);
+        if (misaligned) {
+          throw new Error(`issue-6199: progress did not move with its row: ${JSON.stringify(misaligned)}`);
+        }
+        sendMessage(canvas, WM_VSCROLL, SB_LINEUP, 0);
+        const restored = await homeListRows(client);
+        if (restored[0]?.y !== rows[0].y || restored[0].progressY !== rows[0].y) {
+          throw new Error(`issue-6199: progress did not return with its row: ${JSON.stringify(restored[0])}`);
+        }
+      }
+      return rows;
+    },
+    ["-appdata", dir, "-window-pos", "900x600@40x40"],
+  );
 }
 
 export async function testit(): Promise<void> {
@@ -82,6 +116,13 @@ export async function testit(): Promise<void> {
     { path: pdf, pageNo: "12", pageCount: 62 },
     { path: ebook, pageNo: "bm:3:5:20", pageCount: 0 },
   ];
+  if (!USE_NG) {
+    for (let i = 0; i < 20; i++) {
+      const path = join(dir, `book-${i}.pdf`);
+      copyFileSync(src, path);
+      files.push({ path, pageNo: "1", pageCount: 62 });
+    }
+  }
 
   const on = await rowsFor(dir, true, files);
   const pdfRow = on.find((r) => r.path.toLowerCase() === pdf.toLowerCase());
