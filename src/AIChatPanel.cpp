@@ -56,6 +56,9 @@ constexpr UINT_PTR kTimerChatStop = 44;
 constexpr u32 kChatStopPollMs = 50;
 constexpr u32 kChatInterruptGraceMs = 1500;
 constexpr u32 kChatStopTimeoutMs = 5000;
+constexpr int kChatImageBudget = 12 * 1024 * 1024;
+constexpr int kChatMaxImageBytes = 3 * 1024 * 1024;
+constexpr int kChatMaxPastedImages = 4;
 
 constexpr Str kChatHost = StrL("https://sumatrapdf.chat/");
 constexpr Str kChatPage = StrL("index.html");
@@ -228,34 +231,83 @@ static bool ChatIsWorking(AIChatTabState* st) {
     return st && st->turnId != 0;
 }
 
-static Str ChatDraft(AIChatTabState* st) {
-    for (const auto& draft : st->drafts) {
-        if (str::Eq(draft.sessionId, st->sessionId)) return draft.text;
+static int ChatDraftIndex(AIChatTabState* st, Str id) {
+    for (int i = 0; i < len(st->drafts); i++) {
+        if (str::Eq(st->drafts[i].sessionId, id)) return i;
     }
-    return {};
+    return -1;
+}
+
+static AIChatDraft* ChatDraftEntry(AIChatTabState* st) {
+    int i = ChatDraftIndex(st, st->sessionId);
+    return i >= 0 ? &st->drafts[i] : nullptr;
+}
+
+static Str ChatDraft(AIChatTabState* st) {
+    auto* draft = ChatDraftEntry(st);
+    return draft ? draft->text : Str{};
+}
+
+static AIChatPastedImages* ChatDraftImages(AIChatTabState* st) {
+    auto* draft = ChatDraftEntry(st);
+    return draft ? draft->images : nullptr;
+}
+
+static void RemoveChatDraft(AIChatTabState* st, int i) {
+    auto& draft = st->drafts[i];
+    str::Free(draft.sessionId);
+    str::Free(draft.text);
+    delete draft.images;
+    VecRemoveAt(st->drafts, i);
 }
 
 static void SetChatDraft(AIChatTabState* st, Str id, Str text) {
-    for (int i = 0; i < len(st->drafts); i++) {
-        auto& draft = st->drafts[i];
-        if (!str::Eq(draft.sessionId, id)) continue;
-        if (text) {
-            str::ReplaceWithCopy(&draft.text, text);
-        } else {
-            str::Free(draft.sessionId);
-            str::Free(draft.text);
-            VecRemoveAt(st->drafts, i);
-        }
+    int i = ChatDraftIndex(st, id);
+    if (i < 0) {
+        if (text) VecAppend(st->drafts, AIChatDraft{str::Dup(id), str::Dup(text)});
         return;
     }
-    if (text) VecAppend(st->drafts, AIChatDraft{str::Dup(id), str::Dup(text)});
+    auto& draft = st->drafts[i];
+    if (text || draft.images)
+        str::ReplaceWithCopy(&draft.text, text);
+    else
+        RemoveChatDraft(st, i);
+}
+
+static void SetChatDraftImages(AIChatTabState* st, AIChatPastedImages* images) {
+    int i = ChatDraftIndex(st, st->sessionId);
+    if (i < 0) {
+        if (images) VecAppend(st->drafts, AIChatDraft{str::Dup(st->sessionId), {}, images});
+        return;
+    }
+    auto& draft = st->drafts[i];
+    delete draft.images;
+    draft.images = images;
+    if (len(draft.text) == 0 && !images) RemoveChatDraft(st, i);
+}
+
+enum class ChatDraftResult {
+    Clear,
+    Restore
+};
+
+static void FinishChatDraft(AIChatTabState* st, ChatDraftResult result) {
+    if (result == ChatDraftResult::Restore && len(ChatDraft(st)) == 0 && !ChatDraftImages(st)) {
+        SetChatDraft(st, st->sessionId, st->pendingQuestion);
+        SetChatDraftImages(st, st->pendingImages);
+    } else {
+        delete st->pendingImages;
+    }
+    st->pendingImages = nullptr;
+    str::FreePtr(&st->pendingQuestion);
 }
 
 void SetAIChatSessionId(AIChatTabState* st, Str id) {
     if (str::Eq(st->sessionId, id)) return;
-    if (Str draft = ChatDraft(st)) {
-        SetChatDraft(st, id, draft);
-        SetChatDraft(st, st->sessionId, {});
+    if (ChatDraftEntry(st)) {
+        int dest = ChatDraftIndex(st, id);
+        if (dest >= 0) RemoveChatDraft(st, dest);
+        str::ReplaceWithCopy(&ChatDraftEntry(st)->sessionId, id);
     }
     str::ReplaceWithCopy(&st->sessionId, id);
 }
@@ -327,13 +379,76 @@ static void UpdateChatAction(MainWindow* win) {
     bool stopping = working && st->stopDeadline != 0;
     Str label = working ? (stopping ? kChatStopping : StrL("Stop")) : StrL("Send");
     auto* button = win->aiChatActionBtn;
-    button->SetIsEnabled(IsWindowEnabled(win->aiChatInput->hwnd) && (working ? !stopping : len(text) > 0));
+    bool hasDraft = len(text) > 0 || (st && ChatDraftImages(st));
+    button->SetIsEnabled(IsWindowEnabled(win->aiChatInput->hwnd) && (working ? !stopping : hasDraft));
     if (str::Eq(label, button->name)) return;
     button->name = label;
     button->SetTooltip(working ? label : StrL("Send · Enter (Shift+Enter for a new line)"));
     DpiSetFromHwnd(win->hwndAiChatBox);
     StyleChatButton(button, working ? gIconAnnotSquare : gIconArrowUp);
     button->Invalidate();
+}
+
+static void UpdatePastedImages(MainWindow* win) {
+    auto* st = GetTabState(win->CurrentTab(), win->aiChatProvider);
+    auto* images = st ? ChatDraftImages(st) : nullptr;
+    auto* button = win->aiChatRemoveImage;
+    if (images) {
+        int count = len(images->pngs);
+        button->SetText(count == 1 ? StrL("1 image · Remove") : fmt("%d images · Remove last", count));
+    }
+    bool show = images && IsWindowEnabled(win->aiChatInput->hwnd);
+    button->SetIsVisible(show);
+    button->Invalidate();
+}
+
+static void RemovePastedImage(MainWindow* win) {
+    auto* st = GetTabState(win->CurrentTab(), win->aiChatProvider);
+    auto* images = st ? ChatDraftImages(st) : nullptr;
+    if (!images) return;
+    Str png = VecPop(images->pngs);
+    images->bytes -= len(png);
+    str::Free(png);
+    if (len(images->pngs) == 0) SetChatDraftImages(st, nullptr);
+    UpdatePastedImages(win);
+    UpdateChatAction(win);
+    LayoutAIChatBox(win);
+    EditSetFocus(win->aiChatInput);
+}
+
+static bool PasteChatImage(MainWindow* win) {
+    if (ClipboardHasFormat(CF_UNICODETEXT) || !ClipboardHasFormat(CF_BITMAP)) return false;
+    if (!AIChatUsesPageContext(win->aiChatProvider)) {
+        WebViewAddError(win, StrL("Paste images with Codex or Claude Code."));
+        return true;
+    }
+    auto* st = GetTabState(win->CurrentTab(), win->aiChatProvider);
+    if (!st || !IsWindowEnabled(win->aiChatInput->hwnd)) return false;
+    auto* images = ChatDraftImages(st);
+    if (images && len(images->pngs) >= kChatMaxPastedImages) {
+        WebViewAddError(win, fmt("Attach up to %d pasted images per message.", kChatMaxPastedImages));
+        return true;
+    }
+    Pixmap* pixmap = GetClipboardImageAsPixmap();
+    Str png = EncodePngFromPixmap(pixmap);
+    FreePixmap(pixmap);
+    int budget = kChatImageBudget - (images ? images->bytes : 0);
+    if (len(png) == 0 || len(png) > kChatMaxImageBytes || len(png) > budget) {
+        WebViewAddError(win, len(png) == 0 ? StrL("Could not read the clipboard image.")
+                                           : StrL("Pasted images can be up to 3 MiB each and 12 MiB per message."));
+        str::Free(png);
+        return true;
+    }
+    if (!images) {
+        images = new AIChatPastedImages();
+        SetChatDraftImages(st, images);
+    }
+    VecAppend(images->pngs, png);
+    images->bytes += len(png);
+    UpdatePastedImages(win);
+    UpdateChatAction(win);
+    LayoutAIChatBox(win);
+    return true;
 }
 
 static void RunChatAction(MainWindow* win) {
@@ -936,6 +1051,7 @@ void UpdateAIChatPanelForCurrentTab(MainWindow* win) {
         }
     }
     win->aiChatDetailsBtn->SetIsEnabled(supported);
+    UpdatePastedImages(win);
     UpdateChatAction(win);
     UpdateChatScope(win);
     UpdateRenameSession(win);
@@ -943,10 +1059,7 @@ void UpdateAIChatPanelForCurrentTab(MainWindow* win) {
 }
 
 void CompleteAIChatStop(MainWindow* win, AIChatTabState* st, AIChatStopResult result) {
-    if (st->preparingChatPages && st->pendingQuestion && len(ChatDraft(st)) == 0) {
-        SetChatDraft(st, st->sessionId, st->pendingQuestion);
-    }
-    str::FreePtr(&st->pendingQuestion);
+    FinishChatDraft(st, st->preparingChatPages ? ChatDraftResult::Restore : ChatDraftResult::Clear);
     st->stopDeadline = 0;
     st->stopKillAt = 0;
     st->stopStreamFinished = false;
@@ -1115,9 +1228,8 @@ void OnAIChatFinished(MainWindow* win, AIChatProvider* p, AIChatTabState* st, bo
         st->CloseProcess(p->terminateOnFinish ? Close::Terminate : Close::Release);
     }
     if (st && st->pendingQuestion) {
-        if ((st->turnFailed || st->apiFailed) && !st->turnAnswered && len(ChatDraft(st)) == 0)
-            SetChatDraft(st, st->sessionId, st->pendingQuestion);
-        str::FreePtr(&st->pendingQuestion);
+        bool retry = (st->turnFailed || st->apiFailed) && !st->turnAnswered;
+        FinishChatDraft(st, retry ? ChatDraftResult::Restore : ChatDraftResult::Clear);
     }
     if (isActiveTab) {
         RefreshAPIChat(win, CustomModel(win));
@@ -1380,6 +1492,7 @@ struct AIChatPromptWriter {
     EngineBase* engine = nullptr;
     PageRange pages;
     int textGeneration = 0;
+    int pageImageBudget = kChatImageBudget;
     bool claudeStream = false;
     bool includePageText = true;
     bool includePageImages = false;
@@ -1430,7 +1543,7 @@ static Str RenderChatPagePng(EngineBase* engine, int pageNo) {
     return png;
 }
 
-static bool SaveChatImage(AIChatImageFiles* files, int pageNo, Str png) {
+static bool SaveChatImage(AIChatImageFiles* files, Str name, Str png) {
     if (len(files->directory) == 0) {
         Str id = AIChatGenerateSessionIdTemp();
         Str temp = GetTempDirTemp();
@@ -1439,7 +1552,7 @@ static bool SaveChatImage(AIChatImageFiles* files, int pageNo, Str png) {
         if (!CreateDirectoryW(ToWStrTemp(folder).s, nullptr)) return false;
         files->directory = str::Dup(folder);
     }
-    Str path = path::JoinTemp(files->directory, fmt("page-%d.png", pageNo));
+    Str path = path::JoinTemp(files->directory, name);
     if (!file::WriteFile(path, png)) {
         file::Delete(path);
         return false;
@@ -1448,18 +1561,29 @@ static bool SaveChatImage(AIChatImageFiles* files, int pageNo, Str png) {
     return true;
 }
 
-static bool AddChatPageImage(AIChatPreparedPages& out, Str png, int pageNo) {
-    if (out.files) return SaveChatImage(out.files, pageNo, png);
+static bool AddChatImage(AIChatPreparedPages& out, Str name, Str png) {
+    if (out.files) return SaveChatImage(out.files, name, png);
     AppendClaudeChatImage(out.imageBlocks, png);
     return true;
 }
 
-static void CollectAIChatPages(AIChatPromptWriter* ctx, AIChatPreparedPages& out, HANDLE cancel) {
+static bool PreparePastedImages(AIChatPromptWriter* writer, AIChatPastedImages* images) {
+    if (!images) return true;
+    if (!writer->prepared) writer->prepared = new AIChatPreparedPages();
+    auto& out = *writer->prepared;
+    if (!out.files && writer->stream.providerId == (int)AIChatBackend::Codex) out.files = new AIChatImageFiles();
+    int i = 0;
+    for (Str png : images->pngs) {
+        if (!AddChatImage(out, fmt("pasted-%d.png", ++i), png)) return false;
+        out.imageCount++;
+    }
+    out.statuses.Append(i == 1 ? StrL("Attached 1 pasted image.") : fmt("Attached %d pasted images.", i));
+    return true;
+}
+
+static void CollectAIChatPages(AIChatPromptWriter* ctx, AIChatPreparedPages& out, HANDLE cancel, int imageBudget) {
     constexpr int kTextBudget = 32000;
-    constexpr int kImageBudget = 12 * 1024 * 1024;
-    constexpr int kMaxImageBytes = 3 * 1024 * 1024;
     int budget = kTextBudget;
-    int imageBudget = kImageBudget;
     int lastTextPage = ctx->pages.start - 1;
     int lastImagePage = lastTextPage;
     int textPages = 0;
@@ -1500,9 +1624,9 @@ static void CollectAIChatPages(AIChatPromptWriter* ctx, AIChatPreparedPages& out
             defer {
                 str::Free(png);
             };
-            if (len(png) > imageBudget || len(png) > kMaxImageBytes) {
+            if (len(png) > imageBudget || len(png) > kChatMaxImageBytes) {
                 out.statuses.Append(fmt("Page %d image omitted because of the attachment size limit.", pageNo));
-            } else if (len(png) == 0 || !AddChatPageImage(out, png, pageNo)) {
+            } else if (len(png) == 0 || !AddChatImage(out, fmt("page-%d.png", pageNo), png)) {
                 out.statuses.Append(fmt("Page %d image could not be attached.", pageNo));
             } else {
                 imageBudget -= len(png);
@@ -1554,7 +1678,7 @@ static void PublishChatPages(AIChatPromptWriter* ctx) {
     if (!data) return;
     for (int i = 0; i < len(data->statuses); i++) {
         Str status = data->statuses[i];
-        if (i == len(data->statuses) - 1 && len(data->pages) == 0)
+        if (i == len(data->statuses) - 1 && len(data->pages) == 0 && data->imageCount == 0)
             status = str::JoinTemp(status, StrL(" Sending the question only."));
         AIChatPostUpdate(&ctx->stream, AIChatUpdateType::Tool, status);
     }
@@ -1691,6 +1815,9 @@ static Str ChatScopeTemp(MainWindow* win, AIChatTabState* st) {
     Str notice;
     Str attachment = ChatAttachmentTemp(tab, p, st, notice);
     if (notice) attachment = fmt("%s\n%s", attachment, notice);
+    if (auto* images = ChatDraftImages(st)) {
+        attachment = fmt("%s\nPasted images: %d", attachment, len(images->pngs));
+    }
     if (p->backend == AIChatBackend::CustomAPI) {
         return fmt("%s\n\nDocument: %s\nConversation history: %s\nCustom AI sends to the configured endpoint.",
                    attachment, file, len(st->apiMessages) ? StrL("included") : StrL("none"));
@@ -1839,6 +1966,12 @@ static void LaunchChatTurn(MainWindow* win, AIChatTabState* st, AIChatCmdArgs ar
         AIChatPostUpdate(&writer->stream, AIChatUpdateType::Tool,
                          StrL("The PDF path is unavailable. Continuing with the question and available page "
                               "attachments. Reopen the PDF to use its original folder."));
+    }
+    if (transport == ChatTransport::Preferred && !PreparePastedImages(writer, st->pendingImages)) {
+        AIChatPostUpdate(&writer->stream, AIChatUpdateType::Error, StrL("Could not prepare the pasted images."));
+        AIChatPostUpdate(&writer->stream, AIChatUpdateType::Finished, {});
+        delete writer;
+        return;
     }
     if (transport == ChatTransport::Preferred && p->backend == AIChatBackend::Codex &&
         args.promptMode == AIChatPromptMode::Stdin && LaunchCodexChat(win, st, args, writer)) {
@@ -2061,7 +2194,7 @@ static void PrepareChatPages(AIChatTurnDraft* draft) {
     if (writer->includePageImages && writer->stream.providerId == (int)AIChatBackend::Codex) {
         writer->prepared->files = new AIChatImageFiles();
     }
-    CollectAIChatPages(writer, *writer->prepared, draft->cancel);
+    CollectAIChatPages(writer, *writer->prepared, draft->cancel, writer->pageImageBudget);
     writer->engine->ReleaseThreadContext();
     if (WaitForSingleObject(draft->cancel, 0) == WAIT_OBJECT_0) writer->prepared->Discard();
     uitask::Post(MkFunc0(SendPreparedChat, draft), "SendPreparedChat");
@@ -2090,12 +2223,6 @@ static void SendAIChatMessage(MainWindow* win) {
     if (!IsAIChatSupportedForTab(win->CurrentTab())) {
         return;
     }
-    HWND hwndInput = win->aiChatInput->hwnd;
-    int inputLen = HwndGetTextLen(hwndInput);
-    if (inputLen == 0) {
-        return;
-    }
-
     WindowTab* tab = win->CurrentTab();
     AIChatTabState* st = GetTabState(tab, win->aiChatProvider);
     if (!tab || len(tab->filePath) == 0 || !st) {
@@ -2110,10 +2237,15 @@ static void SendAIChatMessage(MainWindow* win) {
     bool attach = AIChatUsesPageContext(win->aiChatProvider) && (!st->omitChatPage || st->chatPageImages) &&
                   AIChatCanAttach(engine);
     PageRange pages;
-    TempStr input = win->aiChatInput->GetTextTemp();
+    Str input = win->aiChatInput->GetTextTemp();
     Str question = input;
     str::TrimWsBoth(question);
-    if (len(question) == 0) return;
+    auto* images = ChatDraftImages(st);
+    if (len(question) == 0) {
+        if (!images) return;
+        input = len(images->pngs) == 1 ? StrL("Describe the attached image.") : StrL("Describe the attached images.");
+        question = input;
+    }
     StrVec models;
     Str model = SyncAIChatSettingsFromUI(win, p, models);
     if (p->backend == AIChatBackend::CustomAPI) {
@@ -2178,6 +2310,10 @@ static void SendAIChatMessage(MainWindow* win) {
     st->turnFailed = false;
     st->turnAnswered = false;
     str::ReplaceWithCopy(&st->pendingQuestion, input);
+    if (images) {
+        ChatDraftEntry(st)->images = nullptr;
+        st->pendingImages = images;
+    }
     if (len(st->sessionTitle) == 0) str::ReplaceWithCopy(&st->sessionTitle, ShortenStringUtf8Temp(question, 50));
     SetChatDraft(st, st->sessionId, {});
     ShowChatDraft(win);
@@ -2205,6 +2341,7 @@ static void SendAIChatMessage(MainWindow* win) {
     writer->stream.providerId = win->aiChatProvider;
     writer->stream.turnId = st->turnId;
     writer->question = str::Dup(input);
+    if (images) writer->pageImageBudget -= images->bytes;
     if (attach) {
         writer->document = str::Dup(filePath);
         writer->pages = pages;
@@ -2302,6 +2439,10 @@ static LRESULT CALLBACK WndProcAIChatInput(HWND hwnd, UINT msg, WPARAM wp, LPARA
     if (win->aiChatComposing) return DefSubclassProc(hwnd, msg, wp, lp);
 
     ChatEditMode mode = win->aiChatEditMode;
+    constexpr WPARAM kPasteChar = 'V' - 'A' + 1;
+    if (msg == WM_PASTE || (msg == WM_CHAR && wp == kPasteChar)) {
+        if (mode == ChatEditMode::Normal || PasteChatImage(win)) return 0;
+    }
     if (msg == WM_KEYDOWN && wp == VK_ESCAPE && mode != ChatEditMode::Text && GetFocus() == hwnd) {
         SetChatEditMode(win, ChatEditMode::Normal);
         return 0;
@@ -2757,6 +2898,9 @@ void CreateAIChatPanel(MainWindow* win) {
     win->aiChatScope = NewVirtText({.font = font, .ellipsis = true});
     win->aiChatContextNotice = NewVirtText({.font = font, .ellipsis = true});
     win->aiChatContextNotice->SetIsVisible(false);
+    win->aiChatRemoveImage = NewThemedButton(win->hwndAiChatBox, StrL("Remove image"), font, false);
+    win->aiChatRemoveImage->onClick = MkFunc0(RemovePastedImage, win);
+    win->aiChatRemoveImage->SetIsVisible(false);
     win->aiChatPermissionNotice = NewVirtText({.font = font, .ellipsis = true});
     win->aiChatPermissionNotice->SetIsVisible(false);
     win->aiChatEditLabel = NewVirtText({.font = font});
@@ -2802,6 +2946,9 @@ void CreateAIChatPanel(MainWindow* win) {
         scopeRow->AddChild(win->aiChatScope, 1);
         vbox->AddChild(scopeRow);
         vbox->AddChild(win->aiChatContextNotice);
+        auto* pasted = new HBox();
+        pasted->AddChild(win->aiChatRemoveImage);
+        vbox->AddChild(pasted);
         vbox->AddChild(win->aiChatEditLabel);
         vbox->AddChild(win->aiChatInput);
 
@@ -2852,6 +2999,7 @@ void UpdateAIChatDpi(MainWindow* win, int dpi) {
     win->aiChatInput->SetFont(font);
     win->aiChatScope->font = font;
     win->aiChatContextNotice->font = font;
+    win->aiChatRemoveImage->font = font;
     win->aiChatPermissionNotice->font = font;
     win->aiChatEditLabel->font = font;
     UpdateChatIcons(win);
@@ -2872,6 +3020,28 @@ static void CloseAIChatPanelFromLabel(MainWindow* win) {
     AIChatSyncPanelsToCurrentTab(win);
     UpdateBackgroundChat(win);
     ScheduleUiUpdate(win);
+}
+
+void ToggleDocumentChat(MainWindow* win) {
+    if (!win->hwndAiChatBox || !IsAIChatAvailable()) return;
+    WindowTab* tab = win->CurrentTab();
+    if (AIChatGetTabPanelOpen(tab) != AIChatBackend::None) {
+        CloseAIChatPanelFromLabel(win);
+        return;
+    }
+    if (!IsAIChatSupportedForTab(tab)) return;
+
+    AIChatProvider* current = CurrentProvider(win);
+    if (current && current->IsInstalled()) {
+        OnAIChatToggle(win, (int)current->backend);
+        return;
+    }
+    for (int i = 0; i < kAIChatProviderCount; i++) {
+        if (i != win->aiChatProvider && GetAIChatProvider(i)->IsInstalled()) {
+            OnAIChatToggle(win, i);
+            return;
+        }
+    }
 }
 
 // command entry point: toggle the panel for the given provider
@@ -3033,6 +3203,7 @@ void DestroyAIChatPanel(MainWindow* win) {
     win->aiChatPageImages = nullptr;
     win->aiChatScope = nullptr;
     win->aiChatContextNotice = nullptr;
+    win->aiChatRemoveImage = nullptr;
     win->aiChatPermissionNotice = nullptr;
     win->aiChatDetailsBtn = nullptr;
     win->aiChatActionBtn = nullptr;

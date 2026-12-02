@@ -13,6 +13,7 @@ import { ptr } from "bun:ffi";
 import { delimiter, dirname, join } from "node:path";
 import { checkChatUsage, clickChatButton } from "./ai-chat-ui.ts";
 import { type ControlClient, ControlCommand, withControlledSumatra } from "./control.ts";
+import { clearTestClipboard, setTestClipboardData, setTestClipboardText } from "./test-clipboard.ts";
 import {
   APP_NAME,
   assemblePdf,
@@ -77,6 +78,9 @@ const CB_SETCURSEL = 0x014e;
 const DDE_COPYDATA = 0x44646557;
 const BM_GETCHECK = 0x00f0;
 const BM_CLICK = 0x00f5;
+const WM_PASTE = 0x0302;
+const CF_BITMAP = 2;
+const onePastedImage = "1 image · Remove";
 
 type ChatWindow = { client: ControlClient; frame: number; panel: number; input: number; log: string };
 
@@ -126,6 +130,29 @@ async function waitPageScope(client: ControlClient, panel: number, label: string
     Boolean,
     { error: "Missing page attachment summary: " + label },
   );
+}
+
+async function pasteChatImage(client: ControlClient, input: number): Promise<void> {
+  // A top-down 1×1 red bitmap in the app-local clipboard.
+  const bitmap = Buffer.alloc(44);
+  bitmap.writeUInt32LE(40, 0);
+  bitmap.writeInt32LE(1, 4);
+  bitmap.writeInt32LE(-1, 8);
+  bitmap.writeUInt16LE(1, 12);
+  bitmap.writeUInt16LE(32, 14);
+  bitmap[42] = 255;
+  await client.request(ControlCommand.TestClipboardText, ["enable"]);
+  await clearTestClipboard(client);
+  await setTestClipboardData(client, CF_BITMAP, bitmap);
+  sendMessage(input, WM_PASTE, 0, 0);
+  await waitPageScope(client, getParentWindow(input), onePastedImage);
+}
+
+function checkPastedImage(path: string): void {
+  const png = loadPng(path);
+  if (png.w !== 1 || png.h !== 1 || pngPixel(png, 0, 0).join(",") !== "255,0,0") {
+    throw new Error("The provider did not receive the pasted red image");
+  }
 }
 
 function findPageRange(panel: number): number {
@@ -527,7 +554,9 @@ async function checkClaudePages(mockDir: string): Promise<void> {
         }
         const provider = chatCombo(panel, "Claude Code");
         const draft = "Claude follow-up draft";
-        sendText(input, draft);
+        await setTestClipboardText(chat, draft);
+        sendMessage(input, WM_PASTE, 0, 0);
+        await pasteChatImage(chat, input);
         await openChatDropdown(chat, provider);
         await pressKey(provider, VK_HOME, 0);
         await pressKey(provider, VK_DOWN, 0);
@@ -542,6 +571,9 @@ async function checkClaudePages(mockDir: string): Promise<void> {
         await pollUntil(() => getControlText(provider) === "Custom AI" && getControlText(input) === "", Boolean, {
           error: "The provider dropdown did not switch to Custom AI in the current panel",
         });
+        if ((await chat.virtTree()).some((row) => row.text === onePastedImage)) {
+          throw new Error("Switching providers retained another provider's pasted image");
+        }
         if (!(await evalChat(chat, "window.providerSwitchTest === true && !document.querySelector('.assistant')"))) {
           throw new Error("Switching providers reloaded the page or retained the previous provider's transcript");
         }
@@ -563,6 +595,13 @@ async function checkClaudePages(mockDir: string): Promise<void> {
           Boolean,
           { error: "Switching back did not restore the active Claude turn and draft" },
         );
+        const removeImage = (await chat.virtTree()).find((row) => row.hwnd === panel && row.text === onePastedImage);
+        if (!removeImage) throw new Error("Switching back did not restore the pasted image");
+        const { x, y, dx, dy } = removeImage.rect;
+        await clickAt(panel, x + (dx >> 1), y + (dy >> 1), 0, 0, chat);
+        if ((await chat.virtTree()).some((row) => row.text === onePastedImage) || getControlText(input) !== draft) {
+          throw new Error("Removing the image did not keep the question draft");
+        }
         sendText(input, "");
         await clickChatStop(run.client, input);
         await pollUntil(() => isWindowEnabled(combo), Boolean);
@@ -578,6 +617,7 @@ async function checkClaudePages(mockDir: string): Promise<void> {
           throw new Error("Claude did not select the current page");
         sendText(findPageRange(panel), "1-2");
         enablePageImages(panel);
+        await pasteChatImage(chat, input);
         const wire = JSON.parse(await readPrompt());
         if (!wslPdf && !command().includes("--permission-mode auto")) {
           throw new Error("Claude did not start a new conversation in Auto mode");
@@ -587,7 +627,7 @@ async function checkClaudePages(mockDir: string): Promise<void> {
         if (!prompt.includes("page 1 top") || !prompt.includes("page 2 top") || prompt.includes("page 3 top")) {
           throw new Error("Claude did not receive the selected pages");
         }
-        if (blocks.length !== 3 || !prompt.includes('"image":1') || !prompt.includes('"image":2')) {
+        if (blocks.length !== 4 || !prompt.includes('"image":1') || !prompt.includes('"image":2')) {
           throw new Error("Claude did not receive an image for each selected page");
         }
         for (const [i, block] of blocks.slice(1).entries()) {
@@ -596,6 +636,7 @@ async function checkClaudePages(mockDir: string): Promise<void> {
           const png = join(root, `claude-page-${i + 1}.png`);
           writeFileSync(png, Buffer.from(block.source.data, "base64"));
           loadPng(png);
+          if (i === 2) checkPastedImage(png);
         }
         if (
           !command().includes("--session-id") ||
@@ -1015,6 +1056,7 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
       await openChatDropdown(run.client, model);
       await pressKey(model, VK_ESCAPE, 0);
       enablePageImages(run.panel);
+      await pasteChatImage(chat, run.input);
       selectCombo(run.panel, run.effort, "Effort: High");
       renameSync(folder, moved);
       send("hold native turn");
@@ -1027,17 +1069,19 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
           .split("\n")
           .map((line) => JSON.parse(line));
       const turn = readRequests().find(({ method }) => method === "turn/start")?.params;
-      if (turn?.effort !== "high" || turn?.input[1]?.type !== "localImage") {
-        throw new Error("The native Codex turn did not use the selected effort and page image");
+      if (turn?.effort !== "high" || turn?.input[1]?.type !== "localImage" || turn?.input[2]?.type !== "localImage") {
+        throw new Error("The native Codex turn did not use the selected effort, page image and pasted image");
       }
       const image = turn.input[1].path;
       loadPng(image);
+      const pasted = turn.input[2].path;
+      checkPastedImage(pasted);
       await clickChatStop(run.client, run.input);
       await pollUntil(
         () => isWindowEnabled(run.combo) && readFileSync(run.log, "utf8").includes("AI chat: Stopped"),
         Boolean,
       );
-      await pollUntil(() => !existsSync(image), Boolean);
+      await pollUntil(() => !existsSync(image) && !existsSync(pasted), Boolean);
       const requests = readRequests();
       const thread = requests.find(({ method }) => method === "thread/start")?.params;
       const stop = requests.find(({ method }) => method === "turn/interrupt")?.params;
@@ -1343,6 +1387,7 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
       await waitPageScope(live.client, live.panel, "page 3 text");
       sendText(findPageRange(live.panel), "1-2");
       enablePageImages(live.panel);
+      await pasteChatImage(chat, live.input);
       sendText(live.input, "check page citations");
       sendMessage(live.input, WM_KEYDOWN, VK_RETURN, 0);
       await checkCitationView(live, chat, citation);
@@ -1356,13 +1401,14 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
       }
       loadPng(join(images, "page-1.png"));
       loadPng(join(images, "page-2.png"));
+      checkPastedImage(join(images, "pasted-1.png"));
       if (existsSync(join(images, "page-3.png")) || !prompt.includes('"image":1') || !prompt.includes('"image":2')) {
         throw new Error("Codex received the wrong page images");
       }
       const log = readFileSync(live.log, "utf8");
       const args = [...log.matchAll(/--image=(?:"([^"]+\.png)"|([^\s]+\.png))/g)];
-      if (!/\bexec --sandbox \S+ -C .* resume\b/.test(log) || args.length !== 2) {
-        throw new Error("Codex resume did not receive two images");
+      if (!/\bexec --sandbox \S+ -C .* resume\b/.test(log) || args.length !== 3) {
+        throw new Error("Codex resume did not receive both page images and the pasted image");
       }
       await pollUntil(() => args.every((arg) => !existsSync(arg[1] ?? arg[2]!)), Boolean);
       writeRollout(ids[0], prompt, reply);

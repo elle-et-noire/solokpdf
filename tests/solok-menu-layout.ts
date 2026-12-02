@@ -30,7 +30,9 @@ import {
 } from "./win-automation";
 import {
   clientToScreen,
+  enumChildWindows,
   enumWindows,
+  getClassName,
   getControlText,
   getClientRect,
   getMenuItemChecked,
@@ -49,6 +51,7 @@ import {
   readMenuTree,
   sendMessage,
   sleep,
+  tbGetButtonIndex,
   VK_DOWN,
   VK_ESCAPE,
   WM_CONTEXTMENU,
@@ -413,17 +416,39 @@ export async function testit(): Promise<void> {
     sendMessage(frame, WM_COMMAND, cmdId("CmdSinglePageView"), 0);
     await goToPage(client, 3);
 
+    const hasChat = (await client.layout()).nodes.some((node) => node.path === "aiChat");
     for (const mode of ["CmdToggleFullscreen", "CmdTogglePresentationMode"]) {
       sendMessage(frame, WM_COMMAND, cmdId(mode), 0);
       const fullscreen = await body(mode, await pagePoint(client, { x: 310, y: 300 }, 3), "CmdToggleFullscreen");
-      check(fullscreen.items[1]?.items?.length === 7 || fullscreen.items[1]?.items?.length === 8, `${mode} menu copy`);
+      const menuCopy = fullscreen.items[1]?.items ?? [];
+      check(menuCopy.filter((item) => item.items).length >= 7, `${mode} menu copy`);
+      check(menuCopy.some((item) => item.text === "AI Chat" && !item.items) === hasChat, `${mode} AI Chat entry`);
       await fullscreen.run("CmdToggleFullscreen");
       const restored = await body("restored window", await pagePoint(client, { x: 310, y: 300 }, 3), "CmdFavoriteAdd");
       await restored.dismiss();
     }
 
     sendMessage(frame, WM_COMMAND, cmdId("CmdToggleMenuBar"), 0);
+    const chatIndex = 7;
     for (let i = 0; i < 10; i++) {
+      if (hasChat && i === chatIndex) {
+        let button = false;
+        enumChildWindows(frame, (hwnd) => {
+          if (getClassName(hwnd) !== "ToolbarWindow32" || tbGetButtonIndex(hwnd, firstMenu + i) < 0) return true;
+          button = true;
+          return false;
+        });
+        check(button, "AI Chat has a menubar button");
+        for (const visible of [true, false]) {
+          sendMessage(frame, WM_COMMAND, firstMenu + i, 0);
+          await pollUntil(
+            async () => (await client.layout()).items.aiChat.visible,
+            (shown) => shown === visible,
+            { error: `AI Chat menubar click did not ${visible ? "open" : "close"} the panel` },
+          );
+        }
+        continue;
+      }
       const { ids, menu, popup, dismiss, items } = await inspect(`menubar[${i}]`, async () => {
         postMessage(frame, WM_COMMAND, firstMenu + i, 0);
       });
@@ -484,6 +509,7 @@ export async function testit(): Promise<void> {
       if (i === 4) {
         check(ids[0] === cmdId("CmdCommandPalette"), "Tools begins with Command Palette");
         check(ids.includes(cmdId("CmdToggleEditPDF")), "Tools offers Edit PDF");
+        check(submenuWith(menu, cmdId("CmdAIChatWithCustomAPI")) === undefined, "AI providers are selected in chat");
         const operations = submenuWith(menu, cmdId("CmdPdfDeletePages"));
         const operationIds = operations === undefined ? [] : directIds(getSubMenu(menu, operations));
         check(
@@ -544,8 +570,9 @@ export async function testit(): Promise<void> {
           "Help omits the upstream manuals and update check",
         );
       }
-      if (i === 7 && menu) check(ids.includes(cmdId("CmdToggleLinks")), "only Debug may follow Help");
-      if (i > 7) check(!menu, `unexpected menubar item ${i}`);
+      const debugIndex = chatIndex + Number(hasChat);
+      if (i === debugIndex && menu) check(ids.includes(cmdId("CmdToggleLinks")), "Debug is the final menu");
+      if (i > debugIndex) check(!menu, `unexpected menubar item ${i}`);
       await dismiss();
       if (!menu) break;
     }
@@ -555,6 +582,7 @@ export async function testit(): Promise<void> {
     });
     const settings = getSubMenu(keyboard.menu, 5);
     check(directIds(settings).includes(cmdId("CmdOptions")), "keyboard menu reaches Settings with the bar hidden");
+    check(keyboard.ids.includes(cmdId("CmdToggleAIChat")) === hasChat, "keyboard menu offers direct AI Chat access");
     await keyboard.dismiss();
     sendMessage(frame, WM_COMMAND, cmdId("CmdToggleMenuBar"), 0);
     sendMessage(frame, WM_COMMAND, cmdId("CmdGoToHomePage"), 0);

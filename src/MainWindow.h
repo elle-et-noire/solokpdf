@@ -361,6 +361,7 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
     Checkbox* aiChatPageImages = nullptr;
     VirtText* aiChatScope = nullptr;
     VirtText* aiChatContextNotice = nullptr;
+    VirtButton* aiChatRemoveImage = nullptr;
     VirtText* aiChatPermissionNotice = nullptr;
     VirtIconButton* aiChatDetailsBtn = nullptr;
     VirtIconButton* aiChatActionBtn = nullptr;

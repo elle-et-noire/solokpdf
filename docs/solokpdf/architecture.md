@@ -458,7 +458,7 @@ ng も共有の基底実装とフォーム結果の呼び出し側を使う。�
 
 Win32 パネルは、文書タブとプロバイダーにひも付く会話を表示し、CLI または HTTP API へ質問を渡す。パネルが下書き、送信前の資料、応答単位の中断を管理する。CLI の権限表示と起動条件は、確定した選択と文書の参照可否から同じ処理で求める。 [ADR-018 の決定](adr/018-own-document-chat-interaction.md#決定) · [ADR-022 の決定](adr/022-resolve-chat-permissions.md#決定) · [AIChatPanel.cpp](../../src/AIChatPanel.cpp) · [AIChatAPI.cpp](../../src/shared/AIChatAPI.cpp)
 
-Win32 パネルは一つの WebView2 を使う。プロバイダーを選ぶと、対象の会話と下書きを表示する。テーマ変更はページ内の CSS を更新する。質問と回答の Markdown は同じページで処理し、和文の強調と TeX 数式を同梱のスクリプトで描画する。 [ADR-018 の操作仕様](adr/018-own-document-chat-interaction.md#操作仕様) · [AIChatCommon.cpp](../../src/shared/AIChatCommon.cpp)
+メニューバーの `AI Chat` で PDF のチャット欄を開閉し、欄内でプロバイダーを選ぶ。Win32 パネルは一つの WebView2 を使う。プロバイダーを選ぶと、貼り付けた画像を含む対象の下書きと会話を表示する。テーマ変更はページ内の CSS を更新する。質問と回答の Markdown は同じページで処理し、和文の強調と TeX 数式を同梱のスクリプトで描画する。 [ADR-018 の操作仕様](adr/018-own-document-chat-interaction.md#操作仕様) · [AIChatPanel.cpp](../../src/AIChatPanel.cpp) · [AIChatCommon.cpp](../../src/shared/AIChatCommon.cpp)
 
 Settings で `AIChat.VimEditing` を有効にすると、チャット入力欄は Normal から始まる。`h` / `j` / `k` / `l` でカーソルを移動し、`0` / `$` で表示行の先頭・末尾へ移動する。`x` は削除、`u` は取り消し、`i` / `a` はカーソル位置・直後からの入力を開始する。Insert では日本語 IME と質問履歴を使え、`Esc` で Normal に戻る。文書内の操作は `VimKeys` で別に設定する。 [ADR-021 の決定](adr/021-separate-chat-vim-editing.md#決定)
 

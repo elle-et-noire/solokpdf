@@ -526,6 +526,13 @@ CommandVisibility GetCommandVisibility(int cmdId, const AppCommandCtx& ctx, Comm
         return CommandVisibility::Hide;
     }
 
+    if (cmdId == CmdToggleAIChat || origCmdId == CmdToggleAIChat) {
+#if defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
+        return ctx.aiChatAvailable && ctx.aiChatSupported ? CommandVisibility::Show : CommandVisibility::Hide;
+#else
+        return CommandVisibility::Hide;
+#endif
+    }
     if (cmdId == CmdAIChatWithClaudeCode || cmdId == CmdAIChatWithGrokBuild || cmdId == CmdAIChatWithOpenAICodex ||
         cmdId == CmdAIChatWithAntiGravity || cmdId == CmdAIChatWithCustomAPI) {
         if (!ctx.aiChatAvailable) {

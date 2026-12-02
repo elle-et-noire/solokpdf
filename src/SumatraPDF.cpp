@@ -11306,6 +11306,12 @@ static LRESULT FrameOnCommand(MainWindow* win, HWND hwnd, UINT msg, WPARAM wp, L
             RunCommandPalette(win, Str(kPalettePrefixBoolSettings), 0);
             break;
 
+#ifdef SOLOKPDF_PDFIUM
+        case CmdToggleAIChat:
+            ToggleDocumentChat(win);
+            break;
+#endif
+
         case CmdAIChatWithClaudeCode:
             logf("CmdAIChatWithClaudeCode dispatched\n");
             OnAIChatToggle(win, (int)AIChatBackend::Claude);
@@ -13263,20 +13269,20 @@ static void MenuBarAsPopupMenu(MainWindow* win, Rect btnRect) {
     }
     HMENU popup = CreatePopupMenu();
 
-    MENUITEMINFO mii{};
-    mii.cbSize = sizeof(MENUITEMINFO);
-    mii.fMask = MIIM_SUBMENU | MIIM_STRING;
+    MENUITEMINFOW mii{};
+    mii.cbSize = sizeof(mii);
+    mii.fMask = MIIM_SUBMENU | MIIM_STRING | MIIM_ID | MIIM_STATE;
     for (int i = 0; i < count; i++) {
         mii.dwTypeData = nullptr;
-        GetMenuItemInfo(win->menu, i, TRUE, &mii);
-        if (!mii.hSubMenu || !mii.cch) {
+        mii.cch = 0;
+        GetMenuItemInfoW(win->menu, i, TRUE, &mii);
+        if (!mii.cch) {
             continue;
         }
         mii.cch++;
-        WCHAR* subMenuName = AllocArrayTemp<WCHAR>((int)mii.cch);
-        mii.dwTypeData = subMenuName;
-        GetMenuItemInfo(win->menu, i, TRUE, &mii);
-        AppendMenuW(popup, MF_POPUP | MF_STRING, (UINT_PTR)mii.hSubMenu, subMenuName);
+        mii.dwTypeData = AllocArrayTemp<WCHAR>((int)mii.cch);
+        GetMenuItemInfoW(win->menu, i, TRUE, &mii);
+        InsertMenuItemW(popup, GetMenuItemCount(popup), TRUE, &mii);
     }
     TrackCaptionPopupMenu(win, popup, btnRect);
 

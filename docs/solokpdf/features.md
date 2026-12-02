@@ -42,9 +42,17 @@ Debug and prerelease builds also show Debug.
   buttons appear when history has entries. A search with no matches keeps
   its query and view buttons.
 - Tools starts with Command Palette. It also contains Selection, Read Aloud,
-  PDF Operations, Measurement and document AI chat. **Save Trimmed Pages As…**
+  PDF Operations and Measurement. **Save Trimmed Pages As…**
   is under **Tools → PDF Operations**. The palette offers hex view and either
   file picker for one-time use.
+- **AI Chat** in the menu bar opens or closes the current PDF's chat panel
+  (`CmdToggleAIChat`). Choose the provider at the top of the panel. The panel
+  reopens with the window's most recently selected provider when available.
+- With Codex or Claude Code, paste a screenshot or copied bitmap into the
+  chat input with Ctrl+V. The attachment count appears above the input, where
+  you can remove the last image. Each message accepts up to four pasted images,
+  up to 3 MiB each, within the 12 MiB budget shared with PDF page images.
+  Sending images with an empty question asks the provider to describe them.
 - Help opens the in-app keyboard shortcuts dialog or the SolokPDF
   documentation in a browser. F1 opens Keyboard Shortcuts. About links to
   the upstream manual and website.
@@ -649,8 +657,8 @@ reloads accelerators immediately; Cancel discards edits. Built-in keys cannot
 be removed because the settings format has no way to suppress them without
 assigning the key to another command. Ng needs a GPUI version of this dialog.
 
-Search for `Codex chat`, `Claude chat`, or the name of another AI chat command
-to assign a shortcut that opens its panel for the current document.
+Search for `AI Chat` to assign a shortcut for opening the panel. Search for
+`Codex chat`, `Claude chat`, or another provider to open that provider directly.
 
 ## Vim key mode
 

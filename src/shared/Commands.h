@@ -386,8 +386,9 @@ enum {
     CmdVimScrollDownLine = 580,
     CmdVimScrollUpLine = 581,
     CmdToggleVimKeys = 582,
+    CmdToggleAIChat = 583,
 
-    CmdLast = 582,
+    CmdLast = 583,
     CmdFirstCustom = CmdLast + 100,
 
     // aliases, at the end to not mess ordering

@@ -322,6 +322,12 @@ void AIChatCancelAPI(AIChatTabState* state) {
     state->apiRequest = nullptr;
 }
 
+#if !defined(SUMATRA_NG)
+AIChatPastedImages::~AIChatPastedImages() {
+    for (Str png : pngs) str::Free(png);
+}
+#endif
+
 AIChatTabState::~AIChatTabState() {
     AIChatCancelAPI(this);
     str::Free(apiIdentity);
@@ -332,10 +338,12 @@ AIChatTabState::~AIChatTabState() {
     str::Free(chatPageRange);
     str::Free(sessionTitle);
     str::Free(pendingQuestion);
+    delete pendingImages;
     delete prompts;
     for (const auto& draft : drafts) {
         str::Free(draft.sessionId);
         str::Free(draft.text);
+        delete draft.images;
     }
     for (const auto& session : apiSessions) {
         str::Free(session.id);

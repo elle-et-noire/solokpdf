@@ -469,15 +469,10 @@ static MenuDef solokAnnotations[] = {
 };
 
 static MenuDef solokTools[] = {
-    {TrN("Command Palette"), CmdCommandPalette},
-    {TrN("Edit PDF"), CmdToggleEditPDF},
-    {TrN("Annotations"), (UINT_PTR)solokAnnotations},
-    {TrN("S&election"), (UINT_PTR)menuDefMainSelection},
-    {TrN("Read Aloud"), (UINT_PTR)menuDefReadAloud},
-    {TrN("PDF Operations"), (UINT_PTR)menuDefDocumentOperations},
-    {TrN("Measurement"), (UINT_PTR)solokMeasure},
-    {TrN("AI chat with document using"), (UINT_PTR)menuDefDocumentAIChat},
-    {},
+    {TrN("Command Palette"), CmdCommandPalette},      {TrN("Edit PDF"), CmdToggleEditPDF},
+    {TrN("Annotations"), (UINT_PTR)solokAnnotations}, {TrN("S&election"), (UINT_PTR)menuDefMainSelection},
+    {TrN("Read Aloud"), (UINT_PTR)menuDefReadAloud},  {TrN("PDF Operations"), (UINT_PTR)menuDefDocumentOperations},
+    {TrN("Measurement"), (UINT_PTR)solokMeasure},     {},
 };
 
 static MenuDef solokSettings[] = {
@@ -517,15 +512,11 @@ static MenuDef solokFavoritesMore[] = {
 };
 
 static MenuDef solokMenubar[] = {
-    {TrN("&File"), (UINT_PTR)solokFile},
-    {TrN("&View"), (UINT_PTR)solokView},
-    {TrN("&Go To"), (UINT_PTR)menuDefGoTo},
-    {TrN("F&avorites"), (UINT_PTR)solokFavorites},
-    {TrN("&Tools"), (UINT_PTR)solokTools},
-    {TrN("&Settings"), (UINT_PTR)solokSettings},
-    {TrN("&Help"), (UINT_PTR)solokHelp},
-    {StrL("Debug"), (UINT_PTR)menuDefDebug},
-    {},
+    {TrN("&File"), (UINT_PTR)solokFile},     {TrN("&View"), (UINT_PTR)solokView},
+    {TrN("&Go To"), (UINT_PTR)menuDefGoTo},  {TrN("F&avorites"), (UINT_PTR)solokFavorites},
+    {TrN("&Tools"), (UINT_PTR)solokTools},   {TrN("&Settings"), (UINT_PTR)solokSettings},
+    {TrN("&Help"), (UINT_PTR)solokHelp},     {StrL("AI &Chat"), CmdToggleAIChat},
+    {StrL("Debug"), (UINT_PTR)menuDefDebug}, {},
 };
 
 static MenuDef solokContextSelection[] = {
@@ -1154,7 +1145,7 @@ HMENU BuildMenuFromDef(MenuDef* menuDef, HMENU menu, BuildMenuCtx* ctx) {
             } else if (cmdId == CmdPasteAnnotation) {
                 accelCmdId = CmdPasteClipboardImage;
             }
-            title = AppendAccelKeyToMenuStringTemp(title, accelCmdId);
+            if (cmdId != CmdToggleAIChat) title = AppendAccelKeyToMenuStringTemp(title, accelCmdId);
             UINT flags = MF_STRING | (disableMenu ? MF_DISABLED : MF_ENABLED);
             WCHAR* ws = CWStrTemp(title);
             AppendMenuW(menu, flags, md.idOrSubmenu, ws);
@@ -2417,13 +2408,14 @@ static bool ShouldSwitchCustomMenuBarPopup(UINT vk) {
         return false;
     }
 
-    gMenuBarPopupNav.nextMenuIdx += step;
-    if (gMenuBarPopupNav.nextMenuIdx < 0) {
-        gMenuBarPopupNav.nextMenuIdx = menuCount - 1;
-    } else if (gMenuBarPopupNav.nextMenuIdx >= menuCount) {
-        gMenuBarPopupNav.nextMenuIdx = 0;
-    }
-    return true;
+    HMENU menu = gMenuBarPopupNav.win->menu;
+    int current = gMenuBarPopupNav.nextMenuIdx;
+    int next = current;
+    do {
+        next = (next + step + menuCount) % menuCount;
+    } while (next != current && !GetSubMenu(menu, next));
+    gMenuBarPopupNav.nextMenuIdx = next;
+    return next != current;
 }
 
 // check if mouse is over a different toolbar button and switch to it
@@ -2443,7 +2435,7 @@ static bool ShouldSwitchMenuBarOnMouseMove() {
             TBBUTTON tb{};
             SendMessageW(hwndTb, TB_GETBUTTON, i, (LPARAM)&tb);
             int menuIdx = tb.idCommand - kMenuBarCmdFirst;
-            if (menuIdx != gMenuBarPopupNav.nextMenuIdx) {
+            if (menuIdx != gMenuBarPopupNav.nextMenuIdx && GetSubMenu(gMenuBarPopupNav.win->menu, menuIdx)) {
                 gMenuBarPopupNav.nextMenuIdx = menuIdx;
                 return true;
             }
@@ -2504,13 +2496,13 @@ void RebuildMenuBarButtons(MainWindow* win) {
 
     MENUITEMINFOW mii{};
     mii.cbSize = sizeof(MENUITEMINFOW);
-    mii.fMask = MIIM_SUBMENU | MIIM_STRING;
+    mii.fMask = MIIM_STATE | MIIM_STRING;
 
     for (int i = 0; i < count && i < (kMenuBarCmdLast - kMenuBarCmdFirst); i++) {
         mii.dwTypeData = nullptr;
         mii.cch = 0;
         GetMenuItemInfoW(menu, i, TRUE, &mii);
-        if (!mii.hSubMenu || !mii.cch) {
+        if (!mii.cch) {
             continue;
         }
         mii.cch++;
@@ -2521,7 +2513,7 @@ void RebuildMenuBarButtons(MainWindow* win) {
         TBBUTTON b{};
         b.iBitmap = I_IMAGENONE;
         b.idCommand = kMenuBarCmdFirst + i;
-        b.fsState = TBSTATE_ENABLED;
+        b.fsState = (mii.fState & MFS_DISABLED) ? 0 : TBSTATE_ENABLED;
         b.fsStyle = BTNS_AUTOSIZE | BTNS_SHOWTEXT;
         b.iString = (INT_PTR)name;
         TbAddButtons(hwndMb, 1, &b);
@@ -2685,6 +2677,13 @@ bool HandleMenuBarCommand(MainWindow* win, int cmdId) {
 
     int menuCount = GetMenuItemCount(win->menu);
     int menuIdx = cmdId - kMenuBarCmdFirst;
+    int itemId = (int)GetMenuItemID(win->menu, menuIdx);
+    if (itemId > 0) {
+        if (!(GetMenuState(win->menu, menuIdx, MF_BYPOSITION) & MF_DISABLED)) {
+            HwndSendCommand(win->hwndFrame, itemId);
+        }
+        return true;
+    }
 
     // if same button was clicked shortly after dismissing its popup, treat as toggle-close
     u64 now = GetTickCount64();
