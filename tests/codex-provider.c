@@ -187,8 +187,10 @@ int main(int argc, char** argv) {
     }
     if (strstr(prompt, "check page context")) {
         const char* result = "invalid PDF context";
-        if (strcmp(prompt, "check page context") == 0) {
-            result = "question only";
+        if (imageCount == 0 && !strstr(prompt, "\"source\":") &&
+            (strstr(prompt, "\"document\":\"a.pdf\",\"page\":2,\"path\":\"") ||
+             strstr(prompt, "\"document\":\"restricted.pdf\",\"page\":1,\"path\":\""))) {
+            result = "PDF reference only";
         } else if (strstr(prompt, "\"document\":\"a.pdf\",\"page\":2") &&
                    strstr(prompt, "page 2 top") && !strstr(prompt, "page 1 top")) {
             result = "page 2 only";

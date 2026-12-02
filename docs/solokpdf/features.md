@@ -48,6 +48,9 @@ Debug and prerelease builds also show Debug.
 - **AI Chat** in the menu bar opens or closes the current PDF's chat panel
   (`CmdToggleAIChat`). Choose the provider at the top of the panel. The panel
   reopens with the window's most recently selected provider when available.
+- Codex and Claude Code receive the PDF name and current page even with page
+  attachments off. They also receive the original path when the CLI can
+  access it. The send details show the reference.
 - With Codex or Claude Code, paste a screenshot or copied bitmap into the
   chat input with Ctrl+V. The attachment count appears above the input, where
   you can remove the last image. Each message accepts up to four pasted images,

@@ -69,6 +69,7 @@ PDF の文脈、下書きの所有範囲、会話の継続と中断の規則は�
 
 - Codex と Claude Code では、入力欄に貼り付けた画像を下書きに添付する。送信前に枚数を確認し、末尾の画像を取り除ける。独立したページ選択と同じ送信で使え、画像の総容量はページ画像と共通の上限を適用する。
 - Codex と Claude Code では本文と画像を個別に選び、同じページ範囲を使う。送信前に対象の文書と添付内容を入力欄のそばで確認できる。送信後にページやタブを切り替えても送信済みの範囲は変わらない。
+- Codex と Claude Code の質問には、添付の有無にかかわらず、送信時の PDF 名と現在のページ番号を添える。元ファイルを CLI から参照できる場合はそのパスも添える。本文・画像は選択された範囲を別途添付する。
 - 今回の添付、会話から引き継ぐ資料、CLI が参照できる元の PDF や作業フォルダーを区別して表示する。添付を外す操作は今回の添付に適用する。以前の資料を使わずに続けたい場合は、送信前に新しい会話を始められるようにする。
 - SolokPDF がプロバイダーにページ本文や画像を添付するときは、アプリのコピー権限と PDF のコピー制限を確認する。どちらかがコピーを禁止していれば、本文と画像の添付を止める。この送信条件は、ローカルの閲覧・編集操作に適用する制限とは独立して扱う。
 - Claude Code と Codex のページ範囲欄を空にすると、現在のページを添付する。文書内の連続した範囲を指定できる。本文は範囲の先頭から合計 32,000 UTF-8 バイトまで添付する。準備は応答と同じ `Stop` で中断できる。送信前に中断した質問は、入力欄が空なら下書きに戻す。無効な範囲では質問を入力欄に残す。
@@ -135,6 +136,7 @@ PDF の文脈、下書きの所有範囲、会話の継続と中断の規則は�
 - 2026-12-01 に `UpdateAIChatScrollbar` と `checkChatScrollbars` を照合した。 [スクロールバー設定の適用](../../../src/AIChatPanel.cpp) · [表示切り替えの回帰試験](../../../tests/codex-provider.ts)
 - 2026-12-02 に `UpdateChatPageTheme`、`SelectChatProvider`、`renderMessage` を確認した。 [Win32 パネル](../../../src/AIChatPanel.cpp) · [会話の描画](../../../src/shared/AIChatCommon.cpp) · [和文の強調](https://github.com/tats-u/markdown-cjk-friendly) · [KaTeX の描画オプション](https://katex.org/docs/options)
 - `ToggleDocumentChat`、`PasteChatImage`、`PreparePastedImages`。 [Win32 パネル](../../../src/AIChatPanel.cpp) · [メニューの回帰試験](../../../tests/solok-menu-layout.ts) · [画像送信の回帰試験](../../../tests/codex-provider.ts)
+- 2026-12-02 に、添付と独立した参照、および履歴の復元に使う `AIChatPdfPromptTemp` と `AIChatQuestionTemp` を照合した。 [送信する文脈と履歴の処理](../../../src/shared/AIChatCommon.cpp) · [模擬 CLI の回帰試験](../../../tests/codex-provider.ts)
 - コピー制限、過去の添付の再送、接続設定の変更、バックグラウンドの応答と下書き。 [Custom AI の回帰試験](../../../tests/custom-ai-ui.ts)
 - `SendAIChatMessage`、`OnAIChatTabChanged`、`OriginalChatPath`、`StartCodexThread`、`AIChatStartAPI`、`AIChatFinishAPI`。 [AIChatPanel.cpp](../../../src/AIChatPanel.cpp) · [AICodexBuild.cpp](../../../src/shared/AICodexBuild.cpp) · [AIChatAPI.cpp](../../../src/shared/AIChatAPI.cpp)
 - 2026-12-01 のレビューの再現結果と修正項目。 [Issue #1](https://github.com/elle-et-noire/solokpdf/issues/1)

@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { ptr } from "bun:ffi";
-import { delimiter, dirname, join } from "node:path";
+import { basename, delimiter, dirname, join } from "node:path";
 import { checkChatUsage, clickChatButton } from "./ai-chat-ui.ts";
 import { type ControlClient, ControlCommand, withControlledSumatra } from "./control.ts";
 import { clearTestClipboard, setTestClipboardData, setTestClipboardText } from "./test-clipboard.ts";
@@ -155,6 +155,14 @@ function checkPastedImage(path: string): void {
   }
 }
 
+function checkPdfReference(prompt: string, doc: string, page: number, readablePath?: string): void {
+  const match = /^Open PDF \(1-based page\): (.+)$/m.exec(prompt);
+  const ref = match ? JSON.parse(match[1]) : undefined;
+  if (ref?.document !== basename(doc) || ref?.page !== page || ref?.path !== readablePath) {
+    throw new Error(`Wrong PDF reference for ${basename(doc)} page ${page}: ${match?.[1]}`);
+  }
+}
+
 function findPageRange(panel: number): number {
   let range = 0;
   enumChildWindows(panel, (hwnd) => {
@@ -207,7 +215,7 @@ async function checkCodexPage(run: ChatWindow): Promise<void> {
   }
   sendMessage(page, BM_CLICK, 0, 0);
   if (sendMessage(page, BM_GETCHECK, 0, 0) !== 0n) throw new Error("Could not remove the page attachment");
-  await checkPagePrompt(run, "question only");
+  await checkPagePrompt(run, "PDF reference only");
 }
 
 async function evalChat<T>(client: ControlClient, expression: string): Promise<T> {
@@ -728,8 +736,14 @@ async function checkClaudePages(mockDir: string): Promise<void> {
       const page = findPageOption(panel, "Page text");
       sendMessage(page, BM_CLICK, 0, 0);
       const resumed = JSON.parse(await readPrompt()).message.content;
-      if (resumed.length !== 1 || resumed[0].text !== question || !command().includes(`--resume "${sessionId}"`)) {
-        throw new Error("Claude resume should send only the question when attachment is off");
+      checkPdfReference(resumed[0].text, doc, 2, doc);
+      if (
+        resumed.length !== 1 ||
+        !resumed[0].text.startsWith(`${question}\n\n`) ||
+        resumed[0].text.includes('"source":') ||
+        !command().includes(`--resume "${sessionId}"`)
+      ) {
+        throw new Error("Claude resume should send the question and PDF reference without page attachments");
       }
       if (!wslPdf && !command().includes("--permission-mode auto")) {
         throw new Error("Claude did not resume the conversation in Auto mode");
@@ -762,6 +776,7 @@ async function checkClaudePages(mockDir: string): Promise<void> {
           renameSync(doc, moved);
           try {
             const prompt = JSON.parse(await readPrompt("moved")).message.content[0].text;
+            checkPdfReference(prompt, doc, 2);
             if (
               !prompt.includes("page 2 top") ||
               !command().includes('--tools ""') ||
@@ -773,6 +788,12 @@ async function checkClaudePages(mockDir: string): Promise<void> {
               () => evalChat(chat, "document.body.textContent.includes('The PDF path is unavailable')"),
               Boolean,
             );
+            sendMessage(page, BM_CLICK, 0, 0);
+            const referenceOnly = JSON.parse(await readPrompt("moved")).message.content;
+            checkPdfReference(referenceOnly[0].text, doc, 2);
+            if (referenceOnly.length !== 1 || referenceOnly[0].text.includes('"source":')) {
+              throw new Error("Claude attached pages when sending the unavailable PDF's reference");
+            }
           } finally {
             renameSync(moved, doc);
           }
@@ -1072,6 +1093,7 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
       if (turn?.effort !== "high" || turn?.input[1]?.type !== "localImage" || turn?.input[2]?.type !== "localImage") {
         throw new Error("The native Codex turn did not use the selected effort, page image and pasted image");
       }
+      checkPdfReference(turn.input[0].text, doc, 2);
       const image = turn.input[1].path;
       loadPng(image);
       const pasted = turn.input[2].path;
@@ -1110,6 +1132,10 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
         Boolean,
       );
       const resume = readRequests().find(({ method }) => method === "thread/resume")?.params;
+      const followUp = readRequests()
+        .filter(({ method }) => method === "turn/start")
+        .at(-1)?.params;
+      checkPdfReference(followUp?.input[0]?.text ?? "", doc, 2, doc);
       await checkChatUsage(run.client, run.panel, "(24%)");
       if (resume?.threadId !== stop.threadId || resume?.sandbox !== "workspace-write") {
         throw new Error("The follow-up did not resume the interrupted conversation with the selected Sandbox");
@@ -1490,7 +1516,7 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
       }
       const imageOption = findPageOption(blocked.panel, "Page images");
       if (imageOption && isWindowVisible(imageOption)) throw new Error("Copy-restricted PDF exposed image attachment");
-      await checkPagePrompt(blocked, "question only");
+      await checkPagePrompt(blocked, "PDF reference only");
     } finally {
       await close(blocked);
     }

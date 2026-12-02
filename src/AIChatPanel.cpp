@@ -1489,6 +1489,8 @@ struct AIChatPromptWriter {
     AIChatStreamCtx stream;
     Str question;
     Str document;
+    AIChatSource source = AIChatSource::Attachments;
+    int currentPage = 0;
     EngineBase* engine = nullptr;
     PageRange pages;
     int textGeneration = 0;
@@ -1668,9 +1670,10 @@ static void CollectAIChatPages(AIChatPromptWriter* ctx, AIChatPreparedPages& out
 }
 
 static TempStr ChatPromptTemp(AIChatPromptWriter* ctx) {
-    auto* data = ctx->prepared;
-    if (!data || len(data->pages) == 0) return ctx->question;
-    return AIChatPagePromptTemp(ctx->question, ToStr(data->pages));
+    if (len(ctx->document) == 0) return ctx->question;
+    Str readablePath = ctx->source == AIChatSource::Document ? ctx->document : Str{};
+    Str pages = ctx->prepared ? ToStr(ctx->prepared->pages) : Str{};
+    return AIChatPdfPromptTemp(ctx->question, ctx->document, ctx->currentPage, readablePath, pages);
 }
 
 static void PublishChatPages(AIChatPromptWriter* ctx) {
@@ -1679,7 +1682,7 @@ static void PublishChatPages(AIChatPromptWriter* ctx) {
     for (int i = 0; i < len(data->statuses); i++) {
         Str status = data->statuses[i];
         if (i == len(data->statuses) - 1 && len(data->pages) == 0 && data->imageCount == 0)
-            status = str::JoinTemp(status, StrL(" Sending the question only."));
+            status = str::JoinTemp(status, StrL(" Sending the question and PDF reference."));
         AIChatPostUpdate(&ctx->stream, AIChatUpdateType::Tool, status);
     }
     if (len(data->sources) > 0) {
@@ -1838,8 +1841,12 @@ static Str ChatScopeTemp(MainWindow* win, AIChatTabState* st) {
         st->sessionId ? StrL("Resume selected conversation with its existing context.") : StrL("New conversation.");
     Str original =
         st->originalChatPath ? tab->filePath : StrL("Unavailable to the CLI. Reopen the PDF to use its folder.");
-    return fmt("%s\n\nDocument: %s\n%s\n\nWorking folder: %s\nOriginal PDF: %s\n%s", attachment, file, history, dir,
-               original, policy);
+    Str document = fmt("Document: %s", file);
+    if (auto* dm = tab->AsFixed(); dm && AIChatUsesPageContext(win->aiChatProvider)) {
+        document = fmt("%s\nCurrent page: %d", document, dm->CurrentPageNo());
+    }
+    return fmt("%s\n\n%s\n%s\n\nWorking folder: %s\nOriginal PDF: %s\n%s", attachment, document, history, dir, original,
+               policy);
 }
 
 static void UpdateChatScope(MainWindow* win) {
@@ -2234,8 +2241,9 @@ static void SendAIChatMessage(MainWindow* win) {
 
     DisplayModel* dm = tab->AsFixed();
     EngineBase* engine = dm ? dm->GetEngine() : nullptr;
-    bool attach = AIChatUsesPageContext(win->aiChatProvider) && (!st->omitChatPage || st->chatPageImages) &&
-                  AIChatCanAttach(engine);
+    bool pageContext = AIChatUsesPageContext(win->aiChatProvider);
+    bool attach = pageContext && (!st->omitChatPage || st->chatPageImages) && AIChatCanAttach(engine);
+    int currentPage = dm ? dm->CurrentPageNo() : 0;
     PageRange pages;
     Str input = win->aiChatInput->GetTextTemp();
     Str question = input;
@@ -2333,7 +2341,7 @@ static void SendAIChatMessage(MainWindow* win) {
     args.escapedInput = input;
     args.option = optionIdx;
     args.isNewSession = isNewSession;
-    if (AIChatUsesPageContext(win->aiChatProvider)) args.promptMode = AIChatPromptMode::Stdin;
+    if (pageContext) args.promptMode = AIChatPromptMode::Stdin;
     st->turnId = AIChatNewTurnId();
     UpdateAIChatPanelForCurrentTab(win);
     auto* writer = new AIChatPromptWriter();
@@ -2341,9 +2349,13 @@ static void SendAIChatMessage(MainWindow* win) {
     writer->stream.providerId = win->aiChatProvider;
     writer->stream.turnId = st->turnId;
     writer->question = str::Dup(input);
+    if (pageContext) {
+        writer->document = str::Dup(filePath);
+        writer->source = source;
+        writer->currentPage = currentPage;
+    }
     if (images) writer->pageImageBudget -= images->bytes;
     if (attach) {
-        writer->document = str::Dup(filePath);
         writer->pages = pages;
         writer->includePageText = !st->omitChatPage;
         writer->includePageImages = st->chatPageImages;

@@ -85,7 +85,7 @@ TempStr AIChatSessionFileTemp(Str store, Str id, Str suffix);
 bool AIChatSaveSessionFile(Str dst, Str data);
 TempStr AIChatPageSourceTemp(Str document, int pageNo);
 TempStr AIChatPageEntryTemp(Str source, Str pageText, int imageNumber);
-TempStr AIChatPagePromptTemp(Str question, Str pages);
+TempStr AIChatPdfPromptTemp(Str question, Str document, int pageNo, Str readablePath, Str pages);
 TempStr AIChatQuestionTemp(Str text, Str* sources);
 void AppendClaudeChatImage(str::Builder& blocks, Str png);
 void BuildClaudeChatPrompt(str::Builder& out, Str prompt, Str blocks);

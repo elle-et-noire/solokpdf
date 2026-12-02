@@ -384,11 +384,12 @@ struct ClaudeCodeProvider : AIChatProvider {
         if (args.permissions.approval == AIChatApproval::Bypass) permsFlag = StrL("--dangerously-skip-permissions");
         TempStr sessionName = path::GetBaseNameTemp(args.filePath);
         bool pageContext = args.promptMode == AIChatPromptMode::Stdin;
-        Str sysPrompt = pageContext ? StrL(
-                                          "Use the pages supplied by SolokPDF for questions about the document. "
-                                          "If more pages are needed, ask the user to attach them. "
-                                          "Use the supplied text and images without trying to reopen the PDF.")
-                                    : fmt("The user is currently reading the file: %s", args.filePath);
+        Str sysPrompt = pageContext
+                            ? StrL(
+                                  "Use the PDF pages supplied by SolokPDF when available. "
+                                  "If more pages are needed, ask the user to attach them. "
+                                  "If no pages are attached, use the supplied PDF path when available and permitted.")
+                            : fmt("The user is currently reading the file: %s", args.filePath);
         Str prompt = pageContext ? Str{} : QuoteCmdLineArgTemp(args.escapedInput);
         Str resume = args.sessionId;
 #if !defined(SUMATRA_NG)
