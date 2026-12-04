@@ -1,6 +1,6 @@
 ---
 id: "023"
-status: Proposed
+status: Accepted
 date: "2026-12-02"
 ---
 
@@ -43,4 +43,4 @@ CLI の作業フォルダーは会話に設定する。新規会話では会話�
 
 2026-12-02 に `WindowTab::aiChat`、`AIChatSyncPanelsToCurrentTab`、`FindAIChatUpdateTab`、`OpenChatCitation` を確認した。 [タブの状態](../../../src/shared/WindowTab.h) · [表示の同期](../../../src/shared/AIChatCommon.cpp) · [応答の配送](../../../src/shared/AIChatPanelCommon.cpp) · [引用の処理](../../../src/AIChatPanel.cpp)
 
-2026-12-05 に `SendAIChatMessage` と `AIChatPageWorkDirTemp` で現行の作業フォルダーを確認した。 [送信処理](../../../src/AIChatPanel.cpp) · [添付用の作業フォルダー](../../../src/shared/AIChatCommon.cpp)
+2026-12-05 に採用を確認した。同日に `SendAIChatMessage` と `AIChatPageWorkDirTemp` で現行の作業フォルダーを照合した。 [送信処理](../../../src/AIChatPanel.cpp) · [添付用の作業フォルダー](../../../src/shared/AIChatCommon.cpp)
