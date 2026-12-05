@@ -80,18 +80,13 @@ async function checkMessageCopy(chat: ControlClient): Promise<void> {
   await evalChat(chat, "document.querySelector('.assistant .message-copy').click()");
   await pollUntil(
     async () => String((await chat.request(ControlCommand.TestClipboardText, ["get"]))[1]),
-    (text) => text.includes("Claude answered"),
-    { error: "Copy did not include the formatted answer" },
+    (text) => text.replaceAll("\r\n", "\n").startsWith("## Page source\n\nClaude answered"),
+    { error: "Copy did not copy the answer's Markdown source" },
   );
   const [, format] = await chat.request(ControlCommand.TestClipboardFormat, ["register", "HTML Format"]);
   const [, hex] = await chat.request(ControlCommand.TestClipboardFormat, ["get", Number(format)]);
-  const html = Buffer.from(String(hex), "hex").toString("utf8");
-  if (
-    !html.includes("<!--StartFragment-->") ||
-    !html.includes("<h2>Page source</h2>") ||
-    !html.includes("Claude answered")
-  ) {
-    throw new Error("Copy did not produce a formatted answer");
+  if (Buffer.from(String(hex), "hex").toString("utf8").includes("<h2>")) {
+    throw new Error("Copy put the rendered answer on the clipboard");
   }
 }
 

@@ -462,7 +462,7 @@ TempStr AIChatDebugGetTemp() {
 
 static TempStr LocalTimeStampTemp() {
     time_t t = time(nullptr);
-    struct tm lt {};
+    struct tm lt{};
 #if OS_WIN
     localtime_s(&lt, &t);
 #else
@@ -984,10 +984,9 @@ function addCopyButton(message, body) {
   button.setAttribute('aria-label', button.title);
   var timer;
   button.addEventListener('click', async () => {
-    var fragment = body.cloneNode(true);
-    for (var citation of fragment.querySelectorAll('button.citation')) citation.replaceWith(citation.textContent);
     try {
-      await window.__sumatra__.call('copyChatMessage', body.innerText, fragment.outerHTML);
+      // the message's Markdown source, not its rendering
+      await window.__sumatra__.call('copyChatMessage', body.markdown);
       button.dataset.state = 'copied';
       button.title = 'Copied';
     } catch (_) {
@@ -1097,6 +1096,7 @@ function sanitizedMarkdown(markdown, readCitations) {
   return t.content;
 }
 function renderMessage(body, text, readCitations) {
+  body.markdown = text;
   if (md) {
     body.replaceChildren(sanitizedMarkdown(text, readCitations));
   } else {
