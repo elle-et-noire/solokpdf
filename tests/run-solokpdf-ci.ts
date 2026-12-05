@@ -123,6 +123,7 @@ import { testit as aiChatTabFocus } from "./ai-chat-tab-focus.ts";
 import { testit as chatInputScrollMark } from "./chat-input-scroll-mark.ts";
 import { testit as chatTranscriptFirstPaint } from "./chat-transcript-first-paint.ts";
 import { testit as labelDrawnWidth } from "./label-drawn-width.ts";
+import { testit as dialogDpiRestyle } from "./dialog-dpi-restyle.ts";
 
 import { testit as upstreamD14 } from "./ad-hoc-pdfium-d14.ts";
 
@@ -141,6 +142,7 @@ const tests: NamedTest[] = [
   ["chat-input-scroll-mark", chatInputScrollMark],
   ["chat-transcript-first-paint", chatTranscriptFirstPaint],
   ["label-drawn-width", labelDrawnWidth],
+  ["dialog-dpi-restyle", dialogDpiRestyle],
   ["ad-hoc-e98-anchored-popups", anchoredPopupsE98],
   ["ad-hoc-e128-busy-render", busyRenderE128],
   ["ad-hoc-pdfium-d14", upstreamD14],

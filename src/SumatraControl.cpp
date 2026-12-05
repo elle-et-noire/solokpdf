@@ -61,6 +61,7 @@
 #include "PagePosition.h"
 #include "SelectionTranslate.h"
 #include "ImageSaveCropResize.h"
+#include "SimpleBrowserWindow.h"
 #include "base/GuessFileType.h"
 #include "FindWindow.h"
 #include "FindBar.h"
@@ -376,6 +377,25 @@ TempStr LinkDestHighlightResultTemp(int* exitCodeOut);
 
 static int FontHeight(PlatformFont* font) {
     return font ? PlatformFontLineHeight(font) : 0;
+}
+
+// A monitor scale change delivered to one window as Windows does it, on the UI
+// thread: every window then reports `dpi` (gDpiOverride) and hwnd gets
+// WM_DPICHANGED with its rect scaled by the ratio
+static TempStr DpiChangeResultTemp(HWND hwnd, int dpi, int* exitCodeOut) {
+    constexpr int kMinDpi = 48;
+    if (!IsWindow(hwnd) || dpi < kMinDpi) {
+        *exitCodeOut = 1;
+        return fmt("ERROR no window %d or dpi %d\n", (i64)(intptr_t)hwnd, dpi);
+    }
+    int oldDpi = DpiGetForHwnd(hwnd);
+    Rect r = HwndWindowRect(hwnd);
+    gDpiOverride = MulDiv(dpi, 100, 96);
+    int newDpi = DpiGetForHwnd(hwnd);
+    RECT suggested{r.x, r.y, r.x + MulDiv(r.dx, newDpi, oldDpi), r.y + MulDiv(r.dy, newDpi, oldDpi)};
+    SendMessageW(hwnd, WM_DPICHANGED, MAKEWPARAM(newDpi, newDpi), (LPARAM)&suggested);
+    *exitCodeOut = newDpi == dpi ? 0 : 1;
+    return fmt("old=%d new=%d\n", oldDpi, newDpi);
 }
 
 static TempStr DpiResultTemp(Str action, int* exitCodeOut) {
@@ -1116,6 +1136,8 @@ enum class ControlCmd : u16 {
     TestLinkDestHighlight = 68,
     TestConvertToImages = 69,
     TestLayout = 70,
+    // "hidden", "state", ["window", hwnd, dpi]: deliver a DPI change to hwnd,
+    // "browser": open the manual's window on a blank page
     TestDpi = 71,
     TestSelectionVars = 72,
     TestSelectionToolbar = 73,
@@ -2334,6 +2356,27 @@ static void ExecuteControlRequest(ControlRequest* req) {
         case ControlCmd::TestDpi: {
             Str action = StringArg(req, 0);
             int exitCode = 0;
+            // the manual's window, on a blank page: the manual itself needs the website's docs
+            if (str::Eq(action, StrL("browser"))) {
+                SimpleBrowserCreateArgs args;
+                args.title = StrL("DPI test browser");
+                args.url = StrL("about:blank");
+                SimpleBrowserWindow* w = SimpleBrowserWindowCreate(args);
+                HWND hwnd = w ? w->hwnd : nullptr;
+                AppendTestResult(req, hwnd ? 0 : 1, fmt("hwnd=%d\n", (i64)(intptr_t)hwnd));
+                break;
+            }
+            if (str::Eq(action, StrL("window"))) {
+                i32 hwnd = 0;
+                i32 dpi = 0;
+                if (!IntArg(req, 1, hwnd) || !IntArg(req, 2, dpi)) {
+                    AppendError(req, StrL("TestDpi window expects int hwnd, int dpi"));
+                    break;
+                }
+                Str res = DpiChangeResultTemp((HWND)(intptr_t)hwnd, dpi, &exitCode);
+                AppendTestResult(req, exitCode, res);
+                break;
+            }
             Str res = DpiResultTemp(action, &exitCode);
             AppendTestResult(req, exitCode, res);
             break;

@@ -423,6 +423,7 @@ import { testit as aiChatTabFocus } from "./ai-chat-tab-focus.ts";
 import { testit as chatInputScrollMark } from "./chat-input-scroll-mark.ts";
 import { testit as chatTranscriptFirstPaint } from "./chat-transcript-first-paint.ts";
 import { testit as labelDrawnWidth } from "./label-drawn-width.ts";
+import { testit as dialogDpiRestyle } from "./dialog-dpi-restyle.ts";
 import { testit as issue6070 } from "./issue-6070.ts";
 import { testit as issue6371 } from "./issue-6371.ts";
 import { testit as issue6372 } from "./issue-6372.ts";
@@ -1086,6 +1087,7 @@ export const tests: NamedTest[] = [
   ["chat-input-scroll-mark", chatInputScrollMark],
   ["chat-transcript-first-paint", chatTranscriptFirstPaint],
   ["label-drawn-width", labelDrawnWidth],
+  ["dialog-dpi-restyle", dialogDpiRestyle],
   ["wheel-while-closing", wheelWhileClosing],
   ["hwheel-home", hwheelHome],
   ["tab-menu-close", tabMenuClose],

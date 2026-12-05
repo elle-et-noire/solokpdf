@@ -792,6 +792,12 @@ The first hidden SolokPDF CI run passed 52/54 tests. `ad-hoc-vim-keys` and
 both passed individually after activating their own frames. The full set was
 run once, before those test changes.
 
+`-dbg-control` `TestDpi` `["window", hwnd, dpi]` delivers a monitor scale
+change to one window on the UI thread: every window then reports `dpi`, and the
+window gets `WM_DPICHANGED` with its rect scaled by the ratio. `["browser"]`
+opens the manual's window on a blank page, since the manual itself needs the
+website's docs. `dialog-dpi-restyle` uses both.
+
 Controlled Win32 tests send window messages and set an app-local cursor through
 `-dbg-control` `TestCursorPosition` (169). Use `moveTestCursor()` in
 `tests/win-automation.ts` before mouse messages; `clickAt()` does this for
