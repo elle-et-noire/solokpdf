@@ -192,8 +192,12 @@ theme already keeps readable on its title bar: band and badge as one shape, cut
 by a 6-unit gap along the badge's upper-left edge (at least 1 px) and by "PDF",
 so the title bar shows through both. The gap runs past the outline at both ends
 and the cuts are multiplied out of the shape's coverage, so its ends are clean
-cuts with no hairlines. Title bar, taskbar, Alt+Tab, About and dialogs follow;
-windows update on a theme change, open dialogs keep their icon. The big icon
+cuts with no hairlines. Taskbar, Alt+Tab, About and dialogs follow;
+windows update on a theme change, open dialogs keep their icon. The main
+window's title bar shows no icon (ADR-024; upstream: the icon, whose click or
+drag opened the system menu or moved the window): the menu button or menu bar starts at
+its edge. Right-click the title bar or press Alt+Space for the system menu.
+With the native caption (tabs off) Windows is told not to draw it. The big icon
 (taskbar, Alt+Tab) sits on the taskbar, not the title bar, so it takes the
 text color only where that shows there by contrast 3; else the canvas color,
 else one pushed toward white or black. The taskbar's color comes from Windows'

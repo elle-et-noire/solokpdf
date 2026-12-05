@@ -1,14 +1,14 @@
 // A caption button pressed and then losing the mouse capture (Alt+Tab, a
 // dialog) gets no button-up. It stayed pressed, so a later button-up over it,
 // from a press elsewhere, clicked it. Here: the app icon, whose click opens
-// the system menu.
+// the system menu, or in SolokPDF, which has no icon, the menu button.
 //
 // orig only: ng's caption is drawn by GPUI.
 // Run: bun tests/caption-capture-loss.ts [--no-build]
 
 import { writeFileSync } from "node:fs";
 import { IS_MAC } from "./host.ts";
-import { makeOnePagePdf, runStandalone, tmpPath, USE_NG } from "./util.ts";
+import { APP_NAME, makeOnePagePdf, runStandalone, tmpPath, USE_NG } from "./util.ts";
 import { killAndWait, launchControlled, waitForContextMenu } from "./win-automation.ts";
 import {
   MK_LBUTTON,
@@ -35,9 +35,10 @@ export async function testit(): Promise<void> {
   try {
     await client.waitForRenderIdle();
     const info = await client.layout("get");
-    const icon = info.nodes.find((n) => n.path === "caption/0/0");
+    const path = APP_NAME === "SolokPDF" ? "caption/0/1" : "caption/0/0";
+    const icon = info.nodes.find((n) => n.path === path);
     if (!icon || icon.kind !== "captionBtn" || !icon.visible) {
-      throw new Error(`caption-capture-loss: no app icon in the caption: ${JSON.stringify(icon)}`);
+      throw new Error(`caption-capture-loss: no ${path} button in the caption: ${JSON.stringify(icon)}`);
     }
     const at = packCoords(icon.rect.x + Math.floor(icon.rect.dx / 2), icon.rect.y + Math.floor(icon.rect.dy / 2));
 
@@ -49,7 +50,7 @@ export async function testit(): Promise<void> {
     const menu = await waitForContextMenu(1000);
     if (menu) {
       postMessage(menu, WM_KEYDOWN, VK_ESCAPE, 0);
-      throw new Error("caption-capture-loss: a button-up after losing the capture opened the system menu");
+      throw new Error("caption-capture-loss: a button-up after losing the capture opened a menu");
     }
     console.log("caption-capture-loss: OK");
   } finally {

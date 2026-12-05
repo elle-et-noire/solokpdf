@@ -3129,6 +3129,7 @@ static MainWindow* CreateMainWindow() {
     SetWindowRoundedCorners(hwndFrame, true);
 #if defined(SOLOKPDF_PDFIUM)
     ApplyThemedAppIcon(hwndFrame);
+    HideTitleBarIcon(hwndFrame);
 #endif
 
     ReportIf(nullptr != FindMainWindowByHwnd(hwndFrame));
@@ -7445,7 +7446,13 @@ static void SyncCaptionLayout(MainWindow* win) {
         win->captionBtn[id].id = id;
         win->captionBtn[id].visible = vis;
     };
+#if defined(SOLOKPDF_PDFIUM)
+    // no app icon in the title bar (ADR-024): a right-click on it or Alt+Space
+    // opens the system menu
+    setBtn(CB_SYSTEM_MENU, false, 0, 0);
+#else
     setBtn(CB_SYSTEM_MENU, true, tabBtn, tabBtn);
+#endif
     setBtn(CB_MENU, !twoRow, tabBtn, tabBtn);
     setBtn(CB_MINIMIZE, true, winBtnDx, winBtn);
     setBtn(CB_MAXIMIZE, !maximized, winBtnDx, winBtn);
@@ -13306,6 +13313,10 @@ static void TrackCaptionPopupMenu(MainWindow* win, HMENU menu, Rect btnRect) {
 
 void OpenSystemMenu(MainWindow* win) {
     Rect r = win->captionBtn[CB_SYSTEM_MENU].rect;
+#if defined(SOLOKPDF_PDFIUM)
+    // without the icon, drop it from the caption's leading corner, as Windows does
+    r = {win->captionRect.x, win->captionRect.y, 0, win->captionRow1 ? win->captionRow1->lastBounds.dy : 0};
+#endif
     HMENU systemMenu = GetUpdatedSystemMenu(win->hwndFrame, false);
     TrackCaptionPopupMenu(win, systemMenu, r);
 }

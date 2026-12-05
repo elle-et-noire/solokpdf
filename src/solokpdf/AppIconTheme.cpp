@@ -1,6 +1,7 @@
 /* Copyright 2026 SolokPDF contributors. License: GPLv3 */
 
 #include "base/Base.h"
+#include <uxtheme.h>
 #include "base/Win.h"
 #include "gui/UIModels.h"
 #include "gui/Layout.h"
@@ -209,6 +210,13 @@ void ApplyThemedAppIcon(HWND hwnd) {
     }
     SendMessageW(hwnd, WM_SETICON, ICON_BIG, (LPARAM)bigIcon);
     SendMessageW(hwnd, WM_SETICON, ICON_SMALL, (LPARAM)smallIcon);
+}
+
+// A native title bar draws no icon either (ADR-024): our caption has none.
+// The system menu still opens from the title bar and with Alt+Space.
+void HideTitleBarIcon(HWND hwnd) {
+    WTA_OPTIONS opts{WTNCA_NODRAWICON, WTNCA_NODRAWICON};
+    SetWindowThemeAttribute(hwnd, WTA_NONCLIENT, &opts, sizeof(opts));
 }
 
 // dialogs pass the exe's icon to WindowBase; give them the themed one
