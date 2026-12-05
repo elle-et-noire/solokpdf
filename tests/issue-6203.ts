@@ -1,12 +1,12 @@
-// #6203: with the sidebar on the right and both Bookmarks and Favorites shown,
-// the panes kept the x they were created at when the frame was resized, so
-// they sat left of their slot, under the canvas, and ran short of the right
-// edge. The shrink half of the bug is covered by Splitter_ShrinkTest.
+// #6203: with the sidebar on the right, the panes kept the x they were created
+// at when the frame was resized, so they sat left of their slot, under the
+// canvas, and ran short of the right edge. Orig's sidebar has one panel since
+// ADR-027; ng still stacks Bookmarks over Favorites. The shrink half of the bug is covered by Splitter_ShrinkTest.
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { LayoutInfo } from "./control.ts";
-import { SETTINGS_FILE, assemblePdf, runStandalone, tmpPath } from "./util.ts";
+import { SETTINGS_FILE, SIDEBAR_ITEM, USE_NG, assemblePdf, runStandalone, tmpPath } from "./util.ts";
 import { sleep } from "./winapi.ts";
 import { killAndWait, launchControlled } from "./win-automation.ts";
 
@@ -49,8 +49,8 @@ export async function testit(): Promise<void> {
     while (Date.now() < deadline) {
       const layout = await client.layout();
       const canvas = rect(layout, "canvas");
-      const toc = rect(layout, "sidebarTop");
-      const fav = rect(layout, "sidebarBottom");
+      const toc = rect(layout, SIDEBAR_ITEM);
+      const fav = USE_NG ? rect(layout, "sidebarBottom") : toc;
       const canvasRight = canvas.x + canvas.dx;
       msg = `canvas right=${canvasRight} toc x=${toc.x} fav x=${fav.x}`;
       if (toc.x >= canvasRight && fav.x >= canvasRight && toc.x === fav.x) {

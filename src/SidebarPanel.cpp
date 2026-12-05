@@ -3,6 +3,7 @@
 
 #include "base/Base.h"
 #include "base/Win.h"
+#include "base/GuessFileType.h"
 #include "gui/Dpi.h"
 
 #include "gui/UIModels.h"
@@ -18,6 +19,7 @@
 #include "DisplayMode.h"
 #include "DocController.h"
 #include "EngineBase.h"
+#include "EngineAll.h"
 #include "DisplayModel.h"
 #include "SumatraPDF.h"
 #include "MainWindow.h"
@@ -83,8 +85,7 @@ static ILayout* ViewLayout(MainWindow* win, SidebarView v) {
     }
 }
 
-// views about the current document only: shown in the top panel, which belongs
-// to the document, and only for documents that have them
+// views about the current document only: shown only for documents that have them
 static bool IsDocumentOnlyView(SidebarView v) {
     return v == SidebarView::Signatures || v == SidebarView::Layers;
 }
@@ -131,19 +132,11 @@ bool IsSidebarViewAvailable(MainWindow* win, SidebarView v) {
     }
 }
 
-// the visible sidebar panel that shows v, if any
+// the sidebar panel, if it is to show v
 SidebarPanel* SidebarPanelShowing(MainWindow* win, SidebarView v) {
-    SidebarPanel* top = win->sidebarTop;
-    SidebarPanel* middle = win->sidebarMiddle;
-    SidebarPanel* bottom = win->sidebarBottom;
-    if (top && win->uiState.sidebarTopVisible && top->view == v) {
-        return top;
-    }
-    if (middle && win->uiState.sidebarMiddleVisible && middle->view == v) {
-        return middle;
-    }
-    if (bottom && win->uiState.sidebarBottomVisible && bottom->view == v) {
-        return bottom;
+    SidebarPanel* p = win->sidebarPanel;
+    if (p && win->uiState.sidebarVisible && p->view == v) {
+        return p;
     }
     return nullptr;
 }
@@ -152,56 +145,40 @@ bool IsSidebarViewShown(MainWindow* win, SidebarView v) {
     return SidebarPanelShowing(win, v) != nullptr;
 }
 
-static void SaveSidebarViews(MainWindow* win) {
-    if (WindowTab* tab = win->CurrentTab()) {
-        tab->sidebarView = win->sidebarTop->view;
-    }
-    str::ReplaceWithCopy(&gSettings->sidebarBottomView, SidebarViewToStr(win->sidebarBottom->view));
+// the view of the bottom panel that settings saved with stacked panels
+// (ADR-027) showed in every document, taken at startup
+static SidebarView gLegacyView = SidebarView::Favorites;
+static bool gHasLegacyView = false;
+
+// Settings saved with stacked panels load as one panel: the bottom panel's
+// view shows in documents of this session whose own view is hidden. The
+// stacked state is not written again.
+void TakeLegacySidebarSettings() {
+    gHasLegacyView = gSettings->showFavorites;
+    gLegacyView = SidebarViewFromStr(gSettings->sidebarBottomView, SidebarView::Favorites);
+    gSettings->showFavorites = false;
+    str::FreePtr(&gSettings->sidebarBottomView);
+    gSettings->showSidebarMiddle = false;
+    gSettings->tocDy = 0;
+    gSettings->sidebarMiddleDy = 0;
 }
 
-// p shows v from now on; if another panel did, it takes p's view (swap)
-static void SetPanelView(SidebarPanel* p, SidebarView v) {
-    MainWindow* win = p->win;
-    SidebarPanel* panels[] = {win->sidebarTop, win->sidebarMiddle, win->sidebarBottom};
-    for (SidebarPanel* other : panels) {
-        if (other != p && other->view == v) {
-            other->view = p->view;
-        }
+// a document whose own view is hidden, or can't show, shows the legacy view
+// instead; returns whether the sidebar is to show
+bool UseLegacySidebarView(MainWindow* win, WindowTab* tab, bool showToc) {
+    if (!gHasLegacyView) {
+        return showToc;
     }
-    p->view = v;
-    SaveSidebarViews(win);
+    SidebarView own = tab->sidebarView;
+    bool pending = own == SidebarView::Bookmarks && EngineMupdfHeadingTocPending(tab->GetEngine());
+    if (showToc && (pending || IsSidebarViewAvailable(win, own))) {
+        return true;
+    }
+    tab->sidebarView = gLegacyView;
+    return true;
 }
 
-// The top panel's view is the document's, the bottom's is app-wide, so they can
-// collide on a tab switch: the bottom one gives way. The middle one shows the
-// view left over
-void ResolveSidebarViews(MainWindow* win) {
-    SidebarPanel* top = win->sidebarTop;
-    SidebarPanel* middle = win->sidebarMiddle;
-    SidebarPanel* bottom = win->sidebarBottom;
-    if (!top || !middle || !bottom) {
-        return;
-    }
-    WindowTab* tab = win->CurrentTab();
-    top->view = tab ? tab->sidebarView : SidebarView::Bookmarks;
-    const SidebarView order[] = {SidebarView::Favorites, SidebarView::Bookmarks, SidebarView::Thumbnails};
-    if (bottom->view == top->view) {
-        for (SidebarView v : order) {
-            if (v != top->view) {
-                bottom->view = v;
-                break;
-            }
-        }
-        SaveSidebarViews(win);
-    }
-    for (SidebarView v : order) {
-        if (v != top->view && v != bottom->view) {
-            middle->view = v;
-        }
-    }
-}
-
-static bool RequestedTopVisible(MainWindow* win) {
+static bool RequestedVisible(MainWindow* win) {
     WindowTab* tab = win->CurrentTab();
     if (!tab) {
         return false;
@@ -209,89 +186,39 @@ static bool RequestedTopVisible(MainWindow* win) {
     return win->windowMode == WindowMode::Presentation ? tab->showTocPresentation : tab->showToc;
 }
 
-// shows the panels again as they are to be for the current tab
+// shows the panel again as it is to be for the current tab
 void ApplySidebarPanels(MainWindow* win) {
-    SetTocVisibility(win, RequestedTopVisible(win));
+    SetTocVisibility(win, RequestedVisible(win));
 }
 
-static void OnViewClick(SidebarPanel* p, SidebarView v);
-
-// First free panel: the top one, the bottom one, then the middle one; with
-// all shown, the top one switches to v. Without a tab the top panel has nowhere
-// to keep its view (e.g. Favorites on the home page), so the bottom one shows v
+// the panel shows v instead of its view, or shows v if it was closed
 void ShowSidebarView(MainWindow* win, SidebarView v) {
-    if (!IsSidebarViewAvailable(win, v)) {
+    WindowTab* tab = win->CurrentTab();
+    if (!tab || !IsSidebarViewAvailable(win, v)) {
         return;
     }
-    // about this document only, so only the panel that belongs to the document
-    if (IsDocumentOnlyView(v)) {
-        OnViewClick(win->sidebarTop, v);
-        WindowTab* tab = win->CurrentTab();
-        if (tab) {
-            tab->showToc = true;
-        }
+    SidebarPanel* p = win->sidebarPanel;
+    if (!SidebarPanelShowing(win, v)) {
+        tab->sidebarView = v;
         SetTocVisibility(win, true, SidebarResizeFrame::Adjust);
-        FocusSidebarPanel(win->sidebarTop);
-        return;
     }
-    if (SidebarPanel* shown = SidebarPanelShowing(win, v)) {
-        FocusSidebarPanel(shown);
-        return;
-    }
-    const MainWindow::UIState& ui = win->uiState;
-    SidebarPanel* p = win->sidebarTop;
-    if (!win->CurrentTab()) {
-        p = win->sidebarBottom;
-    } else if (ui.sidebarTopVisible && !ui.sidebarBottomVisible) {
-        p = win->sidebarBottom;
-    } else if (ui.sidebarTopVisible && !ui.sidebarMiddleVisible) {
-        p = win->sidebarMiddle;
-    }
-    SetPanelView(p, v);
-    if (p == win->sidebarMiddle) {
-        gSettings->showSidebarMiddle = true;
-    }
-    bool top = p == win->sidebarTop || RequestedTopVisible(win);
-    bool bottom = p == win->sidebarBottom || gSettings->showFavorites;
-    SetSidebarVisibility(win, top, bottom, SidebarResizeFrame::Adjust);
     FocusSidebarPanel(p);
 }
 
-// The middle panel shows only with the other two: when one of them goes, it
-// takes the middle one's view instead
-static void HideSidebarPanel(SidebarPanel* p) {
-    MainWindow* win = p->win;
-    SidebarPanel* middle = win->sidebarMiddle;
-    if (p == middle || win->uiState.sidebarMiddleVisible) {
-        bool focused = SidebarPanelHasFocus(p) || SidebarPanelHasFocus(middle);
-        if (p != middle) {
-            SetPanelView(p, middle->view);
-        }
-        gSettings->showSidebarMiddle = false;
-        SetTocVisibility(win, RequestedTopVisible(win), SidebarResizeFrame::Adjust);
-        if (focused && p != middle) {
-            FocusSidebarPanel(p);
-        }
-        return;
-    }
-    bool top = p != win->sidebarTop && RequestedTopVisible(win);
-    bool bottom = p != win->sidebarBottom && gSettings->showFavorites;
-    SetSidebarVisibility(win, top, bottom, SidebarResizeFrame::Adjust);
-}
-
 void HideSidebarView(MainWindow* win, SidebarView v) {
-    if (SidebarPanel* p = SidebarPanelShowing(win, v)) {
-        HideSidebarPanel(p);
+    if (SidebarPanelShowing(win, v)) {
+        SetTocVisibility(win, false, SidebarResizeFrame::Adjust);
     }
 }
 
 static void OnViewClick(SidebarPanel* p, SidebarView v) {
     MainWindow* win = p->win;
-    if (p->view == v || !IsSidebarViewAvailable(win, v)) {
+    WindowTab* tab = win->CurrentTab();
+    if (!tab || p->view == v || !IsSidebarViewAvailable(win, v)) {
         return;
     }
-    SetPanelView(p, v);
-    SetTocVisibility(win, RequestedTopVisible(win));
+    tab->sidebarView = v;
+    SetTocVisibility(win, RequestedVisible(win));
     FocusSidebarPanel(p);
 }
 
@@ -315,7 +242,7 @@ static void OnLayersClick(SidebarPanel* p, VirtMouseEvent*) {
     OnViewClick(p, SidebarView::Layers);
 }
 
-// ✕: hides the panel; on the Favorites tab, closes the tab
+// ✕: hides the sidebar; on the Favorites tab, closes the tab
 static void OnCloseClick(SidebarPanel* p, VirtMouseEvent*) {
     MainWindow* win = p->win;
     if (p->kind == SidebarPanelKind::FavoritesTab) {
@@ -324,7 +251,7 @@ static void OnCloseClick(SidebarPanel* p, VirtMouseEvent*) {
         }
         return;
     }
-    HideSidebarPanel(p);
+    SetTocVisibility(win, false, SidebarResizeFrame::Adjust);
 }
 
 enum SidebarMenuItem {
@@ -377,9 +304,6 @@ static void ShowSidebarHeaderMenu(SidebarPanel* p, Point screen) {
     if (p->kind != SidebarPanelKind::FavoritesTab) {
         for (int i = 0; i < kSidebarViewCount; i++) {
             SidebarView v = (SidebarView)i;
-            if (IsDocumentOnlyView(v) && p->kind != SidebarPanelKind::Top) {
-                continue;
-            }
             if (IsSidebarViewAvailable(win, v)) {
                 int id = kSidebarFirstView + i;
                 MenuAppendString(menu, ViewName(v), id);
@@ -450,9 +374,7 @@ void FocusSidebarPanel(SidebarPanel* p) {
     }
     MainWindow* win = p->win;
     bool shown = p->kind == SidebarPanelKind::FavoritesTab;
-    shown |= p == win->sidebarTop && win->uiState.sidebarTopVisible;
-    shown |= p == win->sidebarMiddle && win->uiState.sidebarMiddleVisible;
-    shown |= p == win->sidebarBottom && win->uiState.sidebarBottomVisible;
+    shown |= p == win->sidebarPanel && win->uiState.sidebarVisible;
     if (!shown) {
         return;
     }
@@ -510,7 +432,7 @@ static bool PanelHostsThumbnails(SidebarPanel* p) {
 }
 
 static bool IsSidebarPanelHwnd(MainWindow* win, HWND hwnd) {
-    SidebarPanel* panels[] = {win->sidebarTop, win->sidebarMiddle, win->sidebarBottom, win->favoritesTabPanel};
+    SidebarPanel* panels[] = {win->sidebarPanel, win->favoritesTabPanel};
     for (SidebarPanel* p : panels) {
         if (p && p->hwnd == hwnd) {
             return true;
@@ -525,7 +447,7 @@ static LRESULT CALLBACK WndProcSidebarPanel(HWND hwnd, UINT msg, WPARAM wp, LPAR
     MainWindow* win = p->win;
 
     // a tree view keeps notifying the panel it was created in after it moved
-    // to another one, which TryReflectMessages() ignores (not its parent)
+    // to the other one, which TryReflectMessages() ignores (not its parent)
     if (msg == WM_NOTIFY) {
         HWND from = ((NMHDR*)lp)->hwndFrom;
         ControlBase* ctrl = ControlFromHwnd(from);
@@ -643,7 +565,7 @@ static void UpdateViewIcons(SidebarPanel* p, int dpi) {
         b->SetIsEnabled(IsSidebarViewAvailable(p->win, v));
         if (IsDocumentOnlyView(v)) {
             // only where it can be shown: other documents have no use for it
-            b->SetIsVisible(p->kind == SidebarPanelKind::Top && IsSidebarViewAvailable(p->win, v));
+            b->SetIsVisible(p->kind == SidebarPanelKind::Sidebar && IsSidebarViewAvailable(p->win, v));
         }
         b->Invalidate();
     }
@@ -653,9 +575,7 @@ SidebarPanel* CreateSidebarPanel(MainWindow* win, SidebarPanelKind kind) {
     auto* p = new SidebarPanel();
     p->win = win;
     p->kind = kind;
-    if (kind == SidebarPanelKind::Bottom) {
-        p->view = SidebarViewFromStr(gSettings->sidebarBottomView, SidebarView::Favorites);
-    } else if (kind == SidebarPanelKind::FavoritesTab) {
+    if (kind == SidebarPanelKind::FavoritesTab) {
         p->view = SidebarView::Favorites;
     }
 
@@ -736,31 +656,23 @@ static void PlaceViewControls(MainWindow* win, SidebarView v, SidebarPanel* host
     }
 }
 
-// Puts each view in the panel that shows it: the top, middle or bottom panel,
-// or the Favorites tab's while that's the current tab. The others are hidden
+// Puts each view in the panel that shows it: the sidebar, or the Favorites
+// tab's while that's the current tab. The others are hidden
 void AttachSidebarViews(MainWindow* win) {
-    SidebarPanel* top = win->sidebarTop;
-    SidebarPanel* middle = win->sidebarMiddle;
-    SidebarPanel* bottom = win->sidebarBottom;
+    SidebarPanel* side = win->sidebarPanel;
     SidebarPanel* favTab = win->favoritesTabPanel;
-    if (!top || !middle || !bottom || !favTab) {
+    if (!side || !favTab) {
         return;
     }
     bool favTabActive = win->CurrentTab() && win->CurrentTab()->IsFavoritesTab();
     SidebarPanel* hostOf[kSidebarViewCount]{};
-    for (int i = 0; i < kSidebarViewCount; i++) {
-        SidebarView v = (SidebarView)i;
-        if (v == SidebarView::Favorites && favTabActive) {
-            hostOf[i] = favTab;
-        } else if (top->view == v) {
-            hostOf[i] = top;
-        } else if (bottom->view == v) {
-            hostOf[i] = bottom;
-        } else if (middle->view == v) {
-            hostOf[i] = middle;
-        }
+    if (favTabActive) {
+        hostOf[(int)SidebarView::Favorites] = favTab;
     }
-    SidebarPanel* panels[] = {top, middle, bottom, favTab};
+    if (!hostOf[(int)side->view]) {
+        hostOf[(int)side->view] = side;
+    }
+    SidebarPanel* panels[] = {side, favTab};
     for (SidebarPanel* p : panels) {
         ILayout* view = nullptr;
         if (hostOf[(int)p->view] == p) {
@@ -800,7 +712,7 @@ void AttachSidebarViews(MainWindow* win) {
 }
 
 void UpdateSidebarPanelsText(MainWindow* win) {
-    SidebarPanel* panels[] = {win->sidebarTop, win->sidebarMiddle, win->sidebarBottom, win->favoritesTabPanel};
+    SidebarPanel* panels[] = {win->sidebarPanel, win->favoritesTabPanel};
     for (SidebarPanel* p : panels) {
         if (!p) {
             continue;
@@ -812,7 +724,7 @@ void UpdateSidebarPanelsText(MainWindow* win) {
 }
 
 void UpdateSidebarPanelsIcons(MainWindow* win) {
-    SidebarPanel* panels[] = {win->sidebarTop, win->sidebarMiddle, win->sidebarBottom, win->favoritesTabPanel};
+    SidebarPanel* panels[] = {win->sidebarPanel, win->favoritesTabPanel};
     for (SidebarPanel* p : panels) {
         if (p) {
             UpdateViewIcons(p, DpiGetForHwnd(p->hwnd));
@@ -821,7 +733,7 @@ void UpdateSidebarPanelsIcons(MainWindow* win) {
 }
 
 void UpdateSidebarPanelsDpi(MainWindow* win, int dpi) {
-    SidebarPanel* panels[] = {win->sidebarTop, win->sidebarMiddle, win->sidebarBottom, win->favoritesTabPanel};
+    SidebarPanel* panels[] = {win->sidebarPanel, win->favoritesTabPanel};
     for (SidebarPanel* p : panels) {
         if (!p) {
             continue;

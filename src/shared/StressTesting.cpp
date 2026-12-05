@@ -636,12 +636,14 @@ static bool OpenFile(StressTest* st, Str fileName) {
     ctrl->GoToFirstPage();
 #if defined(SUMATRA_NG)
     bool tocVisible = st->win->uiState.tocVisible;
-#else
-    bool tocVisible = st->win->uiState.sidebarTopVisible;
-#endif
     if (tocVisible || gSettings->showFavorites) {
         SetSidebarVisibility(st->win, tocVisible, gSettings->showFavorites);
     }
+#else
+    if (st->win->uiState.sidebarVisible) {
+        SetTocVisibility(st->win, true);
+    }
+#endif
 
     st->maxPagesForFile = kStressTestMaxPagesPerFile;
     st->nPagesRenderedThisFile = 0;

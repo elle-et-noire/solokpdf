@@ -120,13 +120,13 @@ async function sidebarRaw(client: ControlClient): Promise<string> {
 
 // the top panel's view, e.g. "thumbnails"
 async function topView(client: ControlClient): Promise<string> {
-  return /top=\d+,\d,(\w+),/.exec(await sidebarRaw(client))?.[1] ?? "";
+  return /(?:panel|top)=\d+,\d,(\w+),/.exec(await sidebarRaw(client))?.[1] ?? "";
 }
 
 // clicks a view icon in the top panel's header
 async function clickTopIcon(client: ControlClient, view: number): Promise<void> {
   const raw = await sidebarRaw(client);
-  const m = /top=(\d+),\d,\w+,\d+,\d+:(\S+)/.exec(raw);
+  const m = /(?:panel|top)=(\d+),\d,\w+,\d+,\d+:(\S+)/.exec(raw);
   check(!!m, `no top panel: ${raw}`);
   const hwnd = +m![1]!;
   const [x, y, dx, dy] = m![2]!.split(";")[view]!.split(",").map(Number);
@@ -253,7 +253,7 @@ export async function testit(): Promise<void> {
 
     await step("sidebar closed", async () => {
       sendCommandSync(frame, cmdId("CmdToggleBookmarks"));
-      await waitFor("sidebar didn't close", async () => /top=\d+,0,/.test(await sidebarRaw(client)));
+      await waitFor("sidebar didn't close", async () => /(?:panel|top)=\d+,0,/.test(await sidebarRaw(client)));
       await expectGone(pid, treeBars, "sidebar closed");
     });
     check(failures.length === 0, failures.join("\n"));

@@ -419,8 +419,8 @@ static TempStr DpiResultTemp(Str action, int* exitCodeOut) {
         findH = FindBarFontHeight(win);
     }
     int findBarDy = FindBarWindowHeight(win);
-    SidebarPanel* top = win->sidebarTop;
-    SidebarPanel* bottom = win->sidebarBottom;
+    SidebarPanel* top = win->sidebarPanel;
+    SidebarPanel* bottom = win->favoritesTabPanel;
     out.Append(fmt(
         "frame=%d current=%d home=%d tocIcon=%d tocEdit=%d tocClose=%d favClose=%d aiLabel=%d aiInput=%d "
         "aiCheckbox=%d aiClose=%d find=%d findBarDy=%d\n",
@@ -513,17 +513,13 @@ static TempStr SidebarLayoutResultTemp(int* exitCodeOut) {
     };
 
     bool pref = gSettings && gSettings->sidebarOnRight;
-    HWND top = win->sidebarTop ? win->sidebarTop->hwnd : nullptr;
-    HWND bottom = win->sidebarBottom ? win->sidebarBottom->hwnd : nullptr;
-    bool topVis = top && HwndIsVisible(top);
-    bool bottomVis = bottom && HwndIsVisible(bottom);
-    Str topView = win->sidebarTop ? SidebarViewToStr(win->sidebarTop->view) : StrL("none");
-    Str bottomView = win->sidebarBottom ? SidebarViewToStr(win->sidebarBottom->view) : StrL("none");
-    int topX = clientX(top);
-    int bottomX = clientX(bottom);
+    HWND side = win->sidebarPanel ? win->sidebarPanel->hwnd : nullptr;
+    bool sideVis = side && HwndIsVisible(side);
+    Str sideView = win->sidebarPanel ? SidebarViewToStr(win->sidebarPanel->view) : StrL("none");
+    int sideX = clientX(side);
     int canvasX = clientX(win->hwndCanvas);
-    return finish(fmt("OK pref=%d topVis=%d bottomVis=%d topX=%d bottomX=%d canvasX=%d topView=%s bottomView=%s",
-                      pref ? 1 : 0, topVis ? 1 : 0, bottomVis ? 1 : 0, topX, bottomX, canvasX, topView, bottomView),
+    return finish(fmt("OK pref=%d topVis=%d topX=%d canvasX=%d topView=%s", pref ? 1 : 0, sideVis ? 1 : 0, sideX,
+                      canvasX, sideView),
                   0);
 }
 
@@ -587,9 +583,9 @@ static TempStr LayoutInfoResultTemp(Str action, int* exitCodeOut) {
     AppendHwndLayoutRect(out, win, StrL("toolbar"), win->hwndToolbar);
     AppendHwndLayoutRect(out, win, StrL("tabs"), win->tabsCtrl ? win->tabsCtrl->hwnd : nullptr);
     AppendHwndLayoutRect(out, win, StrL("menu"), win->hwndMenuReBar);
-    SidebarPanel* panels[] = {win->sidebarTop, win->sidebarMiddle, win->sidebarBottom, win->favoritesTabPanel};
-    Str panelNames[] = {StrL("sidebarTop"), StrL("sidebarMiddle"), StrL("sidebarBottom"), StrL("favoritesTab")};
-    for (int i = 0; i < 4; i++) {
+    SidebarPanel* panels[] = {win->sidebarPanel, win->favoritesTabPanel};
+    Str panelNames[] = {StrL("sidebar"), StrL("favoritesTab")};
+    for (int i = 0; i < 2; i++) {
         AppendHwndLayoutRect(out, win, panelNames[i], panels[i] ? panels[i]->hwnd : nullptr);
     }
     AppendHwndLayoutRect(out, win, StrL("aiChat"), win->hwndAiChatBox);
@@ -597,7 +593,7 @@ static TempStr LayoutInfoResultTemp(Str action, int* exitCodeOut) {
     AppendLayoutTree(out, StrL("chrome"), win->chromeLayout);
     AppendLayoutTree(out, StrL("frameLayout"), win->frameLayout);
     AppendLayoutTree(out, StrL("caption"), win->captionLayout);
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 2; i++) {
         AppendLayoutTree(out, panelNames[i], panels[i] ? panels[i]->layout : nullptr);
     }
     AppendLayoutTree(out, StrL("aiChat"), win->aiChatLayout);

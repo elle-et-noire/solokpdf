@@ -1286,7 +1286,7 @@ TempStr PageInfoResultTemp(int* exitCodeOut) {
     return finish(0, fmt("OK %s", ToStrTemp(out)));
 }
 
-// The sidebar's panels (HWND, visible, view, the view icons' enabled / selected
+// The sidebar panel (HWND, visible, view, the view icons' enabled / selected
 // state and client rects) and its Thumbnails view: whether it shows, the current
 // page and, for clicking, each visible thumbnail in
 // its panel's client coords. Used by tests/sidebar-thumbnails.ts.
@@ -1300,34 +1300,29 @@ TempStr SidebarThumbnailsResultTemp(int* exitCodeOut) {
         return str::DupTemp(StrL("NOTREADY no-window"));
     }
     SidebarPanel* shows = SidebarPanelShowing(win, SidebarView::Thumbnails);
-    HWND hwnd = shows ? shows->hwnd : win->sidebarTop->hwnd;
+    HWND hwnd = shows ? shows->hwnd : win->sidebarPanel->hwnd;
     str::Builder sb;
     sb.Append(fmt("hwnd=%d thumbnails=%d count=%d current=%d rendered=%d", (int)(intptr_t)hwnd,
                   (int)thumbs->IsVisible(), thumbs->pageCount, thumbs->selectedPage, thumbs->RenderedCount()));
     // the focus ring is drawn while the thumbnails have the (virtual) focus
     sb.Append(fmt(" ring=%d", (int)thumbs->HasFlag(vwfFocused)));
     sb.Append(fmt(" dotted=%d", (int)thumbs->showFocusRing));
-    // e.g. top=1234,1,thumbnails,110,010:2,2,22,22;26,2,22,22;50,2,22,22
+    // e.g. panel=1234,1,thumbnails,110,010:2,2,22,22;26,2,22,22;50,2,22,22
     // (enabled icons, selected icon, icon rects in order B, T, F)
-    SidebarPanel* panels[] = {win->sidebarTop, win->sidebarMiddle, win->sidebarBottom};
-    const MainWindow::UIState& ui = win->uiState;
-    bool visible[] = {ui.sidebarTopVisible, ui.sidebarMiddleVisible, ui.sidebarBottomVisible};
-    Str names[] = {StrL("top"), StrL("middle"), StrL("bottom")};
-    for (int i = 0; i < 3; i++) {
-        SidebarPanel* p = panels[i];
-        sb.Append(fmt(" %s=%d,%d,%s,", names[i], (int)(intptr_t)p->hwnd, (int)visible[i], SidebarViewToStr(p->view)));
-        for (VirtIconButton* b : p->viewBtns) {
-            sb.Append(fmt("%d", (int)b->IsEnabled()));
-        }
-        sb.Append(StrL(","));
-        for (VirtIconButton* b : p->viewBtns) {
-            sb.Append(fmt("%d", (int)b->isSelected));
-        }
-        sb.Append(StrL(":"));
-        for (int j = 0; j < kSidebarViewCount; j++) {
-            Rect r = p->viewBtns[j]->BoundsInWindow();
-            sb.Append(fmt(j == 0 ? "%d,%d,%d,%d" : ";%d,%d,%d,%d", r.x, r.y, r.dx, r.dy));
-        }
+    SidebarPanel* p = win->sidebarPanel;
+    sb.Append(
+        fmt(" panel=%d,%d,%s,", (int)(intptr_t)p->hwnd, (int)win->uiState.sidebarVisible, SidebarViewToStr(p->view)));
+    for (VirtIconButton* b : p->viewBtns) {
+        sb.Append(fmt("%d", (int)b->IsEnabled()));
+    }
+    sb.Append(StrL(","));
+    for (VirtIconButton* b : p->viewBtns) {
+        sb.Append(fmt("%d", (int)b->isSelected));
+    }
+    sb.Append(StrL(":"));
+    for (int j = 0; j < kSidebarViewCount; j++) {
+        Rect r = p->viewBtns[j]->BoundsInWindow();
+        sb.Append(fmt(j == 0 ? "%d,%d,%d,%d" : ";%d,%d,%d,%d", r.x, r.y, r.dx, r.dy));
     }
     sb.Append(fmt(" viewportBottom=%d rects=", thumbs->ContentRectInWindow().y + thumbs->UsableDy()));
     for (int pageNo = 1; pageNo <= thumbs->pageCount; pageNo++) {

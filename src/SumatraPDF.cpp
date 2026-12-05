@@ -266,8 +266,6 @@ static int gNextPrevDirScanGen = 0;
 static void CloseDocumentInCurrentTab(MainWindow* /*win*/, bool keepUIEnabled, bool deleteModel);
 static void SetFrameTitleForTab(WindowTab* tab, bool needRefresh);
 static void OnSidebarSplitterMove(VirtSplitter::MoveEvent* /*ev*/);
-static void OnPanelsSplitterMove(VirtSplitter::MoveEvent* /*ev*/);
-static void OnMiddleSplitterMove(VirtSplitter::MoveEvent* /*ev*/);
 
 // the per-document settings to hand to a load running off the UI thread
 static FileEBookUI* CopyFileEBookUIForPath(Str filePath) {
@@ -747,7 +745,7 @@ void RememberDefaultWindowPosition(MainWindow* win) {
 
     // win->sidebarDx is the layout's source of truth; the toc box rect is
     // stale when the sidebar is hidden or only favorites are showing
-    gSettings->sidebarDx = win->sidebarDx > 0 ? win->sidebarDx : HwndWindowRect(win->sidebarTop->hwnd).dx;
+    gSettings->sidebarDx = win->sidebarDx > 0 ? win->sidebarDx : HwndWindowRect(win->sidebarPanel->hwnd).dx;
 
     if (IsIconic(win->hwndFrame) || win->InPresentation()) {
         return;
@@ -858,10 +856,9 @@ static void UpdateWindowRtlLayout(MainWindow* win) {
         win->UpdateCanvasSize();
     }
 
-    bool topVisible = win->uiState.sidebarTopVisible;
-    bool bottomVisible = gSettings->showFavorites;
-    if (topVisible || bottomVisible) {
-        SetSidebarVisibility(win, false, false);
+    bool sidebarVisible = win->uiState.sidebarVisible;
+    if (sidebarVisible) {
+        SetTocVisibility(win, false);
     }
 
     if (win->tabsCtrl) win->tabsCtrl->LayoutTabs();
@@ -875,17 +872,9 @@ static void UpdateWindowRtlLayout(MainWindow* win) {
 
     // ensure that the ToC sidebar is on the correct side and that its
     // title and close button are also correctly laid out
-    if (topVisible || bottomVisible) {
-        SetSidebarVisibility(win, topVisible, bottomVisible);
-        if (topVisible) {
-            SendMessageW(win->sidebarTop->hwnd, WM_SIZE, 0, 0);
-        }
-        if (win->uiState.sidebarMiddleVisible) {
-            SendMessageW(win->sidebarMiddle->hwnd, WM_SIZE, 0, 0);
-        }
-        if (bottomVisible) {
-            SendMessageW(win->sidebarBottom->hwnd, WM_SIZE, 0, 0);
-        }
+    if (sidebarVisible) {
+        SetTocVisibility(win, true);
+        SendMessageW(win->sidebarPanel->hwnd, WM_SIZE, 0, 0);
     }
     ReCreateToolbar(win);
     // RTL is not part of the layout snapshot; force a full relayout and repaint
@@ -2025,13 +2014,13 @@ static void MaybeShowTemporaryFileNotification(MainWindow* win, WindowTab* tab);
 static void MaybeShowSignatureStatus(MainWindow* win, WindowTab* tab);
 
 // ShowThumbnailsIfNoToc: a document without bookmarks opens with page
-// thumbnails in the sidebar's top panel instead of no sidebar (#6407).
+// thumbnails in the sidebar instead of no sidebar (#6407).
 // Bookmarks still being generated from headings count as bookmarks
 static bool OpensWithThumbnails(MainWindow* win, WindowTab* tab) {
     if (!gSettings->showThumbnailsIfNoToc || !tab || win->InPresentation()) {
         return false;
     }
-    // a top panel the user switched to favorites or thumbnails keeps that
+    // a sidebar the user switched to favorites or thumbnails keeps that
     if (tab->sidebarView != SidebarView::Bookmarks || !CanShowThumbnails(tab)) {
         return false;
     }
@@ -2414,6 +2403,7 @@ static void ReplaceDocumentInCurrentTab(LoadArgs* args, DocController* ctrl, Fil
         tab->sidebarView = SidebarView::Thumbnails;
         showToc = true;
     }
+    showToc = UseLegacySidebarView(win, tab, showToc);
     SetTocVisibility(win, showToc);
     MaybeShowTemporaryFileNotification(win, tab);
     MaybeShowSignatureStatus(win, tab);
@@ -2734,8 +2724,6 @@ void ReloadDocument(MainWindow* win, bool autoRefresh, bool canAskForPassword) {
     DeleteFileState(fs);
 }
 
-constexpr int kSplitterDy = 4;
-
 // show / collapse a node of the frame's content row; a collapsed one takes no
 // space and, for the virtual controls, isn't painted or hit-tested either
 static void SetVis(ILayout* l, bool visible) {
@@ -2763,8 +2751,7 @@ void FrameSyncSplitters(MainWindow* win) {
     if (win->captionLayout) {
         CollectVirtCtrls(win->captionLayout, tops);
     }
-    VirtSplitter* all[] = {win->sidebarSplitter, win->sidebarPanelsSplitter, win->sidebarMiddleSplitter,
-                           win->aiChatSplitter};
+    VirtSplitter* all[] = {win->sidebarSplitter, win->aiChatSplitter};
     for (VirtSplitter* s : all) {
         if (s) {
             VecAppend(tops, s);
@@ -2861,9 +2848,7 @@ static void CreateCaptionLayout(MainWindow* win) {
 // The AI chat parts stay in the row even while that panel doesn't exist —
 // they are simply collapsed.
 static void CreateFrameLayout(MainWindow* win) {
-    win->sidebarTopSlot = new HwndSlot();
-    win->sidebarMiddleSlot = new HwndSlot();
-    win->sidebarBottomSlot = new HwndSlot();
+    win->sidebarSlot = new HwndSlot();
     win->favoritesTabSlot = new HwndSlot();
     win->canvasSlot = new HwndSlot();
     win->aiChatSlot = new HwndSlot();
@@ -2882,14 +2867,6 @@ static void CreateFrameLayout(MainWindow* win) {
     win->aiChatSplitter = NewFrameSplitter(SplitterType::Vert, false);
     win->aiChatSplitter->thickness = kSplitterDx;
 
-    auto* sidebar = new VBox();
-    sidebar->alignCross = CrossAxisAlign::Stretch;
-    sidebar->AddChild(win->sidebarTopSlot);
-    sidebar->AddChild(win->sidebarPanelsSplitter);
-    sidebar->AddChild(win->sidebarMiddleSlot);
-    sidebar->AddChild(win->sidebarMiddleSplitter);
-    sidebar->AddChild(win->sidebarBottomSlot, 1);
-
     // canvas and the Favorites tab share this box; only one HWND is shown
     auto* content = new Overlay();
     content->AddChild(win->canvasSlot);
@@ -2897,7 +2874,7 @@ static void CreateFrameLayout(MainWindow* win) {
 
     auto* row = new HBox();
     row->alignCross = CrossAxisAlign::Stretch;
-    row->AddChild(sidebar);
+    row->AddChild(win->sidebarSlot);
     row->AddChild(win->sidebarSplitter);
     row->AddChild(content, 1);
     row->AddChild(win->aiChatSplitter);
@@ -2924,8 +2901,7 @@ static void UpdateChromeSplitters(MainWindow* win) {
     Color bg = ThemeChromeColor();
     Color hover = ThemeHoverColorOn(bg);
     Color edge = ThemeChromeEdgeColor();
-    VirtSplitter* splitters[] = {win->sidebarSplitter, win->sidebarPanelsSplitter, win->sidebarMiddleSplitter,
-                                 win->aiChatSplitter};
+    VirtSplitter* splitters[] = {win->sidebarSplitter, win->aiChatSplitter};
     for (VirtSplitter* splitter : splitters) {
         if (splitter) {
             splitter->SetColor(kColSplitterBg, bg);
@@ -3013,19 +2989,9 @@ static void CreateSidebar(MainWindow* win) {
     win->sidebarSplitter->onMove = MkFunc1Void(OnSidebarSplitterMove);
     FrameSyncSplitters(win);
 
-    win->sidebarTop = CreateSidebarPanel(win, SidebarPanelKind::Top);
-    win->sidebarMiddle = CreateSidebarPanel(win, SidebarPanelKind::Middle);
-    win->sidebarBottom = CreateSidebarPanel(win, SidebarPanelKind::Bottom);
+    win->sidebarPanel = CreateSidebarPanel(win, SidebarPanelKind::Sidebar);
     win->favoritesTabPanel = CreateSidebarPanel(win, SidebarPanelKind::FavoritesTab);
     CreateToc(win);
-
-    win->sidebarPanelsSplitter = NewFrameSplitter(SplitterType::Horiz, true);
-    win->sidebarPanelsSplitter->thickness = kSplitterDy;
-    win->sidebarPanelsSplitter->onMove = MkFunc1Void(OnPanelsSplitterMove);
-    win->sidebarMiddleSplitter = NewFrameSplitter(SplitterType::Horiz, true);
-    win->sidebarMiddleSplitter->thickness = kSplitterDy;
-    win->sidebarMiddleSplitter->onMove = MkFunc1Void(OnMiddleSplitterMove);
-    FrameSyncSplitters(win);
 
     CreateFrameLayout(win);
     UpdateChromeSplitters(win);
@@ -3035,12 +3001,8 @@ static void CreateSidebar(MainWindow* win) {
 
     CreateAIChatPanel(win);
 
-    if (win->uiState.sidebarTopVisible) {
-        HwndRepaintNow(win->sidebarTop->hwnd);
-    }
-
-    if (win->uiState.sidebarBottomVisible) {
-        HwndRepaintNow(win->sidebarBottom->hwnd);
+    if (win->uiState.sidebarVisible) {
+        HwndRepaintNow(win->sidebarPanel->hwnd);
     }
 }
 
@@ -7352,13 +7314,11 @@ using UILayout = MainWindow::UIState::Layout;
 static bool IsUiLayoutEq(UILayout* s1, UILayout* s2) {
     return s1->rc == s2->rc && s1->windowMode == s2->windowMode && s1->tabsInTitlebar == s2->tabsInTitlebar &&
            s1->tabsVisible == s2->tabsVisible && s1->isToolbarVisible == s2->isToolbarVisible &&
-           s1->isToolbarOverlay == s2->isToolbarOverlay && s1->sidebarTopVisible == s2->sidebarTopVisible &&
-           s1->sidebarBottomVisible == s2->sidebarBottomVisible &&
-           s1->sidebarMiddleVisible == s2->sidebarMiddleVisible && s1->favoritesAsTab == s2->favoritesAsTab &&
-           s1->sigBarVisible == s2->sigBarVisible && s1->pageInfoBar == s2->pageInfoBar &&
-           s1->showMenuBarRebar == s2->showMenuBarRebar && s1->aiChatVisible == s2->aiChatVisible &&
-           s1->aiChatDx == s2->aiChatDx && s1->sidebarOnRight == s2->sidebarOnRight &&
-           s1->sidebarAutoHide == s2->sidebarAutoHide;
+           s1->isToolbarOverlay == s2->isToolbarOverlay && s1->sidebarVisible == s2->sidebarVisible &&
+           s1->favoritesAsTab == s2->favoritesAsTab && s1->sigBarVisible == s2->sigBarVisible &&
+           s1->pageInfoBar == s2->pageInfoBar && s1->showMenuBarRebar == s2->showMenuBarRebar &&
+           s1->aiChatVisible == s2->aiChatVisible && s1->aiChatDx == s2->aiChatDx &&
+           s1->sidebarOnRight == s2->sidebarOnRight && s1->sidebarAutoHide == s2->sidebarAutoHide;
 }
 
 // Favorites-only must not reserve a tab row (issue #5861)
@@ -7514,7 +7474,7 @@ static bool SidebarFloats(MainWindow* win) {
     if (tab && tab->IsFavoritesTab()) {
         return false;
     }
-    return win->uiState.sidebarTopVisible || win->uiState.sidebarBottomVisible;
+    return win->uiState.sidebarVisible;
 }
 
 // A narrow window keeps the document usable (ADR-024): it gets at least
@@ -7563,12 +7523,10 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
     curState.tabsVisible = win->tabsVisible;
     curState.isToolbarVisible = win->isToolbarVisible;
     curState.isToolbarOverlay = win->isToolbarOverlay;
-    curState.sidebarTopVisible = win->uiState.sidebarTopVisible;
-    curState.sidebarMiddleVisible = win->uiState.sidebarMiddleVisible;
+    curState.sidebarVisible = win->uiState.sidebarVisible;
     bool favAsTabNow = win->CurrentTab() && win->CurrentTab()->IsFavoritesTab();
     // favoritesAsTab must differ so switching to and from the Favorites tab never
     // skips RelayoutFrame (otherwise the canvas stays hidden until another tab switch)
-    curState.sidebarBottomVisible = win->uiState.sidebarBottomVisible || favAsTabNow;
     curState.favoritesAsTab = favAsTabNow;
     curState.sigBarVisible = !favAsTabNow && SigBarWanted(win);
     if (!favAsTabNow && PageInfoBarShown(win)) {
@@ -7587,7 +7545,7 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
     bool isFrameResize = !win->uiState.lastFrameRc.IsEmpty() && !(curState.rc == win->uiState.lastFrameRc);
     win->uiState.lastFrameRc = curState.rc;
     const auto& prevLayout = win->uiState.layout;
-    bool prevSidebar = prevLayout.sidebarTopVisible || (prevLayout.sidebarBottomVisible && !prevLayout.favoritesAsTab);
+    bool prevSidebar = prevLayout.sidebarVisible && !prevLayout.favoritesAsTab;
 
     // skip redundant relayouts when all layout-affecting state is unchanged
     if (IsUiLayoutEq(&curState, &win->uiState.layout) && updateToolbars && sidebarDx == -1) {
@@ -7616,19 +7574,13 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
         const MainWindow::UIState& ui = win->uiState;
         WindowTab* cur = win->CurrentTab();
         bool favAsTab = cur && cur->IsFavoritesTab();
-        bool topVis = !favAsTab && ui.sidebarTopVisible;
-        bool middleVis = !favAsTab && ui.sidebarMiddleVisible;
-        bool bottomVis = !favAsTab && ui.sidebarBottomVisible;
+        bool sideVis = !favAsTab && ui.sidebarVisible;
         bool aiVis = !favAsTab && ui.aiChatVisible;
-        // a floating sidebar has no splitters and shows only when revealed
+        // a floating sidebar has no splitter and shows only when revealed
         bool floats = SidebarFloats(win);
-        bool panelsShown = !floats || win->sidebarOverlayShown;
-        win->sidebarSplitter->SetIsVisible((topVis || bottomVis) && !floats);
-        HwndSetVisible(win->sidebarTop->hwnd, topVis && panelsShown);
-        win->sidebarPanelsSplitter->SetIsVisible(topVis && bottomVis && !floats);
-        HwndSetVisible(win->sidebarMiddle->hwnd, middleVis && panelsShown);
-        win->sidebarMiddleSplitter->SetIsVisible(middleVis && !floats);
-        HwndSetVisible(win->sidebarBottom->hwnd, bottomVis && panelsShown);
+        bool panelShown = !floats || win->sidebarOverlayShown;
+        win->sidebarSplitter->SetIsVisible(sideVis && !floats);
+        HwndSetVisible(win->sidebarPanel->hwnd, sideVis && panelShown);
         HwndSetVisible(win->favoritesTabPanel->hwnd, favAsTab);
         // canvas stays sized under a Favorites tab (only hidden) so switching
         // back does not SetViewPortSize with a 0x0 canvas
@@ -7670,8 +7622,7 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
     // would hide the frame on every mouse move and flash the TOC through the
     // transparent WebView2 in the strip the canvas just inherited
     bool isSplitterDrag = sidebarDx != -1;
-    // dragging the splitter between the sidebar panels is just as live
-    bool isLiveDrag = isSplitterDrag || win->uiState.panelsDrag;
+    bool isLiveDrag = isSplitterDrag;
     // Fullscreen changes both the canvas origin and size while frame redraw is
     // disabled. Preserving its old screen bits copies the normal-window tabs,
     // toolbar, and document into the fullscreen surface until a later paint.
@@ -7692,15 +7643,9 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
 
     WindowTab* curTab = win->CurrentTab();
     bool favAsTab = curTab && curTab->IsFavoritesTab();
-    bool topVisible = !favAsTab && win->uiState.sidebarTopVisible;
-    bool middleVisible = !favAsTab && win->uiState.sidebarMiddleVisible;
-    bool bottomVisible = !favAsTab && win->uiState.sidebarBottomVisible;
-    bool sidebarVisible = topVisible || bottomVisible;
+    bool sidebarVisible = !favAsTab && win->uiState.sidebarVisible;
     bool sidebarFloats = sidebarVisible && SidebarFloats(win);
     // what takes a column in the layout; a floating sidebar is placed over the canvas
-    bool layTop = topVisible && !sidebarFloats;
-    bool layMiddle = middleVisible && !sidebarFloats;
-    bool layBottom = bottomVisible && !sidebarFloats;
     bool laySidebar = sidebarVisible && !sidebarFloats;
     bool aiChatVisible = !favAsTab && win->uiState.aiChatVisible && win->hwndAiChatBox;
     bool showCaption = !win->IsFullScreenOrPresentation() && win->tabsInTitlebar && gSettings->showCaption;
@@ -7760,7 +7705,7 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
         if (0 == sidebarDxApplied) {
             // not laid out yet: width the panels were created with
             // (gSettings->sidebarDx, see CreateSidebarPanel)
-            sidebarDxApplied = HwndClientRect(win->sidebarTop->hwnd).dx;
+            sidebarDxApplied = HwndClientRect(win->sidebarPanel->hwnd).dx;
         }
         if (0 == sidebarDxApplied) {
             sidebarDxApplied = rc.dx / 4;
@@ -7779,7 +7724,7 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
     // using it as rc.x stacked fav+canvas at the same x (issue-2165).
     if ((isFrameResize || isSplitterDrag) && laySidebar && prevSidebar && !prevLayout.sidebarAutoHide &&
         !SidebarOnRightLayout()) {
-        HWND sideHwnd = topVisible ? win->sidebarTop->hwnd : win->sidebarBottom->hwnd;
+        HWND sideHwnd = win->sidebarPanel->hwnd;
         if (sideHwnd) {
             Rect side = ChildPosWithinParent(sideHwnd);
             if (!side.IsEmpty()) {
@@ -7802,29 +7747,6 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
     int chromeDy = captionHeight + (showTabsBar ? tabHeight : 0) + menuBarDy + rebarDy + sigBarDy + infoBarDy;
     int contentDy = std::max(rc.dy - chromeDy, 0);
 
-    // the bottom panel takes what the top and middle ones leave
-    int nPanels = middleVisible ? 3 : 2;
-    int tocDy = 0;
-    if (topVisible) {
-        if (!bottomVisible) {
-            tocDy = contentDy;
-        } else {
-            tocDy = gSettings->tocDy;
-            if (tocDy > 0) {
-                tocDy = limitValue(gSettings->tocDy, 0, contentDy);
-            } else {
-                tocDy = contentDy / nPanels;
-            }
-            tocDy = limitValue(tocDy, kTocMinDy, contentDy - (nPanels - 1) * kTocMinDy);
-        }
-    }
-    int middleDy = 0;
-    if (middleVisible) {
-        int restDy = contentDy - tocDy - kSplitterDy;
-        middleDy = gSettings->sidebarMiddleDy > 0 ? gSettings->sidebarMiddleDy : restDy / 2;
-        middleDy = limitValue(middleDy, kTocMinDy, std::max(kTocMinDy, restDy - kTocMinDy));
-    }
-
     int aiChatDx = 0;
     if (aiChatVisible) {
         if (win->aiChatDx <= 0) {
@@ -7840,21 +7762,13 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
         }
     }
 
-    SetVis(win->sidebarTopSlot, layTop);
-    SetVis(win->sidebarMiddleSlot, layMiddle);
-    SetVis(win->sidebarMiddleSplitter, layMiddle);
-    SetVis(win->sidebarBottomSlot, layBottom);
+    SetVis(win->sidebarSlot, laySidebar);
     SetVis(win->favoritesTabSlot, favAsTab);
-    SetVis(win->sidebarPanelsSplitter, layTop && layBottom);
     SetVis(win->sidebarSplitter, laySidebar);
     SetVis(win->aiChatSplitter, aiChatVisible);
     SetVis(win->aiChatSlot, aiChatVisible);
 
-    win->sidebarTopSlot->dx = sidebarDxApplied;
-    win->sidebarTopSlot->dy = tocDy;
-    win->sidebarMiddleSlot->dx = sidebarDxApplied;
-    win->sidebarMiddleSlot->dy = middleDy;
-    win->sidebarBottomSlot->dx = sidebarDxApplied;
+    win->sidebarSlot->dx = sidebarDxApplied;
     win->aiChatSlot->dx = aiChatDx;
     if (win->frameLayout) {
         bool onRight = SidebarOnRightLayout();
@@ -7877,12 +7791,8 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
     BindSlot(win->toolbarBottomSlot, win->hwndToolbar, &dh, updateToolbars && showToolbar && toolbarBottom);
     BindSlot(win->sigBarSlot, hwndSigBar, &dh, showSigBar);
     BindSlot(win->pageInfoBarSlot, hwndInfoBar, &dh, infoBarRow);
-    HWND topHwnd = win->sidebarTop->hwnd;
-    HWND middleHwnd = win->sidebarMiddle->hwnd;
-    HWND bottomHwnd = win->sidebarBottom->hwnd;
-    BindSlot(win->sidebarTopSlot, topHwnd, &dh, layTop && !isFrameResize && !isSplitterDrag);
-    BindSlot(win->sidebarMiddleSlot, middleHwnd, &dh, layMiddle && !isFrameResize && !isSplitterDrag);
-    BindSlot(win->sidebarBottomSlot, bottomHwnd, &dh, layBottom && !isFrameResize && !isSplitterDrag);
+    HWND sideHwnd = win->sidebarPanel->hwnd;
+    BindSlot(win->sidebarSlot, sideHwnd, &dh, laySidebar && !isFrameResize && !isSplitterDrag);
     BindSlot(win->favoritesTabSlot, win->favoritesTabPanel->hwnd, &dh, favAsTab);
     BindSlot(win->canvasSlot, win->hwndCanvas, &dh, !discardCanvasBits);
     BindSlot(win->aiChatSlot, win->hwndAiChatBox, &dh, aiChatVisible);
@@ -7894,32 +7804,16 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
     }
     // Frame resize: keep the sidebar's x/width, only stretch its height.
     // Splitter drag: keep x/y/height, only stretch its width.
-    if (isFrameResize) {
-        if (layTop) {
-            StretchHwndOnResize(dh, topHwnd, win->sidebarTopSlot->lastBounds);
-        }
-        if (layMiddle) {
-            StretchHwndOnResize(dh, middleHwnd, win->sidebarMiddleSlot->lastBounds);
-        }
-        if (layBottom) {
-            StretchHwndOnResize(dh, bottomHwnd, win->sidebarBottomSlot->lastBounds);
-        }
-    } else if (isSplitterDrag) {
-        if (layTop) {
-            StretchHwndWidth(dh, topHwnd, win->sidebarTopSlot->lastBounds);
-        }
-        if (layMiddle) {
-            StretchHwndWidth(dh, middleHwnd, win->sidebarMiddleSlot->lastBounds);
-        }
-        if (layBottom) {
-            StretchHwndWidth(dh, bottomHwnd, win->sidebarBottomSlot->lastBounds);
-        }
+    if (isFrameResize && laySidebar) {
+        StretchHwndOnResize(dh, sideHwnd, win->sidebarSlot->lastBounds);
+    } else if (isSplitterDrag && laySidebar) {
+        StretchHwndWidth(dh, sideHwnd, win->sidebarSlot->lastBounds);
     }
 
-    HwndSlot* chromeSlots[] = {
-        win->tabsSlot,         win->menuSlot,    win->toolbarTopSlot, win->toolbarBottomSlot, win->capMenuSlot,
-        win->capTabsRow1,      win->capTabsRow2, win->sidebarTopSlot, win->sidebarMiddleSlot, win->sidebarBottomSlot,
-        win->favoritesTabSlot, win->canvasSlot,  win->aiChatSlot,     win->sigBarSlot,        win->pageInfoBarSlot};
+    HwndSlot* chromeSlots[] = {win->tabsSlot,         win->menuSlot,    win->toolbarTopSlot, win->toolbarBottomSlot,
+                               win->capMenuSlot,      win->capTabsRow1, win->capTabsRow2,    win->sidebarSlot,
+                               win->favoritesTabSlot, win->canvasSlot,  win->aiChatSlot,     win->sigBarSlot,
+                               win->pageInfoBarSlot};
     for (HwndSlot* s : chromeSlots) {
         ClearSlotDefer(s);
     }
@@ -7954,8 +7848,6 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
         int dx = std::min(sidebarDxApplied, canvasRc.dx);
         int x = SidebarOnRightLayout() ? canvasRc.x + canvasRc.dx - dx : canvasRc.x;
         win->sidebarOverlayRc = {x, canvasRc.y, dx, canvasRc.dy};
-        win->sidebarOverlayTopDy = bottomVisible ? tocDy : canvasRc.dy;
-        win->sidebarOverlayMiddleDy = middleDy;
     }
     UpdateSidebarOverlay(win, SidebarOverlayUpdate::Layout);
 
@@ -8005,22 +7897,12 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
         if (laySidebar) {
             win->sidebarSplitter->Invalidate();
         }
-        if (layTop && layBottom) {
-            win->sidebarPanelsSplitter->Invalidate();
-        }
-        if (layMiddle) {
-            win->sidebarMiddleSplitter->Invalidate();
-        }
     }
     if (updateToolbars && win->isToolbarVisible) {
         RedrawWindow(win->hwndToolbar, nullptr, nullptr, RDW_ERASE | RDW_INVALIDATE | RDW_ALLCHILDREN);
     }
     // during a live splitter drag we must paint synchronously: WM_PAINT is
     // starved by the stream of WM_MOUSEMOVE messages
-    if (win->uiState.panelsDrag && bottomVisible) {
-        // the bottom panel moved: its children (filter box) aren't invalidated by that
-        RedrawWindow(bottomHwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN);
-    }
     if (isLiveDrag) {
         RedrawWindow(win->hwndFrame, nullptr, nullptr, RDW_UPDATENOW | RDW_ALLCHILDREN);
     }
@@ -8037,7 +7919,7 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
     // TODO: if a document with ToC and a broken document are loaded
     //       and the first document is closed with the ToC still visible,
     //       we have the bookmarks visible but !win->ctrl
-    // SetSidebarVisibility relies on this for initialization. A live window
+    // SetTocVisibility relies on this for initialization. A live window
     // resize must not: SelectItem redraws the tree and shimmers the rows.
     if (IsSidebarViewShown(win, SidebarView::Bookmarks) && win->ctrl && !isFrameResize) {
         UpdateTocSelection(win, win->ctrl->CurrentPageNo());
@@ -8106,7 +7988,6 @@ static void FrameUpdateUi(MainWindow* win) {
     // RelayoutFrame skips when nothing layout-affecting changed (a force is
     // requested by clearing win->uiState.layout)
     bool didLayout = RelayoutFrame(win, updateToolbars, sidebarDx);
-    ui.panelsDrag = false;
     if (!didLayout) {
         // layout snapshot unchanged, so RelayoutFrame returned early; still
         // finish a LoadDocument Relayout that was waiting for the canvas
@@ -8144,23 +8025,9 @@ static void FrameUpdateUi(MainWindow* win) {
     }
     if (ui.sidebarDirty) {
         ui.sidebarDirty = false;
-        bool topVisible = ui.sidebarTopVisible;
-        bool bottomVisible = ui.sidebarBottomVisible;
-        if (topVisible) {
-            RedrawWindow(win->sidebarTop->hwnd, nullptr, nullptr, RDW_ERASE | RDW_INVALIDATE | RDW_ALLCHILDREN);
-        }
-        if (ui.sidebarMiddleVisible) {
-            RedrawWindow(win->sidebarMiddle->hwnd, nullptr, nullptr, RDW_ERASE | RDW_INVALIDATE | RDW_ALLCHILDREN);
-            win->sidebarMiddleSplitter->Invalidate();
-        }
-        if (bottomVisible) {
-            RedrawWindow(win->sidebarBottom->hwnd, nullptr, nullptr, RDW_ERASE | RDW_INVALIDATE | RDW_ALLCHILDREN);
-        }
-        if (topVisible || bottomVisible) {
+        if (ui.sidebarVisible) {
+            RedrawWindow(win->sidebarPanel->hwnd, nullptr, nullptr, RDW_ERASE | RDW_INVALIDATE | RDW_ALLCHILDREN);
             win->sidebarSplitter->Invalidate();
-        }
-        if (topVisible && bottomVisible) {
-            win->sidebarPanelsSplitter->Invalidate();
         }
     }
 }
@@ -8192,9 +8059,6 @@ void ScheduleUiUpdate(MainWindow* win, u32 flags, int sidebarDx) {
     }
     if (flags & kUiSidebarDirty) {
         ui.sidebarDirty = true;
-    }
-    if (flags & kUiPanelsDrag) {
-        ui.panelsDrag = true;
     }
     if (ui.updatePending) {
         return; // one FrameUpdateUi is already queued; it'll pick this up
@@ -8236,7 +8100,7 @@ static void ApplySidebarDpiFonts(MainWindow* win, int dpi) {
         win->favFilterEdit->SetFont(appFont);
     }
     // re-layout the panels
-    SidebarPanel* panels[] = {win->sidebarTop, win->sidebarMiddle, win->sidebarBottom, win->favoritesTabPanel};
+    SidebarPanel* panels[] = {win->sidebarPanel, win->favoritesTabPanel};
     for (SidebarPanel* p : panels) {
         if (p) {
             SendMessageW(p->hwnd, WM_SIZE, 0, 0);
@@ -8790,10 +8654,8 @@ void EnterFullScreen(MainWindow* win, bool presentation) {
     // Hide sidebar before suppressing redraws so the hide takes
     // visual effect immediately, preventing a flash of sidebar at
     // fullscreen size during the transition.
-    // TODO: make showFavorites a per-window pref
-    bool showFavoritesTmp = gSettings->showFavorites;
-    if (presentation && (win->uiState.sidebarTopVisible || gSettings->showFavorites)) {
-        SetSidebarVisibility(win, false, false);
+    if (presentation && win->uiState.sidebarVisible) {
+        SetTocVisibility(win, false);
     }
 
     // Set state flags; RelayoutFrame (triggered by SetWindowPos/WM_SIZE)
@@ -8840,8 +8702,6 @@ void EnterFullScreen(MainWindow* win, bool presentation) {
 
     // Make sure that no toolbar/sidebar keeps the focus
     HwndSetFocus(win->hwndFrame);
-    // restore gSettings->showFavorites changed by SetSidebarVisibility()
-    gSettings->showFavorites = showFavoritesTmp;
     // ensure layout is correct after fullscreen transition
     RelayoutFrame(win);
     // show menu bar rebar after layout positions it correctly
@@ -9012,15 +8872,8 @@ void AdvanceFocus(MainWindow* win) {
     }
     // note: the find edit is no longer in the toolbar tab order; it lives in the
     // floating findBar and is reached via Ctrl+F / the search toolbar icon
-    // the sidebar panels, top to bottom
-    if (win->uiState.sidebarTopVisible) {
-        tabOrder[nWindows++] = SidebarPanelFocusHwnd(win->sidebarTop);
-    }
-    if (win->uiState.sidebarMiddleVisible) {
-        tabOrder[nWindows++] = SidebarPanelFocusHwnd(win->sidebarMiddle);
-    }
-    if (win->uiState.sidebarBottomVisible) {
-        tabOrder[nWindows++] = SidebarPanelFocusHwnd(win->sidebarBottom);
+    if (win->uiState.sidebarVisible) {
+        tabOrder[nWindows++] = SidebarPanelFocusHwnd(win->sidebarPanel);
     }
     ReportIf(nWindows > kMaxWindows);
 
@@ -9419,7 +9272,7 @@ static void OnSidebarSplitterMove(VirtSplitter::MoveEvent* ev) {
     // note: without the min/max(..., curDx), the sidebar will be
     //       stuck at its width if it accidentally got too wide or too narrow
     // the shown width, which a narrow window keeps below the chosen one
-    int curDx = win->sidebarTopSlot->dx; // don't read the toc box rect, it can be stale
+    int curDx = win->sidebarSlot->dx; // don't read the panel's rect, it can be stale
     int minDx = 0;
     int maxDx = 0;
     SidebarDxLimits(rFrame.dx, minDx, maxDx);
@@ -9438,65 +9291,9 @@ static void OnSidebarSplitterMove(VirtSplitter::MoveEvent* ev) {
     ScheduleUiUpdate(win, kUiRelayout | kUiNoToolbars, sidebarDx);
 }
 
-static void OnPanelsSplitterMove(VirtSplitter::MoveEvent* ev) {
-    MainWindow* win = FindMainWindowByHwnd(ev->w->GetHwnd());
-    if (!win) {
-        return;
-    }
-
-    Point pcur = HwndGetCursorPos(win->hwndCanvas);
-    int tocDy = pcur.y; // without splitter
-
-    // make sure to keep this in sync with the calculations in RelayoutFrame.
-    // the top panel is visible here (this splitter only exists when both
-    // panels are showing), so its rect is current
-    Rect rFrame = HwndClientRect(win->hwndFrame);
-    Rect rToc = HwndClientRect(win->sidebarTop->hwnd);
-    int minDy = std::min(kTocMinDy, rToc.dy);
-    int maxDy = std::max(rFrame.dy - kTocMinDy, rToc.dy);
-    if (tocDy < minDy || tocDy > maxDy) {
-        ev->resizeAllowed = false;
-        return;
-    }
-    if (ev->queryOnly || tocDy == gSettings->tocDy) {
-        return;
-    }
-    gSettings->tocDy = tocDy;
-    // the sidebar width is unchanged (win->sidebarDx); kUiNoToolbars makes
-    // the relayout run unconditionally
-    ScheduleUiUpdate(win, kUiRelayout | kUiNoToolbars | kUiPanelsDrag);
-}
-
-// the splitter between the middle and bottom panels sets the middle one's height
-static void OnMiddleSplitterMove(VirtSplitter::MoveEvent* ev) {
-    MainWindow* win = FindMainWindowByHwnd(ev->w->GetHwnd());
-    if (!win) {
-        return;
-    }
-
-    // both panels are visible while this splitter is, so their rects are current
-    Rect rTop = HwndClientRect(win->sidebarTop->hwnd);
-    Rect rMiddle = HwndClientRect(win->sidebarMiddle->hwnd);
-    Rect rBottom = HwndClientRect(win->sidebarBottom->hwnd);
-    Point pcur = HwndGetCursorPos(win->hwndCanvas);
-    int middleDy = pcur.y - rTop.dy - kSplitterDy;
-
-    int minDy = std::min(kTocMinDy, rMiddle.dy);
-    int maxDy = std::max(rMiddle.dy + rBottom.dy - kTocMinDy, rMiddle.dy);
-    if (middleDy < minDy || middleDy > maxDy) {
-        ev->resizeAllowed = false;
-        return;
-    }
-    if (ev->queryOnly || middleDy == gSettings->sidebarMiddleDy) {
-        return;
-    }
-    gSettings->sidebarMiddleDy = middleDy;
-    ScheduleUiUpdate(win, kUiRelayout | kUiNoToolbars | kUiPanelsDrag);
-}
-
 // the width the sidebar window has now
 int SidebarNativeDx(MainWindow* win) {
-    return win->sidebarTop ? HwndClientRect(win->sidebarTop->hwnd).dx : 0;
+    return win->sidebarPanel ? HwndClientRect(win->sidebarPanel->hwnd).dx : 0;
 }
 
 // SidebarWindowSize = grow opts in; by default the window keeps its size (#6205)
@@ -9590,96 +9387,54 @@ static void AdjustFrameForSidebar(MainWindow* win, bool show) {
     MoveFrameForSidebar(hwnd, wr);
 }
 
-// Records the desired sidebar visibility in UIState and schedules the
-// deferred update, which shows/hides the sidebar windows and relayouts
-// (see FrameUpdateUi).
-// topVisible: the top panel, per document (WindowTab::showToc); bottomVisible:
-// the bottom panel, app-wide (ShowFavorites). A panel whose view the document
-// can't show (bookmarks of a PDF without any) stays hidden but remembered
-void SetSidebarVisibility(MainWindow* win, bool topVisible, bool bottomVisible, SidebarResizeFrame resizeFrame) {
-    if (gPluginMode || !CanAccessDisk()) {
-        bottomVisible = false;
-    }
+// Records whether the sidebar is to show and schedules the deferred update,
+// which shows/hides it and relayouts (see FrameUpdateUi). The sidebar shows the
+// current tab's view (WindowTab::sidebarView); one the document can't show
+// (bookmarks of a PDF without any) stays hidden but remembered
+void SetTocVisibility(MainWindow* win, bool visible, SidebarResizeFrame resizeFrame) {
     WindowTab* tab = win->CurrentTab();
-    ResolveSidebarViews(win);
-    SidebarPanel* top = win->sidebarTop;
-    SidebarPanel* middle = win->sidebarMiddle;
-    SidebarPanel* bottom = win->sidebarBottom;
+    SidebarPanel* panel = win->sidebarPanel;
+    panel->view = tab ? tab->sidebarView : SidebarView::Bookmarks;
+    SidebarView view = panel->view;
 
-    bool requestedTop = topVisible;
-    bool requestedBottom = bottomVisible;
+    bool requested = visible;
     EngineBase* engine = tab ? tab->GetEngine() : nullptr;
     bool headingPending = EngineMupdfHeadingTocPending(engine);
-    bool topAvailable = IsSidebarViewAvailable(win, top->view);
-    topVisible = topVisible && topAvailable;
-    bottomVisible = bottomVisible && IsSidebarViewAvailable(win, bottom->view);
-    // the middle panel shows only with the other two
-    bool middleVisible =
-        gSettings->showSidebarMiddle && topVisible && bottomVisible && IsSidebarViewAvailable(win, middle->view);
+    bool available = tab && IsSidebarViewAvailable(win, view);
+    visible = visible && available && !win->InBlankPresentation();
 
-    if (win->InBlankPresentation()) {
-        topVisible = false;
-        middleVisible = false;
-        bottomVisible = false;
-    }
-
-    // the bookmarks tree is loaded when a panel shows it
-    bool bookmarks = (topVisible && top->view == SidebarView::Bookmarks) ||
-                     (middleVisible && middle->view == SidebarView::Bookmarks) ||
-                     (bottomVisible && bottom->view == SidebarView::Bookmarks);
-    if (bookmarks) {
+    // the bookmarks tree is loaded when the sidebar shows it
+    if (visible && view == SidebarView::Bookmarks) {
         LoadTocTree(win);
-        if (!win->tocLoaded) {
-            topVisible = topVisible && top->view != SidebarView::Bookmarks;
-            middleVisible = middleVisible && middle->view != SidebarView::Bookmarks;
-            bottomVisible = bottomVisible && bottom->view != SidebarView::Bookmarks;
-        }
+        visible = win->tocLoaded;
     }
-    middleVisible = middleVisible && topVisible && bottomVisible;
-    bool favorites = (topVisible && top->view == SidebarView::Favorites) ||
-                     (middleVisible && middle->view == SidebarView::Favorites) ||
-                     (bottomVisible && bottom->view == SidebarView::Favorites);
-    if (favorites) {
+    if (visible && view == SidebarView::Favorites) {
         PopulateFavTreeIfNeeded(win);
     }
 
     if (!tab) {
-        ReportIf(topVisible);
+        // nowhere to keep the request
     } else if (!win->InPresentation()) {
         // remember the request if the document can show the view, so it opens
         // once the bookmarks from headings arrive
-        bool pending = top->view == SidebarView::Bookmarks && headingPending;
-        tab->showToc = topAvailable || pending ? requestedTop : topVisible;
+        bool pending = view == SidebarView::Bookmarks && headingPending;
+        tab->showToc = available || pending ? requested : visible;
     } else if (win->windowMode == WindowMode::Presentation) {
-        tab->showTocPresentation = topVisible;
+        tab->showTocPresentation = visible;
     }
 
-    // TODO: make this a per-window setting as well?
-    gSettings->showFavorites = requestedBottom;
-
-    // a panel going away takes the focus with it
-    bool topFocused = SidebarPanelHasFocus(top);
-    bool middleFocused = SidebarPanelHasFocus(middle);
-    bool bottomFocused = SidebarPanelHasFocus(bottom);
-    if ((!topVisible && topFocused) || (!middleVisible && middleFocused) || (!bottomVisible && bottomFocused)) {
+    // the sidebar going away takes the focus with it
+    if (!visible && SidebarPanelHasFocus(panel)) {
         HwndSetFocus(win->hwndFrame);
     }
 
-    bool wasSidebar = win->uiState.sidebarTopVisible || win->uiState.sidebarBottomVisible;
-    win->uiState.sidebarTopVisible = topVisible;
-    win->uiState.sidebarMiddleVisible = middleVisible;
-    win->uiState.sidebarBottomVisible = bottomVisible;
+    bool wasVisible = win->uiState.sidebarVisible;
+    win->uiState.sidebarVisible = visible;
     AttachSidebarViews(win);
-    bool nowSidebar = topVisible || bottomVisible;
-    if (resizeFrame == SidebarResizeFrame::Adjust && wasSidebar != nowSidebar) {
-        AdjustFrameForSidebar(win, nowSidebar);
+    if (resizeFrame == SidebarResizeFrame::Adjust && wasVisible != visible) {
+        AdjustFrameForSidebar(win, visible);
     }
     ScheduleUiUpdate(win, kUiRelayout | kUiNoToolbars | kUiSidebarDirty);
-}
-
-// Sets the top panel; the bottom panel (favorites) keeps its app-wide setting.
-void SetTocVisibility(MainWindow* win, bool tocVisible, SidebarResizeFrame resizeFrame) {
-    SetSidebarVisibility(win, tocVisible, gSettings->showFavorites, resizeFrame);
 }
 
 constexpr const char* kUserLangStr = "${userlang}";
@@ -12504,8 +12259,8 @@ static LRESULT FrameOnCommand(MainWindow* win, HWND hwnd, UINT msg, WPARAM wp, L
         case CmdMoveFrameFocus:
             if (!HwndIsFocused(win->hwndFrame)) {
                 HwndSetFocus(win->hwndFrame);
-            } else if (win->uiState.sidebarTopVisible) {
-                FocusSidebarPanel(win->sidebarTop);
+            } else if (win->uiState.sidebarVisible) {
+                FocusSidebarPanel(win->sidebarPanel);
             }
             break;
 
@@ -14169,9 +13924,8 @@ static HWND SidebarOverlayEdge(MainWindow* win) {
     return win->hwndSidebarOverlayEdge;
 }
 
-// stacks the visible panels in the floating sidebar's column, or hides them
+// places the panel in the floating sidebar's column, or hides it
 static void PlaceSidebarOverlay(MainWindow* win) {
-    const MainWindow::UIState& ui = win->uiState;
     Rect col = win->sidebarOverlayRc;
     HWND edge = SidebarOverlayEdge(win);
     if (!win->sidebarOverlayShown) {
@@ -14186,34 +13940,20 @@ static void PlaceSidebarOverlay(MainWindow* win) {
             col.x += edgeDx;
         }
     }
-    SidebarPanel* panels[] = {win->sidebarTop, win->sidebarMiddle, win->sidebarBottom};
-    bool visible[] = {ui.sidebarTopVisible, ui.sidebarMiddleVisible, ui.sidebarBottomVisible};
-    int dys[] = {win->sidebarOverlayTopDy, win->sidebarOverlayMiddleDy, col.dy};
-    int y = col.y;
-    for (int i = 0; i < 3; i++) {
-        HWND hwnd = panels[i] ? panels[i]->hwnd : nullptr;
-        if (!hwnd || !visible[i]) {
-            continue;
-        }
-        if (!win->sidebarOverlayShown) {
-            ShowWindow(hwnd, SW_HIDE);
-            continue;
-        }
-        // the last visible panel takes the rest of the column
-        int dy = std::min(dys[i], col.y + col.dy - y);
-        SetWindowPos(hwnd, HWND_TOP, col.x, y, col.dx, dy, SWP_NOACTIVATE | SWP_SHOWWINDOW);
-        y += dy;
+    HWND hwnd = win->sidebarPanel ? win->sidebarPanel->hwnd : nullptr;
+    if (!hwnd || !win->uiState.sidebarVisible) {
+        return;
     }
+    if (!win->sidebarOverlayShown) {
+        ShowWindow(hwnd, SW_HIDE);
+        return;
+    }
+    SetWindowPos(hwnd, HWND_TOP, col.x, col.y, col.dx, col.dy, SWP_NOACTIVATE | SWP_SHOWWINDOW);
 }
 
 static bool SidebarOverlayContains(MainWindow* win, HWND hwnd) {
-    SidebarPanel* panels[] = {win->sidebarTop, win->sidebarMiddle, win->sidebarBottom};
-    for (SidebarPanel* p : panels) {
-        if (hwnd && p && (hwnd == p->hwnd || IsChild(p->hwnd, hwnd))) {
-            return true;
-        }
-    }
-    return false;
+    SidebarPanel* p = win->sidebarPanel;
+    return hwnd && p && (hwnd == p->hwnd || IsChild(p->hwnd, hwnd));
 }
 
 // typing into a sidebar's filter box keeps it shown after the mouse leaves
@@ -14402,8 +14142,7 @@ static LRESULT CALLBACK WndProcSumatraFrame(HWND hwnd, UINT msg, WPARAM wp, LPAR
             // default COLOR_BTNFACE brush puts a bright #f0f0f0 band across a
             // dark sidebar, which reads as a light divider (issue #5893)
             HWND hwndCtl = (HWND)lp;
-            bool isPanel = win && (hwndCtl == win->sidebarTop->hwnd || hwndCtl == win->sidebarMiddle->hwnd ||
-                                   hwndCtl == win->sidebarBottom->hwnd || hwndCtl == win->favoritesTabPanel->hwnd);
+            bool isPanel = win && (hwndCtl == win->sidebarPanel->hwnd || hwndCtl == win->favoritesTabPanel->hwnd);
             if (!isPanel) {
                 break;
             }
@@ -15152,7 +14891,7 @@ static void SetTabState(WindowTab* tab, TabState* state) {
 
     tab->tocState = *state->tocState;
     tab->sidebarView = SidebarViewFromStr(state->sidebarView, SidebarView::Bookmarks);
-    SetTocVisibility(win, state->showToc);
+    SetTocVisibility(win, UseLegacySidebarView(win, tab, state->showToc));
 
     DisplayMode displayMode = DisplayModeFromString(state->displayMode, DisplayMode::Automatic);
     if (displayMode != DisplayMode::Automatic) {
@@ -15546,8 +15285,7 @@ static bool MaybeTranslateAccelerator(MSG& msg) {
             return true;
         }
 #endif
-        SidebarPanel* panels[] = {countWin->sidebarTop, countWin->sidebarMiddle, countWin->sidebarBottom,
-                                  countWin->favoritesTabPanel};
+        SidebarPanel* panels[] = {countWin->sidebarPanel, countWin->favoritesTabPanel};
         for (SidebarPanel* panel : panels) {
             if (panel && msg.hwnd == panel->hwnd && PostContextMenuKey(msg, panel->hwnd)) {
                 return true;
@@ -17520,6 +17258,7 @@ int APIENTRY WinMain(_In_ HINSTANCE /*hInstance*/, _In_opt_ HINSTANCE /*hPrevIns
     DarkModeInit();
 
     LoadSettings();
+    TakeLegacySidebarSettings();
     UpdateSettings(flags);
     UpdateListScrollbarMode();
 #if defined(SOLOKPDF_PDFIUM)

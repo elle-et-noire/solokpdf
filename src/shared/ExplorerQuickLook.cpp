@@ -119,7 +119,11 @@ void ApplyExplorerQuickLookChrome(MainWindow* win) {
     SetWindowPos(hwnd, AppWindowZOrder(hwnd, HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 #endif
     ShowOrHideToolbar(win);
+#ifdef SUMATRA_NG
     SetSidebarVisibility(win, false, false);
+#else
+    SetTocVisibility(win, false);
+#endif
 #ifdef SUMATRA_NG
     win->isMenuBarVisible = false;
     AppShellInvalidate(win);

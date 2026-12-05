@@ -1286,7 +1286,7 @@ const fileState: Field[] = [
     "SidebarView",
     Str,
     null,
-    "what the sidebar's top panel shows: bookmarks (the default), thumbnails, favorites, signatures or layers",
+    "what the sidebar shows: bookmarks (the default), thumbnails, favorites, signatures or layers",
   )
     .enum(["bookmarks", "thumbnails", "favorites", "signatures", "layers"])
     .emptyMeans("bookmarks")
@@ -1453,7 +1453,7 @@ const tabState: Field[] = [
     "SidebarView",
     Str,
     null,
-    "what the sidebar's top panel showed: bookmarks, thumbnails, favorites, signatures or layers",
+    "what the sidebar showed: bookmarks, thumbnails, favorites, signatures or layers",
   )
     .enum(["bookmarks", "thumbnails", "favorites", "signatures", "layers"])
     .emptyMeans("bookmarks")
@@ -1762,24 +1762,28 @@ const globalPrefs: Field[] = [
     "ShowFavorites",
     Bool,
     false,
-    "if true, show the sidebar's bottom panel: Favorites, unless SidebarBottomView says otherwise",
-  ),
+    "from settings with stacked sidebar panels: if true, documents of the next session whose sidebar " +
+      "is hidden show SidebarBottomView; cleared when loaded",
+  ).internal(),
   field(
     "SidebarBottomView",
     Str,
     null,
-    "what the sidebar's bottom panel shows: favorites (the default), bookmarks or thumbnails",
+    "from settings with stacked sidebar panels: the view ShowFavorites shows: favorites (the default), " +
+      "bookmarks or thumbnails",
   )
     .enum(["favorites", "bookmarks", "thumbnails"])
     .emptyMeans("favorites")
-    .ver("3.7"),
+    .ver("3.7")
+    .internal(),
   field(
     "ShowSidebarMiddle",
     Bool,
     false,
-    "if true, and the sidebar's top and bottom panels are visible, show a middle panel between them " +
-      "with the view neither of them shows",
-  ).ver("3.7"),
+    "from settings with stacked sidebar panels; ignored, the sidebar shows one view",
+  )
+    .ver("3.7")
+    .internal(),
   field(
     "SortFavoritesByName",
     Bool,
@@ -2135,14 +2139,13 @@ const globalPrefs: Field[] = [
     "TocDy",
     Int,
     0,
-    "if both the favorites and the bookmarks part of the sidebar are visible, this is " +
-      "the height of the bookmarks (table of contents) part, in screen pixels",
+    "from settings with stacked sidebar panels; ignored, the sidebar shows one view",
   ).internal(),
   field(
     "SidebarMiddleDy",
     Int,
     0,
-    "if the sidebar's middle panel is visible, this is its height, in screen pixels",
+    "from settings with stacked sidebar panels; ignored, the sidebar shows one view",
   ).internal(),
   field(
     "ToolbarCustomLayout",

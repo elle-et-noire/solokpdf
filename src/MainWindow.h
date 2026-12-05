@@ -294,11 +294,9 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
     // chapter number edit, next to pageEdit; only for HasChapters() docs
     Edit* chapterEdit = nullptr;
 
-    // the sidebar's panels, top, middle and bottom, and the full-window
-    // Favorites tab's; each shows one of the views below (see SidebarPanel.h)
-    SidebarPanel* sidebarTop = nullptr;
-    SidebarPanel* sidebarMiddle = nullptr;
-    SidebarPanel* sidebarBottom = nullptr;
+    // the sidebar's one panel and the full-window Favorites tab's; each shows
+    // one of the views below (see SidebarPanel.h)
+    SidebarPanel* sidebarPanel = nullptr;
     SidebarPanel* favoritesTabPanel = nullptr;
 
     // the Bookmarks view (PDF bookmarks etc.): VBox(filter edit, tree), owns them
@@ -404,11 +402,6 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
     // (frameRoot), not child windows
     VirtSplitter* sidebarSplitter = nullptr;
 
-    // horizontal splitter between the sidebar's top and bottom panels
-    VirtSplitter* sidebarPanelsSplitter = nullptr;
-    // horizontal splitter between the middle and bottom panels
-    VirtSplitter* sidebarMiddleSplitter = nullptr;
-
     TabsCtrl* tabsCtrl = nullptr;
     bool tabsVisible = false;
     bool tabsInTitlebar = false;
@@ -439,8 +432,6 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
     bool sidebarOverlayShown = false;
     bool sidebarOverlayByMouse = false;
     Rect sidebarOverlayRc;
-    int sidebarOverlayTopDy = 0;
-    int sidebarOverlayMiddleDy = 0;
     // a 1px edge between the floating sidebar and the document
     HWND hwndSidebarOverlayEdge = nullptr;
 
@@ -551,7 +542,7 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
     // homeRoot's entries paint from it, so it cannot be shared with another
     // window
     struct HomePageLayoutCache* homeLayout = nullptr;
-    // the frame's virtual controls: the three splitters. The frame paints
+    // the frame's virtual controls: the splitters. The frame paints
     // them and hands them its mouse input
     VirtRoot* frameRoot = nullptr;
 
@@ -561,10 +552,8 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
     // content row: sidebar | splitter | (canvas / full-window favorites) |
     // splitter | AI chat
     HBox* frameLayout = nullptr;
-    HwndSlot* sidebarTopSlot = nullptr;
-    HwndSlot* sidebarMiddleSlot = nullptr;
+    HwndSlot* sidebarSlot = nullptr;
     HwndSlot* sigBarSlot = nullptr;
-    HwndSlot* sidebarBottomSlot = nullptr;
     // favoritesTabPanel; shown instead of the canvas when the Favorites tab is
     // selected
     HwndSlot* favoritesTabSlot = nullptr;
@@ -645,9 +634,7 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
             bool tabsVisible = false;
             bool isToolbarVisible = false;
             bool isToolbarOverlay = false;
-            bool sidebarTopVisible = false;
-            bool sidebarMiddleVisible = false;
-            bool sidebarBottomVisible = false;
+            bool sidebarVisible = false;
             // full-window Favorites tab vs. sidebar panel: different geometry
             bool favoritesAsTab = false;
             bool sigBarVisible = false;
@@ -663,15 +650,12 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
         Rect lastFrameRc; // previous frame client size; a change skips WM_SETREDRAW
         // desired visibility of the sidebar / AI chat panels; applied
         // (HwndSetVisible) by RelayoutFrame
-        bool sidebarTopVisible = false;
-        bool sidebarMiddleVisible = false;
-        bool sidebarBottomVisible = false;
+        bool sidebarVisible = false;
         bool aiChatVisible = false;
         bool updatePending = false; // a FrameUpdateUi uitask is queued
         bool toolbarDirty = false;  // repaint the toolbar on the next update
         bool tabsDirty = false;     // repaint the tab bar on the next update
         bool sidebarDirty = false;  // repaint the sidebar panels on the next update
-        bool panelsDrag = false;    // the pending update is a sidebar panels splitter drag
         // RelayoutFrame args for the pending update: updateToolbars is the OR
         // of all pending requests, sidebarDx is last-request-wins (-1 = keep
         // the current sidebar width)

@@ -117,11 +117,9 @@ MainWindow::~MainWindow() {
     str::Free(homeSearchQuery);
 
     // the panels hand the views' layouts back before those are deleted
-    DeleteSidebarPanel(sidebarTop);
-    DeleteSidebarPanel(sidebarMiddle);
-    DeleteSidebarPanel(sidebarBottom);
+    DeleteSidebarPanel(sidebarPanel);
     DeleteSidebarPanel(favoritesTabPanel);
-    sidebarTop = sidebarMiddle = sidebarBottom = favoritesTabPanel = nullptr;
+    sidebarPanel = favoritesTabPanel = nullptr;
     HomePageDestroySearch(this);
     HomePageDestroyChrome(this);
 
@@ -816,9 +814,9 @@ KeyTarget GetKeyTarget(MainWindow* win, HWND hwnd) {
     }
     bool sidebarTree = (win->tocTreeView && hwnd == win->tocTreeView->FocusHwnd()) ||
                        (win->favTreeView && hwnd == win->favTreeView->FocusHwnd());
-    SidebarPanel* top = win->sidebarTop;
+    SidebarPanel* side = win->sidebarPanel;
     bool sidebarList =
-        top && hwnd == top->hwnd && (top->view == SidebarView::Signatures || top->view == SidebarView::Layers);
+        side && hwnd == side->hwnd && (side->view == SidebarView::Signatures || side->view == SidebarView::Layers);
     if (sidebarTree || sidebarList || wstr::EqI(clsName, WC_TREEVIEWW)) {
         return KeyTarget::Tree;
     }

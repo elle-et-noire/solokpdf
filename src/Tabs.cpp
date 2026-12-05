@@ -622,12 +622,12 @@ static NO_INLINE void VerifyWindowTab(MainWindow* win, WindowTab* tdata) {
         }
     }
     // Heading TOC is generated after the document is shown. Until that finishes
-    // the sidebar stays hidden (uiState.sidebarTopVisible) but the tab keeps the
+    // the sidebar stays hidden (uiState.sidebarVisible) but the tab keeps the
     // caller's showToc preference so we can open it when headings arrive.
-    bool topVisible = win->uiState.sidebarTopVisible;
-    if (topVisible != expectedTocVisibility) {
+    bool sidebarVisible = win->uiState.sidebarVisible;
+    if (sidebarVisible != expectedTocVisibility) {
         bool headingPending = EngineMupdfHeadingTocPending(tdata->GetEngine());
-        bool okPendingHide = headingPending && expectedTocVisibility && !topVisible;
+        bool okPendingHide = headingPending && expectedTocVisibility && !sidebarVisible;
         ReportDebugIf(!okPendingHide);
     }
     ReportIf(tdata->canvasRc != win->canvasRc);

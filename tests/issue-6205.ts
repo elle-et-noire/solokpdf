@@ -5,7 +5,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { LayoutInfo } from "./control.ts";
-import { SETTINGS_FILE, assemblePdf, cmdId, runStandalone, tmpPath } from "./util.ts";
+import { SETTINGS_FILE, SIDEBAR_ITEM, assemblePdf, cmdId, runStandalone, tmpPath } from "./util.ts";
 import { sleep } from "./winapi.ts";
 import { killAndWait, launchControlled, sendCommandSync } from "./win-automation.ts";
 
@@ -28,7 +28,7 @@ async function waitToc(
   while (Date.now() < deadline) {
     const layout = await client.layout();
     last = layout.raw;
-    if (layout.items["sidebarTop"]?.visible === want) {
+    if (layout.items[SIDEBAR_ITEM]?.visible === want) {
       return layout;
     }
     await sleep(50);

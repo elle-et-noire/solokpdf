@@ -7,7 +7,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlCommand } from "./control";
-import { assemblePdf, runStandalone, tmpPath, USE_NG, SETTINGS_FILE } from "./util";
+import { assemblePdf, runStandalone, tmpPath, USE_NG, SETTINGS_FILE, SIDEBAR_ITEM } from "./util";
 import { launchControlled, killAndWait } from "./win-automation";
 import { sleep } from "./winapi";
 import { findSidebarTree, sidebarRows } from "./sidebar-tree";
@@ -51,7 +51,7 @@ export async function testit(): Promise<void> {
         const raw = String((await client.request(ControlCommand.TestUiState, ["count"]))[1] ?? "");
         rows = Number(/tocRows=(-?\d+)/.exec(raw)?.[1] ?? 0);
         const layout = await client.layout();
-        sidebar = layout.items["sidebarTop"]?.visible === true;
+        sidebar = layout.items[SIDEBAR_ITEM]?.visible === true;
         if (sidebar && rows >= 2) {
           break;
         }

@@ -6,7 +6,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type ControlClient, ControlCommand, type LayoutInfo, type LayoutRect } from "./control.ts";
-import { assemblePdf, cmdId, runStandalone, SETTINGS_FILE, tmpPath, USE_NG } from "./util.ts";
+import { assemblePdf, cmdId, runStandalone, SETTINGS_FILE, SIDEBAR_ITEM, tmpPath, USE_NG } from "./util.ts";
 import { postMessage, sleep } from "./winapi.ts";
 import { findCanvas, killAndWait, launchControlled, ngInput, parkCursorAway, sendCommand } from "./win-automation.ts";
 
@@ -37,7 +37,7 @@ async function waitSidebar(client: ControlClient, visible: boolean, what: string
   const deadline = Date.now() + 5000;
   for (;;) {
     const layout = await client.layout();
-    if (item(layout, "sidebarTop").visible === visible) {
+    if (item(layout, SIDEBAR_ITEM).visible === visible) {
       return layout;
     }
     if (Date.now() > deadline) {
@@ -88,7 +88,7 @@ export async function testit(): Promise<void> {
     const midY = canvas.y + Math.floor(canvas.dy / 2);
     await moveCursor(client, canvas.x + 2, midY);
     layout = await waitSidebar(client, true, "the mouse at the left edge should show the sidebar");
-    const toc = item(layout, "sidebarTop").rect;
+    const toc = item(layout, SIDEBAR_ITEM).rect;
     const canvas2 = item(layout, "canvas").rect;
     if (toc.x !== canvas.x || toc.y !== canvas.y || toc.dy !== canvas.dy || canvas2.dx !== canvas.dx) {
       throw new Error(

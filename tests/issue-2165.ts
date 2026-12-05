@@ -55,15 +55,18 @@ async function queryLayout(client: ControlClient): Promise<Layout> {
     const exitCode = res[0] as number;
     const raw = String(res[1] ?? "").trim();
     if (exitCode === 0) {
-      const m = /OK pref=(\d+) topVis=\d+ bottomVis=(\d+) topX=-?\d+ bottomX=(-?\d+) canvasX=(-?\d+)/.exec(raw);
+      // orig's one panel shows favorites (ShowFavorites from stacked panels);
+      // ng's bottom panel does
+      const m =
+        /OK pref=(\d+) topVis=(\d+)(?: bottomVis=(\d+))? topX=(-?\d+)(?: bottomX=(-?\d+))? canvasX=(-?\d+)/.exec(raw);
       if (!m) {
         throw new Error(`issue-2165: could not parse: ${raw}`);
       }
       const layout: Layout = {
         pref: parseInt(m[1]!, 10),
-        favVis: parseInt(m[2]!, 10),
-        favX: parseInt(m[3]!, 10),
-        canvasX: parseInt(m[4]!, 10),
+        favVis: parseInt(m[3] ?? m[2]!, 10),
+        favX: parseInt(m[5] ?? m[4]!, 10),
+        canvasX: parseInt(m[6]!, 10),
         raw,
       };
       // Fav and canvas can share a rect for a frame before RelayoutFrame

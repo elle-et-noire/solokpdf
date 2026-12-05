@@ -156,8 +156,6 @@ enum class SidebarResizeFrame {
     Keep,
     Adjust
 };
-void SetSidebarVisibility(MainWindow* win, bool topVisible, bool bottomVisible,
-                          SidebarResizeFrame = SidebarResizeFrame::Keep);
 void SetTocVisibility(MainWindow* win, bool tocVisible, SidebarResizeFrame = SidebarResizeFrame::Keep);
 void RememberFavTreeExpansionState(MainWindow* win);
 void AdvanceFocus(MainWindow* win);
@@ -220,8 +218,7 @@ constexpr u32 kUiTabsDirty = 0x8;    // repaint the tab bar
 // this request doesn't need the toolbars re-fit (sidebar/splitter changes);
 // ignored if another pending request wants them updated
 constexpr u32 kUiNoToolbars = 0x10;
-constexpr u32 kUiSidebarDirty = 0x20; // repaint toc/favorites boxes and their splitters
-constexpr u32 kUiPanelsDrag = 0x40;   // live drag of the splitter between the sidebar panels
+constexpr u32 kUiSidebarDirty = 0x20; // repaint the sidebar panel and its splitter
 
 void ScheduleUiUpdate(MainWindow* win, u32 flags = kUiRelayout, int sidebarDx = -1);
 void DuplicateTabInNewWindow(WindowTab* tab);

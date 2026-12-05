@@ -92,6 +92,13 @@ Debug and prerelease builds also show Debug.
   and page-count limits.
 - Right-click a sidebar header to switch to an available view, close the panel
   or toggle sidebar auto-hide. The header also offers the current view's settings.
+- The sidebar is one panel (ADR-027). Its view icons and the Bookmarks,
+  Thumbnails, Favorites, Signatures and Layers commands switch what it shows;
+  the command of the shown view closes it. Upstream stacks up to three panels.
+  Settings saved with stacked panels open each document of the next session
+  with one view: its own if shown, else the old bottom panel's. `ShowFavorites`,
+  `SidebarBottomView`, `ShowSidebarMiddle`, `TocDy` and `SidebarMiddleDy` are
+  then reset.
   **Change Scrollbars (App-wide)** opens the shared setting for the document
   canvas, app-controlled lists and the AI chat transcript.
 - Right-click a signature for its properties and, when available, its signer's
@@ -347,7 +354,7 @@ it took the hover color).
 Toolbar buttons light up in a rounded box 2 DIP inside their neighbors and 4
 DIP inside the bar's top and bottom (upstream: the full button, edge to edge).
 
-Splitters (sidebar, panels, AI chat) take the panel's color, without upstream's
+Splitters (sidebar, AI chat) take the panel's color, without upstream's
 darker bar; it shows while hovered or dragged. The sidebar's and AI chat's draw
 the chrome line on the document side.
 

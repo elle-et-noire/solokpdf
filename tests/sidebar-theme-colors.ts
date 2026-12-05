@@ -330,6 +330,8 @@ async function testThemes(): Promise<void> {
       }
       return true;
     });
+    // orig's one sidebar panel shows the bookmarks only; ng stacks favorites below
+    if (!favorites && !USE_NG) favorites = tree;
     if (!favorites) throw new Error("sidebar-theme-colors: favorites tree unavailable");
     const canvas = findChildWindow(frame, "SUMATRA_PDF_CANVAS");
     if (!canvas) throw new Error("sidebar-theme-colors: canvas unavailable");

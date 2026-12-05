@@ -29,6 +29,8 @@ export const ROOT = join(import.meta.dir, "..");
 // e.g. a release or an ASan one, or a build from another checkout. Validated
 // here so a typo fails immediately instead of every test timing out.
 export const USE_NG = process.argv.includes("-ng") || IS_MAC;
+// the layout item of the sidebar: orig's one panel, ng's top one
+export const SIDEBAR_ITEM = USE_NG ? "sidebarTop" : "sidebar";
 
 function exeFromArgv(argv: string[]): string {
   const i = argv.indexOf("-exe");

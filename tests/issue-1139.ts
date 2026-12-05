@@ -12,7 +12,7 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlCommand, withControlledSumatra, type ControlClient } from "./control.ts";
-import { APP_NAME, assemblePdf, EXE, runStandalone, tmpPath, SETTINGS_FILE, USE_NG } from "./util.ts";
+import { APP_NAME, assemblePdf, EXE, runStandalone, tmpPath, SETTINGS_FILE, SIDEBAR_ITEM, USE_NG } from "./util.ts";
 import { killAndWait, launchControlled } from "./win-automation.ts";
 import { getWindowRect, moveWindow, sleep } from "./winapi.ts";
 
@@ -122,7 +122,7 @@ async function testNarrowWindow(): Promise<void> {
     await s.client.waitForRenderIdle();
     await sleep(200);
     const it = (await s.client.layout("get")).items;
-    return { frame: it.frame!.rect.dx, sidebar: it.sidebarTop!.rect.dx, canvas: it.canvas!.rect.dx };
+    return { frame: it.frame!.rect.dx, sidebar: it[SIDEBAR_ITEM]!.rect.dx, canvas: it.canvas!.rect.dx };
   };
   try {
     await s.client.waitForRenderIdle();

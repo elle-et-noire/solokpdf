@@ -2,20 +2,15 @@
    License: GPLv3 */
 
 enum class SidebarPanelKind {
-    // per document: shown or not (WindowTab::showToc), and its view
-    Top,
-    // app-wide: ShowFavorites, SidebarBottomView
-    Bottom,
-    // app-wide: ShowSidebarMiddle; shows only with the other two, and the view
-    // neither of them shows
-    Middle,
+    // the sidebar: per tab, shown or not (WindowTab::showToc) and its view
+    Sidebar,
     // the full-window Favorites tab: only favorites, no view icons
     FavoritesTab,
 };
 
-// A panel of the sidebar: a header with an icon per view and a ✕, above the
-// view it shows. The views (bookmarks tree, page thumbnails, favorites tree)
-// are the window's; each is in one panel at most, and moves between them.
+// The sidebar's one panel (ADR-027): a header with an icon per view and a ✕,
+// above the view it shows. The views (bookmarks tree, page thumbnails,
+// favorites tree) are the window's; the Favorites tab borrows its view.
 //
 //   +-----------------------+
 //   | [B] [T] [F]        x  |  header: B selected
@@ -24,7 +19,7 @@ enum class SidebarPanelKind {
 //   +-----------------------+
 struct SidebarPanel {
     MainWindow* win = nullptr;
-    SidebarPanelKind kind = SidebarPanelKind::Top;
+    SidebarPanelKind kind = SidebarPanelKind::Sidebar;
     SidebarView view = SidebarView::Bookmarks;
     HWND hwnd = nullptr;
     UINT_PTR subclassId = 0;
@@ -46,7 +41,8 @@ void RelayoutSidebarPanel(SidebarPanel*);
 bool IsSidebarViewAvailable(MainWindow*, SidebarView);
 SidebarPanel* SidebarPanelShowing(MainWindow*, SidebarView);
 bool IsSidebarViewShown(MainWindow*, SidebarView);
-void ResolveSidebarViews(MainWindow*);
+void TakeLegacySidebarSettings();
+bool UseLegacySidebarView(MainWindow*, WindowTab*, bool showToc);
 void AttachSidebarViews(MainWindow*);
 void ApplySidebarPanels(MainWindow*);
 void ShowSidebarView(MainWindow*, SidebarView);

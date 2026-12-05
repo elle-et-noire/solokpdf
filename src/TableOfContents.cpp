@@ -1113,7 +1113,7 @@ TempStr TocRowsResultTemp(int* exitCodeOut) {
 }
 
 void CreateToc(MainWindow* win) {
-    HWND parent = win->sidebarTop->hwnd;
+    HWND parent = win->sidebarPanel->hwnd;
     auto* filterEdit = new Edit();
     {
         Edit::CreateArgs eargs;

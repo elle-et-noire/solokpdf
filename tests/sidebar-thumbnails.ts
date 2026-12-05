@@ -1,6 +1,6 @@
-// The sidebar's panels and its Thumbnails view: which panel a command opens a
-// view in, a view icon switching (or swapping) panel views, a click going to a
-// page and a drag not moving pages (that is Merge PDF's job). Each page of the
+// The sidebar and its Thumbnails view: a command or a view icon switching the
+// one panel's view (ADR-027; ng still stacks panels), a click going to a page
+// and a drag not moving pages (that is Merge PDF's job). Each page of the
 // test PDF has a unique width (601, 602, ...) so the page order can be read back.
 //
 // Run: bun tests/sidebar-thumbnails.ts [--no-build]
@@ -54,9 +54,10 @@ type Sidebar = {
   thumbnails: boolean;
   current: number;
   rendered: number;
+  // the one panel; ng's top one
   top: Panel;
   middle?: Panel;
-  bottom: Panel;
+  bottom?: Panel;
   rects: Map<number, Rect>;
   raw: string;
 };
@@ -84,7 +85,7 @@ async function sidebar(client: ControlClient): Promise<Sidebar> {
   const res = await client.request(ControlCommand.TestSidebarThumbnails, []);
   const raw = String(res[1] ?? "");
   const m =
-    /hwnd=(\d+) thumbnails=(\d) count=\d+ current=(\d+) rendered=(\d+) ring=\d(?: dotted=\d)? top=(\S+)(?: middle=(\S+))? bottom=(\S+) rects=(\S*)/.exec(
+    /hwnd=(\d+) thumbnails=(\d) count=\d+ current=(\d+) rendered=(\d+) ring=\d(?: dotted=\d)? (?:panel|top)=(\S+)(?: middle=(\S+))?(?: bottom=(\S+))? (?:viewportBottom=\d+ )?rects=(\S*)/.exec(
       raw,
     );
   if (res[0] !== 0 || !m) {
@@ -102,20 +103,31 @@ async function sidebar(client: ControlClient): Promise<Sidebar> {
     rendered: +m[4]!,
     top: parsePanel(m[5]!),
     middle: m[6] ? parsePanel(m[6]) : undefined,
-    bottom: parsePanel(m[7]!),
+    bottom: m[7] ? parsePanel(m[7]) : undefined,
     rects,
     raw,
   };
 }
 
-// what the panels show, e.g. "thumbnails/-": top shows thumbnails, bottom is
-// hidden; a visible middle panel goes between them: "bookmarks/favorites/thumbnails"
+// what the panels show, e.g. "thumbnails" or "-" for orig's one panel; ng's
+// "thumbnails/-": top shows thumbnails, bottom is hidden; a visible middle
+// panel goes between them: "bookmarks/favorites/thumbnails"
 function panels(s: Sidebar): string {
   const one = (p: Panel) => (p.visible ? p.view : "-");
+  if (!s.bottom) {
+    return one(s.top);
+  }
   if (s.middle?.visible) {
     return `${one(s.top)}/${one(s.middle)}/${one(s.bottom)}`;
   }
   return `${one(s.top)}/${one(s.bottom)}`;
+}
+
+// sidebar windows the layout shows; orig has had one since ADR-027
+async function visibleSidebarPanels(client: ControlClient): Promise<string[]> {
+  const layout = await client.layout();
+  const names = ["sidebar", "sidebarTop", "sidebarMiddle", "sidebarBottom"];
+  return names.filter((n) => layout.items[n]?.visible);
 }
 
 async function waitFor(what: string, f: () => Promise<boolean>) {
@@ -220,6 +232,71 @@ async function clickIcon(panel: () => Promise<Panel>, view: View) {
   await clickPt(p.hwnd, { x: r.x + Math.floor(r.dx / 2), y: r.y + Math.floor(r.dy / 2) });
 }
 
+// ng's stacked panels: a command opens its view in the first free panel, a
+// view icon swaps the panels' views
+async function ngStackedPanels(
+  client: ControlClient,
+  frame: number,
+  want: (what: string, layout: string) => Promise<void>,
+): Promise<void> {
+  // a command opens its view in the first free panel: the top one, the
+  // bottom one, then the middle one. The document has bookmarks, so they
+  // show on opening
+  await want("the bookmarks didn't show on opening", "bookmarks/-");
+  sendCommand(frame, cmdId("CmdToggleThumbnails"));
+  await want("Thumbnails didn't show in the bottom panel", "bookmarks/thumbnails");
+  let s = await sidebar(client);
+  if (s.bottom!.enabled !== `111${NO_SIG}` || s.bottom!.selected !== `010${NO_SIG}`) {
+    throw new Error(`sidebar-thumbnails: want all view icons, Thumbnails selected: ${s.raw}`);
+  }
+  sendCommand(frame, cmdId("CmdToggleBookmarks"));
+  await want("Bookmarks didn't hide the top panel", "-/thumbnails");
+  sendCommand(frame, cmdId("CmdToggleBookmarks"));
+  await want("Bookmarks didn't show in the top panel", "bookmarks/thumbnails");
+  sendCommand(frame, cmdId("CmdFavoriteToggle"));
+  await want("Favorites didn't show in the middle panel", "bookmarks/favorites/thumbnails");
+  s = await sidebar(client);
+  if (s.middle!.selected !== `001${NO_SIG}`) {
+    throw new Error(`sidebar-thumbnails: want Favorites selected in the middle panel: ${s.raw}`);
+  }
+  // the middle panel's icons swap views like the others
+  await clickIcon(async () => (await sidebar(client)).middle!, "thumbnails");
+  await want("clicking Thumbnails in the middle panel didn't swap", "bookmarks/thumbnails/favorites");
+  await clickIcon(async () => (await sidebar(client)).middle!, "favorites");
+  await want("clicking Favorites in the middle panel didn't swap back", "bookmarks/favorites/thumbnails");
+  // closing the top panel moves the middle one's view up
+  sendCommand(frame, cmdId("CmdToggleBookmarks"));
+  await want("hiding Bookmarks didn't move Favorites to the top", "favorites/thumbnails");
+  sendCommand(frame, cmdId("CmdToggleBookmarks"));
+  await want("Bookmarks didn't show in the middle panel", "favorites/bookmarks/thumbnails");
+  sendCommand(frame, cmdId("CmdToggleBookmarks"));
+  await want("Bookmarks didn't hide the middle panel", "favorites/thumbnails");
+
+  // clicking an icon switches the panel's view; the other panel's view swaps
+  await clickIcon(async () => (await sidebar(client)).top, "bookmarks");
+  await want("clicking Bookmarks didn't show Bookmarks", "bookmarks/thumbnails");
+  await clickIcon(async () => (await sidebar(client)).top, "thumbnails");
+  await want("clicking Thumbnails on top didn't swap the panels", "thumbnails/bookmarks");
+  if (IS_MAC) {
+    console.log("SKIP sidebar-thumbnails frame pixels: macOS has no window DC");
+  } else {
+    await waitFor("clicking Thumbnails didn't repaint the sidebar", async () => frameOnScreen(await sidebar(client)));
+  }
+  s = await sidebar(client);
+  if (s.hwnd !== s.top.hwnd || s.top.selected !== `010${NO_SIG}` || s.bottom!.selected !== `100${NO_SIG}`) {
+    throw new Error(`sidebar-thumbnails: after the swap: ${s.raw}`);
+  }
+  await clickIcon(async () => (await sidebar(client)).bottom!, "thumbnails");
+  await want("clicking Thumbnails in the bottom panel didn't swap back", "bookmarks/thumbnails");
+  if (!IS_MAC) {
+    await waitFor("the thumbnails didn't repaint in the bottom panel", async () =>
+      frameOnScreen(await sidebar(client)),
+    );
+  }
+  sendCommand(frame, cmdId("CmdToggleBookmarks"));
+  await want("Bookmarks again didn't hide the top panel", "-/thumbnails");
+}
+
 export async function testit(): Promise<void> {
   setProcessDpiAware();
   const dir = tmpPath("sidebar-thumbnails");
@@ -241,74 +318,74 @@ export async function testit(): Promise<void> {
       );
     };
 
-    // a command opens its view in the first free panel: the top one, the
-    // bottom one, then the middle one. The document has bookmarks, so they
-    // show on opening
-    await want("the bookmarks didn't show on opening", "bookmarks/-");
-    sendCommand(frame, cmdId("CmdToggleThumbnails"));
-    await want("Thumbnails didn't show in the bottom panel", "bookmarks/thumbnails");
-    let s = await sidebar(client);
-    if (s.bottom.enabled !== `111${NO_SIG}` || s.bottom.selected !== `010${NO_SIG}`) {
-      throw new Error(`sidebar-thumbnails: want all view icons, Thumbnails selected: ${s.raw}`);
-    }
-    sendCommand(frame, cmdId("CmdToggleBookmarks"));
-    await want("Bookmarks didn't hide the top panel", "-/thumbnails");
-    sendCommand(frame, cmdId("CmdToggleBookmarks"));
-    await want("Bookmarks didn't show in the top panel", "bookmarks/thumbnails");
-    sendCommand(frame, cmdId("CmdFavoriteToggle"));
-    await want("Favorites didn't show in the middle panel", "bookmarks/favorites/thumbnails");
-    s = await sidebar(client);
-    if (s.middle!.selected !== `001${NO_SIG}`) {
-      throw new Error(`sidebar-thumbnails: want Favorites selected in the middle panel: ${s.raw}`);
-    }
-    // the middle panel's icons swap views like the others
-    await clickIcon(async () => (await sidebar(client)).middle!, "thumbnails");
-    await want("clicking Thumbnails in the middle panel didn't swap", "bookmarks/thumbnails/favorites");
-    await clickIcon(async () => (await sidebar(client)).middle!, "favorites");
-    await want("clicking Favorites in the middle panel didn't swap back", "bookmarks/favorites/thumbnails");
-    // closing the top panel moves the middle one's view up
-    sendCommand(frame, cmdId("CmdToggleBookmarks"));
-    await want("hiding Bookmarks didn't move Favorites to the top", "favorites/thumbnails");
-    sendCommand(frame, cmdId("CmdToggleBookmarks"));
-    await want("Bookmarks didn't show in the middle panel", "favorites/bookmarks/thumbnails");
-    sendCommand(frame, cmdId("CmdToggleBookmarks"));
-    await want("Bookmarks didn't hide the middle panel", "favorites/thumbnails");
-
-    // clicking an icon switches the panel's view; the other panel's view swaps
-    await clickIcon(async () => (await sidebar(client)).top, "bookmarks");
-    await want("clicking Bookmarks didn't show Bookmarks", "bookmarks/thumbnails");
-    await clickIcon(async () => (await sidebar(client)).top, "thumbnails");
-    await want("clicking Thumbnails on top didn't swap the panels", "thumbnails/bookmarks");
-    if (IS_MAC) {
-      console.log("SKIP sidebar-thumbnails frame pixels: macOS has no window DC");
+    if (USE_NG) {
+      await ngStackedPanels(client, frame, want);
     } else {
-      await waitFor("clicking Thumbnails didn't repaint the sidebar", async () => frameOnScreen(await sidebar(client)));
+      // one panel (ADR-027): a command or an icon switches its view, the
+      // command of the view it shows closes it. The document has bookmarks, so
+      // they show on opening
+      await waitFor("the bookmarks didn't show on opening", async () => {
+        const top = (await sidebar(client)).top;
+        return top.visible && top.view === "bookmarks";
+      });
+      sendCommand(frame, cmdId("CmdToggleThumbnails"));
+      // never two panels at once; read off the layout, so it holds for any build
+      await waitFor("Thumbnails didn't show", async () => /thumbnails=1/.test((await sidebar(client)).raw));
+      await client.waitForRenderIdle();
+      await sleep(200);
+      const shown = await visibleSidebarPanels(client);
+      if (shown.length !== 1) {
+        throw new Error(`sidebar-thumbnails: want one sidebar panel, got ${shown.join(", ")}`);
+      }
+      await want("Thumbnails didn't replace Bookmarks", "thumbnails");
+      let s = await sidebar(client);
+      if (s.top.enabled !== `111${NO_SIG}` || s.top.selected !== `010${NO_SIG}`) {
+        throw new Error(`sidebar-thumbnails: want all view icons, Thumbnails selected: ${s.raw}`);
+      }
+      sendCommand(frame, cmdId("CmdToggleBookmarks"));
+      await want("Bookmarks didn't replace Thumbnails", "bookmarks");
+      sendCommand(frame, cmdId("CmdToggleBookmarks"));
+      await want("Bookmarks didn't close the sidebar", "-");
+      sendCommand(frame, cmdId("CmdToggleBookmarks"));
+      await want("Bookmarks didn't open the sidebar", "bookmarks");
+      sendCommand(frame, cmdId("CmdFavoriteToggle"));
+      await want("Favorites didn't replace Bookmarks", "favorites");
+      s = await sidebar(client);
+      if (s.top.selected !== `001${NO_SIG}`) {
+        throw new Error(`sidebar-thumbnails: want Favorites selected: ${s.raw}`);
+      }
+
+      // clicking an icon switches the view
+      await clickIcon(async () => (await sidebar(client)).top, "thumbnails");
+      await want("clicking Thumbnails didn't show Thumbnails", "thumbnails");
+      if (IS_MAC) {
+        console.log("SKIP sidebar-thumbnails frame pixels: macOS has no window DC");
+      } else {
+        await waitFor("clicking Thumbnails didn't repaint the sidebar", async () =>
+          frameOnScreen(await sidebar(client)),
+        );
+      }
+      s = await sidebar(client);
+      if (s.hwnd !== s.top.hwnd || s.top.selected !== `010${NO_SIG}`) {
+        throw new Error(`sidebar-thumbnails: after the switch: ${s.raw}`);
+      }
+      await clickIcon(async () => (await sidebar(client)).top, "bookmarks");
+      await want("clicking Bookmarks didn't show Bookmarks", "bookmarks");
+      sendCommand(frame, cmdId("CmdToggleThumbnails"));
+      await want("Thumbnails didn't replace Bookmarks again", "thumbnails");
     }
-    s = await sidebar(client);
-    if (s.hwnd !== s.top.hwnd || s.top.selected !== `010${NO_SIG}` || s.bottom.selected !== `100${NO_SIG}`) {
-      throw new Error(`sidebar-thumbnails: after the swap: ${s.raw}`);
-    }
-    await clickIcon(async () => (await sidebar(client)).bottom, "thumbnails");
-    await want("clicking Thumbnails in the bottom panel didn't swap back", "bookmarks/thumbnails");
-    if (!IS_MAC) {
-      await waitFor("the thumbnails didn't repaint in the bottom panel", async () =>
-        frameOnScreen(await sidebar(client)),
-      );
-    }
-    sendCommand(frame, cmdId("CmdToggleBookmarks"));
-    await want("Bookmarks again didn't hide the top panel", "-/thumbnails");
 
     // shown again to take the focus
     sendCommand(frame, cmdId("CmdToggleThumbnails"));
-    await want("Thumbnails didn't hide", "-/-");
+    await want("Thumbnails didn't hide", USE_NG ? "-/-" : "-");
     sendCommand(frame, cmdId("CmdToggleThumbnails"));
-    await want("Thumbnails didn't show again", "thumbnails/-");
+    await want("Thumbnails didn't show again", USE_NG ? "thumbnails/-" : "thumbnails");
     await waitFor("no thumbnail rendered", async () => (await sidebar(client)).rendered > 0);
 
     // With the keyboard in the panel (ring drawn), Up / Down go through the
     // pages and every other key goes to the canvas. Tab moves to the canvas
     // (no ring) and, going around, back to the panel.
-    s = await sidebar(client);
+    let s = await sidebar(client);
     const hwndPanel = s.hwnd;
     const ringOn = async () => /ring=1/.test((await sidebar(client)).raw);
     const panelFocused = async () => (IS_MAC || getFocusedHwnd(frame) === hwndPanel) && (await ringOn());
@@ -391,7 +468,7 @@ export async function testit(): Promise<void> {
     }
 
     sendCommand(frame, cmdId("CmdToggleThumbnails"));
-    await want("Thumbnails didn't hide the sidebar", "-/-");
+    await want("Thumbnails didn't hide the sidebar", USE_NG ? "-/-" : "-");
     console.log("sidebar-thumbnails: OK");
   } finally {
     client.close();

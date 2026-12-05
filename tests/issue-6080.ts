@@ -5,7 +5,7 @@
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { SETTINGS_FILE, assemblePdf, cmdId, runStandalone, tmpPath } from "./util.ts";
+import { SETTINGS_FILE, SIDEBAR_ITEM, assemblePdf, cmdId, runStandalone, tmpPath } from "./util.ts";
 import { getWorkArea, sendCopyDataW, sleep } from "./winapi.ts";
 import { killAndWait, launchControlled, sendCommandSync } from "./win-automation.ts";
 
@@ -40,7 +40,7 @@ async function waitToc(
   while (Date.now() < deadline) {
     const layout = await client.layout();
     last = layout.raw;
-    if (item(layout, "sidebarTop").visible === want) {
+    if (item(layout, SIDEBAR_ITEM).visible === want) {
       return layout;
     }
     await sleep(50);
@@ -83,7 +83,7 @@ export async function testit(): Promise<void> {
     await client.waitForRenderIdle();
     const canvasFw1 = item(openFw, "canvas").rect;
     const frameFw1 = item(openFw, "frame").rect;
-    const tocFw = item(openFw, "sidebarTop").rect;
+    const tocFw = item(openFw, SIDEBAR_ITEM).rect;
 
     if (Math.abs(canvasFw1.dx - canvasFw0.dx) > 2) {
       throw new Error(
@@ -143,7 +143,7 @@ export async function testit(): Promise<void> {
     await client.waitForRenderIdle();
     const canvasSm1 = item(openSm, "canvas").rect;
     const frameSm1 = item(openSm, "frame").rect;
-    const tocSm = item(openSm, "sidebarTop").rect;
+    const tocSm = item(openSm, SIDEBAR_ITEM).rect;
 
     const frameGrew = frameSm1.dx - frameSm0.dx;
     const canvasLost = canvasSm0.dx - canvasSm1.dx;

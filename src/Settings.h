@@ -320,8 +320,8 @@ struct FileState {
     // PDF password protected for the current Windows user with DPAPI; only
     // applies to SolokPDF PDFium documents
     Str protectedPassword;
-    // what the sidebar's top panel shows: bookmarks (the default),
-    // thumbnails, favorites, signatures or layers
+    // what the sidebar shows: bookmarks (the default), thumbnails,
+    // favorites, signatures or layers
     Str sidebarView;
     // how pages are laid out for this document. The string is the
     // persisted form of DisplayModel::displayMode, so it's parsed after
@@ -436,8 +436,8 @@ struct TabState {
     // if true, the table of contents was shown when the document was
     // closed
     bool showToc;
-    // what the sidebar's top panel showed: bookmarks, thumbnails,
-    // favorites, signatures or layers
+    // what the sidebar showed: bookmarks, thumbnails, favorites,
+    // signatures or layers
     Str sidebarView;
     // which table of contents items were expanded (see FileStates ->
     // TocState)
@@ -942,8 +942,8 @@ struct HtmlUI {
 
 // Preferences are persisted in SumatraPDF-settings.txt
 struct Settings {
-    // what the sidebar's bottom panel shows: favorites (the default),
-    // bookmarks or thumbnails
+    // from settings with stacked sidebar panels: the view ShowFavorites
+    // shows: favorites (the default), bookmarks or thumbnails
     Str sidebarBottomView;
     // if true, a PDF without an outline gets a table of contents built
     // from numbered headings in its text (Generate Table Of Contents
@@ -1171,12 +1171,11 @@ struct Settings {
     // if true, all tabs are equally wide. If false, a tab is as wide as
     // its file name needs, up to TabWidth
     bool tabsEqualWidth;
-    // if both the favorites and the bookmarks part of the sidebar are
-    // visible, this is the height of the bookmarks (table of contents)
-    // part, in screen pixels
+    // from settings with stacked sidebar panels; ignored, the sidebar
+    // shows one view
     int tocDy;
-    // if the sidebar's middle panel is visible, this is its height, in
-    // screen pixels
+    // from settings with stacked sidebar panels; ignored, the sidebar
+    // shows one view
     int sidebarMiddleDy;
     // size of the toolbar icons in pixels at 100% display scaling (8-64);
     // the toolbar itself is a few pixels taller
@@ -1318,11 +1317,12 @@ struct Settings {
     // if true, the find UI is a floating, movable window with a results
     // list instead of the compact toolbar overlay
     bool searchUIFloating;
-    // if true, show the sidebar's bottom panel: Favorites, unless
-    // SidebarBottomView says otherwise
+    // from settings with stacked sidebar panels: if true, documents of the
+    // next session whose sidebar is hidden show SidebarBottomView; cleared
+    // when loaded
     bool showFavorites;
-    // if true, and the sidebar's top and bottom panels are visible, show a
-    // middle panel between them with the view neither of them shows
+    // from settings with stacked sidebar panels; ignored, the sidebar
+    // shows one view
     bool showSidebarMiddle;
     // if true, favorites within each file are sorted alphabetically by
     // name (or page label); if false (the default), they are sorted by
