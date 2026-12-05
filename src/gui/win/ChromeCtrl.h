@@ -25,6 +25,8 @@ constexpr int kCtrlRowGapDip = 4;
 constexpr int kCtrlLabelGapDip = 4;
 // every control's corners
 constexpr int kCtrlRadiusDip = 4;
+// a check box's or radio button's side
+constexpr int kCtrlCheckDip = 16;
 
 struct CtrlMetrics {
     int dy = 0;
@@ -68,4 +70,5 @@ HDC CtrlFrameBuffer(ControlBase*, HDC, Size, u32 key, bool* repaint);
 extern int gCtrlFramePaints;
 void ApplyCtrlColors(ControlBase*);
 void ApplyCtrlStyle(VirtButton*, CtrlSurface, PlatformFont*, int dpi);
+VirtButton* NewCtrlButton(HWND hwndForDpi, Str text, PlatformFont*, CtrlSurface);
 void ApplyCtrlStyle(VirtIconButton*, CtrlSurface, int dpi);

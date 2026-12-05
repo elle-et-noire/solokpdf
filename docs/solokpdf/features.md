@@ -378,6 +378,9 @@ stands out less than 3:1). Keyboard focus, shown after keyboard use as in
 Windows, turns the outline into the accent ring. The label is drawn as
 Windows draws it, the mnemonic underlined after Alt (before: Windows' check
 boxes in Light, darkmodelib's in Dark). The Installer keeps Windows'.
+Configure Restricted Use's rows show the same box, and its buttons take the
+chrome's button look on the dialog (before: a 13 DIP outline with a drawn
+check, and gray filled buttons).
 
 The Windows bookmark tree uses the virtual sidebar control and follows the
 document's `Scrollbars` setting. Long titles scroll horizontally by default.

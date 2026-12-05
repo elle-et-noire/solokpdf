@@ -22,6 +22,7 @@
 #include "gui/Gfx.h"
 #include "gui/GuiColors.h"
 #include "gui/VirtCtrl.h"
+#include "gui/win/ChromeCtrl.h"
 
 #include "Settings.h"
 #include "AppSettings.h"
@@ -2199,21 +2200,16 @@ void RestrictedUseWnd::DrawItem(VirtListBox::DrawItemEvent* ev) {
     }
     gfx->FillRect(row, bg);
 
-    int boxDx = DpiScale(13);
+    int boxDx = DpiScale(kCtrlCheckDip);
     int pad = DpiScale(5);
     Rect box{row.Right() - pad - boxDx, row.y + (row.dy - boxDx) / 2, boxDx, boxDx};
     Rect name = row;
     name.SubLR(pad, pad + boxDx + pad);
     PlatformFont* itemFont = config.items[idx].changed ? fontBold : GetFont();
     gfx->DrawText(RestrictedUseFeatureName(idx), name, gfxTextLeft | gfxTextVCenter | gfxTextEllipsis, itemFont, text);
-    gfx->DrawRect(box, text);
-    if (config.items[idx].enabled) {
-        Point p1{box.x + 2, box.y + box.dy / 2};
-        Point p2{box.x + box.dx / 2, box.y + box.dy - 3};
-        Point p3{box.x + box.dx - 2, box.y + 3};
-        gfx->DrawLineAA(p1, p2, text, 2);
-        gfx->DrawLineAA(p2, p3, text, 2);
-    }
+    CtrlMetrics m = GetCtrlMetrics(CtrlRole::Field, GetFont(), GetDpi());
+    CtrlCheck check = config.items[idx].enabled ? CtrlCheck::On : CtrlCheck::Off;
+    PaintCtrlCheck(gfx, box, CtrlSurface::Dialog, m, CtrlLook{}, check, CtrlMark::Box);
 }
 
 void RestrictedUseWnd::OnKeyDown(KeyEvent* ev) {
@@ -2277,6 +2273,8 @@ bool RestrictedUseWnd::Create(HWND owner) {
     list->owner = this;
     list->dpi = GetDpi();
     list->font = GetFont();
+    // a check box per row, the controls' row gap apart
+    list->itemDy = std::max(list->GetItemHeight(), DpiScale(kCtrlCheckDip + kCtrlRowGapDip));
     list->idealSizeLines = RestrictedUseFeatureCount();
     auto* model = new ListBoxModelStrings();
     for (int i = 0; i < RestrictedUseFeatureCount(); i++) {
@@ -2304,19 +2302,19 @@ bool RestrictedUseWnd::Create(HWND owner) {
     auto* left = new HBox();
     left->gap = GetFont()->averageCharWidth;
     auto pad = Insets{4, 0, 4, 0};
-    btnSave = NewThemedButton(hwnd, Tr("Save"), GetFont(), true);
+    btnSave = NewCtrlButton(hwnd, Tr("Save"), GetFont(), CtrlSurface::Dialog);
     btnSave->onClick = MkMethod1<RestrictedUseWnd, VirtMouseEvent*, &RestrictedUseWnd::OnSave>(this);
     saveLayout = new Padding(btnSave, pad);
     left->AddChild(saveLayout);
-    auto* btnDelete = NewThemedButton(hwnd, Tr("Delete File"), GetFont(), false);
+    auto* btnDelete = NewCtrlButton(hwnd, Tr("Delete File"), GetFont(), CtrlSurface::Dialog);
     btnDelete->onClick = MkMethod1<RestrictedUseWnd, VirtMouseEvent*, &RestrictedUseWnd::OnDelete>(this);
     deleteLayout = new Padding(btnDelete, pad);
     left->AddChild(deleteLayout);
-    auto* btnCancel = NewThemedButton(hwnd, Tr("Cancel"), GetFont(), false);
+    auto* btnCancel = NewCtrlButton(hwnd, Tr("Cancel"), GetFont(), CtrlSurface::Dialog);
     btnCancel->onClick = MkMethod1<RestrictedUseWnd, VirtMouseEvent*, &RestrictedUseWnd::OnCancel>(this);
     left->AddChild(new Padding(btnCancel, pad));
     buttons->AddChild(left);
-    auto* btnHelp = NewThemedButton(hwnd, Tr("Help"), GetFont(), false);
+    auto* btnHelp = NewCtrlButton(hwnd, Tr("Help"), GetFont(), CtrlSurface::Dialog);
     btnHelp->onClick = MkMethod1<RestrictedUseWnd, VirtMouseEvent*, &RestrictedUseWnd::OnHelp>(this);
     buttons->AddChild(new Padding(btnHelp, pad));
     vbox->AddChild(buttons);

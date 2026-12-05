@@ -302,6 +302,13 @@ void ApplyCtrlStyle(VirtButton* b, CtrlSurface surface, PlatformFont* font, int 
     b->SetColor(kColBtnBorder, cols[kColCtrlEdge]);
 }
 
+// a push button in the shared style on surface
+VirtButton* NewCtrlButton(HWND hwndForDpi, Str text, PlatformFont* font, CtrlSurface surface) {
+    auto* b = new VirtButton(text, font);
+    ApplyCtrlStyle(b, surface, font, DpiGetForHwnd(hwndForDpi));
+    return b;
+}
+
 // an icon button: the hover and pressed steps in the shared corners
 void ApplyCtrlStyle(VirtIconButton* b, CtrlSurface surface, int dpi) {
     if (!b) {

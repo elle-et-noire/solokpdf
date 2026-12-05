@@ -36,9 +36,6 @@ Checkbox::Checkbox() {
 
 //--- the chrome check box (ADR-024)
 
-// the box's side (DIP)
-constexpr int kCheckBoxDip = 16;
-
 static CtrlMark CheckMarkOf(HWND hwnd) {
     DWORD type = (DWORD)GetWindowLongW(hwnd, GWL_STYLE) & BS_TYPEMASK;
     bool radio = type == BS_RADIOBUTTON || type == BS_AUTORADIOBUTTON;
@@ -84,7 +81,7 @@ void Checkbox::PaintCtrl(HDC hdc) {
     }
     if (repaint) {
         // the buffer isn't mirrored: place the box as a mirrored DC would
-        int boxDx = DpiScaleByDpi(dpi, kCheckBoxDip);
+        int boxDx = DpiScaleByDpi(dpi, kCtrlCheckDip);
         Rect box{rtl ? r.dx - boxDx : 0, (r.dy - boxDx) / 2, boxDx, boxDx};
         Gfx* gfx = GfxCreate(mem);
         gfx->FillRect(r, CtrlPalette(ctrlSurface)[kColCtrlSurface]);
@@ -252,7 +249,7 @@ Size Checkbox::GetIdealSize() {
     DrawTextW(hdc, ToWStrTemp(HwndGetTextTemp(hwnd)).s, -1, &tr, DT_SINGLELINE | DT_CALCRECT);
     SelectObject(hdc, prevFont);
     ReleaseDC(hwnd, hdc);
-    int boxDx = DpiScaleByDpi(dpi, kCheckBoxDip);
+    int boxDx = DpiScaleByDpi(dpi, kCtrlCheckDip);
     int dx = boxDx + DpiScaleByDpi(dpi, kCtrlLabelGapDip) + (tr.right - tr.left) + DpiScaleByDpi(dpi, kCtrlGapDip);
     int dy = std::max(boxDx, (int)(tr.bottom - tr.top)) + DpiScaleByDpi(dpi, kCtrlGapDip);
     return {dx, dy};
