@@ -229,8 +229,9 @@ and only unselected tabs as boxes, so the unselected ones stood out. As in
 Chrome, the title bar, tab strip, caption buttons and window border now take
 `InactiveTabBackgroundColor` (`ThemeTabStripColor`); unselected tabs merge into
 it (a hovered one shows a faint box). The selected tab takes the surface below
-it: the chrome of the toolbar or the signature bar, or with neither at the top
-the canvas, so the tab joins the document (upstream: `ControlBackgroundColor`).
+it: the toolbar's chrome, the signature bar's color (its warning yellow or
+red too), or with neither at the top the canvas, so the tab joins the document
+(upstream: `ControlBackgroundColor`).
 `ActiveTabBackgroundColor` now defaults to that; the built-in themes no longer
 set it. Greeny's and Light Warm's `InactiveTabBackgroundColor` now sit
 1.3 to 1.4 from the canvas, as the other themes' do (were 2.55 and 1.72). Every tab shows its close
@@ -244,8 +245,11 @@ button's red reaches the window's top and outer edges, as in Windows 11
 
 The menu bar beside the tabs takes the title bar color and `TextColor`; a
 hovered or open menu takes the selected tab's color (`StripSelectedColor`),
-so it is the canvas with the toolbar hidden. Upstream let darkmodelib
-draw it as a box in `ControlBackgroundColor` with `DarkerTextColor`.
+so it is the canvas with the toolbar hidden. The native menu bar above the
+tabs (tabs not in the title bar) follows the same rule in every theme except
+high contrast. Upstream let darkmodelib
+draw it as a box in `ControlBackgroundColor` with `DarkerTextColor`, and left
+the native one to Windows in the default theme.
 
 The toolbar, the sidebar (every view, splitters included) and the AI Chat
 panel are one chrome surface, a step off the canvas (ADR-025,
@@ -267,7 +271,8 @@ theme's own hot face). The Signatures and Layers lists take the chrome too
 (upstream: `ControlBackgroundColor`). Muted texts are lifted to stay readable
 on the chrome as on dialogs. The signature bar below the toolbar is chrome,
 with the chrome line at its document side (upstream: `ControlBackgroundColor`,
-no line). The compact find bar is chrome while it sits on the toolbar row, and
+no line). Only the lowest strip above the document draws that line, so the
+toolbar over the signature bar shows one. The compact find bar is chrome while it sits on the toolbar row, and
 the raised color while the toolbar is hidden and it floats over the document
 (upstream: `ControlBackgroundColor`).
 

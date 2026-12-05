@@ -2773,7 +2773,10 @@ static void PaintToolbarBackground(MainWindow*, VirtHostPaintEvent* ev) {
 }
 
 // the line between the toolbar and the document, on the document's side
-static void PaintToolbarEdge(MainWindow*, VirtHostPaintEvent* ev) {
+static void PaintToolbarEdge(MainWindow* win, VirtHostPaintEvent* ev) {
+    if (!DrawsChromeEdge(win, win->toolbarTopSlot)) {
+        return;
+    }
     Rect rc = ev->clientRect;
     int dy = DpiScale(1);
     int y = ToolbarAtBottom() ? rc.y : (rc.Bottom() - dy);

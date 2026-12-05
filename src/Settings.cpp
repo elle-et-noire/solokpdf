@@ -703,10 +703,10 @@ static const StructInfo gThemeInfo = {
     "highlighted notification tip; if empty, derived from the colors above\0text color of a highlighted notification "
     "tip; if empty, derived from the colors above\0background of the citation hover preview's frame; if empty, pale "
     "yellow in light themes, HotBackgroundColor in dark ones\0border color of the citation hover preview; if empty, "
-    "uses HotEdgeColor\0background of the overlay scrollbars (Scrollbars = smart or overlay); if empty, the color "
-    "around the document\0thumb and arrows of the overlay scrollbars and lists; if empty, EdgeColor, or "
-    "DisabledTextColor where EdgeColor is too close to ScrollbarColor\0if true, apply the theme colors to Windows "
-    "controls and window areas too",
+    "uses HotEdgeColor\0background of the overlay scrollbars (Scrollbars = smart or overlay); if empty, the surface "
+    "the bar scrolls: the color around the document, or the chrome in the side panels\0thumb and arrows of the overlay "
+    "scrollbars and lists; if empty, EdgeColor, or DisabledTextColor where EdgeColor is too close to "
+    "ScrollbarColor\0if true, apply the theme colors to Windows controls and window areas too",
     false};
 static_assert(dimof(gThemeFields) == 28);
 
@@ -1583,10 +1583,10 @@ static const StructInfo gTheme_1_Info = {
     "highlighted notification tip; if empty, derived from the colors above\0text color of a highlighted notification "
     "tip; if empty, derived from the colors above\0background of the citation hover preview's frame; if empty, pale "
     "yellow in light themes, HotBackgroundColor in dark ones\0border color of the citation hover preview; if empty, "
-    "uses HotEdgeColor\0background of the overlay scrollbars (Scrollbars = smart or overlay); if empty, the color "
-    "around the document\0thumb and arrows of the overlay scrollbars and lists; if empty, EdgeColor, or "
-    "DisabledTextColor where EdgeColor is too close to ScrollbarColor\0if true, apply the theme colors to Windows "
-    "controls and window areas too",
+    "uses HotEdgeColor\0background of the overlay scrollbars (Scrollbars = smart or overlay); if empty, the surface "
+    "the bar scrolls: the color around the document, or the chrome in the side panels\0thumb and arrows of the overlay "
+    "scrollbars and lists; if empty, EdgeColor, or DisabledTextColor where EdgeColor is too close to "
+    "ScrollbarColor\0if true, apply the theme colors to Windows controls and window areas too",
     false};
 static_assert(dimof(gTheme_1_Fields) == 28);
 

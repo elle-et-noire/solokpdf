@@ -41,6 +41,7 @@ void DestroyMenuBarRebar(MainWindow*);
 void ShowMenuBarRebar(MainWindow*);
 void RebuildMenuBarButtons(MainWindow*);
 bool IsShowingMenuBarRebar(MainWindow*);
+bool NativeMenuBarOnMessage(MainWindow*, UINT msg, WPARAM wp, LPARAM lp, LRESULT& res);
 bool HandleMenuBarCommand(MainWindow*, int cmdId);
 bool ActivateMenuBarByAccel(MainWindow*, WCHAR accel);
 void UpdateCustomMenuBarMenuSelect(MainWindow*, WPARAM, LPARAM);

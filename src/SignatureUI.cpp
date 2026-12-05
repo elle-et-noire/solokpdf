@@ -342,11 +342,33 @@ int SigBarDy(MainWindow* win) {
     return DpiScaleByDpi(DpiGetForHwnd(win->hwndFrame), kSigBarDy);
 }
 
-// the bar sits below the toolbar, on the chrome (ADR-025): the line toward the document
+// the bar is chrome (ADR-025): the line toward the document
 static void PaintSigBarEdge(MainWindow* win, VirtHostPaintEvent* ev) {
+    if (!DrawsChromeEdge(win, win->sigBarSlot)) {
+        return;
+    }
     Rect rc = ev->clientRect;
     int dy = DpiScaleByDpi(DpiGetForHwnd(win->hwndFrame), 1);
     ev->gfx->FillRect({rc.x, rc.Bottom() - dy, rc.dx, dy}, ThemeChromeEdgeColor());
+}
+
+// the chrome, or a warning color while a signature is invalid or has problems
+static void SigBarColors(SigVerdict verdict, Color& bg, Color& txt) {
+    bg = ThemeChromeColor();
+    txt = ThemeWindowTextColor();
+    if (verdict == SigVerdict::Unknown || verdict == SigVerdict::Invalid) {
+        bg = verdict == SigVerdict::Invalid ? kColBarInvalidBg : kColBarProblemBg;
+        txt = kColBarWarnText;
+    }
+}
+
+// what the bar shows for the current document, shown or not
+Color SigBarBgColor(MainWindow* win) {
+    PdfSigResult* res = CurrentSignatures(win);
+    SigVerdict verdict = res ? OverallVerdict(res->sum) : SigVerdict::Valid;
+    Color bg, txt;
+    SigBarColors(verdict, bg, txt);
+    return bg;
 }
 
 HWND SigBarEnsure(MainWindow* win) {
@@ -397,12 +419,8 @@ void SigBarUpdate(MainWindow* win) {
     HWND hwnd = host->native;
     int dpi = DpiGetForHwnd(win->hwndFrame);
     SigVerdict verdict = OverallVerdict(res->sum);
-    Color bg = ThemeChromeColor();
-    Color txt = ThemeWindowTextColor();
-    if (verdict == SigVerdict::Unknown || verdict == SigVerdict::Invalid) {
-        bg = verdict == SigVerdict::Invalid ? kColBarInvalidBg : kColBarProblemBg;
-        txt = kColBarWarnText;
-    }
+    Color bg, txt;
+    SigBarColors(verdict, bg, txt);
     Str msg = OverallMessage(res->sum);
     SigBar* bar = win->sigBar;
     if (bar->builtMsg == msg.s && bar->builtDpi == dpi && bar->builtBg == bg && bar->builtText == txt) {

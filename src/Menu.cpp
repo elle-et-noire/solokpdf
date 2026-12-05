@@ -2,6 +2,7 @@
    License: GPLv3 */
 
 #include "base/Base.h"
+#include <vssym32.h>
 #include "base/AutoWin.h"
 #include "base/CmdLineArgs.h"
 #include "base/File.h"
@@ -60,6 +61,7 @@
 #include "Menu.h"
 #include "MenuCommon.h"
 #include "MenuDefs.h"
+#include "../ext/darkmodelib/src/UAHMenuBar.h"
 
 static bool gAddCrashMeMenu = false;
 
@@ -2323,6 +2325,99 @@ static LRESULT PaintMenuBarItem(MainWindow* win, NMTBCUSTOMDRAW* cd) {
     cd->nStringBkMode = TRANSPARENT;
     cd->nmcd.uItemState &= ~(CDIS_HOT | CDIS_SELECTED | CDIS_CHECKED | CDIS_DISABLED);
     return TBCDRF_USECDCOLORS | TBCDRF_NOBACKGROUND | TBCDRF_NOEDGES | TBCDRF_NOOFFSET;
+}
+
+// the native menu bar's rectangle, in window coordinates
+static RECT NativeMenuBarRect(HWND hwnd) {
+    MENUBARINFO mbi{};
+    mbi.cbSize = sizeof(mbi);
+    GetMenuBarInfo(hwnd, OBJID_MENU, 0, &mbi);
+    RECT rcWindow{};
+    GetWindowRect(hwnd, &rcWindow);
+    RECT rc = mbi.rcBar;
+    OffsetRect(&rc, -rcWindow.left, -rcWindow.top);
+    // the bar's top row is left to the caption otherwise
+    rc.top -= 1;
+    return rc;
+}
+
+static void PaintNativeMenuBarItem(MainWindow* win, UAHDRAWMENUITEM* udmi) {
+    WCHAR text[MAX_PATH]{};
+    MENUITEMINFOW mii{};
+    mii.cbSize = sizeof(mii);
+    mii.fMask = MIIM_STRING;
+    mii.dwTypeData = text;
+    mii.cch = dimof(text) - 1;
+    GetMenuItemInfoW(udmi->um.hmenu, (UINT)udmi->umi.iPosition, TRUE, &mii);
+
+    UINT state = udmi->dis.itemState;
+    HDC hdc = udmi->um.hdc;
+    RECT rc = udmi->dis.rcItem;
+    bool hot = state & (ODS_HOTLIGHT | ODS_SELECTED);
+    FillRectColor(hdc, rc, hot ? StripSelectedColor(win) : ThemeTabStripColor());
+    bool disabled = state & (ODS_GRAYED | ODS_DISABLED);
+    Color col = disabled ? ThemeWindowTextDisabledColor() : ThemeWindowTextColor();
+    DWORD flags = DT_CENTER | DT_SINGLELINE | DT_VCENTER;
+    if (state & ODS_NOACCEL) {
+        flags |= DT_HIDEPREFIX;
+    }
+
+    // the theme draws the text in the menu font
+    HTHEME theme = OpenThemeData(win->hwndFrame, VSCLASS_MENU);
+    if (!theme) {
+        SetBkMode(hdc, TRANSPARENT);
+        SetTextColor(hdc, col);
+        DrawTextW(hdc, text, (int)mii.cch, &rc, flags);
+        return;
+    }
+    DTTOPTS opts{};
+    opts.dwSize = sizeof(opts);
+    opts.dwFlags = DTT_TEXTCOLOR;
+    opts.crText = col;
+    DrawThemeTextEx(theme, hdc, MENU_BARITEM, MBI_NORMAL, text, (int)mii.cch, flags, &rc, &opts);
+    CloseThemeData(theme);
+}
+
+// Windows leaves a light line between the native menu bar and the client area
+static void PaintNativeMenuBarEdge(HWND hwnd) {
+    RECT rcWindow{};
+    GetWindowRect(hwnd, &rcWindow);
+    Point client = HwndClientToScreen(hwnd, Point(0, 0));
+    int x = client.x - rcWindow.left;
+    int y = client.y - rcWindow.top;
+    // the client's width: a maximized window's frame hangs over the monitor's edges
+    RECT rc{x, y - 1, x + HwndClientRect(hwnd).dx, y};
+    HDC hdc = GetWindowDC(hwnd);
+    FillRectColor(hdc, rc, ThemeTabStripColor());
+    ReleaseDC(hwnd, hdc);
+}
+
+// The native menu bar (tabs not in the title bar) follows the rebar's rule:
+// the tab strip's color, and a hot or open item looks like the selected tab.
+// Windows draws it through the undocumented UAH messages.
+bool NativeMenuBarOnMessage(MainWindow* win, UINT msg, WPARAM wp, LPARAM lp, LRESULT& res) {
+    HWND hwnd = win->hwndFrame;
+    if (ThemeUsesHighContrastColors() || !GetMenu(hwnd)) {
+        return false;
+    }
+    switch (msg) {
+        case WM_UAHDRAWMENU: {
+            auto* udm = (UAHMENU*)lp;
+            FillRectColor(udm->hdc, NativeMenuBarRect(hwnd), ThemeTabStripColor());
+            res = 0;
+            return true;
+        }
+        case WM_UAHDRAWMENUITEM:
+            PaintNativeMenuBarItem(win, (UAHDRAWMENUITEM*)lp);
+            res = 0;
+            return true;
+        case WM_NCPAINT:
+        case WM_NCACTIVATE:
+            res = DefWindowProcW(hwnd, msg, wp, lp);
+            PaintNativeMenuBarEdge(hwnd);
+            return true;
+    }
+    return false;
 }
 
 static LRESULT CALLBACK MenuBarReBarWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam, UINT_PTR uIdSubclass,

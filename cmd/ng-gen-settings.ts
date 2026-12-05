@@ -370,7 +370,7 @@ const theme: Field[] = [
     "ScrollbarColor",
     Color,
     "",
-    "background of the overlay scrollbars (Scrollbars = smart or overlay); if empty, ControlBackgroundColor",
+    "background of the overlay scrollbars (Scrollbars = smart or overlay); if empty, the surface the bar scrolls: the color around the document, or the chrome in the side panels",
   ).ver("3.7"),
   field(
     "ScrollbarThumbColor",

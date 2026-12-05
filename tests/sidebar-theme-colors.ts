@@ -2,12 +2,16 @@
 // recolored the tree with its own colors after we had set ours. ADR-025: the
 // toolbar, both trees and the selected tab share that color, which differs
 // from the canvas, and a line sets the toolbar off from the document. The
-// bookmarks tree's scrollbar track takes it too, not the canvas color.
+// bookmarks tree's scrollbar track takes it too, not the canvas color. With
+// the signature bar below the toolbar the stack shows one line, the bar's;
+// with the toolbar hidden the selected tab takes the bar's warning color.
 //
 // Run: bun tests/sidebar-theme-colors.ts [--no-build]
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { ControlCommand } from "./control";
+import { makeCert, writeEutlCache, writeSignedPdf } from "./pki-chain";
 import { assemblePdf, cmdId, runStandalone, SETTINGS_FILE, tmpPath, USE_NG } from "./util";
 import { findSidebarTree } from "./sidebar-tree";
 import { killAndWait, launchControlled, overlayScrollbarWindows } from "./win-automation";
@@ -123,11 +127,105 @@ function tabPixels(tabs: number, c: number): number {
   return readWindowDCRow(tabs, 0, r.bottom - 1, r.right).filter((p) => p === c).length;
 }
 
+// polls until ok holds for the sample; returns the last one
+async function waitFor<T>(read: () => T, ok: (v: T) => boolean): Promise<T> {
+  let v = read();
+  for (let i = 0; i < 75 && !ok(v); i++) {
+    await sleep(40);
+    v = read();
+  }
+  return v;
+}
+
+async function waitSigBar(frame: number): Promise<number> {
+  const find = () => {
+    const bar = findChildWindow(frame, "SumatraSigBarHost");
+    return bar && isWindowVisible(bar) ? bar : 0;
+  };
+  let bar = find();
+  for (let i = 0; i < 500 && !bar; i++) {
+    await sleep(40);
+    bar = find();
+  }
+  if (!bar) throw new Error("sidebar-theme-colors: no signature bar");
+  return bar;
+}
+
+const toggleToolbar = (frame: number) => sendMessage(frame, WM_COMMAND, cmdId("CmdToggleToolbar"), 0);
+
+// the toolbar over the signature bar: one line, the bar's; the toolbar
+// draws it again once the bar is closed
+async function testSigBar(): Promise<void> {
+  const pdf = tmpPath("sidebar-theme-colors-signed.pdf");
+  writeSignedPdf(pdf, { signer: makeCert({ name: "Chrome edge" }), rect: [50, 50, 200, 100] });
+  const appdata = tmpPath("sidebar-theme-colors-sig-appdata");
+  rmSync(appdata, { recursive: true, force: true });
+  mkdirSync(appdata, { recursive: true });
+  writeFileSync(join(appdata, SETTINGS_FILE), "Theme = Dark\nRestoreSession = false\nCheckForUpdates = false\n");
+  // an empty trust list: the signature has problems, so the bar is yellow
+  writeEutlCache(appdata, []);
+
+  const { proc, client, frame } = await launchControlled(["-appdata", appdata, pdf]);
+  try {
+    await client.waitForRenderIdle();
+    const toolbar = findChildWindow(frame, "SUMATRA_VIRT_TOOLBAR");
+    const tabs = findChildWindow(frame, "SumatraTabsCtrlClass");
+    if (!toolbar || !tabs) throw new Error("sidebar-theme-colors: toolbar or tabs unavailable");
+    const sigBar = await waitSigBar(frame);
+    const barEdge = () => {
+      const r = getClientRect(sigBar);
+      return {
+        bg: readWindowDCRow(sigBar, r.right - 2, 1, 1)[0]!,
+        edge: readWindowDCRow(sigBar, 2, r.bottom - 1, 1)[0]!,
+      };
+    };
+
+    const tb = await waitFor(
+      () => sampleToolbar(toolbar),
+      (v) => v.edge === v.bg,
+    );
+    const bar = barEdge();
+    const at = `toolbar ${hex(tb.bg)} / ${hex(tb.edge)}, signature bar ${hex(bar.bg)} / ${hex(bar.edge)}`;
+    if (tb.edge !== tb.bg) throw new Error(`sidebar-theme-colors: two lines above the signature bar: ${at}`);
+    if (bar.edge === bar.bg) throw new Error(`sidebar-theme-colors: no line below the signature bar: ${at}`);
+
+    // the toggle goes shown, overlay, hidden, shown
+    for (const mode of ["overlay", "hidden"]) {
+      toggleToolbar(frame);
+      const onBar = await waitFor(
+        () => tabPixels(tabs, bar.bg),
+        (n) => n >= 20,
+      );
+      if (onBar < 20) {
+        throw new Error(`sidebar-theme-colors: selected tab not in the signature bar's color, toolbar ${mode}: ${at}`);
+      }
+    }
+    toggleToolbar(frame);
+
+    await client.request(ControlCommand.TestSignatureStatus, ["close"]);
+    const after = await waitFor(
+      () => sampleToolbar(toolbar),
+      (v) => v.edge !== v.bg,
+    );
+    if (after.edge === after.bg) {
+      throw new Error(`sidebar-theme-colors: no line below the toolbar after closing the signature bar: ${at}`);
+    }
+  } finally {
+    client.close();
+    await killAndWait(proc);
+  }
+}
+
 export async function testit(): Promise<void> {
   if (USE_NG) {
     console.log("SKIP sidebar-theme-colors: ng draws its own tree");
     return;
   }
+  await testSigBar();
+  await testThemes();
+}
+
+async function testThemes(): Promise<void> {
   const pdf = tmpPath("sidebar-theme-colors.pdf");
   writeFileSync(pdf, makePdf(), "latin1");
   const appdata = tmpPath("sidebar-theme-colors-appdata");

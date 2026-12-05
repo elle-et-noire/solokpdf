@@ -2935,13 +2935,64 @@ static void UpdateChromeSplitters(MainWindow* win) {
     }
 }
 
+static bool IsShown(ILayout* slot) {
+    return slot && !IsCollapsed(slot);
+}
+
 // The selected tab and a hot or open menu join the surface right below the
-// tab strip (ADR-025): the chrome of the toolbar or the signature bar, or the
-// canvas while neither is at the top.
+// tab strip (ADR-025): the toolbar's chrome, the signature bar's color (a
+// warning one too), or the canvas.
 Color StripSelectedColor(MainWindow* win) {
-    auto shown = [](ILayout* slot) { return slot && !IsCollapsed(slot); };
-    bool onChrome = shown(win->toolbarTopSlot) || shown(win->sigBarSlot);
-    return ThemeActiveTabColorOn(onChrome ? ThemeChromeColor() : ThemeCanvasColor());
+    Color below = ThemeCanvasColor();
+    if (IsShown(win->toolbarTopSlot)) {
+        below = ThemeChromeColor();
+    } else if (IsShown(win->sigBarSlot)) {
+        below = SigBarBgColor(win);
+    }
+    return ThemeActiveTabColorOn(below);
+}
+
+// the lowest shown strip of the chrome stacked above the document
+static ILayout* LowestChromeStrip(MainWindow* win) {
+    VBox* chrome = win->chromeLayout;
+    if (!chrome) {
+        return nullptr;
+    }
+    ILayout* lowest = nullptr;
+    int n = chrome->LayoutChildCount();
+    for (int i = 0; i < n; i++) {
+        ILayout* strip = chrome->LayoutChildAt(i);
+        if (strip == win->frameLayout) {
+            break;
+        }
+        if (!IsCollapsed(strip)) {
+            lowest = strip;
+        }
+    }
+    return lowest;
+}
+
+// Whether the strip in slot draws the line toward the document (ADR-025): in
+// the stack above the document only the lowest one does, so the stack shows
+// one line (the toolbar over the signature bar). A strip outside that stack
+// (bottom, overlay) always does.
+bool DrawsChromeEdge(MainWindow* win, ILayout* slot) {
+    if (!IsShown(slot)) {
+        return true;
+    }
+    return LowestChromeStrip(win) == slot;
+}
+
+// a strip that starts or stops being the lowest repaints its line
+static void UpdateChromeEdge(MainWindow* win) {
+    ILayout* lowest = LowestChromeStrip(win);
+    if (lowest == win->chromeEdgeStrip) {
+        return;
+    }
+    win->chromeEdgeStrip = lowest;
+    if (win->hwndToolbar) {
+        HwndInvalidate(win->hwndToolbar);
+    }
 }
 
 static void UpdateSelectedTabColor(MainWindow* win) {
@@ -7649,6 +7700,7 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
     SetVis(win->sigBarSlot, showSigBar);
     win->sigBarSlot->dy = sigBarDy;
     UpdateSelectedTabColor(win);
+    UpdateChromeEdge(win);
     // the page info bar: a row of its own, or over the bottom of the canvas
     bool infoBarRow = !favAsTab && PageInfoBarTakesRow(win);
     bool infoBarOverlay = !favAsTab && PageInfoBarOverlays(win);
@@ -14389,6 +14441,12 @@ static LRESULT CALLBACK WndProcSumatraFrame(HWND hwnd, UINT msg, WPARAM wp, LPAR
         LRESULT res = CustomCaptionFrameProc(hwnd, msg, wp, lp, &callDefault, win);
         if (!callDefault) {
             return res;
+        }
+    }
+    if (win && !win->tabsInTitlebar) {
+        LRESULT menuRes = 0;
+        if (NativeMenuBarOnMessage(win, msg, wp, lp, menuRes)) {
+            return menuRes;
         }
     }
 

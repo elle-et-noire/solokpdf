@@ -209,7 +209,8 @@ struct Theme {
     // HotEdgeColor
     ParsedColor hoverPreviewEdgeColor;
     // background of the overlay scrollbars (Scrollbars = smart or
-    // overlay); if empty, the color around the document
+    // overlay); if empty, the surface the bar scrolls: the color around
+    // the document, or the chrome in the side panels
     ParsedColor scrollbarColor;
     // thumb and arrows of the overlay scrollbars and lists; if empty,
     // EdgeColor, or DisabledTextColor where EdgeColor is too close to

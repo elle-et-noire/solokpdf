@@ -19,6 +19,7 @@ void SignaturesCtrlColorsAndDpi(MainWindow*, int dpi);
 
 bool SigBarWanted(MainWindow*);
 int SigBarDy(MainWindow*);
+Color SigBarBgColor(MainWindow*);
 HWND SigBarEnsure(MainWindow*);
 void SigBarSetVisible(MainWindow*, bool);
 void SigBarUpdate(MainWindow*);

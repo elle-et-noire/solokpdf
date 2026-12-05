@@ -294,7 +294,6 @@ void DarkModeApplyToNewFrame(MainWindow* win) {
     DarkMode::setChildCtrlsSubclassAndTheme(win->hwndFrame);
     DarkMode::removeTabCtrlSubclass(win->tabsCtrl->hwnd);
     DarkMode::setDarkScrollBar(win->hwndCanvas);
-    DarkMode::setWindowMenuBarSubclass(win->hwndFrame);
     ApplyToInfotip(win);
 }
 
@@ -320,6 +319,5 @@ void DarkModeApplyToFrameAfterThemeChange(MainWindow* win) {
         DarkMode::removeTabCtrlSubclass(win->tabsCtrl->hwnd);
     }
     DarkMode::setDarkScrollBar(win->hwndCanvas);
-    DarkMode::setWindowMenuBarSubclass(win->hwndFrame);
     ApplyToInfotip(win);
 }

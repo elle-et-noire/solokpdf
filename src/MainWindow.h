@@ -575,6 +575,9 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
     HwndSlot* toolbarTopSlot = nullptr;
     HwndSlot* toolbarBottomSlot = nullptr;
     HwndSlot* pageInfoBarSlot = nullptr;
+    // the lowest chrome strip above the document at the last layout: it draws
+    // the line toward the document
+    ILayout* chromeEdgeStrip = nullptr;
     // tabs-in-titlebar caption: VirtCtrl buttons + HwndSlots for tabs/menu
     VBox* captionLayout = nullptr;
     HBox* captionRow1 = nullptr;

@@ -45,9 +45,13 @@ SolokPDF Win32 は、ツールバー、サイドバー、選択中のタブ、�
 
 同日、残りの操作面を実装したコミットの Win32 Debug 版を非表示デスクトップで Light、Dark、Dracula で撮影した。目次と AI Chat のスクロールバーの溝、検索バー、ツールバーを隠したときのメニューバーのホバーを確認した。
 
+同日、署名バーとネイティブのメニューバーを Light と Dark で撮影した。ツールバーの下の署名バーでは境界線が一本、ツールバーを隠すと選択中のタブが署名バーの警告色、メニューバーがタブの帯の色だった。非表示デスクトップではメニューを開けず、メニューのホバーは撮影していない。
+
 - 操作面の色 `ThemeChromeColor`、その上の入力欄 `ThemeChromeFieldColor`、境界線 `ThemeChromeEdgeColor`、選択中のタブ `ThemeActiveTabColorOn`。テーマのキーは `ChromeBackgroundColor`。 [Theme.cpp](../../../src/shared/Theme.cpp) · [gen-settings.ts](../../../cmd/gen-settings.ts)
 - ツールバーの境界線 `PaintToolbarEdge`、分割バーの境界線 `VirtSplitter::Paint`、タブの色 `UpdateSelectedTabColor`。 [Toolbar.cpp](../../../src/Toolbar.cpp) · [VirtCtrl.cpp](../../../src/gui/VirtCtrl.cpp) · [SumatraPDF.cpp](../../../src/SumatraPDF.cpp)
-- 選択中のタブとメニューバーのホバーが共有する直下の面 `StripSelectedColor`。 [SumatraPDF.cpp](../../../src/SumatraPDF.cpp) · [Menu.cpp](../../../src/Menu.cpp)
+- 選択中のタブとメニューバーのホバーが共有する直下の面 `StripSelectedColor`（署名バーは警告色も含む実際の色 `SigBarBgColor`）。 [SumatraPDF.cpp](../../../src/SumatraPDF.cpp) · [Menu.cpp](../../../src/Menu.cpp) · [SignatureUI.cpp](../../../src/SignatureUI.cpp)
+- 本文の上に重なる操作面のうち、最も下の帯だけが境界線を引く `DrawsChromeEdge`。 [SumatraPDF.cpp](../../../src/SumatraPDF.cpp)
+- タブがタイトルバーにないときのネイティブのメニューバー `NativeMenuBarOnMessage`。 [Menu.cpp](../../../src/Menu.cpp)
 - スクロールバーの溝は走らせる面の色 `ThemeScrollbarColorOn`。目次とお気に入りは `VirtTree::GetBarSurface`、一覧は `ListScrollbarImpl::GetSurface`、サムネイルは `PaintThemedBar`、AI Chat は `UpdateAIChatScrollbar`。 [Theme.cpp](../../../src/shared/Theme.cpp) · [OverlayScrollbar.cpp](../../../src/OverlayScrollbar.cpp) · [AIChatPanel.cpp](../../../src/AIChatPanel.cpp)
 - 署名バーの面と境界線 `PaintSigBarEdge`、検索バーの面 `PositionFindBar`（ツールバーの行では `WinSurface::Chrome`、ツールバーを隠すと `WinSurface::Raised`）。 [SignatureUI.cpp](../../../src/SignatureUI.cpp) · [FindBar.cpp](../../../src/FindBar.cpp)
 - ページの枠と影を描かない `PaintPageFrameAndShadow`。 [Canvas.cpp](../../../src/Canvas.cpp)
