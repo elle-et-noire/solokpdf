@@ -177,6 +177,26 @@ void DropDown::SetCtrlHover(bool on) {
     HwndInvalidate(hwnd);
 }
 
+// An editable drop-down's press in the drawn arrow area drops the list, as a
+// press on the native button does: that button is narrower than the area
+static LPARAM ArrowPress(DropDown* dd, LPARAM lp) {
+    HWND hwnd = dd->hwnd;
+    COMBOBOXINFO info{sizeof(info)};
+    if (!InnerEdit(hwnd) || !GetComboBoxInfo(hwnd, &info) || IsRectEmpty(&info.rcButton)) {
+        return lp;
+    }
+    Rect r = HwndClientRect(hwnd);
+    int dx = DropDownMetrics(dd).chevronDx;
+    // the arrow is on the native button's side, mirrored or not
+    RECT btn = info.rcButton;
+    int x0 = btn.left > r.dx / 2 ? r.dx - dx : 0;
+    int x = GET_X_LPARAM(lp);
+    if (x < x0 || x >= x0 + dx) {
+        return lp;
+    }
+    return MAKELPARAM((btn.left + btn.right) / 2, (btn.top + btn.bottom) / 2);
+}
+
 static void TrackLeave(HWND hwnd) {
     TrackMouseLeave(hwnd);
 }
@@ -208,6 +228,9 @@ static LRESULT CALLBACK ChromeDropDownProc(HWND hwnd, UINT msg, WPARAM wp, LPARA
         case WM_MOUSELEAVE:
             dd->SetCtrlHover(false);
             break;
+        case WM_LBUTTONDOWN:
+        case WM_LBUTTONDBLCLK:
+            return DefSubclassProc(hwnd, msg, wp, ArrowPress(dd, lp));
         case WM_SIZE: {
             LRESULT res = DefSubclassProc(hwnd, msg, wp, lp);
             dd->PlaceCtrlEdit();

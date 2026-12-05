@@ -318,7 +318,10 @@ AI Chat's fields, drop-downs and buttons share one look (ADR-024,
 from the edge (buttons 12), a 1 DIP outline in the chrome line color with 4 DIP
 corners. Under the mouse a field's outline turns the hover edge, a drop-down or
 button takes the hover gray step, pressed the pressed step; keyboard focus is a
-2 DIP ring in the accent; disabled takes the disabled outline and text. They
+2 DIP ring in the accent; disabled takes the disabled outline and text. A
+drop-down's arrow is the toolbar's chevron icon, and its whole 20 DIP arrow
+area opens the list (before: a 2 px line at 150%, and an editable one opened
+only from the narrower native button). They
 sit on the chrome, or on the raised color in the floating find bar. Toolbar
 buttons and groups, and AI Chat's controls and rows, are 4 DIP apart. Tab and
 Shift+Tab move through AI Chat's controls, its input included, as part of the

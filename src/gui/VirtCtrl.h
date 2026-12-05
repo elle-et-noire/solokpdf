@@ -822,6 +822,7 @@ VirtIconButton* AsVirtIconButton(ILayout*);
 enum class ChromeIcon {
     Close,
     Plus,
+    ChevronDown,
 };
 
 // implemented by each app

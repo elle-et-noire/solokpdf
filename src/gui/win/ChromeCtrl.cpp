@@ -43,6 +43,7 @@ CtrlMetrics GetCtrlMetrics(CtrlRole role, PlatformFont* font, int dpi) {
         dpi = DpiGet();
     }
     CtrlMetrics m;
+    m.dpi = dpi;
     m.edge = std::max(DpiScaleByDpi(dpi, kCtrlEdgeDip), 1);
     m.ring = std::max(DpiScaleByDpi(dpi, kCtrlRingDip), 2);
     m.radius = DpiScaleByDpi(dpi, kCtrlRadiusDip);
@@ -110,9 +111,15 @@ void PaintCtrlFrame(Gfx* gfx, Rect r, CtrlSurface surface, CtrlRole role, const 
     gfx->FillRoundShape(inner, std::max(radius - (float)edgeDx, 1.0f), fill);
 }
 
-// a 1 DIP 'v' centered in the drop-down's arrow area
+// the toolbar's chevron icon centered in the drop-down's arrow area, so its
+// stroke matches the other chrome glyphs (ADR-024); drawn lines without icons
 void PaintCtrlChevron(Gfx* gfx, Rect area, const CtrlMetrics& m, Color col) {
     if (!gfx || area.IsEmpty()) {
+        return;
+    }
+    int px = std::min({ChromeIconPx(m.dpi), area.dx, area.dy});
+    if (Pixmap* icon = px > 0 ? ChromeIconPixmap(ChromeIcon::ChevronDown, px, col) : nullptr) {
+        gfx->DrawPixmap(icon, {area.x + (area.dx - px) / 2, area.y + (area.dy - px) / 2, px, px});
         return;
     }
     int arm = m.chevronDx / 5;

@@ -80,9 +80,7 @@ export async function testit(): Promise<void> {
   const appdata = writeAppdata("chat-input-scroll-mark", "RestoreSession = false\nCheckForUpdates = false\n");
   const pdf = join(appdata, "doc.pdf");
   writeFileSync(pdf, makePdf(3, 601, 0, 0), "latin1");
-  const { proc, client, frame } = await launchControlled(["-appdata", appdata, pdf], {
-    startupDiagnosticsDir: "C:/work/solokpdf/tests/tmp/markdiag",
-  });
+  const { proc, client, frame } = await launchControlled(["-appdata", appdata, pdf]);
   try {
     await client.waitForRenderIdle();
     sendCommandSync(frame, cmdId("CmdAIChatWithCustomAPI"));

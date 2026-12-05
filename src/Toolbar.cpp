@@ -265,7 +265,12 @@ int ChromeIconPx(int dpi) {
 }
 
 Pixmap* ChromeIconPixmap(ChromeIcon icon, int px, Color fg) {
-    const char* svg = icon == ChromeIcon::Plus ? gIconPlus : gIconClose;
+    const char* svg = gIconClose;
+    if (icon == ChromeIcon::Plus) {
+        svg = gIconPlus;
+    } else if (icon == ChromeIcon::ChevronDown) {
+        svg = gIconChevronDown;
+    }
     return GetCachedPixmapForSvg(Str(svg), px, px, fg);
 }
 

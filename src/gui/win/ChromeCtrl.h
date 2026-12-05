@@ -34,6 +34,7 @@ struct CtrlMetrics {
     int ring = 0;
     int radius = 0;
     int chevronDx = 0;
+    int dpi = 0;
 };
 
 struct CtrlLook {
