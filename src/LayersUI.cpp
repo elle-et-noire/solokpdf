@@ -13,6 +13,7 @@
 #include "gui/Gfx.h"
 #include "gui/GuiColors.h"
 #include "gui/VirtCtrl.h"
+#include "gui/win/ChromeCtrl.h"
 #include "Settings.h"
 #include "DisplayMode.h"
 #include "AppSettings.h"
@@ -32,7 +33,6 @@
 constexpr int kLayerRowDy = 24;
 constexpr int kLayerPadDx = 8;
 constexpr int kLayerIndentDx = 16;
-constexpr int kLayerBoxDx = 13;
 
 static EngineBase* TabEngine(WindowTab* tab) {
     DisplayModel* dm = tab ? tab->AsFixed() : nullptr;
@@ -74,34 +74,6 @@ static void ReloadRows(LayersCtrl* c, ListViewport viewport) {
     c->Invalidate();
 }
 
-static void DrawCheckbox(Gfx* gfx, Rect box, bool on, Color col) {
-    gfx->DrawRect(box, col);
-    if (!on) {
-        return;
-    }
-    // a check mark: down to the lower third, then up to the top right
-    Point p1 = {box.x + (box.dx / 5), box.y + (box.dy / 2)};
-    Point p2 = {box.x + (box.dx * 2 / 5), box.y + (box.dy * 3 / 4)};
-    Point p3 = {box.x + (box.dx * 4 / 5), box.y + (box.dy / 4)};
-    float thick = (float)std::max(2, box.dx / 6);
-    gfx->DrawLineAA(p1, p2, col, thick);
-    gfx->DrawLineAA(p2, p3, col, thick);
-}
-
-static void DrawRadio(Gfx* gfx, Rect box, bool on, Color col, Color bg) {
-    gfx->FillEllipse(box, col);
-    Rect inner = box;
-    inner.Inflate(-1, -1);
-    gfx->FillEllipse(inner, bg);
-    if (!on) {
-        return;
-    }
-    Rect dot = box;
-    int inset = box.dx / 4;
-    dot.Inflate(-inset, -inset);
-    gfx->FillEllipse(dot, col);
-}
-
 //  [indent][box] text      a label has no box; a locked layer is dimmed
 void LayersCtrl::DrawRow(DrawItemEvent* ev) {
     if (ev->itemIndex < 0 || ev->itemIndex >= len(rows->rows)) {
@@ -121,13 +93,15 @@ void LayersCtrl::DrawRow(DrawItemEvent* ev) {
     int pad = DpiScaleByDpi(dpi, kLayerPadDx);
     int x = r.x + pad + (row->depth * DpiScaleByDpi(dpi, kLayerIndentDx));
     if (row->kind != PdfLayerKind::Label) {
-        int boxDx = DpiScaleByDpi(dpi, kLayerBoxDx);
+        // the chrome's check box or radio button; a locked layer's is disabled
+        int boxDx = DpiScaleByDpi(dpi, kCtrlCheckDip);
         Rect box = {x, r.y + ((r.dy - boxDx) / 2), boxDx, boxDx};
-        if (row->kind == PdfLayerKind::Radio) {
-            DrawRadio(gfx, box, row->on, col, bg);
-        } else {
-            DrawCheckbox(gfx, box, row->on, col);
-        }
+        CtrlMetrics m = GetCtrlMetrics(CtrlRole::Field, font, dpi);
+        CtrlLook look;
+        look.disabled = row->locked;
+        CtrlCheck check = row->on ? CtrlCheck::On : CtrlCheck::Off;
+        CtrlMark mark = row->kind == PdfLayerKind::Radio ? CtrlMark::Radio : CtrlMark::Box;
+        PaintCtrlCheck(gfx, box, CtrlSurface::Chrome, m, look, check, mark);
         x = box.Right() + pad;
     }
     Rect rcText = {x, r.y, r.Right() - pad - x, r.dy};
