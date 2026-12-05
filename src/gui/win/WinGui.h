@@ -127,6 +127,8 @@ struct HwndBase {
     VirtRoot* vroot = nullptr;
     // the DPI `layout`'s fonts and spacing were made for (ScaleLayoutForDpi); 0: not tracked
     int layoutDpi = 0;
+    // fonts kept for controls made later (a row added on demand): scaled with `layout`
+    Vec<PlatformFont**> layoutFonts;
 
     uintptr_t userData = 0;
 

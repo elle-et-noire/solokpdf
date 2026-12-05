@@ -259,6 +259,10 @@ bool PdfToolDialog::CreateToolDialog(MainWindow* w, WindowTab* tab, Str title) {
     fontText = DlgUiFont(kToolDlgTextFontPx);
     fontQuery = DlgUiFont(kToolDlgQueryFontPx);
     fontMeta = DlgUiFont(kToolDlgMetaFontPx);
+    // the source path is drawn with fontText
+    VecAppend(layoutFonts, &fontText);
+    VecAppend(layoutFonts, &fontQuery);
+    VecAppend(layoutFonts, &fontMeta);
     mainBox = new VBox();
     mainBox->alignCross = CrossAxisAlign::Stretch;
     layout = mainBox;

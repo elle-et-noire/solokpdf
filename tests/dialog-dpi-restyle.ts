@@ -17,10 +17,13 @@ import {
   captureWindowToPng,
   enumChildWindows,
   enumWindows,
+  ES_MULTILINE,
   getClassName,
   getFocusedHwnd,
   getParentWindow,
   getWorkArea,
+  GWL_STYLE,
+  getWindowLong,
   getWindowPid,
   getWindowRect,
   isWindowVisible,
@@ -188,6 +191,43 @@ async function checkRestyle(
   console.log(`dialog-dpi-restyle: ${name} ${ok} (${low.buttons.size} buttons, ${low.fields.length} fields)`);
 }
 
+// PDF Script's argument fields, one per row
+function scriptArgFields(hwnd: number): number[] {
+  const heights: number[] = [];
+  enumChildWindows(hwnd, (h) => {
+    const multiLine = (getWindowLong(h, GWL_STYLE) & ES_MULTILINE) !== 0;
+    if (getClassName(h) === "Edit" && isWindowVisible(h) && !multiLine) {
+      const r = getWindowRect(h);
+      heights.push(r.bottom - r.top);
+    }
+    return true;
+  });
+  return heights;
+}
+
+// PDF Script adds an argument row after each change: it is as tall as the
+// rows the change rescaled, its font being the dialog's kept one
+async function checkScriptRows(client: ControlClient, hwnd: number, dir: string, failures: string[]): Promise<void> {
+  const addRow = async () => {
+    const [code, raw] = await client.request(ControlCommand.TestPdfScript, ["add", -1]);
+    if (code !== 0) throw new Error(`TestPdfScript add: ${String(raw)}`);
+  };
+  await addRow();
+  for (const dpi of [kLowDpi, kHighDpi]) {
+    const what = `pdf-script ${Math.round((dpi * 100) / kLowDpi)}%`;
+    for (const line of await deliverDpi(client, hwnd, dpi)) failures.push(`${what}: ${line}`);
+    await addRow();
+    const heights = scriptArgFields(hwnd);
+    if (heights.length < 2 || new Set(heights).size !== 1) {
+      failures.push(`${what}: argument rows ${heights.join(", ")} px tall, want all alike`);
+    }
+  }
+  captureWindowToPng(hwnd, join(dir, "pdf-script-150.png"));
+  console.log(`dialog-dpi-restyle: pdf-script rows ${scriptArgFields(hwnd).join(", ")} px`);
+  postMessage(hwnd, WM_CLOSE, 0, 0);
+  await pollUntil(() => !isWindowVisible(hwnd), Boolean, { error: "pdf-script did not close" });
+}
+
 // the visible window the command opened: a tool window, or Save Image's own class
 async function openTool(pid: number, frame: number, cmd: string): Promise<number> {
   const before = new Set<number>();
@@ -252,6 +292,8 @@ export async function testit(): Promise<void> {
       postMessage(dlg, WM_CLOSE, 0, 0);
       await pollUntil(() => !isWindowVisible(dlg), Boolean, { error: `${name} did not close` });
     }
+
+    await checkScriptRows(client, await openTool(pid, frame, "CmdRunPDFScript"), dir, failures);
 
     // the manual's window: the manual needs the website's docs, so on a blank page
     const [code, raw] = await client.request(ControlCommand.TestDpi, ["browser"]);

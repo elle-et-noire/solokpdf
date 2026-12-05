@@ -411,8 +411,10 @@ monitor with another scale its fonts, buttons, fields, lists and spacing scale
 from the DPI they were made for, and the window takes Windows' suggested size,
 grown if its content needs more (before: they kept the sizes of the monitor it
 opened on). A field's frame is repainted at its new size after any resize
-(before: Page Grid's fields kept the frame of their old size). Controls a dialog adds later, such as PDF Script's argument rows,
-still use the font it opened with.
+(before: Page Grid's fields kept the frame of their old size). Controls a
+dialog adds or draws later, such as PDF Script's argument rows, Merge's page
+count, the PDF tools' source path and Document Properties' text, use its new
+scale too (before: the font it opened with).
 
 The Windows bookmark tree uses the virtual sidebar control and follows the
 document's `Scrollbars` setting. Long titles scroll horizontally by default.

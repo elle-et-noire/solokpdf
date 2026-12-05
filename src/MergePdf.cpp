@@ -2051,6 +2051,8 @@ bool MergePdfWnd::Create(MainWindow* w, WindowTab* tab) {
     colBg = ThemeWindowControlBackgroundColor();
     fontText = DlgUiFont(kToolDlgTextFontPx);
     fontMeta = DlgUiFont(kToolDlgMetaFontPx);
+    // the page count and the legend are drawn with it
+    VecAppend(layoutFonts, &fontMeta);
     SetFont(fontText);
 
     CreateCustomArgs cargs;

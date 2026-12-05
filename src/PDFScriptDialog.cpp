@@ -414,6 +414,11 @@ void PDFScriptWnd::Create(MainWindow* owner, Str path) {
     fontMeta = DlgUiFont(kToolDlgMetaFontPx);
     fontCode = GetUserGuiFont(StrL("Consolas"), DpiScale(kScriptCodeFontPx));
     fontOutput = GetUserGuiFont(StrL("Consolas"), DpiScale(kScriptOutputFontPx));
+    // what it adds or draws later (argument rows, example names) uses them
+    VecAppend(layoutFonts, &fontText);
+    VecAppend(layoutFonts, &fontMeta);
+    VecAppend(layoutFonts, &fontCode);
+    VecAppend(layoutFonts, &fontOutput);
     SetFont(fontText);
     CreateCustomArgs ca;
     ca.owner = win->hwndFrame;

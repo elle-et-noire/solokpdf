@@ -399,6 +399,8 @@ bool PropertiesWnd::Create(HWND parent) {
     HDC hdc = GetDC(hwnd);
     propsFont = HdcCreateSimpleFont(hdc, StrL("Consolas"), 14);
     ReleaseDC(hwnd, hdc);
+    // sizing to the text and a theme change use it again
+    VecAppend(layoutFonts, &propsFont);
     PlatformFont* fontText = DlgUiFont(kToolDlgTextFontPx);
 
     auto* vbox = new VBox();

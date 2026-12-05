@@ -194,13 +194,18 @@ void PrintAdvancedSetPage(PROPSHEETPAGE* psp) {
 
 // A redrawn dialog moved to a monitor with another scale: its fonts, buttons,
 // fields and spacing scale from the DPI they were made for, then it takes the
-// suggested rect, grown if what it holds needs more
+// suggested rect, grown if what it holds needs more. The fonts it keeps for
+// controls it adds later scale with them
 static void OnDlgDpiChanged(WindowBase* w, WindowBase::DpiChangedEvent* ev) {
     ev->didHandle = true;
     if (!w->layout) {
         return;
     }
     int dpi = (int)ev->dpiX;
+    for (PlatformFont** f : w->layoutFonts) {
+        *f = GetDpiScaledPlatformFont(*f, w->layoutDpi, dpi);
+    }
+    w->SetFont(GetDpiScaledPlatformFont(w->GetFont(), w->layoutDpi, dpi));
     ScaleLayoutForDpi(w->layout, w->layoutDpi, dpi);
     w->layoutDpi = dpi;
     ApplyDpiChangedRect(w->hwnd, ev, true);
