@@ -22,6 +22,7 @@
 #include "gui/win/TabsCtrl.h"
 #include "gui/win/BrowserDocView.h"
 #include "gui/win/WebView.h"
+#include "gui/win/ChromeCtrl.h"
 
 #include "Settings.h"
 #include "DisplayMode.h"
@@ -1236,7 +1237,8 @@ enum class ControlCmd : u16 {
     TestControllerDelete = 176,
     // parks a thread inside the loader for good, as one suspended mid-LoadLibrary
     TestParkInLoader = 177,
-    // open windows' colors against the palette; "set <theme>" first switches theme
+    // open windows' colors against the palette; "set <theme>" first switches theme;
+    // "frame-paints": native chrome frames painted so far (ChromeCtrl.h)
     TestThemeWindows = 178,
     // minimizes ("os-first" / "anchor-first") or restores ("restore") the frame on the UI thread;
     // a second argument "away" takes the focus out of the app as the popups hide, "frame" to the frame.
@@ -2234,6 +2236,10 @@ static void ExecuteControlRequest(ControlRequest* req) {
         }
 
         case ControlCmd::TestThemeWindows: {
+            if (str::Eq(StringArg(req, 0), StrL("frame-paints"))) {
+                AppendTestResult(req, 0, fmt("%d", gCtrlFramePaints));
+                break;
+            }
             if (str::Eq(StringArg(req, 0), StrL("set"))) {
                 SetTheme(StringArg(req, 1));
             }

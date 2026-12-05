@@ -50,6 +50,10 @@ Color CtrlFillColor(CtrlSurface, CtrlRole, CtrlLook);
 Color CtrlTextColor(CtrlSurface, CtrlLook);
 void PaintCtrlFrame(Gfx*, Rect, CtrlSurface, CtrlRole, const CtrlMetrics&, CtrlLook, Color fill = kColorUnset);
 void PaintCtrlChevron(Gfx*, Rect, const CtrlMetrics&, Color);
+u32 CtrlFrameKey(CtrlSurface, CtrlRole, const CtrlMetrics&, CtrlLook, Color fill, u32 extra);
+HDC CtrlFrameBuffer(ControlBase*, HDC, Size, u32 key, bool* repaint);
+// frames painted into a CtrlFrameBuffer so far, for tests
+extern int gCtrlFramePaints;
 void ApplyCtrlColors(ControlBase*);
 void ApplyCtrlStyle(VirtButton*, CtrlSurface, PlatformFont*, int dpi);
 void ApplyCtrlStyle(VirtIconButton*, CtrlSurface, int dpi);

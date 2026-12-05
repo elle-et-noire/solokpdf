@@ -101,25 +101,32 @@ void DropDown::PaintCtrl(HDC hdc) {
     // a list drop-down acts like a button; an editable one is a field
     CtrlRole role = edit ? CtrlRole::Field : CtrlRole::DropDown;
 
-    HDC mem = CreateCompatibleDC(hdc);
-    HBITMAP bmp = CreateCompatibleBitmap(hdc, r.dx, r.dy);
-    HGDIOBJ prevBmp = SelectObject(mem, bmp);
-    Gfx* gfx = GfxCreate(mem);
     Color fill = (edit && !IsSpecialColor(bgColor)) ? bgColor : kColorUnset;
-    PaintCtrlFrame(gfx, r, ctrlSurface, role, m, look, fill);
-    Color text = CtrlTextColor(ctrlSurface, look);
-    // the buffer isn't mirrored: place the arrow and text as a mirrored DC would
-    Rect arrow{rtl ? 0 : r.dx - m.chevronDx, 0, m.chevronDx, r.dy};
-    PaintCtrlChevron(gfx, arrow, m, text);
-    if (!edit) {
-        Rect tr{rtl ? m.chevronDx : m.padX, 0, r.dx - m.padX - m.chevronDx, r.dy};
-        u32 flags = gfxTextVCenter | gfxTextSingleLine | gfxTextEllipsis;
-        if (rtl) {
-            flags |= gfxTextRight | gfxTextRtl;
-        }
-        gfx->DrawText(GetTextTemp(), tr, flags, font, text);
+    // a list drop-down shows its item too
+    Str text = edit ? Str() : GetTextTemp();
+    u32 extra = MurmurHash2(text) ^ (u32)rtl ^ (u32)(uintptr_t)font;
+    bool repaint = false;
+    HDC mem = CtrlFrameBuffer(this, hdc, r.Size(), CtrlFrameKey(ctrlSurface, role, m, look, fill, extra), &repaint);
+    if (!mem) {
+        return;
     }
-    delete gfx;
+    if (repaint) {
+        Gfx* gfx = GfxCreate(mem);
+        PaintCtrlFrame(gfx, r, ctrlSurface, role, m, look, fill);
+        Color textCol = CtrlTextColor(ctrlSurface, look);
+        // the buffer isn't mirrored: place the arrow and text as a mirrored DC would
+        Rect arrow{rtl ? 0 : r.dx - m.chevronDx, 0, m.chevronDx, r.dy};
+        PaintCtrlChevron(gfx, arrow, m, textCol);
+        if (!edit) {
+            Rect tr{rtl ? m.chevronDx : m.padX, 0, r.dx - m.padX - m.chevronDx, r.dy};
+            u32 flags = gfxTextVCenter | gfxTextSingleLine | gfxTextEllipsis;
+            if (rtl) {
+                flags |= gfxTextRight | gfxTextRtl;
+            }
+            gfx->DrawText(text, tr, flags, font, textCol);
+        }
+        delete gfx;
+    }
 
     int saved = SaveDC(hdc);
     if (edit && HwndIsVisible(edit)) {
@@ -128,9 +135,6 @@ void DropDown::PaintCtrl(HDC hdc) {
     }
     BitBlt(hdc, 0, 0, r.dx, r.dy, mem, 0, 0, SRCCOPY | (rtl ? NOMIRRORBITMAP : 0));
     RestoreDC(hdc, saved);
-    SelectObject(mem, prevBmp);
-    DeleteObject(bmp);
-    DeleteDC(mem);
 }
 
 // the closed drop-down as tall as the chrome's field: the native height follows

@@ -590,14 +590,18 @@ struct ControlBase : ILayout, HwndBase {
     using NotifyReflectHandler = Func1<NotifyReflectEvent*>;
     using MessageReflectHandler = Func1<MessageReflectEvent*>;
 
-    ControlBase();
-
     operator HWND() const { return hwnd; }
 
     // its colors on the parent's surface; WindowBase::ColorControl() applies it
     ControlRole role = ControlRole::Surface;
     // not None: the control has the chrome look (ChromeCtrl.h) on this surface
     CtrlSurface ctrlSurface{};
+    // the chrome frame as last painted, and what it showed (CtrlFrameBuffer)
+    GfxDoubleBuffer* ctrlFrame = nullptr;
+    u32 ctrlFrameKey = 0;
+
+    ControlBase();
+    ~ControlBase() override;
 
     ControlBase* AsControlBase() override;
     LRESULT OnMessage(HWND, UINT, WPARAM, LPARAM) override;

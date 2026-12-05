@@ -916,15 +916,26 @@ void Edit::PaintCtrlNc(HDC hdc) {
     look.focused = HwndIsFocused(hwnd);
     look.hover = ctrlHover;
     look.disabled = !IsWindowEnabled(hwnd);
-    Gfx* gfx = GfxCreate(hdc);
-    PaintCtrlFrame(gfx, r, ctrlSurface, CtrlRole::Field, m, look, IsSpecialColor(bgColor) ? kColorUnset : bgColor);
-
+    Color fill = IsSpecialColor(bgColor) ? kColorUnset : bgColor;
     ScrollMarkGeom g;
-    if (GetScrollMark(this, &g)) {
-        Color col = CtrlPalette(ctrlSurface)[kColCtrlEdgeHover];
-        gfx->FillRoundShape(g.mark, (float)g.mark.dx / 2.0f, col);
+    bool hasMark = GetScrollMark(this, &g);
+    u32 markKey = hasMark ? MurmurHash2(&g.mark, (int)sizeof(g.mark)) : 0;
+    u32 key = CtrlFrameKey(ctrlSurface, CtrlRole::Field, m, look, fill, markKey);
+
+    bool repaint = false;
+    HDC buf = CtrlFrameBuffer(this, hdc, r.Size(), key, &repaint);
+    if (!buf || repaint) {
+        Gfx* gfx = GfxCreate(buf ? buf : hdc);
+        PaintCtrlFrame(gfx, r, ctrlSurface, CtrlRole::Field, m, look, fill);
+        if (hasMark) {
+            Color col = CtrlPalette(ctrlSurface)[kColCtrlEdgeHover];
+            gfx->FillRoundShape(g.mark, (float)g.mark.dx / 2.0f, col);
+        }
+        delete gfx;
     }
-    delete gfx;
+    if (buf) {
+        BitBlt(hdc, 0, 0, r.dx, r.dy, buf, 0, 0, SRCCOPY | (HwndIsRtl(hwnd) ? NOMIRRORBITMAP : 0));
+    }
     RestoreDC(hdc, saved);
 }
 

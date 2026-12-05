@@ -28,6 +28,7 @@ import {
   getWindowText,
   isWindowVisible,
   postMessage,
+  repaintTreeWithFrames,
   sendMessage,
   sendText,
   sleep,
@@ -274,6 +275,17 @@ async function checkChromeControls(dir: string, pdf: string): Promise<void> {
           throw new Error(`${theme}: AI Chat drop-down ${i}=${bg}, expected chrome=${chrome} (canvas=${canvas})`);
         }
       }
+      // a repaint that shows the same reuses the frames painted before
+      const framePaints = async () =>
+        Number((await client.request(ControlCommand.TestThemeWindows, ["frame-paints"]))[1]);
+      repaintTreeWithFrames(frame);
+      await sleep(100);
+      const before = await framePaints();
+      for (let i = 0; i < 3; i++) repaintTreeWithFrames(frame);
+      await sleep(100);
+      const repainted = (await framePaints()) - before;
+      if (repainted !== 0) throw new Error(`${theme}: an unchanged repaint painted ${repainted} chrome frames again`);
+
       // the transcript shows the chrome until its page paints
       const transcript = await pollUntil(
         async () => String((await client.request(ControlCommand.TestAIChat, ["background"]))[1] ?? ""),

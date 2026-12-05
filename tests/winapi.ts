@@ -99,6 +99,7 @@ const user32 = loadDll("user32.dll", {
   ShowWindow: { args: [FFIType.ptr, FFIType.i32], returns: FFIType.bool },
   InvalidateRect: { args: [FFIType.ptr, FFIType.ptr, FFIType.bool], returns: FFIType.bool },
   UpdateWindow: { args: [FFIType.ptr], returns: FFIType.bool },
+  RedrawWindow: { args: [FFIType.ptr, FFIType.ptr, FFIType.ptr, FFIType.u32], returns: FFIType.bool },
   IsZoomed: { args: [FFIType.ptr], returns: FFIType.bool },
   IsIconic: { args: [FFIType.ptr], returns: FFIType.bool },
   AttachThreadInput: { args: [FFIType.u32, FFIType.u32, FFIType.bool], returns: FFIType.bool },
@@ -1091,6 +1092,21 @@ export function collapseTreeRoots(tree: number): void {
 export function repaintWindow(hwnd: number): void {
   user32.symbols.InvalidateRect(hwnd, null, true);
   user32.symbols.UpdateWindow(hwnd);
+}
+
+// repaint hwnd and its children now, their frames (non-client areas) included
+export function repaintTreeWithFrames(hwnd: number): void {
+  const RDW_INVALIDATE = 0x1;
+  const RDW_ERASE = 0x4;
+  const RDW_ALLCHILDREN = 0x80;
+  const RDW_UPDATENOW = 0x100;
+  const RDW_FRAME = 0x400;
+  user32.symbols.RedrawWindow(
+    hwnd,
+    null,
+    null,
+    RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW | RDW_FRAME,
+  );
 }
 
 export function moveWindow(hwnd: number, x: number, y: number, w: number, h: number, repaint = true): boolean {

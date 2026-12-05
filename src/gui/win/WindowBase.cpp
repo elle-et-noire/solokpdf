@@ -1729,6 +1729,11 @@ ControlBase::ControlBase() {
     GuiColorsInitIfNeeded();
 }
 
+ControlBase::~ControlBase() {
+    GfxDestroyDoubleBuffer(ctrlFrame);
+    delete ctrlFrame;
+}
+
 ControlBase* ControlBase::AsControlBase() {
     return this;
 }

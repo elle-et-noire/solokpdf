@@ -131,6 +131,67 @@ void PaintCtrlChevron(Gfx* gfx, Rect area, const CtrlMetrics& m, Color col) {
     gfx->DrawLineAA({cx, cy + half}, {cx + arm, cy - half}, col, w);
 }
 
+int gCtrlFramePaints = 0;
+
+// What a control's frame shows: its role, metrics, state, fill and the
+// surface's palette, plus what the control adds (`extra`, e.g. its text)
+u32 CtrlFrameKey(CtrlSurface surface, CtrlRole role, const CtrlMetrics& m, CtrlLook look, Color fill, u32 extra) {
+    const Color* cols = CtrlPalette(surface);
+    u32 v[] = {(u32)surface,
+               (u32)role,
+               (u32)m.dy,
+               (u32)m.padX,
+               (u32)m.padY,
+               (u32)m.edge,
+               (u32)m.ring,
+               (u32)m.radius,
+               (u32)m.chevronDx,
+               (u32)m.dpi,
+               (u32)look.hover | (u32)look.pressed << 1 | (u32)look.focused << 2 | (u32)look.disabled << 3,
+               (u32)fill,
+               extra};
+    u32 h = MurmurHash2(v, (int)sizeof(v));
+    return h ^ MurmurHash2(cols, (int)(sizeof(Color) * kColCtrlCount));
+}
+
+// A native control's frame is painted once into a bitmap the control keeps:
+// a repaint that shows the same (`key`, size) only copies it, since gdiplus
+// builds its objects on every paint. Returns the bitmap's DC to paint into when
+// *repaint, then to copy from; nullptr if it couldn't be made
+HDC CtrlFrameBuffer(ControlBase* c, HDC hdc, Size size, u32 key, bool* repaint) {
+    *repaint = false;
+    if (!c->ctrlFrame) {
+        c->ctrlFrame = new GfxDoubleBuffer();
+    }
+    GfxDoubleBuffer* b = c->ctrlFrame;
+    bool fresh = false;
+    if (size.dx != b->dx || size.dy != b->dy) {
+        GfxDestroyDoubleBuffer(b);
+        b->dx = size.dx;
+        b->dy = size.dy;
+        fresh = true;
+        if (!size.IsEmpty()) {
+            b->hdc = CreateCompatibleDC(hdc);
+            b->bitmap = CreateMemoryBitmap(size);
+            b->prevBitmap = b->hdc && b->bitmap ? SelectObject(b->hdc, b->bitmap) : nullptr;
+            if (!b->prevBitmap) {
+                GfxDestroyDoubleBuffer(b);
+            }
+        }
+    }
+    if (!b->hdc) {
+        return nullptr;
+    }
+    // drawn left to right; the copy into a mirrored DC keeps it so
+    SetLayout(b->hdc, 0);
+    if (fresh || key != c->ctrlFrameKey) {
+        c->ctrlFrameKey = key;
+        *repaint = true;
+        gCtrlFramePaints++;
+    }
+    return b->hdc;
+}
+
 // a native field or drop-down: its text and fill from the surface's palette
 void ApplyCtrlColors(ControlBase* c) {
     if (!c || c->ctrlSurface == CtrlSurface::None) {
