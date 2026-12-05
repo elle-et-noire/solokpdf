@@ -387,19 +387,27 @@ static u32* DibBits(HBITMAP bmp) {
     return (u32*)ds.dsBm.bmBits;
 }
 
-// Pixels of a control's non-client frame on screen that differ from the frame
-// it painted, e.g. where a resize didn't invalidate it. Off the screen a
-// window DC is clipped; moving there repaints, so those pixels don't count
-static int CtrlFrameShownDiff(HWND hwnd, GfxDoubleBuffer* b) {
-    Size size{b->dx, b->dy};
+// What a window shows on screen, frame included, as a DIB
+static HBITMAP CaptureWindowShown(HWND hwnd, Size size) {
     HDC wdc = GetWindowDC(hwnd);
     HDC mem = CreateCompatibleDC(wdc);
     HBITMAP bmp = CreateMemoryBitmap(size);
     HGDIOBJ prev = SelectObject(mem, bmp);
     BitBlt(mem, 0, 0, size.dx, size.dy, wdc, 0, 0, SRCCOPY);
     GdiFlush();
-    u32* shown = DibBits(bmp);
-    u32* painted = DibBits(b->bitmap);
+    SelectObject(mem, prev);
+    DeleteDC(mem);
+    ReleaseDC(hwnd, wdc);
+    return bmp;
+}
+
+// Pixels of a control's non-client frame that differ between two window-sized
+// images. Off the screen a window DC is clipped; moving there repaints, so
+// those pixels don't count
+static int CtrlFrameDiff(HWND hwnd, Size size, u32* a, u32* b) {
+    if (!a || !b) {
+        return 0;
+    }
     Rect wr = HwndWindowRect(hwnd);
     Point origin = HwndClientToScreen(hwnd, Point());
     Rect client = HwndClientRect(hwnd);
@@ -408,45 +416,75 @@ static int CtrlFrameShownDiff(HWND hwnd, GfxDoubleBuffer* b) {
     Rect screen{GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN),
                 GetSystemMetrics(SM_CXVIRTUALSCREEN), GetSystemMetrics(SM_CYVIRTUALSCREEN)};
     int diff = 0;
-    for (int y = 0; shown && painted && y < size.dy; y++) {
+    for (int y = 0; y < size.dy; y++) {
         for (int x = 0; x < size.dx; x++) {
             int i = y * size.dx + x;
             constexpr u32 kRgb = 0xffffff;
             bool frame = !client.Contains(Point{x, y}) && screen.Contains(Point{wr.x + x, wr.y + y});
-            if (frame && ((shown[i] ^ painted[i]) & kRgb)) {
+            if (frame && ((a[i] ^ b[i]) & kRgb)) {
                 diff++;
             }
         }
     }
-    SelectObject(mem, prev);
-    DeleteObject(bmp);
-    DeleteDC(mem);
-    ReleaseDC(hwnd, wdc);
+    return diff;
+}
+
+// Pixels of a chrome control's frame on screen that differ from the frame it
+// painted, e.g. where a resize didn't invalidate it
+static int CtrlFrameShownDiff(HWND hwnd, GfxDoubleBuffer* b) {
+    Size size{b->dx, b->dy};
+    HBITMAP shown = CaptureWindowShown(hwnd, size);
+    int diff = CtrlFrameDiff(hwnd, size, DibBits(shown), DibBits(b->bitmap));
+    DeleteObject(shown);
+    return diff;
+}
+
+// Pixels of a control's border or scroll bars on screen that change when
+// Windows paints them again: a resize left them unpainted
+static int NcFrameStaleDiff(HWND hwnd) {
+    Rect r = HwndWindowRect(hwnd);
+    Size size{r.dx, r.dy};
+    HBITMAP before = CaptureWindowShown(hwnd, size);
+    RedrawWindow(hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_FRAME | RDW_UPDATENOW);
+    HBITMAP after = CaptureWindowShown(hwnd, size);
+    int diff = CtrlFrameDiff(hwnd, size, DibBits(before), DibBits(after));
+    DeleteObject(before);
+    DeleteObject(after);
     return diff;
 }
 
 static BOOL CALLBACK AppendStaleCtrlFrame(HWND hwnd, LPARAM lp) {
     ControlBase* c = ControlFromHwnd(hwnd);
-    GfxDoubleBuffer* b = c ? c->ctrlFrame : nullptr;
-    if (!b || !b->bitmap || c->ctrlSurface == CtrlSurface::None || !HwndIsVisible(hwnd)) {
+    if (!c || !HwndIsVisible(hwnd)) {
         return TRUE;
     }
     auto out = (str::Builder*)lp;
     Rect r = HwndWindowRect(hwnd);
+    // a mirrored window DC reads back flipped
+    bool canRead = !HwndIsRtl(hwnd);
+    GfxDoubleBuffer* b = c->ctrlFrame;
+    if (c->ctrlSurface == CtrlSurface::None || !b || !b->bitmap) {
+        Rect client = HwndClientRect(hwnd);
+        bool hasFrame = client.dx != r.dx || client.dy != r.dy;
+        int diff = hasFrame && canRead ? NcFrameStaleDiff(hwnd) : 0;
+        if (diff > 0) {
+            out->Append(fmt("stale %s border: %d px repainted\n", Str(c->GetKind()), diff));
+        }
+        return TRUE;
+    }
     if (b->dx != r.dx || b->dy != r.dy) {
         out->Append(fmt("stale %s frame %dx%d, window %dx%d\n", Str(c->GetKind()), b->dx, b->dy, r.dx, r.dy));
         return TRUE;
     }
-    // a mirrored window DC reads back flipped
-    int diff = HwndIsRtl(hwnd) ? 0 : CtrlFrameShownDiff(hwnd, b);
+    int diff = canRead ? CtrlFrameShownDiff(hwnd, b) : 0;
     if (diff > 0) {
         out->Append(fmt("stale %s frame: %d px on screen not as painted\n", Str(c->GetKind()), diff));
     }
     return TRUE;
 }
 
-// A window's chrome controls whose frame, once its pending paints are done,
-// is still the one painted for another size. Checked before posted messages
+// A window's controls whose frame, once its pending paints are done, is still
+// the one painted for another size. Checked before posted messages
 // run, as a later repaint could hide it
 static void AppendStaleCtrlFrames(HWND hwnd, str::Builder& out) {
     RedrawWindow(hwnd, nullptr, nullptr, RDW_UPDATENOW | RDW_ALLCHILDREN);

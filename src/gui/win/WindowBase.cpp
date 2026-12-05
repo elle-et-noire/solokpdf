@@ -1915,6 +1915,13 @@ void ControlBase::SetBounds(Rect bounds) {
     }
 }
 
+// a border or scroll bars around the client
+static bool HwndHasNonClient(HWND hwnd) {
+    Rect wr = HwndWindowRect(hwnd);
+    Rect cr = HwndClientRect(hwnd);
+    return wr.dx != cr.dx || wr.dy != cr.dy;
+}
+
 LRESULT ControlBase::WndProcDefault(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     LRESULT result = 0;
 
@@ -2161,11 +2168,12 @@ LRESULT ControlBase::WndProcDefault(HWND hwnd, UINT msg, WPARAM wparam, LPARAM l
             break;
         }
         case WM_WINDOWPOSCHANGED: {
-            // A chrome frame is painted for the control's size. A resize without
-            // redraw (SetBounds) invalidates only the client, leaving the frame's
-            // grown part unpainted
+            // A chrome frame, border or scroll bar is painted for the control's
+            // size. A resize without redraw (SetBounds) invalidates only the
+            // client, leaving the frame's grown part unpainted
             auto pos = (WINDOWPOS*)lparam;
-            if (ctrlSurface != CtrlSurface::None && !(pos->flags & SWP_NOSIZE)) {
+            bool hasFrame = ctrlSurface != CtrlSurface::None || HwndHasNonClient(hwnd);
+            if (hasFrame && !(pos->flags & SWP_NOSIZE)) {
                 RedrawWindow(hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_FRAME);
             }
             break;

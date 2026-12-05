@@ -796,7 +796,8 @@ run once, before those test changes.
 change to one window on the UI thread: every window then reports `dpi`, and the
 window gets `WM_DPICHANGED` with its rect scaled by the ratio. It then paints
 the window and replies with a `stale` line per chrome control whose frame is
-not the one painted for its new size, on the screen. `["browser"]`
+not the one painted for its new size, on the screen, and per other control
+whose border or scroll bars change when painted again. `["browser"]`
 opens the manual's window on a blank page, since the manual itself needs the
 website's docs. `dialog-dpi-restyle` uses both.
 
