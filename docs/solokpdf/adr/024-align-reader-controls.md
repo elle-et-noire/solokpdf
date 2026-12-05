@@ -10,11 +10,11 @@ date: "2026-12-05"
 
 SolokPDF Win32 の既定ツールバーは、幅 430 ピクセルでも主要操作が 1 段に収まる。ページ番号欄と目次の検索欄は高さや内側余白が異なり、隣接する操作に共通の寸法基準がない。同じ幅で目次を開くとサイドバーが窓のほぼ半分を占め、本文が狭くなる。
 
-AI Chat パネルの選択欄、ボタン、入力欄は Windows 標準のコントロールで、枠と角、スクロールバーの形が自前で描くツールバーや目次と異なる。ツールバーのアイコンは線幅 1 の線画だが、タイトルバーのメニュー、タブやパネルを閉じるボタンは別々に描いており、線の太さが揃わない。タイトルバー左端のアプリアイコンは 125% 表示で約 17×13 ピクセルで、図柄の「PDF」を判読できない。目次のページ番号は章名と同じ色で、主従の差がない。
+AI Chat パネルの選択欄、ボタン、入力欄は Windows 標準のコントロールで、枠と角、スクロールバーの形が自前で描くツールバーや目次と異なる。検索バーの入力欄は既定の Light テーマで Windows 標準の白い地と枠のままで、ツールバーのページ番号欄と揃わない。ツールバーのアイコンは線幅 1 の線画だが、タイトルバーのメニュー、タブやパネルを閉じるボタンは別々に描いており、線の太さが揃わない。タイトルバー左端のアプリアイコンは 125% 表示で約 17×13 ピクセルで、図柄の「PDF」を判読できない。目次のページ番号は章名と同じ色で、主従の差がない。
 
 ## 決定
 
-PDF 閲覧時のツールバー、サイドバー、AI Chat パネルに、部品の役割ごとに共通の表示基準を適用する。入力欄、選択欄、ボタンは高さ、内側余白、枠、角の丸みを揃える。操作のアイコンは、タイトルバーのメニューと閉じるボタンを含めて、線幅と表示サイズを揃えた一つの系統にする。タイトルバーにアプリアイコンは置かない。ボタンや行の間隔も揃える。ホバー・押下・選択・キーボードフォーカスは、ライトとダークの両方で状態を見分けられるようにする。寸法は論理単位で定め、DPI に合わせて拡大する。
+PDF 閲覧時のツールバー、検索バー、サイドバー、AI Chat パネルに、部品の役割ごとに共通の表示基準を適用する。入力欄、選択欄、ボタンは高さ、内側余白、枠、角の丸みを揃える。操作のアイコンは、タイトルバーのメニューと閉じるボタンを含めて、線幅と表示サイズを揃えた一つの系統にする。タイトルバーにアプリアイコンは置かない。ボタンや行の間隔も揃える。ホバー・押下・選択・キーボードフォーカスは、ライトとダークの両方で状態を見分けられるようにする。寸法は論理単位で定め、DPI に合わせて拡大する。
 
 文字の大きさは Windows の既定と利用者の設定に従う。ページ番号などの補助情報は、主となる文字より弱い色で示す。
 
@@ -42,11 +42,12 @@ PDF 閲覧時のツールバー、サイドバー、AI Chat パネルに、部�
 
 ## 参照
 
-2026-12-05 に Win32 Debug 版の閲覧画面、Edit PDF、AI Chat を Light と Dark で撮影し、`79eed5dd7` の実装と照合した。狭い窓での表示は 2026-11-29 の確認を参照した。 [B82 の検証](../testing.md#reader-controls-b82)
+2026-12-05 に Win32 Debug 版の閲覧画面、検索バー、Edit PDF、AI Chat を Light と Dark で撮影し、`79eed5dd7` の実装と照合した。狭い窓での表示は 2026-11-29 の確認を参照した。 [B82 の検証](../testing.md#reader-controls-b82)
 
 - ページ番号欄とツールバーの寸法。`BuildToolbarLayout`。 [Toolbar.cpp](../../../src/Toolbar.cpp)
 - 目次検索欄と章名の折り返し。`Search Bookmarks` の入力欄、`SidebarTree::SetWrapText`。 [TableOfContents.cpp](../../../src/TableOfContents.cpp) · [SidebarTree.cpp](../../../src/SidebarTree.cpp)
 - 目次と本文の幅の制約。`RelayoutFrame`。 [SumatraPDF.cpp](../../../src/SumatraPDF.cpp)
+- 検索バーの入力欄の現行仕様。 [Chrome-style tabs](../features.md#chrome-style-tabs)
 - AI Chat の `DropDown`、`Edit`、`NewThemedButton`。 [AIChatPanel.cpp](../../../src/AIChatPanel.cpp) · [DropDown.cpp](../../../src/gui/win/DropDown.cpp)
 - ツールバーのアイコン（24 単位の枠、68 個中 64 個が線幅 1）、`DrawCaptionButton`、`VirtCloseButton`。システムメニューは `CB_SYSTEM_MENU` と `WM_NCRBUTTONUP` の処理。 [SvgIcons.cpp](../../../src/shared/SvgIcons.cpp) · [SumatraPDF.cpp](../../../src/SumatraPDF.cpp) · [VirtCtrl.cpp](../../../src/gui/VirtCtrl.cpp)
 - 文字の大きさ。`GetAppFontSizeForDpi` と `UIFontSize`、`TreeFontSize`。 [AppSettings.cpp](../../../src/shared/AppSettings.cpp)
