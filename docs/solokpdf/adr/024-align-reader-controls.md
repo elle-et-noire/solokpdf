@@ -53,7 +53,7 @@ PDF 閲覧時のツールバー、検索バー、サイドバー、AI Chat パ�
 - 目次検索欄と章名の折り返し。`Search Bookmarks` の入力欄、`SidebarTree::SetWrapText`。 [TableOfContents.cpp](../../../src/TableOfContents.cpp) · [SidebarTree.cpp](../../../src/SidebarTree.cpp)
 - 目次と本文の幅の制約。`RelayoutFrame`。 [SumatraPDF.cpp](../../../src/SumatraPDF.cpp)
 - 検索バーの入力欄の現行仕様。 [Chrome-style tabs](../features.md#chrome-style-tabs)
-- AI Chat の `DropDown`、`Edit`、`NewThemedButton`。 [AIChatPanel.cpp](../../../src/AIChatPanel.cpp) · [DropDown.cpp](../../../src/gui/win/DropDown.cpp)
+- AI Chat の `DropDown`、`Edit`、ChromeCtrl のボタン（`NewCtrlButton`、`ApplyCtrlStyle`）。 [AIChatPanel.cpp](../../../src/AIChatPanel.cpp) · [DropDown.cpp](../../../src/gui/win/DropDown.cpp) · [ChromeCtrl.cpp](../../../src/gui/win/ChromeCtrl.cpp)
 - ツールバーのアイコン（24 単位の枠、68 個中 64 個が線幅 1）、`DrawCaptionButton`、`VirtCloseButton`。システムメニューは `CB_SYSTEM_MENU` と `WM_NCRBUTTONUP` の処理。 [SvgIcons.cpp](../../../src/shared/SvgIcons.cpp) · [SumatraPDF.cpp](../../../src/SumatraPDF.cpp) · [VirtCtrl.cpp](../../../src/gui/VirtCtrl.cpp)
 - 文字の大きさ。`GetAppFontSizeForDpi` と `UIFontSize`、`TreeFontSize`。 [AppSettings.cpp](../../../src/shared/AppSettings.cpp)
 - アプリアイコンの図柄。 [Theme-colored icon](../features.md#theme-colored-icon)
