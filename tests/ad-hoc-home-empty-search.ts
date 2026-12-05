@@ -15,6 +15,7 @@ import {
   captureWindowToPng,
   enumWindows,
   getClassName,
+  getClientRect,
   getControlText,
   getWindowPid,
   sendMessage,
@@ -53,7 +54,16 @@ export async function testit(): Promise<void> {
         assert.deepEqual(state.search, [0, 0, 0, 0]);
         assert.deepEqual(state.views, [0, 0, 0, 0]);
         assert.ok(state.open[2]! > 0);
-        assert.ok((await empty.client.virtTree(getClassName(canvas))).some((row) => row.text === "Open..."));
+        const rows = (await empty.client.virtTree(getClassName(canvas))).filter((row) => row.hwnd === canvas);
+        const text = rows.findIndex((row) => row.text === "Open...");
+        assert.ok(text > 0);
+        // the button is the text's parent, listed before it
+        const button = rows[text - 1]!.rect;
+        const rightMargin = getClientRect(canvas).right - (button.x + button.dx);
+        assert.ok(
+          rightMargin >= state.logo[0]!,
+          `Open button is ${rightMargin} px from the edge, the brand ${state.logo[0]}`,
+        );
       }
     } finally {
       empty.client.close();

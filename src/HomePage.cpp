@@ -123,6 +123,8 @@ static const Str kHomeBrandFont = StrL("Segoe UI Semibold");
 constexpr int kHomeBrandFontSize = 15;
 // the "Open..." link; full and cached layouts must agree
 constexpr int kHomeOpenFontSize = 13;
+// what the Open control's box takes around its icon and text
+constexpr int kHomeOpenPad = 8;
 constexpr int kHomeBrandStripeDx = 3;
 constexpr int kHomeBrandStripeDy = 16;
 constexpr int kHomeBrandStripeGap = 2;
@@ -1625,11 +1627,13 @@ static void LayoutHomePage(HomePageLayout& l, const Vec<FileState*>& fileStates,
         LayoutHomeHeader(hin, hdrRow);
     } else {
         int openDx = hin.openIconDx + hin.openTextGap + hin.openTextDx;
+        // the row ends with the control's box, not its content
+        int openPad = DpiScale(kHomeOpenPad);
         hdrRow.rowX = hin.pageX;
         hdrRow.rowDx = hin.pageDx;
         hdrRow.brandX = hin.pageX;
-        hdrRow.openX = hin.pageX + std::max(0, hin.pageDx - openDx);
-        hdrRow.showBrand = hdrRow.openX >= hdrRow.brandX + hin.brandDx + hin.gapX;
+        hdrRow.openX = hin.pageX + std::max(openPad, hin.pageDx - openDx - openPad);
+        hdrRow.showBrand = hdrRow.openX - openPad >= hdrRow.brandX + hin.brandDx + hin.gapX;
     }
 
     l.rcLogo = {};
@@ -2981,7 +2985,8 @@ static void HomePageSyncChrome(HomePageLayout& l) {
 
     // one click target covering the icon and the link text
     Rect rcOpen = l.rcIconOpen.Union(l.openDoc->lastBounds);
-    rcOpen.Inflate(10, 10);
+    int openPad = DpiScale(kHomeOpenPad);
+    rcOpen.Inflate(openPad, openPad);
     HomeOpenDocCtrl* od = chrome->openDoc;
     od->primary = !showViews;
     od->pixmap = GetCachedPixmapForSvg(Str(gIconFileOpen), l.rcIconOpen.dx, l.rcIconOpen.dy);
