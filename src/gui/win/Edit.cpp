@@ -737,8 +737,7 @@ void Edit::CtrlFieldMsg(ControlBase::WndProcEvent* ev) {
         case WM_MOUSEMOVE:
             if (!ctrlHover) {
                 ctrlHover = true;
-                TRACKMOUSEEVENT tme{sizeof(tme), TME_LEAVE, hwnd, 0};
-                TrackMouseEvent(&tme);
+                TrackMouseLeave(hwnd);
                 RedrawFrame(hwnd);
             }
             return;

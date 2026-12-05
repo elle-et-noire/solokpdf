@@ -168,9 +168,7 @@ void DropDown::PlaceCtrlEdit() {
 void DropDown::SetCtrlHover(bool on) {
     if (!on) {
         // the mouse may have gone from the edit to the arrow, or the other way
-        POINT pt{};
-        GetCursorPos(&pt);
-        on = HwndWindowRect(hwnd).Contains({pt.x, pt.y});
+        on = HwndWindowRect(hwnd).Contains(GetCursorPosition());
     }
     if (on == ctrlHover) {
         return;
@@ -180,8 +178,7 @@ void DropDown::SetCtrlHover(bool on) {
 }
 
 static void TrackLeave(HWND hwnd) {
-    TRACKMOUSEEVENT tme{sizeof(tme), TME_LEAVE, hwnd, 0};
-    TrackMouseEvent(&tme);
+    TrackMouseLeave(hwnd);
 }
 
 static LRESULT CALLBACK ChromeDropDownProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR id, DWORD_PTR data) {

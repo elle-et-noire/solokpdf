@@ -195,11 +195,18 @@ async function checkPending(engine: string, input: Input, action: Action): Promi
         invoke();
         if (action === "reload" || action === "close" || action === "window-close") {
           let dialog = 0;
-          await until(() => {
-            dialog = findPrompt();
-            return dialog !== 0;
-          }, `${label}: input discarded without a save prompt`);
-          if (!dialog) throw new Error(`${label}: input discarded without a save prompt`);
+          try {
+            await until(() => {
+              dialog = findPrompt();
+              return dialog !== 0;
+            }, "no prompt");
+          } catch {
+            // tell a slow prompt (input still pending) from a discard
+            const dump = await state(client).catch((e) => `state failed: ${e}`);
+            const pending = isWindowVisible(editor) || dump.includes("modified=1");
+            const what = pending ? "no save prompt yet, input still pending" : "input discarded without a save prompt";
+            throw new Error(`${label}: ${what}: ${dump.split("\n")[0]}`);
+          }
           postMessage(dialog, kClickButton, kCancel, 0);
           await until(() => !isWindowVisible(dialog), "Cancel did not close prompt");
           await readValue(client, input, expected);

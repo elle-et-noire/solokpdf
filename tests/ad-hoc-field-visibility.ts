@@ -67,15 +67,17 @@ function visibleChildren(parent: number, cls: string): number[] {
 }
 
 // share of the second most common color inside the combobox's 1px border
-function secondToneShare(owner: number, combo: number): { share: number; colors: string } {
+// inside the frame: a focused field's accent ring (ADR-026, 2 DIP) isn't a second fill
+function secondToneShare(owner: number, combo: number, dpi = 100): { share: number; colors: string } {
   const c = captureWindowPixels(owner, "window");
   if (!c) throw new Error("capture failed");
   const o = getWindowRect(owner);
   const r = getWindowRect(combo);
+  const inset = Math.max(Math.round((2 * dpi) / 100), 2) + 1;
   const counts = new Map<number, number>();
   let n = 0;
-  for (let y = r.top - o.top + 1; y < r.bottom - o.top - 1; y++) {
-    for (let x = r.left - o.left + 1; x < r.right - o.left - 1; x++) {
+  for (let y = r.top - o.top + inset; y < r.bottom - o.top - inset; y++) {
+    for (let x = r.left - o.left + inset; x < r.right - o.left - inset; x++) {
       const i = (y * c.w + x) * 4;
       const rgb = (c.data[i + 2]! << 16) | (c.data[i + 1]! << 8) | c.data[i]!;
       counts.set(rgb, (counts.get(rgb) ?? 0) + 1);
@@ -153,7 +155,7 @@ async function checkCase(theme: string, dpi: number, pdf: string, errors: string
     if (!bar) {
       errors.push(`${tag}: no find bar`);
     } else {
-      const r = secondToneShare(bar.hwnd, visibleChildren(bar.hwnd, "ComboBox")[0]!);
+      const r = secondToneShare(bar.hwnd, visibleChildren(bar.hwnd, "ComboBox")[0]!, dpi);
       out.push(`find ${r.colors}`);
       if (r.share > kMaxSecondTone) errors.push(`${tag}: find box is two-tone (${r.colors})`);
     }
