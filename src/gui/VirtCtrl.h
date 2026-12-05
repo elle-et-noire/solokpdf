@@ -814,6 +814,16 @@ struct VirtIconButton : VirtCtrl {
 
 VirtIconButton* AsVirtIconButton(ILayout*);
 
+// glyphs drawn as toolbar icons (ADR-024)
+enum class ChromeIcon {
+    Close,
+    Plus,
+};
+
+// implemented by each app
+int ChromeIconPx(int dpi);
+Pixmap* ChromeIconPixmap(ChromeIcon, int px, Color fg);
+
 // The ✕ that closes or removes something, styled like the tab close button: a
 // gray ✕ that turns white on a red circle when hovered. `withCircle` also fills
 // the circle when not hovered, which is what keeps it readable on top of
@@ -821,6 +831,8 @@ VirtIconButton* AsVirtIconButton(ILayout*);
 // colors: kColClose*
 struct VirtCloseButton : VirtCtrl {
     bool withCircle = false;
+    // > 0: the ✕ is the toolbar icon at this size (ChromeIconPx), else drawn lines
+    int iconPx = 0;
     Size idealSize;
 
     VirtCloseButton();

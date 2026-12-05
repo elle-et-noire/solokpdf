@@ -247,6 +247,16 @@ white on a red circle. Minimize, maximize and close are 46 DIP wide, as Windows
 button's red reaches the window's top and outer edges, as in Windows 11
 (upstream stopped 1–2 px short); those border pixels still resize.
 
+The title bar's menu button, minimize, maximize or restore and close, the tabs'
+✕ and "+", and the ✕ in the sidebar and AI Chat headers are toolbar icons
+(ADR-024): 24-unit SVGs with a 1-unit stroke, at the toolbar's icon size
+(`ToolbarSize` scaled by DPI, rounded up to 4 px), drawn through the toolbar's
+renderer. Upstream drew each its own way (a hamburger of bars an eighth of the
+caption tall, Segoe Fluent outlines, 2 px lines for the tab ✕), and SolokPDF
+had 1 px pixel-grid window glyphs and a solid 2 px "+". The window glyphs are
+as wide as the ✕ (12 units). Notifications, Home thumbnails, Keyboard Shortcuts
+and the signature bar keep the drawn ✕.
+
 The menu bar beside the tabs takes the title bar color and `TextColor`; a
 hovered or open menu takes the selected tab's color (`StripSelectedColor`),
 so it is the canvas with the toolbar hidden. The native menu bar above the

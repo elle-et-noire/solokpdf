@@ -175,6 +175,9 @@ void TabCtrl::SetBounds(Rect r) {
     int dy = r.dy;
 
     int closeDx = CloseGlyphDx(dy);
+    // the ✕ is the toolbar's icon at the toolbar's size (ADR-024)
+    closeBtn->iconPx = ChromeIconPx(DpiGetForHwnd(hwnd));
+    closeDx = std::max(closeDx, std::min(closeBtn->iconPx, dy));
     int closeDy = closeDx;
     int closePad = CloseGlyphPad(closeDx);
     // Keep the glyph inside the tab when tabs are very narrow.
@@ -387,6 +390,12 @@ void TabsPlusBtn::Paint(VirtPaintCtx& ctx) {
         gfx->FillRect(r, bgCol);
     }
     Color col = TabTextColorForBackground(tabsCtrl->GetColor(kColTabText), bgCol);
+    // the toolbar's + icon (ADR-024)
+    int px = std::min({ChromeIconPx(DpiGetForHwnd(GetHwnd())), r.dx, r.dy});
+    if (Pixmap* icon = px > 0 ? ChromeIconPixmap(ChromeIcon::Plus, px, col) : nullptr) {
+        gfx->DrawPixmap(icon, {r.x + (r.dx - px) / 2, r.y + (r.dy - px) / 2, px, px});
+        return;
+    }
     int cx = r.x + (r.dx / 2);
     int cy = r.y + (r.dy / 2);
     int arm = r.dy / 5;

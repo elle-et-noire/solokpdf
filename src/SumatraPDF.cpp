@@ -7344,8 +7344,6 @@ void OpenNextPrevFileInFolder(MainWindow* win, bool forward, Str pathToDelete) {
 }
 
 constexpr int kFrameBorderSize = 1;
-// size (DIP) of the min/max/restore/close caption glyphs
-constexpr int kCaptionGlyphDip = 10;
 // width (DIP) of min/max/restore/close, as Windows 11 draws them
 constexpr int kCaptionBtnDxDip = 46;
 
@@ -13452,148 +13450,18 @@ void RelayoutCaption(MainWindow* win) {
     UpdateTabWidth(win);
 }
 
-enum class CaptionSysButtonKind {
-    Minimize,
-    Maximize,
-    Restore,
-    Close,
-};
-
-// Segoe Fluent Icons close (U+E8BB) outline data extracted once from
-// SegoeIcons.ttf at 2048 em units. Rendered with GDI+ so the caption button
-// matches Win11 style without relying on the system font.
-
-constexpr float kCaptionGlyphEm = 2048.0f;
-
-struct PathBuilder {
-    Gdiplus::GraphicsPath* path = nullptr;
-    float cx = 0;
-    float cy = 0;
-
-    void MoveTo(float x, float y) {
-        ReportIf(!path);
-        path->StartFigure();
-        cx = x;
-        cy = y;
-    }
-
-    void LineTo(float x, float y) {
-        ReportIf(!path);
-        path->AddLine(cx, cy, x, y);
-        cx = x;
-        cy = y;
-    }
-
-    void CurveTo(float x1, float y1, float x2, float y2, float x3, float y3) {
-        ReportIf(!path);
-        path->AddBezier(cx, cy, x1, y1, x2, y2, x3, y3);
-        cx = x3;
-        cy = y3;
-    }
-
-    void ClosePath() {
-        ReportIf(!path);
-        path->CloseFigure();
-    }
-};
-
-static void BuildClosePath(Gdiplus::GraphicsPath* path) {
-    PathBuilder b{path};
-    b.MoveTo(1024, 879);
-    b.LineTo(175, 30);
-    b.CurveTo(155, 10, 131, 0, 103, 0);
-    b.CurveTo(73.6667f, 0, 49.1667f, 9.83333f, 29.5f, 29.5f);
-    b.CurveTo(9.83333f, 49.1667f, 0, 73.6667f, 0, 103);
-    b.CurveTo(0, 131, 10, 155, 30, 175);
-    b.LineTo(879, 1024);
-    b.LineTo(30, 1873);
-    b.CurveTo(10, 1893, 0, 1917.33f, 0, 1946);
-    b.CurveTo(0, 1960, 2.66667f, 1973.33f, 8, 1986);
-    b.CurveTo(13.3333f, 1998.67f, 20.6667f, 2009.5f, 30, 2018.5f);
-    b.CurveTo(39.3333f, 2027.5f, 50.3333f, 2034.67f, 63, 2040);
-    b.CurveTo(75.6667f, 2045.33f, 89, 2048, 103, 2048);
-    b.CurveTo(131, 2048, 155, 2038, 175, 2018);
-    b.LineTo(1024, 1169);
-    b.LineTo(1873, 2018);
-    b.CurveTo(1893, 2038, 1917.33f, 2048, 1946, 2048);
-    b.CurveTo(1960, 2048, 1973.17f, 2045.33f, 1985.5f, 2040);
-    b.CurveTo(1997.83f, 2034.67f, 2008.67f, 2027.33f, 2018, 2018);
-    b.CurveTo(2027.33f, 2008.67f, 2034.67f, 1997.83f, 2040, 1985.5f);
-    b.CurveTo(2045.33f, 1973.17f, 2048, 1960, 2048, 1946);
-    b.CurveTo(2048, 1917.33f, 2038, 1893, 2018, 1873);
-    b.LineTo(1169, 1024);
-    b.LineTo(2018, 175);
-    b.CurveTo(2038, 155, 2048, 131, 2048, 103);
-    b.CurveTo(2048, 89, 2045.33f, 75.6667f, 2040, 63);
-    b.CurveTo(2034.67f, 50.3333f, 2027.5f, 39.3333f, 2018.5f, 30);
-    b.CurveTo(2009.5f, 20.6667f, 1998.67f, 13.3333f, 1986, 8);
-    b.CurveTo(1973.33f, 2.66667f, 1960, 0, 1946, 0);
-    b.CurveTo(1917.33f, 0, 1893, 10, 1873, 30);
-    b.ClosePath();
-}
-
-// Minimize, maximize and restore are axis-aligned strokes: filled integer
-// rects keep them on the pixel grid, where scaled outlines blur.
-static void DrawCaptionGridGlyph(HDC hdc, CaptionSysButtonKind kind, Rect rc, Color iconCol, int iconPx) {
-    int stroke = DpiScale(1);
-    if (stroke < 1) {
-        stroke = 1;
-    }
-    int x = rc.x + (rc.dx - iconPx) / 2;
-    int y = rc.y + (rc.dy - iconPx) / 2;
-
-    Gdiplus::Graphics gfx(hdc);
-    gfx.SetSmoothingMode(Gdiplus::SmoothingModeNone);
-    Gdiplus::SolidBrush br(Gdiplus::Color(GetRValue(iconCol), GetGValue(iconCol), GetBValue(iconCol)));
-    auto frame = [&](int fx, int fy, int size) {
-        gfx.FillRectangle(&br, fx, fy, size, stroke);
-        gfx.FillRectangle(&br, fx, fy + size - stroke, size, stroke);
-        gfx.FillRectangle(&br, fx, fy, stroke, size);
-        gfx.FillRectangle(&br, fx + size - stroke, fy, stroke, size);
-    };
-
-    if (kind == CaptionSysButtonKind::Minimize) {
-        gfx.FillRectangle(&br, x, y + (iconPx - stroke) / 2, iconPx, stroke);
+// The caption's glyphs are toolbar icons (ADR-024): same SVGs, size and
+// renderer, centered in the button.
+static void DrawCaptionIcon(MainWindow* win, HDC hdc, const char* svg, Rect rc, Color col) {
+    int px = std::min({ChromeIconPx(DpiGetForHwnd(win->hwndFrame)), rc.dx, rc.dy});
+    Pixmap* icon = px > 0 ? GetCachedPixmapForSvg(Str(svg), px, px, col) : nullptr;
+    if (!icon) {
         return;
     }
-    if (kind == CaptionSysButtonKind::Maximize) {
-        frame(x, y, iconPx);
-        return;
-    }
-
-    // restore: a front square at the bottom left, the top and right edges of
-    // the one behind it; 1638/2048 of the glyph, as in Segoe Fluent Icons
-    int front = (iconPx * 1638 + 1024) / 2048;
-    int back = iconPx - front;
-    frame(x, y + back, front);
-    gfx.FillRectangle(&br, x + back, y, iconPx - back, stroke);
-    gfx.FillRectangle(&br, x + iconPx - stroke, y, stroke, front);
-}
-
-static void DrawCaptionSysButtonGlyph(HDC hdc, CaptionSysButtonKind kind, Rect rc, Color iconCol, int iconPx) {
-    if (iconPx < 1) {
-        return;
-    }
-    if (kind != CaptionSysButtonKind::Close) {
-        DrawCaptionGridGlyph(hdc, kind, rc, iconCol, iconPx);
-        return;
-    }
-    Gdiplus::GraphicsPath path(Gdiplus::FillModeAlternate);
-    BuildClosePath(&path);
-
-    float scale = (float)iconPx / kCaptionGlyphEm;
-    float ox = (float)rc.x + (((float)rc.dx - (float)iconPx) / 2.0f);
-    float oy = (float)rc.y + (((float)rc.dy + (float)iconPx) / 2.0f);
-
-    Gdiplus::Matrix m;
-    m.Translate(ox, oy);
-    m.Scale(scale, -scale);
-    path.Transform(&m);
-
-    Gdiplus::Graphics gfx(hdc);
-    gfx.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
-    Gdiplus::SolidBrush br(Gdiplus::Color(GetRValue(iconCol), GetGValue(iconCol), GetBValue(iconCol)));
-    gfx.FillPath(&br, &path);
+    // through Gfx, as the toolbar draws them: a plain alpha blit comes out heavier
+    Gfx* gfx = GfxCreate(hdc);
+    gfx->DrawPixmap(icon, {rc.x + (rc.dx - px) / 2, rc.y + (rc.dy - px) / 2, px, px});
+    delete gfx;
 }
 
 static void DrawCaptionButton(MainWindow* win, HDC hdc, ButtonInfo* bi) {
@@ -13665,21 +13533,20 @@ static void DrawCaptionButton(MainWindow* win, HDC hdc, ButtonInfo* bi) {
             iconCol = ThemeWindowTextColor();
         }
 
-        // Windows 11 style caption glyphs (Segoe Fluent Icons outlines)
-        CaptionSysButtonKind kind = CaptionSysButtonKind::Close;
+        const char* svg = gIconClose;
         switch (button) {
             case CB_MINIMIZE:
-                kind = CaptionSysButtonKind::Minimize;
+                svg = gIconWinMinimize;
                 break;
             case CB_MAXIMIZE:
-                kind = CaptionSysButtonKind::Maximize;
+                svg = gIconWinMaximize;
                 break;
             case CB_RESTORE:
-                kind = CaptionSysButtonKind::Restore;
+                svg = gIconWinRestore;
                 break;
         }
-        int iconPx = DpiScale(kCaptionGlyphDip);
-        DrawCaptionSysButtonGlyph(hdc, kind, rc, iconCol, iconPx);
+        gfx.Flush(Gdiplus::FlushIntentionSync);
+        DrawCaptionIcon(win, hdc, svg, rc, iconCol);
     } else if (button == CB_MENU) {
         if (win->isMenuOpen) {
             stateId = CBS_PUSHED;
@@ -13693,15 +13560,8 @@ static void DrawCaptionButton(MainWindow* win, HDC hdc, ButtonInfo* bi) {
         }
         SolidBrush bgBrMenu(GdiRgbFromColor(bgc));
         gfx.FillRectangle(&bgBrMenu, rButton.x, rButton.y, rButton.dx, rButton.dy);
-        Color c = ThemeWindowTextColor();
-        u8 r, g, b;
-        UnpackColor(c, r, g, b);
-        float width = floorf((float)rc.dy / 8.0f);
-        Pen p(Gdiplus::Color(r, g, b), width);
-        rc.Inflate(-(int)lroundf((float)rc.dx * 0.2f), -(int)lroundf((float)rc.dy * 0.3f));
-        for (int i = 0; i < 3; i++) {
-            gfx.DrawLine(&p, rc.x, rc.y + (i * rc.dy / 2), rc.x + rc.dx, rc.y + (i * rc.dy / 2));
-        }
+        gfx.Flush(Gdiplus::FlushIntentionSync);
+        DrawCaptionIcon(win, hdc, gIconMenu, rc, ThemeWindowTextColor());
     } else if (button == CB_SYSTEM_MENU) {
         SolidBrush bgBrSys(GdiRgbFromColor(ThemeTabStripColor()));
         gfx.FillRectangle(&bgBrSys, rButton.x, rButton.y, rButton.dx, rButton.dy);

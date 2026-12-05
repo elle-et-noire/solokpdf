@@ -238,6 +238,20 @@ void UpdateToolbarButtonsToolTipsForWindow(MainWindow* win) {
     }
 }
 
+// Caption, tab and panel glyphs are toolbar icons (ADR-024): the same 24-unit
+// SVGs at the toolbar's size, from the same renderer, so their strokes match.
+int ChromeIconPx(int dpi) {
+    if (dpi <= 0) {
+        dpi = DpiGet();
+    }
+    return RoundUp(DpiScaleByDpi(dpi, gSettings->toolbarSize), 4);
+}
+
+Pixmap* ChromeIconPixmap(ChromeIcon icon, int px, Color fg) {
+    const char* svg = icon == ChromeIcon::Plus ? gIconPlus : gIconClose;
+    return GetCachedPixmapForSvg(Str(svg), px, px, fg);
+}
+
 static void SetToolbarButtonImageByIdx(MainWindow* win, int idx, const char* icon) {
     VirtCtrl* w = ToolbarItemAt(win, idx);
     if (!w) {

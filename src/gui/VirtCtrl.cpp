@@ -3283,6 +3283,17 @@ void VirtCloseButton::Paint(VirtPaintCtx& ctx) {
     }
 
     Color xcol = GetColor(isHover ? kColCloseXHover : kColCloseX);
+    // the toolbar's ✕ icon, centered; shrunk only if the button is smaller
+    int px = std::min({iconPx, r.dx, r.dy});
+    Pixmap* icon = px > 0 ? ChromeIconPixmap(ChromeIcon::Close, px, xcol) : nullptr;
+    if (icon) {
+        int x = r.x + (r.dx - px) / 2;
+        if (mirrorDx) {
+            x = mirrorDx - x - px;
+        }
+        gfx->DrawPixmap(icon, {x, r.y + (r.dy - px) / 2, px, px});
+        return;
+    }
     int pad = r.dx / 3;
     gfx->DrawLineAA({mirrorX(r.x + pad), r.y + pad}, {mirrorX(r.x + r.dx - pad), r.y + r.dy - pad}, xcol, 2.0f, a);
     gfx->DrawLineAA({mirrorX(r.x + r.dx - pad), r.y + pad}, {mirrorX(r.x + pad), r.y + r.dy - pad}, xcol, 2.0f, a);
@@ -3311,6 +3322,11 @@ void ApplyCloseButtonDpi(VirtCloseButton* closeBtn, int dpi) {
     }
     int pad = DpiScaleByDpi(dpi, kLabelPad);
     int btnDx = DpiScaleByDpi(dpi, kCloseBtnDx);
+    // the toolbar's ✕ where the app has its icons (ADR-024)
+    closeBtn->iconPx = ChromeIconPx(dpi);
+    if (closeBtn->iconPx > 0) {
+        btnDx = closeBtn->iconPx;
+    }
     int gap = DpiScaleByDpi(dpi, kCloseBtnGapDx);
     // the padding is part of the ideal size, so it enlarges the hit area
     // without shrinking the ✕ itself

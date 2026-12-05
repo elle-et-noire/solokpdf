@@ -69,6 +69,11 @@ extern const char* gIconAnnotFileAttachment;
 extern const char* gIconTrash;
 extern const char* gIconArrowUp;
 extern const char* gIconHome;
+extern const char* gIconMenu;
+extern const char* gIconPlus;
+extern const char* gIconWinMinimize;
+extern const char* gIconWinMaximize;
+extern const char* gIconWinRestore;
 
 struct Pixmap;
 

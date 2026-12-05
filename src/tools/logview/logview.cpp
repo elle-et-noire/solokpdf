@@ -47,6 +47,15 @@ void log(Str s) {
 // base's ReportIf() references this crash-reporting hook; we don't crash-report.
 void _uploadDebugReport(Str, Str, bool) {}
 
+// no toolbar icons here: VirtCloseButton draws its own ✕
+int ChromeIconPx(int) {
+    return 0;
+}
+
+Pixmap* ChromeIconPixmap(ChromeIcon, int, Color) {
+    return nullptr;
+}
+
 // opt into the v6 common controls (themed edit box / buttons = modern look).
 // combined with InitCommonControlsEx() at startup.
 #pragma comment(linker,                                                                                          \

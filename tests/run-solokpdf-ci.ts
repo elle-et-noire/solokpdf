@@ -106,8 +106,7 @@ import { testit as dialogTargetReentry } from "./dialog-target-reentry.ts";
 import { testit as pendingDocumentInput } from "./pending-document-input.ts";
 import { testit as quitPendingInput } from "./ad-hoc-quit-pending-input.ts";
 import { testit as findTabSwitch } from "./ad-hoc-find-tab-switch.ts";
-import { testit as tabPlusCrisp } from "./ad-hoc-tab-plus-crisp.ts";
-import { testit as captionGlyphsCrisp } from "./ad-hoc-caption-glyphs-crisp.ts";
+import { testit as captionGlyphs } from "./ad-hoc-caption-glyphs.ts";
 import { testit as menuButtonHover } from "./ad-hoc-menu-button-hover.ts";
 import { testit as captionCloseEdge } from "./ad-hoc-caption-close-edge.ts";
 import { testit as treeChevrons } from "./ad-hoc-tree-chevrons.ts";
@@ -131,8 +130,7 @@ const tests: NamedTest[] = [
   ["pending-document-input", pendingDocumentInput],
   ["ad-hoc-quit-pending-input", quitPendingInput],
   ["ad-hoc-find-tab-switch", findTabSwitch],
-  ["ad-hoc-tab-plus-crisp", tabPlusCrisp],
-  ["ad-hoc-caption-glyphs-crisp", captionGlyphsCrisp],
+  ["ad-hoc-caption-glyphs", captionGlyphs],
   ["ad-hoc-menu-button-hover", menuButtonHover],
   ["ad-hoc-caption-close-edge", captionCloseEdge],
   ["ad-hoc-tree-chevrons", treeChevrons],

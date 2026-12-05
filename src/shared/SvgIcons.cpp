@@ -699,3 +699,35 @@ const char* gIconHome =
   <path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7" />
   <path d="M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6" />
 </svg>)";
+
+// https://github.com/tabler/tabler-icons/blob/main/icons/outline/menu-2.svg
+const char* gIconMenu =
+    R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M4 6l16 0" />
+  <path d="M4 12l16 0" />
+  <path d="M4 18l16 0" />
+</svg>)";
+
+// https://github.com/tabler/tabler-icons/blob/main/icons/outline/plus.svg
+const char* gIconPlus =
+    R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M12 5l0 14" />
+  <path d="M5 12l14 0" />
+</svg>)";
+
+// the window buttons, as wide as gIconClose's x (Windows 11's are square too)
+const char* gIconWinMinimize =
+    R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M6 12l12 0" />
+</svg>)";
+
+const char* gIconWinMaximize =
+    R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <rect x="6" y="6" width="12" height="12" rx="1" />
+</svg>)";
+
+const char* gIconWinRestore =
+    R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <rect x="6" y="8" width="10" height="10" rx="1" />
+  <path d="M8 8v-1a1 1 0 0 1 1 -1h8a1 1 0 0 1 1 1v8a1 1 0 0 1 -1 1h-1" />
+</svg>)";
