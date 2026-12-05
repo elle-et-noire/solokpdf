@@ -3066,6 +3066,10 @@ static void StyleChatControls(MainWindow* win) {
     VirtButton* btns[] = {win->aiChatAddSource, win->aiChatRemoveSource, win->aiChatRemoveImage};
     for (VirtButton* b : btns) {
         ApplyCtrlStyle(b, CtrlSurface::Chrome, font, dpi);
+        // a panel narrower than the button shrinks it (Wrap)
+        if (b) {
+            b->ellipsis = true;
+        }
     }
     SetLayoutGaps(win->aiChatLayout, DpiScaleByDpi(dpi, kCtrlGapDip), DpiScaleByDpi(dpi, kCtrlRowGapDip));
 }

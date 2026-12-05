@@ -1,0 +1,59 @@
+// A narrow AI Chat panel shrinks a button wider than it, such as "Add PDF…"
+// at 200%, instead of clipping it at the panel's edge (ADR-024).
+//
+// Run: bun tests/ai-chat-narrow-wrap.ts [--no-build]
+
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { cmdId, makePdf, pollUntil, runStandalone, USE_NG, writeAppdata } from "./util.ts";
+import { killAndWait, launchControlled, sendCommandSync } from "./win-automation.ts";
+
+const kDpi = 200;
+// px: narrower than "Add PDF…" at kDpi
+const kChatDx = 150;
+
+// the visible items of the panel's layout that reach past its right edge
+function overflowing(raw: string): { panelDx: number; over: string[] } {
+  const root = /^layout path=aiChat kind=\w+ visibility=0 rect=-?\d+,-?\d+,(\d+),/m.exec(raw);
+  const panelDx = root ? +root[1]! : 0;
+  const over: string[] = [];
+  for (const m of raw.matchAll(/^layout path=(aiChat\/\S+) kind=(\w+) visibility=0 rect=(-?\d+),-?\d+,(\d+),/gm)) {
+    if (+m[3]! + +m[4]! > panelDx) over.push(`${m[1]} ${m[2]} ${m[3]}+${m[4]}`);
+  }
+  return { panelDx, over };
+}
+
+export async function testit(): Promise<void> {
+  if (USE_NG) {
+    console.log("SKIP ai-chat-narrow-wrap: Win32 layout");
+    return;
+  }
+  const appdata = writeAppdata(
+    "ai-chat-narrow-wrap",
+    `ShowToc = false\nAIChatSidebarDx = ${kChatDx}\nRestoreSession = false\n`,
+  );
+  const pdf = join(appdata, "a.pdf");
+  writeFileSync(pdf, makePdf(2, 601, 0, 0), "latin1");
+  const { proc, client, frame } = await launchControlled(["-appdata", appdata, "-window-pos", "900x700@0x0", pdf], {
+    env: { SUMATRA_DPI_OVERRIDE: String(kDpi) },
+  });
+  try {
+    await client.waitForRenderIdle();
+    await client.setNotificationsEnabled(false);
+    sendCommandSync(frame, cmdId("CmdAIChatWithCustomAPI"));
+    const got = await pollUntil(
+      async () => overflowing((await client.layout()).raw),
+      (r) => r.panelDx > 0 && r.over.length === 0,
+      { error: (r) => `ai-chat-narrow-wrap: past the ${r.panelDx}px panel: ${r.over.join(", ")}` },
+    );
+    console.log(`ai-chat-narrow-wrap: OK (panel ${got.panelDx}px)`);
+  } finally {
+    await client.quit().catch(() => {});
+    client.close();
+    await killAndWait(proc);
+  }
+}
+
+if (import.meta.main) {
+  await runStandalone(testit);
+}

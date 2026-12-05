@@ -1580,7 +1580,10 @@ Size Wrap::Layout(const Constraints bc) {
             continue;
         }
         v.size = v.layout->Layout(cbc);
-        if (v.flex > 0 && v.size.dx > maxWidth) v.size = v.layout->Layout(cbc.TightenWidth(maxWidth));
+        // a child wider than the row takes the row: a button ellipsizes rather than clips
+        if (v.size.dx > maxWidth) {
+            v.size = v.layout->Layout(cbc.TightenWidth(maxWidth));
+        }
     }
 
     PackRows(maxWidth);
