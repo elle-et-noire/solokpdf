@@ -4,7 +4,7 @@ import { ControlCommand, type ControlClient } from "./control.ts";
 import { websiteDocsDir } from "../cmd/util.ts";
 import { IS_MAC } from "./host.ts";
 import { cmdId, EXE, pollUntil, runStandalone, tmpPath, USE_NG } from "./util.ts";
-import { killAndWait, launchControlled, sendCommand } from "./win-automation.ts";
+import { clickAt, killAndWait, launchControlled, sendCommand } from "./win-automation.ts";
 import {
   enumChildWindows,
   enumWindows,
@@ -231,6 +231,8 @@ async function originalUi(pid: number, client: ControlClient) {
       return (getWindowRect(scriptEdit()).top - addBottom) / (last.bottom - last.top);
     },
     async checkBorder() {
+      // Add argument focuses the new field: its outline is the focus ring
+      await clickAt(scriptEdit(), 10, 10, 100);
       const fields = argEdits();
       const outer = getWindowRect(dialog);
       const sample = (h: number) => {
