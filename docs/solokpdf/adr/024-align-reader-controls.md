@@ -44,6 +44,8 @@ PDF 閲覧時のツールバー、検索バー、サイドバー、AI Chat パ�
 
 2026-12-05 に Win32 Debug 版の閲覧画面、検索バー、Edit PDF、AI Chat を Light と Dark で撮影し、`79eed5dd7` の実装と照合した。狭い窓での表示は 2026-11-29 の確認を参照した。 [B82 の検証](../testing.md#reader-controls-b82)
 
+2026-12-05 に part A（タイトルバーのアイコン、操作用の記号、目次のページ番号、狭い窓）を `27850e995`、`122230bd4`、`08b2af92b`、`f8cae4812`、`0f3733d0e` で実装し、Win32 Debug 版を非表示デスクトップで Light と Dark、100% と 150%、幅 960 と 430 DIP、目次を開いた状態で撮影した。各変更を戻した版で次のテストが失敗し、戻さない版で成功することを確かめた。 [issue-6261.ts](../../../tests/issue-6261.ts) · [ad-hoc-caption-glyphs.ts](../../../tests/ad-hoc-caption-glyphs.ts) · [sidebar-theme-colors.ts](../../../tests/sidebar-theme-colors.ts) · [issue-1139.ts](../../../tests/issue-1139.ts)
+
 - ページ番号欄とツールバーの寸法。`BuildToolbarLayout`。 [Toolbar.cpp](../../../src/Toolbar.cpp)
 - 目次検索欄と章名の折り返し。`Search Bookmarks` の入力欄、`SidebarTree::SetWrapText`。 [TableOfContents.cpp](../../../src/TableOfContents.cpp) · [SidebarTree.cpp](../../../src/SidebarTree.cpp)
 - 目次と本文の幅の制約。`RelayoutFrame`。 [SumatraPDF.cpp](../../../src/SumatraPDF.cpp)
