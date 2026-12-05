@@ -47,11 +47,17 @@ static void ReplaceDropDownItems(HWND hwnd, StrVec& items) {
     }
 }
 
-// On WM_SIZE a combo box re-sets its edit's text (to the same string) and
-// leaves all of it selected. Any relayout around us - the find bar's "n / m"
-// slot widening as the count comes in - would then wipe out what the user is
-// typing, so put the caret back where it was (issue #6068).
-static LRESULT CALLBACK DropDownProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR) {
+static void EditSelection(HWND edit, DWORD* start, DWORD* end) {
+    SendMessageW(edit, EM_GETSEL, (WPARAM)start, (LPARAM)end);
+}
+
+// On WM_SIZE, a font or a text a combo box re-sets its edit's text and leaves
+// all of it selected. Any relayout around us - the find bar's "n / m" slot
+// widening as the count comes in - would then wipe out what the user is
+// typing, so put the caret back where it was (issue #6068). Without the focus
+// keep the selection whatever the combo does: its edit shows one even then
+// (ES_NOHIDESEL), and Windows clears it when the focus leaves.
+static LRESULT CALLBACK DropDownProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR data) {
     if (IsTestClipboardMode() && (msg == WM_COPY || msg == WM_CUT || msg == WM_PASTE)) {
         COMBOBOXINFO info{};
         info.cbSize = sizeof(info);
@@ -60,13 +66,24 @@ static LRESULT CALLBACK DropDownProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, 
         }
         return 0;
     }
-    if (msg != WM_SIZE) {
+    HWND edit = (HWND)data;
+    if (msg == WM_DESTROY || msg == WM_NCDESTROY || edit == hwnd || !IsWindow(edit)) {
         return DefSubclassProc(hwnd, msg, wp, lp);
     }
-    int start = 0, end = 0;
-    CbEditGetSelection(hwnd, start, end);
+    DWORD start = 0, end = 0;
+    EditSelection(edit, &start, &end);
     LRESULT res = DefSubclassProc(hwnd, msg, wp, lp);
-    CbEditSelectText(hwnd, start, end);
+    bool focused = HwndIsFocused(edit);
+    if (msg == CB_SETEDITSEL || (focused && msg != WM_SIZE)) {
+        return res;
+    }
+    DWORD start2 = 0, end2 = 0;
+    EditSelection(edit, &start2, &end2);
+    bool changed = start2 != start || end2 != end;
+    // unfocused, only a selection the combo made: clearing one is Windows' own
+    if (changed && (focused || start2 != end2)) {
+        SendMessageW(edit, EM_SETSEL, (WPARAM)start, (LPARAM)end);
+    }
     return res;
 }
 
@@ -831,7 +848,7 @@ HWND DropDown::Create(const CreateArgs& args) {
 
     // SetDropDownItems(hwnd, items);
     if (HWND hwndEdit = CbEditHwnd(hwnd)) {
-        SetWindowSubclass(hwnd, DropDownProc, 0, 0);
+        SetWindowSubclass(hwnd, DropDownProc, 0, (DWORD_PTR)hwndEdit);
         SetWindowSubclass(hwndEdit, DropDownEditProc, 0, 0);
     }
     CbSetCurrentSelection(hwnd, -1);

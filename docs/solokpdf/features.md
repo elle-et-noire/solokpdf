@@ -360,7 +360,8 @@ Inverse Search, Save Image and Advanced Settings' value editor, which shows
 its frame instead of the edit's underline (before: Windows' drop-downs). An
 editable drop-down keeps its text inside the frame after a theme change
 (before: darkmodelib's restyle moved it over the focus ring), and its height
-(before: 2 DIP shorter than a field). The other dialog fields (Page Grid, eBook
+(before: 2 DIP shorter than a field). Without the focus it shows no selection
+(before: a resize or a new scale left its text highlighted). The other dialog fields (Page Grid, eBook
 Settings, Sign Document, Add Favorite, Change Color, Open from URL, the
 password prompt, Save Tab Group, the online API key, the PDF tools' and Save
 Image's destination, Merge's page and PDF Script's arguments) take it too, as

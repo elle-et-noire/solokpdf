@@ -3,7 +3,7 @@
 // and the manual have their own WM_DPICHANGED handlers; Zoom and Page Grid
 // use the one every NewDlgButton dialog shares. The change is delivered with
 // TestDpi "window", as Windows sends it. After each change every field's frame
-// spans its whole width.
+// spans its whole width and an unfocused editable drop-down shows no selection.
 //
 // Run: bun tests/dialog-dpi-restyle.ts [--no-build]
 
@@ -18,6 +18,7 @@ import {
   enumChildWindows,
   enumWindows,
   getClassName,
+  getFocusedHwnd,
   getParentWindow,
   getWorkArea,
   getWindowPid,
@@ -35,6 +36,7 @@ const kLowDpi = 96;
 const kHighDpi = 144;
 // rounding of the font's line and the scaled padding
 const kSlackPx = 2;
+const EM_GETSEL = 0x00b0;
 // a frame's edge and focus ring, and its rounded corners and scroll mark
 const kEdgeRows = 4;
 const kCornerPx = 16;
@@ -116,9 +118,23 @@ async function checkFrames(hwnd: number, what: string, rects: Rect[], failures: 
   failures.push(...gaps);
 }
 
+// An editable drop-down's edit without the focus has nothing selected: its
+// selection shows even then (ES_NOHIDESEL)
+function checkComboSelection(hwnd: number, what: string, failures: string[]): void {
+  const focus = getFocusedHwnd(hwnd);
+  enumChildWindows(hwnd, (h) => {
+    if (getClassName(h) !== "Edit" || getClassName(getParentWindow(h)) !== "ComboBox" || h === focus) return true;
+    const sel = Number(sendMessage(h, EM_GETSEL, 0, 0));
+    const start = sel & 0xffff;
+    const end = sel >>> 16;
+    if (start !== end) failures.push(`${what}: unfocused drop-down shows selection ${start}-${end}`);
+    return true;
+  });
+}
+
 // What a DPI change must leave: frames painted for the fields' new sizes as
 // soon as the window has painted (`stale`: the app checks before a later
-// repaint can hide one), drawn along their full width
+// repaint can hide one), drawn along their full width, and no stray selection
 async function checkAfterChange(
   hwnd: number,
   what: string,
@@ -128,6 +144,7 @@ async function checkAfterChange(
 ): Promise<void> {
   for (const line of stale) failures.push(`${what}: ${line}`);
   await checkFrames(hwnd, what, s.rects, failures);
+  checkComboSelection(hwnd, what, failures);
 }
 
 // what didn't grow by the ratio, one line each
