@@ -32,6 +32,8 @@ const kInkDelta = 40;
 const kCollapsedRow = 1;
 const kExpandedRow = 2;
 const kTextGap = 3;
+// the current page's rows carry a 3 DIP bar at the leading edge (ADR-026); skip it
+const kMarkDip = 3;
 // px the chevron's arms must stand off its tip
 const kShapeMargin = 1;
 // glyph extent along its long side, in DIP; upstream's is 8-9
@@ -42,7 +44,7 @@ const kCenterSlack = 1.5;
 
 type Ink = { xs: number[]; ys: number[]; strength: number };
 
-function cellInk(tree: number, row: number, rowDy: number): Ink {
+function cellInk(tree: number, row: number, rowDy: number, dpi: number): Ink {
   const c = captureWindowPixels(tree, "client");
   if (!c) throw new Error("tree capture failed");
   const px = (x: number, y: number) => {
@@ -54,7 +56,7 @@ function cellInk(tree: number, row: number, rowDy: number): Ink {
   const ink: Ink = { xs: [], ys: [], strength: 0 };
   for (let y = y0; y < y0 + rowDy; y++) {
     // stop short of the text's ClearType fringe
-    for (let x = 0; x < rowDy - kTextGap; x++) {
+    for (let x = Math.ceil((kMarkDip * dpi) / 96) + 1; x < rowDy - kTextGap; x++) {
       const p = px(x, y);
       const delta = Math.max(...p.map((v, k) => Math.abs(v - bg[k]!)));
       ink.strength = Math.max(ink.strength, delta);
@@ -136,8 +138,8 @@ async function checkTheme(theme: string, pdf: string, errors: string[]): Promise
       const rowDy = state(kRowDy);
       const label = `${theme} ${Math.round((dpi * 100) / 96)}%`;
       captureWindowToPng(tree, tmpPath(`tree-chevrons-${theme}-${dpi}.png`));
-      const collapsed = cellInk(tree, kCollapsedRow, rowDy);
-      const expanded = cellInk(tree, kExpandedRow, rowDy);
+      const collapsed = cellInk(tree, kCollapsedRow, rowDy, dpi);
+      const expanded = cellInk(tree, kExpandedRow, rowDy, dpi);
       console.log(`${label}: rowDy ${rowDy}, ink ${collapsed.xs.length} / ${expanded.xs.length} px`);
       if (!isRightChevron(collapsed)) errors.push(`${label}: collapsed expander is not '>'`);
       if (!isDownChevron(expanded)) errors.push(`${label}: expanded expander is not 'v'`);
@@ -146,7 +148,7 @@ async function checkTheme(theme: string, pdf: string, errors: string[]): Promise
 
       // the hovered row's chevron is drawn at full strength, the others softened
       await hover(tree, kCollapsedRow * rowDy + Math.floor(rowDy / 2), client);
-      const hot = cellInk(tree, kCollapsedRow, rowDy);
+      const hot = cellInk(tree, kCollapsedRow, rowDy, dpi);
       await hover(tree, -1, client);
       console.log(`${label}: strength rest ${collapsed.strength}, hot ${hot.strength}`);
       if (hot.strength <= collapsed.strength) errors.push(`${label}: hovered chevron is not stronger than at rest`);
