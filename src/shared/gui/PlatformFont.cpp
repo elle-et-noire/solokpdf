@@ -181,16 +181,14 @@ PlatformFont* GetDefaultGuiFont(bool bold, bool italic) {
     return CreateGuiFont(ncm.lfMessageFont, Str(), size, flags);
 }
 
-PlatformFont* GetScaledPlatformFont(PlatformFont* font, int percent) {
-    if (!font || percent <= 0) {
-        return nullptr;
-    }
+// the font with its height times mul / div
+static PlatformFont* MulDivPlatformFont(PlatformFont* font, int mul, int div) {
     HFONT hfont = font->GetHFont();
     LOGFONTW lf{};
     if (!hfont || GetObjectW(hfont, sizeof(lf), &lf) == 0) {
         return font;
     }
-    lf.lfHeight = MulDiv(lf.lfHeight, percent, 100);
+    lf.lfHeight = MulDiv(lf.lfHeight, mul, div);
     Str name = ToUtf8Temp(WStr(lf.lfFaceName));
     u16 flags = (lf.lfWeight >= FW_BOLD ? kFontFlagBold : 0) | (lf.lfItalic ? kFontFlagItalic : 0);
     auto* cached = FindCreatedFont(name, std::abs(lf.lfHeight), flags);
@@ -202,6 +200,21 @@ PlatformFont* GetScaledPlatformFont(PlatformFont* font, int percent) {
         return font;
     }
     return GetPlatformFont(RememberCreatedFont(scaled, name, std::abs(lf.lfHeight), flags));
+}
+
+PlatformFont* GetScaledPlatformFont(PlatformFont* font, int percent) {
+    if (!font || percent <= 0) {
+        return nullptr;
+    }
+    return MulDivPlatformFont(font, percent, 100);
+}
+
+// the font a window made for fromDpi uses at toDpi
+PlatformFont* GetDpiScaledPlatformFont(PlatformFont* font, int fromDpi, int toDpi) {
+    if (!font || fromDpi <= 0 || toDpi <= 0 || fromDpi == toDpi) {
+        return font;
+    }
+    return MulDivPlatformFont(font, toDpi, fromDpi);
 }
 
 static Gdiplus::FontStyle ToGdiPlusFontStyle(PlatformFontStyle style) {

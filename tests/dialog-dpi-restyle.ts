@@ -1,7 +1,8 @@
 // A monitor scale change restyles a window's chrome buttons and fields: at
 // 150% they are 1.5x their 100% size, padding included. Save Image, Translate
-// and the manual have their own WM_DPICHANGED handlers. The change is
-// delivered with TestDpi "window", as Windows sends it.
+// and the manual have their own WM_DPICHANGED handlers; Zoom and Page Grid
+// use the one every NewDlgButton dialog shares. The change is delivered with
+// TestDpi "window", as Windows sends it.
 //
 // Run: bun tests/dialog-dpi-restyle.ts [--no-build]
 
@@ -145,6 +146,17 @@ export async function testit(): Promise<void> {
     const translate = await openTool(pid, frame, "CmdTranslateSelection");
     await checkRestyle(client, translate, "translate", dir, failures);
     postMessage(translate, WM_CLOSE, 0, 0);
+
+    // the dialogs sharing OnDlgDpiChanged
+    for (const [cmd, name] of [
+      ["CmdZoomCustom", "zoom"],
+      ["CmdConfigurePageGrid", "page-grid"],
+    ]) {
+      const dlg = await openTool(pid, frame, cmd!);
+      await checkRestyle(client, dlg, name!, dir, failures);
+      postMessage(dlg, WM_CLOSE, 0, 0);
+      await pollUntil(() => !isWindowVisible(dlg), Boolean, { error: `${name} did not close` });
+    }
 
     // the manual's window: the manual needs the website's docs, so on a blank page
     const [code, raw] = await client.request(ControlCommand.TestDpi, ["browser"]);

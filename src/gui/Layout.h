@@ -77,6 +77,7 @@ struct ILayout {
     virtual VirtCtrl* AsVirtCtrl() { return nullptr; }
     // non-null for the controls that do have an HWND of their own
     virtual ControlBase* AsControl() { return nullptr; }
+    virtual void ScaleForDpi(int fromDpi, int toDpi);
 };
 
 bool IsCollapsed(ILayout*);
@@ -94,6 +95,7 @@ Insets DefaultInsets();
 Insets DpiScaledInsets(int uniform);
 Insets DpiScaledInsets(int topBottom, int leftRight);
 Insets DpiScaledInsets(int top, int right, int bottom, int left);
+Insets ScaleInsetsForDpi(const Insets&, int fromDpi, int toDpi);
 
 struct Padding : ILayout {
     ILayout* child = nullptr;
@@ -110,6 +112,7 @@ struct Padding : ILayout {
 
     int LayoutChildCount() override;
     ILayout* LayoutChildAt(int) override;
+    void ScaleForDpi(int fromDpi, int toDpi) override;
 };
 
 // vbox.go
@@ -168,6 +171,7 @@ struct VBox : ILayout {
 
     int LayoutChildCount() override;
     ILayout* LayoutChildAt(int) override;
+    void ScaleForDpi(int fromDpi, int toDpi) override;
 
     boxElementInfo& AddChild(ILayout* child);
     boxElementInfo& AddChild(ILayout* child, int flex);
@@ -202,6 +206,7 @@ struct HBox : ILayout {
 
     int LayoutChildCount() override;
     ILayout* LayoutChildAt(int) override;
+    void ScaleForDpi(int fromDpi, int toDpi) override;
 
     boxElementInfo& AddChild(ILayout* child);
     boxElementInfo& AddChild(ILayout* child, int flex);
@@ -251,6 +256,7 @@ struct Spacer : ILayout {
     int MinIntrinsicHeight(int width) override;
     int MinIntrinsicWidth(int height) override;
     void SetBounds(Rect) override;
+    void ScaleForDpi(int fromDpi, int toDpi) override;
 };
 
 // one child of an Overlay: sits or stretches inside the shared box
@@ -427,9 +433,11 @@ struct MinDxBox : ILayout {
     void SetBounds(Rect) override;
     int LayoutChildCount() override;
     ILayout* LayoutChildAt(int) override;
+    void ScaleForDpi(int fromDpi, int toDpi) override;
 };
 
 void LayoutAndSizeToContent(ILayout* layout, int minDx, int minDy, HWND hwnd);
+void ScaleLayoutForDpi(ILayout* root, int fromDpi, int toDpi);
 
 #if IS_DEBUG
 void LayoutWin_UnitTests();

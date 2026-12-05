@@ -125,6 +125,8 @@ struct HwndBase {
     // the virtual controls of `layout`, if it has any. Created on demand by
     // DoLayout(), owned here, but it doesn't own the controls - `layout` does
     VirtRoot* vroot = nullptr;
+    // the DPI `layout`'s fonts and spacing were made for (ScaleLayoutForDpi); 0: not tracked
+    int layoutDpi = 0;
 
     uintptr_t userData = 0;
 
@@ -618,6 +620,7 @@ struct ControlBase : ILayout, HwndBase {
     Size Layout(Constraints bc) override;
     void SetBounds(Rect) override;
     ControlBase* AsControl() override;
+    void ScaleForDpi(int fromDpi, int toDpi) override;
 
     void Attach(HWND hwnd);
 
@@ -856,6 +859,7 @@ struct Edit : ControlBase {
     void OnCommand(ControlBase::CommandEvent* ev);
 
     Size GetIdealSize() override;
+    void ScaleForDpi(int fromDpi, int toDpi) override;
     int LineDy();
     HBRUSH CtlColorBrush(HDC);
 
@@ -1013,6 +1017,7 @@ struct DropDown : ControlBase {
     HWND Create(const DropDown::CreateArgs&);
 
     Size GetIdealSize() override;
+    void ScaleForDpi(int fromDpi, int toDpi) override;
     void OnCommand(ControlBase::CommandEvent* ev);
     void OnMessageReflect(ControlBase::MessageReflectEvent* ev);
     bool IsFocused() const override;

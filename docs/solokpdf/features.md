@@ -402,7 +402,12 @@ So do the buttons of Measure and the floating annotation list (dialog
 surface), the manual's Back and Forward, AI Chat's PDF buttons (chrome) and
 the background-response notification's button (raised). The manual's row
 takes a new monitor's scale with its buttons (before: they kept the padding of
-the monitor it opened on).
+the monitor it opened on). So does every dialog with these buttons: on a
+monitor with another scale its fonts, buttons, fields, lists and spacing scale
+from the DPI they were made for, and the window takes Windows' suggested size,
+grown if its content needs more (before: they kept the sizes of the monitor it
+opened on). Controls a dialog adds later, such as PDF Script's argument rows,
+still use the font it opened with.
 
 The Windows bookmark tree uses the virtual sidebar control and follows the
 document's `Scrollbars` setting. Long titles scroll horizontally by default.

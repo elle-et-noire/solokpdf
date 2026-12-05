@@ -1858,6 +1858,15 @@ ControlBase* ControlBase::AsControl() {
     return this;
 }
 
+// the font follows; a control with more made for the old DPI scales that too
+void ControlBase::ScaleForDpi(int fromDpi, int toDpi) {
+    insets = ScaleInsetsForDpi(insets, fromDpi, toDpi);
+    PlatformFont* f = GetFont();
+    if (f) {
+        SetFont(GetDpiScaledPlatformFont(f, fromDpi, toDpi));
+    }
+}
+
 void ControlBase::SetBounds(Rect bounds) {
     dbglayout(
         fmt("ControlBase:SetBounds() %s %d,%d - %d, %d\n", Str(GetKind()), bounds.x, bounds.y, bounds.dx, bounds.dy));

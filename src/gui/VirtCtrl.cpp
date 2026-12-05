@@ -76,6 +76,10 @@ VirtCtrl* VirtCtrl::AsVirtCtrl() {
     return this;
 }
 
+void VirtCtrl::ScaleForDpi(int fromDpi, int toDpi) {
+    padding = ScaleInsetsForDpi(padding, fromDpi, toDpi);
+}
+
 void CollectVirtCtrls(ILayout* root, Vec<VirtCtrl*>& out) {
     if (!root) {
         return;
@@ -1883,6 +1887,14 @@ Rect VirtListBox::ThumbRectLocal() {
     return {sb.x, sb.y + y, sb.dx, thumbDy};
 }
 
+void VirtListBox::ScaleForDpi(int fromDpi, int toDpi) {
+    VirtCtrl::ScaleForDpi(fromDpi, toDpi);
+    font = GetDpiScaledPlatformFont(font, fromDpi, toDpi);
+    itemDy = MulDiv(itemDy, toDpi, fromDpi);
+    idealSizeDx = MulDiv(idealSizeDx, toDpi, fromDpi);
+    dpi = toDpi;
+}
+
 Size VirtListBox::GetIdealSize() {
     int nLines = idealSizeLines;
     if (nLines <= 0) {
@@ -2657,6 +2669,11 @@ Size VirtCustom::GetIdealSize() {
     return idealSize;
 }
 
+void VirtCustom::ScaleForDpi(int fromDpi, int toDpi) {
+    VirtCtrl::ScaleForDpi(fromDpi, toDpi);
+    idealSize = {MulDiv(idealSize.dx, toDpi, fromDpi), MulDiv(idealSize.dy, toDpi, fromDpi)};
+}
+
 void VirtCustom::Paint(VirtPaintCtx& ctx) {
     onPaint.Call(&ctx);
 }
@@ -2805,6 +2822,12 @@ Size VirtText::GetIdealSize(bool onlyIfEmpty) {
     }
     sz = MeasureLabel(font, TextToDraw(this, nullptr));
     return sz;
+}
+
+void VirtText::ScaleForDpi(int fromDpi, int toDpi) {
+    VirtCtrl::ScaleForDpi(fromDpi, toDpi);
+    font = GetDpiScaledPlatformFont(font, fromDpi, toDpi);
+    sz = {};
 }
 
 void VirtText::Paint(VirtPaintCtx& ctx) {
@@ -2995,6 +3018,18 @@ void VirtButton::SetIsDefault(bool v) {
 Size VirtButton::GetIdealSize() {
     Size s2 = VirtText::GetIdealSize();
     return {s2.dx + textPadding.left + textPadding.right, s2.dy + textPadding.top + textPadding.bottom};
+}
+
+// a chrome button takes the chrome's metrics for toDpi
+void VirtButton::ScaleForDpi(int fromDpi, int toDpi) {
+    VirtText::ScaleForDpi(fromDpi, toDpi);
+    if (ctrlSurface != CtrlSurface::None) {
+        ApplyCtrlStyle(this, ctrlSurface, font, toDpi);
+        return;
+    }
+    textPadding = ScaleInsetsForDpi(textPadding, fromDpi, toDpi);
+    bgInsets = ScaleInsetsForDpi(bgInsets, fromDpi, toDpi);
+    cornerRadius = MulDiv(cornerRadius, toDpi, fromDpi);
 }
 
 // Disabled labels are muted, then lifted if they would vanish into `bg`.

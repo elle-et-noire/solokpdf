@@ -930,6 +930,15 @@ void Edit::PaintCtrlNc(HDC hdc) {
     RestoreDC(hdc, saved);
 }
 
+void Edit::ScaleForDpi(int fromDpi, int toDpi) {
+    idealDx = MulDiv(idealDx, toDpi, fromDpi);
+    maxDx = MulDiv(maxDx, toDpi, fromDpi);
+    idealDy = MulDiv(idealDy, toDpi, fromDpi);
+    textPadding = MulDiv(textPadding, toDpi, fromDpi);
+    // the chrome field's padding follows the font (WM_SETFONT)
+    ControlBase::ScaleForDpi(fromDpi, toDpi);
+}
+
 // height of one line of text in the control's font
 int Edit::LineDy() {
     return PlatformFontMeasureText(font, StrL("Minimal")).dy;

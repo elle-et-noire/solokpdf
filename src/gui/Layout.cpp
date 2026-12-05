@@ -209,6 +209,31 @@ void ILayout::SetBounds(Rect bounds) {
     lastBounds = bounds;
 }
 
+// A move to a monitor with another scale: what the element keeps in pixels,
+// made from DIP for fromDpi, is remade for toDpi. Most elements keep nothing
+void ILayout::ScaleForDpi(int, int) {}
+
+static int ScaleByDpi(int v, int fromDpi, int toDpi) {
+    return MulDiv(v, toDpi, fromDpi);
+}
+
+Insets ScaleInsetsForDpi(const Insets& in, int fromDpi, int toDpi) {
+    return Insets{ScaleByDpi(in.top, fromDpi, toDpi), ScaleByDpi(in.right, fromDpi, toDpi),
+                  ScaleByDpi(in.bottom, fromDpi, toDpi), ScaleByDpi(in.left, fromDpi, toDpi)};
+}
+
+// every element of a layout tree, the controls' children included
+void ScaleLayoutForDpi(ILayout* root, int fromDpi, int toDpi) {
+    if (!root || fromDpi <= 0 || toDpi <= 0 || fromDpi == toDpi) {
+        return;
+    }
+    root->ScaleForDpi(fromDpi, toDpi);
+    int n = root->LayoutChildCount();
+    for (int i = 0; i < n; i++) {
+        ScaleLayoutForDpi(root->LayoutChildAt(i), fromDpi, toDpi);
+    }
+}
+
 // padding.go
 
 static Kind paddingKind = "padding";
@@ -219,6 +244,10 @@ int Padding::LayoutChildCount() {
 
 ILayout* Padding::LayoutChildAt(int) {
     return child;
+}
+
+void Padding::ScaleForDpi(int fromDpi, int toDpi) {
+    insets = ScaleInsetsForDpi(insets, fromDpi, toDpi);
 }
 
 Padding::Padding(ILayout* childIn, const Insets& insetsIn) : insets(insetsIn) {
@@ -290,6 +319,10 @@ int VBox::LayoutChildCount() {
 
 ILayout* VBox::LayoutChildAt(int idx) {
     return children[idx].layout;
+}
+
+void VBox::ScaleForDpi(int fromDpi, int toDpi) {
+    gap = ScaleByDpi(gap, fromDpi, toDpi);
 }
 
 int VBox::ChildrenCount() const {
@@ -649,6 +682,11 @@ int HBox::LayoutChildCount() {
 
 ILayout* HBox::LayoutChildAt(int idx) {
     return children[idx].layout;
+}
+
+void HBox::ScaleForDpi(int fromDpi, int toDpi) {
+    gap = ScaleByDpi(gap, fromDpi, toDpi);
+    minDy = ScaleByDpi(minDy, fromDpi, toDpi);
 }
 
 HBox::~HBox() {
@@ -1359,6 +1397,11 @@ Spacer::Spacer(int dx, int dy) {
     this->dy = dy;
 }
 
+void Spacer::ScaleForDpi(int fromDpi, int toDpi) {
+    dx = ScaleByDpi(dx, fromDpi, toDpi);
+    dy = ScaleByDpi(dy, fromDpi, toDpi);
+}
+
 Spacer::~Spacer() {
     // do nothing
 }
@@ -1785,6 +1828,10 @@ void HwndSlot::SetBounds(Rect bounds) {
 MinDxBox::MinDxBox(ILayout* c, int dxIn) {
     child = c;
     dx = dxIn;
+}
+
+void MinDxBox::ScaleForDpi(int fromDpi, int toDpi) {
+    dx = ScaleByDpi(dx, fromDpi, toDpi);
 }
 
 MinDxBox::~MinDxBox() {

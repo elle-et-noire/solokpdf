@@ -164,6 +164,7 @@ struct VirtCtrl : ILayout {
     int LayoutChildCount() override;
     ILayout* LayoutChildAt(int) override;
     VirtCtrl* AsVirtCtrl() override;
+    void ScaleForDpi(int fromDpi, int toDpi) override;
 
     virtual Size GetIdealSize();
 
@@ -498,6 +499,7 @@ struct VirtListBox : VirtCtrl {
     ~VirtListBox() override;
 
     Size GetIdealSize() override;
+    void ScaleForDpi(int fromDpi, int toDpi) override;
     void SetBounds(Rect) override;
     void SetIsVisible(bool) override;
     void Paint(VirtPaintCtx&) override;
@@ -644,6 +646,7 @@ struct VirtCustom : VirtCtrl {
     ~VirtCustom() override;
 
     Size GetIdealSize() override;
+    void ScaleForDpi(int fromDpi, int toDpi) override;
     void Paint(VirtPaintCtx&) override;
 };
 
@@ -714,6 +717,7 @@ struct VirtText : VirtCtrl {
 
     Size GetIdealSize(bool onlyIfEmpty);
     void SetText(Str);
+    void ScaleForDpi(int fromDpi, int toDpi) override;
 
     void Paint(VirtPaintCtx&) override;
     // the drawing, in a color the caller picks (a disabled button's text)
@@ -764,6 +768,7 @@ struct VirtButton : VirtText {
     void SetIsDefault(bool);
 
     Size GetIdealSize() override;
+    void ScaleForDpi(int fromDpi, int toDpi) override;
     Color TextColor(Color bg) const;
     void Paint(VirtPaintCtx&) override;
     void OnMouseEnter();

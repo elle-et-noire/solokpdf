@@ -76,6 +76,7 @@ PlatformFont* GetScaledPlatformFont(PlatformFont*, int percent);
 // adopts an existing HFONT (e.g. one of the app's UI fonts, which live for the
 // whole run) so it can be used with the portable drawing API. Not owned
 PlatformFont* GetPlatformFont(HFONT);
+PlatformFont* GetDpiScaledPlatformFont(PlatformFont*, int fromDpi, int toDpi);
 PlatformFont* HdcCreateSimpleFont(HDC hdc, Str fontName, int fontSize);
 void DeleteCreatedFonts();
 #endif

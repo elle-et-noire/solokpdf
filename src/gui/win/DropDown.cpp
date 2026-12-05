@@ -935,6 +935,12 @@ void DropDown::SetItemsSeqStrings(SeqStrings items) {
     SetItems(strings);
 }
 
+void DropDown::ScaleForDpi(int fromDpi, int toDpi) {
+    idealDx = MulDiv(idealDx, toDpi, fromDpi);
+    maxDx = MulDiv(maxDx, toDpi, fromDpi);
+    ControlBase::ScaleForDpi(fromDpi, toDpi);
+}
+
 Size DropDown::GetIdealSize() {
     Size s1 = PlatformFontMeasureText(font, StrL("Minimal"));
     if (ctrlSurface != CtrlSurface::None) {
