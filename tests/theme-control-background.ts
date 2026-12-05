@@ -8,6 +8,7 @@ import {
   findCanvas,
   killAndWait,
   launchControlled,
+  moveTestCursor,
   sendCommand,
   sendCommandSync,
   waitToolWindow,
@@ -26,8 +27,12 @@ import {
   getParentWindow,
   getWindowPid,
   getWindowRect,
+  getWindowLong,
   getWindowText,
+  GWL_STYLE,
   isWindowVisible,
+  MK_LBUTTON,
+  packCoords,
   postMessage,
   repaintTreeWithFrames,
   sendMessage,
@@ -40,6 +45,9 @@ import {
   WM_KEYDOWN,
   WM_CLOSE,
   WM_KEYUP,
+  WM_LBUTTONDOWN,
+  WM_LBUTTONUP,
+  WM_MOUSEMOVE,
 } from "./winapi";
 
 function makePdf(): string {
@@ -450,6 +458,86 @@ async function checkOpenList(combo: number, pid: number, dir: string, fill: stri
   }
 }
 
+const LB_GETCOUNT = 0x18b;
+const LB_GETTOPINDEX = 0x18e;
+const LB_GETITEMHEIGHT = 0x1a1;
+const CB_GETCURSEL = 0x147;
+const WS_VSCROLL = 0x200000;
+const WM_MOUSEWHEEL = 0x20a;
+
+// A chrome drop-down's open list scrolls with a bar of its own over the rows'
+// far edge, as an overlay bar (native: a classic scroll bar whose arrows did
+// nothing once only its thumb was painted): a press above or below the thumb
+// pages and keeps the list open, dragging the thumb scrolls to the end, the
+// wheel scrolls. eBook Settings' font list is long enough to scroll.
+async function checkOpenListScroll(dir: string): Promise<void> {
+  const { proc, client, frame } = await launchControlled(["-appdata", dir, join(ROOT, "tests", "issue-6095.epub")]);
+  try {
+    await client.waitForRenderIdle();
+    const before = new Set<number>();
+    enumWindows((hwnd) => (before.add(hwnd), true));
+    sendCommand(frame, cmdId("CmdChangeEbookSettings"));
+    const dialog = await waitToolWindow(client, proc.pid!, "ebook-settings", { before });
+    if (!dialog) throw new Error("eBook Settings did not open");
+    const combo = await pollUntil(() => findChildWindow(dialog, "ComboBox"), Boolean, {
+      error: "eBook Settings' font list missing",
+    });
+    postMessage(combo, CB_SHOWDROPDOWN, 1, 0);
+    const list = await pollUntil(
+      () => {
+        let found = 0;
+        enumWindows((h) => {
+          if (getWindowPid(h) === proc.pid && isWindowVisible(h) && getClassName(h) === "ComboLBox") found = h;
+          return !found;
+        });
+        return found;
+      },
+      Boolean,
+      { error: "the font list did not open" },
+    );
+    await sleep(200);
+    if (getWindowLong(list, GWL_STYLE) & WS_VSCROLL) throw new Error("the open list has a native scroll bar");
+    const rc = getClientRect(list);
+    const shown = Math.floor(rc.bottom / Number(sendMessage(list, LB_GETITEMHEIGHT, 0, 0)));
+    const range = Number(sendMessage(list, LB_GETCOUNT, 0, 0)) - shown;
+    if (range <= shown) throw new Error(`the font list does not scroll: ${shown} shown, range ${range}`);
+    const top = () => Number(sendMessage(list, LB_GETTOPINDEX, 0, 0));
+    const selected = sendMessage(combo, CB_GETCURSEL, 0, 0);
+    const barX = rc.right - 3;
+    const press = async (y: number, upY = y) => {
+      const at = clientToScreen(list, barX, y);
+      await moveTestCursor(at.x, at.y);
+      sendMessage(list, WM_LBUTTONDOWN, MK_LBUTTON, packCoords(barX, y));
+      if (upY !== y) sendMessage(list, WM_MOUSEMOVE, MK_LBUTTON, packCoords(barX, upY));
+      sendMessage(list, WM_LBUTTONUP, 0, packCoords(barX, upY));
+      await sleep(100);
+    };
+    const expectTop = (want: number, what: string) => {
+      if (top() !== want) throw new Error(`open list ${what}: top=${top()}, expected ${want}`);
+      if (!isWindowVisible(list)) throw new Error(`open list closed on ${what}`);
+      if (sendMessage(combo, CB_GETCURSEL, 0, 0) !== selected) throw new Error(`open list ${what} picked a row`);
+    };
+    // the old arrow areas: the ends of the bar
+    await press(rc.bottom - 2);
+    expectTop(shown, "page down");
+    await press(1);
+    expectTop(0, "page up");
+    // the thumb is at the top: drag it to the bottom
+    const thumbY = 8;
+    await press(thumbY, rc.bottom * 4);
+    expectTop(range, "thumb drag");
+    const at = clientToScreen(list, Math.floor(rc.right / 2), Math.floor(rc.bottom / 2));
+    sendMessage(list, WM_MOUSEWHEEL, (120 & 0xffff) << 16, packCoords(at.x, at.y));
+    await sleep(100);
+    if (top() >= range) throw new Error(`open list wheel: top=${top()}`);
+    console.log(`open list scrolls: ${shown} of ${range + shown} rows`);
+    sendMessage(combo, CB_SHOWDROPDOWN, 0, 0);
+  } finally {
+    client.close();
+    await killAndWait(proc);
+  }
+}
+
 // an editable drop-down's own edit is not one of the dialog's fields
 const notInCombo = (hwnd: number): boolean => getClassName(getParentWindow(hwnd)) !== "ComboBox";
 
@@ -495,6 +583,7 @@ export async function testit(): Promise<void> {
 
   if (process.argv.includes("--dialogs-only")) {
     await checkDialogFields(dir, pdf);
+    await checkOpenListScroll(dir);
     return;
   }
 
@@ -656,6 +745,7 @@ export async function testit(): Promise<void> {
   await checkChapterEdit();
   await checkChromeControls(dir, pdf);
   await checkDialogFields(dir, pdf);
+  await checkOpenListScroll(dir);
 }
 
 if (import.meta.main) {

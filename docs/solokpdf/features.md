@@ -364,8 +364,12 @@ tall as the drop-downs beside them (before: a bare field over a hairline).
 The open list of these drop-downs and the chrome's has the field's fill, text
 and outline color; the current item is in the selection color (ADR-026), the
 one under the mouse or the keys in the hover step, both in rounded corners;
-its scroll bar is a 4 DIP thumb in the theme's thumb color (before: Windows'
-list, white in Light, with a classic or darkmodelib scroll bar).
+its scroll bar is an overlay one over the rows' far edge: a 4 DIP thumb in
+the theme's thumb color, an 8 DIP thumb on its track while the mouse is on it.
+A press above or below the thumb pages, dragging it scrolls, the wheel scrolls,
+and none of them picks a row or closes the list (before: Windows' list, white
+in Light, with a classic or darkmodelib scroll bar, then a classic bar's strip
+with only its thumb painted and arrows that were blank).
 The read-only boxes (the setting help of Configure Restricted Use and the
 command palette, the Annotations window's note) and the text viewers (PDF
 Info, the outline, errors, fonts, render and cache info) are framed and padded

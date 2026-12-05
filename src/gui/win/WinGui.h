@@ -997,6 +997,16 @@ struct DropDown : ControlBase {
     bool ctrlHover = false;
     // the item selected when the list opened
     int listSel = -1;
+    // the open list's scroll bar: the top row it shows, the mouse over it, a thumb drag
+    struct ListBarState {
+        int top = -1;
+        bool hot = false;
+        bool dragging = false;
+        bool tookCapture = false;
+        int dragY = 0;
+        int dragTop = 0;
+        int wheelRest = 0;
+    } listBar;
 
     DropDown();
     ~DropDown() override = default;

@@ -138,7 +138,8 @@ void DropDown::PaintCtrl(HDC hdc) {
 }
 
 //--- the open list (ComboLBox) of a chrome drop-down: its rows are ours
-// (CBS_OWNERDRAWFIXED), its frame and scroll bar painted in the surface's colors
+// (CBS_OWNERDRAWFIXED), its frame painted in the surface's colors and its
+// scroll bar drawn over the rows (no WS_VSCROLL)
 
 // a row: a line of text and half the field's padding
 static int ListItemDy(DropDown* dd) {
@@ -148,12 +149,198 @@ static int ListItemDy(DropDown* dd) {
 
 // the row's rounded highlight, inside the list's sides
 constexpr int kListRowInsetDip = 2;
-// the scroll thumb's width, centered in the scroll bar
+// The scroll bar, like the overlay bars: a thin thumb over the rows' far
+// edge, as wide as the track while the mouse is on it; no arrows (DIP)
+//
+//    | row text...    |#|    thin: kListThumbDxDip, centered in the track
+//    | row text...    |#|    track: kListTrackDxDip, kListBarGapDip from the edges
 constexpr int kListThumbDxDip = 4;
+constexpr int kListTrackDxDip = 8;
+constexpr int kListBarGapDip = 2;
+constexpr int kListMinThumbDip = 20;
 
 static HWND ListHwnd(HWND combo) {
     COMBOBOXINFO info{sizeof(info)};
     return GetComboBoxInfo(combo, &info) ? info.hwndList : nullptr;
+}
+
+// The list's scroll bar in its client coords, its far side on the right (the
+// left of a mirrored list): where the mouse works it, the track and the thumb
+struct ListBar {
+    Rect zone;
+    Rect track;
+    Rect thumb;
+    int top = 0;
+    int shown = 0;
+    int range = 0;
+};
+
+// false while every row shows
+static bool GetListBar(DropDown* dd, HWND list, ListBar* bar) {
+    int count = (int)SendMessageW(list, LB_GETCOUNT, 0, 0);
+    int itemDy = (int)SendMessageW(list, LB_GETITEMHEIGHT, 0, 0);
+    Rect cr = HwndClientRect(list);
+    bar->shown = itemDy > 0 ? cr.dy / itemDy : 0;
+    if (bar->shown <= 0 || count <= bar->shown) {
+        return false;
+    }
+    int dpi = DpiGetForHwnd(dd->hwnd);
+    int gap = DpiScaleByDpi(dpi, kListBarGapDip);
+    int dx = DpiScaleByDpi(dpi, kListTrackDxDip);
+    bar->top = (int)SendMessageW(list, LB_GETTOPINDEX, 0, 0);
+    bar->range = count - bar->shown;
+    bar->zone = {cr.dx - dx - 2 * gap, 0, dx + 2 * gap, cr.dy};
+    bar->track = {cr.dx - dx - gap, gap, dx, cr.dy - 2 * gap};
+    int thumbDy = std::max(bar->track.dy * bar->shown / count, DpiScaleByDpi(dpi, kListMinThumbDip));
+    thumbDy = std::min(thumbDy, bar->track.dy);
+    int y = bar->track.y + MulDiv(bar->track.dy - thumbDy, std::min(bar->top, bar->range), bar->range);
+    bar->thumb = {bar->track.x, y, bar->track.dx, thumbDy};
+    return true;
+}
+
+// The bar's part in `area` of the list's client, painted into a buffer of
+// `area` drawn left to right
+static void PaintListBar(DropDown* dd, HWND list, Gfx* gfx, Rect area) {
+    ListBar bar;
+    if (!GetListBar(dd, list, &bar)) {
+        return;
+    }
+    bool rtl = HwndIsRtl(list);
+    auto local = [&](Rect r) {
+        r.Offset(-area.x, -area.y);
+        if (rtl) {
+            r.x = area.dx - r.x - r.dx;
+        }
+        return r;
+    };
+    const Color* cols = CtrlPalette(dd->ctrlSurface);
+    Rect thumb = bar.thumb;
+    if (dd->listBar.hot || dd->listBar.dragging) {
+        Rect track = local(bar.track);
+        gfx->FillRoundShape(track, (float)track.dx / 2, cols[kColCtrlHover]);
+    } else {
+        int dx = std::min(DpiScaleByDpi(DpiGetForHwnd(dd->hwnd), kListThumbDxDip), thumb.dx);
+        thumb = {thumb.x + (thumb.dx - dx) / 2, thumb.y, dx, thumb.dy};
+    }
+    thumb = local(thumb);
+    gfx->FillRoundShape(thumb, (float)thumb.dx / 2, cols[kColCtrlThumb]);
+}
+
+// The wheel scrolls the rows by the system's lines per notch, keeping a part
+// of a notch for the next one; a list without WS_VSCROLL ignores it
+static void ListWheel(DropDown* dd, HWND list, int delta) {
+    ListBar bar;
+    if (!GetListBar(dd, list, &bar)) {
+        return;
+    }
+    UINT lines = 3;
+    SystemParametersInfoW(SPI_GETWHEELSCROLLLINES, 0, &lines, 0);
+    int step = lines == WHEEL_PAGESCROLL ? bar.shown : (int)lines;
+    int total = dd->listBar.wheelRest - delta * step;
+    dd->listBar.wheelRest = total % WHEEL_DELTA;
+    int top = std::clamp(bar.top + total / WHEEL_DELTA, 0, bar.range);
+    if (top != bar.top) {
+        SendMessageW(list, LB_SETTOPINDEX, top, 0);
+    }
+}
+
+// repaints the list when it scrolled: the bar is drawn over the rows it moved
+static void UpdateListBar(DropDown* dd, HWND list) {
+    int top = (int)SendMessageW(list, LB_GETTOPINDEX, 0, 0);
+    if (top == dd->listBar.top) {
+        return;
+    }
+    dd->listBar.top = top;
+    InvalidateRect(list, nullptr, TRUE);
+}
+
+static void SetListBarHot(DropDown* dd, HWND list, bool hot) {
+    if (hot == dd->listBar.hot) {
+        return;
+    }
+    dd->listBar.hot = hot;
+    ListBar bar;
+    if (!GetListBar(dd, list, &bar)) {
+        return;
+    }
+    RECT rc = ToRECT(bar.zone);
+    InvalidateRect(list, &rc, TRUE);
+}
+
+// The mouse on the bar, as on an overlay bar: a press above or below the thumb
+// pages, on it drags. True if the bar took the message; the list's own
+// handling would pick the row under it and close
+static bool ListBarMouse(DropDown* dd, HWND list, UINT msg, LPARAM lp) {
+    auto& st = dd->listBar;
+    Point pt{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
+    ListBar bar;
+    bool has = GetListBar(dd, list, &bar);
+    switch (msg) {
+        case WM_LBUTTONDOWN:
+        case WM_LBUTTONDBLCLK: {
+            if (!has || !bar.zone.Contains(pt)) {
+                return false;
+            }
+            if (pt.y < bar.thumb.y || pt.y >= bar.thumb.Bottom()) {
+                int dir = pt.y < bar.thumb.y ? -1 : 1;
+                int top = std::clamp(bar.top + dir * bar.shown, 0, bar.range);
+                SendMessageW(list, LB_SETTOPINDEX, top, 0);
+                return true;
+            }
+            st.dragging = true;
+            st.dragY = pt.y;
+            st.dragTop = bar.top;
+            // a list the keys opened hasn't the mouse
+            st.tookCapture = GetCapture() != list;
+            if (st.tookCapture) {
+                SetCapture(list);
+            }
+            return true;
+        }
+        case WM_MOUSEMOVE: {
+            if (st.dragging && has) {
+                int span = bar.track.dy - bar.thumb.dy;
+                int moved = span > 0 ? MulDiv(pt.y - st.dragY, bar.range, span) : 0;
+                int top = std::clamp(st.dragTop + moved, 0, bar.range);
+                if (top != bar.top) {
+                    SendMessageW(list, LB_SETTOPINDEX, top, 0);
+                }
+                return true;
+            }
+            bool hot = has && bar.zone.Contains(pt) && HwndClientRect(list).Contains(pt);
+            if (hot && !st.hot) {
+                TrackMouseLeave(list);
+            }
+            SetListBarHot(dd, list, hot);
+            return hot;
+        }
+        case WM_LBUTTONUP: {
+            if (!st.dragging) {
+                return false;
+            }
+            st.dragging = false;
+            if (st.tookCapture) {
+                st.tookCapture = false;
+                ReleaseCapture();
+            }
+            SetListBarHot(dd, list, has && bar.zone.Contains(pt));
+            InvalidateRect(list, nullptr, TRUE);
+            return true;
+        }
+        case WM_MOUSELEAVE:
+            if (!st.dragging) {
+                SetListBarHot(dd, list, false);
+            }
+            return false;
+        case WM_CAPTURECHANGED:
+            if (st.dragging) {
+                st.dragging = false;
+                st.tookCapture = false;
+                InvalidateRect(list, nullptr, TRUE);
+            }
+            return false;
+    }
+    return false;
 }
 
 // Paints r of hdc through a bitmap: no flicker, and gdiplus and Direct2D
@@ -201,7 +388,8 @@ void DropDown::PaintListItem(DRAWITEMSTRUCT* dis) {
         text = ToUtf8Temp(WStr(buf, (int)n));
     }
     bool rtl = HwndIsRtl(hwnd);
-    PaintBuffered(dis->hDC, ToRect(dis->rcItem), [&](Gfx* gfx, Rect r) {
+    Rect area = ToRect(dis->rcItem);
+    PaintBuffered(dis->hDC, area, [&](Gfx* gfx, Rect r) {
         gfx->FillRect(r, cols[kColCtrlFill]);
         Rect row = r;
         row.Inflate(-DpiScaleByDpi(m.dpi, kListRowInsetDip), -m.edge);
@@ -219,11 +407,11 @@ void DropDown::PaintListItem(DRAWITEMSTRUCT* dis) {
             flags |= gfxTextRight | gfxTextRtl;
         }
         gfx->DrawText(text, tr, flags, font, textCol);
+        PaintListBar(this, ListHwnd(hwnd), gfx, area);
     });
 }
 
-// The list's border in the field's edge color and its scroll bar as a thumb on
-// the field's fill, into hdc in window coords
+// The list's border in the field's edge color, into hdc in window coords
 static void PaintListFrame(DropDown* dd, HWND list, HDC hdc) {
     // drawn left to right in screen-relative coords
     int saved = SaveDC(hdc);
@@ -238,15 +426,6 @@ static void PaintListFrame(DropDown* dd, HWND list, HDC hdc) {
     cr.y = origin.y - wr.y;
     ExcludeClipRect(hdc, cr.x, cr.y, cr.Right(), cr.Bottom());
 
-    Rect thumb;
-    SCROLLBARINFO sbi{sizeof(sbi)};
-    DWORD hidden = STATE_SYSTEM_INVISIBLE | STATE_SYSTEM_OFFSCREEN | STATE_SYSTEM_UNAVAILABLE;
-    CtrlMetrics m = DropDownMetrics(dd);
-    if (GetScrollBarInfo(list, OBJID_VSCROLL, &sbi) && !(sbi.rgstate[0] & hidden)) {
-        Rect sb = ToRect(sbi.rcScrollBar);
-        int dx = std::min(DpiScaleByDpi(m.dpi, kListThumbDxDip), sb.dx);
-        thumb = {sb.x - wr.x + (sb.dx - dx) / 2, sb.y - wr.y + sbi.xyThumbTop, dx, sbi.xyThumbBottom - sbi.xyThumbTop};
-    }
     const Color* cols = CtrlPalette(dd->ctrlSurface);
     PaintBuffered(hdc, {0, 0, wr.dx, wr.dy}, [&](Gfx* gfx, Rect r) {
         gfx->FillRect(r, cols[kColCtrlEdge]);
@@ -254,15 +433,10 @@ static void PaintListFrame(DropDown* dd, HWND list, HDC hdc) {
         Rect inner = r;
         inner.Inflate(-cr.y, -cr.y);
         gfx->FillRect(inner, cols[kColCtrlFill]);
-        if (!thumb.IsEmpty()) {
-            gfx->FillRoundShape(thumb, (float)thumb.dx / 2, cols[kColCtrlThumb]);
-        }
     });
     RestoreDC(hdc, saved);
 }
 
-// Windows draws the scroll bar again outside WM_NCPAINT as it scrolls; this
-// follows those messages
 static void PaintListNc(DropDown* dd, HWND list) {
     HDC hdc = GetWindowDC(list);
     if (!hdc) {
@@ -272,18 +446,14 @@ static void PaintListNc(DropDown* dd, HWND list) {
     ReleaseDC(list, hdc);
 }
 
-// the messages after which Windows may have drawn the list's scroll bar
+// the messages after which the list may have scrolled
 static bool ListMayScroll(UINT msg) {
     switch (msg) {
         case WM_VSCROLL:
-        case WM_MOUSEWHEEL:
         case WM_KEYDOWN:
+        case WM_CHAR:
         case WM_TIMER:
         case WM_MOUSEMOVE:
-        case WM_NCLBUTTONDOWN:
-        case WM_NCLBUTTONUP:
-        case WM_NCLBUTTONDBLCLK:
-        case WM_NCMOUSEMOVE:
         case WM_SIZE:
         case LB_SETTOPINDEX:
         case LB_SETCURSEL:
@@ -311,19 +481,39 @@ static LRESULT CALLBACK ChromeListProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp
         }
         case WM_ERASEBKGND: {
             Color fill = CtrlPalette(dd->ctrlSurface)[kColCtrlFill];
-            PaintBuffered((HDC)wp, HwndClientRect(hwnd), [&](Gfx* gfx, Rect r) { gfx->FillRect(r, fill); });
+            Rect area = HwndClientRect(hwnd);
+            PaintBuffered((HDC)wp, area, [&](Gfx* gfx, Rect r) {
+                gfx->FillRect(r, fill);
+                PaintListBar(dd, hwnd, gfx, area);
+            });
             return TRUE;
         }
         // the item it opens on is the drop-down's current one
         case WM_WINDOWPOSCHANGING:
             if (((WINDOWPOS*)lp)->flags & SWP_SHOWWINDOW) {
                 dd->listSel = CbGetCurrentSelection(dd->hwnd);
+                dd->listBar = {};
+            }
+            break;
+        case WM_MOUSEWHEEL:
+            ListWheel(dd, hwnd, GET_WHEEL_DELTA_WPARAM(wp));
+            UpdateListBar(dd, hwnd);
+            return 0;
+        case WM_LBUTTONDOWN:
+        case WM_LBUTTONDBLCLK:
+        case WM_LBUTTONUP:
+        case WM_MOUSEMOVE:
+        case WM_MOUSELEAVE:
+        case WM_CAPTURECHANGED:
+            if (ListBarMouse(dd, hwnd, msg, lp)) {
+                UpdateListBar(dd, hwnd);
+                return 0;
             }
             break;
     }
     LRESULT res = DefSubclassProc(hwnd, msg, wp, lp);
     if (ListMayScroll(msg)) {
-        PaintListNc(dd, hwnd);
+        UpdateListBar(dd, hwnd);
     }
     return res;
 }
@@ -615,9 +805,13 @@ HWND DropDown::Create(const CreateArgs& args) {
     cargs.isRtl = args.isRtl;
     cargs.style = WS_CHILD | WS_VISIBLE | WS_TABSTOP;
     if (args.isEditable) {
-        cargs.style |= CBS_DROPDOWN | CBS_AUTOHSCROLL | WS_VSCROLL;
+        cargs.style |= CBS_DROPDOWN | CBS_AUTOHSCROLL;
     } else {
-        cargs.style |= CBS_DROPDOWNLIST | WS_VSCROLL;
+        cargs.style |= CBS_DROPDOWNLIST;
+    }
+    // a chrome drop-down's list draws its own scroll bar (ListBar)
+    if (args.ctrlSurface == CtrlSurface::None) {
+        cargs.style |= WS_VSCROLL;
     }
     if (colorSwatches) {
         cargs.style |= CBS_OWNERDRAWFIXED | CBS_HASSTRINGS;
@@ -651,8 +845,6 @@ HWND DropDown::Create(const CreateArgs& args) {
     if (ctrlSurface != CtrlSurface::None) {
         SetWindowSubclass(hwnd, ChromeDropDownProc, 1, (DWORD_PTR)this);
         if (HWND list = ListHwnd(hwnd)) {
-            // a classic scroll bar: a themed one redraws on hover
-            SetWindowTheme(list, L"", L"");
             SetWindowSubclass(list, ChromeListProc, 1, (DWORD_PTR)this);
         }
         ApplyCtrlColors(this);
