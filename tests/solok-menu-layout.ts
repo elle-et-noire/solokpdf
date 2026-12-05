@@ -34,7 +34,6 @@ import {
   enumWindows,
   getClassName,
   getControlText,
-  getClientRect,
   getMenuItemChecked,
   getMenuItemCount,
   getMenuItemId,
@@ -299,16 +298,13 @@ export async function testit(): Promise<void> {
     const destination = findChildByClass(imageWindow, "Edit");
     const savedPath = getControlText(destination);
     check(savedPath.startsWith(join(dir, "menu_page_1")), "image editor targets the clicked page");
-    const editRect = getWindowRect(destination);
-    const imageRect = getClientRect(imageWindow);
-    const imageOrigin = clientToScreen(imageWindow, 0, 0);
-    const editHeight = editRect.bottom - editRect.top;
-    // Save is on the destination row, at the right end of the button strip.
-    await clickAt(
-      imageWindow,
-      imageRect.right - Math.round(editHeight * 4.5),
-      editRect.top - imageOrigin.y + (editHeight >> 1),
+    // the strip's buttons are virtual: find Save by its label
+    const saveButton = (await client.virtTree("SUMATRA_PDF_IMAGE_EDIT")).find(
+      (c) => c.hwnd === imageWindow && c.text.replace("&", "") === "Save",
     );
+    if (!saveButton) throw new Error("image editor has no Save button");
+    const { x, y, dx, dy } = saveButton.rect;
+    await clickAt(imageWindow, x + (dx >> 1), y + (dy >> 1));
     await pollUntil(() => existsSync(savedPath), Boolean, {
       timeoutMs: 2500,
       error: "Save Image did not write its output",
