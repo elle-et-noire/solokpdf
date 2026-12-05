@@ -458,7 +458,7 @@ void ToolbarUpdateStateForWindow(MainWindow* win, bool setButtonsVisibility) {
         }
         if (ToolbarVirt* tbv = win->toolbarVirt) {
             VecReset(tbv->homeHidden);
-            for (int i = 0; i < n; i++) {
+            for (int i = 0; home && i < n; i++) {
                 VirtCtrl* w = ToolbarItemAt(win, i);
                 if (w && docShown[i] && w->GetVisibility() != Visibility::Visible) {
                     VecAppend(tbv->homeHidden, i);
