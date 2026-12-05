@@ -2394,6 +2394,8 @@ static void SubmitPreparedChat(MainWindow* win, AIChatTabState* chat, AIChatTurn
     if (chat->provider == (int)AIChatBackend::CustomAPI) {
         auto context =
             writer->prepared && len(writer->prepared->pages) ? AIChatAPIContext::PDF : AIChatAPIContext::Question;
+        // the citation sources go ahead of the request: a fast reply cites them
+        PublishChatPages(writer);
         if (!AIChatStartAPI(win, ChatPromptTemp(writer), draft->args.model, context, chat)) {
             chat->turnId = 0;
             str::FreePtr(&chat->pendingQuestion);
@@ -2402,7 +2404,6 @@ static void SubmitPreparedChat(MainWindow* win, AIChatTabState* chat, AIChatTurn
             return;
         }
         AddChatQuestion(win, chat, writer);
-        PublishChatPages(writer);
         UpdateAIChatPanelForCurrentTab(win);
         return;
     }
