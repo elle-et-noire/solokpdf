@@ -1260,9 +1260,7 @@ bool NavFilesInFolderWnd::Create(MainWindow* mainWin, Str filePath) {
     if (!hwnd) {
         return false;
     }
-    auto colBg = ThemeWindowControlBackgroundColor();
-    auto colTxt = ThemeWindowTextColor();
-    SetColors(colTxt, colBg);
+    SetColors(ThemeWindowTextColor(), ThemeWindowControlBackgroundColor());
     CreateNavButtons();
 
     auto* vbox = new VBox();

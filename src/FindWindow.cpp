@@ -239,9 +239,6 @@ static Rect FindWindowPlacementRect(MainWindow* win) {
 bool FindWindowWnd::Create(MainWindow* mainWin) {
     win = mainWin;
 
-    auto colBg = ThemeWindowControlBackgroundColor();
-    auto colTxt = ThemeWindowTextColor();
-
     {
         CreateCustomArgs args;
         args.visible = false;
@@ -261,7 +258,7 @@ bool FindWindowWnd::Create(MainWindow* mainWin) {
     }
     // owned by the frame so it groups/minimizes with it but isn't a child
     SetWindowLongPtrW(hwnd, GWLP_HWNDPARENT, (LONG_PTR)win->hwndFrame);
-    SetColors(colTxt, colBg);
+    SetColors(ThemeWindowTextColor(), ThemeWindowControlBackgroundColor());
     DarkModeApplyToTitleBar(hwnd);
 
     {
