@@ -14,6 +14,7 @@
 #include "gui/Gfx.h"
 #include "gui/GuiColors.h"
 #include "gui/VirtCtrl.h"
+#include "gui/win/ChromeCtrl.h"
 #include "gui/VirtHost.h"
 
 #include "Settings.h"
@@ -707,8 +708,7 @@ static void OnFloatSaveNew(AnnotFilterWindow* w, VirtMouseEvent*) {
 }
 
 static VirtButton* NewFloatActionButton(HWND hwnd, Str text, bool enabled) {
-    auto* b = NewThemedButton(hwnd, text, GetAppFont(), false);
-    b->textPadding = DpiScaledInsets(2, 12);
+    auto* b = NewCtrlButton(hwnd, text, GetAppFont(), CtrlSurface::Dialog);
     b->SetIsEnabled(enabled);
     return b;
 }
@@ -974,12 +974,11 @@ void AnnotFilterWindow::UpdateDpi(int dpi) {
     if (buttonsBox) {
         buttonsBox->gap = gap;
     }
-    Insets btnPad{DpiScaleByDpi(dpi, 2), DpiScaleByDpi(dpi, 12), DpiScaleByDpi(dpi, 2), DpiScaleByDpi(dpi, 12)};
     VirtButton* btns[] = {btnDelete, btnDiscard, btnSave, btnSaveNew};
     for (VirtButton* b : btns) {
         if (b) {
             b->font = appFont;
-            b->textPadding = btnPad;
+            ApplyCtrlStyle(b, CtrlSurface::Dialog, appFont, dpi);
         }
     }
     layoutDpi = dpi;

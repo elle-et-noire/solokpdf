@@ -12,6 +12,7 @@
 #include "gui/Gfx.h"
 #include "gui/GuiColors.h"
 #include "gui/VirtCtrl.h"
+#include "gui/win/ChromeCtrl.h"
 #include "Settings.h"
 #include "AppSettings.h"
 #include "DisplayMode.h"
@@ -505,11 +506,11 @@ bool MeasurementToolbar::Create(MainWindow* mainWin) {
 
     auto* buttons = new HBox();
     buttons->gap = DpiScale(8);
-    apply = NewThemedButton(hwnd, Tr("Apply calibration"), font, false);
+    apply = NewCtrlButton(hwnd, Tr("Apply calibration"), font, CtrlSurface::Dialog);
     apply->onClick = MkMethod1<MeasurementToolbar, VirtMouseEvent*, &MeasurementToolbar::Calibrate>(this);
-    clear = NewThemedButton(hwnd, Tr("Clear"), font, false);
+    clear = NewCtrlButton(hwnd, Tr("Clear"), font, CtrlSurface::Dialog);
     clear->onClick = MkMethod1<MeasurementToolbar, VirtMouseEvent*, &MeasurementToolbar::Clear>(this);
-    resetScale = NewThemedButton(hwnd, Tr("Reset scale"), font, false);
+    resetScale = NewCtrlButton(hwnd, Tr("Reset scale"), font, CtrlSurface::Dialog);
     resetScale->onClick = MkMethod1<MeasurementToolbar, VirtMouseEvent*, &MeasurementToolbar::ResetScale>(this);
     buttons->AddChild(apply);
     buttons->AddChild(clear);

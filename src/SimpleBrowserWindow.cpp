@@ -10,7 +10,9 @@
 #include "gui/win/WinGui.h"
 #include "gui/PlatformFont.h"
 #include "gui/Gfx.h"
+#include "gui/GuiColors.h"
 #include "gui/VirtCtrl.h"
+#include "gui/win/ChromeCtrl.h"
 #include "gui/win/WebView.h"
 
 #include "Settings.h"
@@ -192,10 +194,10 @@ HWND SimpleBrowserWindow::Create(const SimpleBrowserCreateArgs& args) {
     {
         // Back | Forward | url, the whole row inset by kNavRowPadding. All
         // three are virtual controls, so the window paints them itself
-        btnBack = NewThemedButton(frameHwnd, Tr("Back"), font, false);
+        btnBack = NewCtrlButton(frameHwnd, Tr("Back"), font, CtrlSurface::Chrome);
         btnBack->onClick = MkMethod1<SimpleBrowserWindow, VirtMouseEvent*, &SimpleBrowserWindow::OnBack>(this);
         btnBack->SetIsEnabled(false);
-        btnForward = NewThemedButton(frameHwnd, Tr("Forward"), font, false);
+        btnForward = NewCtrlButton(frameHwnd, Tr("Forward"), font, CtrlSurface::Chrome);
         btnForward->onClick = MkMethod1<SimpleBrowserWindow, VirtMouseEvent*, &SimpleBrowserWindow::OnForward>(this);
         btnForward->SetIsEnabled(false);
         urlText = NewVirtText({

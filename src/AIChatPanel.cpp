@@ -1468,7 +1468,7 @@ static void UpdateBackgroundChat(MainWindow* win) {
     args.groupId = kNotifBackgroundChat;
     args.msg = text;
     args.plainText = true;
-    auto* button = NewThemedButton(win->hwndCanvas, text, GetAppFont(), false);
+    auto* button = NewCtrlButton(win->hwndCanvas, text, GetAppFont(), CtrlSurface::Raised);
     button->onClick = MkFunc0(OnBackgroundChat, win);
     args.content = button;
     ShowNotification(args);
@@ -3310,17 +3310,17 @@ void CreateAIChatPanel(MainWindow* win) {
     win->aiChatSources = new DropDown();
     win->aiChatSources->Create(sourceArgs);
     win->aiChatSources->onSelectionChanged = MkFunc0(SelectChatSource, win);
-    win->aiChatAddSource = NewThemedButton(win->hwndAiChatBox, StrL("Add PDF…"), font, false);
+    win->aiChatAddSource = NewCtrlButton(win->hwndAiChatBox, StrL("Add PDF…"), font, CtrlSurface::Chrome);
     win->aiChatAddSource->name = StrL("add-pdf");
     win->aiChatAddSource->onClick = MkFunc0(AddChatSource, win);
-    win->aiChatRemoveSource = NewThemedButton(win->hwndAiChatBox, StrL("Remove PDF"), font, false);
+    win->aiChatRemoveSource = NewCtrlButton(win->hwndAiChatBox, StrL("Remove PDF"), font, CtrlSurface::Chrome);
     win->aiChatRemoveSource->name = StrL("remove-pdf");
     win->aiChatRemoveSource->onClick = MkFunc0(RemoveChatSource, win);
 
     win->aiChatScope = NewVirtText({.font = font, .ellipsis = true});
     win->aiChatContextNotice = NewVirtText({.font = font, .ellipsis = true});
     win->aiChatContextNotice->SetIsVisible(false);
-    win->aiChatRemoveImage = NewThemedButton(win->hwndAiChatBox, StrL("Remove image"), font, false);
+    win->aiChatRemoveImage = NewCtrlButton(win->hwndAiChatBox, StrL("Remove image"), font, CtrlSurface::Chrome);
     win->aiChatRemoveImage->onClick = MkFunc0(RemovePastedImage, win);
     win->aiChatRemoveImage->SetIsVisible(false);
     win->aiChatPermissionNotice = NewVirtText({.font = font, .ellipsis = true});

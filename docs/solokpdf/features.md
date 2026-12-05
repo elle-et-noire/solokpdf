@@ -383,6 +383,9 @@ boxes in Light, darkmodelib's in Dark). The Installer keeps Windows'.
 Configure Restricted Use's rows show the same box, and its buttons take the
 chrome's button look on the dialog (before: a 13 DIP outline with a drawn
 check, and gray filled buttons).
+So do the buttons of Measure and the floating annotation list (dialog
+surface), the manual's Back and Forward, AI Chat's PDF buttons (chrome) and
+the background-response notification's button (raised).
 
 The Windows bookmark tree uses the virtual sidebar control and follows the
 document's `Scrollbars` setting. Long titles scroll horizontally by default.
