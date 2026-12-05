@@ -157,8 +157,10 @@ async function checkReload(engine: string, accept: boolean): Promise<void> {
     }
     await waitForTitle(app.frame, (title) => title.includes("other.pdf"));
     if (accept) {
-      const edit = findChildWindow(dialog, "Edit");
-      if (!edit) throw new Error("password edit not found");
+      // the dialog has its title before its controls exist
+      const edit = await pollUntil(() => findChildWindow(dialog, "Edit"), Boolean, {
+        error: "password edit not found",
+      });
       sendText(edit, "pw");
       await pressEnter(edit);
     } else {
@@ -296,8 +298,8 @@ async function checkReloadSame(engine: string): Promise<void> {
       (hwnd) => hwnd !== 0,
       { error: "reload password dialog did not open" },
     );
-    const edit = findChildWindow(dialog, "Edit");
-    if (!edit) throw new Error("password edit not found");
+    // the dialog has its title before its controls exist
+    const edit = await pollUntil(() => findChildWindow(dialog, "Edit"), Boolean, { error: "password edit not found" });
     sendText(edit, "pw");
     await pressEnter(edit);
     await pollUntil(
