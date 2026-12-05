@@ -3605,6 +3605,16 @@ void RegenerateMissingThumbnails() {
     StartRegenerateThumbnails(data);
 }
 
+// The narrowest sidebar the layout shows, which growing the frame for it
+// must match: SolokPDF scales it by DPI
+int SidebarMinDx() {
+#if defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
+    return DpiScale(kSidebarMinDx);
+#else
+    return kSidebarMinDx;
+#endif
+}
+
 int SidebarExtraDx(MainWindow* win) {
     int dx = win->sidebarDx;
     if (dx <= 0 && gSettings) {
@@ -3613,9 +3623,7 @@ int SidebarExtraDx(MainWindow* win) {
     if (dx <= 0) {
         dx = SidebarNativeDx(win);
     }
-    if (dx < kSidebarMinDx) {
-        dx = kSidebarMinDx;
-    }
+    dx = std::max(dx, SidebarMinDx());
     return dx + kSplitterDx;
 }
 

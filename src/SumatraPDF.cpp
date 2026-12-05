@@ -7493,10 +7493,7 @@ static int MinDocCanvasDx(int frameDx) {
 }
 
 static void SidebarDxLimits(int frameDx, int& minDx, int& maxDx) {
-    minDx = kSidebarMinDx;
-#if defined(SOLOKPDF_PDFIUM)
-    minDx = DpiScale(minDx);
-#endif
+    minDx = SidebarMinDx();
     maxDx = std::max(frameDx - MinDocCanvasDx(frameDx), 0);
     minDx = std::min(minDx, maxDx);
 }
@@ -9434,7 +9431,7 @@ static void AdjustFrameForSidebar(MainWindow* win, bool show) {
         }
         wr = ShiftRectToWorkArea(wr, hwnd, true);
         win->sidebarGrewFrameDx = grow;
-        if (win->sidebarDx < kSidebarMinDx) {
+        if (win->sidebarDx < SidebarMinDx()) {
             win->sidebarDx = extra - kSplitterDx;
         }
         MoveFrameForSidebar(hwnd, wr);

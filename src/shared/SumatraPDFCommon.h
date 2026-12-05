@@ -226,4 +226,5 @@ static Kind kNotifDefaultApp = "defaultApp";
 static Kind kNotifThumbnailProgress = "thumbnailProgress";
 int SidebarNativeDx(MainWindow* win);
 
+int SidebarMinDx();
 int SidebarExtraDx(MainWindow* win);
