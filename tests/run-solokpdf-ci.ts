@@ -110,6 +110,7 @@ import { testit as captionGlyphs } from "./ad-hoc-caption-glyphs.ts";
 import { testit as menuButtonHover } from "./ad-hoc-menu-button-hover.ts";
 import { testit as captionCloseEdge } from "./ad-hoc-caption-close-edge.ts";
 import { testit as treeChevrons } from "./ad-hoc-tree-chevrons.ts";
+import { testit as tocWrapFit } from "./ad-hoc-toc-wrap-fit.ts";
 import { testQuick as fieldVisibility } from "./ad-hoc-field-visibility.ts";
 import { testit as atomicPdfSave } from "./atomic-pdf-save.ts";
 import { testQuick as fullPdfSave } from "./ad-hoc-pdfium-full-save.ts";
@@ -134,6 +135,7 @@ const tests: NamedTest[] = [
   ["ad-hoc-menu-button-hover", menuButtonHover],
   ["ad-hoc-caption-close-edge", captionCloseEdge],
   ["ad-hoc-tree-chevrons", treeChevrons],
+  ["ad-hoc-toc-wrap-fit", tocWrapFit],
   ["ad-hoc-field-visibility", fieldVisibility],
   ["dialog-target-reentry", dialogTargetReentry],
   ["ad-hoc-pdfium-form-hover", formHover],

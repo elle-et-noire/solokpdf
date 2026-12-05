@@ -275,6 +275,8 @@ static constexpr WPARAM kSidebarCountItems = 20;
 static constexpr WPARAM kSidebarMeasuredItems = 21;
 static constexpr WPARAM kSidebarContentWidth = 22;
 static constexpr WPARAM kSidebarLabelColor = 23;
+static constexpr WPARAM kSidebarTitleGap = 24;
+static constexpr WPARAM kSidebarTitleOverflow = 25;
 
 void SidebarTree::TestMessage(VirtHostNativeMsg* ev) {
     if (!gForTesting) return;
@@ -377,6 +379,12 @@ void SidebarTree::TestMessage(VirtHostNativeMsg* ev) {
                 ev->res = item ? (LRESULT)tree.TestLabelColor(item) : -1;
                 break;
             }
+            case kSidebarTitleGap:
+                ev->res = tree.TestRow((int)ev->lp).titleGap;
+                break;
+            case kSidebarTitleOverflow:
+                ev->res = tree.TestRow((int)ev->lp).overflow;
+                break;
             default:
                 ev->res = -1;
         }

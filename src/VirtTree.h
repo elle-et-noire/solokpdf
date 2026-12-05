@@ -70,6 +70,10 @@ struct VirtTreeTestRow {
     int customFont = -1;
     int boldLength = -1;
     int layoutBold = -1;
+    // wrapped titles: px from the title's right edge to the label column, and
+    // how far the drawn title runs past its row (> 0 is clipped)
+    int titleGap = -1;
+    int overflow = 0;
 };
 #endif
 
@@ -181,6 +185,8 @@ struct VirtTree {
     bool MeasureRows();
     Str Label(int node) const;
     int LabelColumn(int viewport) const;
+    int LabelPad() const;
+    int TitleGap() const;
     int TextWidth(int node, int viewport) const;
     void LayoutRows(int viewport);
     void Select(VirtTreeSelectEvent* ev);

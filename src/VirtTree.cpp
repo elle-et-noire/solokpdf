@@ -9,7 +9,9 @@
 #include "gui/win/WinGui.h"
 #include "gui/PlatformFont.h"
 #include "gui/Gfx.h"
+#include "gui/GuiColors.h"
 #include "gui/VirtHost.h"
+#include "gui/win/ChromeCtrl.h"
 #include "gui/win/VirtTreeState.h"
 #include "gui/win/VirtTreeMetrics.h"
 #include "OverlayScrollbar.h"
@@ -533,14 +535,29 @@ bool VirtTree::MeasureRows() {
     return true;
 }
 
+// A wrapped title runs from its indent to TitleGap() before the label column.
+// It never gets more than that, so a word too long for it is broken, not clipped
 int VirtTree::TextWidth(int node, int viewport) const {
     if (!wrapText) return metrics.widths[node];
-    i64 indent = ((i64)state.nodes[node].depth + 2) * state.rowDy;
-    return (int)std::max((i64)viewport - indent - LabelColumn(viewport), (i64)3 * state.rowDy);
+    i64 indent = ((i64)state.nodes[node].depth + 1) * state.rowDy;
+    i64 room = (i64)viewport - indent - LabelColumn(viewport) - TitleGap();
+    return (int)std::max(room, (i64)1);
 }
 
+// the chrome's gap between controls (ADR-024), between a title and its label
+int VirtTree::TitleGap() const {
+    return DpiScaleByDpi(measureDpi, kCtrlGapDip);
+}
+
+// the widest label and LabelPad() after it, at most a third of the viewport
 int VirtTree::LabelColumn(int viewport) const {
-    return metrics.labelWidth ? (int)std::min((i64)metrics.labelWidth + state.rowDy, (i64)viewport / 3) : 0;
+    if (!metrics.labelWidth) return 0;
+    return (int)std::min((i64)metrics.labelWidth + LabelPad(), (i64)viewport / 3);
+}
+
+// between a label and the viewport's edge
+int VirtTree::LabelPad() const {
+    return state.rowDy / 4;
 }
 
 void VirtTree::LayoutRows(int viewport) {
@@ -576,7 +593,8 @@ void VirtTree::LayoutRows(int viewport) {
         int height = MeasureWrappedTextHeight(nodeFont, text, width);
         int rowHeight = std::max(state.rowDy, height + padding - lineSlack);
         state.rowOffsets[row + 1] = state.RowTop(row) + rowHeight;
-        i64 extent = ((i64)state.nodes[node].depth + 2) * state.rowDy + std::min(width, metrics.widths[node]) + column;
+        i64 indent = ((i64)state.nodes[node].depth + 1) * state.rowDy;
+        i64 extent = indent + std::min(width, metrics.widths[node]) + TitleGap() + column;
         contentDx = std::max(contentDx, (int)std::min(extent, (i64)INT_MAX));
     }
 }
@@ -760,15 +778,17 @@ void VirtTree::Paint(VirtHostPaintEvent* ev) {
             ev->gfx->FillRoundedRect(mark, markDx / 2, style.markColor);
         }
         if (column > 0) {
+            // the label keeps LabelPad() from the edge; the title stops TitleGap() before it
             int inset = scrollX.viewport < rc.dx ? rc.dx - scrollX.viewport : 0;
             int left = rtl ? inset : scrollX.viewport - column;
-            int pad = std::min(rowDy / 4, column / 4);
-            Rect labelRect{left + pad, row.y, column - 2 * pad, rowDy};
+            int pad = std::min(LabelPad(), column / 4);
+            int gap = TitleGap();
+            Rect labelRect{rtl ? left + pad : left, row.y, column - pad, rowDy};
             u32 alignment = rtl ? gfxTextLeft | gfxTextRtl : gfxTextRight;
             Color labelColor = style.labelColor == kColorUnset ? style.textColor : style.labelColor;
             ev->gfx->DrawText(Label(nodeIndex), labelRect, alignment | gfxTextVCenter | gfxTextEllipsis,
                               metrics.fonts[nodeIndex], labelColor);
-            Rect titleClip{rtl ? left + column : 0, row.y, scrollX.viewport - column, row.dy};
+            Rect titleClip{rtl ? left + column + gap : 0, row.y, scrollX.viewport - column - gap, row.dy};
             ev->gfx->PushClip(titleClip);
         }
         i64 x64 = ((i64)node.depth + 1) * rowDy - scrollX.pos;
@@ -938,6 +958,23 @@ VirtTreeTestRow VirtTree::TestRow(int row) const {
     info.customFont = metrics.fonts[node] != font;
     info.boldLength = metrics.boldLengths[node];
     info.layoutBold = metrics.layoutBold[node];
+    if (!wrapText) return info;
+
+    // the title's right edge to the label column, and how far the wrapped
+    // title, measured the way Paint draws it, runs past its row
+    int width = TextWidth(node, scrollX.viewport);
+    int indent = (state.nodes[node].depth + 1) * state.rowDy;
+    int column = LabelColumn(scrollX.viewport);
+    info.titleGap = column > 0 ? scrollX.viewport - column - (indent + width) : -1;
+    HDC dc = GetDC(Hwnd());
+    if (dc) {
+        Gfx* gfx = GfxCreate(dc);
+        int textDy = gfx->MeasureWrappedHeight(state.model->Text(info.item), metrics.fonts[node], width);
+        delete gfx;
+        ReleaseDC(Hwnd(), dc);
+        int pad = DpiScaleByDpi(measureDpi, 6) / 2;
+        info.overflow = textDy - (state.RowHeight(row) - pad);
+    }
     return info;
 }
 

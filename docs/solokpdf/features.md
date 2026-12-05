@@ -254,8 +254,8 @@ The title bar's menu button, minimize, maximize or restore and close, the tabs'
 renderer. Upstream drew each its own way (a hamburger of bars an eighth of the
 caption tall, Segoe Fluent outlines, 2 px lines for the tab ✕), and SolokPDF
 had 1 px pixel-grid window glyphs and a solid 2 px "+". The window glyphs are
-as wide as the ✕ (12 units). Notifications, Home thumbnails, Keyboard Shortcuts
-and the signature bar keep the drawn ✕.
+as wide as the ✕ (12 units). The ✕ of notifications, Home thumbnails, Keyboard
+Shortcuts and the signature bar is the same icon.
 
 The menu bar beside the tabs takes the title bar color and `TextColor`; a
 hovered or open menu takes the selected tab's color (`StripSelectedColor`),
@@ -290,11 +290,25 @@ toolbar over the signature bar shows one. The compact find bar is chrome while i
 the raised color while the toolbar is hidden and it floats over the document
 (upstream: `ControlBackgroundColor`).
 
+The page and chapter boxes, the panels' search fields, the find bar's field and
+AI Chat's fields, drop-downs and buttons share one look (ADR-024,
+`ChromeCtrl.h`): a line of the UI font plus 4 DIP above and below, text 6 DIP
+from the edge (buttons 12), a 1 DIP outline in the chrome line color with 4 DIP
+corners. Under the mouse a field's outline turns the hover edge, a drop-down or
+button takes the hover gray step, pressed the pressed step; keyboard focus is a
+2 DIP ring in the accent; disabled takes the disabled outline and text. They
+sit on the chrome, or on the raised color in the floating find bar. Toolbar
+buttons and groups, and AI Chat's controls and rows, are 4 DIP apart. AI
+Chat's input shows its scroll position as a 3 DIP mark in its frame instead of
+a scroll bar: the wheel and keys scroll, the mark can't be dragged. Upstream:
+native boxes (white in Light), Windows' drop-downs and buttons, a classic scroll
+bar, and a page box 2 px shorter than the bookmarks' search box.
+
 The filter fields of Advanced Settings, Keyboard Shortcuts, Zoom and the
 command palette have the sidebar search field's `EdgeColor` border and text
-margins (upstream: borderless). In the default Light theme the find bar's
-and Find window's box stays native white, as its ring and drop-down button
-are, also after a theme switch.
+margins (upstream: borderless). In the default Light theme the Find window's
+box stays native white, as its ring and drop-down button are, also after a
+theme switch.
 
 The Windows bookmark tree uses the virtual sidebar control and follows the
 document's `Scrollbars` setting. Long titles scroll horizontally by default.
@@ -303,13 +317,17 @@ in the muted text color (`DarkerTextColor`, lifted to contrast 4.5 on the
 row, or the text's own if lower) so they read as secondary to the titles
 (ADR-024; upstream: the titles' color). A selected row's page number keeps
 the selection's text color.
-`TocWrapText` wraps long titles to the sidebar width.
+`TocWrapText` wraps long titles to the sidebar width. A wrapped title ends
+4 DIP (the controls' gap, ADR-024) before the page-number column, and a word
+wider than its room breaks between letters (upstream: a gap of about a row
+height and a quarter, and a long word clipped). Rows are measured with the
+renderer that draws them, so no line is cut off.
 A narrow window narrows the sidebar (ADR-024): the document keeps 480 DIP,
 or 3/5 of a window too narrow for that, and the sidebar may drop below its
-150 DIP minimum to allow it. Wrapped titles take more lines. `SidebarDx`
-keeps the width the user chose, which comes back when the window grows;
-the AI Chat panel likewise keeps `AIChatSidebarDx` and only shows narrower
-(at most half of what the sidebar leaves). Upstream kept 200 px for the
+150 DIP minimum to allow it. Wrapped titles take more lines. With the AI Chat
+panel open too, the two share what the document leaves, in proportion to
+their widths. `SidebarDx` and `AIChatSidebarDx` keep the widths the user
+chose, which come back when the window grows. Upstream kept 200 px for the
 document and saved the narrowed width as the new choice.
 Search matches are filtered without highlighting the matched text.
 
