@@ -22,6 +22,7 @@ Color gColsWin[kColWinCount];
 Color gColsEdit[kColEditCount];
 Color gColsCtrlChrome[kColCtrlCount];
 Color gColsCtrlRaised[kColCtrlCount];
+Color gColsCtrlDialog[kColCtrlCount];
 
 Color gColsTextMuted[kColTextCount];
 Color gColsTextDisabled[kColTextCount];
@@ -150,7 +151,7 @@ void GuiSetDefaultColorsFromSystem() {
     gColsWin[kColWinFocus] = kColorUnset;
 
     gColsEdit[kColEditBottomBorder] = edge;
-    for (Color* cols : {gColsCtrlChrome, gColsCtrlRaised}) {
+    for (Color* cols : {gColsCtrlChrome, gColsCtrlRaised, gColsCtrlDialog}) {
         cols[kColCtrlText] = winText;
         cols[kColCtrlTextDisabled] = disabledText;
         cols[kColCtrlSurface] = ctlBg;

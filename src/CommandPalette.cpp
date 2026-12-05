@@ -1028,17 +1028,15 @@ bool CommandPaletteWnd::Create(MainWindow* win, Str prefix, int smartTabAdvance)
         Edit::CreateArgs args;
         args.parent = hwnd;
         args.isMultiLine = false;
-        args.withBorder = true;
+        args.ctrlSurface = CtrlSurface::Raised;
         args.cueText = StrL("Type a command");
         args.text = prefix;
         args.font = PaletteFont(kPaletteQueryFontPx);
         args.isRtl = IsUIRtl();
         auto* c = new Edit();
-        c->SetColors(colTxt, colBg);
         c->maxDx = 150;
         HWND ok = c->Create(args);
         ReportIf(!ok);
-        EditSetFieldMargins(c, hwnd);
         c->onTextChanged = MkMethod0<CommandPaletteWnd, &CommandPaletteWnd::QueryChanged>(this);
         editQuery = c;
         vbox->AddChild(new Padding(c, DpiScaledInsets(kPaletteQueryPadDy, kPalettePadDx)));

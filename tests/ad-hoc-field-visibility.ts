@@ -92,8 +92,9 @@ function secondToneShare(owner: number, combo: number, dpi = 100): { share: numb
   return { share: (top[1]?.[1] ?? 0) / n, colors };
 }
 
-// gray of the edit's outer pixel row against the field just inside it
-function borderContrast(dlg: number, edit: number): { contrast: number; desc: string } {
+// gray of the edit's outer pixel row against the field inside its frame: a
+// focused field's ring is 2 DIP (ADR-026)
+function borderContrast(dlg: number, edit: number, dpi = 100): { contrast: number; desc: string } {
   const c = captureWindowPixels(dlg, "window");
   if (!c) throw new Error("capture failed");
   const o = getWindowRect(dlg);
@@ -101,7 +102,8 @@ function borderContrast(dlg: number, edit: number): { contrast: number; desc: st
   const x = r.left - o.left + Math.floor(((r.right - r.left) * 3) / 4);
   const top = gray(c, x, r.top - o.top);
   const bottom = gray(c, x, r.bottom - o.top - 1);
-  const inside = gray(c, r.right - o.left - 4, r.top - o.top + Math.floor((r.bottom - r.top) / 2));
+  const ring = Math.max(Math.round((2 * dpi) / 100), 2);
+  const inside = gray(c, r.right - o.left - ring - 2, r.top - o.top + Math.floor((r.bottom - r.top) / 2));
   const contrast = Math.min(Math.abs(top - inside), Math.abs(bottom - inside));
   return { contrast, desc: `edge ${top}/${bottom}, field ${inside}` };
 }
@@ -164,7 +166,7 @@ async function checkCase(theme: string, dpi: number, pdf: string, errors: string
     for (const cmd of kDialogs) {
       const dlg = await openWindow(pid, s.frame, cmd);
       try {
-        const r = borderContrast(dlg, filterEdit(dlg));
+        const r = borderContrast(dlg, filterEdit(dlg), dpi);
         out.push(`${cmd.slice(3)} ${r.desc}`);
         if (r.contrast < kMinBorderContrast) errors.push(`${tag}: ${cmd} filter has no visible border (${r.desc})`);
       } finally {

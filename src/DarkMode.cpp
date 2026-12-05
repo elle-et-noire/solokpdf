@@ -215,6 +215,8 @@ void ThemeApplyPlatformColors() {
     SetCtrlPalette(gColsCtrlChrome, ThemeChromeColor(), ThemeChromeFieldColor(), ThemeChromeEdgeColor());
     Color raised = ThemeRaisedColor();
     SetCtrlPalette(gColsCtrlRaised, raised, raised, ThemeChromeEdgeColor());
+    // a dialog's fields have its color and its edge (ADR-019)
+    SetCtrlPalette(gColsCtrlDialog, ctlBg, ctlBg, edge);
     GuiDeriveRolePalettes();
 }
 

@@ -1309,12 +1309,11 @@ bool NavFilesInFolderWnd::Create(MainWindow* mainWin, Str filePath) {
         // second row: filters the list below as you type
         Edit::CreateArgs args;
         args.parent = hwnd;
-        args.withBorder = true;
+        args.ctrlSurface = CtrlSurface::Dialog;
         args.cueText = Tr("Search");
         args.font = font;
         args.isRtl = IsUIRtl();
         filterEdit = new Edit();
-        filterEdit->SetColors(colTxt, colBg);
         filterEdit->Create(args);
         filterEdit->onTextChanged = MkMethod0<NavFilesInFolderWnd, &NavFilesInFolderWnd::OnFilterChanged>(this);
         vbox->AddChild(new Padding(filterEdit, Insets{0, 0, 4, 0}));

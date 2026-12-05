@@ -388,14 +388,12 @@ Edit* NewDlgBorderedEdit(HWND parent, PlatformFont* font, Str cue) {
     Edit::CreateArgs args;
     args.parent = parent;
     args.font = font;
-    args.withBorder = true;
+    args.ctrlSurface = CtrlSurface::Dialog;
     args.isRtl = IsUIRtl();
     args.cueText = cue;
     auto* e = new Edit();
-    e->SetColors(ThemeWindowTextColor(), ThemeWindowControlBackgroundColor());
     HWND hwnd = e->Create(args);
     ReportIf(!hwnd);
-    EditSetFieldMargins(e, parent);
     return e;
 }
 

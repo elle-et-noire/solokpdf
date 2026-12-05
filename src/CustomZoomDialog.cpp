@@ -242,13 +242,11 @@ bool CustomZoomWnd::Create(MainWindow* mainWin) {
         Edit::CreateArgs args;
         args.parent = hwnd;
         args.font = DlgUiFont(kToolDlgQueryFontPx);
-        args.withBorder = true;
+        args.ctrlSurface = CtrlSurface::Dialog;
         args.selectAllOnFocus = true;
         args.isRtl = isRtl;
         editZoom = new Edit();
-        editZoom->SetColors(colTxt, colBg);
         editZoom->Create(args);
-        EditSetFieldMargins(editZoom, hwnd);
         editZoom->onTextChanged = MkMethod0<CustomZoomWnd, &CustomZoomWnd::SelectLevelFromEdit>(this);
         row->AddChild(editZoom, 1);
         vbox->AddChild(new Padding(row, DpiScaledInsets(0, kToolDlgPadDx)));

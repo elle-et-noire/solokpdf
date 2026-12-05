@@ -270,9 +270,8 @@ bool FindWindowWnd::Create(MainWindow* mainWin) {
         args.font = GetAppFont();
         args.isRtl = IsUIRtl();
         args.isEditable = true;
+        args.ctrlSurface = CtrlSurface::Dialog;
         edit = new DropDown();
-        edit->role = ControlRole::ComboField;
-        ColorControl(edit);
         edit->Create(args);
         CbSetCueBanner(edit, Tr("Find"));
         edit->onTextChanged = MkMethod0<FindWindowWnd, &FindWindowWnd::OnTextChanged>(this);
@@ -284,11 +283,10 @@ bool FindWindowWnd::Create(MainWindow* mainWin) {
         Edit::CreateArgs args;
         args.parent = hwnd;
         args.isMultiLine = false;
-        args.withBorder = true;
+        args.ctrlSurface = CtrlSurface::Dialog;
         args.cueText = StrL("e.g. 3,4-6,18-");
         args.isRtl = IsUIRtl();
         editPages = new Edit();
-        editPages->SetColors(colTxt, colBg);
         editPages->Create(args);
         editPages->onTextChanged = MkMethod0<FindWindowWnd, &FindWindowWnd::OnTextChanged>(this);
     }

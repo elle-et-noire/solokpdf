@@ -193,6 +193,7 @@ enum class CtrlSurface : u8 {
     None,
     Chrome,
     Raised,
+    Dialog,
 };
 
 enum {
@@ -213,6 +214,7 @@ enum {
 };
 extern Color gColsCtrlChrome[kColCtrlCount];
 extern Color gColsCtrlRaised[kColCtrlCount];
+extern Color gColsCtrlDialog[kColCtrlCount];
 
 // true while the defaults are the ones the OS draws its own UI in. An app that
 // pushes a palette of its own into them clears it, so the default

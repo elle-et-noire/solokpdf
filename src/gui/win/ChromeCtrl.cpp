@@ -59,7 +59,14 @@ CtrlMetrics GetCtrlMetrics(CtrlRole role, PlatformFont* font, int dpi) {
 
 const Color* CtrlPalette(CtrlSurface surface) {
     GuiColorsInitIfNeeded();
-    return surface == CtrlSurface::Raised ? gColsCtrlRaised : gColsCtrlChrome;
+    switch (surface) {
+        case CtrlSurface::Raised:
+            return gColsCtrlRaised;
+        case CtrlSurface::Dialog:
+            return gColsCtrlDialog;
+        default:
+            return gColsCtrlChrome;
+    }
 }
 
 // A field keeps its fill; a drop-down or button takes the hover and pressed

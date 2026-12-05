@@ -554,12 +554,23 @@ Color WindowBase::GetColor(int idx) const {
     return GetCol(gColsWin, overrides, idx);
 }
 
+static CtrlSurface CtrlSurfaceOn(WinSurface surface) {
+    switch (surface) {
+        case WinSurface::Raised:
+            return CtrlSurface::Raised;
+        case WinSurface::Dialog:
+            return CtrlSurface::Dialog;
+        default:
+            return CtrlSurface::Chrome;
+    }
+}
+
 // A control's colors follow from its role on the surface, so creation and every
 // theme refresh paint it the same, and nothing recolors it afterwards
 void WindowBase::ColorControl(ControlBase* c) const {
     if (c->ctrlSurface != CtrlSurface::None) {
         // a chrome control takes the look of the surface it sits on
-        c->ctrlSurface = surface == WinSurface::Raised ? CtrlSurface::Raised : CtrlSurface::Chrome;
+        c->ctrlSurface = CtrlSurfaceOn(surface);
         ApplyCtrlColors(c);
         return;
     }

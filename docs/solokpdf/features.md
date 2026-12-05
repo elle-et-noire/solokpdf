@@ -332,11 +332,12 @@ above or below it pages. Upstream:
 native boxes (white in Light), Windows' drop-downs and buttons, a classic scroll
 bar, and a page box 2 px shorter than the bookmarks' search box.
 
-The filter fields of Advanced Settings, Keyboard Shortcuts, Zoom and the
-command palette have the sidebar search field's `EdgeColor` border and text
-margins (upstream: borderless). In the default Light theme the Find window's
-box stays native white, as its ring and drop-down button are, also after a
-theme switch.
+The filter fields of Advanced Settings, Keyboard Shortcuts, Zoom, Navigate
+Files in Folder and the command palette, Keyboard Shortcuts' argument field, and
+the Find window's box and page field take that look on their window's surface:
+a dialog's color with its `EdgeColor` outline, the raised color in the command
+palette (upstream: borderless; before: a 1 px border without hover or focus
+ring, and the Find window's box native white in Light).
 
 The Windows bookmark tree uses the virtual sidebar control and follows the
 document's `Scrollbars` setting. Long titles scroll horizontally by default.
