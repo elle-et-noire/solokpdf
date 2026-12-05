@@ -250,14 +250,19 @@ export async function testit(): Promise<void> {
   const { proc, client, frame } = await launchControlled(["-appdata", dir, pdf]);
   try {
     await client.waitForRenderIdle();
+    // the fields' color, which the search cues are measured against
+    let field = "";
     const check = (theme: string, expected?: string): string => {
       const canvas = pixel(findCanvas(frame), join(dir, "canvas.png"));
-      const want = expected ?? canvas;
+      // ADR-025: the fields sit on the chrome, the toolbar's color
+      const chrome = pixel(findChildWindow(frame, "SUMATRA_VIRT_TOOLBAR"), join(dir, "toolbar.png"));
+      const want = expected ?? chrome;
       const colors = edits(frame).map((h, i) => pixel(h, join(dir, `edit-${i}.png`)));
       if (colors.some((c) => c !== want)) {
-        throw new Error(`${theme}: canvas=${canvas}, edits=${colors.join(",")}, expected=${want}`);
+        throw new Error(`${theme}: canvas=${canvas}, chrome=${chrome}, edits=${colors.join(",")}, expected=${want}`);
       }
-      console.log(`${theme}: canvas=${canvas}, edits=${colors.join(",")}`);
+      console.log(`${theme}: canvas=${canvas}, chrome=${chrome}, edits=${colors.join(",")}`);
+      field = want;
       return canvas;
     };
     const setMode = async (key: number): Promise<void> => {
@@ -328,7 +333,7 @@ export async function testit(): Promise<void> {
       if (theme === "Greeny" || theme === "Solarized Dark") {
         const sidebar = edits(frame).slice(1);
         for (const [i, hwnd] of sidebar.entries()) {
-          const contrast = maxCueContrast(hwnd, join(dir, `cue-${i}.png`), canvas);
+          const contrast = maxCueContrast(hwnd, join(dir, `cue-${i}.png`), field);
           if (contrast < 3) throw new Error(`${theme}: search cue contrast ${contrast.toFixed(2)} is too low`);
         }
       }
@@ -338,7 +343,7 @@ export async function testit(): Promise<void> {
         const rc = getClientRect(edit);
         await clickAt(edit, 10, Math.floor(rc.bottom / 2));
         if (getFocusedHwnd(frame) !== edit) throw new Error("bookmark search did not receive focus");
-        const focused = maxCueContrast(edit, join(dir, "cue-focused.png"), canvas, 25);
+        const focused = maxCueContrast(edit, join(dir, "cue-focused.png"), field, 25);
         if (focused >= 3) throw new Error(`focused search still shows its cue: ${focused.toFixed(2)}`);
         sendText(edit, "x");
         if (sendMessage(edit, WM_GETTEXTLENGTH, 0, 0) !== 1n) throw new Error("bookmark search did not accept text");
@@ -346,7 +351,7 @@ export async function testit(): Promise<void> {
         if (sendMessage(edit, WM_GETTEXTLENGTH, 0, 0) !== 0n) throw new Error("bookmark search did not clear");
         await activateTestFrame(client);
         await sleep(100);
-        const contrast = maxCueContrast(edit, join(dir, "cue-cleared.png"), canvas);
+        const contrast = maxCueContrast(edit, join(dir, "cue-cleared.png"), field);
         if (contrast < 3) throw new Error(`cleared search cue contrast ${contrast.toFixed(2)} is too low`);
       }
       if (theme === "Light Warm" || theme === "Light") {

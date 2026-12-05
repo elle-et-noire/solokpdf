@@ -274,24 +274,25 @@ const ebookUI: Field[] = [
 const theme: Field[] = [
   field("Name", Str, "", "name shown in the theme picker"),
   field("TextColor", Color, "", "color of text in menus, toolbar, tabs and sidebars"),
-  field(
-    "BackgroundColor",
-    Color,
-    "",
-    "background color of the window around the document, the toolbar, the sidebar, the active tab and the scrollbars",
-  ),
+  field("BackgroundColor", Color, "", "background color of the window around the document and the scrollbars"),
   field("ControlBackgroundColor", Color, "", "background color of dialogs and search fields"),
   field(
     "ActiveTabBackgroundColor",
     Color,
     "",
-    "background color of the active tab; if empty, the color around the document",
+    "background color of the active tab; if empty, the color of the toolbar below it, or the color around the document when the toolbar is hidden",
   ).ver("3.7"),
   field(
     "InactiveTabBackgroundColor",
     Color,
     "",
     "background color of inactive tabs and the title bar; if empty, derived from ControlBackgroundColor",
+  ).ver("3.7"),
+  field(
+    "ChromeBackgroundColor",
+    Color,
+    "",
+    "background color of the toolbar, the sidebar and the AI chat panel; if empty, derived from BackgroundColor, InactiveTabBackgroundColor and TextColor",
   ).ver("3.7"),
   field("LinkColor", Color, "", "color of clickable links in the UI"),
   field("SelectionBackgroundColor", Color, "", "background color of selected items; empty derives from the theme").ver(

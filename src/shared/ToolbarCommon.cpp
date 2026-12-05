@@ -52,10 +52,9 @@ ToolbarButtonInfo gCustomButtons[kMaxCustomButtons + 1];
 
 static int gCustomButtonsCount = 0;
 
-// the canvas color, as the selected tab above: they read as one surface with
-// the document
+// the chrome, as the selected tab above it (ADR-025)
 Color TbBgColor() {
-    return ThemeCanvasColor();
+    return ThemeChromeColor();
 }
 
 Color TbTextColor() {
@@ -84,7 +83,7 @@ Color TbSubtleBgColor() {
 }
 
 Color TbSelectedColor() {
-    return ThemeSelectedBackgroundColor();
+    return ThemeSelectedColorOn(TbBgColor());
 }
 
 Color TbEdgeColor() {

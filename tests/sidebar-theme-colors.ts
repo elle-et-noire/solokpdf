@@ -1,5 +1,7 @@
-// The sidebar keeps the canvas color after a theme switch (T). darkmodelib
-// recolored the tree with its own colors after we had set ours.
+// The sidebar keeps the chrome color after a theme switch (T). darkmodelib
+// recolored the tree with its own colors after we had set ours. ADR-025: the
+// toolbar, both trees and the selected tab share that color, which differs
+// from the canvas, and a line sets the toolbar off from the document.
 //
 // Run: bun tests/sidebar-theme-colors.ts [--no-build]
 
@@ -52,13 +54,28 @@ function sample(tree: number, canvas: number): [number, number] {
 }
 
 // polls until both match; returns the last sample
-async function waitSame(tree: number, canvas: number): Promise<[number, number]> {
-  let s = sample(tree, canvas);
+async function waitSame(tree: number, other: number): Promise<[number, number]> {
+  let s = sample(tree, other);
   for (let i = 0; i < 50 && s[0] !== s[1]; i++) {
     await sleep(40);
-    s = sample(tree, canvas);
+    s = sample(tree, other);
   }
   return s;
+}
+
+// the toolbar's empty right end, and its bottom row: the line to the document
+function sampleToolbar(toolbar: number): { bg: number; edge: number } {
+  const r = getClientRect(toolbar);
+  const [bg] = readWindowDCRow(toolbar, r.right - 5, 2, 1);
+  const [edge] = readWindowDCRow(toolbar, r.right - 5, r.bottom - 1, 1);
+  if (bg === undefined || edge === undefined) throw new Error("sidebar-theme-colors: toolbar read failed");
+  return { bg, edge };
+}
+
+// pixels of the tab strip's bottom row in color c: the selected tab reaches it
+function tabPixels(tabs: number, c: number): number {
+  const r = getClientRect(tabs);
+  return readWindowDCRow(tabs, 0, r.bottom - 1, r.right).filter((p) => p === c).length;
 }
 
 export async function testit(): Promise<void> {
@@ -101,6 +118,9 @@ export async function testit(): Promise<void> {
     if (!favorites) throw new Error("sidebar-theme-colors: favorites tree unavailable");
     const canvas = findChildWindow(frame, "SUMATRA_PDF_CANVAS");
     if (!canvas) throw new Error("sidebar-theme-colors: canvas unavailable");
+    const toolbar = findChildWindow(frame, "SUMATRA_VIRT_TOOLBAR");
+    const tabs = findChildWindow(frame, "SumatraTabsCtrlClass");
+    if (!toolbar || !tabs) throw new Error("sidebar-theme-colors: toolbar or tabs unavailable");
 
     let previous = -1;
     for (let i = 0; i <= kThemeSwitches; i++) {
@@ -110,15 +130,17 @@ export async function testit(): Promise<void> {
         while (sample(tree, canvas)[1] === previous && Date.now() < deadline) await sleep(40);
         if (sample(tree, canvas)[1] === previous) throw new Error("sidebar-theme-colors: theme did not change");
       }
-      const [t, c] = await waitSame(tree, canvas);
-      if (t !== c) {
-        throw new Error(`sidebar-theme-colors: after ${i} switches sidebar ${hex(t)}, canvas ${hex(c)}`);
+      const [t, f] = await waitSame(tree, favorites);
+      const c = sample(tree, canvas)[1];
+      const bar = sampleToolbar(toolbar);
+      const at = `after ${i} switches sidebar ${hex(t)}, favorites ${hex(f)}, toolbar ${hex(bar.bg)}, canvas ${hex(c)}`;
+      if (t !== f || bar.bg !== t) throw new Error(`sidebar-theme-colors: chrome differs: ${at}`);
+      if (t === c) throw new Error(`sidebar-theme-colors: chrome took the canvas color: ${at}`);
+      if (bar.edge === bar.bg || bar.edge === c) {
+        throw new Error(`sidebar-theme-colors: no line below the toolbar (${hex(bar.edge)}): ${at}`);
       }
-      const [f, background] = await waitSame(favorites, canvas);
-      if (f !== background) {
-        throw new Error(`sidebar-theme-colors: after ${i} switches favorites ${hex(f)}, canvas ${hex(background)}`);
-      }
-      previous = background;
+      if (tabPixels(tabs, t) < 20) throw new Error(`sidebar-theme-colors: selected tab not in the chrome: ${at}`);
+      previous = c;
     }
   } finally {
     client.close();

@@ -2918,16 +2918,36 @@ static void CreateFrameLayout(MainWindow* win) {
     FrameSyncSplitters(win);
 }
 
-static void UpdateSidebarSplitters(MainWindow* win) {
-    Color bg = ThemeSidebarColor();
+// the side panels' splitters are chrome; the line on their document side
+// sets the panel off from the document
+static void UpdateChromeSplitters(MainWindow* win) {
+    Color bg = ThemeChromeColor();
     Color hover = ThemeHoverColorOn(bg);
-    VirtSplitter* splitters[] = {win->sidebarSplitter, win->sidebarPanelsSplitter, win->sidebarMiddleSplitter};
+    Color edge = ThemeChromeEdgeColor();
+    VirtSplitter* splitters[] = {win->sidebarSplitter, win->sidebarPanelsSplitter, win->sidebarMiddleSplitter,
+                                 win->aiChatSplitter};
     for (VirtSplitter* splitter : splitters) {
         if (splitter) {
             splitter->SetColor(kColSplitterBg, bg);
             splitter->SetColor(kColSplitterBgHover, hover);
+            splitter->SetColor(kColSplitterEdge, edge);
         }
     }
+}
+
+// The selected tab joins the surface right below it (ADR-025): the toolbar's
+// chrome, or the canvas while the toolbar is hidden or at the bottom.
+static void UpdateSelectedTabColor(MainWindow* win) {
+    if (!win->tabsCtrl) {
+        return;
+    }
+    bool onToolbar = win->isToolbarVisible && !ToolbarAtBottom();
+    Color col = ThemeActiveTabColorOn(onToolbar ? ThemeChromeColor() : ThemeCanvasColor());
+    if (win->tabsCtrl->GetColor(kColTabBg) == col) {
+        return;
+    }
+    win->tabsCtrl->SetColor(kColTabBg, col);
+    win->tabsCtrl->ScheduleRepaint();
 }
 
 static void CreateSidebar(MainWindow* win) {
@@ -2949,9 +2969,9 @@ static void CreateSidebar(MainWindow* win) {
     win->sidebarMiddleSplitter->thickness = kSplitterDy;
     win->sidebarMiddleSplitter->onMove = MkFunc1Void(OnMiddleSplitterMove);
     FrameSyncSplitters(win);
-    UpdateSidebarSplitters(win);
 
     CreateFrameLayout(win);
+    UpdateChromeSplitters(win);
 
     CreateFavorites(win);
     AttachSidebarViews(win);
@@ -3092,6 +3112,7 @@ static MainWindow* CreateMainWindow() {
     // menu bar is shown later, after SetTabsInTitlebar decides the mode:
     // if tabsInTitlebar, we use a rebar menu bar; otherwise native SetMenu
     win->brControlBgColor = CreateSolidBrush(ThemeControlBackgroundColor());
+    win->brChromeBgColor = CreateSolidBrush(ThemeChromeColor());
 
     // Note: don't send WM_SETREDRAW to hwndFrame here. The frame is hidden
     // (shown later by ShowMainWindow / LoadDocument) so nothing paints anyway,
@@ -3348,10 +3369,13 @@ void UpdateAfterThemeChange() {
     for (auto* win : gWindows) {
         DeleteObject(win->brControlBgColor);
         win->brControlBgColor = CreateSolidBrush(ThemeControlBackgroundColor());
+        DeleteObject(win->brChromeBgColor);
+        win->brChromeBgColor = CreateSolidBrush(ThemeChromeColor());
 
         RebuildMenuBarForWindow(win);
         DarkModeApplyToFrameAfterThemeChange(win);
-        UpdateSidebarSplitters(win);
+        UpdateChromeSplitters(win);
+        UpdateSelectedTabColor(win);
         UpdateWindowFrameBorderColor(win);
 #if defined(SOLOKPDF_PDFIUM)
         ApplyThemedAppIcon(win->hwndFrame);
@@ -3376,7 +3400,7 @@ void ReloadSettingsUpdateWindows(bool showToolbarBefore) {
         }
         UpdateFavoritesTree(win);
         // Settings can change the colors of the current theme without switching themes.
-        UpdateSidebarSplitters(win);
+        UpdateChromeSplitters(win);
         UpdateTocColors(win);
         UpdateFavColors(win);
     }
@@ -7591,6 +7615,7 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
     bool showMenuRebar = showingMenuBar && (!win->tabsInTitlebar || win->IsFullScreen());
     bool showToolbar = win->isToolbarVisible;
     bool toolbarBottom = showToolbar && ToolbarAtBottom();
+    UpdateSelectedTabColor(win);
 
     int tabHeight = GetTabbarHeight(win->hwndFrame);
     if (showCaption) {
@@ -7735,7 +7760,10 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
     win->sidebarBottomSlot->dx = sidebarDxApplied;
     win->aiChatSlot->dx = aiChatDx;
     if (win->frameLayout) {
-        win->frameLayout->rtl = SidebarOnRightLayout();
+        bool onRight = SidebarOnRightLayout();
+        win->frameLayout->rtl = onRight;
+        win->sidebarSplitter->edge = onRight ? SplitterEdge::Start : SplitterEdge::End;
+        win->aiChatSplitter->edge = onRight ? SplitterEdge::End : SplitterEdge::Start;
     }
 
     // chrome HWNDs only move when updateToolbars (splitter drag skips them)
@@ -14151,7 +14179,7 @@ static LRESULT CALLBACK SidebarOverlayEdgeProc(HWND hwnd, UINT msg, WPARAM wp, L
     if (msg == WM_PAINT) {
         PAINTSTRUCT ps;
         HDC hdc = BeginPaint(hwnd, &ps);
-        HdcFillRect(hdc, HwndClientRect(hwnd), ThemeEdgeColor());
+        HdcFillRect(hdc, HwndClientRect(hwnd), ThemeChromeEdgeColor());
         EndPaint(hwnd, &ps);
         return 0;
     }
@@ -14408,12 +14436,12 @@ static LRESULT CALLBACK WndProcSumatraFrame(HWND hwnd, UINT msg, WPARAM wp, LPAR
             if (!isPanel) {
                 break;
             }
-            if (!win->brControlBgColor) {
-                win->brControlBgColor = CreateSolidBrush(ThemeControlBackgroundColor());
+            if (!win->brChromeBgColor) {
+                win->brChromeBgColor = CreateSolidBrush(ThemeChromeColor());
             }
             SetTextColor((HDC)wp, ThemeWindowTextColor());
             SetBkMode((HDC)wp, TRANSPARENT);
-            return (LRESULT)win->brControlBgColor;
+            return (LRESULT)win->brChromeBgColor;
         }
 
         case WM_CREATE:

@@ -1,6 +1,6 @@
 ---
 id: "025"
-status: Proposed
+status: Accepted
 date: "2026-12-05"
 ---
 
@@ -39,10 +39,14 @@ SolokPDF Win32 は、ツールバー、サイドバー、選択中のタブ、�
 
 ## 参照
 
-2026-12-05 に Win32 Debug 版の Home と閲覧画面を Light と Dark で撮影し、`79eed5dd7` の実装と照合した。
+2026-12-05 に Win32 Debug 版の Home と閲覧画面を Light と Dark で撮影し、`79eed5dd7` の実装と照合した。ツールバー、サイドバー、選択中のタブは本文の周囲と同じ `ThemeCanvasColor` だった。
 
-- ツールバー、サイドバー、選択中のタブが本文の周囲と同じ色を使う。`ThemeCanvasColor`、`ThemeSidebarColor`、`ThemeActiveTabBackgroundColor`。タブの帯は `ThemeTabStripColor`、浮いた部品は `ThemeRaisedColor`。 [Theme.cpp](../../../src/shared/Theme.cpp)
+2026-12-05 に、この ADR を Accepted にしたコミットの Win32 Debug 版を非表示デスクトップで撮影した。Light、Dark、Dracula、右サイドバーの Solarized Dark で、目次と AI Chat を開いて確認した。全組み込みテーマで、操作面と本文、タブの帯との比は 1.10 以上、浮いた部品との比は 1.06 以上だった。操作面上の文字の比は 4.65 以上、境界線と操作面の比は 1.50 以上だった。
+
+- 操作面の色 `ThemeChromeColor`、その上の入力欄 `ThemeChromeFieldColor`、境界線 `ThemeChromeEdgeColor`、選択中のタブ `ThemeActiveTabColorOn`。テーマのキーは `ChromeBackgroundColor`。 [Theme.cpp](../../../src/shared/Theme.cpp) · [gen-settings.ts](../../../cmd/gen-settings.ts)
+- ツールバーの境界線 `PaintToolbarEdge`、分割バーの境界線 `VirtSplitter::Paint`、タブの色 `UpdateSelectedTabColor`。 [Toolbar.cpp](../../../src/Toolbar.cpp) · [VirtCtrl.cpp](../../../src/gui/VirtCtrl.cpp) · [SumatraPDF.cpp](../../../src/SumatraPDF.cpp)
 - ページの枠と影を描かない `PaintPageFrameAndShadow`。 [Canvas.cpp](../../../src/Canvas.cpp)
+- 操作面がテーマ切り替え後も本文の色と異なり、ツールバー、目次、お気に入り、選択中のタブで一致すること。 [サイドバーの色の試験](../../../tests/sidebar-theme-colors.ts) · [入力欄の色の試験](../../../tests/theme-control-background.ts)
 - タブ、ツールバー、サイドバーの色の現行仕様。 [Chrome-style tabs](../features.md#chrome-style-tabs)
 - ページと周囲の色の現行仕様。 [Theme page colors](../features.md#theme-page-colors)
 - UI はテーマの色に従う。 [色の方針](../README.md#priority)

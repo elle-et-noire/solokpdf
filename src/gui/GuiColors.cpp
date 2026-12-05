@@ -114,6 +114,7 @@ void GuiSetDefaultColorsFromSystem() {
 
     gColsSplitter[kColSplitterBg] = ctlBg;
     gColsSplitter[kColSplitterBgHover] = AccentColor(ctlBg, 30);
+    gColsSplitter[kColSplitterEdge] = edge;
 
     gColsFill[kColFillBg] = ctlBg;
 

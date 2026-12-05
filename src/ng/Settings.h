@@ -154,6 +154,10 @@ struct Theme {
     // background color of inactive tabs; if empty, derived from
     // ControlBackgroundColor
     ParsedColor inactiveTabBackgroundColor;
+    // background color of the toolbar, the sidebar and the AI chat panel;
+    // if empty, derived from BackgroundColor, InactiveTabBackgroundColor
+    // and TextColor
+    ParsedColor chromeBackgroundColor;
     // color of clickable links in the UI
     ParsedColor linkColor;
     // background color of selected items; empty derives from the theme

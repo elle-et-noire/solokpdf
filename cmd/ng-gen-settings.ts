@@ -283,6 +283,12 @@ const theme: Field[] = [
     "",
     "background color of inactive tabs; if empty, derived from ControlBackgroundColor",
   ).ver("3.7"),
+  field(
+    "ChromeBackgroundColor",
+    Color,
+    "",
+    "background color of the toolbar, the sidebar and the AI chat panel; if empty, derived from BackgroundColor, InactiveTabBackgroundColor and TextColor",
+  ).ver("3.7"),
   field("LinkColor", Color, "", "color of clickable links in the UI"),
   field("SelectionBackgroundColor", Color, "", "background color of selected items; empty derives from the theme").ver(
     "3.7",

@@ -123,8 +123,9 @@ bool TabCtrl::IsUnderMouse() {
 }
 
 Color TabCtrl::BgColor() {
-    Color selected = GetColor(kColTabBg);
-    Color inactive = GetColor(kColTabInactiveBg);
+    // the strip's colors: the app sets the selected tab's per window
+    Color selected = tabsCtrl->GetColor(kColTabBg);
+    Color inactive = tabsCtrl->GetColor(kColTabInactiveBg);
     bool isSelected = IsSelected();
     bool isUnderMouse = IsUnderMouse();
     // a tab with a color of its own keeps it, shaded when it isn't selected
@@ -227,7 +228,7 @@ void TabCtrl::Paint(VirtPaintCtx& ctx) {
     HWND hwnd = GetHwnd();
     Rect r = ctx.bounds;
     Color tabBgCol = BgColor();
-    Color textColor = TabTextColorForBackground(GetColor(kColTabText), tabBgCol);
+    Color textColor = TabTextColorForBackground(tabsCtrl->GetColor(kColTabText), tabBgCol);
     if (ti->isError) {
         // a tab whose document failed to load shows its title in red, shaded
         // to stay readable on light and dark tab backgrounds
@@ -380,12 +381,12 @@ Size TabsPlusBtn::GetIdealSize() {
 void TabsPlusBtn::Paint(VirtPaintCtx& ctx) {
     Gfx* gfx = ctx.gfx;
     Rect r = ctx.bounds;
-    Color bgCol = GetColor(kColTabBg);
+    Color bgCol = tabsCtrl->GetColor(kColTabBg);
     if (HasFlag(vwfHovered)) {
-        bgCol = AccentColor(GetColor(kColTabInactiveBg), 10);
+        bgCol = AccentColor(tabsCtrl->GetColor(kColTabInactiveBg), 10);
         gfx->FillRect(r, bgCol);
     }
-    Color col = TabTextColorForBackground(GetColor(kColTabText), bgCol);
+    Color col = TabTextColorForBackground(tabsCtrl->GetColor(kColTabText), bgCol);
     int cx = r.x + (r.dx / 2);
     int cy = r.y + (r.dy / 2);
     int arm = r.dy / 5;

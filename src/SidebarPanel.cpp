@@ -591,7 +591,7 @@ static LRESULT CALLBACK WndProcSidebarPanel(HWND hwnd, UINT msg, WPARAM wp, LPAR
 
     // the header and the thumbnails are virtual controls, so this window paints
     // them and hands them their input
-    if (VirtHostOnMessage(hwnd, p->root, msg, wp, lp, res, ThemeSidebarColor())) {
+    if (VirtHostOnMessage(hwnd, p->root, msg, wp, lp, res, ThemeChromeColor())) {
         return res;
     }
 
@@ -633,12 +633,12 @@ static void UpdateViewIcons(SidebarPanel* p, int dpi) {
         Str svg = Str(ViewIcon(v));
         b->pixmap = GetCachedPixmapForSvg(svg, sz, sz);
         b->pixmapDisabled = GetCachedPixmapForSvg(svg, sz, sz, ThemeWindowTextDisabledColor());
-        Color selBg = ThemeSelectionBg(ThemeSidebarColor());
+        Color selBg = ThemeSelectionBg(ThemeChromeColor());
         b->pixmapSelected =
             GetCachedPixmapForSvg(svg, sz, sz, ThemeSelectionText(selBg, ThemeWindowTextColor()), selBg);
         b->padding = Insets{pad, pad, pad, pad};
         b->isSelected = p->view == v && p->hosted;
-        b->SetColor(kColIconBtnBgHover, ThemeHoverColorOn(ThemeSidebarColor()));
+        b->SetColor(kColIconBtnBgHover, ThemeHoverColorOn(ThemeChromeColor()));
         b->SetColor(kColIconBtnBgSelected, selBg);
         b->SetIsEnabled(IsSidebarViewAvailable(p->win, v));
         if (IsDocumentOnlyView(v)) {

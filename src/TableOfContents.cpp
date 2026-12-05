@@ -700,8 +700,8 @@ void UpdateTocColors(MainWindow* win) {
         return;
     }
     Color text = ThemeWindowTextColor();
-    win->tocTreeView->SetColors(text, ThemeSidebarColor());
-    win->tocFilterEdit->SetColors(text, ThemeControlBackgroundColor());
+    win->tocTreeView->SetColors(text, ThemeChromeColor());
+    win->tocFilterEdit->SetColors(text, ThemeChromeFieldColor());
     win->tocFilterEdit->SetCueColor(ThemeWindowTextDisabledColor());
     UpdateSidebarColors(win);
 }
@@ -848,7 +848,7 @@ static void OnTocItemStyle(TreeView::ItemStyleEvent* ev) {
         ev->textColor = GetSysColor(COLOR_HIGHLIGHTTEXT);
         ev->focusOutline = true;
     } else if (selected) {
-        Color bg = IsSpecialColor(tree->bgColor) ? ThemeCanvasColor() : tree->bgColor;
+        Color bg = IsSpecialColor(tree->bgColor) ? ThemeChromeColor() : tree->bgColor;
         Color text = IsSpecialColor(tree->textColor) ? ThemeWindowTextColor() : tree->textColor;
         ev->bgColor = ThemeSelectionBg(bg);
         ev->textColor = ThemeSelectionText(ev->bgColor, text);
@@ -1166,7 +1166,7 @@ static void UpdateSidebarColors(MainWindow* win) {
         return;
     }
     win->pageThumbs->SetColor(kColListText, ThemeWindowTextColor());
-    win->pageThumbs->SetColor(kColListBg, ThemeSidebarColor());
+    win->pageThumbs->SetColor(kColListBg, ThemeChromeColor());
     SignaturesCtrlColorsAndDpi(win, DpiGetForHwnd(win->hwndFrame));
     LayersCtrlColorsAndDpi(win, DpiGetForHwnd(win->hwndFrame));
     SigBarUpdate(win);

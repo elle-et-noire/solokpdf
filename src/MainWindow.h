@@ -797,6 +797,8 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
     Point contextMenuPt;
     bool contextMenuPtValid = false;
     HBRUSH brControlBgColor = nullptr;
+    // ThemeChromeColor(): native controls on the toolbar and the side panels
+    HBRUSH brChromeBgColor = nullptr;
 
     DocControllerCallback* cbHandler = nullptr;
 

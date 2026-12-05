@@ -884,13 +884,13 @@ static void RefreshToolbarIcons(MainWindow* win) {
         tb->pageTotal->SetColor(kColText, TbTextColor());
     }
     if (win->pageEdit) {
-        win->pageEdit->SetColors(TbTextColor(), ThemeWindowControlBackgroundColor());
+        win->pageEdit->SetColors(TbTextColor(), ThemeChromeFieldColor());
     }
     if (tb->chapterTotal) {
         tb->chapterTotal->SetColor(kColText, TbTextColor());
     }
     if (win->chapterEdit) {
-        win->chapterEdit->SetColors(TbTextColor(), ThemeWindowControlBackgroundColor());
+        win->chapterEdit->SetColors(TbTextColor(), ThemeChromeFieldColor());
     }
 }
 
@@ -2772,18 +2772,12 @@ static void PaintToolbarBackground(MainWindow*, VirtHostPaintEvent* ev) {
     ev->gfx->FillRect(ev->clientRect, TbBgColor());
 }
 
-// the default theme separates the toolbar from the canvas with a hairline.
-// Use the document background, not ThemeEdgeColor: on Light that is #c0c0c0
-// and reads as a dark strip against the page.
+// the line between the toolbar and the document, on the document's side
 static void PaintToolbarEdge(MainWindow*, VirtHostPaintEvent* ev) {
-    if (!IsCurrentThemeDefault() || ThemeColorizeControls()) {
-        return;
-    }
-    Color canvasBg;
-    ThemeDocumentColors(canvasBg);
     Rect rc = ev->clientRect;
-    int y = ToolbarAtBottom() ? rc.y : (rc.Bottom() - 1);
-    ev->gfx->FillRect({rc.x, y, rc.dx, 1}, canvasBg);
+    int dy = DpiScale(1);
+    int y = ToolbarAtBottom() ? rc.y : (rc.Bottom() - dy);
+    ev->gfx->FillRect({rc.x, y, rc.dx, dy}, ThemeChromeEdgeColor());
 }
 
 static const WStr kToolbarHostClass = WStrL(L"SUMATRA_VIRT_TOOLBAR");
@@ -3015,7 +3009,7 @@ static Edit* ToolbarCreateLocationEdit(MainWindow* win, PlatformFont* font, int 
     args.marginLeft = UiEdgeDx();
     args.marginRight = PageEditPadR();
     auto* e = new Edit();
-    e->SetColors(TbTextColor(), ThemeWindowControlBackgroundColor());
+    e->SetColors(TbTextColor(), ThemeChromeFieldColor());
     e->Create(args);
     // the toolbar tree arranges itself right-to-left (HBox.rtl), so its bounds
     // are offsets from the physical left; don't let the RTL host mirror them
@@ -3052,11 +3046,11 @@ static bool OnCtlColor(MainWindow* win, VirtHostNativeMsg* ev) {
     }
     HDC hdc = (HDC)ev->wp;
     SetTextColor(hdc, TbTextColor());
-    SetBkColor(hdc, ThemeWindowControlBackgroundColor());
+    SetBkColor(hdc, ThemeChromeColor());
     if (IsCurrentThemeDefault() && !ThemeColorizeControls() && !ThemeUsesHighContrastColors()) {
         ev->res = (LRESULT)GetStockObject(WHITE_BRUSH);
     } else {
-        ev->res = (LRESULT)win->brControlBgColor;
+        ev->res = (LRESULT)win->brChromeBgColor;
     }
     return true;
 }

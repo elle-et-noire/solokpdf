@@ -535,7 +535,7 @@ constexpr Str kChatSaveName = StrL("Save Name");
 
 static void StyleChatButton(VirtIconButton* button, const char* icon) {
     int size = RoundUp(DpiScale(16), 4);
-    Color bg = ThemeControlBackgroundColor();
+    Color bg = ThemeChromeColor();
     button->padding = DpiScaledInsets(5, 6);
     button->highlightInsets = DpiScaledInsets(2, 2);
     button->highlightRadius = DpiScale(8);
@@ -2717,21 +2717,21 @@ static LRESULT CALLBACK WndProcAIChatBox(HWND hwnd, UINT msg, WPARAM wp, LPARAM 
 
     // the panel header (label + close button) is a virtual control tree, so
     // this window paints it (background included) and hands it its input
-    if (VirtHostOnMessage(hwnd, win->aiChatRoot, msg, wp, lp, res, ThemeControlBackgroundColor())) {
+    if (VirtHostOnMessage(hwnd, win->aiChatRoot, msg, wp, lp, res, ThemeChromeColor())) {
         return res;
     }
 
     switch (msg) {
         case WM_ERASEBKGND: {
             HDC hdc = (HDC)wp;
-            HdcFillRect(hdc, HwndClientRect(hwnd), win->brControlBgColor);
+            HdcFillRect(hdc, HwndClientRect(hwnd), win->brChromeBgColor);
             return TRUE;
         }
         case WM_CTLCOLORSTATIC: {
             HDC hdc = (HDC)wp;
             SetTextColor(hdc, ThemeWindowTextColor());
             SetBkMode(hdc, TRANSPARENT);
-            return (LRESULT)win->brControlBgColor;
+            return (LRESULT)win->brChromeBgColor;
         }
         case WM_SIZE:
             LayoutAIChatBox(win);
@@ -3036,7 +3036,8 @@ void UpdateAIChatTheme(MainWindow* win) {
     if (!win || !win->hwndAiChatBox) {
         return;
     }
-    Color bgCol = ThemeControlBackgroundColor();
+    Color bgCol = ThemeChromeFieldColor();
+    Color panelCol = ThemeChromeColor();
     Color txtCol = ThemeWindowTextColor();
     if (win->aiChatInput) {
         win->aiChatInput->SetColors(txtCol, bgCol);
@@ -3044,9 +3045,9 @@ void UpdateAIChatTheme(MainWindow* win) {
     if (win->aiChatSessionName) {
         win->aiChatSessionName->SetColors(txtCol, bgCol);
     }
-    if (win->aiChatAttachPage) win->aiChatAttachPage->SetColors(txtCol, bgCol);
+    if (win->aiChatAttachPage) win->aiChatAttachPage->SetColors(txtCol, panelCol);
     if (win->aiChatPageRange) win->aiChatPageRange->SetColors(txtCol, bgCol);
-    if (win->aiChatPageImages) win->aiChatPageImages->SetColors(txtCol, bgCol);
+    if (win->aiChatPageImages) win->aiChatPageImages->SetColors(txtCol, panelCol);
     // the panel is created after the frame-wide dark mode pass, so its
     // controls (e.g. the checkbox) need their own subclass + theme pass
     DarkModeApplyToChildControls(win->hwndAiChatBox);

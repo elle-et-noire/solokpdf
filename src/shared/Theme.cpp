@@ -1088,6 +1088,7 @@ bool ThemeHighContrast_UnitTest() {
         ok &= ThemeMainWindowBackgroundColor() == SysWindowBgColor();
         ok &= ThemeControlBackgroundColor() == SysWindowBgColor();
         ok &= ThemeRaisedColor() == SysWindowBgColor();
+        ok &= ThemeChromeColor() == SysWindowBgColor();
         ok &= ThemeWindowBackgroundColor() == SysWindowBgColor();
         ok &= ThemeWindowTextColor() == SysWindowTextColor();
         ok &= ThemeSelectionBg(kColWhite) == SysHighlightBgColor();
@@ -1110,6 +1111,9 @@ bool ThemeHighContrast_UnitTest() {
         SetInvertPageColors(false);
     }
     gUseHighContrast = false;
+    SetColorText(theme.chromeBackgroundColor, StrL("#123456"));
+    ok &= ThemeChromeColor() == MkRgb(0x12, 0x34, 0x56);
+    FreeColorText(theme.chromeBackgroundColor);
     SetColorText(theme.selectionBackgroundColor, StrL("#ffffff"));
     Color selectedBg = ThemeSelectionBg(kColBlack);
     ok &= selectedBg == kColWhite;
@@ -1182,12 +1186,12 @@ static Color BlendTextAndBgHalfway() {
 constexpr float kMinSecondaryTextContrast = 4.5f;
 constexpr float kMinDisabledTextContrast = 3.f;
 
-// a theme's muted color lifted to `minRatio` against the dialog background and
-// the raised surface, but never past the theme's own text (Solarized Dark's
-// text is only 4.1)
+// a theme's muted color lifted to `minRatio` against the dialog background,
+// the raised surface and the chrome, but never past the theme's own text
+// (Solarized Dark's text is only 4.1)
 static Color WithMinContrast(Color col, float minRatio) {
     Color text = ThemeWindowTextColor();
-    for (Color bg : {ThemeWindowControlBackgroundColor(), ThemeRaisedColor()}) {
+    for (Color bg : {ThemeWindowControlBackgroundColor(), ThemeRaisedColor(), ThemeChromeColor()}) {
         float textRatio = ContrastRatio(text, bg);
         col = EnsureContrastRatio(col, bg, std::min(minRatio, textRatio));
     }
@@ -1224,11 +1228,9 @@ Color ThemeCanvasColor() {
     return bg;
 }
 
-// The selected tab, like the toolbar, takes the canvas color: with the toolbar
-// hidden the tab joins the document.
+// the selected tab over the toolbar
 Color ThemeActiveTabBackgroundColor() {
-    return gUseHighContrast ? SysWindowBgColor()
-                            : GetThemeCol(gCurrentTheme->activeTabBackgroundColor, ThemeCanvasColor());
+    return ThemeActiveTabColorOn(ThemeChromeColor());
 }
 
 Color ThemeInactiveTabBackgroundColor() {
@@ -1350,12 +1352,6 @@ Color ThemeSelectionText(Color bg, Color text) {
         return text;
     }
     return ContrastRatio(kColBlack, bg) > ContrastRatio(kColWhite, bg) ? kColBlack : kColWhite;
-}
-
-// toggled-on buttons (toolbar, sidebar views), the selected bookmark and text
-// selected on a page: all on the canvas
-Color ThemeSelectedBackgroundColor() {
-    return ThemeSelectedColorOn(ThemeCanvasColor());
 }
 
 // a floating surface against the canvas, as Fluent's flyouts: #2c2c2c on
@@ -1487,7 +1483,7 @@ Color ThemeHoverEdgeOn(Color bg) {
 constexpr float kMinStripContrast = 1.13f;
 
 // The title bar and the tab strip, as in Chrome: unselected tabs share it and
-// the selected tab takes the canvas color. InactiveTabBackgroundColor, unless
+// the selected tab takes the surface below it. InactiveTabBackgroundColor, unless
 // the canvas nearly matches it (Monokai, Nord); then the nearest palette color,
 // darker if one fits.
 Color ThemeTabStripColor() {
@@ -1510,9 +1506,91 @@ Color ThemeTabStripColor() {
     return res == kColorUnset ? strip : res;
 }
 
-// the sidebar takes the canvas color, as the toolbar does
-Color ThemeSidebarColor() {
-    return ThemeCanvasColor();
+// the chrome against the canvas and the tab strip: one step off each
+constexpr float kChromeStep = 1.10f;
+// the chrome against the raised surface: Fluent's light layer step
+constexpr float kMinChromeRaisedContrast = 1.05f;
+
+// The first color from the canvas toward `to` that stands apart from the
+// canvas, the tab strip and the raised surface; kColorUnset if the text drops
+// under minText on the way.
+static Color ChromeToward(Color to, Color text, float minText) {
+    Color canvas = ThemeCanvasColor();
+    Color strip = ThemeTabStripColor();
+    Color raised = ThemeRaisedColor();
+    for (float t = kSelectionMixStep; t < 1.0f; t += kSelectionMixStep) {
+        Color c = MixColors(canvas, to, t);
+        if (ContrastRatio(text, c) < minText) {
+            return kColorUnset;
+        }
+        bool apart = ContrastRatio(c, canvas) >= kChromeStep && ContrastRatio(c, strip) >= kChromeStep &&
+                     ContrastRatio(c, raised) >= kMinChromeRaisedContrast;
+        if (apart) {
+            return c;
+        }
+    }
+    return kColorUnset;
+}
+
+// The toolbar and the side panels (ADR-025): ChromeBackgroundColor, else the
+// canvas mixed toward white in a dark theme (black in a light one) until it
+// stands apart from its neighbors, while the text keeps 4.5:1 (or the
+// canvas's own ratio, Solarized Dark); the other way if that side has no room.
+// A black canvas (Dark) only has the lighter side.
+Color ThemeChromeColor() {
+    if (gUseHighContrast) {
+        return SysWindowBgColor();
+    }
+    ParsedColor* own = GetParsedColor(gCurrentTheme->chromeBackgroundColor);
+    if (own->parsedOk) {
+        return own->col;
+    }
+    Color canvas = ThemeCanvasColor();
+    Color text = ThemeWindowTextColor();
+    float minText = std::min(kMinSecondaryTextContrast, ContrastRatio(text, canvas));
+    bool dark = !IsLightColor(canvas);
+    Color res = ChromeToward(dark ? kColWhite : kColBlack, text, minText);
+    if (res == kColorUnset) {
+        res = ChromeToward(dark ? kColBlack : kColWhite, text, minText);
+    }
+    return res == kColorUnset ? canvas : res;
+}
+
+// a field on the chrome (a search box, the page number): the theme's
+// ControlBackgroundColor, else the chrome itself
+Color ThemeChromeFieldColor() {
+    if (gUseHighContrast) {
+        return SysWindowBgColor();
+    }
+    ParsedColor* own = GetParsedColor(gCurrentTheme->controlBackgroundColor);
+    return own->parsedOk ? own->col : ThemeChromeColor();
+}
+
+// the line between the chrome and the document
+constexpr float kMinChromeEdgeContrast = 1.5f;
+
+// EdgeColor, mixed toward the text color until it shows on the chrome by
+// kMinChromeEdgeContrast
+Color ThemeChromeEdgeColor() {
+    Color edge = ThemeEdgeColor();
+    Color chrome = ThemeChromeColor();
+    if (gUseHighContrast || ContrastRatio(edge, chrome) >= kMinChromeEdgeContrast) {
+        return edge;
+    }
+    Color text = ThemeWindowTextColor();
+    for (float t = kSelectionMixStep; t < 1.0f; t += kSelectionMixStep) {
+        Color c = MixColors(edge, text, t);
+        if (ContrastRatio(c, chrome) >= kMinChromeEdgeContrast) {
+            return c;
+        }
+    }
+    return text;
+}
+
+// The selected tab joins the surface right below it: the toolbar's chrome, or
+// the canvas with the toolbar hidden.
+Color ThemeActiveTabColorOn(Color below) {
+    return gUseHighContrast ? SysWindowBgColor() : GetThemeCol(gCurrentTheme->activeTabBackgroundColor, below);
 }
 
 // how far a hovered button's fill goes from its surface to the selection

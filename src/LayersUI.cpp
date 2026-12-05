@@ -256,8 +256,7 @@ void LayersCtrlColorsAndDpi(MainWindow* win, int dpi) {
     c->dpi = dpi;
     c->itemDy = DpiScaleByDpi(dpi, kLayerRowDy);
     c->SetColor(kColListText, ThemeWindowTextColor());
-    // the sidebar takes the canvas color, as its thumbnails do
-    c->SetColor(kColListBg, ThemeSidebarColor());
+    c->SetColor(kColListBg, ThemeChromeColor());
     c->Invalidate();
 }
 

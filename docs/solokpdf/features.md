@@ -228,11 +228,11 @@ Upstream drew the selected tab and the empty tab strip in the toolbar's color
 and only unselected tabs as boxes, so the unselected ones stood out. As in
 Chrome, the title bar, tab strip, caption buttons and window border now take
 `InactiveTabBackgroundColor` (`ThemeTabStripColor`); unselected tabs merge into
-it (a hovered one shows a faint box). The selected tab and the toolbar take
-the canvas color around the pages, which themed pages share (upstream:
-`ControlBackgroundColor`), so with the toolbar hidden the tab joins the
-document. `ActiveTabBackgroundColor` now defaults to it; the built-in themes no
-longer set it. Greeny's and Light Warm's `InactiveTabBackgroundColor` now sit
+it (a hovered one shows a faint box). The selected tab takes the surface below
+it: the toolbar's chrome color, or with the toolbar hidden or at the bottom the
+canvas, so the tab joins the document (upstream: `ControlBackgroundColor`).
+`ActiveTabBackgroundColor` now defaults to that; the built-in themes no longer
+set it. Greeny's and Light Warm's `InactiveTabBackgroundColor` now sit
 1.3 to 1.4 from the canvas, as the other themes' do (were 2.55 and 1.72). Every tab shows its close
 button (upstream: the selected one only); non-selected tabs narrower than 100
 DIP hide it, and the pinned Home tab has none. Hovered, the ✕ steps toward
@@ -243,15 +243,28 @@ button's red reaches the window's top and outer edges, as in Windows 11
 (upstream stopped 1–2 px short); those border pixels still resize.
 
 The menu bar beside the tabs takes the title bar color and `TextColor`; a
-hovered or open menu shows the selected tab's color. Upstream let darkmodelib
+hovered or open menu shows the chrome color. Upstream let darkmodelib
 draw it as a box in `ControlBackgroundColor` with `DarkerTextColor`.
 
-The sidebar, splitters included, takes the canvas color, as the toolbar does
-(`ThemeSidebarColor`); its search fields take `ControlBackgroundColor`, and they and
-the Bookmarks and Favorites trees a 6×4 DIP margin (upstream: flush with the
-panel's edges). A hovered bookmark or favorite fills its row with the hover
-color below (upstream: the Explorer theme's own hot face). The Signatures and
-Layers lists take the canvas color too (upstream: `ControlBackgroundColor`).
+The toolbar, the sidebar (every view, splitters included) and the AI Chat
+panel are one chrome surface, a step off the canvas (ADR-025,
+`ThemeChromeColor`). `ChromeBackgroundColor` (new theme field) sets it; empty,
+it is the canvas mixed toward white on a dark canvas, toward black on a light
+one, by the first 1% step that stands out from the canvas and the tab strip by
+contrast 1.10 and from raised parts by 1.05. If text would drop below 4.5 (or
+the theme's own text-on-canvas contrast, if lower), it goes the other way
+(Solarized Dark and Greeny go darker). High contrast uses the window color.
+A 1 px line (`ThemeChromeEdgeColor`: `EdgeColor` mixed toward the text until
+contrast 1.5 with the chrome) parts the toolbar and the panels from the
+document. The page and its surroundings keep the canvas color, with no frame
+or shadow. The panels' search fields and AI Chat's inputs take
+`ControlBackgroundColor` when the theme sets it, else the chrome
+(`ThemeChromeFieldColor`); they and the Bookmarks and Favorites trees have a
+6×4 DIP margin (upstream: flush with the panel's edges). A hovered bookmark or
+favorite fills its row with the hover color below (upstream: the Explorer
+theme's own hot face). The Signatures and Layers lists take the chrome too
+(upstream: `ControlBackgroundColor`). Muted texts are lifted to stay readable
+on the chrome as on dialogs.
 
 The filter fields of Advanced Settings, Keyboard Shortcuts, Zoom and the
 command palette have the sidebar search field's `EdgeColor` border and text
@@ -281,7 +294,8 @@ Toolbar buttons light up in a rounded box 2 DIP inside their neighbors and 4
 DIP inside the bar's top and bottom (upstream: the full button, edge to edge).
 
 Splitters (sidebar, panels, AI chat) take the panel's color, without upstream's
-darker bar; it shows while hovered or dragged.
+darker bar; it shows while hovered or dragged. The sidebar's and AI chat's draw
+the chrome line on the document side.
 
 17 themes got a new strip color: one step darker than the toolbar (contrast at
 least 1.18, OKLCH lightness step at most 0.11), taken from the theme's own
@@ -431,7 +445,9 @@ keys go.
 
 Added 2026-10-27.
 
-Home and the area around PDF pages use the theme's `BackgroundColor`. With
+Home and the area around PDF pages use the theme's `BackgroundColor`; the
+toolbar and side panels take the chrome color (see [Chrome-style
+tabs](#chrome-style-tabs)). With
 `DocumentColorsFollowTheme = off`, pages retain document colors. With `smart`,
 pages use theme text and background colors while embedded images retain their
 colors. With `legacy`, images are recolored too. Shift+I swaps page colors for

@@ -131,6 +131,7 @@ MainWindow::~MainWindow() {
     DeleteObject(brMovePattern);
     DeleteObject(bmpMovePattern);
     DeleteObject(brControlBgColor);
+    DeleteObject(brChromeBgColor);
 
     // Disconnect UIA clients and release our provider. Clients that still hold
     // refs get UIA_E_ELEMENTNOTAVAILABLE after FreeDocument.

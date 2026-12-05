@@ -281,7 +281,7 @@ PageThumbnailsCtrl::PageThumbnailsCtrl(MainWindow* win, PlatformFont* font, int 
     } else {
         // Use the sidebar palette for thumbnails in the frame.
         SetColor(kColListText, ThemeWindowTextColor());
-        SetColor(kColListBg, ThemeSidebarColor());
+        SetColor(kColListBg, ThemeChromeColor());
     }
 
     rowsModel = new ThumbnailRowsModel();

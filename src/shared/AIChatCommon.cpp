@@ -1211,7 +1211,7 @@ static TempStr AIChatTextCssVarsTemp() {
 // and means "follow the theme". An explicitly different color keeps the
 // classic light chat colors on top of that background.
 TempStr AIChatThemeJsTemp(Str bgColor) {
-    Color themeBg = ThemeControlBackgroundColor();
+    Color themeBg = ThemeChromeColor();
     Color customBg;
     bool followTheme = !ParseColor(&customBg, bgColor) || customBg == MkGray(255);
     bool dark = followTheme && !IsLightColor(themeBg);

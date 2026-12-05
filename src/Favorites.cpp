@@ -404,7 +404,7 @@ static void OnFavItemStyle(TreeView::ItemStyleEvent* ev) {
         ev->textColor = GetSysColor(COLOR_HIGHLIGHTTEXT);
         ev->focusOutline = true;
     } else if (ev->selected) {
-        Color bg = IsSpecialColor(tree->bgColor) ? ThemeCanvasColor() : tree->bgColor;
+        Color bg = IsSpecialColor(tree->bgColor) ? ThemeChromeColor() : tree->bgColor;
         Color text = IsSpecialColor(tree->textColor) ? ThemeWindowTextColor() : tree->textColor;
         ev->bgColor = ThemeSelectionBg(bg);
         ev->textColor = ThemeSelectionText(ev->bgColor, text);
@@ -692,8 +692,8 @@ void UpdateFavColors(MainWindow* win) {
         return;
     }
     Color text = ThemeWindowTextColor();
-    win->favTreeView->SetColors(text, ThemeSidebarColor());
-    win->favFilterEdit->SetColors(text, ThemeControlBackgroundColor());
+    win->favTreeView->SetColors(text, ThemeChromeColor());
+    win->favFilterEdit->SetColors(text, ThemeChromeFieldColor());
     win->favFilterEdit->SetCueColor(ThemeWindowTextDisabledColor());
 }
 
