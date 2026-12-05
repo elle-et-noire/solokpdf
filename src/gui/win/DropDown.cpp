@@ -541,7 +541,7 @@ Size DropDown::GetIdealSize() {
         CtrlMetrics m = DropDownMetrics(this);
         int textDx = s1.dx;
         for (int i = 0; i < len(items); i++) {
-            textDx = std::max(textDx, PlatformFontMeasureText(font, items[i]).dx);
+            textDx = std::max(textDx, MeasureLabel(font, items[i]).dx);
         }
         int dx = textDx + m.padX * 2 + m.chevronDx;
         if (idealDx > 0 && dx < idealDx) {

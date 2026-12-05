@@ -8,12 +8,10 @@
 // It still draws into an HDC, because that is how gdiplus reaches a window, but
 // the HDC never leaves this file: no caller does gdi drawing on it.
 //
-// Caveat: our layout code measures text with gdi metrics
-// (PlatformFontMeasureText -> DrawText), and gdiplus lays the same string out a
-// little wider. A control sized to exactly fit its label therefore hands us a
-// rect the text doesn't quite fit in. kGdiplusTextSlack absorbs the usual case;
-// the longest labels can still end up with an "…" that the gdi implementation
-// wouldn't add. Measuring through Gfx::MeasureText() would remove the mismatch.
+// Caveat: gdiplus lays a string out a little wider than gdi metrics
+// (PlatformFontMeasureText -> DrawText) measure it. Layout sizes labels with
+// MeasureLabel() (Gfx.cpp), which takes our width; kGdiplusTextSlack covers
+// rects still sized by gdi, which can get an "…" the gdi drawing wouldn't add.
 
 #include "base/Base.h"
 
@@ -52,6 +50,10 @@ GfxGdiplus::~GfxGdiplus() {
 // how much wider than its rect a string may lay out before it is ellipsized;
 // covers the gdi-measure / gdiplus-draw mismatch, not a real overflow
 constexpr int kGdiplusTextSlack = 4;
+
+constexpr int kMaxTrimmedForTests = 256;
+StrVec gGdiplusTrimmed;
+static Mutex gTrimmedMutex;
 
 static Gdiplus::Color ToGdipColor(Color col, u8 alpha = 255) {
     return {alpha, GetRValue(col), GetGValue(col), GetBValue(col)};
@@ -319,6 +321,11 @@ void GfxGdiplus::DrawText(Str s, const Rect& r, u32 flags, PlatformFont* font, C
         if ((int)bbox.dx <= r.dx + kGdiplusTextSlack) {
             sf.SetTrimming(Gdiplus::StringTrimmingNone);
             sf.SetFormatFlags(sf.GetFormatFlags() | Gdiplus::StringFormatFlagsNoClip);
+        } else {
+            ScopedMutex lock(&gTrimmedMutex);
+            if (len(gGdiplusTrimmed) < kMaxTrimmedForTests) {
+                gGdiplusTrimmed.Append(s);
+            }
         }
     }
 

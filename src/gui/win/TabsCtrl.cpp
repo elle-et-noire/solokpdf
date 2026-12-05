@@ -548,7 +548,7 @@ static int FitToLabelDx(TabsCtrl* tabs, TabInfo* ti, int tabDy) {
     }
     constexpr float kPxPerPt = 96.f / 72.f;
     int rem = DpiScale((int)(font->GetSize() * kPxPerPt + 0.5f));
-    int dx = PlatformFontMeasureText(font, ti->text).dx + (2 * rem);
+    int dx = MeasureLabel(font, ti->text).dx + (2 * rem);
     if (!ti->isPinned) {
         dx += CloseRoomDx(tabDy);
     }
@@ -563,10 +563,10 @@ static int FitToNameDx(TabsCtrl* tabs, TabInfo* ti, int tabDy) {
     if (!font) {
         return tabs->tabDefaultDx;
     }
-    int dx = DpiScale(8) + PlatformFontMeasureText(font, ti->text).dx + 1;
+    int dx = DpiScale(8) + MeasureLabel(font, ti->text).dx + 1;
     if (len(ti->pageText) > 0) {
         PlatformFont* pageFont = GetScaledPlatformFont(font, 85);
-        dx += PlatformFontMeasureText(pageFont ? pageFont : font, ti->pageText).dx;
+        dx += MeasureLabel(pageFont ? pageFont : font, ti->pageText).dx;
     }
     if (ti->isDirty) {
         dx += DpiScale(9); // the red dot
@@ -767,7 +767,7 @@ HBITMAP TabsCtrl::RenderForDragging(int idx) {
 
     int pageDx = 0;
     if (len(ti->pageText) > 0 && GetFont()) {
-        pageDx = PlatformFontMeasureText(GetFont(), ti->pageText).dx;
+        pageDx = MeasureLabel(GetFont(), ti->pageText).dx;
         if (pageDx + 12 >= (int)rTxt.Width) {
             pageDx = 0;
         }

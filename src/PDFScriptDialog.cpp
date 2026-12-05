@@ -158,7 +158,7 @@ VirtText* PDFScriptWnd::NewLabel(Str s, PlatformFont* font, Color col, int dy, i
         t->padding.bottom = std::max(0, DpiScale(dy) - lineDy - t->padding.top);
     }
     if (dx > 0) {
-        int textDx = PlatformFontMeasureText(font, s).dx;
+        int textDx = MeasureLabel(font, s).dx;
         t->padding.right = std::max(0, DpiScale(dx) - textDx);
     }
     return t;
@@ -184,7 +184,7 @@ Edit* PDFScriptWnd::NewEdit(Str text, PlatformFont* font, ControlRole role, bool
 // `s` cut to `maxDx` with an ellipsis; a long hint keeps the label column
 // from pushing its field aside (the field's cue text has all of it)
 static TempStr FitTextTemp(PlatformFont* font, Str s, int maxDx) {
-    if (PlatformFontMeasureText(font, s).dx <= maxDx) return str::DupTemp(s);
+    if (MeasureLabel(font, s).dx <= maxDx) return str::DupTemp(s);
     const Str ellipsis = StrL("\xe2\x80\xa6");
     int n = len(s);
     while (n > 0) {
@@ -192,7 +192,7 @@ static TempStr FitTextTemp(PlatformFont* font, Str s, int maxDx) {
         // never inside a UTF-8 sequence
         if (n > 0 && (s.s[n] & 0xc0) == 0x80) continue;
         TempStr cut = str::JoinTemp(Str(s.s, n), ellipsis);
-        if (PlatformFontMeasureText(font, cut).dx <= maxDx) return cut;
+        if (MeasureLabel(font, cut).dx <= maxDx) return cut;
     }
     return str::DupTemp(ellipsis);
 }
@@ -203,7 +203,7 @@ void PDFScriptWnd::SetArgLabel(ScriptArgRow* row, int idx, Str hint) {
     Str s = len(hint) > 0 ? hint : fmt(Tr("Argument %d").s, idx + 1);
     s = FitTextTemp(fontText, s, DpiScale(kScriptLabelMaxDx));
     row->label->SetText(s);
-    int textDx = PlatformFontMeasureText(fontText, s).dx;
+    int textDx = MeasureLabel(fontText, s).dx;
     row->label->padding.right = std::max(0, DpiScale(kScriptLabelDx) - textDx);
     row->label->padding.left = 0;
     EditSetCueText(row->edit, hint);

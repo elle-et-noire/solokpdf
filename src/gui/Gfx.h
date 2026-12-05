@@ -253,6 +253,9 @@ bool Direct2DAvailable();
 
 // measure text the way GfxCreate()'s backend draws it
 Size GfxMeasureText(PlatformFont*, Str);
+Size MeasureLabel(PlatformFont*, Str);
+// texts drawn with an "…" because they didn't fit, for tests
+extern StrVec gGdiplusTrimmed;
 Size D2DMeasureText(PlatformFont*, Str, int wrapWidth = 0);
 int MeasureWrappedTextHeight(PlatformFont*, Str, int width);
 Size GdiplusMeasureText(PlatformFont*, Str);

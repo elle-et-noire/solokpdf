@@ -1231,11 +1231,11 @@ struct ToolbarHoverRow : VirtCtrl {
         if (len(shortcut) == 0) {
             return 0;
         }
-        return PlatformFontMeasureText(font, shortcut).dx + DpiScale(kHoverRowShortcutGapX);
+        return MeasureLabel(font, shortcut).dx + DpiScale(kHoverRowShortcutGapX);
     }
 
     Size GetIdealSize() override {
-        Size ts = PlatformFontMeasureText(font, text);
+        Size ts = MeasureLabel(font, text);
         int dx = (2 * DpiScale(kHoverRowPadX)) + iconSize + DpiScale(kHoverRowIconGapX) + ts.dx + ShortcutDx();
         int dy = std::max(ts.dy, iconSize) + (2 * DpiScale(kHoverRowPadY));
         return {dx, dy};
@@ -1281,7 +1281,7 @@ struct ToolbarHoverCell : VirtCtrl {
     ~ToolbarHoverCell() override { str::Free(text); }
 
     Size GetIdealSize() override {
-        Size ts = PlatformFontMeasureText(font, text);
+        Size ts = MeasureLabel(font, text);
         return {ts.dx + (2 * DpiScale(kHoverCellPadX)), ts.dy + (2 * DpiScale(kHoverRowPadY))};
     }
 
@@ -2347,8 +2347,8 @@ static ILayout* MakeInkThicknessPanel(MainWindow* win, Color current, int thickn
     // the width as a number, centered between the ends. Padded out to the
     // widest value so it keeps its place when a drag adds a digit.
     TempStr valueStr = fmt("%d", thickness);
-    int widestDx = PlatformFontMeasureText(tb->platformFont, fmt("%d", kInkThicknessMax)).dx;
-    int extraDx = std::max(widestDx - PlatformFontMeasureText(tb->platformFont, valueStr).dx, 0);
+    int widestDx = MeasureLabel(tb->platformFont, fmt("%d", kInkThicknessMax)).dx;
+    int extraDx = std::max(widestDx - MeasureLabel(tb->platformFont, valueStr).dx, 0);
     auto* valueText = NewVirtText({
         .s = valueStr,
         .font = tb->platformFont,
@@ -2597,8 +2597,8 @@ void ShowAnnotSliderPopup(MainWindow* win, Rect anchor, Str label, int value, in
     // centered between the ends, padded out to the widest value so it keeps
     // its place when a drag adds a digit
     TempStr valueStr = fmt("%d", value);
-    int widestDx = PlatformFontMeasureText(tb->platformFont, fmt("%d", maxVal)).dx;
-    int extraDx = std::max(widestDx - PlatformFontMeasureText(tb->platformFont, valueStr).dx, 0);
+    int widestDx = MeasureLabel(tb->platformFont, fmt("%d", maxVal)).dx;
+    int extraDx = std::max(widestDx - MeasureLabel(tb->platformFont, valueStr).dx, 0);
     auto* valueText = NewVirtText({
         .s = valueStr,
         .font = tb->platformFont,

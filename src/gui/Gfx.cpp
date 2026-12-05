@@ -571,6 +571,46 @@ Size GfxMeasureText(PlatformFont* font, Str s) {
     return PlatformFontMeasureText(font, s);
 }
 
+// the drawn widths of recent labels: layout measures the same ones on every pass
+struct DrawnDxEntry {
+    PlatformFont* font = nullptr;
+    u32 hash = 0;
+    int len = -1;
+    bool d2d = false;
+    int dx = 0;
+};
+static DrawnDxEntry gDrawnDx[512];
+static Mutex gDrawnDxMutex;
+
+static int DrawnTextDx(PlatformFont* font, Str s) {
+    u32 hash = MurmurHash2(s);
+    bool d2d = gUseDirect2D;
+    DrawnDxEntry* e = &gDrawnDx[(hash ^ (u32)((uintptr_t)font >> 4)) % dimof(gDrawnDx)];
+    {
+        ScopedMutex lock(&gDrawnDxMutex);
+        if (e->font == font && e->hash == hash && e->len == len(s) && e->d2d == d2d) {
+            return e->dx;
+        }
+    }
+    int dx = GfxMeasureText(font, s).dx;
+    ScopedMutex lock(&gDrawnDxMutex);
+    *e = {font, hash, len(s), d2d, dx};
+    return dx;
+}
+
+// A one-line label's size for layout: gdi's line height, and the width the
+// GfxCreate() backend lays it out in. gdiplus runs wider than gdi at some
+// sizes, and a rect sized by gdi then gets an "…" (see GfxGdiplus.cpp). Never
+// narrower than gdi, so a layout only grows.
+Size MeasureLabel(PlatformFont* font, Str s) {
+    Size sz = PlatformFontMeasureText(font, s);
+    if (!font || len(s) == 0) {
+        return sz;
+    }
+    sz.dx = std::max(sz.dx, DrawnTextDx(font, s));
+    return sz;
+}
+
 void GfxDestroyDoubleBuffer(GfxDoubleBuffer* b) {
     if (!b) {
         return;

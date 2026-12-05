@@ -1114,12 +1114,12 @@ static Size ChipSizeFor(const AnnotEditItem& item, PlatformFont* font, int rowDy
             if (item.mupdfIcon) {
                 return {rowDy, rowDy};
             }
-            Size text = PlatformFontMeasureText(font, item.iconName);
+            Size text = MeasureLabel(font, item.iconName);
             return {std::max(rowDy, text.dx + (2 * padX)), rowDy};
         }
         default: {
             Str label = ChipLabelTemp(item);
-            Size text = PlatformFontMeasureText(font, label ? label : StrL("00"));
+            Size text = MeasureLabel(font, label ? label : StrL("00"));
             return {text.dx + (2 * padX), rowDy};
         }
     }

@@ -524,6 +524,7 @@ void NotificationWnd::Layout(Str message) {
             }
             HDC hdc = GetDC(hwnd);
             szText = HdcMeasureText(hdc, message, 4096, fmt | DT_NOCLIP, GetHFont());
+            szText.dx = std::max(szText.dx, MeasureLabel(font, message).dx);
             if (maxTextDx > 0 && szText.dx > maxTextDx) {
                 // too wide: word-wrap the message; DT_WORD_ELLIPSIS truncates
                 // words too long to wrap (e.g. long file paths)

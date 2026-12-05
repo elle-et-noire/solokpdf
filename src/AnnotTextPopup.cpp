@@ -221,7 +221,7 @@ static int LongestLineDx(PlatformFont* font, Str s) {
     while (len(s) > 0) {
         int n = str::IndexOfChar(s, '\n');
         Str line = n < 0 ? s : Str(s.s, n);
-        dx = std::max(dx, PlatformFontMeasureText(font, line).dx);
+        dx = std::max(dx, MeasureLabel(font, line).dx);
         if (n < 0) {
             break;
         }
@@ -247,9 +247,9 @@ static AnnotPopupHeader* MakePopupHeader(AnnotTextPopup* popup, Annotation* anno
     h->date = str::Dup(FormatPdfDateLocalTimeTemp(ModificationDate(annot)));
     h->authorFont = GetBoldPlatformFont(popup->font);
     h->dateFont = popup->font;
-    int dx = PlatformFontMeasureText(h->authorFont, h->author).dx;
+    int dx = MeasureLabel(h->authorFont, h->author).dx;
     if (len(h->date) > 0) {
-        dx += DpiScale(kHeaderGap) + PlatformFontMeasureText(h->dateFont, h->date).dx;
+        dx += DpiScale(kHeaderGap) + MeasureLabel(h->dateFont, h->date).dx;
     }
     int lineDy = PlatformFontLineHeight(popup->font);
     h->idealSize = {dx, lineDy + DpiScale(kRuleGap) + DpiScale(1)};

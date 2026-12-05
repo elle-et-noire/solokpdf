@@ -328,7 +328,10 @@ only from the narrower native button). They
 sit on the chrome, or on the raised color in the floating find bar. Toolbar
 buttons and groups, and AI Chat's controls and rows, are 4 DIP apart. A button
 narrower than its label, as in a narrow wrap row, ends it in "…" instead of
-clipping it. Tab and
+clipping it. Labels, buttons, tabs, tree rows, drop-downs, toolbar menu rows
+and notifications are laid out at the width gdiplus draws their text
+(`MeasureLabel`), so one at its own width shows whole (before: gdi measured
+it a few px narrower, and at 150% some got a spurious "…"). Tab and
 Shift+Tab move through AI Chat's controls, its input included, as part of the
 window's Tab ring (before: the input typed a tab). AI
 Chat's input shows its scroll position as a 3 DIP mark in its frame instead of

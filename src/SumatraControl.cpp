@@ -1238,7 +1238,8 @@ enum class ControlCmd : u16 {
     // parks a thread inside the loader for good, as one suspended mid-LoadLibrary
     TestParkInLoader = 177,
     // open windows' colors against the palette; "set <theme>" first switches theme;
-    // "frame-paints": native chrome frames painted so far (ChromeCtrl.h)
+    // "frame-paints": native chrome frames painted so far (ChromeCtrl.h);
+    // "text-trims": the texts drawn with an "…" so far, one per line (Gfx.h)
     TestThemeWindows = 178,
     // minimizes ("os-first" / "anchor-first") or restores ("restore") the frame on the UI thread;
     // a second argument "away" takes the focus out of the app as the popups hide, "frame" to the frame.
@@ -2238,6 +2239,10 @@ static void ExecuteControlRequest(ControlRequest* req) {
         case ControlCmd::TestThemeWindows: {
             if (str::Eq(StringArg(req, 0), StrL("frame-paints"))) {
                 AppendTestResult(req, 0, fmt("%d", gCtrlFramePaints));
+                break;
+            }
+            if (str::Eq(StringArg(req, 0), StrL("text-trims"))) {
+                AppendTestResult(req, 0, JoinTemp(&gGdiplusTrimmed, StrL("\n")));
                 break;
             }
             if (str::Eq(StringArg(req, 0), StrL("set"))) {

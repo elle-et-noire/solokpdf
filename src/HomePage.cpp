@@ -270,7 +270,7 @@ static PlatformFont* HomeBrandFont() {
 }
 
 Size SumatraLogo::GetIdealSize() {
-    Size sz = PlatformFontMeasureText(font, StrL(kAppName));
+    Size sz = MeasureLabel(font, StrL(kAppName));
     sz.dx += HomeBrandStripesDx() + DpiScale(kHomeBrandGap);
     sz.dy = std::max(sz.dy, DpiScale(kHomeBrandStripeDy));
     return sz;
@@ -278,7 +278,7 @@ Size SumatraLogo::GetIdealSize() {
 
 void SumatraLogo::Paint(VirtPaintCtx& ctx) {
     static Color cols[] = {kCol1, kCol2, kCol3, kCol4, kCol5};
-    Size txtSize = PlatformFontMeasureText(font, StrL(kAppName));
+    Size txtSize = MeasureLabel(font, StrL(kAppName));
     Rect r = ctx.bounds;
     int stripeDx = DpiScale(kHomeBrandStripeDx);
     int stripeDy = DpiScale(kHomeBrandStripeDy);

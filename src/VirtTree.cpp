@@ -504,7 +504,7 @@ bool VirtTree::MeasureRows() {
         }
         if (!query.font) query.font = font;
         if (query.trailingLabel) {
-            int width = PlatformFontMeasureText(query.font, query.trailingLabel).dx;
+            int width = MeasureLabel(query.font, query.trailingLabel).dx;
             metrics.SetLabel(node, query.trailingLabel, width);
         }
         Str text = state.model->Text(query.item);
@@ -513,7 +513,7 @@ bool VirtTree::MeasureRows() {
                        IsTextBoundary(text, query.boldStart + query.boldLength);
         int start = hasBold ? query.boldStart : 0;
         int boldLength = hasBold ? query.boldLength : 0;
-        int width = PlatformFontMeasureText(query.font, text).dx;
+        int width = MeasureLabel(query.font, text).dx;
         bool useLayout = false;
         if (hasBold) {
             Size layoutSize = D2DMeasureBoldText(query.font, text, start, boldLength);

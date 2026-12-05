@@ -48,7 +48,7 @@
 // compute a dialog client width that fits the source path text, clamped to a
 // minimum and to 80% of the screen width (long paths get ellipsized instead)
 static int CalcDlgWidth(PlatformFont* font, Str path, int minW, int padding) {
-    Size size = PlatformFontMeasureText(font, path);
+    Size size = MeasureLabel(font, path);
     int dlgW = size.dx + (2 * padding) + DpiScale(32);
     dlgW = std::max(dlgW, minW);
     int screenW = GetSystemMetrics(SM_CXSCREEN);
@@ -331,7 +331,7 @@ VirtText* PdfToolDialog::NewLabel(Str s, PlatformFont* font, TextRole role, int 
         t->padding.bottom = std::max(0, DpiScale(dy) - lineDy - t->padding.top);
     }
     if (dx > 0) {
-        int textDx = PlatformFontMeasureText(font, s).dx;
+        int textDx = MeasureLabel(font, s).dx;
         t->padding.right = std::max(0, DpiScale(dx) - textDx);
     }
     return t;
@@ -441,7 +441,7 @@ void PdfToolDialog::AddFilesBlock(Str destPath, WStr filter, WStr defExt, bool w
     HBox* from = NewRow();
     from->AddChild(NewLabel(Tr("From"), fontText, TextRole::Muted, kToolDlgRowDy, kToolDlgLabelDx));
     auto* path = new VirtCustom();
-    path->idealSize = {PlatformFontMeasureText(fontText, srcPath).dx, PlatformFontLineHeight(fontText)};
+    path->idealSize = {MeasureLabel(fontText, srcPath).dx, PlatformFontLineHeight(fontText)};
     path->onPaint = MkFunc1(PaintSrcPath, this);
     path->SetFlag(vwfNoHitTest, true);
     box->AddChild(from);

@@ -1554,7 +1554,7 @@ void MergePdfWnd::LegendRects(int dx, Vec<Rect>& out) {
     int x = 0;
     int y = DpiScale(kToolDlgFootPadDy);
     for (MergeSource* src : sources->all) {
-        int nameDx = PlatformFontMeasureText(fontMeta, path::GetBaseNameTemp(src->path)).dx;
+        int nameDx = MeasureLabel(fontMeta, path::GetBaseNameTemp(src->path)).dx;
         Rect r{0, 0, DpiScale(kDotDx) + gap + nameDx, lineDy};
         if (x > 0 && x + r.dx > dx) {
             x = 0;
