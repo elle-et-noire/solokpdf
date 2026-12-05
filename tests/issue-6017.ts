@@ -5,8 +5,9 @@
 // Run: bun tests/issue-6017.ts [--no-build]
 
 import { join } from "node:path";
+import { addChatPdf } from "./ai-chat-ui.ts";
 import { ControlClient, ControlCommand, withControlledSumatra } from "./control.ts";
-import { EXE, ROOT, cmdId, runStandalone, SLOW_BUILD_FACTOR } from "./util.ts";
+import { EXE, ROOT, cmdId, pollUntil, runStandalone, SLOW_BUILD_FACTOR } from "./util.ts";
 import { FRAME_CLASS, sendCommandSync } from "./win-automation.ts";
 import {
   captureWindowDCRegionPixels,
@@ -105,15 +106,21 @@ export async function testit(): Promise<void> {
       if (!panelHwnd) {
         throw new Error("issue-6017: could not find AI chat panel HWND");
       }
-      let pageText = 0;
-      enumChildWindows(panelHwnd, (hwnd) => {
-        if (getClassName(hwnd) !== "Button" || getControlText(hwnd) !== "Page text") return true;
-        pageText = hwnd;
-        return false;
-      });
-      if (!pageText || !isWindowVisible(pageText)) {
-        throw new Error("issue-6017: Page text is missing from the AI chat panel");
-      }
+      // the page options show for an attached PDF
+      await addChatPdf(client, frame, panelHwnd, pdf);
+      const pageText = await pollUntil(
+        () => {
+          let found = 0;
+          enumChildWindows(panelHwnd, (hwnd) => {
+            if (getClassName(hwnd) !== "Button" || getControlText(hwnd) !== "Text") return true;
+            found = hwnd;
+            return false;
+          });
+          return found;
+        },
+        (h) => !!h && isWindowVisible(h),
+        { error: "issue-6017: the Text check box is missing from the AI chat panel" },
+      );
       const origin = clientToScreen(panelHwnd, 0, 0);
       const rect = getWindowRect(pageText);
       const checkbox = { x: rect.left - origin.x, y: rect.top - origin.y, dx: rect.right - rect.left };
@@ -124,7 +131,7 @@ export async function testit(): Promise<void> {
       if (!bits) {
         throw new Error("issue-6017: could not capture AI chat panel");
       }
-      // Sample above the label glyphs (right of the ~13px box) vs the same
+      // Sample above the label glyphs (right of the box) vs the same
       // row just outside the checkbox (panel chrome).
       const cx = checkbox.x + Math.min(checkbox.dx - 6, 40);
       const cy = checkbox.y + 2;
