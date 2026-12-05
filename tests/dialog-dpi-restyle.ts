@@ -222,14 +222,7 @@ export async function testit(): Promise<void> {
   const png = join(appdata, "image.png");
   writeFileSync(png, makePng(64, 48, [40, 120, 200]));
 
-  const { proc, client, frame } = await launchControlled([
-    "-log-to-file",
-    "C:/work/solokpdf/tests/tmp/ddr-log.txt",
-    "-appdata",
-    appdata,
-    pdf,
-    png,
-  ]);
+  const { proc, client, frame } = await launchControlled(["-appdata", appdata, pdf, png]);
   const pid = proc.pid!;
   const failures: string[] = [];
   try {
