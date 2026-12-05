@@ -2357,6 +2357,10 @@ static void PaintNativeMenuBarItem(MainWindow* win, UAHDRAWMENUITEM* udmi) {
     FillRectColor(hdc, rc, hot ? StripSelectedColor(win) : ThemeTabStripColor());
     bool disabled = state & (ODS_GRAYED | ODS_DISABLED);
     Color col = disabled ? ThemeWindowTextDisabledColor() : ThemeWindowTextColor();
+    // an inactive window's menu bar is muted, as Windows draws it
+    if (!disabled && (state & ODS_INACTIVE)) {
+        col = ThemeWindowDarkerTextColor();
+    }
     DWORD flags = DT_CENTER | DT_SINGLELINE | DT_VCENTER;
     if (state & ODS_NOACCEL) {
         flags |= DT_HIDEPREFIX;
