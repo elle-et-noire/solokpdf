@@ -217,6 +217,16 @@ static bool IsMultiLine(HWND hwnd) {
     return (GetWindowStyle(hwnd) & ES_MULTILINE) != 0;
 }
 
+// a multi-line field whose lines don't wrap: it scrolls sideways too
+static bool IsNoWrap(HWND hwnd) {
+    DWORD style = GetWindowStyle(hwnd);
+    return (style & ES_MULTILINE) && (style & ES_AUTOHSCROLL);
+}
+
+static int ScrollMarkDx(HWND hwnd) {
+    return DpiScaleByDpi(DpiGetForHwnd(hwnd), kScrollMarkDxDip);
+}
+
 static CtrlMetrics FieldMetrics(Edit* e) {
     return GetCtrlMetrics(CtrlRole::Field, e->font, DpiGetForHwnd(e->hwnd));
 }
@@ -291,9 +301,11 @@ static bool GetScrollMark(Edit* e, ScrollMarkGeom* g) {
     g->first = (int)SendMessageW(hwnd, EM_GETFIRSTVISIBLELINE, 0, 0);
     Rect wr = HwndWindowRect(hwnd);
     CtrlMetrics m = FieldMetrics(e);
-    int markDx = DpiScaleByDpi(DpiGetForHwnd(hwnd), kScrollMarkDxDip);
+    int markDx = ScrollMarkDx(hwnd);
     g->strip = {wr.dx - m.ring - markDx, 0, m.ring + markDx, wr.dy};
-    g->track = {g->strip.x, m.padY, markDx - m.edge, wr.dy - 2 * m.padY};
+    // it ends above the sideways mark's strip
+    int bottom = IsNoWrap(hwnd) ? wr.dy - m.ring - markDx : wr.dy - m.padY;
+    g->track = {g->strip.x, m.padY, markDx - m.edge, bottom - m.padY};
     int range = g->lines - g->shown;
     int markDy = std::max(g->track.dy * g->shown / g->lines, markDx);
     int y = g->track.y + (g->track.dy - markDy) * std::min(g->first, range) / range;
@@ -377,6 +389,160 @@ static bool ScrollMarkMouse(Edit* e, ControlBase::WndProcEvent* ev) {
         }
         case WM_CAPTURECHANGED:
             e->scrollMarkDrag = false;
+            return false;
+    }
+    return false;
+}
+
+// the widest line in px, measured again after the text or font changed
+static int TextDx(Edit* e) {
+    if (e->textDx >= 0) {
+        return e->textDx;
+    }
+    TempWStr s = ToWStrTemp(HwndGetTextTemp(e->hwnd));
+    RECT rc{};
+    HDC dc = GetDC(e->hwnd);
+    {
+        AutoRestoreFont selectFont(dc, e->GetHFont());
+        DrawTextW(dc, s.s, len(s), &rc, DT_CALCRECT | DT_NOPREFIX | DT_EXPANDTABS);
+    }
+    ReleaseDC(e->hwnd, dc);
+    e->textDx = rc.right - rc.left;
+    return e->textDx;
+}
+
+// how far the text is scrolled sideways, in px
+static int ScrollX(HWND hwnd) {
+    RECT fmt{};
+    SendMessageW(hwnd, EM_GETRECT, 0, (LPARAM)&fmt);
+    LRESULT pos = SendMessageW(hwnd, EM_POSFROMCHAR, 0, 0);
+    if (pos == -1) {
+        return 0;
+    }
+    return std::max((int)fmt.left - (int)(short)LOWORD(pos), 0);
+}
+
+// A no-wrap field's sideways scroll mark, in window coords as drawn left to
+// right: the bottom strip, the track left of the other mark's strip, the mark
+struct HScrollMarkGeom {
+    Rect strip;
+    Rect track;
+    Rect mark;
+    int textDx = 0;
+    int viewDx = 0;
+    int x = 0;
+};
+
+// false while every line fits
+static bool GetHScrollMark(Edit* e, HScrollMarkGeom* g) {
+    HWND hwnd = e->hwnd;
+    if (!IsNoWrap(hwnd)) {
+        return false;
+    }
+    RECT fmt{};
+    SendMessageW(hwnd, EM_GETRECT, 0, (LPARAM)&fmt);
+    g->viewDx = fmt.right - fmt.left;
+    g->textDx = TextDx(e);
+    if (g->viewDx <= 0 || g->textDx <= g->viewDx) {
+        return false;
+    }
+    g->x = ScrollX(hwnd);
+    Rect wr = HwndWindowRect(hwnd);
+    CtrlMetrics m = FieldMetrics(e);
+    int markDx = ScrollMarkDx(hwnd);
+    int right = wr.dx - m.ring - markDx;
+    g->strip = {0, wr.dy - m.ring - markDx, right, m.ring + markDx};
+    g->track = {m.padX, g->strip.y, right - m.padX, markDx - m.edge};
+    int range = g->textDx - g->viewDx;
+    int markW = std::max(g->track.dx * g->viewDx / g->textDx, markDx);
+    int x = g->track.x + (g->track.dx - markW) * std::min(g->x, range) / range;
+    g->mark = {x, g->track.y, markW, g->track.dy};
+    return true;
+}
+
+// scrolls the text about dx px sideways: the edit moves by whole average chars
+static void ScrollXBy(Edit* e, int dx) {
+    HWND hwnd = e->hwnd;
+    TEXTMETRICW tm{};
+    HDC dc = GetDC(hwnd);
+    {
+        AutoRestoreFont selectFont(dc, e->GetHFont());
+        GetTextMetricsW(dc, &tm);
+    }
+    ReleaseDC(hwnd, dc);
+    int charDx = std::max((int)tm.tmAveCharWidth, 1);
+    int n = (dx + (dx < 0 ? -charDx / 2 : charDx / 2)) / charDx;
+    if (n != 0) {
+        SendMessageW(hwnd, EM_LINESCROLL, n, 0);
+    }
+}
+
+// Mouse on the sideways scroll mark, as on the other one: a press on the track
+// pages, on the mark starts a drag that scrolls the text as far as it moves
+static bool HScrollMarkMouse(Edit* e, ControlBase::WndProcEvent* ev) {
+    HWND hwnd = ev->hwnd;
+    HScrollMarkGeom g;
+    switch (ev->msg) {
+        case WM_NCHITTEST: {
+            if (!GetHScrollMark(e, &g)) {
+                return false;
+            }
+            Rect hit = g.strip;
+            hit.y -= g.track.dy;
+            hit.dy += g.track.dy;
+            Point pt = WindowPointLtr(hwnd, {GET_X_LPARAM(ev->lparam), GET_Y_LPARAM(ev->lparam)});
+            if (!hit.Contains(pt)) {
+                return false;
+            }
+            ev->result = HTHSCROLL;
+            return true;
+        }
+        case WM_NCLBUTTONDOWN: {
+            if (ev->wparam != HTHSCROLL) {
+                return false;
+            }
+            if (GetHScrollMark(e, &g)) {
+                int x = WindowPointLtr(hwnd, {GET_X_LPARAM(ev->lparam), GET_Y_LPARAM(ev->lparam)}).x;
+                if (x < g.mark.x || x >= g.mark.x + g.mark.dx) {
+                    ScrollXBy(e, x < g.mark.x ? -g.viewDx : g.viewDx);
+                } else {
+                    e->hScrollMarkDrag = true;
+                    e->hScrollMarkDragX = GET_X_LPARAM(ev->lparam);
+                    e->hScrollMarkDragFirst = g.x;
+                    SetCapture(hwnd);
+                }
+                e->UpdateScrollMark();
+            }
+            ev->result = 0;
+            return true;
+        }
+        case WM_MOUSEMOVE: {
+            if (!e->hScrollMarkDrag) {
+                return false;
+            }
+            if (GetHScrollMark(e, &g)) {
+                Point pt = HwndClientToScreen(hwnd, {GET_X_LPARAM(ev->lparam), GET_Y_LPARAM(ev->lparam)});
+                int span = g.track.dx - g.mark.dx;
+                int range = g.textDx - g.viewDx;
+                int moved = span > 0 ? MulDiv(pt.x - e->hScrollMarkDragX, range, span) : 0;
+                int want = std::clamp(e->hScrollMarkDragFirst + moved, 0, range);
+                ScrollXBy(e, want - g.x);
+                e->UpdateScrollMark();
+            }
+            ev->result = 0;
+            return true;
+        }
+        case WM_LBUTTONUP: {
+            if (!e->hScrollMarkDrag) {
+                return false;
+            }
+            e->hScrollMarkDrag = false;
+            ReleaseCapture();
+            ev->result = 0;
+            return true;
+        }
+        case WM_CAPTURECHANGED:
+            e->hScrollMarkDrag = false;
             return false;
     }
     return false;
@@ -718,13 +884,14 @@ void Edit::WndProc(ControlBase::WndProcEvent* ev) {
             if (chrome) {
                 int ring = FieldMetrics(this).ring;
                 int right = CtrlInsetRight();
+                int bottom = CtrlInsetBottom();
                 if (rc->right - rc->left > ring + right) {
                     rc->left += ring;
                     rc->right -= right;
                 }
-                if (rc->bottom - rc->top > 2 * ring) {
+                if (rc->bottom - rc->top > ring + bottom) {
                     rc->top += ring;
-                    rc->bottom -= ring;
+                    rc->bottom -= bottom;
                 }
             } else if (createdWithFrame) {
                 if (rc->right - rc->left > 2) {
@@ -824,7 +991,13 @@ int Edit::CtrlInsetRight() {
     if (!IsMultiLine(hwnd)) {
         return m.ring;
     }
-    return m.ring + DpiScaleByDpi(DpiGetForHwnd(hwnd), kScrollMarkDxDip);
+    return m.ring + ScrollMarkDx(hwnd);
+}
+
+// the frame's bottom: the ring, and a no-wrap field's sideways scroll mark
+int Edit::CtrlInsetBottom() {
+    int ring = FieldMetrics(this).ring;
+    return IsNoWrap(hwnd) ? ring + ScrollMarkDx(hwnd) : ring;
 }
 
 // The chrome field's states (ADR-024): the frame shows hover, focus and
@@ -834,13 +1007,22 @@ void Edit::CtrlFieldMsg(ControlBase::WndProcEvent* ev) {
     UINT msg = ev->msg;
     if (msg == ScrollMarkMsg()) {
         scrollMarkPosted = false;
+        // measured again now the text is in: a paint while it was set measured the old one
+        if (textDxStale) {
+            textDxStale = false;
+            textDx = -1;
+        }
         UpdateScrollMark();
         ev->didHandle = true;
         return;
     }
-    if (ScrollMarkMouse(this, ev)) {
+    if (ScrollMarkMouse(this, ev) || HScrollMarkMouse(this, ev)) {
         ev->didHandle = true;
         return;
+    }
+    if (msg == WM_SETTEXT || msg == WM_SETFONT) {
+        textDx = -1;
+        textDxStale = true;
     }
     if (IsMultiLine(hwnd) && MayScroll(msg) && !scrollMarkPosted) {
         scrollMarkPosted = PostMessageW(hwnd, ScrollMarkMsg(), 0, 0) != 0;
@@ -877,11 +1059,16 @@ void Edit::CtrlFieldMsg(ControlBase::WndProcEvent* ev) {
 void Edit::UpdateScrollMark() {
     int first = (int)SendMessageW(hwnd, EM_GETFIRSTVISIBLELINE, 0, 0);
     int lines = (int)SendMessageW(hwnd, EM_GETLINECOUNT, 0, 0);
-    if (first == scrollMarkFirst && lines == scrollMarkLines) {
+    bool noWrap = IsNoWrap(hwnd);
+    int x = noWrap ? ScrollX(hwnd) : 0;
+    int dx = noWrap ? TextDx(this) : 0;
+    if (first == scrollMarkFirst && lines == scrollMarkLines && x == scrollMarkX && dx == scrollMarkTextDx) {
         return;
     }
     scrollMarkFirst = first;
     scrollMarkLines = lines;
+    scrollMarkX = x;
+    scrollMarkTextDx = dx;
     RedrawFrame(hwnd);
 }
 
@@ -910,7 +1097,10 @@ void Edit::PaintCtrlNc(HDC hdc) {
     Color fill = IsSpecialColor(bgColor) ? kColorUnset : bgColor;
     ScrollMarkGeom g;
     bool hasMark = GetScrollMark(this, &g);
-    u32 markKey = hasMark ? MurmurHash2(&g.mark, (int)sizeof(g.mark)) : 0;
+    HScrollMarkGeom h;
+    bool hasHMark = GetHScrollMark(this, &h);
+    Rect marks[2] = {hasMark ? g.mark : Rect{}, hasHMark ? h.mark : Rect{}};
+    u32 markKey = hasMark || hasHMark ? MurmurHash2(marks, (int)sizeof(marks)) : 0;
     u32 key = CtrlFrameKey(ctrlSurface, CtrlRole::Field, m, look, fill, markKey);
 
     bool repaint = false;
@@ -918,9 +1108,12 @@ void Edit::PaintCtrlNc(HDC hdc) {
     if (!buf || repaint) {
         Gfx* gfx = GfxCreate(buf ? buf : hdc);
         PaintCtrlFrame(gfx, r, ctrlSurface, CtrlRole::Field, m, look, fill);
+        Color col = CtrlPalette(ctrlSurface)[kColCtrlEdgeHover];
         if (hasMark) {
-            Color col = CtrlPalette(ctrlSurface)[kColCtrlEdgeHover];
             gfx->FillRoundShape(g.mark, (float)g.mark.dx / 2.0f, col);
+        }
+        if (hasHMark) {
+            gfx->FillRoundShape(h.mark, (float)h.mark.dy / 2.0f, col);
         }
         delete gfx;
     }
@@ -990,7 +1183,7 @@ Size Edit::GetIdealSize() {
         if (IsMultiLine(hwnd)) {
             dx += 2 * std::max(m.padX - m.ring, 0);
         }
-        dy = std::max(s1.dy, 1) * idealSizeLines + 2 * m.padY;
+        dy = std::max(s1.dy, 1) * idealSizeLines + 2 * m.padY + CtrlInsetBottom() - m.ring;
         return {dx, dy};
     }
     if (HasBorder()) {
@@ -1036,6 +1229,9 @@ int Edit::GetLeftTextMargin() {
 // moves to an in-place editor — that UAF'd Advanced Settings enum drop-downs).
 void Edit::OnCommand(ControlBase::CommandEvent* ev) {
     auto code = HIWORD(ev->wparam);
+    if (code == EN_CHANGE) {
+        textDx = -1;
+    }
     if (code == EN_CHANGE && onTextChanged.IsValid()) {
         onTextChanged.Call();
         ev->didHandle = true;

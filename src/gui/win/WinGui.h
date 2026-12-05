@@ -849,6 +849,16 @@ struct Edit : ControlBase {
     bool scrollMarkDrag = false;
     int scrollMarkDragY = 0;
     int scrollMarkDragFirst = 0;
+    // a no-wrap field's widest line in px (-1: measure again) and the sideways
+    // scroll its frame shows
+    int textDx = -1;
+    bool textDxStale = false;
+    int scrollMarkX = -1;
+    int scrollMarkTextDx = -1;
+    // dragging the sideways mark: the screen x and scroll it started at
+    bool hScrollMarkDrag = false;
+    int hScrollMarkDragX = 0;
+    int hScrollMarkDragFirst = 0;
 
     Edit();
     ~Edit() override;
@@ -875,6 +885,7 @@ struct Edit : ControlBase {
     bool HasBorder();
     void ApplyTextPadding();
     int CtrlInsetRight();
+    int CtrlInsetBottom();
     void CtrlFieldMsg(ControlBase::WndProcEvent*);
     void PaintCtrlNc(HDC);
     void UpdateScrollMark();

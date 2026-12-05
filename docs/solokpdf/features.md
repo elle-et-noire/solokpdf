@@ -386,7 +386,10 @@ output, which keeps the muted text), Document Properties and Signature
 Properties are chrome fields on the dialog too; a pane that holds more lines
 than it shows has the scroll mark in its frame (before: a bare field or a pane
 without a frame, the panes with Windows' scroll bars). PDF Script's lines
-don't wrap and scroll sideways with the caret, without a horizontal bar.
+don't wrap and scroll sideways with the caret, without a horizontal bar; a
+pane with a line wider than it shows has a second 3 DIP mark in its frame's
+bottom, as wide and as far right as the visible part, which drags and pages
+like the vertical one (before: no sign of the hidden part).
 Check boxes and radio buttons in dialogs and AI Chat are the app's own: a
 16 DIP box (a circle for a radio button) with the field's outline, fill and
 hover edge when off, filled with the accent and a check mark or dot in the
