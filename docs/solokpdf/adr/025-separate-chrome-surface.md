@@ -43,10 +43,15 @@ SolokPDF Win32 は、ツールバー、サイドバー、選択中のタブ、�
 
 2026-12-05 に、この ADR を Accepted にしたコミットの Win32 Debug 版を非表示デスクトップで撮影した。Light、Dark、Dracula、右サイドバーの Solarized Dark で、目次と AI Chat を開いて確認した。全組み込みテーマで、操作面と本文、タブの帯との比は 1.10 以上、浮いた部品との比は 1.06 以上だった。操作面上の文字の比は 4.65 以上、境界線と操作面の比は 1.50 以上だった。
 
+同日、残りの操作面を実装したコミットの Win32 Debug 版を非表示デスクトップで Light、Dark、Dracula で撮影した。目次と AI Chat のスクロールバーの溝、検索バー、ツールバーを隠したときのメニューバーのホバーを確認した。
+
 - 操作面の色 `ThemeChromeColor`、その上の入力欄 `ThemeChromeFieldColor`、境界線 `ThemeChromeEdgeColor`、選択中のタブ `ThemeActiveTabColorOn`。テーマのキーは `ChromeBackgroundColor`。 [Theme.cpp](../../../src/shared/Theme.cpp) · [gen-settings.ts](../../../cmd/gen-settings.ts)
 - ツールバーの境界線 `PaintToolbarEdge`、分割バーの境界線 `VirtSplitter::Paint`、タブの色 `UpdateSelectedTabColor`。 [Toolbar.cpp](../../../src/Toolbar.cpp) · [VirtCtrl.cpp](../../../src/gui/VirtCtrl.cpp) · [SumatraPDF.cpp](../../../src/SumatraPDF.cpp)
+- 選択中のタブとメニューバーのホバーが共有する直下の面 `StripSelectedColor`。 [SumatraPDF.cpp](../../../src/SumatraPDF.cpp) · [Menu.cpp](../../../src/Menu.cpp)
+- スクロールバーの溝は走らせる面の色 `ThemeScrollbarColorOn`。目次とお気に入りは `VirtTree::GetBarSurface`、一覧は `ListScrollbarImpl::GetSurface`、サムネイルは `PaintThemedBar`、AI Chat は `UpdateAIChatScrollbar`。 [Theme.cpp](../../../src/shared/Theme.cpp) · [OverlayScrollbar.cpp](../../../src/OverlayScrollbar.cpp) · [AIChatPanel.cpp](../../../src/AIChatPanel.cpp)
+- 署名バーの面と境界線 `PaintSigBarEdge`、検索バーの面 `PositionFindBar`（ツールバーの行では `WinSurface::Chrome`、ツールバーを隠すと `WinSurface::Raised`）。 [SignatureUI.cpp](../../../src/SignatureUI.cpp) · [FindBar.cpp](../../../src/FindBar.cpp)
 - ページの枠と影を描かない `PaintPageFrameAndShadow`。 [Canvas.cpp](../../../src/Canvas.cpp)
-- 操作面がテーマ切り替え後も本文の色と異なり、ツールバー、目次、お気に入り、選択中のタブで一致すること。 [サイドバーの色の試験](../../../tests/sidebar-theme-colors.ts) · [入力欄の色の試験](../../../tests/theme-control-background.ts)
+- 操作面がテーマ切り替え後も本文の色と異なり、ツールバー、目次、お気に入り、選択中のタブ、目次のスクロールバーの溝で一致すること。 [サイドバーの色の試験](../../../tests/sidebar-theme-colors.ts) · [入力欄の色の試験](../../../tests/theme-control-background.ts)
 - タブ、ツールバー、サイドバーの色の現行仕様。 [Chrome-style tabs](../features.md#chrome-style-tabs)
 - ページと周囲の色の現行仕様。 [Theme page colors](../features.md#theme-page-colors)
 - UI はテーマの色に従う。 [色の方針](../README.md#priority)

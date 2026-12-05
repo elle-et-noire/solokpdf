@@ -229,8 +229,8 @@ and only unselected tabs as boxes, so the unselected ones stood out. As in
 Chrome, the title bar, tab strip, caption buttons and window border now take
 `InactiveTabBackgroundColor` (`ThemeTabStripColor`); unselected tabs merge into
 it (a hovered one shows a faint box). The selected tab takes the surface below
-it: the toolbar's chrome color, or with the toolbar hidden or at the bottom the
-canvas, so the tab joins the document (upstream: `ControlBackgroundColor`).
+it: the chrome of the toolbar or the signature bar, or with neither at the top
+the canvas, so the tab joins the document (upstream: `ControlBackgroundColor`).
 `ActiveTabBackgroundColor` now defaults to that; the built-in themes no longer
 set it. Greeny's and Light Warm's `InactiveTabBackgroundColor` now sit
 1.3 to 1.4 from the canvas, as the other themes' do (were 2.55 and 1.72). Every tab shows its close
@@ -243,7 +243,8 @@ button's red reaches the window's top and outer edges, as in Windows 11
 (upstream stopped 1–2 px short); those border pixels still resize.
 
 The menu bar beside the tabs takes the title bar color and `TextColor`; a
-hovered or open menu shows the chrome color. Upstream let darkmodelib
+hovered or open menu takes the selected tab's color (`StripSelectedColor`),
+so it is the canvas with the toolbar hidden. Upstream let darkmodelib
 draw it as a box in `ControlBackgroundColor` with `DarkerTextColor`.
 
 The toolbar, the sidebar (every view, splitters included) and the AI Chat
@@ -264,7 +265,11 @@ or shadow. The panels' search fields and AI Chat's inputs take
 favorite fills its row with the hover color below (upstream: the Explorer
 theme's own hot face). The Signatures and Layers lists take the chrome too
 (upstream: `ControlBackgroundColor`). Muted texts are lifted to stay readable
-on the chrome as on dialogs.
+on the chrome as on dialogs. The signature bar below the toolbar is chrome,
+with the chrome line at its document side (upstream: `ControlBackgroundColor`,
+no line). The compact find bar is chrome while it sits on the toolbar row, and
+the raised color while the toolbar is hidden and it floats over the document
+(upstream: `ControlBackgroundColor`).
 
 The filter fields of Advanced Settings, Keyboard Shortcuts, Zoom and the
 command palette have the sidebar search field's `EdgeColor` border and text
@@ -543,7 +548,10 @@ with a size grip that resizes the frame when it isn't maximized.
   still takes clicks while hovered. It fades out 1.5 s after the mouse stops
   or a scroll (was 3 s and 5 s, at once) and takes no room.
 - Every theme, Light and Dark included, tints the bars: `ScrollbarColor` and
-  `ScrollbarThumbColor` (new theme fields), by default the canvas color
+  `ScrollbarThumbColor` (new theme fields), by default the color of the
+  surface the bar scrolls: the canvas; a list's or tree's background (the
+  chrome in the sidebar views, the raised color in the command palette); the
+  transcript's background in AI Chat
   and a palette color: `EdgeColor`, or `DisabledTextColor` where `EdgeColor`'s
   contrast with the track is under 1.5 (custom themes only).
   Lists, the thumbnails included, take `ScrollbarThumbColor` too. A lightness

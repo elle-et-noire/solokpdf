@@ -137,6 +137,7 @@ void GuiSetDefaultColorsFromSystem() {
     gColsWin[kColWinBg] = winBg;
     gColsWin[kColWinRaisedBg] = winBg;
     gColsWin[kColWinMainBg] = winBg;
+    gColsWin[kColWinChromeBg] = winBg;
     gColsWin[kColWinMutedText] = disabledText;
     gColsWin[kColWinSelectedBg] = AccentColor(winBg, 25);
     gColsWin[kColWinRaisedSelectedBg] = AccentColor(winBg, 25);

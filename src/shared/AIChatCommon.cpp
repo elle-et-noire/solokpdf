@@ -1208,14 +1208,25 @@ static TempStr AIChatTextCssVarsTemp() {
 }
 
 // bgColor is the per-backend BgColor setting; "#ffffff" is its default value
-// and means "follow the theme". An explicitly different color keeps the
-// classic light chat colors on top of that background.
-TempStr AIChatThemeJsTemp(Str bgColor) {
-    Color themeBg = ThemeChromeColor();
+// and means "follow the theme": the chrome. Else that color.
+static bool AIChatFollowsTheme(Str bgColor, Color* customBg) {
+    return !ParseColor(customBg, bgColor) || *customBg == MkGray(255);
+}
+
+// the transcript's background
+Color AIChatBgColor(Str bgColor) {
     Color customBg;
-    bool followTheme = !ParseColor(&customBg, bgColor) || customBg == MkGray(255);
-    bool dark = followTheme && !IsLightColor(themeBg);
-    TempStr bg = ColorToCssTemp(followTheme ? themeBg : customBg);
+    return AIChatFollowsTheme(bgColor, &customBg) ? ThemeChromeColor() : customBg;
+}
+
+// An explicitly different bgColor keeps the classic light chat colors on top
+// of that background.
+TempStr AIChatThemeJsTemp(Str bgColor) {
+    Color customBg;
+    bool followTheme = AIChatFollowsTheme(bgColor, &customBg);
+    Color bgCol = AIChatBgColor(bgColor);
+    bool dark = followTheme && !IsLightColor(bgCol);
+    TempStr bg = ColorToCssTemp(bgCol);
     TempStr fg = dark ? ColorToCssTemp(ThemeWindowTextColor()) : str::DupTemp(StrL("#222222"));
     Str muted = dark ? StrL("#a0a0a0") : StrL("#555555");
     Str user = dark ? StrL("#7fb3d5") : StrL("#1a5276");

@@ -2935,14 +2935,20 @@ static void UpdateChromeSplitters(MainWindow* win) {
     }
 }
 
-// The selected tab joins the surface right below it (ADR-025): the toolbar's
-// chrome, or the canvas while the toolbar is hidden or at the bottom.
+// The selected tab and a hot or open menu join the surface right below the
+// tab strip (ADR-025): the chrome of the toolbar or the signature bar, or the
+// canvas while neither is at the top.
+Color StripSelectedColor(MainWindow* win) {
+    auto shown = [](ILayout* slot) { return slot && !IsCollapsed(slot); };
+    bool onChrome = shown(win->toolbarTopSlot) || shown(win->sigBarSlot);
+    return ThemeActiveTabColorOn(onChrome ? ThemeChromeColor() : ThemeCanvasColor());
+}
+
 static void UpdateSelectedTabColor(MainWindow* win) {
     if (!win->tabsCtrl) {
         return;
     }
-    bool onToolbar = win->isToolbarVisible && !ToolbarAtBottom();
-    Color col = ThemeActiveTabColorOn(onToolbar ? ThemeChromeColor() : ThemeCanvasColor());
+    Color col = StripSelectedColor(win);
     if (win->tabsCtrl->GetColor(kColTabBg) == col) {
         return;
     }
@@ -7615,7 +7621,6 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
     bool showMenuRebar = showingMenuBar && (!win->tabsInTitlebar || win->IsFullScreen());
     bool showToolbar = win->isToolbarVisible;
     bool toolbarBottom = showToolbar && ToolbarAtBottom();
-    UpdateSelectedTabColor(win);
 
     int tabHeight = GetTabbarHeight(win->hwndFrame);
     if (showCaption) {
@@ -7643,6 +7648,7 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
     int sigBarDy = showSigBar ? SigBarDy(win) : 0;
     SetVis(win->sigBarSlot, showSigBar);
     win->sigBarSlot->dy = sigBarDy;
+    UpdateSelectedTabColor(win);
     // the page info bar: a row of its own, or over the bottom of the canvas
     bool infoBarRow = !favAsTab && PageInfoBarTakesRow(win);
     bool infoBarOverlay = !favAsTab && PageInfoBarOverlays(win);

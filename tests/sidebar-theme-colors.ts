@@ -1,7 +1,8 @@
 // The sidebar keeps the chrome color after a theme switch (T). darkmodelib
 // recolored the tree with its own colors after we had set ours. ADR-025: the
 // toolbar, both trees and the selected tab share that color, which differs
-// from the canvas, and a line sets the toolbar off from the document.
+// from the canvas, and a line sets the toolbar off from the document. The
+// bookmarks tree's scrollbar track takes it too, not the canvas color.
 //
 // Run: bun tests/sidebar-theme-colors.ts [--no-build]
 
@@ -9,12 +10,14 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { assemblePdf, cmdId, runStandalone, SETTINGS_FILE, tmpPath, USE_NG } from "./util";
 import { findSidebarTree } from "./sidebar-tree";
-import { killAndWait, launchControlled } from "./win-automation";
+import { killAndWait, launchControlled, overlayScrollbarWindows } from "./win-automation";
 import {
+  captureWindowPixels,
   enumChildWindows,
   findChildWindow,
   getClassName,
   getClientRect,
+  getParentWindow,
   isWindowVisible,
   readWindowDCRow,
   sendMessage,
@@ -23,14 +26,26 @@ import {
 } from "./winapi";
 
 const kThemeSwitches = 3;
+// enough bookmarks for the tree to scroll; past the first they point at page 2,
+// so the current-page highlight stays on the first row
+const kSections = 40;
 
 function makePdf(): string {
+  const first = 6;
+  const last = first + kSections;
+  const sections = Array.from({ length: kSections }, (_, i) => {
+    const id = first + 1 + i;
+    const next = i + 1 < kSections ? ` /Next ${id + 1} 0 R` : "";
+    return `<< /Title (Section ${i + 1}) /Parent 5 0 R /Prev ${id - 1} 0 R${next} /Dest [4 0 R /Fit] >>`;
+  });
   return assemblePdf([
-    "<< /Type /Catalog /Pages 2 0 R /Outlines 4 0 R >>",
-    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Catalog /Pages 2 0 R /Outlines 5 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>",
     "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] >>",
-    "<< /Type /Outlines /First 5 0 R /Last 5 0 R /Count 1 >>",
-    "<< /Title (Chapter one) /Parent 4 0 R /Dest [3 0 R /Fit] >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] >>",
+    `<< /Type /Outlines /First ${first} 0 R /Last ${last} 0 R /Count ${kSections + 1} >>`,
+    `<< /Title (Chapter one) /Parent 5 0 R /Next ${first + 1} 0 R /Dest [3 0 R /Fit] >>`,
+    ...sections,
   ]);
 }
 
@@ -70,6 +85,36 @@ function sampleToolbar(toolbar: number): { bg: number; edge: number } {
   const [edge] = readWindowDCRow(toolbar, r.right - 5, r.bottom - 1, 1);
   if (bg === undefined || edge === undefined) throw new Error("sidebar-theme-colors: toolbar read failed");
   return { bg, edge };
+}
+
+// how many pixels of the tree's vertical overlay bar are the chrome color and
+// how many the canvas's; null while the bar isn't shown
+function barColors(pid: number, tree: number, chrome: number, canvas: number) {
+  const bar = overlayScrollbarWindows(pid).find((h) => {
+    if (!isWindowVisible(h) || getParentWindow(h) !== tree) return false;
+    const r = getClientRect(h);
+    return r.bottom > r.right;
+  });
+  const cap = bar ? captureWindowPixels(bar, "window") : null;
+  if (!cap) return null;
+  let onChrome = 0;
+  let onCanvas = 0;
+  for (let i = 0; i < cap.data.length; i += 4) {
+    const c = cap.data[i + 2]! | (cap.data[i + 1]! << 8) | (cap.data[i]! << 16);
+    if (c === chrome) onChrome++;
+    if (c === canvas) onCanvas++;
+  }
+  return { onChrome, onCanvas, total: cap.w * cap.h };
+}
+
+// polls until the bar shows mostly the chrome
+async function waitBarColors(pid: number, tree: number, chrome: number, canvas: number) {
+  let res = barColors(pid, tree, chrome, canvas);
+  for (let i = 0; i < 50 && (!res || res.onChrome * 2 < res.total); i++) {
+    await sleep(40);
+    res = barColors(pid, tree, chrome, canvas);
+  }
+  return res;
 }
 
 // pixels of the tab strip's bottom row in color c: the selected tab reaches it
@@ -140,6 +185,12 @@ export async function testit(): Promise<void> {
         throw new Error(`sidebar-theme-colors: no line below the toolbar (${hex(bar.edge)}): ${at}`);
       }
       if (tabPixels(tabs, t) < 20) throw new Error(`sidebar-theme-colors: selected tab not in the chrome: ${at}`);
+      const track = await waitBarColors(proc.pid!, tree, t, c);
+      if (!track) throw new Error(`sidebar-theme-colors: no bookmarks scrollbar: ${at}`);
+      if (track.onChrome * 2 < track.total || track.onCanvas * 10 > track.total) {
+        const got = `${track.onChrome} chrome, ${track.onCanvas} canvas of ${track.total}`;
+        throw new Error(`sidebar-theme-colors: scrollbar track not in the chrome (${got}): ${at}`);
+      }
       previous = c;
     }
   } finally {

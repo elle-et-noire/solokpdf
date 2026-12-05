@@ -2313,10 +2313,10 @@ static void FillRectColor(HDC hdc, const RECT& rc, Color col) {
 
 // The menu bar sits in the title bar: it takes the title bar's color and the
 // tabs' text color; a hot or open item looks like the selected tab.
-static LRESULT PaintMenuBarItem(NMTBCUSTOMDRAW* cd) {
+static LRESULT PaintMenuBarItem(MainWindow* win, NMTBCUSTOMDRAW* cd) {
     UINT state = cd->nmcd.uItemState;
     if (state & (CDIS_HOT | CDIS_SELECTED | CDIS_CHECKED)) {
-        FillRectColor(cd->nmcd.hdc, cd->nmcd.rc, ThemeActiveTabBackgroundColor());
+        FillRectColor(cd->nmcd.hdc, cd->nmcd.rc, StripSelectedColor(win));
     }
     bool disabled = state & CDIS_DISABLED;
     cd->clrText = disabled ? ThemeWindowTextDisabledColor() : ThemeWindowTextColor();
@@ -2341,7 +2341,7 @@ static LRESULT CALLBACK MenuBarReBarWndProc(HWND hWnd, UINT uMsg, WPARAM wParam,
                     FillRectColor(custDraw->nmcd.hdc, custDraw->nmcd.rc, ThemeTabStripColor());
                     return CDRF_NOTIFYITEMDRAW;
                 case CDDS_ITEMPREPAINT:
-                    return PaintMenuBarItem(custDraw);
+                    return PaintMenuBarItem(win, custDraw);
             }
         }
     }

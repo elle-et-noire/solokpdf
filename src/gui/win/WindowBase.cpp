@@ -522,6 +522,8 @@ static int WinBgIdx(WinSurface surface) {
             return kColWinRaisedBg;
         case WinSurface::Main:
             return kColWinMainBg;
+        case WinSurface::Chrome:
+            return kColWinChromeBg;
         default:
             return kColWinBg;
     }
@@ -547,6 +549,7 @@ Color WindowBase::GetColor(int idx) const {
     overrides[kColWinBg] = bgColor;
     overrides[kColWinRaisedBg] = bgColor;
     overrides[kColWinMainBg] = bgColor;
+    overrides[kColWinChromeBg] = bgColor;
     return GetCol(gColsWin, overrides, idx);
 }
 

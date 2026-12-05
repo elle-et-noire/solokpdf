@@ -107,6 +107,17 @@ void VirtTree::SetColors(Color text, Color bg) {
     textColor = text;
     bgColor = bg;
     if (Hwnd()) host->Invalidate();
+    OverlayScrollbarRepaint(barX);
+    OverlayScrollbarRepaint(barY);
+}
+
+Color VirtTree::PaintedBg() const {
+    return IsSpecialColor(bgColor) ? GetSysColor(COLOR_WINDOW) : bgColor;
+}
+
+// the bars' tracks take the tree's background
+void VirtTree::GetBarSurface(Color* col) {
+    *col = PaintedBg();
 }
 
 // Direction changes also rebuild the bars on the matching side.
@@ -698,7 +709,7 @@ void VirtTree::Paint(VirtHostPaintEvent* ev) {
     u64 rowsGeneration = state.rowsGeneration;
     u64 measure = measureGeneration;
     Rect rc = ev->clientRect;
-    Color bg = IsSpecialColor(bgColor) ? GetSysColor(COLOR_WINDOW) : bgColor;
+    Color bg = PaintedBg();
     Color defaultText = IsSpecialColor(textColor) ? GetSysColor(COLOR_WINDOWTEXT) : textColor;
     ev->gfx->FillRect(rc, bg);
     int first = state.RowAt(scrollY.pos);
@@ -823,6 +834,7 @@ void VirtTree::SetMode(VirtTreeBarMode newMode) {
         barY = old;
         auto layout = rtl ? OverlayScrollbar::Layout::RightToLeft : OverlayScrollbar::Layout::LeftToRight;
         barX->layout = barY->layout = layout;
+        barX->onGetSurface = barY->onGetSurface = MkMethod1<VirtTree, Color*, &VirtTree::GetBarSurface>(this);
     }
     if (!UpdateBars()) return;
     host->Invalidate();

@@ -354,7 +354,7 @@ void PageThumbnailsCtrl::PaintScrollbar(VirtPaintCtx& ctx) {
     look.hover = sbHover || draggingThumb;
     look.thumbHot = sbThumbHot;
     look.pressed = draggingThumb;
-    Pixmap* px = PaintThemedBar(sb.Size(), look, EaseOutProgress(sbAnimStart, sbAnimMs));
+    Pixmap* px = PaintThemedBar(sb.Size(), look, EaseOutProgress(sbAnimStart, sbAnimMs), GetColor(kColListBg));
     if (!px) {
         VirtListBox::PaintScrollbar(ctx);
         return;

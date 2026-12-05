@@ -228,7 +228,8 @@ static DWORD ColorToPixel(Color c) {
     return ((DWORD)GetRed(c) << 16) | ((DWORD)GetGreen(c) << 8) | (DWORD)GetBlue(c);
 }
 
-static ScrollbarTint GetScrollbarTint(bool vert, HTHEME theme, HDC hdcRef, int w) {
+// the bar's track takes the surface it scrolls, its thumb a color that shows there
+static ScrollbarTint GetScrollbarTint(bool vert, HTHEME theme, HDC hdcRef, int w, Color surface) {
     ScrollbarTint tint;
     // draw the plain track, then a thumb on it, and read both colors back
     int barDx = std::max(w, 8);
@@ -255,8 +256,9 @@ static ScrollbarTint GetScrollbarTint(bool vert, HTHEME theme, HDC hdcRef, int w
     tint.thumb = tint.nativeThumb;
     if (ThemeTintsScrollbars() && tint.nativeTrack != tint.nativeThumb) {
         tint.on = true;
-        tint.track = ColorToPixel(ThemeScrollbarColor());
-        tint.thumb = ColorToPixel(ThemeScrollbarThumbColor());
+        Color track = ThemeScrollbarColorOn(surface);
+        tint.track = ColorToPixel(track);
+        tint.thumb = ColorToPixel(ThemeScrollbarThumbColorOn(track));
     }
     return tint;
 }
@@ -457,7 +459,9 @@ static bool PaintThemedScrollbar(OverlayScrollbar* sb, HDC hdc, DWORD* pixels, i
         return false;
     }
     bool hover = sb->mouseOverBand || sb->isDragging;
-    ScrollbarTint tint = GetScrollbarTint(IsVert(sb), theme, hdc, IsVert(sb) ? w : h);
+    Color surface = kColorUnset;
+    sb->onGetSurface.Call(&surface);
+    ScrollbarTint tint = GetScrollbarTint(IsVert(sb), theme, hdc, IsVert(sb) ? w : h, surface);
     DrawThemedLook(sb, theme, tint, hdc, pixels, w, h, hover);
 
     // mid-transition: blend in the look we are leaving (premultiplied, so all
@@ -492,9 +496,9 @@ int ThemedBarHoverMs(bool hover) {
 }
 
 // An opaque vertical bar in the look of an always-shown overlay bar, for a list
-// that lays out its own (the thumbnails). `progress` (0..255) cross-fades from
-// the other look. Null without a theme; the caller then draws its own.
-Pixmap* PaintThemedBar(Size size, const ThemedBarLook& look, int progress) {
+// that lays out its own (the thumbnails) on `surface`. `progress` (0..255)
+// cross-fades from the other look. Null without a theme; the caller then draws its own.
+Pixmap* PaintThemedBar(Size size, const ThemedBarLook& look, int progress, Color surface) {
     int w = size.dx;
     int h = size.dy;
     if (w <= 0 || h <= 0) {
@@ -513,7 +517,7 @@ Pixmap* PaintThemedBar(Size size, const ThemedBarLook& look, int progress) {
     }
     HGDIOBJ prev = SelectObject(hdc, px->hbmp);
     DWORD* pixels = (DWORD*)px->data;
-    ScrollbarTint tint = GetScrollbarTint(true, theme, hdc, w);
+    ScrollbarTint tint = GetScrollbarTint(true, theme, hdc, w, surface);
     DrawLookParts(theme, tint, hdc, pixels, w * h, look, true, look.hover);
     FinishLook(tint, pixels, w * h);
 
@@ -1484,6 +1488,7 @@ struct ListScrollbarImpl : VirtListScrollbar {
     void Detach();
     void SetMode(int newDpi);
     void OnScroll(WPARAM wp);
+    void GetSurface(Color* col);
     static LRESULT CALLBACK OwnerProc(HWND, UINT, WPARAM, LPARAM, UINT_PTR, DWORD_PTR);
 };
 
@@ -1542,6 +1547,7 @@ void ListScrollbarImpl::SetMode(int newDpi) {
                                                                    : OverlayScrollbar::Mode::Thick;
         if (!overlay) {
             overlay = OverlayScrollbarCreate(owner, OverlayScrollbar::Type::Vert, mode);
+            overlay->onGetSurface = MkMethod1<ListScrollbarImpl, Color*, &ListScrollbarImpl::GetSurface>(this);
         }
         OverlayScrollbarSetMode(overlay, mode);
     } else if (gListScrollbarMode == ListScrollbarMode::Windows && !native) {
@@ -1611,6 +1617,10 @@ void ListScrollbarImpl::Update() {
         nativeRect = rect;
         SetWindowPos(native, nullptr, rect.x, rect.y, rect.dx, rect.dy, SWP_NOACTIVATE | SWP_NOZORDER | SWP_SHOWWINDOW);
     }
+}
+
+void ListScrollbarImpl::GetSurface(Color* col) {
+    *col = list->GetColor(kColListBg);
 }
 
 void ListScrollbarImpl::OnScroll(WPARAM wp) {

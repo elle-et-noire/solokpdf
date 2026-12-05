@@ -320,6 +320,7 @@ Str AIChatResolveModel(const StrVec& models, Str model, Str defaultModel);
 TempStr AIChatModelDisplayNameTemp(Str model, Str defaultDisplay);
 
 Str AIChatHtml();
+Color AIChatBgColor(Str bgColor);
 TempStr AIChatThemeJsTemp(Str bgColor);
 Str AIChatStyleSnapshot();
 

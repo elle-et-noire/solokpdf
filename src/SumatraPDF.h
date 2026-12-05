@@ -75,6 +75,7 @@ bool AreLoadThreadsActive();
 // tells the frame's virtual tree which splitters exist (they are created
 // with their panes)
 void FrameSyncSplitters(MainWindow*);
+Color StripSelectedColor(MainWindow*);
 void UpdateSidebarOverlay(MainWindow*, SidebarOverlayUpdate);
 void SetAnnotCreateArgs(AnnotCreateArgs&, CustomCommand*);
 void BeginPdfEditOperation(MainWindow*, const char* name);

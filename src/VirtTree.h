@@ -164,6 +164,8 @@ struct VirtTree {
     Guard* guards = nullptr;
 
     void FreeAccess();
+    Color PaintedBg() const;
+    void GetBarSurface(Color* col);
     void Paint(VirtHostPaintEvent* ev);
     void DrawExpander(Gfx* gfx, Rect box, bool expanded, bool hot, Color color, Color bg);
     int WheelPixels(int wheel, i64* rest);

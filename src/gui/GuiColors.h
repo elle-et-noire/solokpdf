@@ -148,6 +148,8 @@ enum {
     kColWinRaisedBg,
     // the background of a WinSurface::Main window (the main window's)
     kColWinMainBg,
+    // the background of a WinSurface::Chrome window (the toolbar's)
+    kColWinChromeBg,
     // the ControlRole colors (WinGui.h)
     kColWinMutedText,
     kColWinSelectedBg,

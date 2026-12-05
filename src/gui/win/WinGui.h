@@ -178,11 +178,13 @@ extern void (*gWindowBaseSetIcon)(HWND, HICON);
 
 // the layer a window paints its background in: a dialog, a floating
 // surface above the canvas (command palette) in gColsWin[kColWinRaisedBg], or
-// the main window's background (a browser window around a page)
+// the main window's background (a browser window around a page), or the
+// toolbar's (a bar on the toolbar row) in gColsWin[kColWinChromeBg]
 enum class WinSurface {
     Dialog,
     Raised,
     Main,
+    Chrome,
 };
 
 // what a native control shows on its window's surface. An input to

@@ -1718,8 +1718,14 @@ bool ThemeTintsScrollbars() {
     return HasCurrentTheme() && !gUseHighContrast;
 }
 
+// A bar's track: the theme's ScrollbarColor, else the surface the bar scrolls
+// (the canvas, or the chrome in the side panels)
+Color ThemeScrollbarColorOn(Color surface) {
+    return GetThemeCol(gCurrentTheme->scrollbarColor, IsSpecialColor(surface) ? ThemeCanvasColor() : surface);
+}
+
 Color ThemeScrollbarColor() {
-    return GetThemeCol(gCurrentTheme->scrollbarColor, ThemeCanvasColor());
+    return ThemeScrollbarColorOn(ThemeCanvasColor());
 }
 
 // a thumb too close to its track to see
@@ -1729,8 +1735,7 @@ constexpr float kMinThumbContrast = 1.5f;
 // turned Solarized Dark's teal and Greeny's green garish): the edge color, or
 // the disabled text color where the edge is faint on the track (custom
 // themes). Also the lists' and thumbnails' (kColListScrollbar).
-Color ThemeScrollbarThumbColor() {
-    Color track = ThemeScrollbarColor();
+Color ThemeScrollbarThumbColorOn(Color track) {
     Color thumb = ThemeEdgeColor();
     float edgeContrast = ContrastRatio(thumb, track);
     if (edgeContrast < kMinThumbContrast) {
@@ -1740,6 +1745,10 @@ Color ThemeScrollbarThumbColor() {
         }
     }
     return GetThemeCol(gCurrentTheme->scrollbarThumbColor, thumb);
+}
+
+Color ThemeScrollbarThumbColor() {
+    return ThemeScrollbarThumbColorOn(ThemeScrollbarColor());
 }
 
 // Links inside a warning notification. The theme's link color is picked to sit on

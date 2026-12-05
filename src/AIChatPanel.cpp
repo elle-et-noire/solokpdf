@@ -258,7 +258,9 @@ void UpdateAIChatScrollbar(MainWindow* win) {
     if (mode == kScrollbarHidden) width = StrL("none");
     Str colors = StrL("auto");
     if ((mode == kScrollbarOverlay || mode == kScrollbarSmart) && ThemeTintsScrollbars()) {
-        colors = fmt("%s %s", ColorToCssTemp(ThemeScrollbarThumbColor()), ColorToCssTemp(ThemeScrollbarColor()));
+        // the track takes the transcript's background, as the sidebar's bars take the chrome
+        Color track = ThemeScrollbarColorOn(AIChatBgColor(BgColorForProvider(CurrentProvider(win))));
+        colors = fmt("%s %s", ColorToCssTemp(ThemeScrollbarThumbColorOn(track)), ColorToCssTemp(track));
     }
     Str scheme = DarkModeScrollBarsAreDark() ? StrL("dark") : StrL("light");
     Str js =
@@ -2796,8 +2798,10 @@ void RelayoutAIChatPanel(MainWindow* win) {
 
 // --- Lazy WebView2 init ---
 
+// the page's colors and its scrollbar's, which takes the page's background
 static void UpdateChatPageTheme(MainWindow* win) {
     if (win->aiChatWebViewReady) WebViewEval(win, AIChatThemeJsTemp(BgColorForProvider(CurrentProvider(win))), false);
+    UpdateAIChatScrollbar(win);
 }
 
 // Chat updates received during navigation are replayed once the page accepts JS.
@@ -2809,7 +2813,6 @@ static void OnAIChatWebViewNavigated(void* ctx, Str, bool success) {
     win->aiChatWebViewReady = true;
     RelayoutAIChatPanel(win);
     UpdateChatPageTheme(win);
-    UpdateAIChatScrollbar(win);
     if (HasPermission(Perm::CopySelection)) {
         WebViewEval(win, StrL("document.documentElement.classList.add('chat-copy-enabled')"), false);
     }
@@ -3053,7 +3056,6 @@ void UpdateAIChatTheme(MainWindow* win) {
     DarkModeApplyToChildControls(win->hwndAiChatBox);
     UpdateChatIcons(win);
     UpdateChatPageTheme(win);
-    UpdateAIChatScrollbar(win);
     RedrawWindow(win->hwndAiChatBox, nullptr, nullptr, RDW_ERASE | RDW_INVALIDATE | RDW_ALLCHILDREN);
 }
 

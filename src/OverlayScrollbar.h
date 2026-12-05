@@ -41,6 +41,8 @@ struct OverlayScrollbar {
     // Optional scrollable area in the owner's physical client coordinates.
     Rect area;
     bool hasArea = false;
+    // fills in the color of the surface the bar scrolls; left unset: the canvas
+    Func1<Color*> onGetSurface;
 
     // scroll state (mirrors SCROLLINFO)
     int nMin = 0;
@@ -97,7 +99,7 @@ struct ThemedBarLook {
 };
 
 struct Pixmap;
-Pixmap* PaintThemedBar(Size, const ThemedBarLook&, int progress);
+Pixmap* PaintThemedBar(Size, const ThemedBarLook&, int progress, Color surface);
 int ThemedBarHoverMs(bool hover);
 int EaseOutProgress(u64 start, int ms);
 

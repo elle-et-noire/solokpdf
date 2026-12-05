@@ -342,6 +342,13 @@ int SigBarDy(MainWindow* win) {
     return DpiScaleByDpi(DpiGetForHwnd(win->hwndFrame), kSigBarDy);
 }
 
+// the bar sits below the toolbar, on the chrome (ADR-025): the line toward the document
+static void PaintSigBarEdge(MainWindow* win, VirtHostPaintEvent* ev) {
+    Rect rc = ev->clientRect;
+    int dy = DpiScaleByDpi(DpiGetForHwnd(win->hwndFrame), 1);
+    ev->gfx->FillRect({rc.x, rc.Bottom() - dy, rc.dx, dy}, ThemeChromeEdgeColor());
+}
+
 HWND SigBarEnsure(MainWindow* win) {
     if (win->sigBar) {
         return win->sigBar->host->native;
@@ -350,7 +357,7 @@ HWND SigBarEnsure(MainWindow* win) {
     args.parent = win->hwndFrame;
     args.className = WStrL(L"SumatraSigBarHost");
     args.initialSize = {100, SigBarDy(win)};
-    args.bgColor = ThemeControlBackgroundColor();
+    args.bgColor = ThemeChromeColor();
     args.isRtl = IsUIRtl();
     args.visible = false;
     args.noActivate = true;
@@ -360,6 +367,7 @@ HWND SigBarEnsure(MainWindow* win) {
     if (!host) {
         return nullptr;
     }
+    host->onPaint = MkFunc1(PaintSigBarEdge, win);
     win->sigBar = new SigBar();
     win->sigBar->host = host;
     SigBarUpdate(win);
@@ -389,7 +397,7 @@ void SigBarUpdate(MainWindow* win) {
     HWND hwnd = host->native;
     int dpi = DpiGetForHwnd(win->hwndFrame);
     SigVerdict verdict = OverallVerdict(res->sum);
-    Color bg = ThemeControlBackgroundColor();
+    Color bg = ThemeChromeColor();
     Color txt = ThemeWindowTextColor();
     if (verdict == SigVerdict::Unknown || verdict == SigVerdict::Invalid) {
         bg = verdict == SigVerdict::Invalid ? kColBarInvalidBg : kColBarProblemBg;

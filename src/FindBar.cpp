@@ -13,6 +13,7 @@
 #include "gui/win/WinGui.h"
 #include "gui/PlatformFont.h"
 #include "gui/Gfx.h"
+#include "gui/GuiColors.h"
 #include "gui/VirtCtrl.h"
 
 #include "Settings.h"
@@ -196,7 +197,8 @@ bool FindBarWnd::Create(MainWindow* mainWin) {
     // Layout() sizes the HWND to content; don't let WM_SIZE DoLayout first
     autoLayout = false;
 
-    auto colBg = ThemeWindowControlBackgroundColor();
+    // PositionFindBar() picks the surface from where the bar goes
+    surface = WinSurface::Chrome;
     auto colTxt = ThemeWindowTextColor();
 
     {
@@ -217,7 +219,7 @@ bool FindBarWnd::Create(MainWindow* mainWin) {
     // (so it stays visible when the user clicks into the document) yet drops
     // behind when another application is activated.
     SetWindowLongPtrW(hwnd, GWLP_HWNDPARENT, (LONG_PTR)win->hwndFrame);
-    SetColors(colTxt, colBg);
+    SetColors(colTxt, GetColor(kColWinBg));
 
     {
         DropDown::CreateArgs args;
@@ -679,6 +681,14 @@ static void PositionFindBar(FindBarWnd* bar) {
     Rect r{cx, cy, bar->barDx, bar->barDy};
     r = ShiftRectToWorkArea(r, win->hwndFrame, true);
     SetWindowPos(bar->hwnd, AppWindowZOrder(bar->hwnd, HWND_TOP), r.x, r.y, r.dx, r.dy, SWP_NOACTIVATE);
+
+    // on the toolbar's row the bar is chrome; without the toolbar it floats
+    // over the document as a raised surface (ADR-025)
+    WinSurface surface = btn.IsEmpty() ? WinSurface::Raised : WinSurface::Chrome;
+    if (bar->surface != surface) {
+        bar->surface = surface;
+        bar->UpdateTheme();
+    }
 }
 
 static void AnchorFindBar(FindBarWnd* bar) {
