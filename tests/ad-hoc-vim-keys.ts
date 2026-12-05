@@ -109,8 +109,12 @@ async function testTreeKeys(): Promise<void> {
         { error: "favorites tree not found" },
       );
       if (!favorites) throw new Error("favorites tree not found");
-      const filter = findVisibleChildWindow(getParentWindow(getParentWindow(favorites.hwnd)), "Edit");
-      if (!filter) throw new Error("favorites filter not found");
+      // the filter shows after the tree on a slow runner
+      const filter = await pollUntil(
+        () => findVisibleChildWindow(getParentWindow(getParentWindow(favorites.hwnd)), "Edit"),
+        (found) => !!found,
+        { error: "favorites filter not found" },
+      );
       sendText(filter, "vim-keys-outline");
       sendText(filter, "");
       // F6 alternates between the document and the sidebar
