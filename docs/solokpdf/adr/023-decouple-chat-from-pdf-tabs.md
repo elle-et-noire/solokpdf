@@ -29,6 +29,7 @@ CLI の作業フォルダーは会話に設定する。新規会話では会話�
 - 比較や補足質問を同じ履歴に残せる。各送信で資料の文書名とページ範囲を確認する操作が増える。
 - 旧方式から切り替えた利用者は、新しい会話を作って使う。
 - 複数ウィンドウで同じ会話を表示する場合も、送信、中断、下書きの状態は一つの会話に集約する。文書の参照可否と CLI の実効権限は送信前に表示する。
+- 変更時刻を記録する前の引用も文書名とページを履歴に残す。引用から PDF を開くには、変更時刻を含む版の記録が必要になる。
 
 ## 検討した案
 
@@ -44,3 +45,5 @@ CLI の作業フォルダーは会話に設定する。新規会話では会話�
 2026-12-02 に `WindowTab::aiChat`、`AIChatSyncPanelsToCurrentTab`、`FindAIChatUpdateTab`、`OpenChatCitation` を確認した。 [タブの状態](../../../src/shared/WindowTab.h) · [表示の同期](../../../src/shared/AIChatCommon.cpp) · [応答の配送](../../../src/shared/AIChatPanelCommon.cpp) · [引用の処理](../../../src/AIChatPanel.cpp)
 
 2026-12-05 に採用を確認した。同日に `SendAIChatMessage` と `AIChatPageWorkDirTemp` で現行の作業フォルダーを照合した。 [送信処理](../../../src/AIChatPanel.cpp) · [添付用の作業フォルダー](../../../src/shared/AIChatCommon.cpp)
+
+ファイルの版は Windows の変更時刻も使って照合する。PDF を同じサイズで上書きし、更新時刻を元に戻した場合の送信拒否と引用を回帰試験で確認する。 [版の照合](../../../src/AIChatPanel.cpp) · [会話の回帰試験](../../../tests/ai-chat-conversations.ts)

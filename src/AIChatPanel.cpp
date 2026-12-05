@@ -980,12 +980,16 @@ TempStr ChatFileVersionTemp(Str path) {
     auto file = file::OpenReadOnly(path);
     if (file == file::kInvalidFileHandle) return {};
     BY_HANDLE_FILE_INFORMATION info{};
-    bool ok = GetFileInformationByHandle(file, &info);
+    FILE_BASIC_INFO basic{};
+    bool ok = GetFileInformationByHandle(file, &info) &&
+              GetFileInformationByHandleEx(file, FileBasicInfo, &basic, sizeof(basic));
     file::Close(file);
-    if (!ok) return {};
-    return fmt("%08x-%08x%08x-%08x%08x-%08x%08x", (u32)info.dwVolumeSerialNumber, (u32)info.nFileIndexHigh,
-               (u32)info.nFileIndexLow, (u32)info.ftLastWriteTime.dwHighDateTime,
-               (u32)info.ftLastWriteTime.dwLowDateTime, (u32)info.nFileSizeHigh, (u32)info.nFileSizeLow);
+    if (!ok || basic.ChangeTime.QuadPart == 0) return {};
+    // Windows tracks changes even when the writer restores LastWriteTime.
+    return fmt("%08x-%08x%08x-%08x%08x-%08x%08x-%08x%08x", (u32)info.dwVolumeSerialNumber, (u32)info.nFileIndexHigh,
+               (u32)info.nFileIndexLow, (u32)basic.LastWriteTime.HighPart, (u32)basic.LastWriteTime.LowPart,
+               (u32)info.nFileSizeHigh, (u32)info.nFileSizeLow, (u32)basic.ChangeTime.HighPart,
+               (u32)basic.ChangeTime.LowPart);
 }
 
 static WindowTab* FindChatDocument(u64 loadId) {
@@ -2821,7 +2825,8 @@ static void OpenChatCitation(ChatCitationClick* click) {
     win = LoadDocument(&args);
     auto* current = win ? win->CurrentTab() : nullptr;
     auto* dm = current ? current->AsFixed() : nullptr;
-    if (dm && path::IsSame(current->filePath, path) && dm->ValidPageNo(citation.page))
+    if (dm && path::IsSame(current->filePath, path) && str::Eq(current->chatDiskVersion, version) &&
+        dm->ValidPageNo(citation.page))
         dm->GoToPage(citation.page, true);
 }
 

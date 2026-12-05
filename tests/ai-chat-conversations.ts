@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { renameSync, writeFileSync } from "node:fs";
+import { readFileSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { addChatPdf, clickChatSourceButton } from "./ai-chat-ui.ts";
 import { type ControlClient, ControlCommand, withControlledSumatra } from "./control.ts";
@@ -100,8 +100,10 @@ export async function testit(): Promise<void> {
   );
   const a = join(appdata, "A.pdf");
   const b = join(appdata, "B.pdf");
+  const bWriteTime = new Date("2025-01-01T12:00:00Z");
   writeFileSync(a, makeTopBottomPdf(3));
   writeFileSync(b, makeTopBottomPdf(3));
+  utimesSync(b, bWriteTime, bWriteTime);
   try {
     await withControlledSumatra(
       EXE,
@@ -198,13 +200,38 @@ export async function testit(): Promise<void> {
         );
 
         await addChatPdf(client, frame, panel, b);
-        const replacement = join(appdata, "replacement.pdf");
-        writeFileSync(replacement, makeTopBottomPdf(4));
-        renameSync(replacement, b);
-        send(input, "Keep the draft for the replaced PDF");
-        await pollUntil(() => chatResult(client, "document.body.innerText.includes('changed or moved')"), Boolean);
+        const original = readFileSync(b, "latin1");
+        const changed = original.replaceAll(/page (\d) top/g, "page $1 NEW");
+        assert.notEqual(changed, original);
+        const before = statSync(b, { bigint: true });
+        writeFileSync(b, changed, "latin1");
+        utimesSync(b, bWriteTime, bWriteTime);
+        const after = statSync(b, { bigint: true });
+        assert.equal(after.ino, before.ino);
+        assert.equal(after.size, before.size);
+        assert.equal(after.mtimeNs, before.mtimeNs);
+        const draft = "Keep the draft for the changed PDF";
+        send(input, draft);
+        await pollUntil(async () => {
+          assert.equal(requests.length, 3, "A PDF changed on disk was sent");
+          return chatResult(client, "document.body.innerText.includes('changed or moved')");
+        }, Boolean);
         assert.equal(requests.length, 3);
-        assert.equal(getControlText(input), "Keep the draft for the replaced PDF");
+        assert.equal(getControlText(input), draft);
+
+        sendCommandSync(frame, cmdId("CmdClose"));
+        await chatResult(client, "setTimeout(() => document.querySelectorAll('.citation')[1].click(), 0); true");
+        const unavailable = await waitForTopWindow(proc.pid!, "#32770");
+        const citationTitle = getWindowText(unavailable);
+        const dismiss = visibleChild(unavailable, (h) => getClassName(h) === "Button");
+        assert.ok(dismiss, "Missing citation dialog button");
+        postMessage(dismiss, BM_CLICK, 0, 0);
+        assert.equal(citationTitle, "Cited PDF version is unavailable");
+        await pollUntil(
+          () => isWindowVisible(unavailable),
+          (visible) => !visible,
+          { error: "Citation dialog stayed open" },
+        );
 
         sendText(input, "Shared draft");
         sendCommandSync(frame, cmdId("CmdNewWindow"));
