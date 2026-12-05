@@ -2,7 +2,8 @@
 // 150% they are 1.5x their 100% size, padding included. Save Image, Translate
 // and the manual have their own WM_DPICHANGED handlers; Zoom and Page Grid
 // use the one every NewDlgButton dialog shares. The change is delivered with
-// TestDpi "window", as Windows sends it.
+// TestDpi "window", as Windows sends it. After each change every field's frame
+// spans its whole width.
 //
 // Run: bun tests/dialog-dpi-restyle.ts [--no-build]
 
@@ -12,15 +13,19 @@ import { ControlClient, ControlCommand } from "./control.ts";
 import { cmdId, makePng, makeTextPdf, pollUntil, runStandalone, tmpPath, USE_NG, writeAppdata } from "./util.ts";
 import { killAndWait, launchControlled, sendCommand } from "./win-automation.ts";
 import {
+  captureWindowPixels,
   captureWindowToPng,
   enumChildWindows,
   enumWindows,
   getClassName,
   getParentWindow,
+  getWorkArea,
   getWindowPid,
   getWindowRect,
   isWindowVisible,
+  moveWindow,
   postMessage,
+  type Rect,
   sendMessage,
   WM_CLOSE,
   WM_COMMAND,
@@ -30,12 +35,21 @@ const kLowDpi = 96;
 const kHighDpi = 144;
 // rounding of the font's line and the scaled padding
 const kSlackPx = 2;
+// a frame's edge and focus ring, and its rounded corners and scroll mark
+const kEdgeRows = 4;
+const kCornerPx = 16;
+const kColorSlack = 8;
+const kPaintWaitMs = 3000;
 
-type Sizes = { buttons: Map<string, { dx: number; dy: number }>; fields: number[] };
+type Sizes = { buttons: Map<string, { dx: number; dy: number }>; fields: number[]; rects: Rect[] };
 
-async function deliverDpi(client: ControlClient, hwnd: number, dpi: number): Promise<void> {
+// the change, then the controls whose frame wasn't repainted for their new size
+async function deliverDpi(client: ControlClient, hwnd: number, dpi: number): Promise<string[]> {
   const [code, raw] = await client.request(ControlCommand.TestDpi, ["window", hwnd, dpi]);
   if (code !== 0) throw new Error(`TestDpi window ${hwnd} ${dpi} failed: ${String(raw).trim()}`);
+  return String(raw)
+    .split("\n")
+    .filter((l) => l.startsWith("stale "));
 }
 
 // the window's drawn buttons by label, and its fields' and drop-downs' heights
@@ -46,16 +60,74 @@ async function measure(client: ControlClient, hwnd: number): Promise<Sizes> {
     buttons.set(c.text, { dx: c.rect.dx, dy: c.rect.dy });
   }
   const fields: number[] = [];
+  const rects: Rect[] = [];
   enumChildWindows(hwnd, (h) => {
     const cls = getClassName(h);
     const inCombo = getClassName(getParentWindow(h)) === "ComboBox";
     if ((cls === "Edit" || cls === "ComboBox") && isWindowVisible(h) && !inCombo) {
       const r = getWindowRect(h);
       fields.push(r.bottom - r.top);
+      rects.push(r);
     }
     return true;
   });
-  return { buttons, fields };
+  return { buttons, fields, rects };
+}
+
+// The first column where a field's top or bottom edge differs from its middle
+// column, or -1: a frame left at an old size stops short of the field's width.
+// Only on the screen: a window DC is clipped off it, until moved there
+function frameGapAt(pix: { w: number; data: Uint8Array }, win: Rect, f: Rect): number {
+  const left = f.left - win.left;
+  const top = f.top - win.top;
+  const rows: number[] = [];
+  for (let i = 0; i < kEdgeRows; i++) rows.push(top + i, f.bottom - win.top - 1 - i);
+  const x0 = left + kCornerPx;
+  const x1 = Math.min(f.right, getWorkArea().right) - win.left - kCornerPx;
+  const mid = (x0 + x1) >> 1;
+  for (let x = x0; x < x1; x++) {
+    for (const y of rows) {
+      const a = (y * pix.w + x) * 4;
+      const b = (y * pix.w + mid) * 4;
+      for (let c = 0; c < 3; c++) {
+        if (Math.abs(pix.data[a + c]! - pix.data[b + c]!) > kColorSlack) return x - left;
+      }
+    }
+  }
+  return -1;
+}
+
+// every field's frame drawn along its full width, once the window has painted
+async function checkFrames(hwnd: number, what: string, rects: Rect[], failures: string[]): Promise<void> {
+  let gaps: string[] = [];
+  const deadline = Date.now() + kPaintWaitMs;
+  do {
+    const pix = captureWindowPixels(hwnd, "window");
+    if (!pix) throw new Error(`${what}: no capture`);
+    const win = getWindowRect(hwnd);
+    gaps = [];
+    rects.forEach((f, i) => {
+      const x = frameGapAt(pix, win, f);
+      if (x >= 0) gaps.push(`${what} field ${i}: frame stops at x=${x} of ${f.right - f.left}`);
+    });
+    if (gaps.length === 0) return;
+    await Bun.sleep(100);
+  } while (Date.now() < deadline);
+  failures.push(...gaps);
+}
+
+// What a DPI change must leave: frames painted for the fields' new sizes as
+// soon as the window has painted (`stale`: the app checks before a later
+// repaint can hide one), drawn along their full width
+async function checkAfterChange(
+  hwnd: number,
+  what: string,
+  stale: string[],
+  s: Sizes,
+  failures: string[],
+): Promise<void> {
+  for (const line of stale) failures.push(`${what}: ${line}`);
+  await checkFrames(hwnd, what, s.rects, failures);
 }
 
 // what didn't grow by the ratio, one line each
@@ -72,13 +144,19 @@ async function checkRestyle(
   dir: string,
   failures: string[],
 ): Promise<void> {
-  await deliverDpi(client, hwnd, kLowDpi);
-  const low = await measure(client, hwnd);
-  captureWindowToPng(hwnd, join(dir, `${name}-100.png`));
-  await deliverDpi(client, hwnd, kHighDpi);
-  const high = await measure(client, hwnd);
-  captureWindowToPng(hwnd, join(dir, `${name}-150.png`));
   const before = failures.length;
+  // at the screen's corner, so the screenshots show it whole
+  const wa = getWorkArea();
+  const r = getWindowRect(hwnd);
+  moveWindow(hwnd, wa.left, wa.top, r.right - r.left, r.bottom - r.top);
+  const staleLow = await deliverDpi(client, hwnd, kLowDpi);
+  const low = await measure(client, hwnd);
+  await checkAfterChange(hwnd, `${name} 100%`, staleLow, low, failures);
+  captureWindowToPng(hwnd, join(dir, `${name}-100.png`));
+  const staleHigh = await deliverDpi(client, hwnd, kHighDpi);
+  const high = await measure(client, hwnd);
+  await checkAfterChange(hwnd, `${name} 150%`, staleHigh, high, failures);
+  captureWindowToPng(hwnd, join(dir, `${name}-150.png`));
   if (low.buttons.size === 0) failures.push(`${name}: no buttons found`);
   for (const [text, b] of low.buttons) {
     const h = high.buttons.get(text) ?? { dx: 0, dy: 0 };
@@ -120,14 +198,21 @@ export async function testit(): Promise<void> {
     return;
   }
   const appdata = writeAppdata("dialog-dpi-restyle", "RestoreSession = false\nCheckForUpdates = false\n");
-  const dir = tmpPath("theme-unify4");
+  const dir = tmpPath("theme-unify5");
   mkdirSync(dir, { recursive: true });
   const pdf = join(appdata, "doc.pdf");
   writeFileSync(pdf, makeTextPdf("hello translation window"));
   const png = join(appdata, "image.png");
   writeFileSync(png, makePng(64, 48, [40, 120, 200]));
 
-  const { proc, client, frame } = await launchControlled(["-appdata", appdata, pdf, png]);
+  const { proc, client, frame } = await launchControlled([
+    "-log-to-file",
+    "C:/work/solokpdf/tests/tmp/ddr-log.txt",
+    "-appdata",
+    appdata,
+    pdf,
+    png,
+  ]);
   const pid = proc.pid!;
   const failures: string[] = [];
   try {

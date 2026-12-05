@@ -379,9 +379,84 @@ static int FontHeight(PlatformFont* font) {
     return font ? PlatformFontLineHeight(font) : 0;
 }
 
+static u32* DibBits(HBITMAP bmp) {
+    DIBSECTION ds{};
+    if (!bmp || GetObjectW(bmp, sizeof(ds), &ds) != sizeof(ds)) {
+        return nullptr;
+    }
+    return (u32*)ds.dsBm.bmBits;
+}
+
+// Pixels of a control's non-client frame on screen that differ from the frame
+// it painted, e.g. where a resize didn't invalidate it. Off the screen a
+// window DC is clipped; moving there repaints, so those pixels don't count
+static int CtrlFrameShownDiff(HWND hwnd, GfxDoubleBuffer* b) {
+    Size size{b->dx, b->dy};
+    HDC wdc = GetWindowDC(hwnd);
+    HDC mem = CreateCompatibleDC(wdc);
+    HBITMAP bmp = CreateMemoryBitmap(size);
+    HGDIOBJ prev = SelectObject(mem, bmp);
+    BitBlt(mem, 0, 0, size.dx, size.dy, wdc, 0, 0, SRCCOPY);
+    GdiFlush();
+    u32* shown = DibBits(bmp);
+    u32* painted = DibBits(b->bitmap);
+    Rect wr = HwndWindowRect(hwnd);
+    Point origin = HwndClientToScreen(hwnd, Point());
+    Rect client = HwndClientRect(hwnd);
+    client.x = origin.x - wr.x;
+    client.y = origin.y - wr.y;
+    Rect screen{GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN),
+                GetSystemMetrics(SM_CXVIRTUALSCREEN), GetSystemMetrics(SM_CYVIRTUALSCREEN)};
+    int diff = 0;
+    for (int y = 0; shown && painted && y < size.dy; y++) {
+        for (int x = 0; x < size.dx; x++) {
+            int i = y * size.dx + x;
+            constexpr u32 kRgb = 0xffffff;
+            bool frame = !client.Contains(Point{x, y}) && screen.Contains(Point{wr.x + x, wr.y + y});
+            if (frame && ((shown[i] ^ painted[i]) & kRgb)) {
+                diff++;
+            }
+        }
+    }
+    SelectObject(mem, prev);
+    DeleteObject(bmp);
+    DeleteDC(mem);
+    ReleaseDC(hwnd, wdc);
+    return diff;
+}
+
+static BOOL CALLBACK AppendStaleCtrlFrame(HWND hwnd, LPARAM lp) {
+    ControlBase* c = ControlFromHwnd(hwnd);
+    GfxDoubleBuffer* b = c ? c->ctrlFrame : nullptr;
+    if (!b || !b->bitmap || c->ctrlSurface == CtrlSurface::None || !HwndIsVisible(hwnd)) {
+        return TRUE;
+    }
+    auto out = (str::Builder*)lp;
+    Rect r = HwndWindowRect(hwnd);
+    if (b->dx != r.dx || b->dy != r.dy) {
+        out->Append(fmt("stale %s frame %dx%d, window %dx%d\n", Str(c->GetKind()), b->dx, b->dy, r.dx, r.dy));
+        return TRUE;
+    }
+    // a mirrored window DC reads back flipped
+    int diff = HwndIsRtl(hwnd) ? 0 : CtrlFrameShownDiff(hwnd, b);
+    if (diff > 0) {
+        out->Append(fmt("stale %s frame: %d px on screen not as painted\n", Str(c->GetKind()), diff));
+    }
+    return TRUE;
+}
+
+// A window's chrome controls whose frame, once its pending paints are done,
+// is still the one painted for another size. Checked before posted messages
+// run, as a later repaint could hide it
+static void AppendStaleCtrlFrames(HWND hwnd, str::Builder& out) {
+    RedrawWindow(hwnd, nullptr, nullptr, RDW_UPDATENOW | RDW_ALLCHILDREN);
+    EnumChildWindows(hwnd, AppendStaleCtrlFrame, (LPARAM)&out);
+}
+
 // A monitor scale change delivered to one window as Windows does it, on the UI
 // thread: every window then reports `dpi` (gDpiOverride) and hwnd gets
-// WM_DPICHANGED with its rect scaled by the ratio
+// WM_DPICHANGED with its rect scaled by the ratio; "stale" lines name controls
+// whose frame wasn't repainted for their new size
 static TempStr DpiChangeResultTemp(HWND hwnd, int dpi, int* exitCodeOut) {
     constexpr int kMinDpi = 48;
     if (!IsWindow(hwnd) || dpi < kMinDpi) {
@@ -395,7 +470,10 @@ static TempStr DpiChangeResultTemp(HWND hwnd, int dpi, int* exitCodeOut) {
     RECT suggested{r.x, r.y, r.x + MulDiv(r.dx, newDpi, oldDpi), r.y + MulDiv(r.dy, newDpi, oldDpi)};
     SendMessageW(hwnd, WM_DPICHANGED, MAKEWPARAM(newDpi, newDpi), (LPARAM)&suggested);
     *exitCodeOut = newDpi == dpi ? 0 : 1;
-    return fmt("old=%d new=%d\n", oldDpi, newDpi);
+    str::Builder out;
+    out.Append(fmt("old=%d new=%d\n", oldDpi, newDpi));
+    AppendStaleCtrlFrames(hwnd, out);
+    return ToStrTemp(out);
 }
 
 static TempStr DpiResultTemp(Str action, int* exitCodeOut) {
