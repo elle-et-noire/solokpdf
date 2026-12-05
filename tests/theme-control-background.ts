@@ -316,13 +316,15 @@ async function checkChromeControls(dir: string, pdf: string): Promise<void> {
 }
 
 // dialogs whose fields, drop-downs, check boxes and radio buttons, or read-only
-// text field take the chrome look on the dialog's surface
+// text field and multi-line panes take the chrome look on the dialog's surface
 const kDialogFields: [string, string[]][] = [
   ["CmdChangeTheme", ["ComboBox"]],
   ["CmdConfigurePageGrid", ["ComboBox", "Button", "Edit"]],
   ["CmdConvertPdfToImages", ["ComboBox", "Button"]],
   ["CmdSetInverseSearch", ["ComboBox"]],
   ["CmdPdfShowInfo", ["Edit"]],
+  ["CmdProperties", ["Edit"]],
+  ["CmdRunPDFScript", ["Edit"]],
 ];
 const BM_GETCHECK = 0xf0;
 
@@ -351,7 +353,10 @@ async function checkDialogFields(dir: string, pdf: string): Promise<void> {
         if (!dialog) throw new Error(`${theme}: ${cmd} did not open`);
         const ctrls = (cls: string): number[] => {
           const found: number[] = [];
-          enumChildWindows(dialog, (hwnd) => (getClassName(hwnd) === cls && found.push(hwnd), true));
+          enumChildWindows(
+            dialog,
+            (hwnd) => (getClassName(hwnd) === cls && isWindowVisible(hwnd) && found.push(hwnd), true),
+          );
           return found;
         };
         await pollUntil(() => classes.every((cls) => ctrls(cls).length > 0), Boolean, {
@@ -463,6 +468,7 @@ const LB_GETTOPINDEX = 0x18e;
 const LB_GETITEMHEIGHT = 0x1a1;
 const CB_GETCURSEL = 0x147;
 const WS_VSCROLL = 0x200000;
+const ES_MULTILINE = 0x4;
 const WM_MOUSEWHEEL = 0x20a;
 
 // A chrome drop-down's open list scrolls with a bar of its own over the rows'
@@ -470,6 +476,26 @@ const WM_MOUSEWHEEL = 0x20a;
 // nothing once only its thumb was painted): a press above or below the thumb
 // pages and keeps the list open, dragging the thumb scrolls to the end, the
 // wheel scrolls. eBook Settings' font list is long enough to scroll.
+// Throws unless ctrl has a chrome field's frame: the dialog's color in its
+// rounded corner and inside the outline, unlike a bare field
+function expectChromeFrame(dialog: number, ctrl: number, path: string, what: string): void {
+  if (!captureDialog(dialog, path)) throw new Error(`capture failed: ${path}`);
+  const img = loadPng(path);
+  const at = (x: number, y: number): string => {
+    const p = (y * img.w + x) * img.nComp;
+    return Array.from(img.data.subarray(p, p + 3))
+      .map((v) => v.toString(16).padStart(2, "0"))
+      .join("");
+  };
+  const origin = clientToScreen(dialog, 0, 0);
+  const r = getWindowRect(ctrl);
+  const [x, y, midY] = [r.left - origin.x, r.top - origin.y, Math.floor((r.top + r.bottom) / 2) - origin.y];
+  const [bg, corner, edge, fill] = [at(x - 2, midY), at(x, y), at(x, midY), at(x + 3, midY)];
+  if (corner !== bg || fill !== bg || edge === bg) {
+    throw new Error(`${what} is not a chrome field: bg=${bg} corner=${corner} edge=${edge} fill=${fill}`);
+  }
+}
+
 async function checkOpenListScroll(dir: string): Promise<void> {
   const { proc, client, frame } = await launchControlled(["-appdata", dir, join(ROOT, "tests", "issue-6095.epub")]);
   try {
@@ -482,6 +508,15 @@ async function checkOpenListScroll(dir: string): Promise<void> {
     const combo = await pollUntil(() => findChildWindow(dialog, "ComboBox"), Boolean, {
       error: "eBook Settings' font list missing",
     });
+    await sleep(300);
+    // the custom CSS pane, the dialog's one multi-line field
+    let css = 0;
+    enumChildWindows(dialog, (h) => {
+      if (getClassName(h) === "Edit" && getWindowLong(h, GWL_STYLE) & ES_MULTILINE) css = h;
+      return !css;
+    });
+    if (!css) throw new Error("eBook Settings' CSS pane missing");
+    expectChromeFrame(dialog, css, join(dir, "ebook-css.png"), "eBook Settings' CSS pane");
     postMessage(combo, CB_SHOWDROPDOWN, 1, 0);
     const list = await pollUntil(
       () => {

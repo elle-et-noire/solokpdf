@@ -164,11 +164,11 @@ VirtText* PDFScriptWnd::NewLabel(Str s, PlatformFont* font, Color col, int dy, i
     return t;
 }
 
-// an argument's chrome field, or a bare pane between hairlines (the script, its output)
+// a chrome field: an argument, the script or its output
 Edit* PDFScriptWnd::NewEdit(Str text, PlatformFont* font, ControlRole role, bool isMultiLine) {
     Edit::CreateArgs args;
     args.parent = hwnd;
-    args.ctrlSurface = isMultiLine ? CtrlSurface::None : CtrlSurface::Dialog;
+    args.ctrlSurface = CtrlSurface::Dialog;
     args.font = font;
     args.text = text;
     args.isRtl = IsUIRtl();

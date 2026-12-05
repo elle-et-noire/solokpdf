@@ -564,9 +564,9 @@ bool SignatureWnd::Create(MainWindow* w, const PdfSigEntry* e) {
     editArgs.parent = hwnd;
     editArgs.font = fontText;
     editArgs.isMultiLine = true;
+    editArgs.ctrlSurface = CtrlSurface::Dialog;
     editArgs.isRtl = isRtl;
     edit = new Edit();
-    edit->SetColors(colTxt, colBg);
     edit->Create(editArgs);
     SendMessageW(edit->hwnd, EM_SETREADONLY, TRUE, 0);
     edit->SetText(ToStr(text));

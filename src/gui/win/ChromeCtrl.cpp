@@ -276,13 +276,15 @@ HDC CtrlFrameBuffer(ControlBase* c, HDC hdc, Size size, u32 key, bool* repaint) 
     return b->hdc;
 }
 
-// a native field or drop-down: its text and fill from the surface's palette
+// a native field or drop-down: its text and fill from the surface's palette,
+// a muted one's text in the windows' muted color (PDF Script's output)
 void ApplyCtrlColors(ControlBase* c) {
     if (!c || c->ctrlSurface == CtrlSurface::None) {
         return;
     }
     const Color* cols = CtrlPalette(c->ctrlSurface);
-    c->SetColors(cols[kColCtrlText], cols[kColCtrlFill]);
+    Color text = c->role == ControlRole::Muted ? gColsWin[kColWinMutedText] : cols[kColCtrlText];
+    c->SetColors(text, cols[kColCtrlFill]);
 }
 
 // a push button with the field's height, outline and corners

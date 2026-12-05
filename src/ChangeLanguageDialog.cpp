@@ -10,6 +10,7 @@
 #include "gui/win/WinGui.h"
 #include "gui/PlatformFont.h"
 #include "gui/Gfx.h"
+#include "gui/GuiColors.h"
 #include "gui/VirtCtrl.h"
 
 #include "Settings.h"
@@ -151,10 +152,9 @@ bool ChangeLanguageWnd::Create(MainWindow* mainWin) {
         Edit::CreateArgs args;
         args.parent = hwnd;
         args.font = DlgUiFont(kToolDlgQueryFontPx);
-        args.withBorder = false;
+        args.ctrlSurface = CtrlSurface::Dialog;
         args.isRtl = isRtl;
         editSearch = new Edit();
-        editSearch->SetColors(colTxt, colBg);
         editSearch->Create(args);
         // the hint stays while the empty field has the focus, as it always does here
         Edit_SetCueBannerTextFocused(editSearch->hwnd, CWStrTemp(Tr("Search")), TRUE);

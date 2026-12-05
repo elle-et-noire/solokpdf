@@ -376,6 +376,13 @@ Info, the outline, errors, fonts, render and cache info) are framed and padded
 like a field on their surface, the palette's help aligned with its query
 (before: a square 1 px line, or a native frame at the window's edges). Render
 info now wraps its lines.
+Go To Page's field, Change Language's search, and the multi-line panes of eBook
+Settings (custom CSS), Translate (source and result), PDF Script (script and
+output, which keeps the muted text), Document Properties and Signature
+Properties are chrome fields on the dialog too; a pane that holds more lines
+than it shows has the scroll mark in its frame (before: a bare field or a pane
+without a frame, the panes with Windows' scroll bars). PDF Script's lines
+don't wrap and scroll sideways with the caret, without a horizontal bar.
 Check boxes and radio buttons in dialogs and AI Chat are the app's own: a
 16 DIP box (a circle for a radio button) with the field's outline, fill and
 hover edge when off, filled with the accent and a check mark or dot in the

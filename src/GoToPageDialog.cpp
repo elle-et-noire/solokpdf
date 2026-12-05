@@ -10,6 +10,7 @@
 #include "gui/win/WinGui.h"
 #include "gui/PlatformFont.h"
 #include "gui/Gfx.h"
+#include "gui/GuiColors.h"
 #include "gui/VirtCtrl.h"
 
 #include "Settings.h"
@@ -152,14 +153,13 @@ Edit* GoToPageWnd::AddLine(VBox* vbox, Str label, Str text, bool numbersOnly, Vi
     Edit::CreateArgs args;
     args.parent = hwnd;
     args.font = fontQuery;
-    args.withBorder = false;
+    args.ctrlSurface = CtrlSurface::Dialog;
     args.numbersOnly = numbersOnly;
     args.selectAllOnFocus = true;
     args.isRtl = IsUIRtl();
     args.text = text;
     args.idealWidthChars = kGoToEditChars;
     auto* e = new Edit();
-    e->SetColors(colTxt, colBg);
     e->Create(args);
     row->AddChild(e, 1);
 

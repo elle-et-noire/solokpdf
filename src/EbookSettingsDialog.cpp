@@ -480,11 +480,10 @@ bool EbookSettingsWnd::Create(MainWindow* mainWin) {
         args.parent = hwnd;
         args.font = GetUserGuiFont(StrL("Consolas"), DpiScale(kEbookCssFontPx));
         args.isMultiLine = true;
-        args.withBorder = false;
+        args.ctrlSurface = CtrlSurface::Dialog;
         args.isRtl = isRtl;
         args.idealSizeLines = kEbookCssLines;
         editCss = new Edit();
-        editCss->SetColors(colTxt, colBg);
         editCss->Create(args);
         editCss->maxDx = DpiScale(kEbookCssMaxDx);
         SendMessageW(editCss->hwnd, EM_SETREADONLY, TRUE, 0);

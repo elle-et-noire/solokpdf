@@ -515,13 +515,12 @@ bool SelectionTranslateWnd::Create(HWND owner, Str selText, Str title) {
         args.font = fontText;
         args.text = selText;
         args.isMultiLine = true;
-        args.withBorder = false;
+        args.ctrlSurface = CtrlSurface::Dialog;
         args.idealSizeLines = 7;
         args.idealWidthChars = 40;
         args.maxWidthChars = 120;
         args.isRtl = isRtl;
         editSrcText = new Edit();
-        editSrcText->SetColors(colTxt, colBg);
         editSrcText->Create(args);
         editSrcText->onTextChanged =
             MkMethod0<SelectionTranslateWnd, &SelectionTranslateWnd::UpdateTranslateButtonState>(this);
@@ -540,13 +539,12 @@ bool SelectionTranslateWnd::Create(HWND owner, Str selText, Str title) {
         args.parent = hwnd;
         args.font = fontText;
         args.isMultiLine = true;
-        args.withBorder = false;
+        args.ctrlSurface = CtrlSurface::Dialog;
         args.idealSizeLines = 6;
         args.idealWidthChars = 40;
         args.maxWidthChars = 120;
         args.isRtl = isRtl;
         editResult = new Edit();
-        editResult->SetColors(colTxt, colBg);
         editResult->Create(args);
         SendMessageW(editResult->hwnd, EM_SETREADONLY, TRUE, 0);
         editResult->SetVisibility(Visibility::Collapse);

@@ -428,7 +428,7 @@ HWND Edit::Create(const CreateArgs& args) {
         cargs.style |= (args.noScrollBars || chrome) ? ES_AUTOVSCROLL : WS_VSCROLL;
         if (args.noWrap) {
             cargs.style |= ES_AUTOHSCROLL;
-            if (!args.noScrollBars) {
+            if (!args.noScrollBars && !chrome) {
                 cargs.style |= WS_HSCROLL;
             }
         }

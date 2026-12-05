@@ -12,6 +12,7 @@
 #include "gui/win/WinGui.h"
 #include "gui/PlatformFont.h"
 #include "gui/Gfx.h"
+#include "gui/GuiColors.h"
 #include "gui/VirtCtrl.h"
 
 #include "Settings.h"
@@ -409,16 +410,16 @@ bool PropertiesWnd::Create(HWND parent) {
         args.parent = hwnd;
         args.font = propsFont;
         args.isMultiLine = true;
+        args.ctrlSurface = CtrlSurface::Dialog;
         args.isRtl = isRtl;
         editProps = new Edit();
-        editProps->SetColors(colTxt, colBg);
         editProps->Create(args);
         SendMessageW(editProps->hwnd, EM_SETREADONLY, TRUE, 0);
         // multi-line edit default can still cap text; font lists may be large
         SendMessageW(editProps->hwnd, EM_SETLIMITTEXT, 0, 0);
         DWORD tabStop = 16;
         SendMessageW(editProps->hwnd, EM_SETTABSTOPS, 1, (LPARAM)&tabStop);
-        Insets pad = DpiScaledInsets(kPropsPadDy, 0, kPropsPadDy, kToolDlgPadDx);
+        Insets pad = DpiScaledInsets(kPropsPadDy, kToolDlgPadDx);
         vbox->AddChild(new Padding(editProps, pad), 1);
     }
 
