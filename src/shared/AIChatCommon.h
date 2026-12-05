@@ -137,7 +137,8 @@ void SetClaudeChatPermission(AIChatApproval);
 
 enum class AIChatSource {
     Document,
-    Attachments
+    Attachments,
+    Conversation
 };
 enum class AIChatToolAccess {
     Enabled,

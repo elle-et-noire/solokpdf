@@ -99,12 +99,14 @@ AIChatPermissions ResolveAIChatPermissions(AIChatProvider* p, int option, AIChat
     return permissions;
 }
 
+#if defined(SUMATRA_NG)
 AIChatTabState* GetTabState(WindowTab* tab, int providerId) {
     if (!tab || providerId < 0 || providerId >= kAIChatProviderCount) {
         return nullptr;
     }
     return &tab->aiChat[providerId];
 }
+#endif
 
 Str kAIChatPendingSessionId() {
     return StrL("pending");
@@ -125,7 +127,8 @@ void WebViewAppendText(MainWindow* win, Str text) {
 
 void WebViewAddUser(MainWindow* win, Str text) {
 #if !defined(SUMATRA_NG)
-    if (AIChatTabState* st = GetTabState(win->CurrentTab(), win->aiChatProvider)) {
+    if (AIChatTabState* st = CurrentChat(win)) {
+        RecordChatEvent(st, StrL("user"), text);
         if (!st->prompts) st->prompts = new StrVec();
         st->prompts->AppendNonEmpty(text);
         st->promptIndex = -1;
@@ -163,17 +166,10 @@ void WebViewFlushBlock(MainWindow* win) {
 
 void WebViewClearChat(MainWindow* win) {
 #if defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
-    if (AIChatUsesPageContext(win->aiChatProvider)) {
-        WindowTab* tab = win->CurrentTab();
-        Str document = tab ? tab->filePath : Str{};
-        WebViewEval(win,
-                    fmt("clearChat(%d,'%s','%s')", ++win->aiChatCitationViewId, AIChatDocKeyTemp(document),
-                        AIChatJsEscapeTemp(document)),
-                    false);
-        return;
-    }
-#endif
+    WebViewEval(win, fmt("clearChat(%d)", ++win->aiChatCitationViewId), false);
+#else
     WebViewEval(win, StrL("clearChat()"), false);
+#endif
 }
 
 void WebViewShowUnsupportedFileType(MainWindow* win) {
@@ -224,7 +220,7 @@ int AIChatNewTurnId() {
     return ++gLastTurnId;
 }
 
-// the tab running turn turnId; null for a finished or stopped turn
+#if defined(SUMATRA_NG)
 WindowTab* FindAIChatUpdateTab(MainWindow* win, int pid, int turnId) {
     if (turnId == 0) {
         return nullptr;
@@ -237,6 +233,7 @@ WindowTab* FindAIChatUpdateTab(MainWindow* win, int pid, int turnId) {
     }
     return nullptr;
 }
+#endif
 
 // record a session id the provider assigned mid-stream
 void AIChatStreamSetSessionId(AIChatStreamCtx* ctx, Str sessionId) {
@@ -293,6 +290,7 @@ TempStr AIChatTestReplayResultTemp(Str userMsg, Str response, int* exitCode) {
     return str::DupTemp(StrL("OK replayed"));
 }
 
+#if defined(SUMATRA_NG)
 static bool AIChatTabHasRunningProcess(WindowTab* tab) {
     if (!tab) {
         return false;
@@ -344,7 +342,6 @@ void AutoSelectRecentSession(MainWindow* win) {
     AIChatFreeSessions(sessions);
 }
 
-#if defined(SUMATRA_NG)
 void StopAIChat(MainWindow* win) {
     AIChatProvider* provider = CurrentProvider(win);
     WindowTab* tab = win->CurrentTab();
@@ -368,7 +365,7 @@ struct AIChatUpdateData {
     Str text;
     Str details;
     Str sessionId;
-    int turnId = 0; // to identify which tab this belongs to
+    int turnId = 0;
     AIChatUpdateType updateType = AIChatUpdateType::Text;
 };
 
@@ -379,8 +376,7 @@ static void FreeAIChatUpdateData(AIChatUpdateData* data) {
     delete data;
 }
 
-// isActiveTab: the panel currently shows this provider and this tab, so the
-// WebView reflects the update; otherwise it's only logged / recorded
+// Update the visible conversation and keep background turns in their logs.
 static void ApplyAIChatUpdate(MainWindow* win, AIChatProvider* p, AIChatUpdateData* data, AIChatTabState* st,
                               bool isActiveTab) {
 #if !defined(SUMATRA_NG)
@@ -407,6 +403,7 @@ static void ApplyAIChatUpdate(MainWindow* win, AIChatProvider* p, AIChatUpdateDa
         case AIChatUpdateType::Text:
 #if !defined(SUMATRA_NG)
             if (data->text) {
+                RecordChatEvent(st, StrL("text"), data->text);
                 st->turnAnswered = true;
                 if (!st->turnGenerating) {
                     st->turnGenerating = true;
@@ -439,6 +436,7 @@ static void ApplyAIChatUpdate(MainWindow* win, AIChatProvider* p, AIChatUpdateDa
         case AIChatUpdateType::Error:
 #if !defined(SUMATRA_NG)
             st->turnFailed = true;
+            RecordChatEvent(st, StrL("error"), data->text);
 #endif
             if (st && st->apiRequest) st->apiFailed = true;
             if (isActiveTab) {
@@ -448,6 +446,9 @@ static void ApplyAIChatUpdate(MainWindow* win, AIChatProvider* p, AIChatUpdateDa
             }
             break;
         case AIChatUpdateType::Flush:
+#if !defined(SUMATRA_NG)
+            RecordChatEvent(st, StrL("flush"));
+#endif
             if (isActiveTab) {
                 WebViewFlushBlock(win);
             }
@@ -458,6 +459,8 @@ static void ApplyAIChatUpdate(MainWindow* win, AIChatProvider* p, AIChatUpdateDa
             st->contextLimit = ParseInt64(data->details);
             break;
         case AIChatUpdateType::PageSource:
+            RecordChatEvent(st, StrL("sources"), data->text);
+            st->citationSources.Append(data->text);
             if (isActiveTab) {
                 AIChatHistoryPageSource(win, data->text);
             } else {
@@ -472,11 +475,6 @@ static void ApplyAIChatUpdate(MainWindow* win, AIChatProvider* p, AIChatUpdateDa
             }
             if (st && data->text) {
 #if !defined(SUMATRA_NG)
-                if (st->codexNewDocument) {
-                    RecordCodexSession(data->text, st->codexNewDocument, st->codexNewQuestion);
-                    str::FreePtr(&st->codexNewDocument);
-                    str::FreePtr(&st->codexNewQuestion);
-                }
                 SetAIChatSessionId(st, data->text);
 #else
                 str::ReplaceWithCopy(&st->sessionId, data->text);
@@ -484,6 +482,9 @@ static void ApplyAIChatUpdate(MainWindow* win, AIChatProvider* p, AIChatUpdateDa
             }
             break;
         case AIChatUpdateType::Finished:
+#if !defined(SUMATRA_NG)
+            RecordChatEvent(st, StrL("flush"));
+#endif
             AIChatLog(p->logger, StrL("finish"), {});
             AIChatFinishAPI(st);
             st->turnId = 0;
@@ -493,6 +494,7 @@ static void ApplyAIChatUpdate(MainWindow* win, AIChatProvider* p, AIChatUpdateDa
 }
 
 static void OnAIChatUpdate(AIChatUpdateData* data) {
+#if defined(SUMATRA_NG)
     MainWindow* win = AIChatUpdateWindow(data->hwndFrame, data->win);
     int pid = data->providerId;
     AIChatProvider* p = GetAIChatProvider(pid);
@@ -506,12 +508,22 @@ static void OnAIChatUpdate(AIChatUpdateData* data) {
         return;
     }
     bool isActiveTab = IsCurrentTab(win, tab) && win->aiChatProvider == pid;
-#if !defined(SUMATRA_NG)
-    isActiveTab = isActiveTab && win->uiState.aiChatVisible;
-#endif
     ApplyAIChatUpdate(win, p, data, GetTabState(tab, pid), isActiveTab);
     FreeAIChatUpdateData(data);
     AIChatUpdateApplied(win);
+#else
+    defer {
+        FreeAIChatUpdateData(data);
+    };
+    AIChatTabState* chat = FindChatTurn(data->providerId, data->turnId);
+    if (!chat) return;
+    MainWindow* win = ChatTurnWindow(chat, data->hwndFrame);
+    if (!win) return;
+    int from = len(chat->chatLog);
+    bool active = CurrentChat(win) == chat && win->uiState.aiChatVisible;
+    ApplyAIChatUpdate(win, GetAIChatProvider(chat->provider), data, chat, active);
+    SyncChatViews(chat, win, from);
+#endif
 }
 
 // per stream, not global: a chat streaming on its reader thread while a

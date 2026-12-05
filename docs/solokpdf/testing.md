@@ -163,6 +163,19 @@ replays is shrunk to `shrunk.jsonl` (`--shrink-attempts`, default 30; 0 skips);
 one that does not replay is marked so and kept unshrunk. The excluded commands
 and reasons are listed at the top of the test.
 
+### AI Chat conversations
+
+Run the conversation test through the hidden desktop in Debug and ASan. It
+uses a loopback API and generated PDFs to exercise sending from Home, restoring
+history, selecting fields for two PDFs, following citations and keeping a draft
+when a source closes. The Codex and Claude tests also exercise the CLI working
+folder and image transport with a mock executable.
+
+```powershell
+bun tools/solokpdf/run-hidden.ts -- bun tests/ai-chat-conversations.ts --no-build
+bun tools/solokpdf/run-hidden.ts -- bun tests/codex-provider.ts --no-build
+```
+
 ### Pending input and failed saves (SOL1–SOL3, E39)
 
 Run these individually through the hidden runner in Debug and ASan:

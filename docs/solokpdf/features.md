@@ -45,12 +45,18 @@ Debug and prerelease builds also show Debug.
   PDF Operations and Measurement. **Save Trimmed Pages As…**
   is under **Tools → PDF Operations**. The palette offers hex view and either
   file picker for one-time use.
-- **AI Chat** in the menu bar opens or closes the current PDF's chat panel
-  (`CmdToggleAIChat`). Choose the provider at the top of the panel. The panel
-  reopens with the window's most recently selected provider when available.
-- Codex and Claude Code receive the PDF name and current page even with page
-  attachments off. They also receive the original path when the CLI can
-  access it. The send details show the reference.
+- **AI Chat** in the menu bar opens or closes the conversation panel
+  (`CmdToggleAIChat`). Choose a provider and conversation at the top. A chat
+  stays open as you switch or close PDF tabs and works from Home.
+- **Add PDF…** adds an open PDF to the next question. Choose the page range and
+  the fields to send for each PDF. Page images are available with Codex and
+  Claude Code. If a selected PDF closes or changes, choose it again or remove
+  it. Chat keeps the draft. Clicking a citation takes you to the cited PDF and
+  page when that version is available.
+- `CustomAI.IncludeCurrentPage` selects **Text** by default when adding a PDF
+  to a Custom AI question.
+- **Details…** shows the selected attachments, permissions, and CLI working
+  folder. Each new conversation has its own working folder by default.
 - With Codex or Claude Code, paste a screenshot or copied bitmap into the
   chat input with Ctrl+V. The attachment count appears above the input, where
   you can remove the last image. Each message accepts up to four pasted images,

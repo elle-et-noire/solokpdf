@@ -1,8 +1,14 @@
 struct AIChatTabState;
 class EngineBase;
 
+enum class AIChatAPIContext {
+    Question,
+    PDF
+};
+
 AIChatProvider* GetCustomAIProvider();
-bool AIChatStartAPI(MainWindow* win, Str input, Str model);
+bool AIChatStartAPI(MainWindow*, Str input, Str model, AIChatAPIContext = AIChatAPIContext::Question,
+                    AIChatTabState* = nullptr);
 bool AIChatRunAPISync(Str message, Str& text, Str& error);
 void AIChatCancelAPI(AIChatTabState* state);
 #if !defined(SUMATRA_NG)

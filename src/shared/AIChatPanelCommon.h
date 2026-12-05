@@ -8,7 +8,15 @@ Str AIChatAssetData(Str path, Str* mime = nullptr);
 AIChatProvider* CurrentProvider(MainWindow* win);
 AIChatApproval GetAIChatApproval(AIChatProvider*);
 AIChatPermissions ResolveAIChatPermissions(AIChatProvider*, int option, AIChatSource);
+#if defined(SUMATRA_NG)
 AIChatTabState* GetTabState(WindowTab* tab, int providerId);
+#else
+AIChatTabState* CurrentChat(MainWindow* win);
+AIChatTabState* FindChatTurn(int provider, int turnId);
+MainWindow* ChatTurnWindow(AIChatTabState*, HWND origin);
+void SyncChatViews(AIChatTabState*, MainWindow*, int from);
+void RecordChatEvent(AIChatTabState*, Str type, Str text = {}, Str details = {});
+#endif
 Str kAIChatPendingSessionId();
 Str BgColorForProvider(AIChatProvider* p);
 void WebViewAppendText(MainWindow* win, Str text);
@@ -22,7 +30,9 @@ void UpdateChatProgress(MainWindow* win);
 #endif
 void WebViewShowUnsupportedFileType(MainWindow* win);
 void SetAIChatWorking(MainWindow* win, bool /*working*/);
+#if defined(SUMATRA_NG)
 WindowTab* FindAIChatUpdateTab(MainWindow* win, int pid, int turnId);
+#endif
 int AIChatNewTurnId();
 
 // implemented by each app

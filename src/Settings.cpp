@@ -382,16 +382,16 @@ static const StructInfo gCustomAIInfo = {
     "display name of the OpenAI-compatible chat provider\0OpenAI-compatible API base URL, such as "
     "https://api.deepseek.com/v1\0environment variable holding the API key; takes precedence over ApiKey\0API key; "
     "prefer ApiKeyEnv, which keeps it out of this file\0model ID accepted by the provider\0additional model IDs, "
-    "comma-separated\0send the current page's text to the configured provider with each question\0background color of "
-    "the custom AI chat panel",
+    "comma-separated\0select page text by default when adding a PDF to a Custom AI question\0background color of the "
+    "custom AI chat panel",
     false};
 static_assert(dimof(gCustomAIFields) == 8);
 
 static const FieldInfo gAIChatFields[] = {
     {offsetof(AIChat, vimEditing), SettingType::Bool, false, !kHasChatVimEditing},
-    {offsetof(AIChat, fontName), SettingType::String, (intptr_t)""},
+    {offsetof(AIChat, fontName), SettingType::String, (intptr_t) ""},
     {offsetof(AIChat, fontSize), SettingType::Int, 0},
-    {offsetof(AIChat, lineSpacing), SettingType::Float, (intptr_t)"0"},
+    {offsetof(AIChat, lineSpacing), SettingType::Float, (intptr_t) "0"},
     {offsetof(AIChat, messagePadding), SettingType::Int, -1},
     {offsetof(AIChat, bubbles), SettingType::Bool, true},
 };

@@ -1649,7 +1649,6 @@ void ControllerCallbackHandler::PageNoChanged(DocController* ctrl, int pageNo) {
             UpdateToolbarPageText(win, win->ctrl->PageCount(), true);
         }
         UpdateTabPageText(win->CurrentTab());
-        AIChatPageChanged(win, pageNo);
     }
 
     // Markdown multi-file: each .md is a "page". Keep tab path/title/tooltip and
@@ -2149,6 +2148,8 @@ static void ReplaceDocumentInCurrentTab(LoadArgs* args, DocController* ctrl, Fil
     static u64 nextDocumentLoadId = 0;
     tab->documentLoadId = ++nextDocumentLoadId;
     tab->ctrl = ctrl;
+    Str chatVersion = IsAIChatSupportedForTab(tab) ? ChatFileVersionTemp(tab->filePath) : Str{};
+    str::ReplaceWithCopy(&tab->chatDiskVersion, chatVersion);
     win->ctrl = tab->ctrl;
     // a Discard answered for the previous document doesn't cover this one
     tab->askedToSaveAnnotations = false;
@@ -4810,11 +4811,6 @@ void LoadModelIntoTab(WindowTab* tab) {
     StartPendingSearch(win);
 
     if (IsMainWindowValidAndNotClosing(win)) {
-        bool aiChatWas = win->uiState.aiChatVisible;
-        AIChatSyncPanelsToCurrentTab(win);
-        if (aiChatWas != win->uiState.aiChatVisible) {
-            ScheduleUiUpdate(win);
-        }
         OnAIChatTabChanged(win);
     }
     if (IsMainWindowValidAndNotClosing(win)) {

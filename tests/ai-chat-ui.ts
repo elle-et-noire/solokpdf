@@ -1,17 +1,24 @@
+import assert from "node:assert/strict";
 import type { ControlClient } from "./control.ts";
 import { pollUntil } from "./util.ts";
-import { clickAt, moveTestCursor } from "./win-automation.ts";
+import { choosePopupCommand, clickAt, moveTestCursor, waitForContextMenu } from "./win-automation.ts";
 import {
   clientToScreen,
   enumChildWindows,
   findTopWindow,
   getControlText,
   getClassName,
+  getMenuItemCount,
+  getMenuItemId,
+  getMenuItemText,
+  getPopupMenuHandle,
   getWindowPid,
   getWindowText,
   MK_LBUTTON,
   postMessage,
   sendMessage,
+  VK_ESCAPE,
+  WM_KEYDOWN,
   WM_LBUTTONDOWN,
   WM_LBUTTONUP,
   WM_MOUSEMOVE,
@@ -59,7 +66,7 @@ export async function checkChatUsage(client: ControlClient, panel: number, expec
     enumChildWindows(dialog, (hwnd) => {
       if (getClassName(hwnd) !== "Button") return true;
       const caption = getControlText(hwnd);
-      if (caption && caption !== "Diagnostics…") close = hwnd;
+      if (caption && caption !== "Diagnostics…" && caption !== "Working folder…") close = hwnd;
       return !close;
     });
     return close;
@@ -88,4 +95,37 @@ export async function checkChatUsage(client: ControlClient, panel: number, expec
       error: "Chat details did not close",
     });
   }
+}
+
+export async function clickChatSourceButton(client: ControlClient, panel: number, label: string): Promise<void> {
+  const target = (await client.virtTree()).find(
+    (row) => row.hwnd === panel && row.name === label && row.rect.dx > 0 && row.rect.dy > 0,
+  );
+  assert.ok(target, `Missing ${label}`);
+  const x = target.rect.x + Math.floor(target.rect.dx / 2);
+  const y = target.rect.y + Math.floor(target.rect.dy / 2);
+  const point = (y << 16) | (x & 0xffff);
+  const screen = clientToScreen(panel, x, y);
+  await moveTestCursor(screen.x, screen.y, client);
+  sendMessage(panel, WM_MOUSEMOVE, 0, point);
+  sendMessage(panel, WM_LBUTTONDOWN, MK_LBUTTON, point);
+  postMessage(panel, WM_LBUTTONUP, 0, point);
+}
+
+export async function addChatPdf(client: ControlClient, frame: number, panel: number, path: string): Promise<void> {
+  await clickChatSourceButton(client, panel, "add-pdf");
+  const popup = await waitForContextMenu(3000, frame);
+  assert.ok(popup, "PDF picker did not open");
+  const menu = getPopupMenuHandle(popup);
+  for (let i = 0; i < getMenuItemCount(menu); i++) {
+    if (getMenuItemText(menu, i).toLowerCase() !== path.toLowerCase()) continue;
+    assert.ok(choosePopupCommand(popup, getMenuItemId(menu, i)));
+    await pollUntil(
+      () => waitForContextMenu(100, frame),
+      (hwnd) => !hwnd,
+    );
+    return;
+  }
+  postMessage(popup, WM_KEYDOWN, VK_ESCAPE, 0);
+  throw new Error(`Missing PDF ${path}`);
 }

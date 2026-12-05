@@ -626,7 +626,7 @@ struct CustomAI {
     Str model;
     // additional model IDs, comma-separated
     Str models;
-    // send the current page's text to the configured provider with each
+    // select page text by default when adding a PDF to a Custom AI
     // question
     bool includeCurrentPage;
     // background color of the custom AI chat panel

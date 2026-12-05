@@ -2,6 +2,7 @@
    License: GPLv3 */
 
 #include "base/Base.h"
+#include "base/Crypto.h"
 #include "base/File.h"
 #include "base/Http.h"
 #include "base/JsonParser.h"
@@ -333,9 +334,13 @@ AIChatTabState::~AIChatTabState() {
     str::Free(apiIdentity);
     str::Free(sessionId);
 #if !defined(SUMATRA_NG)
-    str::Free(codexNewDocument);
-    str::Free(codexNewQuestion);
-    str::Free(chatPageRange);
+    str::Free(conversationId);
+    str::Free(workingDir);
+    for (const auto& attachment : attachments) {
+        str::Free(attachment.path);
+        str::Free(attachment.version);
+        str::Free(attachment.range);
+    }
     str::Free(sessionTitle);
     str::Free(pendingQuestion);
     delete pendingImages;
@@ -344,14 +349,6 @@ AIChatTabState::~AIChatTabState() {
         str::Free(draft.sessionId);
         str::Free(draft.text);
         delete draft.images;
-    }
-    for (const auto& session : apiSessions) {
-        str::Free(session.id);
-        str::Free(session.title);
-        str::Free(session.identity);
-        str::Free(session.messages);
-        str::Free(session.chatLog);
-        delete session.prompts;
     }
 #endif
 }
@@ -488,7 +485,14 @@ static bool ResolveAPIEndpoint(Str model, APIEndpoint& ep, Str& error) {
 }
 
 static TempStr APIIdentityTemp(const APIEndpoint& ep, Str model) {
-    return fmt("%s\n%s\n%s", ep.url, model, ep.key);
+    Str identity = fmt("%s\n%s\n%s", ep.url, model, ep.key);
+#if !defined(SUMATRA_NG)
+    u8 digest[32];
+    CalcSHA2Digest(identity, digest);
+    return str::MemToHexTemp(Str((char*)digest, dimofi(digest)));
+#else
+    return identity;
+#endif
 }
 
 #if !defined(SUMATRA_NG)
@@ -525,52 +529,60 @@ static void RunAPIRequest(AIChatAPIRequest* request) {
     ReleaseAPIRequest(request);
 }
 
-static bool ReportAPIError(MainWindow* win, Str error) {
+static bool ReportAPIError(MainWindow* win, AIChatTabState* state, Str error) {
+#if !defined(SUMATRA_NG)
+    if (CurrentChat(win) != state || !win->uiState.aiChatVisible) {
+        state->chatLog.Append(fmt("addError('%s')\n", AIChatJsEscapeTemp(error)));
+        RecordChatEvent(state, StrL("error"), error);
+        str::Free(error);
+        return false;
+    }
+#endif
     WebViewAddError(win, error);
     str::Free(error);
     SetAIChatWorking(win, false);
     return false;
 }
 
-bool AIChatStartAPI(MainWindow* win, Str input, Str model) {
+bool AIChatStartAPI(MainWindow* win, Str input, Str model, AIChatAPIContext context, AIChatTabState* state) {
+#if defined(SUMATRA_NG)
     WindowTab* tab = win->CurrentTab();
-    AIChatTabState* state = GetTabState(tab, (int)AIChatBackend::CustomAPI);
+    state = GetTabState(tab, (int)AIChatBackend::CustomAPI);
+#else
+    if (!state) state = CurrentChat(win);
+#endif
     if (!state || state->apiRequest) {
         return false;
     }
     Str error;
     APIEndpoint ep;
     if (!ResolveAPIEndpoint(model, ep, error)) {
-        return ReportAPIError(win, error);
+        return ReportAPIError(win, state, error);
     }
     // a conversation doesn't follow a change of endpoint or credentials
     TempStr identity = APIIdentityTemp(ep, model);
 #if !defined(SUMATRA_NG)
-    DisplayModel* dm = tab->AsFixed();
-    EngineBase* engine = dm ? dm->GetEngine() : nullptr;
-    bool canAttach = AIChatCanAttach(engine);
-    if ((state->apiIdentity && !str::Eq(state->apiIdentity, identity)) || (state->apiHasPages && !canAttach)) {
-        return ReportAPIError(win, str::Dup(StrL("Start a new conversation to use the current send settings.")));
+    if ((state->apiIdentity && !str::Eq(state->apiIdentity, identity)) ||
+        (state->apiHasPages && !HasPermission(Perm::CopySelection))) {
+        return ReportAPIError(win, state, str::Dup(StrL("Start a new conversation to use the current send settings.")));
     }
 #endif
     bool newConversation = !str::Eq(state->apiIdentity, identity);
     Str history = newConversation ? Str{} : ToStr(state->apiMessages);
     AIChatAPIRequest* request = NewAPIRequest(ep, model, history, input, error);
     if (!request) {
-        return ReportAPIError(win, error);
+        return ReportAPIError(win, state, error);
     }
 #if defined(SUMATRA_NG)
     DisplayModel* dm = tab->AsFixed();
-    bool canAttach = dm != nullptr;
-#endif
-    if (gSettings->customAI.includeCurrentPage && canAttach) {
+    if (gSettings->customAI.includeCurrentPage && dm) {
         request->engine = dm->GetEngine();
         request->engine->AddRef();
         request->pageNo = dm->CurrentPageNo();
-#if !defined(SUMATRA_NG)
-        request->textGeneration = request->engine->TextGeneration();
-#endif
     }
+#else
+    request->hasPage = context == AIChatAPIContext::PDF;
+#endif
     state->apiReply.Reset();
     state->apiFailed = false;
     request->mode = APIRequestMode::Async;
@@ -581,7 +593,7 @@ bool AIChatStartAPI(MainWindow* win, Str input, Str model) {
     request->stream.providerId = (int)AIChatBackend::CustomAPI;
     Str sessionId = newConversation ? AIChatGenerateSessionIdTemp() : state->sessionId;
     request->stream.sessionId = str::Dup(sessionId);
-    int turnId = AIChatNewTurnId();
+    int turnId = state->turnId ? state->turnId : AIChatNewTurnId();
     request->stream.turnId = turnId;
 #if !defined(SUMATRA_NG)
     AtomicRefCountAdd(&request->refs);
@@ -589,14 +601,18 @@ bool AIChatStartAPI(MainWindow* win, Str input, Str model) {
     if (!worker) {
         ReleaseAPIRequest(request);
         ReleaseAPIRequest(request);
-        return ReportAPIError(win, str::Dup(StrL("Could not start the Custom AI request. Try again.")));
+        return ReportAPIError(win, state, str::Dup(StrL("Could not start the Custom AI request. Try again.")));
     }
     SafeCloseThreadHandle(&worker);
 #endif
     if (newConversation) {
         state->apiMessages.Reset();
         str::ReplaceWithCopy(&state->apiIdentity, identity);
+#if defined(SUMATRA_NG)
         str::ReplaceWithCopy(&state->sessionId, sessionId);
+#else
+        SetAIChatSessionId(state, sessionId);
+#endif
     }
     state->turnId = turnId;
     state->apiRequest = request;

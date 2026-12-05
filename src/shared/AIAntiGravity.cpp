@@ -190,7 +190,8 @@ struct AntiGravityProvider : AIChatProvider {
             args.permissions.approval == AIChatApproval::Bypass ? StrL("--dangerously-skip-permissions") : Str{};
         // agy has no --append-system-prompt (or any system-prompt) flag, so fold
         // the file context into the user prompt itself.
-        TempStr prompt = fmt("The user is currently reading the file: %s\n\n%s", args.filePath, args.escapedInput);
+        Str prompt = args.escapedInput;
+        if (args.filePath) prompt = fmt("The user is currently reading the file: %s\n\n%s", args.filePath, prompt);
         // agy ignores every flag that appears after -p/--print, so -p and the
         // prompt must come last, after --model/--effort/--output-format/--conversation.
         // Otherwise --output-format stream-json is dropped and agy prints plain

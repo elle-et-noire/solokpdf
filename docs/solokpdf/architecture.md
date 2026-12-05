@@ -456,11 +456,11 @@ ng も共有の基底実装とフォーム結果の呼び出し側を使う。�
 
 ### 文書 AI Chat
 
-Win32 パネルは、文書タブとプロバイダーにひも付く会話を表示し、CLI または HTTP API へ質問を渡す。パネルが下書き、送信前の資料、応答単位の中断を管理する。CLI の権限表示と起動条件は、確定した選択と文書の参照可否から同じ処理で求める。 [ADR-018 の決定](adr/018-own-document-chat-interaction.md#決定) · [ADR-022 の決定](adr/022-resolve-chat-permissions.md#決定) · [AIChatPanel.cpp](../../src/AIChatPanel.cpp) · [AIChatAPI.cpp](../../src/shared/AIChatAPI.cpp)
+Win32 ではアプリが会話を所有し、各ウィンドウのパネルは選択中の会話を表示する。下書き、履歴、応答の中断は会話の状態に集約し、プロバイダーからの更新は応答 ID で配送する。CLI の起動条件と権限表示は、会話の作業フォルダーとプロバイダーごとの設定から求める。 [ADR-023 の決定](adr/023-decouple-chat-from-pdf-tabs.md#決定) · [AIChatPanel.cpp](../../src/AIChatPanel.cpp) · [AIChatPanelCommon.cpp](../../src/shared/AIChatPanelCommon.cpp)
 
-会話を PDF タブから独立させ、複数の PDF を一つの質問に添付する設計を採用した。 [ADR-023 の決定](adr/023-decouple-chat-from-pdf-tabs.md#決定)
+添付元は文書の読み込み ID と版を取り、準備前後に確認する。応答には送った資料だけを引用先として登録し、クリック時に同じ版の PDF を照合する。 [ADR-023 の決定](adr/023-decouple-chat-from-pdf-tabs.md#決定) · [AIChatPanel.cpp](../../src/AIChatPanel.cpp)
 
-メニューバーの `AI Chat` で PDF のチャット欄を開閉し、欄内でプロバイダーを選ぶ。Win32 パネルは一つの WebView2 を使う。プロバイダーを選ぶと、貼り付けた画像を含む対象の下書きと会話を表示する。テーマ変更はページ内の CSS を更新する。質問と回答の Markdown は同じページで処理し、和文の強調と TeX 数式を同梱のスクリプトで描画する。 [ADR-018 の操作仕様](adr/018-own-document-chat-interaction.md#操作仕様) · [AIChatPanel.cpp](../../src/AIChatPanel.cpp) · [AIChatCommon.cpp](../../src/shared/AIChatCommon.cpp)
+メニューバーの `AI Chat` でチャット欄を開閉し、欄内でプロバイダーと会話を選ぶ。Win32 パネルは一つの WebView2 を使う。テーマ変更はページ内の CSS を更新する。質問と回答の Markdown は同じページで処理し、和文の強調と TeX 数式を同梱のスクリプトで描画する。 [ADR-018 の操作仕様](adr/018-own-document-chat-interaction.md#操作仕様) · [AIChatCommon.cpp](../../src/shared/AIChatCommon.cpp)
 
 Settings で `AIChat.VimEditing` を有効にすると、チャット入力欄は Normal から始まる。`h` / `j` / `k` / `l` でカーソルを移動し、`0` / `$` で表示行の先頭・末尾へ移動する。`x` は削除、`u` は取り消し、`i` / `a` はカーソル位置・直後からの入力を開始する。Insert では日本語 IME と質問履歴を使え、`Esc` で Normal に戻る。文書内の操作は `VimKeys` で別に設定する。 [ADR-021 の決定](adr/021-separate-chat-vim-editing.md#決定)
 

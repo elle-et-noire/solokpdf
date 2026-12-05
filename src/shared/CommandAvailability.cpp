@@ -528,7 +528,7 @@ CommandVisibility GetCommandVisibility(int cmdId, const AppCommandCtx& ctx, Comm
 
     if (cmdId == CmdToggleAIChat || origCmdId == CmdToggleAIChat) {
 #if defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
-        return ctx.aiChatAvailable && ctx.aiChatSupported ? CommandVisibility::Show : CommandVisibility::Hide;
+        return ctx.aiChatAvailable ? CommandVisibility::Show : CommandVisibility::Hide;
 #else
         return CommandVisibility::Hide;
 #endif
@@ -538,11 +538,11 @@ CommandVisibility GetCommandVisibility(int cmdId, const AppCommandCtx& ctx, Comm
         if (!ctx.aiChatAvailable) {
             return CommandVisibility::Hide;
         }
-        // Hide (not disable) so the "AI chat with document" context submenu is
-        // empty and dropped for unsupported types (images, comics, DjVu, …).
+#if defined(SUMATRA_NG)
         if (!ctx.aiChatSupported) {
             return CommandVisibility::Hide;
         }
+#endif
     }
     if (cmdId == CmdTranslateSelectionWithGrokBuild && !ctx.grokInstalled) {
         return CommandVisibility::Hide;

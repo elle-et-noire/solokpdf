@@ -48,6 +48,7 @@ struct FindBarWnd;
 struct FindWindowWnd;
 struct ToolbarVirt;
 struct MeasurementToolbar;
+struct AIChatTabState;
 
 constexpr int kMaxKeyboardLinkHintLength = 9;
 
@@ -347,7 +348,8 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
     VirtRoot* aiChatRoot = nullptr;
     DropDown* aiChatProviderCombo = nullptr;
     DropDown* aiChatSessionCombo = nullptr;
-    StrVec aiChatSessionIds;
+    Vec<AIChatTabState*> aiChatSessions;
+    AIChatTabState* aiChatConversation = nullptr;
     VirtIconButton* aiChatRenameBtn = nullptr;
     Edit* aiChatSessionName = nullptr;
     bool aiChatRenaming = false;
@@ -359,6 +361,12 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
     Checkbox* aiChatAttachPage = nullptr;
     Edit* aiChatPageRange = nullptr;
     Checkbox* aiChatPageImages = nullptr;
+    Checkbox* aiChatPath = nullptr;
+    Checkbox* aiChatPageNumbers = nullptr;
+    DropDown* aiChatSources = nullptr;
+    VirtButton* aiChatAddSource = nullptr;
+    VirtButton* aiChatRemoveSource = nullptr;
+    int aiChatSource = 0;
     VirtText* aiChatScope = nullptr;
     VirtText* aiChatContextNotice = nullptr;
     VirtButton* aiChatRemoveImage = nullptr;

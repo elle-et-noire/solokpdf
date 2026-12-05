@@ -776,12 +776,7 @@ const customAI: Field[] = [
   field("ApiKey", Str, "", "API key; prefer ApiKeyEnv, which keeps it out of this file").secret(),
   field("Model", Str, "", "model ID accepted by the provider"),
   field("Models", Str, "", "additional model IDs, comma-separated"),
-  field(
-    "IncludeCurrentPage",
-    Bool,
-    false,
-    "send the current page's text to the configured provider with each question",
-  ),
+  field("IncludeCurrentPage", Bool, false, "select page text by default when adding a PDF to a Custom AI question"),
   field("BgColor", Color, "#ffffff", "background color of the custom AI chat panel"),
 ];
 

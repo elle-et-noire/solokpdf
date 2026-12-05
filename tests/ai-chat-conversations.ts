@@ -1,0 +1,241 @@
+import assert from "node:assert/strict";
+import { renameSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { addChatPdf, clickChatSourceButton } from "./ai-chat-ui.ts";
+import { type ControlClient, ControlCommand, withControlledSumatra } from "./control.ts";
+import { APP_NAME, cmdId, EXE, makeTopBottomPdf, pollUntil, runStandalone, USE_NG, writeAppdata } from "./util.ts";
+import { FRAME_CLASS, sendCommandSync } from "./win-automation.ts";
+import {
+  enumChildWindows,
+  enumWindows,
+  ES_MULTILINE,
+  getClassName,
+  getControlText,
+  getParentWindow,
+  getWindowLong,
+  getWindowPid,
+  getWindowText,
+  GWL_STYLE,
+  isWindowVisible,
+  postMessage,
+  sendMessage,
+  sendText,
+  VK_RETURN,
+  waitForTopWindow,
+  WM_CLOSE,
+  WM_COMMAND,
+  WM_KEYDOWN,
+} from "./winapi.ts";
+
+const BM_CLICK = 0x00f5;
+const IDOK = 1;
+
+function visibleChild(parent: number, match: (hwnd: number) => boolean): number {
+  let result = 0;
+  enumChildWindows(parent, (hwnd) => {
+    if (!isWindowVisible(hwnd) || !match(hwnd)) return true;
+    result = hwnd;
+    return false;
+  });
+  return result;
+}
+
+async function openChat(client: ControlClient, frame: number): Promise<number> {
+  sendCommandSync(frame, cmdId("CmdAIChatWithCustomAPI"));
+  const input = await pollUntil(
+    () => visibleChild(frame, (h) => getClassName(h) === "Edit" && !!(getWindowLong(h, GWL_STYLE) & ES_MULTILINE)),
+    Boolean,
+    { error: "Chat input did not open" },
+  );
+  await pollUntil(
+    () => chatResult(client, "document.querySelector('#chat') !== null"),
+    (v) => v === true,
+    {
+      error: "Chat WebView did not initialize",
+    },
+  );
+  return input;
+}
+
+async function chatResult(client: ControlClient, script: string): Promise<unknown> {
+  const [status, res] = await client.request(ControlCommand.TestAIChat, ["eval", script]);
+  if (status !== 0) return undefined;
+  return JSON.parse(String(res));
+}
+
+function send(input: number, message: string): void {
+  sendText(input, message);
+  sendMessage(input, WM_KEYDOWN, VK_RETURN, 0);
+}
+
+type Page = { document: string; source: string; page?: number; text?: string };
+type PdfContext = { documents: { id: string; pages?: number[]; path?: string }[]; pages: Page[] };
+
+function pdfContext(prompt: string): PdfContext | undefined {
+  const json = prompt.split("\n").find((line) => line.startsWith('{"documents":'));
+  return json ? JSON.parse(json) : undefined;
+}
+
+export async function testit(): Promise<void> {
+  if (process.platform !== "win32" || USE_NG || APP_NAME !== "SolokPDF") return;
+  const requests: { role: string; content: string }[][] = [];
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(req) {
+      const { messages } = (await req.json()) as { messages: (typeof requests)[number] };
+      requests.push(messages);
+      const pages = pdfContext(messages.at(-1)!.content)?.pages;
+      const text = pages?.length
+        ? pages.map(({ source }) => `:codex-file-citation{source="${source}"}`).join(" and ")
+        : "A reply without attachments";
+      return new Response(`data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\ndata: [DONE]\n\n`, {
+        headers: { "content-type": "text/event-stream" },
+      });
+    },
+  });
+  const appdata = writeAppdata(
+    "ai-chat-conversations",
+    `AIChatSidebarDx = 560\nRestoreSession = false\nReloadModifiedDocuments = false\nCustomAI [\n BaseURL = http://127.0.0.1:${server.port}/v1\n Model = fixture\n IncludeCurrentPage = true\n]\n`,
+  );
+  const a = join(appdata, "A.pdf");
+  const b = join(appdata, "B.pdf");
+  writeFileSync(a, makeTopBottomPdf(3));
+  writeFileSync(b, makeTopBottomPdf(3));
+  try {
+    await withControlledSumatra(
+      EXE,
+      async (client, proc) => {
+        const frame = await waitForTopWindow(proc.pid!, FRAME_CLASS);
+        const input = await openChat(client, frame);
+        send(input, "Without a PDF");
+        await pollUntil(() => chatResult(client, "document.querySelector('.assistant')?.innerText"), Boolean);
+        assert.equal(requests[0]?.at(-1)?.content, "Without a PDF");
+        await pollUntil(() => chatResult(client, "document.querySelector('#chat-progress').hidden"), Boolean, {
+          error: "First response did not finish",
+        });
+      },
+      ["-appdata", appdata],
+    );
+    await withControlledSumatra(
+      EXE,
+      async (client, proc) => {
+        const frame = await waitForTopWindow(proc.pid!, FRAME_CLASS);
+        await client.waitForRenderIdle();
+        const input = await openChat(client, frame);
+        const panel = getParentWindow(input);
+        await pollUntil(
+          () => chatResult(client, "document.querySelector('.user .message-body')?.innerText"),
+          (value) => value === "Without a PDF",
+          { error: "Previous conversation did not open after restart" },
+        );
+        await addChatPdf(client, frame, panel, a);
+        const numbers = await pollUntil(
+          () => visibleChild(panel, (h) => getClassName(h) === "Button" && getControlText(h) === "Page no."),
+          Boolean,
+        );
+        sendMessage(numbers, BM_CLICK, 0, 0);
+        await addChatPdf(client, frame, panel, b);
+        const range = visibleChild(panel, (h) => h !== input && getClassName(h) === "Edit");
+        assert.ok(range);
+        sendText(range, "2");
+        const text = visibleChild(panel, (h) => getClassName(h) === "Button" && getControlText(h) === "Text");
+        assert.ok(text);
+        sendMessage(text, BM_CLICK, 0, 0);
+        sendText(input, "Compare the two PDFs");
+        const { idx } = await client.selectTab();
+        await client.selectTab(idx === 0 ? 1 : 0);
+        assert.equal(getControlText(input), "Compare the two PDFs");
+        sendMessage(input, WM_KEYDOWN, VK_RETURN, 0);
+        await pollUntil(
+          () => requests.length,
+          (n) => n === 2,
+        );
+        const context = pdfContext(requests[1]!.at(-1)!.content)!;
+        assert.equal(requests[1]![0]?.content, "Without a PDF");
+        assert.equal(context.documents.length, 2);
+        assert.equal(context.documents[0]?.pages, undefined);
+        assert.equal(context.documents[0]?.path, undefined);
+        assert.ok(context.pages[0]?.text);
+        assert.equal(context.pages[0]?.page, undefined);
+        assert.deepEqual(context.documents[1]?.pages, [2, 2]);
+        assert.equal(context.pages[1]?.page, 2);
+        assert.equal(context.pages[1]?.text, undefined);
+        await pollUntil(
+          () => chatResult(client, "[...document.querySelectorAll('.citation')].map(x=>x.textContent)"),
+          (result) => JSON.stringify(result) === JSON.stringify(["A.pdf · page 1", "B.pdf · page 2"]),
+        );
+        await chatResult(client, "document.querySelectorAll('.citation')[1].click(); true");
+        await pollUntil(
+          () => client.selectTab(),
+          (state) => state.idx === 1,
+        );
+        await addChatPdf(client, frame, panel, b);
+        sendCommandSync(frame, cmdId("CmdClose"));
+        send(input, "Keep this draft");
+        await pollUntil(() => chatResult(client, "document.body.innerText.includes('changed or closed')"), Boolean);
+        assert.equal(requests.length, 2);
+        assert.equal(getControlText(input), "Keep this draft");
+        await clickChatSourceButton(client, panel, "remove-pdf");
+        await pollUntil(
+          () => visibleChild(panel, (h) => h === range),
+          (h) => !h,
+        );
+        sendMessage(input, WM_KEYDOWN, VK_RETURN, 0);
+        await pollUntil(
+          () => requests.length,
+          (n) => n === 3,
+        );
+        assert.equal(requests[2]?.at(-1)?.content, "Keep this draft");
+        await chatResult(client, "setTimeout(() => document.querySelectorAll('.citation')[1].click(), 0); true");
+        const reopen = await waitForTopWindow(proc.pid!, "#32770");
+        assert.equal(getWindowText(reopen), "Open cited PDF?");
+        postMessage(reopen, WM_COMMAND, IDOK, 0);
+        await pollUntil(
+          () => client.selectTab(),
+          ({ count }) => count === 2,
+          { error: "Cited PDF did not reopen" },
+        );
+
+        await addChatPdf(client, frame, panel, b);
+        const replacement = join(appdata, "replacement.pdf");
+        writeFileSync(replacement, makeTopBottomPdf(4));
+        renameSync(replacement, b);
+        send(input, "Keep the draft for the replaced PDF");
+        await pollUntil(() => chatResult(client, "document.body.innerText.includes('changed or moved')"), Boolean);
+        assert.equal(requests.length, 3);
+        assert.equal(getControlText(input), "Keep the draft for the replaced PDF");
+
+        sendText(input, "Shared draft");
+        sendCommandSync(frame, cmdId("CmdNewWindow"));
+        const other = await pollUntil(() => {
+          let result = 0;
+          enumWindows((hwnd) => {
+            if (hwnd === frame || getWindowPid(hwnd) !== proc.pid || getClassName(hwnd) !== FRAME_CLASS) return true;
+            result = hwnd;
+            return false;
+          });
+          return result;
+        }, Boolean);
+        try {
+          sendCommandSync(other, cmdId("CmdAIChatWithCustomAPI"));
+          const secondInput = await pollUntil(
+            () =>
+              visibleChild(other, (h) => getClassName(h) === "Edit" && !!(getWindowLong(h, GWL_STYLE) & ES_MULTILINE)),
+            Boolean,
+          );
+          assert.equal(getControlText(secondInput), "Shared draft");
+          sendText(secondInput, "Edited from the other window");
+          assert.equal(getControlText(input), "Edited from the other window");
+        } finally {
+          postMessage(other, WM_CLOSE, 0, 0);
+        }
+      },
+      ["-appdata", appdata, a, b],
+    );
+  } finally {
+    server.stop(true);
+  }
+}
+
+if (import.meta.main) await runStandalone(testit);

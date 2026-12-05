@@ -332,17 +332,21 @@ struct GrokBuildProvider : AIChatProvider {
     TempStr BuildCmdLineTemp(const AIChatCmdArgs& args) override {
         Str efforts[] = {StrL("low"), StrL("medium"), StrL("high"), StrL("xhigh"), StrL("max")};
         Str permsFlag = args.permissions.approval == AIChatApproval::Bypass ? StrL("--always-approve") : Str{};
-        TempStr rules = fmt("The user is currently reading the file: %s", args.filePath);
+        Str rules;
+        if (args.filePath) {
+            Str context = fmt("The user is currently reading the file: %s", args.filePath);
+            rules = fmt("--rules %s", QuoteCmdLineArgTemp(context));
+        }
         if (args.isNewSession) {
-            return fmt("%s -p %s --cwd %s --output-format streaming-json --model %s --effort %s %s --rules %s",
+            return fmt("%s -p %s --cwd %s --output-format streaming-json --model %s --effort %s %s %s",
                        QuoteCmdLineArgTemp(args.exePath), QuoteCmdLineArgTemp(args.escapedInput),
                        QuoteCmdLineArgTemp(args.dir), QuoteCmdLineArgTemp(args.model), efforts[args.option], permsFlag,
-                       QuoteCmdLineArgTemp(rules));
+                       rules);
         }
-        return fmt("%s -p %s --cwd %s --output-format streaming-json --model %s --effort %s %s -r %s --rules %s",
+        return fmt("%s -p %s --cwd %s --output-format streaming-json --model %s --effort %s %s -r %s %s",
                    QuoteCmdLineArgTemp(args.exePath), QuoteCmdLineArgTemp(args.escapedInput),
                    QuoteCmdLineArgTemp(args.dir), QuoteCmdLineArgTemp(args.model), efforts[args.option], permsFlag,
-                   QuoteCmdLineArgTemp(args.sessionId), QuoteCmdLineArgTemp(rules));
+                   QuoteCmdLineArgTemp(args.sessionId), rules);
     }
 
     void ParseStreamLine(Str line, AIChatStreamCtx* ctx) override {

@@ -558,6 +558,7 @@ import { testit as issue6205 } from "./issue-6205.ts";
 import { testit as advSettingsEnter } from "./adv-settings-enter.ts";
 import { testit as hexView } from "./hex-view.ts";
 import { testit as codexProvider } from "./codex-provider.ts";
+import { testit as aiChatConversations } from "./ai-chat-conversations.ts";
 import { testit as advSettingsFreshDefaults } from "./adv-settings-fresh-defaults.ts";
 import { testit as issue6137AdvSettings } from "./issue-6137-adv-settings.ts";
 import { testit as advSettingsHomeReload } from "./adv-settings-home-reload.ts";
@@ -641,6 +642,7 @@ export const tests: NamedTest[] = [
   ["ad-hoc-pdfium-source-lifetime", sourceLifetime],
   ["lint-posted-tasks", lintPostedTasks],
   ["codex-provider", codexProvider],
+  ["ai-chat-conversations", aiChatConversations],
   ["line-annotation-placement", lineAnnotationPlacement],
   ["polyline-annotation-placement", polylineAnnotationPlacement],
   ["shape-annotation-placement", shapeAnnotationPlacement],

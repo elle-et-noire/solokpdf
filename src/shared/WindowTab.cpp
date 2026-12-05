@@ -220,12 +220,15 @@ WindowTab::~WindowTab() {
         delete readAloudHighlight;
         readAloudHighlight = nullptr;
     }
-    // ng too: a running chat's process outlived its closed tab
+#if defined(SUMATRA_NG)
     for (AIChatTabState& st : aiChat) {
         str::Free(st.sessionId);
         st.sessionId = {};
         st.CloseProcess(AIChatTabState::ProcessClose::Terminate);
     }
+#else
+    str::Free(chatDiskVersion);
+#endif
 }
 
 bool WindowTab::IsDocLoaded() const {

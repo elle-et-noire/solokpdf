@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { dirname, join } from "node:path";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { chatButton, checkChatUsage, clickChatButton, openChatDetails } from "./ai-chat-ui.ts";
+import { addChatPdf, chatButton, checkChatUsage, clickChatButton, openChatDetails } from "./ai-chat-ui.ts";
 import { ControlClient, ControlCommand, withControlledSumatra } from "./control.ts";
 import { APP_NAME, EXE, ROOT, USE_NG, cmdId, pollUntil, runStandalone, SETTINGS_FILE, writeAppdata } from "./util.ts";
 import {
@@ -104,10 +104,10 @@ async function commitJapanese(client: ControlClient, input: number): Promise<voi
   }
 }
 
-function pageOption(panel: number): number {
+function pageOption(panel: number, name = "Text"): number {
   let result = 0;
   enumChildWindows(panel, (hwnd) => {
-    if (getClassName(hwnd) === "Button" && getWindowText(hwnd) === "Include current page text") result = hwnd;
+    if (getClassName(hwnd) === "Button" && getWindowText(hwnd) === name) result = hwnd;
     return true;
   });
   assert.ok(result, "Missing page text checkbox");
@@ -225,7 +225,7 @@ export async function testit(): Promise<void> {
           sendMessage(input, WM_KEYDOWN, VK_RETURN, 0);
           await later(count);
         };
-        const idle = () => pollUntil(() => isWindowEnabled(session), Boolean);
+        const idle = () => pollUntil(() => chatButton(client, panel, "Send").catch(() => undefined), Boolean);
         assert.equal(await chatEditMode(client, panel), "");
         sendMessage(input, WM_CHAR, "i".charCodeAt(0), 1);
         assert.equal(getControlText(input), "i", "Vim editing should be off by default");
@@ -269,7 +269,7 @@ export async function testit(): Promise<void> {
         sendText(input, "");
         sendMessage(input, WM_KEYDOWN, VK_UP, 0);
         assert.equal(getControlText(input), "second message");
-        chooseCombo(panel, session, 0);
+        chooseCombo(panel, session, 2);
         assert.equal(getControlText(input), "draft for a new conversation");
         await send("new session", 3);
         await idle();
@@ -303,17 +303,18 @@ export async function testit(): Promise<void> {
         if (requests[4]!.messages.length !== 3 || requests[4]!.messages.some((m) => m.content === "stop me")) {
           throw new Error("Stopped request was committed to conversation history");
         }
+        await client.selectTab(0);
+        await addChatPdf(client, frame, panel, doc);
         const includePage = pageOption(panel);
         assert.ok(isWindowVisible(includePage), "Current-page attachment must be directly available");
         sendMessage(includePage, BM_CLICK, 0, 0);
         await send("read this page", 6);
         await idle();
         assert.match(requests[5]!.messages.at(-1)!.content, /zlib/i);
-        sendMessage(includePage, BM_CLICK, 0, 0);
         await send("follow up without a new attachment", 7);
         await idle();
         assert.equal(requests[6]!.messages.at(-1)!.content, "follow up without a new attachment");
-        assert.match(requests[6]!.messages.at(-3)!.content, /Current page text/);
+        assert.match(requests[6]!.messages.at(-3)!.content, /PDF context from SolokPDF/);
         chooseCombo(panel, session, 0);
         await send("fresh without history", 8);
         await idle();
@@ -324,14 +325,11 @@ export async function testit(): Promise<void> {
         assert.equal(getControlText(input), "fail this question");
         sendText(input, "draft in the first tab");
         await client.selectTab(otherTab);
-        sendCommandSync(frame, cmdId("CmdAIChatWithCustomAPI"));
-        await pollUntil(() => chatInput(frame), Boolean);
-        assert.equal(getControlText(input), "");
+        assert.equal(getControlText(input), "draft in the first tab");
         sendText(input, "draft in the other tab");
         await client.selectTab(tabs.idx);
-        assert.equal(getControlText(input), "draft in the first tab");
-        await client.selectTab(otherTab);
         assert.equal(getControlText(input), "draft in the other tab");
+        chooseCombo(panel, session, 0);
         sendText(input, "check Send button");
         await clickChatButton(client, panel, "Send");
         await later(10);
@@ -365,8 +363,8 @@ export async function testit(): Promise<void> {
         const menu = getPopupMenuHandle(popup);
         const items = readMenuTree(menu);
         assert.ok(
-          items.some((item) => item.text.includes("other document.pdf")),
-          "Stop menu did not name the document",
+          items.some((item) => item.text.includes("stop me in first tab")),
+          "Stop menu omitted a conversation",
         );
         const stop = items.findIndex((item) => item.text.includes("stop me in other tab"));
         assert.ok(stop >= 0, "Stop menu did not identify the conversation");
@@ -408,7 +406,7 @@ export async function testit(): Promise<void> {
         sendText(input, "draft tied to Fixture-Model");
         chooseCombo(panel, model, 1);
         assert.equal(getControlText(input), "");
-        assert.equal(getControlText(session), "+ New Session");
+        assert.equal(getControlText(session), "New conversation");
         await send("new model question", 13);
         await idle();
         assert.equal(requests[12]!.model, "other-model");
@@ -417,7 +415,7 @@ export async function testit(): Promise<void> {
         writeFileSync(configPath, settings(endpoint, "replacement-fixture-secret"));
         await pollUntil(
           () => getControlText(session),
-          (text) => text === "+ New Session",
+          (text) => text === "New conversation",
         );
         await send("question after credential change", 14);
         await idle();
@@ -546,7 +544,7 @@ export async function testit(): Promise<void> {
         await pollUntil(mode, (value) => value === "Normal");
         await pollUntil(
           () => getControlText(session),
-          (text) => text === "+ New Session",
+          (text) => text === "New conversation",
         );
         sendText(input, "draft after invalid settings");
         sendMessage(input, WM_KEYDOWN, VK_RETURN, 0);
@@ -575,9 +573,12 @@ export async function testit(): Promise<void> {
           await client.waitForRenderIdle();
           sendCommandSync(frame, cmdId("CmdAIChatWithCustomAPI"));
           const input = await pollUntil(() => chatInput(frame), Boolean);
-          const page = pageOption(getParentWindow(input));
+          const panel = getParentWindow(input);
+          await addChatPdf(client, frame, panel, pdf);
+          const page = pageOption(panel);
           assert.ok(!isWindowEnabled(page), "Page attachment must be disabled when copying is restricted");
           sendMessage(page, BM_SETCHECK, BST_CHECKED, 0);
+          sendMessage(pageOption(panel, "Page no."), BM_CLICK, 0, 0);
           sendText(input, "question without PDF text");
           sendMessage(input, WM_KEYDOWN, VK_RETURN, 0);
           await pollUntil(

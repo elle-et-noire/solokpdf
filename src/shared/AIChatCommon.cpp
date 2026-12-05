@@ -462,7 +462,7 @@ TempStr AIChatDebugGetTemp() {
 
 static TempStr LocalTimeStampTemp() {
     time_t t = time(nullptr);
-    struct tm lt{};
+    struct tm lt {};
 #if OS_WIN
     localtime_s(&lt, &t);
 #else
@@ -911,8 +911,6 @@ var chatProgressTimer;
 var currentBlock = null;
 var currentRaw = '';
 var chatViewId = 0;
-var chatDocumentKey = '';
-var chatDocumentPath = '';
 var pageSources = new Map();
 // raw HTML stays text; bare URLs become links, like GitHub
 var md = typeof markdownit === 'function' ? markdownit({ linkify: true, breaks: true }) : null;
@@ -952,15 +950,11 @@ function applyChatTheme(css, plain) {
   document.body.classList.toggle('plain', plain);
   restoreChatScroll(position);
 }
-function citationPath(path) {
-  var normalized = path.replace(/\\/g, '/').replace(/\/+/g, (run, i) => i === 0 && run.length > 1 ? '//' : '/');
-  return normalized.replace(/^\/\/\?\/UNC\//i, '//').replace(/^\/\/\?\//, '');
-}
 function addPageSource(sources) {
   if (!chatViewId) return;
   for (var source of sources) {
-    if (source.documentKey === chatDocumentKey && Number.isSafeInteger(source.page) && source.page > 0) {
-      pageSources.set(source.page, source.document);
+    if (typeof source.id === 'string' && Number.isSafeInteger(source.page) && source.page > 0) {
+      pageSources.set(source.id, source);
     }
   }
 }
@@ -969,23 +963,17 @@ function citationNode(attributes) {
   for (var field of attributes.matchAll(/(?:^|\s)(\w+)=(?:"((?:[^"\\]|\\.)*)"|([^\s"]+))/g)) {
     fields[field[1]] = field[2] === undefined ? field[3] : field[2].replace(/\\"/g, '"');
   }
-  var path = fields.path || '';
-  var page = /^[1-9]\d{0,9}$/.test(fields.page_number || '') ? Number(fields.page_number) : 0;
-  var source = pageSources.get(page);
-  var normalizedPath = citationPath(path);
-  var name = normalizedPath.split('/').filter(Boolean).pop() || 'Source';
-  var label = page ? name + ' · page ' + page : name;
-  if (!path || !source || (path !== source && normalizedPath !== chatDocumentPath) ||
-      (fields.purpose && fields.purpose !== 'source')) {
-    return document.createTextNode(label);
+  var source = pageSources.get(fields.source);
+  if (!source) {
+    var name = (fields.path || '').split(/[\\/]/).filter(Boolean).pop() || 'Source';
+    return document.createTextNode(fields.page_number ? name + ' · page ' + fields.page_number : name);
   }
   var button = document.createElement('button');
   button.type = 'button';
   button.className = 'citation';
-  button.textContent = source + ' · page ' + page;
+  button.textContent = source.document + ' · page ' + source.page;
   var viewId = chatViewId;
-  var key = chatDocumentKey;
-  button.addEventListener('click', () => window.__sumatra__.notify('openChatCitation', viewId, page, key));
+  button.addEventListener('click', () => window.__sumatra__.notify('openChatCitation', viewId, source.id));
   return button;
 }
 function addCopyButton(message, body) {
@@ -1019,6 +1007,7 @@ function addCopyButton(message, body) {
 function addUser(text) {
   var position = chatScrollPosition();
   flushBlock();
+  pageSources.clear();
   var d = document.createElement('div');
   d.className = 'user';
   var body = document.createElement('div');
@@ -1167,13 +1156,11 @@ function finishChatTurn(label, seconds, time) {
   chatDiv.appendChild(status);
   restoreChatScroll(position);
 }
-function clearChat(viewId = 0, key = '', path = '') {
+function clearChat(viewId = 0) {
   setChatProgress('');
   chatDiv.innerHTML = '';
   flushBlock();
   chatViewId = viewId;
-  chatDocumentKey = key;
-  chatDocumentPath = citationPath(path);
   pageSources.clear();
 }
 function chatScrollPosition() {
@@ -1487,6 +1474,7 @@ TempStr AIChatGenerateSessionIdTemp() {
 #endif
 }
 
+#if defined(SUMATRA_NG)
 static AIChatBackend BackendFromTabStorage(int v) {
     if (v < 0 || v >= kAIChatProviderCount) {
         return AIChatBackend::None;
@@ -1524,6 +1512,7 @@ void AIChatSyncPanelsToCurrentTab(MainWindow* win) {
     AIChatBackend open = AIChatGetTabPanelOpen(win->CurrentTab());
     win->uiState.aiChatVisible = open != AIChatBackend::None;
 }
+#endif
 
 void AIChatApplySavedSidebarDx(MainWindow* win) {
     if (!win) {

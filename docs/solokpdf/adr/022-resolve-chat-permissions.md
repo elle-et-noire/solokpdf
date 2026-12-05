@@ -29,6 +29,7 @@ CLI に判断を委ねる選択はその旨を表示する。指定した値を�
 ## 関連 ADR
 
 - 文書チャットの責務と配置。 [ADR-018 の決定](018-own-document-chat-interaction.md#決定)
+- 会話単位の CLI 作業フォルダーと権限判定。 [ADR-023 の決定](023-decouple-chat-from-pdf-tabs.md#決定)
 
 ## 参照
 

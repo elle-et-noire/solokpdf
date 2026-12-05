@@ -80,7 +80,6 @@ struct VimMark {
 };
 #endif
 
-// per-tab state of one AI chat provider (see AIChatPanel.cpp)
 #if !defined(SUMATRA_NG)
 struct AIChatPastedImages {
     ~AIChatPastedImages();
@@ -94,27 +93,34 @@ struct AIChatDraft {
     AIChatPastedImages* images = nullptr;
 };
 
-struct AIChatSavedAPI {
-    Str id;
-    Str title;
-    Str identity;
-    Str messages;
-    Str chatLog;
-    StrVec* prompts = nullptr;
-    i64 usageTokens = -1;
-    bool hasPages = false;
+struct AIChatAttachment {
+    Str path;
+    Str version;
+    Str range;
+    u64 loadId = 0;
+    int generation = 0;
+    int elements = 0;
+    int page = 0;
+    bool includePath = false;
+    bool includePage = true;
+    bool includeText = false;
+    bool includeImage = false;
 };
 #endif
 
+// Win32 owns this state in the conversation list. Ng owns it per tab and provider.
 struct AIChatTabState {
     ~AIChatTabState();
     Str sessionId;
 #if !defined(SUMATRA_NG)
-    Str codexNewDocument;
-    Str codexNewQuestion;
-    Str chatPageRange;
+    int provider = -1;
+    Str conversationId;
+    Str workingDir;
+    Vec<AIChatAttachment> attachments;
+    str::Builder transcript;
+    StrVec citationSources;
+    int restoredSources = 0;
     Vec<AIChatDraft> drafts;
-    Vec<AIChatSavedAPI> apiSessions;
     StrVec* prompts = nullptr;
     int promptIndex = -1;
     i64 usageTokens = -1;
@@ -126,10 +132,6 @@ struct AIChatTabState {
     bool apiConversationChanged = false;
     bool turnFailed = false;
     bool turnAnswered = false;
-    bool originalChatPath = false;
-    bool documentSessionChosen = false;
-    bool omitChatPage = false;
-    bool chatPageImages = false;
     HANDLE preparingChatPages = nullptr;
     HANDLE chatInterrupt = nullptr;
     void* processJob = nullptr;
@@ -178,6 +180,9 @@ struct WindowTab {
     u64 loadStartedAt = 0;
 #if !defined(SUMATRA_NG)
     u64 documentLoadId = 0;
+#if !defined(SUMATRA_NG)
+    Str chatDiskVersion;
+#endif
     // network-drive copy progress while loading (-1 = not in copy phase)
     i64 loadCopyBytesCopied = -1;
     i64 loadCopyBytesTotal = 0;
@@ -230,7 +235,9 @@ struct WindowTab {
     Str readAloudText;
     // per-provider AI chat state, indexed by AIChatBackend
     // (0 = Claude, 1 = Grok, 2 = Codex, 3 = AntiGravity)
+#if defined(SUMATRA_NG)
     AIChatTabState aiChat[kAIChatProviderCount];
+#endif
     Type type = Type::None;
     LoadState loadState = LoadState::None;
     // previous View settings, needed when unchecking the Fit Width/Page toolbar buttons
@@ -243,7 +250,9 @@ struct WindowTab {
 
     // which AI chat sidebar is open for this tab
     // (-1 = none; 0 = Claude, 1 = Grok, 2 = Codex, 3 = AntiGravity)
+#if defined(SUMATRA_NG)
     int aiChatPanelOpen = -1;
+#endif
     int readAloudResumePos = -1;
     // utf8 offset in the highlight map where readAloudText[0] maps to
     int readAloudHighlightBase = 0;

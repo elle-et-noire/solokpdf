@@ -30,7 +30,7 @@ void OnAIChatTabChanged(MainWindow* win);
 void ToggleDocumentChat(MainWindow* win);
 void RefreshAIChatSettings(MainWindow* win);
 void AIChatTabClosed(MainWindow* win);
-void AIChatPageChanged(MainWindow* win, int pageNo);
+TempStr ChatFileVersionTemp(Str path);
 void AIChatHistoryPageSource(MainWindow* win, Str source);
 void UpdateAIChatScrollbar(MainWindow* win);
 #endif

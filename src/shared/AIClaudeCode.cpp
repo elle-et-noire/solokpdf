@@ -382,7 +382,7 @@ struct ClaudeCodeProvider : AIChatProvider {
         Str permsFlag;
         if (args.permissions.approval == AIChatApproval::Auto) permsFlag = StrL("--permission-mode auto");
         if (args.permissions.approval == AIChatApproval::Bypass) permsFlag = StrL("--dangerously-skip-permissions");
-        TempStr sessionName = path::GetBaseNameTemp(args.filePath);
+        Str sessionName = args.filePath ? path::GetBaseNameTemp(args.filePath) : StrL("SolokPDF conversation");
         bool pageContext = args.promptMode == AIChatPromptMode::Stdin;
         Str sysPrompt = pageContext
                             ? StrL(
@@ -397,7 +397,7 @@ struct ClaudeCodeProvider : AIChatProvider {
         if (args.permissions.tools == AIChatToolAccess::Disabled) {
             permsFlag = StrL("--tools \"\" --disallowedTools \"*\" --strict-mcp-config");
         }
-        if (pageContext && !args.isNewSession) {
+        if (pageContext && !args.isNewSession && args.filePath) {
             Str other = args.pageContextOnly ? path::GetDirTemp(args.filePath) : AIChatPageWorkDirTemp(args.filePath);
             if (Str transcript = PageSessionPathTemp(resume, other)) resume = transcript;
         }
