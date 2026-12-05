@@ -274,6 +274,7 @@ void SidebarTree::WindowMessage(ControlBase::WndProcEvent* ev) {
 static constexpr WPARAM kSidebarCountItems = 20;
 static constexpr WPARAM kSidebarMeasuredItems = 21;
 static constexpr WPARAM kSidebarContentWidth = 22;
+static constexpr WPARAM kSidebarLabelColor = 23;
 
 void SidebarTree::TestMessage(VirtHostNativeMsg* ev) {
     if (!gForTesting) return;
@@ -371,6 +372,11 @@ void SidebarTree::TestMessage(VirtHostNativeMsg* ev) {
             case kSidebarContentWidth:
                 ev->res = info.contentWidth;
                 break;
+            case kSidebarLabelColor: {
+                TreeItem item = tree.TestRow((int)ev->lp).item;
+                ev->res = item ? (LRESULT)tree.TestLabelColor(item) : -1;
+                break;
+            }
             default:
                 ev->res = -1;
         }
@@ -522,6 +528,7 @@ void SidebarTree::QueryStyle(VirtTreeStyle* ev) {
     ev->textColor = item.textColor;
     ev->bgColor = item.bgColor;
     ev->focusOutline = item.focusOutline;
+    ev->labelColor = item.labelColor;
     ev->markColor = item.markColor;
 }
 

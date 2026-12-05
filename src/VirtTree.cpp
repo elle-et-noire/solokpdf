@@ -751,8 +751,9 @@ void VirtTree::Paint(VirtHostPaintEvent* ev) {
             int pad = std::min(rowDy / 4, column / 4);
             Rect labelRect{left + pad, row.y, column - 2 * pad, rowDy};
             u32 alignment = rtl ? gfxTextLeft | gfxTextRtl : gfxTextRight;
+            Color labelColor = style.labelColor == kColorUnset ? style.textColor : style.labelColor;
             ev->gfx->DrawText(Label(nodeIndex), labelRect, alignment | gfxTextVCenter | gfxTextEllipsis,
-                              metrics.fonts[nodeIndex], style.textColor);
+                              metrics.fonts[nodeIndex], labelColor);
             Rect titleClip{rtl ? left + column : 0, row.y, scrollX.viewport - column, row.dy};
             ev->gfx->PushClip(titleClip);
         }
@@ -934,6 +935,17 @@ Color VirtTree::TestTextColor(TreeItem item) {
     auto notify = onGetStyle;
     notify.Call(&style);
     return style.textColor;
+}
+
+// the trailing label's color as Paint draws it, for an unselected row at rest
+Color VirtTree::TestLabelColor(TreeItem item) {
+    VirtTreeStyle style;
+    style.item = item;
+    style.textColor = textColor;
+    style.bgColor = bgColor;
+    auto notify = onGetStyle;
+    notify.Call(&style);
+    return style.labelColor == kColorUnset ? style.textColor : style.labelColor;
 }
 
 int VirtTree::TestTextByte(int row, int offset, VirtTreeText part) const {

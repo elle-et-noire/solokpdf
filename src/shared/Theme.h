@@ -44,6 +44,7 @@ Color SysLinkColor();
 Color SysHighlightBgColor();
 Color SysHighlightTextColor();
 Color ThemeWindowDarkerTextColor();
+Color ThemeMutedTextOn(Color bg);
 Color ThemeWindowControlBackgroundColor();
 Color ThemeActiveTabBackgroundColor();
 Color ThemeInactiveTabBackgroundColor();

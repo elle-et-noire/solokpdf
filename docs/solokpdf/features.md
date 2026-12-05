@@ -298,7 +298,11 @@ are, also after a theme switch.
 
 The Windows bookmark tree uses the virtual sidebar control and follows the
 document's `Scrollbars` setting. Long titles scroll horizontally by default.
-`ShowTocPageNumbers` shows the document's page labels in an aligned column.
+`ShowTocPageNumbers` shows the document's page labels in an aligned column,
+in the muted text color (`DarkerTextColor`, lifted to contrast 4.5 on the
+row, or the text's own if lower) so they read as secondary to the titles
+(ADR-024; upstream: the titles' color). A selected row's page number keeps
+the selection's text color.
 `TocWrapText` wraps long titles to the sidebar width.
 Search matches are filtered without highlighting the matched text.
 

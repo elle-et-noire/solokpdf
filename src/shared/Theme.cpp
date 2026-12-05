@@ -1261,6 +1261,13 @@ Color ThemeWindowDarkerTextColor() {
     return WithMinContrast(col, kMinSecondaryTextContrast);
 }
 
+// secondary text beside primary text on `bg` (a bookmark's page number):
+// the muted color, kept at 4.5 there or the text's own contrast if lower
+Color ThemeMutedTextOn(Color bg) {
+    float minRatio = std::min(kMinSecondaryTextContrast, ContrastRatio(ThemeWindowTextColor(), bg));
+    return EnsureContrastRatio(ThemeWindowDarkerTextColor(), bg, minRatio);
+}
+
 Color ThemeWindowControlBackgroundColor() {
     return ThemeControlBackgroundColor();
 }

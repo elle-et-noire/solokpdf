@@ -863,6 +863,12 @@ static void OnTocItemStyle(TreeView::ItemStyleEvent* ev) {
     if (!selected && ev->hot && !ThemeUsesHighContrastColors()) {
         ev->bgColor = ThemeHoverColorOn(tree->bgColor);
     }
+    // page numbers are secondary to the titles (ADR-024); a selected row keeps
+    // its text color on the selection fill
+    if (!selected) {
+        Color rowBg = IsSpecialColor(ev->bgColor) ? bg : ev->bgColor;
+        ev->labelColor = ThemeMutedTextOn(rowBg);
+    }
 }
 
 // disabled because of https://github.com/sumatrapdfreader/sumatrapdf/issues/2202

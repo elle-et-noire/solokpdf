@@ -40,6 +40,8 @@ struct VirtTreeStyle {
     bool focused = false;
     bool hot = false;
     bool focusOutline = false;
+    // the trailing label (page number); kColorUnset for textColor
+    Color labelColor = kColorUnset;
     // a bar at the row's leading edge; kColorUnset for none
     Color markColor = kColorUnset;
 };
@@ -121,6 +123,7 @@ struct VirtTree {
     VirtTreeTestInfo TestInfo() const;
     VirtTreeTestRow TestRow(int row) const;
     Color TestTextColor(TreeItem);
+    Color TestLabelColor(TreeItem);
     int TestTextByte(int row, int offset, VirtTreeText) const;
     bool TestMeasure();
     void SetTestAccessHooks(Func1<VirtTreeExpandEvent*>, Func0);

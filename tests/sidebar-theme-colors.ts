@@ -5,6 +5,7 @@
 // bookmarks tree's scrollbar track takes it too, not the canvas color. With
 // the signature bar below the toolbar the stack shows one line, the bar's;
 // with the toolbar hidden the selected tab takes the bar's warning color.
+// Bookmark page numbers take the muted text color, not the titles' (ADR-024).
 //
 // Run: bun tests/sidebar-theme-colors.ts [--no-build]
 
@@ -223,6 +224,77 @@ export async function testit(): Promise<void> {
   }
   await testSigBar();
   await testThemes();
+  for (const theme of ["Light", "Dark"]) await testPageNumbers(theme);
+}
+
+const TEST_STATE = 0x8000 + 102;
+const TEST_ROW_HEIGHT = 3;
+const TEST_LABEL_COLOR = 23;
+
+// the pixel in x0..x1 over rows y0..y1 farthest from bg (a gray level)
+function farthestGray(c: { w: number; data: Uint8Array }, bg: number, x0: number, x1: number, y0: number, y1: number) {
+  let best = bg;
+  for (let y = y0; y < y1; y++) {
+    for (let x = x0; x < x1; x++) {
+      const i = (y * c.w + x) * 4;
+      const v = (c.data[i]! + c.data[i + 1]! + c.data[i + 2]!) / 3;
+      if (Math.abs(v - bg) > Math.abs(best - bg)) best = v;
+    }
+  }
+  return best;
+}
+
+// The page numbers' ink is weaker than the titles' on unselected rows, as
+// the tree says it paints them. Scrollbars are hidden to keep them off the
+// labels' column.
+async function testPageNumbers(theme: string): Promise<void> {
+  const pdf = tmpPath("sidebar-theme-colors.pdf");
+  writeFileSync(pdf, makePdf(), "latin1");
+  const appdata = tmpPath(`sidebar-theme-colors-pages-${theme}`);
+  rmSync(appdata, { recursive: true, force: true });
+  mkdirSync(appdata, { recursive: true });
+  writeFileSync(
+    join(appdata, SETTINGS_FILE),
+    `Theme = ${theme}
+ShowToc = true
+ShowTocPageNumbers = true
+Scrollbars = hidden
+RestoreSession = false
+`,
+  );
+  const { proc, client, frame } = await launchControlled(["-appdata", appdata, pdf]);
+  try {
+    await client.waitForRenderIdle();
+    let tree = 0;
+    for (let i = 0; i < 100 && !tree; i++) {
+      tree = findSidebarTree(frame, true)?.hwnd ?? 0;
+      await sleep(40);
+    }
+    if (!tree) throw new Error("sidebar-theme-colors: tree unavailable");
+    const canvas = findChildWindow(frame, "SUMATRA_PDF_CANVAS");
+    const rowDy = Number(sendMessage(tree, TEST_STATE, TEST_ROW_HEIGHT, 0));
+    const label = Number(sendMessage(tree, TEST_STATE, TEST_LABEL_COLOR, 3));
+    await sleep(300);
+    const [chrome] = sample(tree, canvas);
+    const cap = captureWindowPixels(tree, "client");
+    if (!cap || rowDy <= 0 || label < 0) throw new Error(`sidebar-theme-colors: ${theme}: no rows to read`);
+    const toGray = (c: number) => ((c & 0xff) + ((c >> 8) & 0xff) + ((c >> 16) & 0xff)) / 3;
+    const bg = toGray(chrome);
+    // the first row is selected; the rest are Section N, page 2
+    const [y0, y1] = [3 * rowDy, cap.h - rowDy];
+    const title = farthestGray(cap, bg, rowDy, Math.floor(cap.w * 0.45), y0, y1);
+    const page = farthestGray(cap, bg, Math.floor(cap.w * 0.6), cap.w - 2, y0, y1);
+    const at = `${theme}: bg ${bg.toFixed(0)}, title ink ${title.toFixed(0)}, page ink ${page.toFixed(0)}, label ${hex(label)}`;
+    console.log(`sidebar-theme-colors: ${at}`);
+    if (Math.abs(page - bg) < 0.3 * Math.abs(title - bg))
+      throw new Error(`sidebar-theme-colors: no page numbers: ${at}`);
+    if (Math.abs(page - bg) > 0.85 * Math.abs(title - bg)) {
+      throw new Error(`sidebar-theme-colors: page numbers as strong as the titles: ${at}`);
+    }
+  } finally {
+    client.close();
+    await killAndWait(proc);
+  }
 }
 
 async function testThemes(): Promise<void> {

@@ -1091,6 +1091,8 @@ struct TreeView : ControlBase {
         bool focused = false;
         bool hot = false;
         bool focusOutline = false;
+        // the trailing label (page number); kColorUnset for textColor
+        Color labelColor = kColorUnset;
         // a bar at the row's leading edge; kColorUnset for none
         Color markColor = kColorUnset;
     };
