@@ -113,9 +113,17 @@ Debug and prerelease builds also show Debug.
   floating Find window. Right-click a match there to go to it or copy its excerpt.
   The bar groups the query, count, match arrows and window button. Switching
   between the bar and window keeps the query and matches.
-- The Edit PDF toolbar groups markup and notes, with Save set apart from the
-  editing tools. The Save tooltip names the document it writes to. Shape
-  tools are available under **Tools → Annotations → Shapes**.
+- The Edit PDF tools follow the main buttons in the toolbar row instead of
+  adding a row (ADR-027), so turning Edit PDF on or off doesn't move the
+  sidebar or the document. They group markup and notes, with Save set apart
+  from the editing tools. The Save tooltip names the document it writes to.
+  Tools that don't fit go in a ⌄ drop-down, Save and the most used first;
+  in a very narrow window Print, then rotation, history, fit and zoom
+  buttons make room for them. Shape tools are available under **Tools →
+  Annotations → Shapes**.
+- While a tool is being placed its button shows selected; clicking it again,
+  like Esc, ends the placement. The other tools and their color drop-downs
+  stay disabled until then, so a click can't act mid-placement.
 - Annotation context menus keep the clicked annotation as their target. The
   annotation list offers **Go to Annotation Page** and shows how many selected
   annotations will be deleted.

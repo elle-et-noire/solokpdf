@@ -1,6 +1,7 @@
 // Text annotations created from the PDF toolbar or Command Palette enter a
 // placement mode. The SVG icon follows the cursor, canvas-margin clicks do
-// nothing, a page click creates the annotation, and Esc cancels.
+// nothing, a page click creates the annotation, and Esc or the tool's button
+// (selected while placing) cancels.
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -146,6 +147,18 @@ export async function testit(): Promise<void> {
     ) {
       throw new Error(`text-annotation-placement: toolbar did not start clean placement mode\n${state.raw}`);
     }
+    if (!USE_NG) {
+      // ADR-026: the tool being placed shows enabled and selected; the others wait
+      const dump = String((await client.request(ControlCommand.TestToolbarButtons, []))[1] ?? "");
+      textToolbarRect(dump);
+      if (!dump.includes(`annotation-selected cmd=${cmdId("CmdCreateAnnotText")}\n`)) {
+        throw new Error(`text-annotation-placement: the Text tool is not selected while placing\n${dump}`);
+      }
+      const freeText = new RegExp(`annotation-idx=\\d+ cmd=${cmdId("CmdCreateAnnotFreeText")} hidden=\\d enabled=1`);
+      if (freeText.test(dump)) {
+        throw new Error(`text-annotation-placement: another tool is enabled while placing\n${dump}`);
+      }
+    }
 
     const screenPoint = clientToScreen(canvas, pagePoint.x, pagePoint.y);
     // Toolbar and notification cursor queries can overwrite the canvas cursor.
@@ -188,6 +201,18 @@ export async function testit(): Promise<void> {
     state = await waitForPlacement(client, false);
     if (state.notification || state.annotations !== 2) {
       throw new Error(`text-annotation-placement: Esc did not cancel without creating\n${state.raw}`);
+    }
+
+    if (!USE_NG) {
+      // clicking the selected tool ends its placement, as Esc does
+      const toolbar = findChildByClass(frame, "SUMATRA_VIRT_TOOLBAR");
+      await clickAt(toolbar, bx, by, 0);
+      await waitForPlacement(client, true);
+      await clickAt(toolbar, bx, by, 0);
+      state = await waitForPlacement(client, false);
+      if (state.notification || state.annotations !== 2) {
+        throw new Error(`text-annotation-placement: clicking the tool again did not cancel\n${state.raw}`);
+      }
     }
   } finally {
     client.close();

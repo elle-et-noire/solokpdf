@@ -139,8 +139,17 @@ struct ToolbarVirt {
     // the toolbar's window; owns the layout tree and the virtual controls
     VirtHost* host = nullptr;
     Vec<VirtCtrl*> items; // not owned; the layout owns them
+    // the Edit PDF tools (gPdfAnnotationButtons), in the button row after the
+    // main buttons (ADR-027); the ones that don't fit are in annotationMore's
+    // drop-down
     Vec<VirtCtrl*> annotationItems;
-    ILayout* annotationRow = nullptr;
+    // false: the command is removed for this document
+    Vec<u8> annotationAvailable;
+    bool annotationsShown = false;
+    VirtCtrl* annotationSep = nullptr;
+    VirtCtrl* annotationMore = nullptr;
+    // main buttons hidden to make room for the tools (FitAnnotationTools)
+    Vec<VirtCtrl*> yieldedItems;
     // the main buttons; wraps onto more rows when the window is narrow
     Wrap* buttonRow = nullptr;
     VirtText* pageLabel = nullptr;
