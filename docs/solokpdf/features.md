@@ -391,6 +391,8 @@ don't wrap and scroll sideways with the caret, without a horizontal bar; a
 pane with a line wider than it shows has a second 3 DIP mark in its frame's
 bottom, as wide and as far right as the visible part, which drags and pages
 like the vertical one (before: no sign of the hidden part).
+In an RTL UI the vertical mark is on the field's left, where Windows puts an
+RTL field's scroll bar (before: on the right, beside right-aligned text).
 Check boxes and radio buttons in dialogs and AI Chat are the app's own: a
 16 DIP box (a circle for a radio button) with the field's outline, fill and
 hover edge when off, filled with the accent and a check mark or dot in the

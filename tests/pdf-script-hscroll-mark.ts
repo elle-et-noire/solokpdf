@@ -1,14 +1,15 @@
 // PDF Script's panes don't wrap: one whose lines are wider than it shows has a
 // sideways scroll mark in its frame's bottom, like the vertical one (ADR-024).
 // Dragging the mark scrolls the text, a press beside it pages; a pane whose
-// lines fit has no mark.
+// lines fit has no mark. In an RTL UI the vertical mark sits on the left, where
+// Windows puts an RTL field's scroll bar.
 //
 // Run: bun tests/pdf-script-hscroll-mark.ts [--no-build]
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { cmdId, makePdf, pollUntil, runStandalone, tmpPath, USE_NG, writeAppdata } from "./util.ts";
-import { killAndWait, launchControlled, sendCommand } from "./win-automation.ts";
+import { killAndWait, launchControlled, sendCommand, sendCommandSync } from "./win-automation.ts";
 import {
   captureWindowPixels,
   captureWindowToPng,
@@ -29,6 +30,7 @@ import {
   sendMessage,
   sendText,
   sleep,
+  WM_CLOSE,
   WM_LBUTTONUP,
   WM_MOUSEMOVE,
 } from "./winapi.ts";
@@ -36,6 +38,7 @@ import {
 const WM_NCHITTEST = 0x0084;
 const WM_NCLBUTTONDOWN = 0x00a1;
 const HTHSCROLL = 6;
+const HTVSCROLL = 7;
 const ES_AUTOHSCROLL = 0x0080;
 const ES_READONLY = 0x0800;
 const EM_POSFROMCHAR = 0x00d6;
@@ -85,6 +88,60 @@ function findMark(pane: number): { y: number; left: number; right: number } | nu
   return best;
 }
 
+// PDF Script's dialog: created hidden and shown once every control exists, as
+// tests/pdf-script.ts waits for it
+async function openScript(pid: number, frame: number): Promise<number> {
+  sendCommand(frame, cmdId("CmdRunPDFScript"));
+  return await pollUntil(
+    () => {
+      let found = 0;
+      enumWindows((h) => {
+        const mine = getWindowPid(h) === pid && isWindowVisible(h);
+        if (mine && getWindowText(h) === "Run PDF Script") found = h;
+        return !found;
+      });
+      return found;
+    },
+    Boolean,
+    { error: "PDF Script did not open" },
+  );
+}
+
+// RTL UI: the vertical mark on the left edge, the sideways one still paging
+// toward the side pressed
+async function checkRtl(pid: number, frame: number): Promise<void> {
+  sendCommandSync(frame, cmdId("CmdDebugToggleRtl"));
+  const dialog = await openScript(pid, frame);
+  const pane = await pollUntil(() => scriptPane(dialog), Boolean, { error: "PDF Script's script pane missing" });
+  const wr = getWindowRect(pane);
+  const [w, h] = [wr.right - wr.left, wr.bottom - wr.top];
+  const long = "let s = " + "abcdefghij ".repeat(Math.ceil(w / 20)) + ";";
+  const lines = Array.from({ length: 40 }, (_, i) => (i ? `line ${i}` : long));
+  sendText(pane, lines.join("\r\n"));
+  await sleep(300);
+  const shots = tmpPath("theme-unify5");
+  mkdirSync(shots, { recursive: true });
+  captureWindowToPng(dialog, join(shots, "pdf-script-rtl-marks.png"));
+
+  const left = hitTest(pane, 5, h >> 1);
+  const right = hitTest(pane, w - 5, h >> 1);
+  if (left !== HTVSCROLL || right === HTVSCROLL) {
+    throw new Error(`RTL: the vertical mark isn't on the left (hit test left ${left}, right ${right})`);
+  }
+  const mark = await pollUntil(
+    () => findMark(pane),
+    (m) => m !== null,
+    { error: "RTL: no sideways mark on an overflowing pane" },
+  );
+  const x0 = textX(pane);
+  postMessage(pane, WM_NCLBUTTONDOWN, HTHSCROLL, packCoords(wr.left + mark!.left - 4, wr.top + mark!.y));
+  await sleep(300);
+  const x1 = textX(pane);
+  if (x1 <= x0) throw new Error(`RTL: a press left of the sideways mark did not page left (text x ${x0} -> ${x1})`);
+  postMessage(dialog, WM_CLOSE, 0, 0);
+  console.log(`pdf-script-hscroll-mark: RTL OK (text x ${x0} -> ${x1})`);
+}
+
 function hitTest(pane: number, x: number, y: number): number {
   const wr = getWindowRect(pane);
   return Number(sendMessage(pane, WM_NCHITTEST, 0, packCoords(wr.left + x, wr.top + y)));
@@ -101,21 +158,7 @@ export async function testit(): Promise<void> {
   const { proc, client, frame } = await launchControlled(["-appdata", appdata, pdf]);
   try {
     await client.waitForRenderIdle();
-    sendCommand(frame, cmdId("CmdRunPDFScript"));
-    // created hidden and shown once every control exists, as tests/pdf-script.ts waits for it
-    const dialog = await pollUntil(
-      () => {
-        let found = 0;
-        enumWindows((h) => {
-          const mine = getWindowPid(h) === proc.pid && isWindowVisible(h);
-          if (mine && getWindowText(h) === "Run PDF Script") found = h;
-          return !found;
-        });
-        return found;
-      },
-      Boolean,
-      { error: "PDF Script did not open" },
-    );
+    const dialog = await openScript(proc.pid!, frame);
     const pane = await pollUntil(() => scriptPane(dialog), Boolean, { error: "PDF Script's script pane missing" });
 
     // lines that fit: no mark
@@ -160,6 +203,9 @@ export async function testit(): Promise<void> {
     const x2 = textX(pane);
     if (x2 <= x1) throw new Error(`a press beside the mark did not page (text x ${x1} -> ${x2})`);
     console.log(`pdf-script-hscroll-mark: OK (text x ${x0} -> ${x1} -> ${x2})`);
+    postMessage(dialog, WM_CLOSE, 0, 0);
+    await pollUntil(() => !isWindowVisible(dialog), Boolean, { error: "PDF Script did not close" });
+    await checkRtl(proc.pid!, frame);
   } finally {
     client.close();
     await killAndWait(proc);

@@ -886,7 +886,7 @@ struct Edit : ControlBase {
     void PaintCue(HDC);
     bool HasBorder();
     void ApplyTextPadding();
-    int CtrlInsetRight();
+    int CtrlInsetMarkSide();
     int CtrlInsetBottom();
     void CtrlFieldMsg(ControlBase::WndProcEvent*);
     void PaintCtrlNc(HDC);

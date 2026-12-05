@@ -227,6 +227,12 @@ static int ScrollMarkDx(HWND hwnd) {
     return DpiScaleByDpi(DpiGetForHwnd(hwnd), kScrollMarkDxDip);
 }
 
+// The vertical mark is where Windows puts the scroll bar: on the left in an RTL
+// UI, where an edit made WS_EX_LAYOUTRTL gets WS_EX_LEFTSCROLLBAR instead
+static bool MarkOnLeft(HWND hwnd) {
+    return (GetWindowLongW(hwnd, GWL_EXSTYLE) & WS_EX_LEFTSCROLLBAR) != 0;
+}
+
 static CtrlMetrics FieldMetrics(Edit* e) {
     return GetCtrlMetrics(CtrlRole::Field, e->font, DpiGetForHwnd(e->hwnd));
 }
@@ -302,10 +308,12 @@ static bool GetScrollMark(Edit* e, ScrollMarkGeom* g) {
     Rect wr = HwndWindowRect(hwnd);
     CtrlMetrics m = FieldMetrics(e);
     int markDx = ScrollMarkDx(hwnd);
-    g->strip = {wr.dx - m.ring - markDx, 0, m.ring + markDx, wr.dy};
-    // it ends above the sideways mark's strip
+    bool left = MarkOnLeft(hwnd);
+    g->strip = {left ? 0 : wr.dx - m.ring - markDx, 0, m.ring + markDx, wr.dy};
+    // it ends above the sideways mark's strip, on the strip's side toward the text
     int bottom = IsNoWrap(hwnd) ? wr.dy - m.ring - markDx : wr.dy - m.padY;
-    g->track = {g->strip.x, m.padY, markDx - m.edge, bottom - m.padY};
+    int trackX = left ? m.ring + m.edge : g->strip.x;
+    g->track = {trackX, m.padY, markDx - m.edge, bottom - m.padY};
     int range = g->lines - g->shown;
     int markDy = std::max(g->track.dy * g->shown / g->lines, markDx);
     int y = g->track.y + (g->track.dy - markDy) * std::min(g->first, range) / range;
@@ -332,7 +340,9 @@ static bool ScrollMarkMouse(Edit* e, ControlBase::WndProcEvent* ev) {
             }
             // the strip is a few px: the mark's width of the text margin counts too
             Rect hit = g.strip;
-            hit.x -= g.track.dx;
+            if (!MarkOnLeft(hwnd)) {
+                hit.x -= g.track.dx;
+            }
             hit.dx += g.track.dx;
             Point pt = WindowPointLtr(hwnd, {GET_X_LPARAM(ev->lparam), GET_Y_LPARAM(ev->lparam)});
             if (!hit.Contains(pt)) {
@@ -450,9 +460,13 @@ static bool GetHScrollMark(Edit* e, HScrollMarkGeom* g) {
     Rect wr = HwndWindowRect(hwnd);
     CtrlMetrics m = FieldMetrics(e);
     int markDx = ScrollMarkDx(hwnd);
-    int right = wr.dx - m.ring - markDx;
-    g->strip = {0, wr.dy - m.ring - markDx, right, m.ring + markDx};
-    g->track = {m.padX, g->strip.y, right - m.padX, markDx - m.edge};
+    // beside the other mark's strip, at the frame's padding on the far side
+    int side = m.ring + markDx;
+    bool left = MarkOnLeft(hwnd);
+    int x0 = left ? side : m.padX;
+    int x1 = left ? wr.dx - m.padX : wr.dx - side;
+    g->strip = {left ? side : 0, wr.dy - side, wr.dx - side, side};
+    g->track = {x0, g->strip.y, x1 - x0, markDx - m.edge};
     int range = g->textDx - g->viewDx;
     int markW = std::max(g->track.dx * g->viewDx / g->textDx, markDx);
     int x = g->track.x + (g->track.dx - markW) * std::min(g->x, range) / range;
@@ -883,11 +897,13 @@ void Edit::WndProc(ControlBase::WndProcEvent* ev) {
             RECT* rc = (wp == TRUE) ? &((NCCALCSIZE_PARAMS*)lp)->rgrc[0] : (RECT*)lp;
             if (chrome) {
                 int ring = FieldMetrics(this).ring;
-                int right = CtrlInsetRight();
+                int right = CtrlInsetMarkSide();
                 int bottom = CtrlInsetBottom();
                 if (rc->right - rc->left > ring + right) {
-                    rc->left += ring;
-                    rc->right -= right;
+                    // the scroll mark's side is the wider one
+                    bool left = MarkOnLeft(hwnd);
+                    rc->left += left ? right : ring;
+                    rc->right -= left ? ring : right;
                 }
                 if (rc->bottom - rc->top > ring + bottom) {
                     rc->top += ring;
@@ -985,8 +1001,8 @@ void Edit::WndProc(ControlBase::WndProcEvent* ev) {
     }
 }
 
-// the frame's right side: the ring, and a multi-line field's scroll mark
-int Edit::CtrlInsetRight() {
+// the frame's scroll mark side: the ring, and a multi-line field's scroll mark
+int Edit::CtrlInsetMarkSide() {
     CtrlMetrics m = FieldMetrics(this);
     if (!IsMultiLine(hwnd)) {
         return m.ring;
@@ -1074,7 +1090,7 @@ void Edit::UpdateScrollMark() {
 
 // The frame around the client area, in the window DC: the shared painter, and
 // for a multi-line field that holds more lines than it shows, a mark in the
-// right strip as tall and as far down as the visible part
+// side strip as tall and as far down as the visible part
 void Edit::PaintCtrlNc(HDC hdc) {
     Rect wr = HwndWindowRect(hwnd);
     Rect r{0, 0, wr.dx, wr.dy};
@@ -1179,7 +1195,7 @@ Size Edit::GetIdealSize() {
     if (IsCtrlField(this)) {
         // the chrome's field height (ChromeCtrl.h), whatever the caller's idealDy
         CtrlMetrics m = FieldMetrics(this);
-        dx += m.ring + CtrlInsetRight();
+        dx += m.ring + CtrlInsetMarkSide();
         if (IsMultiLine(hwnd)) {
             dx += 2 * std::max(m.padX - m.ring, 0);
         }
