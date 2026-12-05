@@ -2984,6 +2984,8 @@ VirtButton::VirtButton(Str str, PlatformFont* f) : VirtText(str, f) {
     flags |= vwfFocusable;
     align = VirtTextAlign::Center;
     prefix = true;
+    // laid out narrower than its label (a wrap row's width): "…", not clipped
+    ellipsis = true;
     UpdateMnemonic(this);
 }
 
@@ -3002,8 +3004,20 @@ void VirtButton::SetIsDefault(bool v) {
     }
 }
 
+// The label as the painter lays it out, which runs wider than gdi measures it
+// at some sizes: a button at its ideal width shows the label whole, and only
+// a narrower one (a wrap row's width) ellipsizes it
 Size VirtButton::GetIdealSize() {
     Size s2 = VirtText::GetIdealSize();
+    Str label = TextToDraw(this, nullptr);
+    if (font && len(label) > 0) {
+        u32 key = MurmurHash2(label) ^ (u32)(uintptr_t)font;
+        if (key != drawnKey) {
+            drawnKey = key;
+            drawnDx = GfxMeasureText(font, label).dx;
+        }
+        s2.dx = std::max(s2.dx, drawnDx + padding.left + padding.right);
+    }
     return {s2.dx + textPadding.left + textPadding.right, s2.dy + textPadding.top + textPadding.bottom};
 }
 

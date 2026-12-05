@@ -780,6 +780,9 @@ struct VirtButton : VirtText {
 
   private:
     bool isDefault = false;
+    // the label's width as painted, and the text and font it was measured for
+    int drawnDx = 0;
+    u32 drawnKey = 0;
 };
 
 VirtButton* AsVirtButton(ILayout*);

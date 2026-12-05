@@ -324,7 +324,9 @@ drop-down's arrow is the toolbar's chevron icon, and its whole 20 DIP arrow
 area opens the list (before: a 2 px line at 150%, and an editable one opened
 only from the narrower native button). They
 sit on the chrome, or on the raised color in the floating find bar. Toolbar
-buttons and groups, and AI Chat's controls and rows, are 4 DIP apart. Tab and
+buttons and groups, and AI Chat's controls and rows, are 4 DIP apart. A button
+narrower than its label, as in a narrow wrap row, ends it in "…" instead of
+clipping it. Tab and
 Shift+Tab move through AI Chat's controls, its input included, as part of the
 window's Tab ring (before: the input typed a tab). AI
 Chat's input shows its scroll position as a 3 DIP mark in its frame instead of
