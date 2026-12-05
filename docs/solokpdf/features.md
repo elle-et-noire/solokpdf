@@ -419,7 +419,9 @@ repainted at its new size after any resize (before: Page Grid's fields kept
 the frame of their old size). Controls a
 dialog adds or draws later, such as PDF Script's argument rows, Merge's page
 count, the PDF tools' source path and Document Properties' text, use its new
-scale too (before: the font it opened with).
+scale too (before: the font it opened with). Merge's page cells grow with it and
+their thumbnails are rendered again for them (before: both kept the size of
+the monitor it opened on).
 
 The Windows bookmark tree uses the virtual sidebar control and follows the
 document's `Scrollbars` setting. Long titles scroll horizontally by default.

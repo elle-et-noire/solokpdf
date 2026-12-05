@@ -1,7 +1,8 @@
 // A monitor scale change restyles a window's chrome buttons and fields: at
 // 150% they are 1.5x their 100% size, padding included. Save Image, Translate
 // and the manual have their own WM_DPICHANGED handlers; Zoom, Page Grid,
-// Restricted Use and Measure use the one every dialog shares. The change is delivered with
+// Restricted Use, Measure and Merge use the one every dialog shares; Merge's
+// cells and thumbnails grow too. The change is delivered with
 // TestDpi "window", as Windows sends it. After each change every field's frame
 // spans its whole width and an unfocused editable drop-down shows no selection.
 //
@@ -248,6 +249,40 @@ async function checkScriptRows(client: ControlClient, hwnd: number, dir: string,
   await pollUntil(() => !isWindowVisible(hwnd), Boolean, { error: "pdf-script did not close" });
 }
 
+type MergeState = { hwnd: number; cell: { dx: number; dy: number }; thumb: { dx: number; dy: number } };
+
+// Merge's window, its first cell and the first page's rendered thumbnail (0x0 until it is)
+async function mergeState(client: ControlClient, action = ""): Promise<MergeState> {
+  const [code, raw] = await client.request(ControlCommand.TestMergePdf, [action, "", 0]);
+  const s = String(raw);
+  const m = /hwnd=(\d+) .* rects=\d+:-?\d+,-?\d+,(\d+),(\d+):\S* thumb=(\d+)x(\d+)/.exec(s);
+  if (code !== 0 || !m) throw new Error(`TestMergePdf ${action}: ${s}`);
+  return { hwnd: +m[1]!, cell: { dx: +m[2]!, dy: +m[3]! }, thumb: { dx: +m[4]!, dy: +m[5]! } };
+}
+
+// Merge's cells grow by the ratio, and its thumbnails are rendered again for them
+async function checkMergeGrid(client: ControlClient, hwnd: number, dir: string, failures: string[]): Promise<void> {
+  const settle = async (dpi: number): Promise<MergeState> => {
+    for (const line of await deliverDpi(client, hwnd, dpi)) failures.push(`merge ${dpi}: ${line}`);
+    const cellDx = (await mergeState(client)).cell.dx;
+    // a thumbnail as wide as the cell, or (a tall page) as tall
+    return await pollUntil(
+      () => mergeState(client),
+      (st) => st.thumb.dx >= cellDx - kSlackPx || st.thumb.dy >= st.cell.dy - kSlackPx,
+      { error: `merge ${dpi}: no thumbnail for the cell` },
+    ).catch(() => mergeState(client));
+  };
+  const low = await settle(kLowDpi);
+  const high = await settle(kHighDpi);
+  captureWindowToPng(hwnd, join(dir, "merge-150.png"));
+  grew("merge cell width", low.cell.dx, high.cell.dx, failures);
+  grew("merge cell height", low.cell.dy, high.cell.dy, failures);
+  grew("merge thumbnail width", low.thumb.dx, high.thumb.dx, failures);
+  grew("merge thumbnail height", low.thumb.dy, high.thumb.dy, failures);
+  const c = (st: MergeState) => `cell ${st.cell.dx}x${st.cell.dy} thumb ${st.thumb.dx}x${st.thumb.dy}`;
+  console.log(`dialog-dpi-restyle: merge ${c(low)} at 100%, ${c(high)} at 150%`);
+}
+
 // the visible window the command opened: a tool window, or Save Image's own class
 async function openTool(pid: number, frame: number, cmd: string): Promise<number> {
   const before = new Set<number>();
@@ -318,6 +353,12 @@ export async function testit(): Promise<void> {
     }
 
     await checkScriptRows(client, await openTool(pid, frame, "CmdRunPDFScript"), dir, failures);
+
+    // Merge: its buttons, then its grid of the PDF tab's pages
+    const merge = (await mergeState(client, "open")).hwnd;
+    await checkRestyle(client, merge, "merge", dir, failures);
+    await checkMergeGrid(client, merge, dir, failures);
+    await mergeState(client, "close").catch(() => undefined);
 
     // the manual's window: the manual needs the website's docs, so on a blank page
     const [code, raw] = await client.request(ControlCommand.TestDpi, ["browser"]);

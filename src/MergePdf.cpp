@@ -179,7 +179,9 @@ struct MergeGrid : VirtListBox {
     MergeGrid(MergePdfWnd*, MergeSources*, PlatformFont*, int dpi);
     ~MergeGrid() override;
 
+    void SetDpi(int dpi);
     void SetBounds(Rect) override;
+    void ScaleForDpi(int fromDpi, int toDpi) override;
     void Paint(VirtPaintCtx&) override;
     void DrawRow(DrawItemEvent*);
     void DrawCell(Gfx*, int idx);
@@ -295,6 +297,9 @@ struct MergeThumbTask {
     MergeSource* src = nullptr;
     int pageNo = 0;
     int rotation = 0;
+    // the box it was rendered for
+    int thumbDx = 0;
+    int thumbDy = 0;
     Pixmap* bitmap = nullptr;
 };
 
@@ -342,7 +347,10 @@ static void FinishThumb(MergeThumbTask* task) {
     MergeSources* sources = task->sources;
     MergeSource* src = task->src;
     int idx = ThumbIdx(task->pageNo, task->rotation);
-    if (sources->grid && idx >= 0 && idx < len(src->thumbs) && !src->thumbs[idx]) {
+    MergeGrid* grid = sources->grid;
+    // one rendered before a DPI change is for the old box
+    bool fits = grid && task->thumbDx == grid->thumbDx && task->thumbDy == grid->thumbDy;
+    if (fits && idx >= 0 && idx < len(src->thumbs) && !src->thumbs[idx]) {
         src->thumbs[idx] = task->bitmap ? task->bitmap : kRenderFailed;
         task->bitmap = nullptr;
         sources->grid->Invalidate();
@@ -371,6 +379,8 @@ static void RenderBatchAsync(MergeRenderBatch* batch) {
         task->src = batch->srcs[i];
         task->pageNo = batch->pageNos[i];
         task->rotation = batch->rotations[i];
+        task->thumbDx = batch->thumbDx;
+        task->thumbDy = batch->thumbDy;
         task->bitmap = RenderPageThumbnail(task->src->engine, task->pageNo, kInvalidLocation, task->rotation,
                                            batch->thumbDx, batch->thumbDy, batch->options);
         uitask::Post(MkFunc0<MergeThumbTask>(FinishThumb, task));
@@ -385,13 +395,7 @@ MergeGrid::MergeGrid(MergePdfWnd* wnd, MergeSources* sources, PlatformFont* font
     this->wnd = wnd;
     this->sources = sources;
     this->font = font;
-    this->dpi = dpi;
-    thumbDx = DpiScaleByDpi(dpi, kThumbDx);
-    thumbDy = DpiScaleByDpi(dpi, kThumbDy);
-    gap = DpiScaleByDpi(dpi, kGap);
-    itemDy = thumbDy + DpiScaleByDpi(dpi, kLabelDy) + gap;
-    int pad = gap * 3 / 4;
-    padding = {pad, pad, pad, pad};
+    SetDpi(dpi);
     showFocusRing = false;
 
     rowsModel = new MergeRowsModel();
@@ -412,6 +416,30 @@ MergeGrid::MergeGrid(MergePdfWnd* wnd, MergeSources* sources, PlatformFont* font
 }
 
 MergeGrid::~MergeGrid() = default;
+
+// the cells' sizes and spacing at dpi
+void MergeGrid::SetDpi(int newDpi) {
+    dpi = newDpi;
+    thumbDx = DpiScaleByDpi(dpi, kThumbDx);
+    thumbDy = DpiScaleByDpi(dpi, kThumbDy);
+    gap = DpiScaleByDpi(dpi, kGap);
+    itemDy = thumbDy + DpiScaleByDpi(dpi, kLabelDy) + gap;
+    int pad = gap * 3 / 4;
+    padding = {pad, pad, pad, pad};
+}
+
+// the cells follow the new scale and the thumbnails, rendered for the old
+// cells, are rendered again
+void MergeGrid::ScaleForDpi(int fromDpi, int toDpi) {
+    VirtListBox::ScaleForDpi(fromDpi, toDpi);
+    SetDpi(toDpi);
+    for (MergeSource* src : sources->all) {
+        for (Pixmap*& thumb : src->thumbs) {
+            FreeThumb(thumb);
+            thumb = nullptr;
+        }
+    }
+}
 
 // the number of rows follows the items; keeps the scroll position
 void MergeGrid::ItemsChanged() {
@@ -2312,6 +2340,10 @@ TempStr MergePdfResultTemp(Str action, Str arg, int n, int* exitCodeOut) {
         out.Append(fmt("%d:%d,%d,%d,%d:%d,%d,%d,%d;", i, r.x + origin.x, r.y + origin.y, r.dx, r.dy, b.x + origin.x,
                        b.y + origin.y, b.dx, b.dy));
     }
+    // the first page's rendered thumbnail, 0x0 until it is
+    Pixmap* thumb = len(grid->items) > 0 ? grid->items[0].src->thumbs[ThumbIdx(grid->items[0])] : nullptr;
+    bool rendered = thumb && thumb != kRenderFailed;
+    out.Append(fmt(" thumb=%dx%d", rendered ? thumb->width : 0, rendered ? thumb->height : 0));
     out.Append(fmt(" info=\"%s\"", w->InfoTemp()));
     int nFiles = len(w->sources->all) > 1 ? len(w->sources->all) : 0;
     out.Append(fmt(" legend=%d/%d", w->LegendShownCount(), nFiles));
