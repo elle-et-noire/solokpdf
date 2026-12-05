@@ -8,7 +8,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { cmdId, makePdf, pollUntil, runStandalone, tmpPath, USE_NG, writeAppdata } from "./util.ts";
-import { killAndWait, launchControlled, sendCommand, waitToolWindow } from "./win-automation.ts";
+import { killAndWait, launchControlled, sendCommand } from "./win-automation.ts";
 import {
   captureWindowPixels,
   captureWindowToPng,
@@ -18,7 +18,9 @@ import {
   ES_MULTILINE,
   getClassName,
   getWindowLong,
+  getWindowPid,
   getWindowRect,
+  getWindowText,
   GWL_STYLE,
   isWindowVisible,
   MK_LBUTTON,
@@ -99,11 +101,21 @@ export async function testit(): Promise<void> {
   const { proc, client, frame } = await launchControlled(["-appdata", appdata, pdf]);
   try {
     await client.waitForRenderIdle();
-    const before = new Set<number>();
-    enumWindows((h) => (before.add(h), true));
     sendCommand(frame, cmdId("CmdRunPDFScript"));
-    const dialog = await waitToolWindow(client, proc.pid!, "pdf-script", { before });
-    if (!dialog) throw new Error("PDF Script did not open");
+    // created hidden and shown once every control exists, as tests/pdf-script.ts waits for it
+    const dialog = await pollUntil(
+      () => {
+        let found = 0;
+        enumWindows((h) => {
+          const mine = getWindowPid(h) === proc.pid && isWindowVisible(h);
+          if (mine && getWindowText(h) === "Run PDF Script") found = h;
+          return !found;
+        });
+        return found;
+      },
+      Boolean,
+      { error: "PDF Script did not open" },
+    );
     const pane = await pollUntil(() => scriptPane(dialog), Boolean, { error: "PDF Script's script pane missing" });
 
     // lines that fit: no mark
