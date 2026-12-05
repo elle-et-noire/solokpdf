@@ -403,13 +403,6 @@ static LRESULT CALLBACK ChromeDropDownProc(HWND hwnd, UINT msg, WPARAM wp, LPARA
         case WM_NCDESTROY:
             RemoveWindowSubclass(hwnd, ChromeDropDownProc, id);
             break;
-        // the open list's rows, which it sends through us
-        case WM_DRAWITEM:
-            if (((DRAWITEMSTRUCT*)lp)->hwndItem == hwnd) {
-                dd->PaintListItem((DRAWITEMSTRUCT*)lp);
-                return TRUE;
-            }
-            break;
         case WM_ERASEBKGND:
             return TRUE;
         case WM_PAINT: {
@@ -594,6 +587,7 @@ void DropDown::OnMessageReflect(ControlBase::MessageReflectEvent* ev) {
         }
         return;
     }
+    // the open list's rows: the combo box passes them on to its parent, which reflects them here
     if (ctrlSurface != CtrlSurface::None && ev->msg == WM_DRAWITEM) {
         PaintListItem((DRAWITEMSTRUCT*)ev->lparam);
         ev->result = TRUE;
