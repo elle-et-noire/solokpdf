@@ -77,6 +77,13 @@ constexpr float kCaptionTabBarDyFactor = 1.0f;
 // gap in pixels between top of caption and tabs; this area allows dragging the window
 constexpr int kCaptionTopPadding = 8;
 
+// the side panels; in a frame too narrow for both, the one opened last stays
+enum class SidePanel : u8 {
+    None,
+    Sidebar,
+    AiChat,
+};
+
 enum CaptionButtons {
     CB_BTN_FIRST = 0,
     CB_MINIMIZE = 0,
@@ -645,6 +652,7 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
             int aiChatDx = 0;
             bool sidebarOnRight = false;
             bool sidebarAutoHide = false;
+            SidePanel sidePanelLast = SidePanel::None;
         };
         Layout layout;    // last applied layout state
         Rect lastFrameRc; // previous frame client size; a change skips WM_SETREDRAW
@@ -652,6 +660,7 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
         // (HwndSetVisible) by RelayoutFrame
         bool sidebarVisible = false;
         bool aiChatVisible = false;
+        SidePanel sidePanelLast = SidePanel::None;
         bool updatePending = false; // a FrameUpdateUi uitask is queued
         bool toolbarDirty = false;  // repaint the toolbar on the next update
         bool tabsDirty = false;     // repaint the tab bar on the next update

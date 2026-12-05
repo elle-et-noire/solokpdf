@@ -7318,7 +7318,8 @@ static bool IsUiLayoutEq(UILayout* s1, UILayout* s2) {
            s1->favoritesAsTab == s2->favoritesAsTab && s1->sigBarVisible == s2->sigBarVisible &&
            s1->pageInfoBar == s2->pageInfoBar && s1->showMenuBarRebar == s2->showMenuBarRebar &&
            s1->aiChatVisible == s2->aiChatVisible && s1->aiChatDx == s2->aiChatDx &&
-           s1->sidebarOnRight == s2->sidebarOnRight && s1->sidebarAutoHide == s2->sidebarAutoHide;
+           s1->sidebarOnRight == s2->sidebarOnRight && s1->sidebarAutoHide == s2->sidebarAutoHide &&
+           s1->sidePanelLast == s2->sidePanelLast;
 }
 
 // Favorites-only must not reserve a tab row (issue #5861)
@@ -7495,16 +7496,48 @@ static void SidebarDxLimits(int frameDx, int& minDx, int& maxDx) {
     minDx = std::min(minDx, maxDx);
 }
 
+// a side panel narrower than this wraps its titles every few letters
+static int SidePanelMinDx() {
+    return DpiScale(kSidebarMinDx);
+}
+
+// what the side panels have next to the document's minimum
+static int SidePanelsRoom(int frameDx) {
+    return std::max(frameDx - MinDocCanvasDx(frameDx) - 2 * kSplitterDx, 0);
+}
+
+// The side panel that gives way in a frame too narrow for both at
+// SidePanelMinDx() (ADR-027): the one not opened last. It stays open, only
+// hidden, and comes back when the frame widens.
+SidePanel SidePanelGivingWay(MainWindow* win, int frameDx) {
+    const MainWindow::UIState& ui = win->uiState;
+    WindowTab* tab = win->CurrentTab();
+    bool favAsTab = tab && tab->IsFavoritesTab();
+    if (!ui.sidebarVisible || !ui.aiChatVisible || !win->hwndAiChatBox || favAsTab || SidebarFloats(win)) {
+        return SidePanel::None;
+    }
+    DpiSetFromHwnd(win->hwndFrame);
+    if (frameDx < 0) {
+        frameDx = HwndClientRect(win->hwndFrame).dx;
+    }
+    if (SidePanelsRoom(frameDx) >= 2 * SidePanelMinDx()) {
+        return SidePanel::None;
+    }
+    return ui.sidePanelLast == SidePanel::AiChat ? SidePanel::Sidebar : SidePanel::AiChat;
+}
+
 // The sidebar and the AI Chat panel together leave the document what
 // SidebarDxLimits() leaves it: past that both shrink in proportion to their
-// widths. Only what is shown changes; the saved widths stay
+// widths, each to SidePanelMinDx() at least. Only what is shown changes; the
+// saved widths stay
 static void ShareSidePanelsDx(int frameDx, int& sideDx, int& chatDx) {
-    int room = std::max(frameDx - MinDocCanvasDx(frameDx) - 2 * kSplitterDx, 0);
+    int room = SidePanelsRoom(frameDx);
     int total = sideDx + chatDx;
     if (total <= room || total <= 0) {
         return;
     }
-    sideDx = (int)((i64)room * sideDx / total);
+    int minDx = std::min(SidePanelMinDx(), room / 2);
+    sideDx = limitValue((int)((i64)room * sideDx / total), minDx, room - minDx);
     chatDx = room - sideDx;
 }
 
@@ -7537,6 +7570,7 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
     curState.aiChatDx = win->aiChatDx;
     curState.sidebarOnRight = SidebarOnRightLayout();
     curState.sidebarAutoHide = SidebarFloats(win);
+    curState.sidePanelLast = win->uiState.sidePanelLast;
 
     // A top-level size change is already a live, batched sibling resize.
     // Toggling WM_SETREDRAW on the frame for every step makes Windows discard
@@ -7574,8 +7608,9 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
         const MainWindow::UIState& ui = win->uiState;
         WindowTab* cur = win->CurrentTab();
         bool favAsTab = cur && cur->IsFavoritesTab();
-        bool sideVis = !favAsTab && ui.sidebarVisible;
-        bool aiVis = !favAsTab && ui.aiChatVisible;
+        SidePanel givesWay = SidePanelGivingWay(win, rc.dx);
+        bool sideVis = !favAsTab && ui.sidebarVisible && givesWay != SidePanel::Sidebar;
+        bool aiVis = !favAsTab && ui.aiChatVisible && givesWay != SidePanel::AiChat;
         // a floating sidebar has no splitter and shows only when revealed
         bool floats = SidebarFloats(win);
         bool panelShown = !floats || win->sidebarOverlayShown;
@@ -7643,11 +7678,12 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
 
     WindowTab* curTab = win->CurrentTab();
     bool favAsTab = curTab && curTab->IsFavoritesTab();
-    bool sidebarVisible = !favAsTab && win->uiState.sidebarVisible;
+    SidePanel givesWay = SidePanelGivingWay(win, rc.dx);
+    bool sidebarVisible = !favAsTab && win->uiState.sidebarVisible && givesWay != SidePanel::Sidebar;
     bool sidebarFloats = sidebarVisible && SidebarFloats(win);
     // what takes a column in the layout; a floating sidebar is placed over the canvas
     bool laySidebar = sidebarVisible && !sidebarFloats;
-    bool aiChatVisible = !favAsTab && win->uiState.aiChatVisible && win->hwndAiChatBox;
+    bool aiChatVisible = !favAsTab && win->uiState.aiChatVisible && win->hwndAiChatBox && givesWay != SidePanel::AiChat;
     bool showCaption = !win->IsFullScreenOrPresentation() && win->tabsInTitlebar && gSettings->showCaption;
     bool showingMenuBar = IsShowingMenuBarRebar(win);
     bool showTabsBar = !win->IsFullScreenOrPresentation() && !win->tabsInTitlebar && win->tabsVisible;
@@ -9430,6 +9466,9 @@ void SetTocVisibility(MainWindow* win, bool visible, SidebarResizeFrame resizeFr
 
     bool wasVisible = win->uiState.sidebarVisible;
     win->uiState.sidebarVisible = visible;
+    if (visible && !wasVisible) {
+        win->uiState.sidePanelLast = SidePanel::Sidebar;
+    }
     AttachSidebarViews(win);
     if (resizeFrame == SidebarResizeFrame::Adjust && wasVisible != visible) {
         AdjustFrameForSidebar(win, visible);

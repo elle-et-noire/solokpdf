@@ -116,6 +116,7 @@ import { testit as atomicPdfSave } from "./atomic-pdf-save.ts";
 import { testQuick as fullPdfSave } from "./ad-hoc-pdfium-full-save.ts";
 import { testit as printCloseReentry } from "./print-close-reentry.ts";
 import { testit as sidebarLegacyPanels } from "./sidebar-legacy-panels.ts";
+import { testit as sidePanelsNarrow } from "./side-panels-narrow.ts";
 
 import { testit as upstreamD14 } from "./ad-hoc-pdfium-d14.ts";
 
@@ -127,6 +128,7 @@ const tests: NamedTest[] = [
   ["issue-6464-no-home-default", testNoHomeDefault],
   ["ad-hoc-sidebar-tree-bars", sidebarTreeBars],
   ["sidebar-legacy-panels", sidebarLegacyPanels],
+  ["side-panels-narrow", sidePanelsNarrow],
   ["ad-hoc-e98-anchored-popups", anchoredPopupsE98],
   ["ad-hoc-e128-busy-render", busyRenderE128],
   ["ad-hoc-pdfium-d14", upstreamD14],

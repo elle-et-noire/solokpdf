@@ -3397,8 +3397,19 @@ static void CloseAIChatPanelFromLabel(MainWindow* win) {
     ScheduleUiUpdate(win);
 }
 
+// a panel hidden because the sidebar was opened last comes back instead (ADR-027)
+static bool BringChatForward(MainWindow* win) {
+    if (SidePanelGivingWay(win) != SidePanel::AiChat) {
+        return false;
+    }
+    win->uiState.sidePanelLast = SidePanel::AiChat;
+    ScheduleUiUpdate(win);
+    return true;
+}
+
 void ToggleDocumentChat(MainWindow* win) {
     if (!win->hwndAiChatBox || !IsAIChatAvailable()) return;
+    if (BringChatForward(win)) return;
     if (win->uiState.aiChatVisible) {
         CloseAIChatPanelFromLabel(win);
         return;
@@ -3428,10 +3439,13 @@ void OnAIChatToggle(MainWindow* win, int providerId) {
         return;
     }
     if (win->uiState.aiChatVisible && win->aiChatProvider == providerId) {
-        CloseAIChatPanelFromLabel(win);
+        if (!BringChatForward(win)) {
+            CloseAIChatPanelFromLabel(win);
+        }
         return;
     }
     win->uiState.aiChatVisible = true;
+    win->uiState.sidePanelLast = SidePanel::AiChat;
     LoadConversations();
     SetPanelProvider(win, providerId);
     EnsureWebViewReady(win);

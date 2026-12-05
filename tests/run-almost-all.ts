@@ -416,6 +416,7 @@ import { testit as sidebarThumbnails } from "./sidebar-thumbnails.ts";
 import { testit as sidebarThumbnailsWheel } from "./sidebar-thumbnails-wheel.ts";
 import { testit as sidebarThumbnailsClose } from "./sidebar-thumbnails-close.ts";
 import { testit as sidebarLegacyPanels } from "./sidebar-legacy-panels.ts";
+import { testit as sidePanelsNarrow } from "./side-panels-narrow.ts";
 import { testit as issue6070 } from "./issue-6070.ts";
 import { testit as issue6371 } from "./issue-6371.ts";
 import { testit as issue6372 } from "./issue-6372.ts";
@@ -1072,6 +1073,7 @@ export const tests: NamedTest[] = [
   ["command-palette-thumbnails", commandPaletteThumbnails],
   ["sidebar-thumbnails-close", sidebarThumbnailsClose],
   ["sidebar-legacy-panels", sidebarLegacyPanels],
+  ["side-panels-narrow", sidePanelsNarrow],
   ["wheel-while-closing", wheelWhileClosing],
   ["hwheel-home", hwheelHome],
   ["tab-menu-close", tabMenuClose],

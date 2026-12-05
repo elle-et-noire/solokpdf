@@ -345,8 +345,11 @@ A narrow window narrows the sidebar (ADR-024): the document keeps 480 DIP,
 or 3/5 of a window too narrow for that, and the sidebar may drop below its
 150 DIP minimum to allow it. Wrapped titles take more lines. With the AI Chat
 panel open too, the two share what the document leaves, in proportion to
-their widths. `SidebarDx` and `AIChatSidebarDx` keep the widths the user
-chose, which come back when the window grows. Upstream kept 200 px for the
+their widths and each at least 150 DIP. If that leaves no room for both,
+the panel opened last stays and the other is hidden but stays open
+(ADR-027): it comes back when the window grows or its command is used
+again, which hides the other one. `SidebarDx` and `AIChatSidebarDx` keep
+the widths the user chose, which come back when the window grows. Upstream kept 200 px for the
 document and saved the narrowed width as the new choice.
 Search matches are filtered without highlighting the matched text.
 
