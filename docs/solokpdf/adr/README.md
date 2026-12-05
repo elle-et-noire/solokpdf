@@ -30,7 +30,10 @@ SolokPDF Win32 版のエンジンの役割分担、文書の所有権、互換�
 | [ADR-021 チャットの Vim 編集を個別に設定する](021-separate-chat-vim-editing.md)                | Accepted |
 | [ADR-022 文書 AI Chat の権限表示を起動時の判定にそろえる](022-resolve-chat-permissions.md)     | Accepted |
 | [ADR-023 AI Chat の会話を PDF タブから独立させる](023-decouple-chat-from-pdf-tabs.md)          | Accepted |
-| [ADR-024 閲覧ツールバーと目次の表示基準を揃える](024-align-reader-controls.md)                 | Proposed |
+| [ADR-024 閲覧画面の部品の表示基準を揃える](024-align-reader-controls.md)                       | Proposed |
+| [ADR-025 操作面を本文と別の色で示す](025-separate-chrome-surface.md)                           | Proposed |
+| [ADR-026 選択と使用中の状態を強調色で示す](026-mark-states-with-accent.md)                     | Proposed |
+| [ADR-027 画面の状態が変わっても操作の領域を増やさない](027-swap-chrome-content.md)             | Proposed |
 
 既存判断の根拠、見送り理由、検証結果と残件は[設計判断の棚卸し](inventory.md)を参照してください。
 

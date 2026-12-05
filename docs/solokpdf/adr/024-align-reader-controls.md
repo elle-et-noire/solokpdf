@@ -4,21 +4,28 @@ status: Proposed
 date: "2026-12-05"
 ---
 
-# ADR-024 閲覧ツールバーと目次の表示基準を揃える
+# ADR-024 閲覧画面の部品の表示基準を揃える
 
 ## 背景
 
 SolokPDF Win32 の既定ツールバーは、幅 430 ピクセルでも主要操作が 1 段に収まる。ページ番号欄と目次の検索欄は高さや内側余白が異なり、隣接する操作に共通の寸法基準がない。同じ幅で目次を開くとサイドバーが窓のほぼ半分を占め、本文が狭くなる。
 
+AI Chat パネルの選択欄、ボタン、入力欄は Windows 標準のコントロールで、枠と角、スクロールバーの形が自前で描くツールバーや目次と異なる。ツールバーのアイコンは線幅 1 の線画だが、タイトルバーのメニュー、タブやパネルを閉じるボタンは別々に描いており、線の太さが揃わない。目次のページ番号は章名と同じ色で、主従の差がない。
+
 ## 決定
 
-PDF 閲覧時の既定ツールバーと目次に、部品の役割ごとに共通の表示基準を適用する。入力欄の高さと内側余白、アイコンの表示サイズと線幅、ボタンや行の間隔を揃える。ホバー・押下・選択・キーボードフォーカスは、ライトとダークの両方で状態を見分けられるようにする。寸法は論理単位で定め、DPI に合わせて拡大する。
+PDF 閲覧時のツールバー、サイドバー、AI Chat パネルに、部品の役割ごとに共通の表示基準を適用する。入力欄、選択欄、ボタンは高さ、内側余白、枠、角の丸みを揃える。操作のアイコンは、タイトルバーのメニューと閉じるボタンを含めて、線幅と表示サイズを揃えた一つの系統にする。ボタンや行の間隔も揃える。ホバー・押下・選択・キーボードフォーカスは、ライトとダークの両方で状態を見分けられるようにする。寸法は論理単位で定め、DPI に合わせて拡大する。
+
+文字の大きさは Windows の既定と利用者の設定に従う。ページ番号などの補助情報は、主となる文字より弱い色で示す。
 
 窓が狭いときは、本文の表示幅を確保するよう目次の幅を調整する。章名は折り返しで読めるようにし、窓を広げれば利用者が指定した目次幅に戻す。
 
 ## 影響
 
-- 共通の表示基準を変えたときは両方の画面部品で見え方を確認する。配置とサイズの変更では、保存済みのツールバー設定、入力中の値、選択とフォーカスを保つ。
+- 共通の表示基準を変えたときは、適用先の画面部品すべてで見え方を確認する。配置とサイズの変更では、保存済みのツールバー設定、入力中の値、選択とフォーカスを保つ。
+- AI Chat の部品を揃える際は、キーボード操作、日本語入力、チャットの Vim 編集を保つ。
+- 利用者がツールバーに指定した SVG アイコンは、そのまま描く。アプリアイコンは製品の印として現行の図柄を保つ。
+- 補助情報の色は、読み取れるコントラストを下限として保つ。
 - 実装の受け入れ時に、通常幅と狭い幅、ライトとダーク、標準と拡大 DPI で確認する。既定ツールバーの 1 段表示、目次を開いた状態の本文幅、章名の折り返し、Tab キーで移動した先のフォーカス表示を確認する。
 
 ## 検討した案
@@ -29,11 +36,18 @@ PDF 閲覧時の既定ツールバーと目次に、部品の役割ごとに共�
 
 - 操作の順序とまとまり、狭い画面での優先順位。 [ADR-013 の決定](013-group-controls-by-task.md#決定)
 - 設定画面での入力欄と一覧の表示基準。 [ADR-019 の決定](019-share-settings-dialog-controls.md#決定)
+- チャット入力の Vim 編集。 [ADR-021 の決定](021-separate-chat-vim-editing.md#決定)
+- 操作面の色と境界。 [ADR-025 の決定](025-separate-chrome-surface.md#決定)
+- 選択と使用中の状態の色。 [ADR-026 の決定](026-mark-states-with-accent.md#決定)
 
 ## 参照
 
-2026-12-05 に Win32 Debug 版の閲覧画面と `2349920ae` の実装を照合した。狭い窓での表示は 2026-11-29 の確認を参照した。 [B82 の検証](../testing.md#reader-controls-b82)
+2026-12-05 に Win32 Debug 版の閲覧画面、Edit PDF、AI Chat を Light と Dark で撮影し、`79eed5dd7` の実装と照合した。狭い窓での表示は 2026-11-29 の確認を参照した。 [B82 の検証](../testing.md#reader-controls-b82)
 
 - ページ番号欄とツールバーの寸法。`BuildToolbarLayout`。 [Toolbar.cpp](../../../src/Toolbar.cpp)
 - 目次検索欄と章名の折り返し。`Search Bookmarks` の入力欄、`SidebarTree::SetWrapText`。 [TableOfContents.cpp](../../../src/TableOfContents.cpp) · [SidebarTree.cpp](../../../src/SidebarTree.cpp)
 - 目次と本文の幅の制約。`RelayoutFrame`。 [SumatraPDF.cpp](../../../src/SumatraPDF.cpp)
+- AI Chat の `DropDown`、`Edit`、`NewThemedButton`。 [AIChatPanel.cpp](../../../src/AIChatPanel.cpp) · [DropDown.cpp](../../../src/gui/win/DropDown.cpp)
+- ツールバーのアイコン（24 単位の枠、68 個中 64 個が線幅 1）、`DrawCaptionButton`、`VirtCloseButton`。 [SvgIcons.cpp](../../../src/shared/SvgIcons.cpp) · [SumatraPDF.cpp](../../../src/SumatraPDF.cpp) · [VirtCtrl.cpp](../../../src/gui/VirtCtrl.cpp)
+- 文字の大きさ。`GetAppFontSizeForDpi` と `UIFontSize`、`TreeFontSize`。 [AppSettings.cpp](../../../src/shared/AppSettings.cpp)
+- アプリアイコンの図柄。 [Theme-colored icon](../features.md#theme-colored-icon)
