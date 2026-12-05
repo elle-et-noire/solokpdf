@@ -137,9 +137,201 @@ void DropDown::PaintCtrl(HDC hdc) {
     RestoreDC(hdc, saved);
 }
 
+//--- the open list (ComboLBox) of a chrome drop-down: its rows are ours
+// (CBS_OWNERDRAWFIXED), its frame and scroll bar painted in the surface's colors
+
+// a row: a line of text and half the field's padding
+static int ListItemDy(DropDown* dd) {
+    CtrlMetrics m = DropDownMetrics(dd);
+    return m.dy - m.padY;
+}
+
+// the row's rounded highlight, inside the list's sides
+constexpr int kListRowInsetDip = 2;
+// the scroll thumb's width, centered in the scroll bar
+constexpr int kListThumbDxDip = 4;
+
+static HWND ListHwnd(HWND combo) {
+    COMBOBOXINFO info{sizeof(info)};
+    return GetComboBoxInfo(combo, &info) ? info.hwndList : nullptr;
+}
+
+// Paints r of hdc through a bitmap: no flicker, and gdiplus and Direct2D
+// paint into a bitmap reliably, unlike into a window DC
+template <typename Paint>
+static void PaintBuffered(HDC hdc, Rect r, Paint paint) {
+    if (r.IsEmpty()) {
+        return;
+    }
+    HDC mem = CreateCompatibleDC(hdc);
+    HBITMAP bmp = mem ? CreateMemoryBitmap(r.Size()) : nullptr;
+    HGDIOBJ prev = bmp ? SelectObject(mem, bmp) : nullptr;
+    if (prev) {
+        Gfx* gfx = GfxCreate(mem);
+        paint(gfx, Rect{0, 0, r.dx, r.dy});
+        delete gfx;
+        bool rtl = (GetLayout(hdc) & LAYOUT_RTL) != 0;
+        BitBlt(hdc, r.x, r.y, r.dx, r.dy, mem, 0, 0, SRCCOPY | (rtl ? NOMIRRORBITMAP : 0));
+        SelectObject(mem, prev);
+    }
+    DeleteObject(bmp);
+    if (mem) {
+        DeleteDC(mem);
+    }
+}
+
+// A row (ADR-026): the drop-down's current item in the selection color, the
+// one under the mouse or the keys in the hover step
+void DropDown::PaintListItem(DRAWITEMSTRUCT* dis) {
+    // the closed drop-down is all ours (PaintCtrl)
+    if (dis->itemState & ODS_COMBOBOXEDIT) {
+        HwndInvalidate(hwnd);
+        return;
+    }
+    const Color* cols = CtrlPalette(ctrlSurface);
+    CtrlMetrics m = DropDownMetrics(this);
+    int idx = (int)dis->itemID;
+    bool current = idx >= 0 && idx == listSel;
+    bool hot = idx >= 0 && (dis->itemState & ODS_SELECTED) != 0;
+    TempStr text;
+    LRESULT n = idx >= 0 ? SendMessageW(hwnd, CB_GETLBTEXTLEN, idx, 0) : 0;
+    if (n > 0) {
+        WCHAR* buf = AllocArrayTemp<WCHAR>((int)n + 1);
+        SendMessageW(hwnd, CB_GETLBTEXT, idx, (LPARAM)buf);
+        text = ToUtf8Temp(WStr(buf, (int)n));
+    }
+    bool rtl = HwndIsRtl(hwnd);
+    PaintBuffered(dis->hDC, ToRect(dis->rcItem), [&](Gfx* gfx, Rect r) {
+        gfx->FillRect(r, cols[kColCtrlFill]);
+        Rect row = r;
+        row.Inflate(-DpiScaleByDpi(m.dpi, kListRowInsetDip), -m.edge);
+        Color textCol = cols[kColCtrlText];
+        if (current) {
+            gfx->FillRoundShape(row, (float)m.radius, cols[kColCtrlSel]);
+            textCol = cols[kColCtrlSelText];
+        } else if (hot) {
+            gfx->FillRoundShape(row, (float)m.radius, cols[kColCtrlHover]);
+        }
+        Rect tr = r;
+        tr.SubLR(m.padX, m.padX);
+        u32 flags = gfxTextVCenter | gfxTextSingleLine | gfxTextEllipsis;
+        if (rtl) {
+            flags |= gfxTextRight | gfxTextRtl;
+        }
+        gfx->DrawText(text, tr, flags, font, textCol);
+    });
+}
+
+// The list's border in the field's edge color and its scroll bar as a thumb on
+// the field's fill, into hdc in window coords
+static void PaintListFrame(DropDown* dd, HWND list, HDC hdc) {
+    // drawn left to right in screen-relative coords
+    int saved = SaveDC(hdc);
+    SetLayout(hdc, 0);
+    Rect wr = HwndWindowRect(list);
+    Point origin = HwndClientToScreen(list, {});
+    Rect cr = HwndClientRect(list);
+    if (HwndIsRtl(list)) {
+        origin.x -= cr.dx;
+    }
+    cr.x = origin.x - wr.x;
+    cr.y = origin.y - wr.y;
+    ExcludeClipRect(hdc, cr.x, cr.y, cr.Right(), cr.Bottom());
+
+    Rect thumb;
+    SCROLLBARINFO sbi{sizeof(sbi)};
+    DWORD hidden = STATE_SYSTEM_INVISIBLE | STATE_SYSTEM_OFFSCREEN | STATE_SYSTEM_UNAVAILABLE;
+    CtrlMetrics m = DropDownMetrics(dd);
+    if (GetScrollBarInfo(list, OBJID_VSCROLL, &sbi) && !(sbi.rgstate[0] & hidden)) {
+        Rect sb = ToRect(sbi.rcScrollBar);
+        int dx = std::min(DpiScaleByDpi(m.dpi, kListThumbDxDip), sb.dx);
+        thumb = {sb.x - wr.x + (sb.dx - dx) / 2, sb.y - wr.y + sbi.xyThumbTop, dx, sbi.xyThumbBottom - sbi.xyThumbTop};
+    }
+    const Color* cols = CtrlPalette(dd->ctrlSurface);
+    PaintBuffered(hdc, {0, 0, wr.dx, wr.dy}, [&](Gfx* gfx, Rect r) {
+        gfx->FillRect(r, cols[kColCtrlEdge]);
+        // the border is as wide as the non-client strip above the rows
+        Rect inner = r;
+        inner.Inflate(-cr.y, -cr.y);
+        gfx->FillRect(inner, cols[kColCtrlFill]);
+        if (!thumb.IsEmpty()) {
+            gfx->FillRoundShape(thumb, (float)thumb.dx / 2, cols[kColCtrlThumb]);
+        }
+    });
+    RestoreDC(hdc, saved);
+}
+
+// Windows draws the scroll bar again outside WM_NCPAINT as it scrolls; this
+// follows those messages
+static void PaintListNc(DropDown* dd, HWND list) {
+    HDC hdc = GetWindowDC(list);
+    if (!hdc) {
+        return;
+    }
+    PaintListFrame(dd, list, hdc);
+    ReleaseDC(list, hdc);
+}
+
+// the messages after which Windows may have drawn the list's scroll bar
+static bool ListMayScroll(UINT msg) {
+    switch (msg) {
+        case WM_VSCROLL:
+        case WM_MOUSEWHEEL:
+        case WM_KEYDOWN:
+        case WM_TIMER:
+        case WM_MOUSEMOVE:
+        case WM_NCLBUTTONDOWN:
+        case WM_NCLBUTTONUP:
+        case WM_NCLBUTTONDBLCLK:
+        case WM_NCMOUSEMOVE:
+        case WM_SIZE:
+        case LB_SETTOPINDEX:
+        case LB_SETCURSEL:
+            return true;
+    }
+    return false;
+}
+
+static LRESULT CALLBACK ChromeListProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR id, DWORD_PTR data) {
+    auto* dd = (DropDown*)data;
+    switch (msg) {
+        case WM_NCDESTROY:
+            RemoveWindowSubclass(hwnd, ChromeListProc, id);
+            break;
+        case WM_NCPAINT:
+            PaintListNc(dd, hwnd);
+            return 0;
+        // the opening animation shows what the list prints
+        case WM_PRINT: {
+            LRESULT res = DefSubclassProc(hwnd, msg, wp, lp & ~PRF_NONCLIENT);
+            if (lp & PRF_NONCLIENT) {
+                PaintListFrame(dd, hwnd, (HDC)wp);
+            }
+            return res;
+        }
+        case WM_ERASEBKGND: {
+            Color fill = CtrlPalette(dd->ctrlSurface)[kColCtrlFill];
+            PaintBuffered((HDC)wp, HwndClientRect(hwnd), [&](Gfx* gfx, Rect r) { gfx->FillRect(r, fill); });
+            return TRUE;
+        }
+        // the item it opens on is the drop-down's current one
+        case WM_WINDOWPOSCHANGING:
+            if (((WINDOWPOS*)lp)->flags & SWP_SHOWWINDOW) {
+                dd->listSel = CbGetCurrentSelection(dd->hwnd);
+            }
+            break;
+    }
+    LRESULT res = DefSubclassProc(hwnd, msg, wp, lp);
+    if (ListMayScroll(msg)) {
+        PaintListNc(dd, hwnd);
+    }
+    return res;
+}
+
 // the closed drop-down as tall as the chrome's field: the native height follows
 // the selection field's item height plus its own borders
 void DropDown::FitCtrlHeight() {
+    CbSetItemHeight(hwnd, 0, ListItemDy(this));
     int want = DropDownMetrics(this).dy;
     int itemDy = (int)SendMessageW(hwnd, CB_GETITEMHEIGHT, (WPARAM)-1, 0);
     for (int i = 0; i < 2; i++) {
@@ -210,6 +402,13 @@ static LRESULT CALLBACK ChromeDropDownProc(HWND hwnd, UINT msg, WPARAM wp, LPARA
     switch (msg) {
         case WM_NCDESTROY:
             RemoveWindowSubclass(hwnd, ChromeDropDownProc, id);
+            break;
+        // the open list's rows, which it sends through us
+        case WM_DRAWITEM:
+            if (((DRAWITEMSTRUCT*)lp)->hwndItem == hwnd) {
+                dd->PaintListItem((DRAWITEMSTRUCT*)lp);
+                return TRUE;
+            }
             break;
         case WM_ERASEBKGND:
             return TRUE;
@@ -395,6 +594,11 @@ void DropDown::OnMessageReflect(ControlBase::MessageReflectEvent* ev) {
         }
         return;
     }
+    if (ctrlSurface != CtrlSurface::None && ev->msg == WM_DRAWITEM) {
+        PaintListItem((DRAWITEMSTRUCT*)ev->lparam);
+        ev->result = TRUE;
+        return;
+    }
     if (ev->msg == WM_CTLCOLOREDIT || ev->msg == WM_CTLCOLORSTATIC || ev->msg == WM_CTLCOLORLISTBOX) {
         HDC hdc = (HDC)ev->wparam;
         if (!IsSpecialColor(textColor)) {
@@ -426,6 +630,9 @@ HWND DropDown::Create(const CreateArgs& args) {
         static UINT nextId = 0x500;
         cargs.ctrlId = (HMENU)(INT_PTR)nextId++;
     }
+    if (args.ctrlSurface != CtrlSurface::None) {
+        cargs.style |= CBS_OWNERDRAWFIXED | CBS_HASSTRINGS;
+    }
     cargs.className = WC_COMBOBOX;
     cargs.font = args.font;
 
@@ -449,6 +656,11 @@ HWND DropDown::Create(const CreateArgs& args) {
     ctrlSurface = args.ctrlSurface;
     if (ctrlSurface != CtrlSurface::None) {
         SetWindowSubclass(hwnd, ChromeDropDownProc, 1, (DWORD_PTR)this);
+        if (HWND list = ListHwnd(hwnd)) {
+            // a classic scroll bar: a themed one redraws on hover
+            SetWindowTheme(list, L"", L"");
+            SetWindowSubclass(list, ChromeListProc, 1, (DWORD_PTR)this);
+        }
         ApplyCtrlColors(this);
         FitCtrlHeight();
     }

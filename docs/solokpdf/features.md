@@ -359,6 +359,11 @@ Settings, Sign Document, Add Favorite, Change Color, Open from URL, the
 password prompt, Save Tab Group, the online API key, the PDF tools' and Save
 Image's destination, Merge's page and PDF Script's arguments) take it too, as
 tall as the drop-downs beside them (before: a bare field over a hairline).
+The open list of these drop-downs and the chrome's has the field's fill, text
+and outline color; the current item is in the selection color (ADR-026), the
+one under the mouse or the keys in the hover step, both in rounded corners;
+its scroll bar is a 4 DIP thumb in the theme's thumb color (before: Windows'
+list, white in Light, with a classic or darkmodelib scroll bar).
 The read-only boxes (the setting help of Configure Restricted Use and the
 command palette, the Annotations window's note) and the text viewers (PDF
 Info, the outline, errors, fonts, render and cache info) are framed and padded

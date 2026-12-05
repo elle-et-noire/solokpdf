@@ -995,6 +995,8 @@ struct DropDown : ControlBase {
     bool suppressNotify = false;
     // the mouse is over the chrome drop-down or its edit
     bool ctrlHover = false;
+    // the item selected when the list opened
+    int listSel = -1;
 
     DropDown();
     ~DropDown() override = default;
@@ -1011,6 +1013,7 @@ struct DropDown : ControlBase {
     void SetItemsSeqStrings(SeqStrings items);
     void SetCursorId(LPWSTR);
     void PaintCtrl(HDC);
+    void PaintListItem(DRAWITEMSTRUCT*);
     void FitCtrlHeight();
     void PlaceCtrlEdit();
     void SetCtrlHover(bool);

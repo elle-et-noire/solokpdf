@@ -212,6 +212,10 @@ enum {
     kColCtrlFocus,
     // a check mark or radio dot on that fill
     kColCtrlOnAccent,
+    // a drop-down's open list: the current item and its text, the scroll thumb
+    kColCtrlSel,
+    kColCtrlSelText,
+    kColCtrlThumb,
     kColCtrlCount,
 };
 extern Color gColsCtrlChrome[kColCtrlCount];

@@ -324,7 +324,8 @@ const BM_GETCHECK = 0xf0;
 // editable drop-down's edit sits padX inside the frame, past the focus ring.
 // An unchecked box or radio button has the dialog's fill inside its outline
 // (native in Light: white). A field is as tall as the drop-downs beside it (a
-// bare field over a hairline: no outline, and shorter).
+// bare field over a hairline: no outline, and shorter). The first drop-down's
+// list opens in the same colors (checkOpenList).
 async function checkDialogFields(dir: string, pdf: string): Promise<void> {
   const { proc, client, frame } = await launchControlled(["-appdata", dir, pdf]);
   try {
@@ -379,6 +380,12 @@ async function checkDialogFields(dir: string, pdf: string): Promise<void> {
                 `${theme}: ${cmd} ${cls} ${i} is not the chrome one: bg=${bg} corner=${corner} edge=${edge} fill=${fill}`,
               );
             }
+            // a focused one's outline is the focus ring
+            const focus = getFocusedHwnd(dialog);
+            const focused = focus === ctrl || getParentWindow(focus) === ctrl;
+            if (cls === "ComboBox" && i === 0 && !focused) {
+              await checkOpenList(ctrl, proc.pid!, dir, bg, edge, `${theme}: ${cmd}`);
+            }
             const edit = findChildWindow(ctrl, "Edit");
             const editX = edit ? getWindowRect(edit).left - r.left : 0;
             const minEditX = 5;
@@ -402,6 +409,44 @@ async function checkDialogFields(dir: string, pdf: string): Promise<void> {
   } finally {
     client.close();
     await killAndWait(proc);
+  }
+}
+
+const CB_SHOWDROPDOWN = 0x14f;
+
+// A chrome drop-down's open list has the dialog's fill inside a border in the
+// drop-down's outline color (native: white in Light, a black or gray border)
+async function checkOpenList(combo: number, pid: number, dir: string, fill: string, edge: string, what: string) {
+  postMessage(combo, CB_SHOWDROPDOWN, 1, 0);
+  const list = await pollUntil(
+    () => {
+      let found = 0;
+      enumWindows((h) => {
+        if (getWindowPid(h) === pid && isWindowVisible(h) && getClassName(h) === "ComboLBox") found = h;
+        return !found;
+      });
+      return found;
+    },
+    Boolean,
+    { error: `${what}: the drop-down's list did not open` },
+  );
+  await sleep(200);
+  const r = getWindowRect(list);
+  const path = join(dir, "open-list.png");
+  const captured = captureWindowDCRegionToPng(list, 0, 0, r.right - r.left, r.bottom - r.top, path);
+  sendMessage(combo, CB_SHOWDROPDOWN, 0, 0);
+  if (!captured) throw new Error(`capture failed: ${path}`);
+  const img = loadPng(path);
+  const at = (x: number, y: number): string => {
+    const p = (y * img.w + x) * img.nComp;
+    return Array.from(img.data.subarray(p, p + 3))
+      .map((v) => v.toString(16).padStart(2, "0"))
+      .join("");
+  };
+  const midY = Math.floor(img.h / 2);
+  const [border, inside] = [at(0, midY), at(1, midY)];
+  if (border !== edge || inside !== fill) {
+    throw new Error(`${what}: the open list is native: border=${border} (edge ${edge}), fill=${inside} (${fill})`);
   }
 }
 

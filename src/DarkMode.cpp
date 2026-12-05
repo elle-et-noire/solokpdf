@@ -139,6 +139,9 @@ static void SetCtrlPalette(Color* cols, Color surface, Color fill, Color edge) {
     // a check mark in the field's color, as Windows', while it stands out
     Color best = ContrastRatio(kColBlack, accent) > ContrastRatio(kColWhite, accent) ? kColBlack : kColWhite;
     cols[kColCtrlOnAccent] = ContrastRatio(fill, accent) >= kMinMarkContrast ? fill : best;
+    cols[kColCtrlSel] = ThemeSelectionBg(fill);
+    cols[kColCtrlSelText] = ThemeSelectionText(cols[kColCtrlSel], cols[kColCtrlText]);
+    cols[kColCtrlThumb] = ThemeScrollbarThumbColorOn(fill);
 }
 
 void ThemeApplyPlatformColors() {
