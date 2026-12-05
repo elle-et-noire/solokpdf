@@ -8,6 +8,7 @@ import {
   findCanvas,
   killAndWait,
   launchControlled,
+  sendCommand,
   sendCommandSync,
   waitToolWindow,
 } from "./win-automation";
@@ -37,6 +38,7 @@ import {
   VK_RETURN,
   WM_GETTEXTLENGTH,
   WM_KEYDOWN,
+  WM_CLOSE,
   WM_KEYUP,
 } from "./winapi";
 
@@ -305,6 +307,77 @@ async function checkChromeControls(dir: string, pdf: string): Promise<void> {
   }
 }
 
+// dialogs whose drop-downs take the chrome look on the dialog's surface
+const kDialogDropDowns = ["CmdChangeTheme", "CmdConfigurePageGrid", "CmdConvertPdfToImages", "CmdSetInverseSearch"];
+
+// A dialog's drop-downs are chrome ones on its surface: rounded, so the corner
+// shows the dialog's color, with an outline and the dialog's fill inside
+// (native: a square border in the corner). An editable one's edit sits padX
+// inside the frame, past the focus ring.
+async function checkDialogDropDowns(dir: string, pdf: string): Promise<void> {
+  const { proc, client, frame } = await launchControlled(["-appdata", dir, pdf]);
+  try {
+    await client.waitForRenderIdle();
+    for (const theme of ["Light", "Dark"]) {
+      const res = await client.request(ControlCommand.TestInvokeCommand, [`CmdSetTheme ${theme}`]);
+      if (res[0] !== 0) throw new Error(`theme change failed: ${theme}: ${res[1]}`);
+      await sleep(300);
+      for (const cmd of kDialogDropDowns) {
+        const before = new Set<number>();
+        enumWindows((hwnd) => (before.add(hwnd), true));
+        // posted: a modal dialog runs its own loop
+        sendCommand(frame, cmdId(cmd));
+        const dialog = await waitToolWindow(client, proc.pid!, cmd, { before });
+        if (!dialog) throw new Error(`${theme}: ${cmd} did not open`);
+        const combos = await pollUntil(
+          () => {
+            const found: number[] = [];
+            enumChildWindows(dialog, (hwnd) => (getClassName(hwnd) === "ComboBox" && found.push(hwnd), true));
+            return found;
+          },
+          (found) => found.length > 0,
+          { error: `${theme}: ${cmd} has no drop-down` },
+        );
+        await sleep(300);
+        const path = join(dir, `dialog-${cmd}.png`);
+        if (!captureDialog(dialog, path)) throw new Error(`capture failed: ${path}`);
+        const img = loadPng(path);
+        const origin = clientToScreen(dialog, 0, 0);
+        const at = (x: number, y: number): string => {
+          const p = (y * img.w + x) * img.nComp;
+          return Array.from(img.data.subarray(p, p + 3))
+            .map((v) => v.toString(16).padStart(2, "0"))
+            .join("");
+        };
+        for (const [i, combo] of combos.entries()) {
+          const r = getWindowRect(combo);
+          const [x, y, midY] = [r.left - origin.x, r.top - origin.y, Math.floor((r.top + r.bottom) / 2) - origin.y];
+          const [bg, corner, edge, fill] = [at(x - 2, midY), at(x, y), at(x, midY), at(x + 3, midY)];
+          if (corner !== bg || fill !== bg || edge === bg) {
+            throw new Error(
+              `${theme}: ${cmd} drop-down ${i} is not the chrome one: bg=${bg} corner=${corner} edge=${edge} fill=${fill}`,
+            );
+          }
+          const edit = findChildWindow(combo, "Edit");
+          const editX = edit ? getWindowRect(edit).left - r.left : 0;
+          const minEditX = 5;
+          if (edit && editX < minEditX) throw new Error(`${theme}: ${cmd} drop-down ${i}'s edit at x=${editX}`);
+        }
+        console.log(`${theme}: ${cmd}: ${combos.length} chrome drop-downs`);
+        postMessage(dialog, WM_CLOSE, 0, 0);
+        await pollUntil(
+          () => isWindowVisible(dialog),
+          (v) => !v,
+          { error: `${cmd} did not close` },
+        );
+      }
+    }
+  } finally {
+    client.close();
+    await killAndWait(proc);
+  }
+}
+
 function edits(frame: number): number[] {
   const toolbar: number[] = [];
   const sidebar: number[] = [];
@@ -339,6 +412,11 @@ export async function testit(): Promise<void> {
       ` TextColor = #ffffff\n BackgroundColor = #193247\n ControlBackgroundColor = #52739b\n` +
       ` LinkColor = #ffffff\n ColorizeControls = true\n ]\n]\n`,
   );
+
+  if (process.argv.includes("--dialogs-only")) {
+    await checkDialogDropDowns(dir, pdf);
+    return;
+  }
 
   const { proc, client, frame } = await launchControlled(["-appdata", dir, pdf]);
   try {
@@ -497,6 +575,7 @@ export async function testit(): Promise<void> {
   }
   await checkChapterEdit();
   await checkChromeControls(dir, pdf);
+  await checkDialogDropDowns(dir, pdf);
 }
 
 if (import.meta.main) {

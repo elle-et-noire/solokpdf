@@ -558,9 +558,11 @@ void AdvancedSettingsWnd::DrawListBoxItem(VirtListBox::DrawItemEvent* ev) {
     DrawMaybeHighlightedText(gfx, rcName, m->Item(ev->itemIndex), filterWords, highlighted, colBg, isRtl, false,
                              nameFmt, font, colText);
 
-    // an in-place editor covers the value; only its underline shows
+    // an in-place editor covers the value; only an edit's underline shows, a drop-down has its frame
     if (row.itemIdx == editItemIdx) {
-        gfx->FillRect({rcVal.x, rcVal.Bottom() - 1, rcVal.dx, 1}, colText);
+        if (!dropDownValue) {
+            gfx->FillRect({rcVal.x, rcVal.Bottom() - 1, rcVal.dx, 1}, colText);
+        }
         return;
     }
 
@@ -701,6 +703,13 @@ CommonEdit AdvancedSettingsWnd::EditorForRow(int rowIdx) const {
     return model->rows[rowIdx].sectionIdx == commonSectionIdx || edit == CommonEdit::Theme ? edit : CommonEdit::None;
 }
 
+// the closed drop-down, as tall as a field, centered on the value's row
+static Rect CenterDropDownIn(DropDown* dd, Rect r) {
+    int dy = HwndWindowRect(dd->hwnd).dy;
+    r.y += std::max(r.dy - dy, 0) / 2;
+    return r;
+}
+
 void AdvancedSettingsWnd::BeginEditEnum(int idx) {
     CancelEditValue();
     SettingItem* item = items[idx];
@@ -713,6 +722,7 @@ void AdvancedSettingsWnd::BeginEditEnum(int idx) {
     args.font = GetFont();
     commonEdit = EditorForRow(listBox->GetCurrentSelection());
     args.isEditable = commonEdit == CommonEdit::Zoom || commonEdit == CommonEdit::Inverse;
+    args.ctrlSurface = CtrlSurface::Dialog;
     auto* c = new DropDown();
     // Suppress re-entrant CancelEditValue / CloseEnumEdit while Create and
     // CB_SHOWDROPDOWN pump messages (filter EN_CHANGE was freeing c mid-flight).
@@ -779,6 +789,7 @@ void AdvancedSettingsWnd::BeginEditEnum(int idx) {
     dropDownValue = c;
     editItemIdx = idx;
     str::ReplaceWithCopy(&dropDownOrigVal, item->strVal);
+    r = CenterDropDownIn(c, r);
     SetWindowPos(c->hwnd, HWND_TOP, r.x, r.y, r.dx, r.dy, SWP_SHOWWINDOW);
     HwndSetFocus(c->hwnd);
     SendMessageW(c->hwnd, CB_SHOWDROPDOWN, TRUE, 0);
@@ -818,6 +829,7 @@ void AdvancedSettingsWnd::RelayoutInPlaceEditor() {
         h = editValue->hwnd;
     } else if (dropDownValue) {
         h = dropDownValue->hwnd;
+        r = CenterDropDownIn(dropDownValue, r);
     }
     if (h) {
         SetWindowPos(h, HWND_TOP, r.x, r.y, r.dx, r.dy, SWP_NOACTIVATE);

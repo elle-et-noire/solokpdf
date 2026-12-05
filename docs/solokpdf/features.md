@@ -348,7 +348,12 @@ palette (upstream: borderless; before: a 1 px border without hover or focus
 ring, and the Find window's box native white in Light). Navigate Files in
 Folder's path editor, the Measure window's fields and tool drop-down, the
 Annotations window's filter and the annotation note editor (raised, as its bar)
-take it too (before: a native 1 px border).
+take it too (before: a native 1 px border). So do the drop-downs of Change
+Theme, eBook Settings, Page Grid, the PDF tools, Sign Document, Translate,
+Inverse Search, Save Image and Advanced Settings' value editor, which shows
+its frame instead of the edit's underline (before: Windows' drop-downs). An
+editable drop-down keeps its text inside the frame after a theme change
+(before: darkmodelib's restyle moved it over the focus ring).
 
 The Windows bookmark tree uses the virtual sidebar control and follows the
 document's `Scrollbars` setting. Long titles scroll horizontally by default.

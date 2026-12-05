@@ -416,6 +416,7 @@ static DropDown* NewFormatDropDown(HWND parent, PlatformFont* font) {
     args.parent = parent;
     args.font = font;
     args.isRtl = IsUIRtl();
+    args.ctrlSurface = CtrlSurface::Dialog;
     dd->Create(args);
     StrVec items;
     for (int i = 0; i < kConvertImageFormatCount; i++) {
@@ -423,7 +424,6 @@ static DropDown* NewFormatDropDown(HWND parent, PlatformFont* font) {
     }
     dd->SetItems(items);
     CbSetCurrentSelection(dd, 0);
-    dd->SetColors(ThemeWindowTextColor(), ThemeWindowControlBackgroundColor());
     return dd;
 }
 
@@ -1316,6 +1316,7 @@ static DropDown* NewPageSizeDropDown(HWND parent, PlatformFont* font) {
     args.parent = parent;
     args.font = font;
     args.isRtl = IsUIRtl();
+    args.ctrlSurface = CtrlSurface::Dialog;
     dd->Create(args);
     StrVec items;
     for (const EbookPdfPageSize& ps : kEbookPdfPageSizes) {
@@ -1323,7 +1324,6 @@ static DropDown* NewPageSizeDropDown(HWND parent, PlatformFont* font) {
     }
     dd->SetItems(items);
     CbSetCurrentSelection(dd, 0);
-    dd->SetColors(ThemeWindowTextColor(), ThemeWindowControlBackgroundColor());
     return dd;
 }
 
@@ -1334,6 +1334,7 @@ static DropDown* NewFontSizeCombo(HWND parent, PlatformFont* font) {
     args.font = font;
     args.isRtl = IsUIRtl();
     args.isEditable = true;
+    args.ctrlSurface = CtrlSurface::Dialog;
     auto* dd = new DropDown();
     dd->Create(args);
     StrVec items;
@@ -1342,7 +1343,6 @@ static DropDown* NewFontSizeCombo(HWND parent, PlatformFont* font) {
     }
     dd->SetItems(items);
     dd->SetText(fmt("%d", kEbookPdfDefaultFontSize));
-    dd->SetColors(ThemeWindowTextColor(), ThemeWindowControlBackgroundColor());
     return dd;
 }
 
@@ -1490,6 +1490,7 @@ static DropDown* NewDpiCombo(HWND parent, PlatformFont* font, int dpi) {
     args.font = font;
     args.isRtl = IsUIRtl();
     args.isEditable = true;
+    args.ctrlSurface = CtrlSurface::Dialog;
     auto* dd = new DropDown();
     dd->Create(args);
 
@@ -1499,7 +1500,6 @@ static DropDown* NewDpiCombo(HWND parent, PlatformFont* font, int dpi) {
     }
     dd->SetItems(items);
     dd->SetText(fmt("%d", dpi));
-    dd->SetColors(ThemeWindowTextColor(), ThemeWindowControlBackgroundColor());
     return dd;
 }
 

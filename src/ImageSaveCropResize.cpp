@@ -2255,6 +2255,7 @@ void ShowImageEditWindow(HWND parent, ImageEditMode mode, Str filePath, Rendered
         DropDown::CreateArgs args;
         args.parent = hwnd;
         args.font = ew->font;
+        args.ctrlSurface = CtrlSurface::Dialog;
         dd->Create(args);
         StrVec items;
         int defaultDdIdx = 0;

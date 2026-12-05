@@ -282,6 +282,7 @@ bool ChangeThemeWnd::Create(MainWindow* mainWin) {
         args.parent = hwnd;
         args.font = fontText;
         args.isRtl = isRtl;
+        args.ctrlSurface = CtrlSurface::Dialog;
         auto* c = new DropDown();
         c->Create(args);
         c->SetItemsSeqStrings(gDocumentColorsFollowThemeNames);

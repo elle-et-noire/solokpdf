@@ -14,6 +14,7 @@
 #include "gui/win/WinGui.h"
 #include "gui/PlatformFont.h"
 #include "gui/Gfx.h"
+#include "gui/GuiColors.h"
 #include "gui/VirtCtrl.h"
 
 #include "Settings.h"
@@ -570,6 +571,7 @@ bool SelectionTranslateWnd::Create(HWND owner, Str selText, Str title) {
             args.font = fontText;
             args.isEditable = editable;
             args.isRtl = isRtl;
+            args.ctrlSurface = CtrlSurface::Dialog;
             auto* d = new DropDown();
             d->Create(args);
             return d;

@@ -10,6 +10,7 @@
 #include "gui/win/WinGui.h"
 #include "gui/PlatformFont.h"
 #include "gui/Gfx.h"
+#include "gui/GuiColors.h"
 #include "gui/VirtCtrl.h"
 
 #include "Settings.h"
@@ -425,6 +426,7 @@ bool EbookSettingsWnd::Create(MainWindow* mainWin) {
         args.font = fontText;
         args.isRtl = isRtl;
         args.isEditable = true;
+        args.ctrlSurface = CtrlSurface::Dialog;
         ddFont = new DropDown();
         ddFont->Create(args);
         ddFont->onTextChanged = MkMethod0<EbookSettingsWnd, &EbookSettingsWnd::OnControlChanged>(this);
