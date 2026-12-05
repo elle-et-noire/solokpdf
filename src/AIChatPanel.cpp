@@ -2684,6 +2684,33 @@ static LRESULT CALLBACK WndProcAIChatInput(HWND hwnd, UINT msg, WPARAM wp, LPARA
     return DefSubclassProc(hwnd, msg, wp, lp);
 }
 
+// the panel's stops in the frame's Tab ring, in layout order
+void CollectAIChatTabStops(MainWindow* win, Vec<TabStop>& out) {
+    if (!win->hwndAiChatBox || !HwndIsVisible(win->hwndAiChatBox) || !win->aiChatLayout) return;
+    CollectTabStops(win->aiChatLayout, out);
+}
+
+VirtCtrl* AIChatVirtFocus(MainWindow* win) {
+    if (!win->aiChatRoot || GetFocus() != win->hwndAiChatBox) return nullptr;
+    return win->aiChatRoot->focused;
+}
+
+// focuses a virtual control of the panel; nullptr takes the virtual focus away
+void FocusAIChatVirt(MainWindow* win, VirtCtrl* w) {
+    if (!win->aiChatRoot) return;
+    win->aiChatRoot->SetFocus(w);
+    if (w) HwndSetFocus(win->hwndAiChatBox);
+}
+
+// Tab in the panel's controls, not in the transcript's page nor an IME
+// composition, which take it themselves
+bool AIChatTakesTab(MainWindow* win, HWND hwnd) {
+    HWND box = win ? win->hwndAiChatBox : nullptr;
+    if (!box || (hwnd != box && !IsChild(box, hwnd)) || win->aiChatComposing) return false;
+    HWND page = win->aiChatWebView ? win->aiChatWebView->hwnd : nullptr;
+    return !page || (hwnd != page && !IsChild(page, hwnd));
+}
+
 void RestoreAIChatInputFocus(MainWindow* win) {
     if (!win->aiChatRestoreInputFocus || GetActiveWindow() != win->hwndFrame) return;
     win->aiChatRestoreInputFocus = false;

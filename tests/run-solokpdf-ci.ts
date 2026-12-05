@@ -119,6 +119,7 @@ import { testit as sidebarLegacyPanels } from "./sidebar-legacy-panels.ts";
 import { testit as sidePanelsNarrow } from "./side-panels-narrow.ts";
 import { testit as sidebarHomeFavorites } from "./sidebar-home-favorites.ts";
 import { testit as aiChatNarrowWrap } from "./ai-chat-narrow-wrap.ts";
+import { testit as aiChatTabFocus } from "./ai-chat-tab-focus.ts";
 
 import { testit as upstreamD14 } from "./ad-hoc-pdfium-d14.ts";
 
@@ -133,6 +134,7 @@ const tests: NamedTest[] = [
   ["side-panels-narrow", sidePanelsNarrow],
   ["sidebar-home-favorites", sidebarHomeFavorites],
   ["ai-chat-narrow-wrap", aiChatNarrowWrap],
+  ["ai-chat-tab-focus", aiChatTabFocus],
   ["ad-hoc-e98-anchored-popups", anchoredPopupsE98],
   ["ad-hoc-e128-busy-render", busyRenderE128],
   ["ad-hoc-pdfium-d14", upstreamD14],

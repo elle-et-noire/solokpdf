@@ -8895,44 +8895,71 @@ void ExitFullScreen(MainWindow* win) {
     EndFrameRedrawSuppression(win);
 }
 
+// one stop of the frame's Tab ring: a window, or a virtual control in one
+struct FrameFocusStop {
+    HWND hwnd = nullptr;
+    VirtCtrl* vwnd = nullptr;
+};
+
+// the stop that has the focus, -1 if none; a combo's inner edit counts as the combo
+static int FocusedStopIdx(MainWindow* win, Vec<FrameFocusStop>& ring) {
+    HWND focus = GetFocus();
+    VirtCtrl* virtFocus = AIChatVirtFocus(win);
+    for (int i = 0; i < len(ring); i++) {
+        if (virtFocus && ring[i].vwnd == virtFocus) {
+            return i;
+        }
+    }
+    for (HWND h = focus; h; h = GetParent(h)) {
+        // a window of the frame that is no stop isn't the frame's stop either
+        if (h == win->hwndFrame && h != focus) {
+            break;
+        }
+        for (int i = 0; i < len(ring); i++) {
+            if (!ring[i].vwnd && ring[i].hwnd == h) {
+                return i;
+            }
+        }
+    }
+    return -1;
+}
+
 void AdvanceFocus(MainWindow* win) {
-    // Tab order: Frame -> Chapter -> Page -> Find -> ToC -> Favorites -> Frame -> ...
+    // Tab order: Frame -> Chapter -> Page -> Sidebar -> AI Chat's controls -> Frame -> ...
 
     bool hasToolbar = !win->IsFullScreenOrPresentation() && gSettings->showToolbar && win->IsDocLoaded();
     int direction = IsShiftPressed() ? -1 : 1;
 
-    constexpr int kMaxWindows = 7;
-    HWND tabOrder[kMaxWindows] = {win->hwndFrame};
-    int nWindows = 1;
+    Vec<FrameFocusStop> ring;
+    VecAppend(ring, FrameFocusStop{win->hwndFrame});
     if (hasToolbar && ShowChapterUi(win->ctrl) && win->chapterEdit) {
-        tabOrder[nWindows++] = win->chapterEdit->hwnd;
+        VecAppend(ring, FrameFocusStop{win->chapterEdit->hwnd});
     }
     if (hasToolbar && win->pageEdit) {
-        tabOrder[nWindows++] = win->pageEdit->hwnd;
+        VecAppend(ring, FrameFocusStop{win->pageEdit->hwnd});
     }
     // note: the find edit is no longer in the toolbar tab order; it lives in the
     // floating findBar and is reached via Ctrl+F / the search toolbar icon
     if (win->uiState.sidebarVisible) {
-        tabOrder[nWindows++] = SidebarPanelFocusHwnd(win->sidebarPanel);
+        VecAppend(ring, FrameFocusStop{SidebarPanelFocusHwnd(win->sidebarPanel)});
     }
-    ReportIf(nWindows > kMaxWindows);
+    Vec<TabStop> chatStops;
+    CollectAIChatTabStops(win, chatStops);
+    for (TabStop& ts : chatStops) {
+        VecAppend(ring, ts.vwnd ? FrameFocusStop{win->hwndAiChatBox, ts.vwnd} : FrameFocusStop{ts.ctrl->hwnd});
+    }
 
-    // find the currently focused element
-    HWND focused = GetFocus();
-    int i = 0;
-    while (i < nWindows) {
-        if (tabOrder[i] == focused) {
-            break;
-        }
-        i++;
+    // not in the ring: start at the beginning
+    int n = len(ring);
+    int i = FocusedStopIdx(win, ring);
+    if (i < 0) {
+        i = wrapIdx(-direction, n);
     }
-    // if it's not in the tab order, start at the beginning
-    if (i == nWindows) {
-        i = wrapIdx(-direction, nWindows);
+    i = wrapIdx(i + direction, n);
+    FocusAIChatVirt(win, ring[i].vwnd);
+    if (!ring[i].vwnd) {
+        HwndSetFocus(ring[i].hwnd);
     }
-    // focus the next available element
-    i = wrapIdx(i + direction, nWindows);
-    HwndSetFocus(tabOrder[i]);
 }
 
 // allow to distinguish a '/' caused by VK_DIVIDE (rotates a document)
@@ -15186,6 +15213,15 @@ static bool MaybeTranslateAccelerator(MSG& msg) {
                 key == VK_NEXT) {
                 return false;
             }
+        }
+    }
+
+    // AI Chat's controls are no dialog: Tab there moves along the frame's ring
+    if (msg.message == WM_KEYDOWN && msg.wParam == VK_TAB && !IsCtrlPressed() && !IsAltPressed()) {
+        MainWindow* win = FindMainWindowByHwnd(msg.hwnd);
+        if (AIChatTakesTab(win, msg.hwnd)) {
+            AdvanceFocus(win);
+            return true;
         }
     }
 

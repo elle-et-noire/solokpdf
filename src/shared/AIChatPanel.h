@@ -8,6 +8,8 @@ struct El;
 
 struct MainWindow;
 struct AIChatProvider;
+struct TabStop;
+struct VirtCtrl;
 
 AIChatProvider* GetClaudeCodeProvider();
 
@@ -35,6 +37,10 @@ TempStr ChatFileStampTemp(Str path);
 TempStr ChatFileVersionTemp(Str path);
 void AIChatHistoryPageSource(MainWindow* win, Str source);
 void UpdateAIChatScrollbar(MainWindow* win);
+void CollectAIChatTabStops(MainWindow* win, Vec<TabStop>& out);
+VirtCtrl* AIChatVirtFocus(MainWindow* win);
+void FocusAIChatVirt(MainWindow* win, VirtCtrl* w);
+bool AIChatTakesTab(MainWindow* win, HWND hwnd);
 #endif
 void UpdateAIChatTheme(MainWindow* win);
 void UpdateAIChatDpi(MainWindow* win, int dpi);

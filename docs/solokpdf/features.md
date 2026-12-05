@@ -320,7 +320,9 @@ corners. Under the mouse a field's outline turns the hover edge, a drop-down or
 button takes the hover gray step, pressed the pressed step; keyboard focus is a
 2 DIP ring in the accent; disabled takes the disabled outline and text. They
 sit on the chrome, or on the raised color in the floating find bar. Toolbar
-buttons and groups, and AI Chat's controls and rows, are 4 DIP apart. AI
+buttons and groups, and AI Chat's controls and rows, are 4 DIP apart. Tab and
+Shift+Tab move through AI Chat's controls, its input included, as part of the
+window's Tab ring (before: the input typed a tab). AI
 Chat's input shows its scroll position as a 3 DIP mark in its frame instead of
 a scroll bar: the wheel and keys scroll, the mark can't be dragged. Upstream:
 native boxes (white in Light), Windows' drop-downs and buttons, a classic scroll
