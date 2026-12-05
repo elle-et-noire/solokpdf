@@ -138,6 +138,83 @@ void PaintCtrlChevron(Gfx* gfx, Rect area, const CtrlMetrics& m, Color col) {
     gfx->DrawLineAA({cx, cy + half}, {cx + arm, cy - half}, col, w);
 }
 
+static void FillMarkShape(Gfx* gfx, Rect r, CtrlMark mark, float radius, Color col) {
+    if (r.IsEmpty()) {
+        return;
+    }
+    if (mark == CtrlMark::Radio) {
+        gfx->FillEllipse(r, col);
+        return;
+    }
+    gfx->FillRoundShape(r, std::max(radius, 1.0f), col);
+}
+
+static Rect Inset(Rect r, int d) {
+    r.Inflate(-d, -d);
+    return r;
+}
+
+// A check box (a circle for a radio button): a field's box when off, filled
+// with the accent and marked when on (ADR-026). Focus turns the edge into the
+// accent's ring; on an accent fill the surface keeps the ring apart
+void PaintCtrlCheck(Gfx* gfx, Rect box, CtrlSurface surface, const CtrlMetrics& m, CtrlLook look, CtrlCheck check,
+                    CtrlMark mark) {
+    if (!gfx || box.IsEmpty()) {
+        return;
+    }
+    const Color* cols = CtrlPalette(surface);
+    float radius = (float)m.radius;
+    if (check == CtrlCheck::Off) {
+        Color edge = cols[kColCtrlEdge];
+        int edgeDx = m.edge;
+        if (look.disabled) {
+            edge = cols[kColCtrlEdgeDisabled];
+        } else if (look.focused) {
+            edge = cols[kColCtrlFocus];
+            edgeDx = m.ring;
+        } else if (look.hover) {
+            edge = cols[kColCtrlEdgeHover];
+        }
+        Color fill = look.pressed && !look.disabled ? cols[kColCtrlPressed] : cols[kColCtrlFill];
+        FillMarkShape(gfx, box, mark, radius, edge);
+        FillMarkShape(gfx, Inset(box, edgeDx), mark, radius - (float)edgeDx, fill);
+        return;
+    }
+
+    Color accent = look.disabled ? cols[kColCtrlEdgeDisabled] : cols[kColCtrlFocus];
+    Color markCol = look.disabled ? cols[kColCtrlFill] : cols[kColCtrlOnAccent];
+    Rect inner = box;
+    if (look.focused && !look.disabled) {
+        int gap = m.ring + m.edge;
+        FillMarkShape(gfx, box, mark, radius, accent);
+        FillMarkShape(gfx, Inset(box, m.ring), mark, radius - (float)m.ring, cols[kColCtrlSurface]);
+        inner = Inset(box, gap);
+    }
+    FillMarkShape(gfx, inner, mark, radius - (float)(inner.x - box.x), accent);
+
+    // the mark keeps its size whether or not the ring narrows the fill
+    float x = (float)box.x;
+    float y = (float)box.y;
+    float d = (float)box.dx;
+    float thick = std::max(d / 8.0f, 1.5f);
+    if (mark == CtrlMark::Radio) {
+        int dot = std::max(box.dx * 3 / 8, 2);
+        gfx->FillEllipse({box.x + (box.dx - dot) / 2, box.y + (box.dy - dot) / 2, dot, dot}, markCol);
+        return;
+    }
+    if (check == CtrlCheck::Mixed) {
+        int cy = box.y + box.dy / 2;
+        gfx->DrawLineAA({box.x + box.dx / 4, cy}, {box.Right() - box.dx / 4, cy}, markCol, thick);
+        return;
+    }
+    // a check: down to the lower middle, then up to the right
+    Point p1{(int)(x + d * 0.25f), (int)(y + d * 0.52f)};
+    Point p2{(int)(x + d * 0.43f), (int)(y + d * 0.70f)};
+    Point p3{(int)(x + d * 0.76f), (int)(y + d * 0.32f)};
+    gfx->DrawLineAA(p1, p2, markCol, thick);
+    gfx->DrawLineAA(p2, p3, markCol, thick);
+}
+
 int gCtrlFramePaints = 0;
 
 // What a control's frame shows: its role, metrics, state, fill and the

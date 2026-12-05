@@ -162,6 +162,7 @@ void GuiSetDefaultColorsFromSystem() {
         cols[kColCtrlEdgeHover] = winText;
         cols[kColCtrlEdgeDisabled] = disabledText;
         cols[kColCtrlFocus] = GetSysColor(COLOR_HIGHLIGHT);
+        cols[kColCtrlOnAccent] = GetSysColor(COLOR_HIGHLIGHTTEXT);
     }
     GuiDeriveRolePalettes();
 }

@@ -360,6 +360,14 @@ Info, the outline, errors, fonts, render and cache info) are framed and padded
 like a field on their surface, the palette's help aligned with its query
 (before: a square 1 px line, or a native frame at the window's edges). Render
 info now wraps its lines.
+Check boxes and radio buttons in dialogs and AI Chat are the app's own: a
+16 DIP box (a circle for a radio button) with the field's outline, fill and
+hover edge when off, filled with the accent and a check mark or dot in the
+field's color when on (ADR-026; black or white where the field's color
+stands out less than 3:1). Keyboard focus, shown after keyboard use as in
+Windows, turns the outline into the accent ring. The label is drawn as
+Windows draws it, the mnemonic underlined after Alt (before: Windows' check
+boxes in Light, darkmodelib's in Dark). The Installer keeps Windows'.
 
 The Windows bookmark tree uses the virtual sidebar control and follows the
 document's `Scrollbars` setting. Long titles scroll horizontally by default.

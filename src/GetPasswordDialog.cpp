@@ -13,6 +13,7 @@
 #include "gui/PlatformWindow.h"
 #include "gui/PasswordDialog.h"
 #include "gui/Gfx.h"
+#include "gui/GuiColors.h"
 #include "gui/VirtCtrl.h"
 
 #include "Settings.h"
@@ -144,9 +145,9 @@ bool GetPasswordWnd::Create() {
         args.font = fontText;
         args.isRtl = isRtl;
         args.initialState = checked ? Checkbox::State::Checked : Checkbox::State::Unchecked;
+        args.ctrlSurface = CtrlSurface::Dialog;
         auto* c = new Checkbox();
         c->Create(args);
-        c->SetColors(colTxt, colBg);
         HBox* row = NewDlgRow();
         row->AddChild(new Spacer(0, DpiScale(kToolDlgRowDy)));
         row->AddChild(c);

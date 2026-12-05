@@ -208,8 +208,10 @@ enum {
     kColCtrlEdge,
     kColCtrlEdgeHover,
     kColCtrlEdgeDisabled,
-    // the keyboard focus ring
+    // the keyboard focus ring, also a check box's fill when on
     kColCtrlFocus,
+    // a check mark or radio dot on that fill
+    kColCtrlOnAccent,
     kColCtrlCount,
 };
 extern Color gColsCtrlChrome[kColCtrlCount];

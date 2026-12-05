@@ -422,9 +422,9 @@ static Checkbox* NewDlgCheckboxOrRadio(HWND parent, Str text, PlatformFont* font
     args.isRadio = isRadio;
     args.isGroupStart = groupStart;
     args.initialState = checked ? Checkbox::State::Checked : Checkbox::State::Unchecked;
+    args.ctrlSurface = CtrlSurface::Dialog;
     auto* c = new Checkbox();
     c->Create(args);
-    c->SetColors(ThemeWindowTextColor(), ThemeWindowControlBackgroundColor());
     return c;
 }
 

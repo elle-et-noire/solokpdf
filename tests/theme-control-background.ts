@@ -307,19 +307,23 @@ async function checkChromeControls(dir: string, pdf: string): Promise<void> {
   }
 }
 
-// dialogs whose drop-downs, or read-only text field, take the chrome look on the dialog's surface
-const kDialogFields: [string, string][] = [
-  ["CmdChangeTheme", "ComboBox"],
-  ["CmdConfigurePageGrid", "ComboBox"],
-  ["CmdConvertPdfToImages", "ComboBox"],
-  ["CmdSetInverseSearch", "ComboBox"],
-  ["CmdPdfShowInfo", "Edit"],
+// dialogs whose drop-downs, check boxes and radio buttons, or read-only text
+// field take the chrome look on the dialog's surface
+const kDialogFields: [string, string[]][] = [
+  ["CmdChangeTheme", ["ComboBox"]],
+  ["CmdConfigurePageGrid", ["ComboBox", "Button"]],
+  ["CmdConvertPdfToImages", ["ComboBox", "Button"]],
+  ["CmdSetInverseSearch", ["ComboBox"]],
+  ["CmdPdfShowInfo", ["Edit"]],
 ];
+const BM_GETCHECK = 0xf0;
 
 // A dialog's drop-downs and text viewer's field are chrome ones on its
 // surface: rounded, so the corner shows the dialog's color, with an outline
 // and the dialog's fill inside (native: a square border in the corner). An
 // editable drop-down's edit sits padX inside the frame, past the focus ring.
+// An unchecked box or radio button has the dialog's fill inside its outline
+// (native in Light: white).
 async function checkDialogFields(dir: string, pdf: string): Promise<void> {
   const { proc, client, frame } = await launchControlled(["-appdata", dir, pdf]);
   try {
@@ -328,22 +332,21 @@ async function checkDialogFields(dir: string, pdf: string): Promise<void> {
       const res = await client.request(ControlCommand.TestInvokeCommand, [`CmdSetTheme ${theme}`]);
       if (res[0] !== 0) throw new Error(`theme change failed: ${theme}: ${res[1]}`);
       await sleep(300);
-      for (const [cmd, cls] of kDialogFields) {
+      for (const [cmd, classes] of kDialogFields) {
         const before = new Set<number>();
         enumWindows((hwnd) => (before.add(hwnd), true));
         // posted: a modal dialog runs its own loop
         sendCommand(frame, cmdId(cmd));
         const dialog = await waitToolWindow(client, proc.pid!, cmd, { before });
         if (!dialog) throw new Error(`${theme}: ${cmd} did not open`);
-        const combos = await pollUntil(
-          () => {
-            const found: number[] = [];
-            enumChildWindows(dialog, (hwnd) => (getClassName(hwnd) === cls && found.push(hwnd), true));
-            return found;
-          },
-          (found) => found.length > 0,
-          { error: `${theme}: ${cmd} has no ${cls}` },
-        );
+        const ctrls = (cls: string): number[] => {
+          const found: number[] = [];
+          enumChildWindows(dialog, (hwnd) => (getClassName(hwnd) === cls && found.push(hwnd), true));
+          return found;
+        };
+        await pollUntil(() => classes.every((cls) => ctrls(cls).length > 0), Boolean, {
+          error: `${theme}: ${cmd} lacks one of ${classes.join(", ")}`,
+        });
         await sleep(300);
         const path = join(dir, `dialog-${cmd}.png`);
         if (!captureDialog(dialog, path)) throw new Error(`capture failed: ${path}`);
@@ -355,21 +358,34 @@ async function checkDialogFields(dir: string, pdf: string): Promise<void> {
             .map((v) => v.toString(16).padStart(2, "0"))
             .join("");
         };
-        for (const [i, combo] of combos.entries()) {
-          const r = getWindowRect(combo);
-          const [x, y, midY] = [r.left - origin.x, r.top - origin.y, Math.floor((r.top + r.bottom) / 2) - origin.y];
-          const [bg, corner, edge, fill] = [at(x - 2, midY), at(x, y), at(x, midY), at(x + 3, midY)];
-          if (corner !== bg || fill !== bg || edge === bg) {
-            throw new Error(
-              `${theme}: ${cmd} ${cls} ${i} is not the chrome one: bg=${bg} corner=${corner} edge=${edge} fill=${fill}`,
-            );
+        const counts: string[] = [];
+        for (const cls of classes) {
+          const found = ctrls(cls);
+          for (const [i, ctrl] of found.entries()) {
+            const r = getWindowRect(ctrl);
+            const [x, y, midY] = [r.left - origin.x, r.top - origin.y, Math.floor((r.top + r.bottom) / 2) - origin.y];
+            const bg = at(x - 2, midY);
+            if (cls === "Button") {
+              if (sendMessage(ctrl, BM_GETCHECK, 0, 0) !== 0n) continue;
+              const inside = at(x + 6, midY);
+              if (inside !== bg)
+                throw new Error(`${theme}: ${cmd} check ${i} is not the chrome one: bg=${bg} inside=${inside}`);
+              continue;
+            }
+            const [corner, edge, fill] = [at(x, y), at(x, midY), at(x + 3, midY)];
+            if (corner !== bg || fill !== bg || edge === bg) {
+              throw new Error(
+                `${theme}: ${cmd} ${cls} ${i} is not the chrome one: bg=${bg} corner=${corner} edge=${edge} fill=${fill}`,
+              );
+            }
+            const edit = findChildWindow(ctrl, "Edit");
+            const editX = edit ? getWindowRect(edit).left - r.left : 0;
+            const minEditX = 5;
+            if (edit && editX < minEditX) throw new Error(`${theme}: ${cmd} drop-down ${i}'s edit at x=${editX}`);
           }
-          const edit = findChildWindow(combo, "Edit");
-          const editX = edit ? getWindowRect(edit).left - r.left : 0;
-          const minEditX = 5;
-          if (edit && editX < minEditX) throw new Error(`${theme}: ${cmd} drop-down ${i}'s edit at x=${editX}`);
+          counts.push(`${found.length} ${cls}`);
         }
-        console.log(`${theme}: ${cmd}: ${combos.length} chrome ${cls}`);
+        console.log(`${theme}: ${cmd}: chrome ${counts.join(", ")}`);
         postMessage(dialog, WM_CLOSE, 0, 0);
         await pollUntil(
           () => isWindowVisible(dialog),

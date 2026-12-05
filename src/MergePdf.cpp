@@ -1678,9 +1678,9 @@ Checkbox* InsertPosWnd::NewRadio(Str text, bool checked, bool groupStart) {
     args.isRadio = true;
     args.isGroupStart = groupStart;
     args.initialState = checked ? Checkbox::State::Checked : Checkbox::State::Unchecked;
+    args.ctrlSurface = CtrlSurface::Dialog;
     auto* rb = new Checkbox();
     rb->Create(args);
-    rb->SetColors(colTxt, colBg);
     return rb;
 }
 

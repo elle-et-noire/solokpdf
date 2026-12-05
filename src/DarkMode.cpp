@@ -119,6 +119,9 @@ void ThemeStartPlatformColors() {
     DarkModeApplyThemeColors();
 }
 
+// a check mark against the accent fill (WCAG non-text contrast)
+constexpr float kMinMarkContrast = 3.0f;
+
 // the controls on a surface (ADR-024): neutral hover and pressed steps of the
 // field, the accent's focus ring (ADR-026)
 static void SetCtrlPalette(Color* cols, Color surface, Color fill, Color edge) {
@@ -131,7 +134,11 @@ static void SetCtrlPalette(Color* cols, Color surface, Color fill, Color edge) {
     cols[kColCtrlEdge] = edge;
     cols[kColCtrlEdgeHover] = ThemeHoverEdgeOn(fill);
     cols[kColCtrlEdgeDisabled] = ThemeDisabledEdgeColor();
-    cols[kColCtrlFocus] = ThemeFocusColorOn(fill);
+    Color accent = ThemeFocusColorOn(fill);
+    cols[kColCtrlFocus] = accent;
+    // a check mark in the field's color, as Windows', while it stands out
+    Color best = ContrastRatio(kColBlack, accent) > ContrastRatio(kColWhite, accent) ? kColBlack : kColWhite;
+    cols[kColCtrlOnAccent] = ContrastRatio(fill, accent) >= kMinMarkContrast ? fill : best;
 }
 
 void ThemeApplyPlatformColors() {
@@ -229,12 +236,13 @@ static BOOL CALLBACK ReleaseCtrlDropDown(HWND hwnd, LPARAM) {
     ControlBase* c = ControlFromHwnd(hwnd);
     if (c && c->ctrlSurface != CtrlSurface::None) {
         DarkMode::removeComboBoxCtrlSubclass(hwnd);
+        DarkMode::removeCheckboxOrRadioBtnCtrlSubclass(hwnd);
     }
     return TRUE;
 }
 
-// The chrome's drop-downs paint themselves (ChromeCtrl.h); darkmodelib's
-// subclass, added after theirs, would paint over them
+// The chrome's drop-downs and check boxes paint themselves (ChromeCtrl.h);
+// darkmodelib's subclass, added after theirs, would paint over them
 static void ReleaseCtrlDropDowns(HWND hwnd) {
     EnumChildWindows(hwnd, ReleaseCtrlDropDown, 0);
 }

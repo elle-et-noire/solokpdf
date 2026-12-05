@@ -1668,9 +1668,9 @@ static Checkbox* NewPagesRadio(HWND parent, PlatformFont* font, Str text, bool g
     args.isRadio = true;
     args.isGroupStart = groupStart;
     args.initialState = checked ? Checkbox::State::Checked : Checkbox::State::Unchecked;
+    args.ctrlSurface = CtrlSurface::Dialog;
     auto* c = new Checkbox();
     c->Create(args);
-    c->SetColors(ThemeWindowTextColor(), ThemeWindowControlBackgroundColor());
     return c;
 }
 

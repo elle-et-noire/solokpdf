@@ -3248,6 +3248,7 @@ void CreateAIChatPanel(MainWindow* win) {
         Checkbox::CreateArgs args;
         args.parent = win->hwndAiChatBox;
         args.font = font;
+        args.ctrlSurface = CtrlSurface::Chrome;
         args.text = StrL("Text");
         win->aiChatAttachPage = new Checkbox();
         win->aiChatAttachPage->Create(args);
@@ -3273,6 +3274,7 @@ void CreateAIChatPanel(MainWindow* win) {
         Checkbox::CreateArgs args;
         args.parent = win->hwndAiChatBox;
         args.font = font;
+        args.ctrlSurface = CtrlSurface::Chrome;
         args.text = StrL("Image");
         win->aiChatPageImages = new Checkbox();
         win->aiChatPageImages->Create(args);

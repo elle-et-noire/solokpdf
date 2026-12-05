@@ -37,6 +37,17 @@ struct CtrlMetrics {
     int dpi = 0;
 };
 
+// a check box's or radio button's state, and which of the two it is
+enum class CtrlCheck {
+    Off,
+    On,
+    Mixed,
+};
+enum class CtrlMark {
+    Box,
+    Radio,
+};
+
 struct CtrlLook {
     bool hover = false;
     bool pressed = false;
@@ -50,6 +61,7 @@ Color CtrlFillColor(CtrlSurface, CtrlRole, CtrlLook);
 Color CtrlTextColor(CtrlSurface, CtrlLook);
 void PaintCtrlFrame(Gfx*, Rect, CtrlSurface, CtrlRole, const CtrlMetrics&, CtrlLook, Color fill = kColorUnset);
 void PaintCtrlChevron(Gfx*, Rect, const CtrlMetrics&, Color);
+void PaintCtrlCheck(Gfx*, Rect box, CtrlSurface, const CtrlMetrics&, CtrlLook, CtrlCheck, CtrlMark);
 u32 CtrlFrameKey(CtrlSurface, CtrlRole, const CtrlMetrics&, CtrlLook, Color fill, u32 extra);
 HDC CtrlFrameBuffer(ControlBase*, HDC, Size, u32 key, bool* repaint);
 // frames painted into a CtrlFrameBuffer so far, for tests

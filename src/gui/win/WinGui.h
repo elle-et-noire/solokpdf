@@ -893,6 +893,8 @@ struct Checkbox : ControlBase {
         bool isRtl = false;
         bool isRadio = false;
         bool isGroupStart = false;
+        // not None: the chrome's check box (ChromeCtrl.h) on this surface
+        CtrlSurface ctrlSurface{};
     };
 
     using StateChangedHandler = Func0;
@@ -907,6 +909,10 @@ struct Checkbox : ControlBase {
     void OnMessageReflect(ControlBase::MessageReflectEvent* ev);
 
     Size GetIdealSize() override;
+    void PaintCtrl(HDC);
+    void SetCtrlHover(bool);
+
+    bool ctrlHover = false;
 
     void SetState(State);
     State GetState() const;
