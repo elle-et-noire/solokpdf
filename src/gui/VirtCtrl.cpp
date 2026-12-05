@@ -19,6 +19,7 @@
 #include "Theme.h"
 #include "TipLink.h"
 #include "gui/VirtCtrl.h"
+#include "gui/win/ChromeCtrl.h"
 
 //--- VirtCtrl
 
@@ -3062,6 +3063,23 @@ static Rect ShrinkByInsets(Rect r, const Insets& in) {
 
 void VirtButton::Paint(VirtPaintCtx& ctx) {
     bool isEnabled = HasFlag(vwfEnabled);
+    if (ctrlSurface != CtrlSurface::None) {
+        // the chrome's push button (ADR-024): the shared frame and focus ring
+        CtrlLook look;
+        look.hover = isEnabled && HasFlag(vwfHovered);
+        look.pressed = isEnabled && HasFlag(vwfPressed);
+        look.focused = HasFlag(vwfFocused);
+        look.disabled = !isEnabled;
+        CtrlMetrics m = GetCtrlMetrics(CtrlRole::Button, font, DpiGetForHwnd(GetHwnd()));
+        PaintCtrlFrame(ctx.gfx, ShrinkByInsets(ctx.bounds, bgInsets), ctrlSurface, CtrlRole::Button, m, look);
+        Rect r = ctx.content;
+        r.SubTB(textPadding.top, textPadding.bottom);
+        r.SubLR(textPadding.left, textPadding.right);
+        VirtPaintCtx c2 = ctx;
+        c2.content = r;
+        PaintText(c2, CtrlTextColor(ctrlSurface, look));
+        return;
+    }
     Color bg = GetColor((isEnabled && HasFlag(vwfHovered)) ? kColBtnBgHover : kColBtnBg);
     Color borderCol = GetColor(kColBtnBorder);
     Rect bgRect = ShrinkByInsets(ctx.bounds, bgInsets);
@@ -3283,8 +3301,10 @@ void VirtCloseButton::Paint(VirtPaintCtx& ctx) {
     }
 
     Color xcol = GetColor(isHover ? kColCloseXHover : kColCloseX);
-    // the toolbar's ✕ icon, centered; shrunk only if the button is smaller
-    int px = std::min({iconPx, r.dx, r.dy});
+    // the toolbar's ✕ icon, centered; shrunk only if the button is smaller.
+    // Without an explicit size, the chrome's icon size for this DPI
+    int iconDx = iconPx > 0 ? iconPx : ChromeIconPx(DpiGetForHwnd(hwnd));
+    int px = std::min({iconDx, r.dx, r.dy});
     Pixmap* icon = px > 0 ? ChromeIconPixmap(ChromeIcon::Close, px, xcol) : nullptr;
     if (icon) {
         int x = r.x + (r.dx - px) / 2;

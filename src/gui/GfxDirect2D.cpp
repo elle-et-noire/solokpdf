@@ -626,6 +626,18 @@ void GfxDirect2D::FillRoundedRect(const Rect& r, int radius, Color fill, Color b
     }
 }
 
+void GfxDirect2D::FillRoundShape(const Rect& r, float radius, Color col) {
+    if (!target || r.IsEmpty() || ColorSkipsPaint(col)) {
+        return;
+    }
+    ID2D1SolidColorBrush* br = GetBrush(col);
+    if (!br) {
+        return;
+    }
+    target->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+    target->FillRoundedRectangle(D2D1::RoundedRect(ToD2DRect(r), radius, radius), br);
+}
+
 void GfxDirect2D::FillEllipse(const Rect& r, Color col, u8 alpha) {
     if (!target || ColorSkipsPaint(col) || r.IsEmpty()) {
         return;
@@ -862,6 +874,10 @@ Size D2DMeasureText(PlatformFont* font, Str s, int wrapWidth) {
 
 Size GfxDirect2D::MeasureText(Str s, PlatformFont* font) {
     return D2DMeasureText(font, s);
+}
+
+int GfxDirect2D::MeasureWrappedHeight(Str s, PlatformFont* font, int width) {
+    return D2DMeasureText(font, s, width).dy;
 }
 
 // d2d wants 32bpp premultiplied BGRA; a Pixmap can be several other things.

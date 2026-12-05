@@ -1,13 +1,14 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlCommand } from "./control";
-import { assemblePdf, loadPng, ROOT, runStandalone, SETTINGS_FILE, tmpPath, USE_NG } from "./util";
+import { assemblePdf, cmdId, loadPng, pollUntil, ROOT, runStandalone, SETTINGS_FILE, tmpPath, USE_NG } from "./util";
 import {
   activateTestFrame,
   clickAt,
   findCanvas,
   killAndWait,
   launchControlled,
+  sendCommandSync,
   waitToolWindow,
 } from "./win-automation";
 import {
@@ -100,11 +101,18 @@ function contrast(a: Rgb, b: Rgb): number {
 }
 
 // Background of an edit, its strongest text contrast, and with a selection the text contrast on the highlight.
+// Only the client area counts: the frame shows focus in the accent color.
 function editColors(hwnd: number, path: string): { bg: string; text: number; selection: number } {
   if (!captureWindowToPng(hwnd, path)) throw new Error(`capture failed: ${path}`);
-  const img = loadPng(path);
+  const full = loadPng(path);
+  const win = getWindowRect(hwnd);
+  const origin = clientToScreen(hwnd, 0, 0);
+  const rc = getClientRect(hwnd);
+  const [ox, oy] = [origin.x - win.left, origin.y - win.top];
+  const img = { w: rc.right, h: rc.bottom, nComp: full.nComp, data: full.data };
+  const fullAt = (x: number, y: number) => ((y + oy) * full.w + x + ox) * full.nComp;
   const at = (x: number, y: number): Rgb => {
-    const p = (y * img.w + x) * img.nComp;
+    const p = fullAt(x, y);
     return [img.data[p]!, img.data[p + 1]!, img.data[p + 2]!];
   };
   const key = (c: Rgb) => c.map((v) => v.toString(16).padStart(2, "0")).join("");
@@ -213,6 +221,69 @@ Themes [
   }
 }
 
+// ADR-024: the find bar's field and the AI Chat panel's drop-downs sit on the
+// chrome like the page box, not in the canvas or the OS's white
+async function checkChromeControls(dir: string, pdf: string): Promise<void> {
+  const { proc, client, frame } = await launchControlled(["-appdata", dir, pdf]);
+  try {
+    await client.waitForRenderIdle();
+    for (const theme of ["Light", "Dark"]) {
+      const res = await client.request(ControlCommand.TestInvokeCommand, [`CmdSetTheme ${theme}`]);
+      if (res[0] !== 0) throw new Error(`theme change failed: ${theme}: ${res[1]}`);
+      await sleep(300);
+      const canvas = pixel(findCanvas(frame), join(dir, "chrome-canvas.png"));
+      const chrome = pixel(findChildWindow(frame, "SUMATRA_VIRT_TOOLBAR"), join(dir, "chrome-toolbar.png"));
+
+      sendCommandSync(frame, cmdId("CmdFindFirst"));
+      const findEdit = await pollUntil(
+        () => {
+          let edit = 0;
+          enumWindows((hwnd) => {
+            if (hwnd === frame || getWindowPid(hwnd) !== proc.pid || !isWindowVisible(hwnd)) return true;
+            const combo = findChildWindow(hwnd, "ComboBox");
+            edit = combo ? findChildWindow(combo, "Edit") : 0;
+            return !edit;
+          });
+          return edit;
+        },
+        Boolean,
+        { error: `${theme}: find bar did not open` },
+      );
+      await sleep(200);
+      const find = editColors(findEdit, join(dir, "chrome-find.png")).bg;
+      if (find !== chrome) throw new Error(`${theme}: find field=${find}, expected chrome=${chrome}`);
+
+      sendCommandSync(frame, cmdId("CmdAIChatWithCustomAPI"));
+      const combos = await pollUntil(
+        () => {
+          const found: number[] = [];
+          enumChildWindows(frame, (hwnd) => {
+            const inPanel = getClassName(getParentWindow(hwnd)) === "Static";
+            if (getClassName(hwnd) === "ComboBox" && inPanel && isWindowVisible(hwnd)) found.push(hwnd);
+            return true;
+          });
+          return found;
+        },
+        (found) => found.length >= 2,
+        { error: `${theme}: AI Chat drop-downs missing` },
+      );
+      await sleep(300);
+      for (const [i, combo] of combos.entries()) {
+        const bg = editColors(combo, join(dir, `chrome-chat-${i}.png`)).bg;
+        if (bg !== chrome || bg === canvas) {
+          throw new Error(`${theme}: AI Chat drop-down ${i}=${bg}, expected chrome=${chrome} (canvas=${canvas})`);
+        }
+      }
+      console.log(`${theme}: find=${find} chat drop-downs=${combos.length} chrome=${chrome} canvas=${canvas}`);
+      sendCommandSync(frame, cmdId("CmdAIChatWithCustomAPI"));
+      sendCommandSync(frame, cmdId("CmdFindFirst"));
+    }
+  } finally {
+    client.close();
+    await killAndWait(proc);
+  }
+}
+
 function edits(frame: number): number[] {
   const toolbar: number[] = [];
   const sidebar: number[] = [];
@@ -257,10 +328,14 @@ export async function testit(): Promise<void> {
       // ADR-025: the fields sit on the chrome, the toolbar's color
       const chrome = pixel(findChildWindow(frame, "SUMATRA_VIRT_TOOLBAR"), join(dir, "toolbar.png"));
       const want = expected ?? chrome;
-      const colors = edits(frame).map((h, i) => pixel(h, join(dir, `edit-${i}.png`)));
+      const boxes = edits(frame);
+      const colors = boxes.map((h, i) => pixel(h, join(dir, `edit-${i}.png`)));
       if (colors.some((c) => c !== want)) {
         throw new Error(`${theme}: canvas=${canvas}, chrome=${chrome}, edits=${colors.join(",")}, expected=${want}`);
       }
+      // ADR-024: the page box and the bookmarks' search box are one field
+      const heights = boxes.map((h) => getWindowRect(h).bottom - getWindowRect(h).top);
+      if (heights[0] !== heights[1]) throw new Error(`${theme}: page box dy=${heights[0]}, search dy=${heights[1]}`);
       console.log(`${theme}: canvas=${canvas}, chrome=${chrome}, edits=${colors.join(",")}`);
       field = want;
       return canvas;
@@ -285,9 +360,13 @@ export async function testit(): Promise<void> {
       if (!combo) throw new Error("color mode combo missing");
       sendMessage(combo, WM_KEYDOWN, key, 0);
       sendMessage(combo, WM_KEYUP, key, 0);
-      const dialogBg = pixel(dialog, join(dir, `mode-${key}.png`), "dialog");
+      // the preview repaints the dialog after the key is handled
       const canvas = pixel(findCanvas(frame), join(dir, "mode-canvas.png"));
-      if (dialogBg !== canvas) throw new Error(`mode preview dialog=${dialogBg}, canvas=${canvas}`);
+      await pollUntil(
+        () => pixel(dialog, join(dir, `mode-${key}.png`), "dialog"),
+        (bg) => bg === canvas,
+        { timeoutMs: 2000, error: (bg) => `mode preview dialog=${bg}, canvas=${canvas}` },
+      );
       postMessage(dialog, WM_KEYDOWN, VK_RETURN, 0);
       await sleep(300);
     };
@@ -395,6 +474,7 @@ export async function testit(): Promise<void> {
     await killAndWait(proc);
   }
   await checkChapterEdit();
+  await checkChromeControls(dir, pdf);
 }
 
 if (import.meta.main) {

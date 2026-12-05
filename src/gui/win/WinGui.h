@@ -26,6 +26,8 @@ struct Edit;
 struct HwndBase;
 struct VirtRoot;
 struct PlatformFont;
+// GuiColors.h; {} is None
+enum class CtrlSurface : u8;
 
 HwndBase* HwndBaseFromHwnd(HWND);
 WindowBase* WindowBaseFromHwnd(HWND);
@@ -594,6 +596,8 @@ struct ControlBase : ILayout, HwndBase {
 
     // its colors on the parent's surface; WindowBase::ColorControl() applies it
     ControlRole role = ControlRole::Surface;
+    // not None: the control has the chrome look (ChromeCtrl.h) on this surface
+    CtrlSurface ctrlSurface{};
 
     ControlBase* AsControlBase() override;
     LRESULT OnMessage(HWND, UINT, WPARAM, LPARAM) override;
@@ -789,6 +793,9 @@ struct Edit : ControlBase {
         bool centerTextVert = true;
         PlatformFont* font = nullptr;
         bool isRtl = false;
+        // not None: the chrome's field (ChromeCtrl.h); a multi-line one shows
+        // its scroll position in the frame instead of a scroll bar
+        CtrlSurface ctrlSurface{};
     };
 
     struct CharEvent {
@@ -827,6 +834,11 @@ struct Edit : ControlBase {
     Color cueColor = kColorUnset;
     // when set, shown instead of the edit's own I-beam (see SetCursorId)
     LPWSTR cursorId = nullptr;
+    // the chrome field's mouse-over and the scroll position its frame shows
+    bool ctrlHover = false;
+    bool scrollMarkPosted = false;
+    int scrollMarkFirst = -1;
+    int scrollMarkLines = -1;
 
     Edit();
     ~Edit() override;
@@ -851,6 +863,10 @@ struct Edit : ControlBase {
     void PaintCue(HDC);
     bool HasBorder();
     void ApplyTextPadding();
+    int CtrlInsetRight();
+    void CtrlFieldMsg(ControlBase::WndProcEvent*);
+    void PaintCtrlNc(HDC);
+    void UpdateScrollMark();
 };
 
 //--- CheckboxCtrl
@@ -945,6 +961,8 @@ struct DropDown : ControlBase {
         bool isEditable = false;
         // draw a color swatch to the left of each item (annotation color lists)
         bool colorSwatches = false;
+        // not None: the chrome's drop-down (ChromeCtrl.h), painted by us
+        CtrlSurface ctrlSurface{};
         // TODO: model or items
     };
 
@@ -962,6 +980,8 @@ struct DropDown : ControlBase {
     LPWSTR cursorId = nullptr;
     // SetItems / SetText can send CBN_*; skip handlers while we rebuild the list
     bool suppressNotify = false;
+    // the mouse is over the chrome drop-down or its edit
+    bool ctrlHover = false;
 
     DropDown();
     ~DropDown() override = default;
@@ -977,6 +997,10 @@ struct DropDown : ControlBase {
     void SetItemsKeepText(StrVec& newItems);
     void SetItemsSeqStrings(SeqStrings items);
     void SetCursorId(LPWSTR);
+    void PaintCtrl(HDC);
+    void FitCtrlHeight();
+    void PlaceCtrlEdit();
+    void SetCtrlHover(bool);
 };
 
 //--- Trackbar

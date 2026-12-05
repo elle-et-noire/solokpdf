@@ -28,6 +28,7 @@
 #include "gui/Gfx.h"
 #include "gui/GuiColors.h"
 #include "gui/VirtCtrl.h"
+#include "gui/win/ChromeCtrl.h"
 #include "gui/win/WebView.h"
 
 #include "Settings.h"
@@ -506,12 +507,23 @@ static void FinishChatProgress(MainWindow* win, AIChatTabState* st, Str label) {
 
 struct ChatIconButton : VirtIconButton {
     void Paint(VirtPaintCtx& ctx) override {
-        VirtIconButton::Paint(ctx);
-        if (!HasFlag(vwfFocused)) return;
+        if (!HasFlag(vwfFocused) || !pixmap) {
+            VirtIconButton::Paint(ctx);
+            return;
+        }
+        // the chrome's focus ring (ADR-024) around the icon
+        CtrlLook look;
+        look.focused = true;
+        look.hover = IsEnabled() && HasFlag(vwfHovered);
         Rect r = ctx.bounds;
         r.SubTB(highlightInsets.top, highlightInsets.bottom);
         r.SubLR(highlightInsets.left, highlightInsets.right);
-        ctx.gfx->DrawRect(r, ThemeWindowTextColor(), DpiScale(1));
+        CtrlMetrics m = GetCtrlMetrics(CtrlRole::IconButton, nullptr, DpiGetForHwnd(GetHwnd()));
+        PaintCtrlFrame(ctx.gfx, r, CtrlSurface::Chrome, CtrlRole::IconButton, m, look);
+        Pixmap* px = (!IsEnabled() && pixmapDisabled) ? pixmapDisabled : pixmap;
+        Rect c = ctx.content;
+        Rect pr{c.x + (c.dx - px->width) / 2, c.y + (c.dy - px->height) / 2, px->width, px->height};
+        ctx.gfx->DrawPixmap(px, pr);
     }
 };
 
@@ -540,8 +552,7 @@ static void StyleChatButton(VirtIconButton* button, const char* icon) {
     Color bg = ThemeChromeColor();
     button->padding = DpiScaledInsets(5, 6);
     button->highlightInsets = DpiScaledInsets(2, 2);
-    button->highlightRadius = DpiScale(8);
-    button->SetColor(kColIconBtnBgHover, ThemeHoverColorOn(bg));
+    ApplyCtrlStyle(button, CtrlSurface::Chrome, DpiGet());
     button->pixmap = GetCachedPixmapForSvg(Str(icon), size, size, ThemeWindowTextColor(), bg);
     button->pixmapDisabled = GetCachedPixmapForSvg(Str(icon), size, size, ThemeWindowTextDisabledColor(), bg);
 }
@@ -3036,25 +3047,41 @@ static void SetPanelProvider(MainWindow* win, int providerId) {
 
 // --- Theme ---
 
+// The panel's fields, drop-downs and buttons have the chrome's look (ADR-024)
+// and spacing, in the panel's current DPI
+static void StyleChatControls(MainWindow* win) {
+    int dpi = DpiGetForHwnd(win->hwndAiChatBox);
+    ControlBase* ctrls[] = {
+        win->aiChatSessionCombo, win->aiChatSessionName, win->aiChatProviderCombo, win->aiChatModelCombo,
+        win->aiChatEffortCombo,  win->aiChatOptionCombo, win->aiChatApprovalCombo, win->aiChatPageRange,
+        win->aiChatInput,        win->aiChatSources,
+    };
+    for (ControlBase* c : ctrls) {
+        ApplyCtrlColors(c);
+        if (c) {
+            HwndInvalidate(c->hwnd);
+        }
+    }
+    PlatformFont* font = GetAppFontForDpi(dpi);
+    VirtButton* btns[] = {win->aiChatAddSource, win->aiChatRemoveSource, win->aiChatRemoveImage};
+    for (VirtButton* b : btns) {
+        ApplyCtrlStyle(b, CtrlSurface::Chrome, font, dpi);
+    }
+    SetLayoutGaps(win->aiChatLayout, DpiScaleByDpi(dpi, kCtrlGapDip), DpiScaleByDpi(dpi, kCtrlRowGapDip));
+}
+
 void UpdateAIChatTheme(MainWindow* win) {
     if (!win || !win->hwndAiChatBox) {
         return;
     }
-    Color bgCol = ThemeChromeFieldColor();
     Color panelCol = ThemeChromeColor();
     Color txtCol = ThemeWindowTextColor();
-    if (win->aiChatInput) {
-        win->aiChatInput->SetColors(txtCol, bgCol);
-    }
-    if (win->aiChatSessionName) {
-        win->aiChatSessionName->SetColors(txtCol, bgCol);
-    }
     if (win->aiChatAttachPage) win->aiChatAttachPage->SetColors(txtCol, panelCol);
-    if (win->aiChatPageRange) win->aiChatPageRange->SetColors(txtCol, bgCol);
     if (win->aiChatPageImages) win->aiChatPageImages->SetColors(txtCol, panelCol);
     // the panel is created after the frame-wide dark mode pass, so its
     // controls (e.g. the checkbox) need their own subclass + theme pass
     DarkModeApplyToChildControls(win->hwndAiChatBox);
+    StyleChatControls(win);
     UpdateChatIcons(win);
     UpdateChatPageTheme(win);
     RedrawWindow(win->hwndAiChatBox, nullptr, nullptr, RDW_ERASE | RDW_INVALIDATE | RDW_ALLCHILDREN);
@@ -3096,6 +3123,7 @@ void CreateAIChatPanel(MainWindow* win) {
         args.parent = win->hwndAiChatBox;
         args.font = font;
         args.isRtl = IsUIRtl();
+        args.ctrlSurface = CtrlSurface::Chrome;
         win->aiChatSessionCombo = new DropDown();
         win->aiChatSessionCombo->Create(args);
         win->aiChatSessionCombo->onSelectionChanged = MkFunc0(OnSessionComboChange, win);
@@ -3104,7 +3132,7 @@ void CreateAIChatPanel(MainWindow* win) {
         Edit::CreateArgs args;
         args.parent = win->hwndAiChatBox;
         args.font = font;
-        args.withBorder = true;
+        args.ctrlSurface = CtrlSurface::Chrome;
         args.cueText = StrL("Conversation name");
         win->aiChatSessionName = new Edit();
         win->aiChatSessionName->Create(args);
@@ -3119,6 +3147,7 @@ void CreateAIChatPanel(MainWindow* win) {
         args.parent = win->hwndAiChatBox;
         args.font = font;
         args.isRtl = IsUIRtl();
+        args.ctrlSurface = CtrlSurface::Chrome;
         win->aiChatProviderCombo = new DropDown();
         win->aiChatProviderCombo->Create(args);
         win->aiChatProviderCombo->onSelectionChanged = MkFunc0(OnChatProviderChange, win);
@@ -3138,6 +3167,7 @@ void CreateAIChatPanel(MainWindow* win) {
         args.parent = win->hwndAiChatBox;
         args.font = font;
         args.isRtl = IsUIRtl();
+        args.ctrlSurface = CtrlSurface::Chrome;
         win->aiChatModelCombo = new DropDown();
         win->aiChatModelCombo->Create(args);
         win->aiChatModelCombo->onSelectionChanged = MkFunc0(OnChatModelChange, win);
@@ -3154,6 +3184,7 @@ void CreateAIChatPanel(MainWindow* win) {
         args.parent = win->hwndAiChatBox;
         args.font = font;
         args.isRtl = IsUIRtl();
+        args.ctrlSurface = CtrlSurface::Chrome;
         win->aiChatOptionCombo = new DropDown();
         win->aiChatOptionCombo->Create(args);
         win->aiChatOptionCombo->onSelectionChanged = MkFunc0(OnChatSandboxChange, win);
@@ -3180,12 +3211,11 @@ void CreateAIChatPanel(MainWindow* win) {
         Edit::CreateArgs args;
         args.parent = win->hwndAiChatBox;
         args.cueText = StrL("Pages");
-        args.withBorder = true;
+        args.ctrlSurface = CtrlSurface::Chrome;
         args.font = font;
         win->aiChatPageRange = new Edit();
         win->aiChatPageRange->Create(args);
         win->aiChatPageRange->idealDx = win->aiChatPageRange->maxDx = PlatformFontMeasureText(font, args.cueText).dx;
-        EditSetFieldMargins(win->aiChatPageRange, win->hwndAiChatBox);
         SendMessageW(win->aiChatPageRange->hwnd, EM_SETLIMITTEXT, kAIChatRangeChars, 0);
         win->aiChatPageRange->SetIsVisible(false);
         win->aiChatPageRange->onTextChanged = MkFunc0(SetAIChatPageRange, win);
@@ -3215,7 +3245,7 @@ void CreateAIChatPanel(MainWindow* win) {
         args.parent = win->hwndAiChatBox;
         args.isMultiLine = true;
         args.idealSizeLines = 3;
-        args.withBorder = true;
+        args.ctrlSurface = CtrlSurface::Chrome;
         args.cueText = StrL("Ask about this document...");
         args.font = font;
         win->aiChatInput = new Edit();
@@ -3226,6 +3256,7 @@ void CreateAIChatPanel(MainWindow* win) {
     DropDown::CreateArgs sourceArgs;
     sourceArgs.parent = win->hwndAiChatBox;
     sourceArgs.font = font;
+    sourceArgs.ctrlSurface = CtrlSurface::Chrome;
     win->aiChatSources = new DropDown();
     win->aiChatSources->Create(sourceArgs);
     win->aiChatSources->onSelectionChanged = MkFunc0(SelectChatSource, win);
@@ -3273,23 +3304,20 @@ void CreateAIChatPanel(MainWindow* win) {
         win->aiChatWebViewSlot = new Spacer(0, 0);
         vbox->AddChild(win->aiChatWebViewSlot, 1);
 
+        // StyleChatControls() sets the gaps
         auto* sourceRow = new Wrap();
-        sourceRow->colGap = 4;
         sourceRow->AddChild(win->aiChatAddSource);
         sourceRow->AddChild(win->aiChatSources, 1);
         sourceRow->AddChild(win->aiChatRemoveSource);
         vbox->AddChild(sourceRow);
         auto* attachments = new Wrap();
         attachments->alignCross = CrossAxisAlign::CrossCenter;
-        attachments->colGap = 4;
-        attachments->rowGap = 4;
         attachments->AddChild(win->aiChatPath);
         attachments->AddChild(win->aiChatPageNumbers);
         attachments->AddChild(win->aiChatAttachPage);
         attachments->AddChild(win->aiChatPageImages);
         auto* scope = new HBox();
         scope->alignCross = CrossAxisAlign::CrossCenter;
-        scope->gap = 4;
         scope->AddChild(win->aiChatPageRange);
         scope->AddChild(win->aiChatScope, 1);
         attachments->AddChild(scope, 1);
@@ -3303,8 +3331,6 @@ void CreateAIChatPanel(MainWindow* win) {
 
         auto* actions = new Wrap();
         actions->alignCross = CrossAxisAlign::CrossCenter;
-        actions->colGap = 4;
-        actions->rowGap = 4;
         auto* send = new Align(win->aiChatActionBtn);
         send->HAlign = AlignEnd;
         actions->AddChild(win->aiChatModelCombo);
@@ -3349,13 +3375,13 @@ void UpdateAIChatDpi(MainWindow* win, int dpi) {
     win->aiChatSources->SetFont(font);
     win->aiChatAddSource->font = font;
     win->aiChatRemoveSource->font = font;
-    EditSetFieldMargins(win->aiChatPageRange, win->hwndAiChatBox);
     win->aiChatInput->SetFont(font);
     win->aiChatScope->font = font;
     win->aiChatContextNotice->font = font;
     win->aiChatRemoveImage->font = font;
     win->aiChatPermissionNotice->font = font;
     win->aiChatEditLabel->font = font;
+    StyleChatControls(win);
     UpdateChatIcons(win);
     if (win->aiChatHeader && win->aiChatHeader->ChildrenCount() > 1) {
         ApplyLabelWithCloseDpi(win->aiChatLabel, AsVirtCloseButton(win->aiChatHeader->LayoutChildAt(1)), dpi);

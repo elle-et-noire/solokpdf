@@ -12,6 +12,8 @@
 #include "gui/PlatformFont.h"
 #include "gui/Gfx.h"
 #include "gui/VirtCtrl.h"
+#include "gui/GuiColors.h"
+#include "gui/win/ChromeCtrl.h"
 
 #include "Settings.h"
 #include "DisplayMode.h"
@@ -693,7 +695,7 @@ void UpdateFavColors(MainWindow* win) {
     }
     Color text = ThemeWindowTextColor();
     win->favTreeView->SetColors(text, ThemeChromeColor());
-    win->favFilterEdit->SetColors(text, ThemeChromeFieldColor());
+    ApplyCtrlColors(win->favFilterEdit);
     win->favFilterEdit->SetCueColor(ThemeWindowTextDisabledColor());
 }
 
@@ -703,13 +705,12 @@ void CreateFavorites(MainWindow* win) {
     {
         Edit::CreateArgs eargs;
         eargs.parent = parent;
-        eargs.withBorder = true;
+        eargs.ctrlSurface = CtrlSurface::Chrome;
         eargs.cueText = Tr("Search Favorites");
         eargs.font = GetAppFont();
         filterEdit->Create(eargs);
     }
     win->favFilterEdit = filterEdit;
-    EditSetFieldMargins(filterEdit, parent);
     filterEdit->onTextChanged = MkFunc0(OnFavFilterTextChanged, win);
     SetWindowSubclass(filterEdit->hwnd, WndProcFavFilterEdit, NextSubclassId(), (DWORD_PTR)win);
 

@@ -16,6 +16,7 @@
 #include "gui/GuiColors.h"
 #include "gui/VirtCtrl.h"
 #include "gui/win/WinGui.h"
+#include "gui/win/ChromeCtrl.h"
 
 // HwndBase is the win32 plumbing WindowBase and ControlBase share: one window
 // procedure, one subclassing scheme and one HWND -> object list. The two stay
@@ -556,6 +557,12 @@ Color WindowBase::GetColor(int idx) const {
 // A control's colors follow from its role on the surface, so creation and every
 // theme refresh paint it the same, and nothing recolors it afterwards
 void WindowBase::ColorControl(ControlBase* c) const {
+    if (c->ctrlSurface != CtrlSurface::None) {
+        // a chrome control takes the look of the surface it sits on
+        c->ctrlSurface = surface == WinSurface::Raised ? CtrlSurface::Raised : CtrlSurface::Chrome;
+        ApplyCtrlColors(c);
+        return;
+    }
     Color txt = gColsWin[kColWinText];
     Color bg = gColsWin[WinBgIdx(surface)];
     switch (c->role) {

@@ -158,6 +158,17 @@ void GfxGdiplus::FillRoundedRect(const Rect& r, int radius, Color fill, Color bo
     }
 }
 
+void GfxGdiplus::FillRoundShape(const Rect& r, float radius, Color col) {
+    if (r.IsEmpty() || ColorSkipsPaint(col)) {
+        return;
+    }
+    gfx->SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+    GraphicsPath path;
+    AddRoundShapePath(path, r, radius);
+    SolidBrush br(ToGdipColor(col));
+    gfx->FillPath(&br, &path);
+}
+
 void GfxGdiplus::FillEllipse(const Rect& r, Color col, u8 alpha) {
     if (ColorSkipsPaint(col) || r.IsEmpty()) {
         return;

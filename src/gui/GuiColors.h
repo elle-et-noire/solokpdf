@@ -187,6 +187,33 @@ enum {
 };
 extern Color gColsEdit[kColEditCount];
 
+//--- the controls on the chrome (ChromeCtrl.h): one palette per surface
+// what a control sits on; None keeps its own look
+enum class CtrlSurface : u8 {
+    None,
+    Chrome,
+    Raised,
+};
+
+enum {
+    kColCtrlText,
+    kColCtrlTextDisabled,
+    // around the control: it fills the rounded corners
+    kColCtrlSurface,
+    kColCtrlFill,
+    // a drop-down's or button's fill under the mouse and while pressed
+    kColCtrlHover,
+    kColCtrlPressed,
+    kColCtrlEdge,
+    kColCtrlEdgeHover,
+    kColCtrlEdgeDisabled,
+    // the keyboard focus ring
+    kColCtrlFocus,
+    kColCtrlCount,
+};
+extern Color gColsCtrlChrome[kColCtrlCount];
+extern Color gColsCtrlRaised[kColCtrlCount];
+
 // true while the defaults are the ones the OS draws its own UI in. An app that
 // pushes a palette of its own into them clears it, so the default
 // WindowBase::OnThemeChange() doesn't overwrite the app's colors with the

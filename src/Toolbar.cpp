@@ -48,6 +48,7 @@
 #include "gui/VirtCtrl.h"
 #include "gui/VirtHost.h"
 #include "gui/win/TabsCtrl.h"
+#include "gui/win/ChromeCtrl.h"
 #include "FindBar.h"
 #include "SumatraDialogs.h"
 #include "Translations.h"
@@ -830,7 +831,8 @@ static void ApplyToolbarItemColors(VirtCtrl* w) {
 // and its neighbors, and the fill's corner diameter
 constexpr int kTbHighlightInsetX = 2;
 constexpr int kTbHighlightInsetY = 4;
-constexpr int kTbHighlightCorner = 8;
+// a diameter, as FillRoundedRect takes it: the chrome's corners
+constexpr int kTbHighlightCorner = 2 * kCtrlRadiusDip;
 
 static void ApplyToolbarItemShape(VirtCtrl* w) {
     int dx = DpiScale(kTbHighlightInsetX);
@@ -897,15 +899,11 @@ static void RefreshToolbarIcons(MainWindow* win) {
     if (tb->pageTotal) {
         tb->pageTotal->SetColor(kColText, TbTextColor());
     }
-    if (win->pageEdit) {
-        win->pageEdit->SetColors(TbTextColor(), ThemeChromeFieldColor());
-    }
+    ApplyCtrlColors(win->pageEdit);
     if (tb->chapterTotal) {
         tb->chapterTotal->SetColor(kColText, TbTextColor());
     }
-    if (win->chapterEdit) {
-        win->chapterEdit->SetColors(TbTextColor(), ThemeChromeFieldColor());
-    }
+    ApplyCtrlColors(win->chapterEdit);
 }
 
 void UpdateToolbarAfterThemeChange(MainWindow* win) {
@@ -2601,7 +2599,7 @@ static VirtCtrl* MakeToolbarSeparator(int rowDy) {
     return sep;
 }
 
-static Edit* ToolbarCreateLocationEdit(MainWindow* win, PlatformFont* font, int iconDy);
+static Edit* ToolbarCreateLocationEdit(MainWindow* win, PlatformFont* font);
 
 // (re)build the tree of virtual controls the toolbar is made of, one per button
 static void BuildToolbarLayout(MainWindow* win) {
@@ -2624,11 +2622,13 @@ static void BuildToolbarLayout(MainWindow* win) {
     int iconPad = DpiScale(6);
     int pageGap = DpiScale(kTextPaddingRight) + DpiScale(kButtonSpacingX);
 #if defined(SOLOKPDF_PDFIUM)
+    // the chrome's spacing (ADR-024): kCtrlGapDip between buttons and groups
     if (str::IsEmptyOrWhiteSpace(gSettings->toolbarCustomLayout)) {
-        iconPad = DpiScale(2);
-        pageGap = DpiScale(kButtonSpacingX);
+        iconPad = DpiScale(kCtrlGapDip) / 2;
+        pageGap = DpiScale(kCtrlGapDip);
     }
 #endif
+    int labelGap = DpiScale(kCtrlLabelGapDip);
     tb->rowDy = ToolbarRowDy(tb->iconSize);
     Color fg = TbTextColor();
     Color dis = TbDisabledColor();
@@ -2647,13 +2647,13 @@ static void BuildToolbarLayout(MainWindow* win) {
             auto* label = new VirtText(Tr("Page:"), tb->platformFont);
             label->isRtl = box->rtl;
             label->SetColor(kColText, fg);
-            label->padding = {0, pageGap, 0, DpiScale(4)};
+            label->padding = {0, pageGap, 0, labelGap};
             label->id = PageInfoId;
             tb->pageLabel = label;
             box->AddChild(label);
 
             // chapter box: [chapterEdit] / N, hidden unless HasChapters()
-            Edit* chapterEdit = ToolbarCreateLocationEdit(win, tb->platformFont, tb->iconSize);
+            Edit* chapterEdit = ToolbarCreateLocationEdit(win, tb->platformFont);
             chapterEdit->SetVisibility(Visibility::Collapse);
             win->chapterEdit = chapterEdit;
             box->AddChild(chapterEdit);
@@ -2661,7 +2661,7 @@ static void BuildToolbarLayout(MainWindow* win) {
             auto* chapterTotal = new VirtText(StrL(" "), tb->platformFont);
             chapterTotal->isRtl = box->rtl;
             chapterTotal->SetColor(kColText, fg);
-            chapterTotal->padding = {0, DpiScale(4), 0, pageGap};
+            chapterTotal->padding = {0, labelGap, 0, pageGap};
             chapterTotal->id = PageInfoId;
             chapterTotal->SetVisibility(Visibility::Collapse);
             tb->chapterTotal = chapterTotal;
@@ -2671,20 +2671,20 @@ static void BuildToolbarLayout(MainWindow* win) {
             auto* label2 = new VirtText(Tr("Page:"), tb->platformFont);
             label2->isRtl = box->rtl;
             label2->SetColor(kColText, fg);
-            label2->padding = {0, pageGap, 0, DpiScale(4)};
+            label2->padding = {0, pageGap, 0, labelGap};
             label2->id = PageInfoId;
             label2->SetVisibility(Visibility::Collapse);
             tb->pageLabel2 = label2;
             box->AddChild(label2);
 
-            Edit* pageEdit = ToolbarCreateLocationEdit(win, tb->platformFont, tb->iconSize);
+            Edit* pageEdit = ToolbarCreateLocationEdit(win, tb->platformFont);
             win->pageEdit = pageEdit;
             box->AddChild(pageEdit);
 
             auto* total = new VirtText(StrL(" "), tb->platformFont);
             total->isRtl = box->rtl;
             total->SetColor(kColText, fg);
-            total->padding = {0, DpiScale(4), 0, pageGap};
+            total->padding = {0, labelGap, 0, pageGap};
             total->id = PageInfoId;
             tb->pageTotal = total;
             box->AddChild(total);
@@ -2731,7 +2731,7 @@ static void BuildToolbarLayout(MainWindow* win) {
     annotationBox->rtl = box->rtl;
     int annotIconPad = iconPad;
 #if defined(SOLOKPDF_PDFIUM)
-    annotIconPad = DpiScale(2);
+    annotIconPad = DpiScale(kCtrlGapDip) / 2;
 #endif
     for (int pi = 0; pi < kPdfAnnotationButtonsCount; pi++) {
         const ToolbarButtonInfo& bi = gPdfAnnotationButtons[pi];
@@ -3005,28 +3005,19 @@ static void OnLocationEditChar(MainWindow* win, Edit::CharEvent* ev) {
     }
 }
 
-static int PageEditPadR() {
-    return UiEdgeDx() + DpiScale(4);
-}
-
-static Edit* ToolbarCreateLocationEdit(MainWindow* win, PlatformFont* font, int iconDy) {
+// the chrome's field (ADR-024), as the bookmarks' search box
+static Edit* ToolbarCreateLocationEdit(MainWindow* win, PlatformFont* font) {
     Edit::CreateArgs args;
     args.parent = win->hwndToolbar;
     args.font = font;
     args.isRtl = IsUIRtl();
-    // no WS_EX_CLIENTEDGE: a themed edit draws a blue bottom accent (Win11)
-    args.withFrame = true;
-    args.noTheme = true;
+    args.ctrlSurface = CtrlSurface::Chrome;
     args.numbersOnly = true;
     args.alignRight = true;
     args.selectAllOnFocus = true;
-    // the box is as tall as the icons, so without this the digits would sit at
-    // its top instead of on the same line as "Page:" and "/ N"
+    // keeps the digits on the same line as "Page:" and "/ N"
     args.centerTextVert = true;
-    args.marginLeft = UiEdgeDx();
-    args.marginRight = PageEditPadR();
     auto* e = new Edit();
-    e->SetColors(TbTextColor(), ThemeChromeFieldColor());
     e->Create(args);
     // the toolbar tree arranges itself right-to-left (HBox.rtl), so its bounds
     // are offsets from the physical left; don't let the RTL host mirror them
@@ -3036,7 +3027,6 @@ static Edit* ToolbarCreateLocationEdit(MainWindow* win, PlatformFont* font, int 
     // ideal == max pins GetIdealSize() to this width
     e->SetIdealWidthChars(6);
     e->SetMaxWidthChars(6);
-    e->idealDy = iconDy;
     e->onChar = MkFunc1(OnLocationEditChar, win);
     return e;
 }
@@ -3064,11 +3054,7 @@ static bool OnCtlColor(MainWindow* win, VirtHostNativeMsg* ev) {
     HDC hdc = (HDC)ev->wp;
     SetTextColor(hdc, TbTextColor());
     SetBkColor(hdc, ThemeChromeColor());
-    if (IsCurrentThemeDefault() && !ThemeColorizeControls() && !ThemeUsesHighContrastColors()) {
-        ev->res = (LRESULT)GetStockObject(WHITE_BRUSH);
-    } else {
-        ev->res = (LRESULT)win->brChromeBgColor;
-    }
+    ev->res = (LRESULT)win->brChromeBgColor;
     return true;
 }
 

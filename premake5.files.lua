@@ -1638,6 +1638,7 @@ function logview_files()
   files_in_dir("src/gui/win", {
     "WindowBase.*",
     "Edit.*",
+    "ChromeCtrl.*",
     "Tooltip.*",
   })
 end

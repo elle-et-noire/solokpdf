@@ -227,10 +227,10 @@ bool FindBarWnd::Create(MainWindow* mainWin) {
         args.font = GetAppFont();
         args.isRtl = IsUIRtl();
         args.isEditable = true;
+        args.ctrlSurface = CtrlSurface::Chrome;
         edit = new DropDown();
-        edit->role = ControlRole::ComboField;
-        ColorControl(edit);
         edit->Create(args);
+        ColorControl(edit);
         CbSetCueBanner(edit, Tr("Find"));
         edit->onTextChanged = MkMethod0<FindBarWnd, &FindBarWnd::OnTextChanged>(this);
         edit->onCloseUp = MkMethod0<FindBarWnd, &FindBarWnd::OnHistoryCommitted>(this);

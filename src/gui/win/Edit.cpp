@@ -12,7 +12,9 @@
 #include "gui/Layout.h"
 #include "gui/PlatformFont.h"
 #include "gui/GuiColors.h"
+#include "gui/Gfx.h"
 #include "gui/win/WinGui.h"
+#include "gui/win/ChromeCtrl.h"
 
 //--- Edit
 
@@ -213,6 +215,70 @@ void Edit::SetIdealWidthFromText(Str s, int extraPx) {
     idealDx = sz.dx + extraPx;
 }
 
+// a multi-line chrome field: the strip its frame shows the scroll position in (DIP)
+constexpr int kScrollMarkDxDip = 3;
+
+static bool IsCtrlField(Edit* e) {
+    return e->ctrlSurface != CtrlSurface::None;
+}
+
+static bool IsMultiLine(HWND hwnd) {
+    return (GetWindowStyle(hwnd) & ES_MULTILINE) != 0;
+}
+
+static CtrlMetrics FieldMetrics(Edit* e) {
+    return GetCtrlMetrics(CtrlRole::Field, e->font, DpiGetForHwnd(e->hwnd));
+}
+
+// The text sits padX from the outer edge, the frame taking ring of it. A
+// multi-line field's text rect (ApplyTextPadding) replaces the margins
+static void ApplyFieldPadding(Edit* e) {
+    CtrlMetrics m = FieldMetrics(e);
+    if (!IsMultiLine(e->hwnd)) {
+        int pad = std::max(m.padX - m.ring, 0);
+        EditSetMargins(e->hwnd, pad, pad);
+        return;
+    }
+    EditSetMargins(e->hwnd, 0, 0);
+    e->textPadding = std::max(m.padY - m.ring, 0);
+    e->ApplyTextPadding();
+}
+
+static void RedrawFrame(HWND hwnd) {
+    RedrawWindow(hwnd, nullptr, nullptr, RDW_FRAME | RDW_INVALIDATE);
+}
+
+// the messages after which a multi-line field may have scrolled
+static bool MayScroll(UINT msg) {
+    switch (msg) {
+        case WM_KEYDOWN:
+        case WM_CHAR:
+        case WM_MOUSEWHEEL:
+        case WM_SETTEXT:
+        case WM_SIZE:
+        case WM_LBUTTONUP:
+        case WM_PASTE:
+        case WM_CUT:
+        case WM_UNDO:
+        case WM_IME_COMPOSITION:
+        case WM_IME_ENDCOMPOSITION:
+        case EM_REPLACESEL:
+        case EM_LINESCROLL:
+        case EM_SCROLL:
+        case EM_SCROLLCARET:
+        case EM_SETSEL:
+            return true;
+        case WM_MOUSEMOVE:
+            return (GetKeyState(VK_LBUTTON) & 0x8000) != 0;
+    }
+    return false;
+}
+
+static UINT ScrollMarkMsg() {
+    static UINT msg = RegisterWindowMessageW(L"SumatraEditScrollMark");
+    return msg;
+}
+
 // 0 shows the real text; the bullet matches the old password dialog.
 HWND Edit::Create(const CreateArgs& args) {
     // https://docs.microsoft.com/en-us/windows/win32/controls/edit-control-styles
@@ -240,12 +306,18 @@ HWND Edit::Create(const CreateArgs& args) {
     if (args.withFrame) {
         createdWithFrame = true;
     }
-    createdWithBottomBorder = args.withBottomBorder && !createdWithFrame;
+    ctrlSurface = args.ctrlSurface;
+    bool chrome = IsCtrlField(this);
+    if (chrome) {
+        createdWithBorder = false;
+        createdWithFrame = false;
+    }
+    createdWithBottomBorder = args.withBottomBorder && !createdWithFrame && !chrome;
     centerTextVert = args.centerTextVert && !args.isMultiLine;
     selectAllOnFocus = args.selectAllOnFocus;
     if (args.isMultiLine) {
         cargs.style |= ES_MULTILINE | ES_WANTRETURN;
-        cargs.style |= args.noScrollBars ? ES_AUTOVSCROLL : WS_VSCROLL;
+        cargs.style |= (args.noScrollBars || chrome) ? ES_AUTOVSCROLL : WS_VSCROLL;
         if (args.noWrap) {
             cargs.style |= ES_AUTOHSCROLL;
             if (!args.noScrollBars) {
@@ -261,7 +333,7 @@ HWND Edit::Create(const CreateArgs& args) {
     if (!hwnd) {
         return nullptr;
     }
-    if (args.noTheme || createdWithFrame) {
+    if (args.noTheme || createdWithFrame || chrome) {
         // strip the Win11 CFD/fluent style so it cannot draw a blue accent
         SetWindowTheme(hwnd, L"", L"");
     }
@@ -278,10 +350,14 @@ HWND Edit::Create(const CreateArgs& args) {
     if (args.marginLeft || args.marginRight) {
         EditSetMargins(hwnd, args.marginLeft, args.marginRight);
     }
+    if (chrome) {
+        ApplyFieldPadding(this);
+        ApplyCtrlColors(this);
+    }
     SizeToIdealSize(this);
     ApplyTextPadding();
 
-    if (createdWithBottomBorder || createdWithFrame || centerTextVert) {
+    if (createdWithBottomBorder || createdWithFrame || centerTextVert || chrome) {
         // apply the NC strip from WM_NCCALCSIZE (frame and/or vertical centering)
         SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
                      SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
@@ -305,7 +381,12 @@ void Edit::ApplyTextPadding() {
     }
     RECT rc;
     GetClientRect(hwnd, &rc);
-    InflateRect(&rc, -textPadding, -textPadding);
+    int padX = textPadding;
+    if (IsCtrlField(this)) {
+        CtrlMetrics m = FieldMetrics(this);
+        padX = std::max(m.padX - m.ring, 0);
+    }
+    InflateRect(&rc, -padX, -textPadding);
     if (rc.right <= rc.left || rc.bottom <= rc.top) {
         return;
     }
@@ -401,6 +482,12 @@ void Edit::WndProc(ControlBase::WndProcEvent* ev) {
     UINT msg = ev->msg;
     WPARAM wp = ev->wparam;
     LPARAM lp = ev->lparam;
+    if (IsCtrlField(this)) {
+        CtrlFieldMsg(ev);
+        if (ev->didHandle) {
+            return;
+        }
+    }
     switch (msg) {
         case WM_PAINT: {
             if (cueColor == kColorUnset || len(cueText) == 0) {
@@ -514,12 +601,24 @@ void Edit::WndProc(ControlBase::WndProcEvent* ev) {
         }
 
         case WM_NCCALCSIZE: {
-            if (!createdWithBottomBorder && !createdWithFrame && !centerTextVert) {
+            bool chrome = IsCtrlField(this);
+            if (!createdWithBottomBorder && !createdWithFrame && !centerTextVert && !chrome) {
                 break;
             }
             LRESULT res = WndProcDefault(hwnd, msg, wp, lp);
             RECT* rc = (wp == TRUE) ? &((NCCALCSIZE_PARAMS*)lp)->rgrc[0] : (RECT*)lp;
-            if (createdWithFrame) {
+            if (chrome) {
+                int ring = FieldMetrics(this).ring;
+                int right = CtrlInsetRight();
+                if (rc->right - rc->left > ring + right) {
+                    rc->left += ring;
+                    rc->right -= right;
+                }
+                if (rc->bottom - rc->top > 2 * ring) {
+                    rc->top += ring;
+                    rc->bottom -= ring;
+                }
+            } else if (createdWithFrame) {
                 if (rc->right - rc->left > 2) {
                     rc->left += 1;
                     rc->right -= 1;
@@ -548,6 +647,16 @@ void Edit::WndProc(ControlBase::WndProcEvent* ev) {
         }
 
         case WM_NCPAINT: {
+            if (IsCtrlField(this)) {
+                HDC hdc = GetWindowDC(hwnd);
+                if (hdc) {
+                    PaintCtrlNc(hdc);
+                    ReleaseDC(hwnd, hdc);
+                }
+                ev->result = 0;
+                ev->didHandle = true;
+                return;
+            }
             if (!createdWithBottomBorder && !createdWithFrame && ncCenterTop <= 0) {
                 break;
             }
@@ -601,6 +710,111 @@ void Edit::WndProc(ControlBase::WndProcEvent* ev) {
     }
 }
 
+// the frame's right side: the ring, and a multi-line field's scroll mark
+int Edit::CtrlInsetRight() {
+    CtrlMetrics m = FieldMetrics(this);
+    if (!IsMultiLine(hwnd)) {
+        return m.ring;
+    }
+    return m.ring + DpiScaleByDpi(DpiGetForHwnd(hwnd), kScrollMarkDxDip);
+}
+
+// The chrome field's states (ADR-024): the frame shows hover, focus and
+// disabled, and a multi-line one where it is scrolled to
+void Edit::CtrlFieldMsg(ControlBase::WndProcEvent* ev) {
+    HWND hwnd = ev->hwnd;
+    UINT msg = ev->msg;
+    if (msg == ScrollMarkMsg()) {
+        scrollMarkPosted = false;
+        UpdateScrollMark();
+        ev->didHandle = true;
+        return;
+    }
+    if (IsMultiLine(hwnd) && MayScroll(msg) && !scrollMarkPosted) {
+        scrollMarkPosted = PostMessageW(hwnd, ScrollMarkMsg(), 0, 0) != 0;
+    }
+    switch (msg) {
+        case WM_MOUSEMOVE:
+            if (!ctrlHover) {
+                ctrlHover = true;
+                TRACKMOUSEEVENT tme{sizeof(tme), TME_LEAVE, hwnd, 0};
+                TrackMouseEvent(&tme);
+                RedrawFrame(hwnd);
+            }
+            return;
+        case WM_MOUSELEAVE:
+            ctrlHover = false;
+            RedrawFrame(hwnd);
+            return;
+        case WM_SETFOCUS:
+        case WM_KILLFOCUS:
+        case WM_ENABLE:
+            RedrawFrame(hwnd);
+            return;
+        case WM_SETFONT: {
+            ev->result = WndProcDefault(hwnd, msg, ev->wparam, ev->lparam);
+            ev->didHandle = true;
+            ApplyFieldPadding(this);
+            SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
+                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+            return;
+        }
+    }
+}
+
+// redraws the frame when a multi-line field scrolled or its lines changed
+void Edit::UpdateScrollMark() {
+    int first = (int)SendMessageW(hwnd, EM_GETFIRSTVISIBLELINE, 0, 0);
+    int lines = (int)SendMessageW(hwnd, EM_GETLINECOUNT, 0, 0);
+    if (first == scrollMarkFirst && lines == scrollMarkLines) {
+        return;
+    }
+    scrollMarkFirst = first;
+    scrollMarkLines = lines;
+    RedrawFrame(hwnd);
+}
+
+// The frame around the client area, in the window DC: the shared painter, and
+// for a multi-line field that holds more lines than it shows, a mark in the
+// right strip as tall and as far down as the visible part
+void Edit::PaintCtrlNc(HDC hdc) {
+    Rect wr = HwndWindowRect(hwnd);
+    Rect r{0, 0, wr.dx, wr.dy};
+    Point origin = HwndClientToScreen(hwnd, Point());
+    Rect client = HwndClientRect(hwnd);
+    int cx = origin.x - wr.x;
+    int cy = origin.y - wr.y;
+    if (HwndIsRtl(hwnd)) {
+        // a mirrored window DC counts x from the right edge; the client origin is its top right
+        cx = wr.Right() - origin.x;
+    }
+    int saved = SaveDC(hdc);
+    ExcludeClipRect(hdc, cx, cy, cx + client.dx, cy + client.dy);
+
+    CtrlMetrics m = FieldMetrics(this);
+    CtrlLook look;
+    look.focused = HwndIsFocused(hwnd);
+    look.hover = ctrlHover;
+    look.disabled = !IsWindowEnabled(hwnd);
+    Gfx* gfx = GfxCreate(hdc);
+    PaintCtrlFrame(gfx, r, ctrlSurface, CtrlRole::Field, m, look, IsSpecialColor(bgColor) ? kColorUnset : bgColor);
+
+    int lineDy = LineDy();
+    int lines = (int)SendMessageW(hwnd, EM_GETLINECOUNT, 0, 0);
+    int shown = lineDy > 0 ? client.dy / lineDy : 0;
+    if (IsMultiLine(hwnd) && shown > 0 && lines > shown) {
+        int first = (int)SendMessageW(hwnd, EM_GETFIRSTVISIBLELINE, 0, 0);
+        int markDx = DpiScaleByDpi(DpiGetForHwnd(hwnd), kScrollMarkDxDip);
+        Rect track{r.dx - m.ring - markDx, m.padY, markDx - m.edge, r.dy - 2 * m.padY};
+        int markDy = std::max(track.dy * shown / lines, markDx);
+        int y = track.y + (track.dy - markDy) * std::min(first, lines - shown) / (lines - shown);
+        Color col = CtrlPalette(ctrlSurface)[kColCtrlEdgeHover];
+        gfx->FillRoundShape({track.x, y, track.dx, markDy}, (float)track.dx / 2.0f, col);
+    }
+    delete gfx;
+    RestoreDC(hdc, saved);
+}
+
 // height of one line of text in the control's font
 int Edit::LineDy() {
     return PlatformFontMeasureText(font, StrL("Minimal")).dy;
@@ -645,6 +859,16 @@ Size Edit::GetIdealSize() {
     int rm = (int)HIWORD(margins);
     dx += lm + rm;
 
+    if (IsCtrlField(this)) {
+        // the chrome's field height (ChromeCtrl.h), whatever the caller's idealDy
+        CtrlMetrics m = FieldMetrics(this);
+        dx += m.ring + CtrlInsetRight();
+        if (IsMultiLine(hwnd)) {
+            dx += 2 * std::max(m.padX - m.ring, 0);
+        }
+        dy = std::max(s1.dy, 1) * idealSizeLines + 2 * m.padY;
+        return {dx, dy};
+    }
     if (HasBorder()) {
         // room for the 1px frame plus a bit of padding, so a dialog edit is
         // not just text-height + 1px (withFrame-only callers set their own size)

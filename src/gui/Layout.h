@@ -380,6 +380,7 @@ struct Table : ILayout {
 };
 
 Size LayoutToSize(ILayout* layout, Size size);
+void SetLayoutGaps(ILayout*, int colGap, int rowGap);
 
 void dbglayout(Str s);
 void LogConstraints(Constraints c, Str suffix);

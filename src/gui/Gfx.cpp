@@ -299,6 +299,37 @@ void GfxHdc::FillRoundedRect(const Rect& r, int radius, Color fill, Color border
     }
 }
 
+// A rounded rect whose straight edges lie on r's pixel edges: gdiplus puts
+// pixel centers on integer coordinates, so the path runs half a pixel out
+void AddRoundShapePath(Gdiplus::GraphicsPath& path, const Rect& r, float rad) {
+    float x = (float)r.x - 0.5f;
+    float y = (float)r.y - 0.5f;
+    float dx = (float)r.dx;
+    float dy = (float)r.dy;
+    rad = std::min({rad, dx / 2.0f, dy / 2.0f});
+    if (rad <= 0.0f) {
+        path.AddRectangle(Gdiplus::RectF(x, y, dx, dy));
+        return;
+    }
+    float d = rad * 2.0f;
+    path.AddArc(x, y, d, d, 180, 90);
+    path.AddArc(x + dx - d, y, d, d, 270, 90);
+    path.AddArc(x + dx - d, y + dy - d, d, d, 0, 90);
+    path.AddArc(x, y + dy - d, d, d, 90, 90);
+    path.CloseFigure();
+}
+
+void GfxHdc::FillRoundShape(const Rect& r, float radius, Color col) {
+    if (r.IsEmpty() || ColorSkipsPaint(col)) {
+        return;
+    }
+    GdiplusOnHdc gp(hdc);
+    Gdiplus::GraphicsPath path;
+    AddRoundShapePath(path, r, radius);
+    Gdiplus::SolidBrush br(GdiRgbFromColor(col));
+    gp.g.FillPath(&br, &path);
+}
+
 void GfxHdc::FillEllipse(const Rect& r, Color col, u8 alpha) {
     if (ColorSkipsPaint(col) || r.IsEmpty()) {
         return;
@@ -387,25 +418,17 @@ int MeasureWrappedTextHeight(PlatformFont* font, Str text, int width) {
     if (len(text) == 0) return 0;
     // measure with the backend GfxCreate draws with: gdiplus wraps sooner
     // than DirectWrite, so a DirectWrite height clipped the last lines
-    int height = 0;
-    if (gUseDirect2D && Direct2DAvailable()) {
-        height = D2DMeasureText(font, text, width).dy;
-    } else if (HDC screen = GetDC(nullptr)) {
-        GfxGdiplus gdiplus(screen);
-        height = gdiplus.MeasureWrappedHeight(text, font, width);
-        ReleaseDC(nullptr, screen);
-    }
-    if (height > 0) return height;
-
     HDC dc = GetDC(nullptr);
     if (!dc) return 0;
-    HFONT previous = font ? (HFONT)SelectObject(dc, font->GetHFont()) : nullptr;
-    RECT rc{0, 0, width, 0};
-    WStr wide = ToWStrTemp(text);
-    DrawTextW(dc, wide.s, len(wide), &rc, ToDrawTextFormat(gfxTextWrap) | DT_CALCRECT);
-    if (previous) SelectObject(dc, previous);
+    Gfx* gfx = GfxCreate(dc);
+    int height = gfx->MeasureWrappedHeight(text, font, width);
+    delete gfx;
+    if (height <= 0) {
+        GfxHdc gdi(dc);
+        height = gdi.MeasureWrappedHeight(text, font, width);
+    }
     ReleaseDC(nullptr, dc);
-    return rc.bottom;
+    return height;
 }
 
 // sets the color / background mode DrawText needs and puts back what it found,
@@ -461,6 +484,18 @@ Size GfxHdc::MeasureText(Str s, PlatformFont* font) {
     }
     AutoRestoreFont prev(hdc, hf);
     return HdcGetTextExtentPoint32(hdc, s);
+}
+
+int GfxHdc::MeasureWrappedHeight(Str s, PlatformFont* font, int width) {
+    if (len(s) == 0) {
+        return 0;
+    }
+    HFONT hf = font ? font->GetHFont() : nullptr;
+    AutoRestoreFont prev(hdc, hf);
+    RECT rc{0, 0, width, 0};
+    WStr wide = ToWStrTemp(s);
+    DrawTextW(hdc, wide.s, len(wide), &rc, ToDrawTextFormat(gfxTextWrap) | DT_CALCRECT);
+    return rc.bottom;
 }
 
 void GfxHdc::DrawPixmap(Pixmap* px, const Rect& r) {

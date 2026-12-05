@@ -20,6 +20,8 @@ Color gColsRichText[kColRichCount];
 Color gColsTab[kColTabCount];
 Color gColsWin[kColWinCount];
 Color gColsEdit[kColEditCount];
+Color gColsCtrlChrome[kColCtrlCount];
+Color gColsCtrlRaised[kColCtrlCount];
 
 Color gColsTextMuted[kColTextCount];
 Color gColsTextDisabled[kColTextCount];
@@ -148,6 +150,18 @@ void GuiSetDefaultColorsFromSystem() {
     gColsWin[kColWinFocus] = kColorUnset;
 
     gColsEdit[kColEditBottomBorder] = edge;
+    for (Color* cols : {gColsCtrlChrome, gColsCtrlRaised}) {
+        cols[kColCtrlText] = winText;
+        cols[kColCtrlTextDisabled] = disabledText;
+        cols[kColCtrlSurface] = ctlBg;
+        cols[kColCtrlFill] = winBg;
+        cols[kColCtrlHover] = AccentColor(winBg, 14);
+        cols[kColCtrlPressed] = AccentColor(winBg, 28);
+        cols[kColCtrlEdge] = edge;
+        cols[kColCtrlEdgeHover] = winText;
+        cols[kColCtrlEdgeDisabled] = disabledText;
+        cols[kColCtrlFocus] = GetSysColor(COLOR_HIGHLIGHT);
+    }
     GuiDeriveRolePalettes();
 }
 

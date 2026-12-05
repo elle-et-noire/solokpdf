@@ -20,6 +20,8 @@ struct GfxDoubleBuffer;
 struct WindowBase;
 struct ControlBase;
 struct Tooltip;
+// GuiColors.h; {} is None
+enum class CtrlSurface : u8;
 
 enum VirtFlags : u32 {
     vwfEnabled = 1 << 0,
@@ -756,6 +758,8 @@ struct VirtButton : VirtText {
     // the background and border keep this far inside the bounds
     Insets bgInsets{};
     VirtButtonStyle style = VirtButtonStyle::Unstyled;
+    // not None: painted with the chrome look (ChromeCtrl.h) on this surface
+    CtrlSurface ctrlSurface{};
 
     VirtButton(Str s, PlatformFont* font = nullptr);
     ~VirtButton() override;

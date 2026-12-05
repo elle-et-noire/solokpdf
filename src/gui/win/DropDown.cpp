@@ -10,7 +10,9 @@
 #include "gui/Layout.h"
 #include "gui/PlatformFont.h"
 #include "gui/Gfx.h"
+#include "gui/GuiColors.h"
 #include "gui/win/WinGui.h"
+#include "gui/win/ChromeCtrl.h"
 
 //- DropDown
 
@@ -68,6 +70,188 @@ static LRESULT CALLBACK DropDownProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, 
     return res;
 }
 
+//--- the chrome drop-down (ADR-024)
+
+// an editable drop-down's edit; a list drop-down reports itself as its item
+static HWND InnerEdit(HWND combo) {
+    HWND edit = CbEditHwnd(combo);
+    return edit == combo ? nullptr : edit;
+}
+
+static CtrlMetrics DropDownMetrics(DropDown* dd) {
+    return GetCtrlMetrics(CtrlRole::DropDown, dd->font, DpiGetForHwnd(dd->hwnd));
+}
+
+// Paints the whole control in place of the native frame and arrow: the shared
+// frame, the chevron and, for a list drop-down, the selected item. An editable
+// one's edit paints itself in the field's colors (OnMessageReflect)
+void DropDown::PaintCtrl(HDC hdc) {
+    Rect r = HwndClientRect(hwnd);
+    if (r.IsEmpty()) {
+        return;
+    }
+    HWND edit = InnerEdit(hwnd);
+    bool rtl = HwndIsRtl(hwnd);
+    CtrlMetrics m = DropDownMetrics(this);
+    CtrlLook look;
+    look.disabled = !IsWindowEnabled(hwnd);
+    look.focused = IsFocused();
+    look.pressed = CbIsDropped(hwnd);
+    look.hover = ctrlHover;
+    // a list drop-down acts like a button; an editable one is a field
+    CtrlRole role = edit ? CtrlRole::Field : CtrlRole::DropDown;
+
+    HDC mem = CreateCompatibleDC(hdc);
+    HBITMAP bmp = CreateCompatibleBitmap(hdc, r.dx, r.dy);
+    HGDIOBJ prevBmp = SelectObject(mem, bmp);
+    Gfx* gfx = GfxCreate(mem);
+    Color fill = (edit && !IsSpecialColor(bgColor)) ? bgColor : kColorUnset;
+    PaintCtrlFrame(gfx, r, ctrlSurface, role, m, look, fill);
+    Color text = CtrlTextColor(ctrlSurface, look);
+    // the buffer isn't mirrored: place the arrow and text as a mirrored DC would
+    Rect arrow{rtl ? 0 : r.dx - m.chevronDx, 0, m.chevronDx, r.dy};
+    PaintCtrlChevron(gfx, arrow, m, text);
+    if (!edit) {
+        Rect tr{rtl ? m.chevronDx : m.padX, 0, r.dx - m.padX - m.chevronDx, r.dy};
+        u32 flags = gfxTextVCenter | gfxTextSingleLine | gfxTextEllipsis;
+        if (rtl) {
+            flags |= gfxTextRight | gfxTextRtl;
+        }
+        gfx->DrawText(GetTextTemp(), tr, flags, font, text);
+    }
+    delete gfx;
+
+    int saved = SaveDC(hdc);
+    if (edit && HwndIsVisible(edit)) {
+        RECT er = ToRECT(ChildPosWithinParent(edit));
+        ExcludeClipRect(hdc, er.left, er.top, er.right, er.bottom);
+    }
+    BitBlt(hdc, 0, 0, r.dx, r.dy, mem, 0, 0, SRCCOPY | (rtl ? NOMIRRORBITMAP : 0));
+    RestoreDC(hdc, saved);
+    SelectObject(mem, prevBmp);
+    DeleteObject(bmp);
+    DeleteDC(mem);
+}
+
+// the closed drop-down as tall as the chrome's field: the native height follows
+// the selection field's item height plus its own borders
+void DropDown::FitCtrlHeight() {
+    int want = DropDownMetrics(this).dy;
+    int itemDy = (int)SendMessageW(hwnd, CB_GETITEMHEIGHT, (WPARAM)-1, 0);
+    for (int i = 0; i < 2; i++) {
+        int delta = want - HwndWindowRect(hwnd).dy;
+        if (delta == 0 || itemDy + delta <= 0) {
+            break;
+        }
+        itemDy += delta;
+        CbSetItemHeight(hwnd, -1, itemDy);
+    }
+    PlaceCtrlEdit();
+}
+
+// an editable drop-down's edit: inside the frame, the text padX from the
+// outer edge, vertically centered, the arrow area left free
+void DropDown::PlaceCtrlEdit() {
+    HWND edit = InnerEdit(hwnd);
+    if (!edit) {
+        return;
+    }
+    Rect r = HwndClientRect(hwnd);
+    CtrlMetrics m = DropDownMetrics(this);
+    int lineDy = PlatformFontMeasureText(font, StrL("Minimal")).dy;
+    int dx = std::max(r.dx - m.padX - m.chevronDx, 0);
+    int dy = std::min(lineDy, std::max(r.dy - 2 * m.ring, 0));
+    SendMessageW(edit, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, 0);
+    MoveWindow(edit, m.padX, (r.dy - dy) / 2, dx, dy, TRUE);
+}
+
+void DropDown::SetCtrlHover(bool on) {
+    if (!on) {
+        // the mouse may have gone from the edit to the arrow, or the other way
+        POINT pt{};
+        GetCursorPos(&pt);
+        on = HwndWindowRect(hwnd).Contains({pt.x, pt.y});
+    }
+    if (on == ctrlHover) {
+        return;
+    }
+    ctrlHover = on;
+    HwndInvalidate(hwnd);
+}
+
+static void TrackLeave(HWND hwnd) {
+    TRACKMOUSEEVENT tme{sizeof(tme), TME_LEAVE, hwnd, 0};
+    TrackMouseEvent(&tme);
+}
+
+static LRESULT CALLBACK ChromeDropDownProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR id, DWORD_PTR data) {
+    auto* dd = (DropDown*)data;
+    switch (msg) {
+        case WM_NCDESTROY:
+            RemoveWindowSubclass(hwnd, ChromeDropDownProc, id);
+            break;
+        case WM_ERASEBKGND:
+            return TRUE;
+        case WM_PAINT: {
+            PAINTSTRUCT ps;
+            HDC hdc = BeginPaint(hwnd, &ps);
+            dd->PaintCtrl(hdc);
+            EndPaint(hwnd, &ps);
+            return 0;
+        }
+        case WM_PRINTCLIENT:
+            dd->PaintCtrl((HDC)wp);
+            return 0;
+        case WM_MOUSEMOVE:
+            if (!dd->ctrlHover) {
+                TrackLeave(hwnd);
+                dd->SetCtrlHover(true);
+            }
+            break;
+        case WM_MOUSELEAVE:
+            dd->SetCtrlHover(false);
+            break;
+        case WM_SIZE: {
+            LRESULT res = DefSubclassProc(hwnd, msg, wp, lp);
+            dd->PlaceCtrlEdit();
+            return res;
+        }
+        case WM_SETFONT: {
+            LRESULT res = DefSubclassProc(hwnd, msg, wp, lp);
+            dd->FitCtrlHeight();
+            return res;
+        }
+        case WM_SETFOCUS:
+        case WM_KILLFOCUS:
+        case WM_ENABLE:
+        case WM_SETTEXT:
+        case CB_SETCURSEL: {
+            LRESULT res = DefSubclassProc(hwnd, msg, wp, lp);
+            HwndInvalidate(hwnd);
+            return res;
+        }
+    }
+    return DefSubclassProc(hwnd, msg, wp, lp);
+}
+
+// the edit of an editable chrome drop-down passes its hover to the drop-down
+static void ChromeEditHover(HWND edit, UINT msg) {
+    HWND combo = GetParent(edit);
+    if (!combo || InnerEdit(combo) != edit) {
+        return;
+    }
+    auto* dd = (DropDown*)ControlFromHwnd(combo);
+    if (!dd || dd->ctrlSurface == CtrlSurface::None) {
+        return;
+    }
+    if (msg == WM_MOUSEMOVE && !dd->ctrlHover) {
+        TrackLeave(edit);
+        dd->SetCtrlHover(true);
+    } else if (msg == WM_MOUSELEAVE) {
+        dd->SetCtrlHover(false);
+    }
+}
+
 static LRESULT CALLBACK DropDownEditProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR) {
     if (HandleTestEditClipboard(hwnd, msg)) {
         return 0;
@@ -75,14 +259,22 @@ static LRESULT CALLBACK DropDownEditProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM 
     if (msg == WM_CHAR && EditHandleCtrlBack(hwnd, wp)) {
         return 0;
     }
+    if (msg == WM_MOUSEMOVE || msg == WM_MOUSELEAVE) {
+        ChromeEditHover(hwnd, msg);
+    }
     return DefSubclassProc(hwnd, msg, wp, lp);
 }
 
 void DropDown::OnCommand(ControlBase::CommandEvent* ev) {
+    auto code = HIWORD(ev->wparam);
+    // the chrome look shows focus and the open list
+    bool repaint = code == CBN_SETFOCUS || code == CBN_KILLFOCUS || code == CBN_DROPDOWN || code == CBN_CLOSEUP;
+    if (ctrlSurface != CtrlSurface::None && repaint) {
+        HwndInvalidate(hwnd);
+    }
     if (suppressNotify) {
         return;
     }
-    auto code = HIWORD(ev->wparam);
     if (code == CBN_EDITCHANGE && onTextChanged.IsValid()) {
         onTextChanged.Call();
         ev->didHandle = true;
@@ -227,6 +419,12 @@ HWND DropDown::Create(const CreateArgs& args) {
         CbSetItemHeight(hwnd, 0, dy);
         CbSetItemHeight(hwnd, -1, dy);
     }
+    ctrlSurface = args.ctrlSurface;
+    if (ctrlSurface != CtrlSurface::None) {
+        SetWindowSubclass(hwnd, ChromeDropDownProc, 1, (DWORD_PTR)this);
+        ApplyCtrlColors(this);
+        FitCtrlHeight();
+    }
 
     SizeToIdealSize(this);
     return hwnd;
@@ -314,6 +512,22 @@ void DropDown::SetItemsSeqStrings(SeqStrings items) {
 
 Size DropDown::GetIdealSize() {
     Size s1 = PlatformFontMeasureText(font, StrL("Minimal"));
+    if (ctrlSurface != CtrlSurface::None) {
+        // the chrome look's height and padding (ChromeCtrl.h)
+        CtrlMetrics m = DropDownMetrics(this);
+        int textDx = s1.dx;
+        for (int i = 0; i < len(items); i++) {
+            textDx = std::max(textDx, PlatformFontMeasureText(font, items[i]).dx);
+        }
+        int dx = textDx + m.padX * 2 + m.chevronDx;
+        if (idealDx > 0 && dx < idealDx) {
+            dx = idealDx;
+        }
+        if (maxDx > 0 && dx > maxDx) {
+            dx = maxDx;
+        }
+        return {dx, m.dy};
+    }
 
     int n = len(items);
     for (int i = 0; i < n; i++) {

@@ -15,6 +15,7 @@
 #include "gui/Gfx.h"
 #include "gui/GuiColors.h"
 #include "gui/VirtCtrl.h"
+#include "gui/win/ChromeCtrl.h"
 
 #include "Settings.h"
 #include "AppSettings.h"
@@ -701,7 +702,7 @@ void UpdateTocColors(MainWindow* win) {
     }
     Color text = ThemeWindowTextColor();
     win->tocTreeView->SetColors(text, ThemeChromeColor());
-    win->tocFilterEdit->SetColors(text, ThemeChromeFieldColor());
+    ApplyCtrlColors(win->tocFilterEdit);
     win->tocFilterEdit->SetCueColor(ThemeWindowTextDisabledColor());
     UpdateSidebarColors(win);
 }
@@ -1117,13 +1118,12 @@ void CreateToc(MainWindow* win) {
     {
         Edit::CreateArgs eargs;
         eargs.parent = parent;
-        eargs.withBorder = true;
+        eargs.ctrlSurface = CtrlSurface::Chrome;
         eargs.cueText = Tr("Search Bookmarks");
         eargs.font = GetAppFont();
         filterEdit->Create(eargs);
     }
     win->tocFilterEdit = filterEdit;
-    EditSetFieldMargins(filterEdit, parent);
     filterEdit->onTextChanged = MkFunc0(OnTocFilterTextChanged, win);
     SetWindowSubclass(filterEdit->hwnd, WndProcTocFilterEdit, NextSubclassId(), (DWORD_PTR)win);
 

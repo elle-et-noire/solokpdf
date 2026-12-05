@@ -119,6 +119,21 @@ void ThemeStartPlatformColors() {
     DarkModeApplyThemeColors();
 }
 
+// the controls on a surface (ADR-024): neutral hover and pressed steps of the
+// field, the accent's focus ring (ADR-026)
+static void SetCtrlPalette(Color* cols, Color surface, Color fill, Color edge) {
+    cols[kColCtrlText] = ThemeWindowTextColor();
+    cols[kColCtrlTextDisabled] = ThemeWindowTextDisabledColor();
+    cols[kColCtrlSurface] = surface;
+    cols[kColCtrlFill] = fill;
+    cols[kColCtrlHover] = ThemeHoverColorOn(fill);
+    cols[kColCtrlPressed] = ThemePressedColorOn(fill);
+    cols[kColCtrlEdge] = edge;
+    cols[kColCtrlEdgeHover] = ThemeHoverEdgeOn(fill);
+    cols[kColCtrlEdgeDisabled] = ThemeDisabledEdgeColor();
+    cols[kColCtrlFocus] = ThemeFocusColorOn(fill);
+}
+
 void ThemeApplyPlatformColors() {
     GuiColorsInitIfNeeded();
     gGuiColorsFromSystem = false;
@@ -197,6 +212,9 @@ void ThemeApplyPlatformColors() {
     gColsWin[kColWinComboBg] = comboThemed ? ctlBg : kColorUnset;
     gColsWin[kColWinFocus] = ThemeFocusColorOn(ctlBg);
     gColsEdit[kColEditBottomBorder] = edge;
+    SetCtrlPalette(gColsCtrlChrome, ThemeChromeColor(), ThemeChromeFieldColor(), ThemeChromeEdgeColor());
+    Color raised = ThemeRaisedColor();
+    SetCtrlPalette(gColsCtrlRaised, raised, raised, ThemeChromeEdgeColor());
     GuiDeriveRolePalettes();
 }
 
@@ -205,11 +223,26 @@ void ThemeFinishPlatformColors() {
     RepaintListScrollbars();
 }
 
+static BOOL CALLBACK ReleaseCtrlDropDown(HWND hwnd, LPARAM) {
+    ControlBase* c = ControlFromHwnd(hwnd);
+    if (c && c->ctrlSurface != CtrlSurface::None) {
+        DarkMode::removeComboBoxCtrlSubclass(hwnd);
+    }
+    return TRUE;
+}
+
+// The chrome's drop-downs paint themselves (ChromeCtrl.h); darkmodelib's
+// subclass, added after theirs, would paint over them
+static void ReleaseCtrlDropDowns(HWND hwnd) {
+    EnumChildWindows(hwnd, ReleaseCtrlDropDown, 0);
+}
+
 void DarkModeApplyToWindow(HWND hwnd) {
     if (!gUseDarkModeLib) {
         return;
     }
     DarkMode::setDarkWndSafe(hwnd);
+    ReleaseCtrlDropDowns(hwnd);
 }
 
 void DarkModeApplyToWindowAndEraseBg(HWND hwnd) {
@@ -218,6 +251,7 @@ void DarkModeApplyToWindowAndEraseBg(HWND hwnd) {
     }
     DarkMode::setDarkWndSafe(hwnd);
     DarkMode::setWindowEraseBgSubclass(hwnd);
+    ReleaseCtrlDropDowns(hwnd);
 }
 
 void DarkModeApplyToTitleBar(HWND hwnd) {
@@ -244,6 +278,7 @@ void DarkModeApplyToPopupWindow(HWND hwnd) {
     DarkMode::setWindowCtlColorSubclass(hwnd);
     DarkMode::setChildCtrlsSubclassAndTheme(hwnd);
     DarkMode::setWindowNotifyCustomDrawSubclass(hwnd);
+    ReleaseCtrlDropDowns(hwnd);
 }
 
 // DarkModeApplyToPopupWindow() after a theme switch: a classic theme also has
@@ -276,6 +311,7 @@ void DarkModeApplyToChildControls(HWND hwnd) {
         return;
     }
     DarkMode::setChildCtrlsSubclassAndTheme(hwnd);
+    ReleaseCtrlDropDowns(hwnd);
 }
 
 // Infotip colors come from TooltipApplyColors (unthemed TTM_SETTIP*).
@@ -296,6 +332,7 @@ void DarkModeApplyToNewFrame(MainWindow* win) {
     DarkMode::setChildCtrlsSubclassAndTheme(win->hwndFrame);
     DarkMode::removeTabCtrlSubclass(win->tabsCtrl->hwnd);
     DarkMode::setDarkScrollBar(win->hwndCanvas);
+    ReleaseCtrlDropDowns(win->hwndFrame);
     ApplyToInfotip(win);
 }
 

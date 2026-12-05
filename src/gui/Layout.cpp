@@ -1822,3 +1822,24 @@ void MinDxBox::SetBounds(Rect r) {
         child->SetBounds(r);
     }
 }
+
+// Every box and wrap in the tree gets the same spacing: colGap between
+// children side by side, rowGap between rows (e.g. after a DPI change)
+void SetLayoutGaps(ILayout* l, int colGap, int rowGap) {
+    if (!l) {
+        return;
+    }
+    Kind k = l->GetKind();
+    if (k == kindVBox) {
+        ((VBox*)l)->gap = rowGap;
+    } else if (k == kindHBox) {
+        ((HBox*)l)->gap = colGap;
+    } else if (k == kindWrap) {
+        ((Wrap*)l)->colGap = colGap;
+        ((Wrap*)l)->rowGap = rowGap;
+    }
+    int n = l->LayoutChildCount();
+    for (int i = 0; i < n; i++) {
+        SetLayoutGaps(l->LayoutChildAt(i), colGap, rowGap);
+    }
+}

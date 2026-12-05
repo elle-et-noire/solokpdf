@@ -1,0 +1,54 @@
+/* Copyright 2026 the SumatraPDF project authors (see AUTHORS file).
+   License: Simplified BSD (see COPYING.BSD) */
+
+// One look for the controls on the chrome (ADR-024): per role, metrics in DIP
+// scaled by DPI, and one painter that draws every control's frame.
+//
+//    .--------------------------------.  edge: 1 DIP; the hover step under the mouse
+//    |   text                     v   |  focus: a 2 DIP ring in the accent (ADR-026)
+//    '--------------------------------'  corners: kCtrlRadiusDip
+//    |<->| padX        chevronDx |<-->|  height: a line of text + 2 * padY
+
+struct VirtButton;
+struct VirtIconButton;
+
+enum class CtrlRole {
+    Field,
+    DropDown,
+    Button,
+    IconButton,
+};
+
+// spacing between controls (DIP): side by side, between rows, a label and its field
+constexpr int kCtrlGapDip = 4;
+constexpr int kCtrlRowGapDip = 4;
+constexpr int kCtrlLabelGapDip = 4;
+// every control's corners
+constexpr int kCtrlRadiusDip = 4;
+
+struct CtrlMetrics {
+    int dy = 0;
+    int padX = 0;
+    int padY = 0;
+    int edge = 0;
+    int ring = 0;
+    int radius = 0;
+    int chevronDx = 0;
+};
+
+struct CtrlLook {
+    bool hover = false;
+    bool pressed = false;
+    bool focused = false;
+    bool disabled = false;
+};
+
+CtrlMetrics GetCtrlMetrics(CtrlRole, PlatformFont*, int dpi);
+const Color* CtrlPalette(CtrlSurface);
+Color CtrlFillColor(CtrlSurface, CtrlRole, CtrlLook);
+Color CtrlTextColor(CtrlSurface, CtrlLook);
+void PaintCtrlFrame(Gfx*, Rect, CtrlSurface, CtrlRole, const CtrlMetrics&, CtrlLook, Color fill = kColorUnset);
+void PaintCtrlChevron(Gfx*, Rect, const CtrlMetrics&, Color);
+void ApplyCtrlColors(ControlBase*);
+void ApplyCtrlStyle(VirtButton*, CtrlSurface, PlatformFont*, int dpi);
+void ApplyCtrlStyle(VirtIconButton*, CtrlSurface, int dpi);

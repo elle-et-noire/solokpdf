@@ -86,6 +86,8 @@ struct Gfx {
     virtual void DrawDashedRect(const Rect&, Color) = 0;
     // anti-aliased; transparent / unset skip fill / border
     virtual void FillRoundedRect(const Rect&, int radius, Color fill, Color border = kColorTransparent) = 0;
+    // anti-aliased, its edges on the rect's pixel edges; radius in px
+    virtual void FillRoundShape(const Rect&, float radius, Color) = 0;
     virtual void FillEllipse(const Rect&, Color, u8 alpha = 255) = 0;
     virtual void DrawLine(const Rect&, Color, int thickness = 1) = 0;
     // anti-aliased line between two points, for diagonals
@@ -96,6 +98,8 @@ struct Gfx {
     // the point is the top-left of the text (alignment flags don't apply)
     virtual void DrawTextAt(Str, Point, u32 flags, PlatformFont*, Color = kColorUnset) = 0;
     virtual Size MeasureText(Str, PlatformFont*) = 0;
+    // the height DrawText(gfxTextWrap) takes in a rect this wide
+    virtual int MeasureWrappedHeight(Str, PlatformFont*, int width) = 0;
 
     // blends the pixmap's alpha over what is already there
     virtual void DrawPixmap(Pixmap*, const Rect&) = 0;
@@ -145,6 +149,7 @@ struct GfxHdc : Gfx {
     void DrawRect(const Rect&, Color, int thickness = 1) override;
     void DrawDashedRect(const Rect&, Color) override;
     void FillRoundedRect(const Rect&, int radius, Color fill, Color border = kColorTransparent) override;
+    void FillRoundShape(const Rect&, float radius, Color) override;
     void FillEllipse(const Rect&, Color, u8 alpha = 255) override;
     void DrawLine(const Rect&, Color, int thickness = 1) override;
     void DrawLineAA(Point, Point, Color, float thickness = 1.0f, u8 alpha = 255) override;
@@ -152,6 +157,7 @@ struct GfxHdc : Gfx {
     void DrawText(Str, const Rect&, u32 flags, PlatformFont*, Color = kColorUnset) override;
     void DrawTextAt(Str, Point, u32 flags, PlatformFont*, Color = kColorUnset) override;
     Size MeasureText(Str, PlatformFont*) override;
+    int MeasureWrappedHeight(Str, PlatformFont*, int width) override;
     void DrawPixmap(Pixmap*, const Rect&) override;
     void PushClip(const Rect&) override;
     void PopClip() override;
@@ -180,6 +186,7 @@ struct GfxGdiplus : Gfx {
     void DrawRect(const Rect&, Color, int thickness = 1) override;
     void DrawDashedRect(const Rect&, Color) override;
     void FillRoundedRect(const Rect&, int radius, Color fill, Color border = kColorTransparent) override;
+    void FillRoundShape(const Rect&, float radius, Color) override;
     void FillEllipse(const Rect&, Color, u8 alpha = 255) override;
     void DrawLine(const Rect&, Color, int thickness = 1) override;
     void DrawLineAA(Point, Point, Color, float thickness = 1.0f, u8 alpha = 255) override;
@@ -187,13 +194,13 @@ struct GfxGdiplus : Gfx {
     void DrawText(Str, const Rect&, u32 flags, PlatformFont*, Color = kColorUnset) override;
     void DrawTextAt(Str, Point, u32 flags, PlatformFont*, Color = kColorUnset) override;
     Size MeasureText(Str, PlatformFont*) override;
+    int MeasureWrappedHeight(Str, PlatformFont*, int width) override;
     void DrawPixmap(Pixmap*, const Rect&) override;
     void PushClip(const Rect&) override;
     void PopClip() override;
     bool SetMirrored(bool) override;
 
     Gdiplus::Font* GetGdiplusFont(PlatformFont*, bool* owned);
-    int MeasureWrappedHeight(Str, PlatformFont*, int width);
 };
 
 struct ID2D1DCRenderTarget;
@@ -225,6 +232,7 @@ struct GfxDirect2D : Gfx {
     void DrawRect(const Rect&, Color, int thickness = 1) override;
     void DrawDashedRect(const Rect&, Color) override;
     void FillRoundedRect(const Rect&, int radius, Color fill, Color border = kColorTransparent) override;
+    void FillRoundShape(const Rect&, float radius, Color) override;
     void FillEllipse(const Rect&, Color, u8 alpha = 255) override;
     void DrawLine(const Rect&, Color, int thickness = 1) override;
     void DrawLineAA(Point, Point, Color, float thickness = 1.0f, u8 alpha = 255) override;
@@ -232,6 +240,7 @@ struct GfxDirect2D : Gfx {
     void DrawText(Str, const Rect&, u32 flags, PlatformFont*, Color = kColorUnset) override;
     void DrawTextAt(Str, Point, u32 flags, PlatformFont*, Color = kColorUnset) override;
     Size MeasureText(Str, PlatformFont*) override;
+    int MeasureWrappedHeight(Str, PlatformFont*, int width) override;
     void DrawPixmap(Pixmap*, const Rect&) override;
     void PushClip(const Rect&) override;
     void PopClip() override;
@@ -252,6 +261,7 @@ bool D2DDrawBoldText(Gfx*, Str, Rect, Rect clip, u32 flags, PlatformFont*, int s
 
 void GfxThinLine(Gfx*, const Rect&, Color, int thickness);
 void AddRoundedRectPath(Gdiplus::GraphicsPath&, const Rect&, int d);
+void AddRoundShapePath(Gdiplus::GraphicsPath&, const Rect&, float radius);
 
 // flip to draw with Direct2D instead of gdiplus, for comparing the two
 extern bool gUseDirect2D;

@@ -7522,14 +7522,30 @@ static bool SidebarFloats(MainWindow* win) {
 // gives way below its usual minimum. Wider windows leave the sidebar alone.
 constexpr int kMinDocCanvasDip = 480;
 
+static int MinDocCanvasDx(int frameDx) {
+    return std::min(DpiScale(kMinDocCanvasDip), frameDx * 3 / 5);
+}
+
 static void SidebarDxLimits(int frameDx, int& minDx, int& maxDx) {
     minDx = kSidebarMinDx;
 #if defined(SOLOKPDF_PDFIUM)
     minDx = DpiScale(minDx);
 #endif
-    int docDx = std::min(DpiScale(kMinDocCanvasDip), frameDx * 3 / 5);
-    maxDx = std::max(frameDx - docDx, 0);
+    maxDx = std::max(frameDx - MinDocCanvasDx(frameDx), 0);
     minDx = std::min(minDx, maxDx);
+}
+
+// The sidebar and the AI Chat panel together leave the document what
+// SidebarDxLimits() leaves it: past that both shrink in proportion to their
+// widths. Only what is shown changes; the saved widths stay
+static void ShareSidePanelsDx(int frameDx, int& sideDx, int& chatDx) {
+    int room = std::max(frameDx - MinDocCanvasDx(frameDx) - 2 * kSplitterDx, 0);
+    int total = sideDx + chatDx;
+    if (total <= room || total <= 0) {
+        return;
+    }
+    sideDx = (int)((i64)room * sideDx / total);
+    chatDx = room - sideDx;
 }
 
 static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
@@ -7819,6 +7835,9 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
         int availDx = rc.dx - (laySidebar ? sidebarDxApplied + kSplitterDx : 0);
         int maxAiChatDx = std::max(availDx / 2, 0);
         aiChatDx = limitValue(win->aiChatDx, std::min(kSidebarMinDx, maxAiChatDx), maxAiChatDx);
+        if (laySidebar) {
+            ShareSidePanelsDx(rc.dx, sidebarDxApplied, aiChatDx);
+        }
     }
 
     SetVis(win->sidebarTopSlot, layTop);
