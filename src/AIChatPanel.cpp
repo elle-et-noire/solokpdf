@@ -8,6 +8,7 @@
 
 #include "base/Base.h"
 #include "base/CmdLineArgs.h"
+#include "base/Crypto.h"
 #include "base/DirScan.h"
 #include "base/File.h"
 #include "base/GuessFileType.h"
@@ -976,20 +977,97 @@ static Str ChatPageLabelTemp(PageRange pages) {
     return pages.start == pages.end ? fmt("page %d", pages.start) : fmt("pages %d–%d", pages.start, pages.end);
 }
 
-TempStr ChatFileVersionTemp(Str path) {
+// What Windows reports of a file without reading it.
+struct ChatFileStamp {
+    u32 volume = 0;
+    u64 id = 0;
+    u64 size = 0;
+    i64 writeTime = 0;
+    // moves on any change, also one that leaves the content alone
+    i64 changeTime = 0;
+
+    bool operator==(const ChatFileStamp&) const = default;
+};
+
+static bool ReadChatFileStamp(Str path, ChatFileStamp& stamp) {
     auto file = file::OpenReadOnly(path);
-    if (file == file::kInvalidFileHandle) return {};
+    if (file == file::kInvalidFileHandle) return false;
     BY_HANDLE_FILE_INFORMATION info{};
     FILE_BASIC_INFO basic{};
     bool ok = GetFileInformationByHandle(file, &info) &&
               GetFileInformationByHandleEx(file, FileBasicInfo, &basic, sizeof(basic));
     file::Close(file);
-    if (!ok || basic.ChangeTime.QuadPart == 0) return {};
-    // Windows tracks changes even when the writer restores LastWriteTime.
-    return fmt("%08x-%08x%08x-%08x%08x-%08x%08x-%08x%08x", (u32)info.dwVolumeSerialNumber, (u32)info.nFileIndexHigh,
-               (u32)info.nFileIndexLow, (u32)basic.LastWriteTime.HighPart, (u32)basic.LastWriteTime.LowPart,
-               (u32)info.nFileSizeHigh, (u32)info.nFileSizeLow, (u32)basic.ChangeTime.HighPart,
-               (u32)basic.ChangeTime.LowPart);
+    if (!ok) return false;
+    stamp.volume = info.dwVolumeSerialNumber;
+    stamp.id = ((u64)info.nFileIndexHigh << 32) | info.nFileIndexLow;
+    stamp.size = ((u64)info.nFileSizeHigh << 32) | info.nFileSizeLow;
+    stamp.writeTime = basic.LastWriteTime.QuadPart;
+    stamp.changeTime = basic.ChangeTime.QuadPart;
+    return true;
+}
+
+static TempStr FormatChatFileStampTemp(const ChatFileStamp& stamp) {
+    return fmt("%08x-%016llx-%016llx-%016llx", stamp.volume, stamp.id, (u64)stamp.writeTime, stamp.size);
+}
+
+// The file a document is loaded from: its identity, size and write time.
+TempStr ChatFileStampTemp(Str path) {
+    ChatFileStamp stamp;
+    return ReadChatFileStamp(path, stamp) ? FormatChatFileStampTemp(stamp) : TempStr{};
+}
+
+struct ChatFileDigest {
+    ChatFileStamp stamp;
+    u8 sha2[32]{};
+};
+
+constexpr int kChatDigestCacheSize = 16;
+constexpr int kChatDigestHexLen = 32;
+// a file whose stamp moved while it was read is read once more
+constexpr int kChatDigestReads = 2;
+
+// The content hash of the file with this stamp; the stamp says when to read
+// the file again.
+static const ChatFileDigest* ChatFileDigestFor(Str path, const ChatFileStamp& stamp) {
+    static Vec<ChatFileDigest> cache;
+    for (auto& cached : cache) {
+        if (cached.stamp == stamp) return &cached;
+    }
+    ChatFileDigest read;
+    ChatFileStamp after;
+    if (!CalcSHA2DigestOfFile(path, read.sha2) || !ReadChatFileStamp(path, after) || after != stamp) return nullptr;
+    read.stamp = stamp;
+    if (len(cache) == kChatDigestCacheSize) VecRemoveAt(cache, 0);
+    VecAppend(cache, read);
+    return &cache[len(cache) - 1];
+}
+
+// A file's stamp and a hash of its content. A writer can restore the size and
+// write time, and the change time also moves when the content doesn't, so
+// only the content tells versions apart.
+TempStr ChatFileVersionTemp(Str path) {
+    for (int i = 0; i < kChatDigestReads; i++) {
+        ChatFileStamp stamp;
+        if (!ReadChatFileStamp(path, stamp)) return {};
+        const ChatFileDigest* digest = ChatFileDigestFor(path, stamp);
+        if (!digest) continue;
+        Str hex = str::MemToHexTemp(Str((const char*)digest->sha2, sizeof(digest->sha2)));
+        return fmt("%s-%s", FormatChatFileStampTemp(stamp), Str(hex.s, kChatDigestHexLen));
+    }
+    return {};
+}
+
+// The version of the file a tab's document came from: read on first use, then
+// kept until the next load, so a file changed since doesn't pass as loaded.
+static Str ChatTabVersion(WindowTab* tab) {
+    if (len(tab->chatDiskVersion) > 0 || len(tab->chatDiskStamp) == 0) return tab->chatDiskVersion;
+    TempStr disk = ChatFileVersionTemp(tab->filePath);
+    // unreadable for now: the stamp alone matches no version
+    if (len(disk) == 0) return tab->chatDiskStamp;
+    // changed since the load: neither does it from now on
+    bool asLoaded = str::StartsWith(disk, tab->chatDiskStamp);
+    str::ReplaceWithCopy(&tab->chatDiskVersion, asLoaded ? disk : tab->chatDiskStamp);
+    return tab->chatDiskVersion;
 }
 
 static WindowTab* FindChatDocument(u64 loadId) {
@@ -1052,7 +1130,7 @@ static void AddChatSource(MainWindow* win) {
     auto* engine = dm->GetEngine();
     AIChatAttachment source;
     source.path = str::Dup(tab->filePath);
-    source.version = str::Dup(tab->chatDiskVersion);
+    source.version = str::Dup(ChatTabVersion(tab));
     source.loadId = tab->documentLoadId;
     source.generation = engine->TextGeneration();
     source.elements = engine->ElementsGeneration();
@@ -2816,8 +2894,8 @@ static void OpenChatCitation(ChatCitationClick* click) {
         for (auto* candidate : owner->Tabs()) {
             auto* dm = candidate->AsFixed();
             if (!dm || !path::IsSame(candidate->filePath, citation.path) ||
-                !str::Eq(candidate->chatDiskVersion, citation.version) ||
-                EngineHasUnsavedAnnotations(dm->GetEngine()) || !dm->ValidPageNo(citation.page))
+                !str::Eq(ChatTabVersion(candidate), citation.version) || EngineHasUnsavedAnnotations(dm->GetEngine()) ||
+                !dm->ValidPageNo(citation.page))
                 continue;
             u64 loadId = candidate->documentLoadId;
             SelectTabInWindow(candidate);
@@ -2842,7 +2920,7 @@ static void OpenChatCitation(ChatCitationClick* click) {
     win = LoadDocument(&args);
     auto* current = win ? win->CurrentTab() : nullptr;
     auto* dm = current ? current->AsFixed() : nullptr;
-    if (dm && path::IsSame(current->filePath, path) && str::Eq(current->chatDiskVersion, version) &&
+    if (dm && path::IsSame(current->filePath, path) && str::Eq(ChatTabVersion(current), version) &&
         dm->ValidPageNo(citation.page))
         dm->GoToPage(citation.page, true);
 }

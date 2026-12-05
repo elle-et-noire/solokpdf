@@ -181,6 +181,8 @@ struct WindowTab {
 #if !defined(SUMATRA_NG)
     u64 documentLoadId = 0;
 #if !defined(SUMATRA_NG)
+    // the file the document was loaded from; its version once AI Chat needs it
+    Str chatDiskStamp;
     Str chatDiskVersion;
 #endif
     // network-drive copy progress while loading (-1 = not in copy phase)

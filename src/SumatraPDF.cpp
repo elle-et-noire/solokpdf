@@ -2148,8 +2148,9 @@ static void ReplaceDocumentInCurrentTab(LoadArgs* args, DocController* ctrl, Fil
     static u64 nextDocumentLoadId = 0;
     tab->documentLoadId = ++nextDocumentLoadId;
     tab->ctrl = ctrl;
-    Str chatVersion = IsAIChatSupportedForTab(tab) ? ChatFileVersionTemp(tab->filePath) : Str{};
-    str::ReplaceWithCopy(&tab->chatDiskVersion, chatVersion);
+    Str chatStamp = IsAIChatSupportedForTab(tab) ? ChatFileStampTemp(tab->filePath) : Str{};
+    str::ReplaceWithCopy(&tab->chatDiskStamp, chatStamp);
+    str::FreePtr(&tab->chatDiskVersion);
     win->ctrl = tab->ctrl;
     // a Discard answered for the previous document doesn't cover this one
     tab->askedToSaveAnnotations = false;

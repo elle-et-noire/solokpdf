@@ -31,6 +31,7 @@ void ToggleDocumentChat(MainWindow* win);
 void RestoreAIChatInputFocus(MainWindow* win);
 void RefreshAIChatSettings(MainWindow* win);
 void AIChatTabClosed(MainWindow* win);
+TempStr ChatFileStampTemp(Str path);
 TempStr ChatFileVersionTemp(Str path);
 void AIChatHistoryPageSource(MainWindow* win, Str source);
 void UpdateAIChatScrollbar(MainWindow* win);

@@ -71,6 +71,22 @@ function send(input: number, message: string): void {
   sendMessage(input, WM_KEYDOWN, VK_RETURN, 0);
 }
 
+type Session = (client: ControlClient, proc: Bun.Subprocess) => Promise<void>;
+
+// A failure names its line and what the chat shows.
+function reportChat(body: Session): Session {
+  return async (client, proc) => {
+    try {
+      await body(client, proc);
+    } catch (e) {
+      const err = e as Error;
+      const line = /ai-chat-conversations\.ts:(\d+)/.exec(err.stack ?? "")?.[1] ?? "?";
+      const shown = await chatResult(client, "document.body.innerText.slice(-300)").catch(() => "");
+      throw new Error(`${err.message} (line ${line}; chat shows ${JSON.stringify(shown)})`);
+    }
+  };
+}
+
 type Page = { document: string; source: string; page?: number; text?: string };
 type PdfContext = { documents: { id: string; pages?: number[]; path?: string }[]; pages: Page[] };
 
@@ -103,10 +119,11 @@ export async function testit(): Promise<void> {
   );
   const a = join(appdata, "A.pdf");
   const b = join(appdata, "B.pdf");
-  const bWriteTime = new Date("2025-01-01T12:00:00Z");
+  const writeTime = new Date("2025-01-01T12:00:00Z");
   writeFileSync(a, makeTopBottomPdf(3));
   writeFileSync(b, makeTopBottomPdf(3));
-  utimesSync(b, bWriteTime, bWriteTime);
+  utimesSync(a, writeTime, writeTime);
+  utimesSync(b, writeTime, writeTime);
   try {
     await withControlledSumatra(
       EXE,
@@ -124,7 +141,7 @@ export async function testit(): Promise<void> {
     );
     await withControlledSumatra(
       EXE,
-      async (client, proc) => {
+      reportChat(async (client, proc) => {
         const frame = await waitForTopWindow(proc.pid!, FRAME_CLASS);
         await client.waitForRenderIdle();
         const input = await openChat(client, frame);
@@ -135,6 +152,12 @@ export async function testit(): Promise<void> {
           { error: "Previous conversation did not open after restart" },
         );
         await addChatPdf(client, frame, panel, a);
+        // a change that leaves the content alone, as the shell makes to a file it lists as recent
+        const loaded = statSync(a, { bigint: true });
+        utimesSync(a, new Date(), writeTime);
+        const touched = statSync(a, { bigint: true });
+        assert.notEqual(touched.ctimeNs, loaded.ctimeNs);
+        assert.equal(touched.mtimeNs, loaded.mtimeNs);
         const numbers = await pollUntil(
           () => visibleChild(panel, (h) => getClassName(h) === "Button" && getControlText(h) === "Page no."),
           Boolean,
@@ -208,7 +231,7 @@ export async function testit(): Promise<void> {
         assert.notEqual(changed, original);
         const before = statSync(b, { bigint: true });
         writeFileSync(b, changed, "latin1");
-        utimesSync(b, bWriteTime, bWriteTime);
+        utimesSync(b, writeTime, writeTime);
         const after = statSync(b, { bigint: true });
         assert.equal(after.ino, before.ino);
         assert.equal(after.size, before.size);
@@ -282,7 +305,7 @@ export async function testit(): Promise<void> {
         } finally {
           postMessage(other, WM_CLOSE, 0, 0);
         }
-      },
+      }),
       ["-appdata", appdata, a, b],
     );
   } finally {

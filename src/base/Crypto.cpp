@@ -9,6 +9,7 @@
 #include <wintrust.h>
 #include <softpub.h>
 
+#include "base/File.h"
 #include "base/Crypto.h"
 
 #ifndef DWORD_MAX
@@ -65,6 +66,47 @@ void CalcSHA1Digest(Str data, u8 digest[20]) {
 
 void CalcSHA2Digest(Str data, u8 digest[32]) {
     CalcDigestWin(data, digest, 32, MS_ENH_RSA_AES_PROV, PROV_RSA_AES, CALG_SHA_256);
+}
+
+constexpr u32 kFileDigestChunk = 256 * 1024;
+
+// SHA-256 of a file read in chunks: a document may not fit in memory.
+bool CalcSHA2DigestOfFile(Str path, u8 digest[32]) {
+    file::FileHandle f = file::OpenReadOnly(path);
+    if (f == file::kInvalidFileHandle) {
+        return false;
+    }
+    defer {
+        file::Close(f);
+    };
+    LARGE_INTEGER size{};
+    HCRYPTPROV hProv = 0;
+    if (!GetFileSizeEx(f, &size) ||
+        !CryptAcquireContextW(&hProv, nullptr, MS_ENH_RSA_AES_PROV, PROV_RSA_AES, CRYPT_VERIFYCONTEXT)) {
+        return false;
+    }
+    defer {
+        CryptReleaseContext(hProv, 0);
+    };
+    HCRYPTHASH hHash = 0;
+    if (!CryptCreateHash(hProv, CALG_SHA_256, 0, 0, &hHash)) {
+        return false;
+    }
+    defer {
+        CryptDestroyHash(hHash);
+    };
+
+    u8* chunk = AllocArrayTemp<u8>(kFileDigestChunk);
+    u64 total = (u64)size.QuadPart;
+    for (u64 at = 0; at < total;) {
+        u32 n = (u32)std::min<u64>(kFileDigestChunk, total - at);
+        if (!file::ReadAt(f, at, chunk, n) || !CryptHashData(hHash, chunk, n, 0)) {
+            return false;
+        }
+        at += n;
+    }
+    DWORD digestSize = 32;
+    return CryptGetHashParam(hHash, HP_HASHVAL, digest, &digestSize, 0) && digestSize == 32;
 }
 
 // extracts the content (e.g. PDF) from a PKCS#7 / .p7m wrapper using Win32 crypto APIs
