@@ -1043,6 +1043,7 @@ struct VirtRichText : VirtCtrl {
     Size Layout(Constraints bc) override;
     Size GetIdealSize() override;
     void SetBounds(Rect) override;
+    void ScaleForDpi(int fromDpi, int toDpi) override;
     void Paint(VirtPaintCtx&) override;
     void OnMouseDown(VirtMouseEvent*);
     void OnMouseUp(VirtMouseEvent*);

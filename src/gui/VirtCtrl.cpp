@@ -4561,6 +4561,13 @@ void VirtRichText::SetBounds(Rect r) {
     LayoutText(content.dx);
 }
 
+// the words were measured with the old font: the next layout measures them again
+void VirtRichText::ScaleForDpi(int fromDpi, int toDpi) {
+    VirtCtrl::ScaleForDpi(fromDpi, toDpi);
+    font = GetDpiScaledPlatformFont(font, fromDpi, toDpi);
+    layoutDx = -1;
+}
+
 // size queries (e.g. WM_GETMINMAXINFO's) re-wrap the words to the width they
 // ask about; wrap them back to our bounds before drawing or hit-testing
 void VirtRichText::WrapToBounds() {

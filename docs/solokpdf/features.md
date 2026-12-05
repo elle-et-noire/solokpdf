@@ -412,8 +412,11 @@ the monitor it opened on). So does every dialog with these buttons: on a
 monitor with another scale its fonts, buttons, fields, lists and spacing scale
 from the DPI they were made for, and the window takes Windows' suggested size,
 grown if its content needs more (before: they kept the sizes of the monitor it
-opened on). A field's frame is repainted at its new size after any resize
-(before: Page Grid's fields kept the frame of their old size). Controls a
+opened on). Configure Restricted Use and Measure, whose buttons came from the
+generic factory, and dialog notes such as Restricted Use's do too (before:
+they kept the monitor's sizes and font they opened with). A field's frame is
+repainted at its new size after any resize (before: Page Grid's fields kept
+the frame of their old size). Controls a
 dialog adds or draws later, such as PDF Script's argument rows, Merge's page
 count, the PDF tools' source path and Document Properties' text, use its new
 scale too (before: the font it opened with).

@@ -329,8 +329,12 @@ void ApplyCtrlStyle(VirtButton* b, CtrlSurface surface, PlatformFont* font, int 
     b->SetColor(kColBtnBorder, cols[kColCtrlEdge]);
 }
 
-// a push button in the shared style on surface, filled when it is primary
+// a push button in the shared style on surface, filled when it is primary.
+// A dialog's button gives its window the shared DPI handler
 VirtButton* NewCtrlButton(HWND hwndForDpi, Str text, PlatformFont* font, CtrlSurface surface, CtrlButton kind) {
+    if (surface == CtrlSurface::Dialog) {
+        FollowLayoutDpi(hwndForDpi);
+    }
     auto* b = new VirtButton(text, font);
     b->ctrlButton = kind;
     ApplyCtrlStyle(b, surface, font, DpiGetForHwnd(hwndForDpi));

@@ -1,7 +1,7 @@
 // A monitor scale change restyles a window's chrome buttons and fields: at
 // 150% they are 1.5x their 100% size, padding included. Save Image, Translate
-// and the manual have their own WM_DPICHANGED handlers; Zoom and Page Grid
-// use the one every NewDlgButton dialog shares. The change is delivered with
+// and the manual have their own WM_DPICHANGED handlers; Zoom, Page Grid,
+// Restricted Use and Measure use the one every dialog shares. The change is delivered with
 // TestDpi "window", as Windows sends it. After each change every field's frame
 // spans its whole width and an unfocused editable drop-down shows no selection.
 //
@@ -39,14 +39,23 @@ const kLowDpi = 96;
 const kHighDpi = 144;
 // rounding of the font's line and the scaled padding
 const kSlackPx = 2;
+// a label's hinted advance grows a few percent short of the ratio at small sizes
+const kTextWidthSlack = 0.04;
 const EM_GETSEL = 0x00b0;
-// a frame's edge and focus ring, and its rounded corners and scroll mark
-const kEdgeRows = 4;
+// a frame's edge and focus ring (DIP), and its rounded corners and scroll mark
+const kEdgeDip = 1;
+const kRingDip = 2;
 const kCornerPx = 16;
 const kColorSlack = 8;
 const kPaintWaitMs = 3000;
 
-type Sizes = { buttons: Map<string, { dx: number; dy: number }>; fields: number[]; rects: Rect[] };
+type Sizes = {
+  buttons: Map<string, { dx: number; dy: number }>;
+  fields: number[];
+  rects: Rect[];
+  // the first drawn control of each kind asked for: its height
+  kinds: Map<string, number>;
+};
 
 // the change, then the controls whose frame wasn't repainted for their new size
 async function deliverDpi(client: ControlClient, hwnd: number, dpi: number): Promise<string[]> {
@@ -57,11 +66,15 @@ async function deliverDpi(client: ControlClient, hwnd: number, dpi: number): Pro
     .filter((l) => l.startsWith("stale "));
 }
 
-// the window's drawn buttons by label, and its fields' and drop-downs' heights
-async function measure(client: ControlClient, hwnd: number): Promise<Sizes> {
+// the window's drawn buttons by label, its fields' and drop-downs' heights,
+// and the heights of the drawn controls of `kinds`
+async function measure(client: ControlClient, hwnd: number, kinds: string[]): Promise<Sizes> {
   const buttons = new Map<string, { dx: number; dy: number }>();
+  const kindDy = new Map<string, number>();
   for (const c of await client.virtTree(getClassName(hwnd))) {
-    if (c.hwnd !== hwnd || !c.kind.toLowerCase().includes("button") || !c.text) continue;
+    if (c.hwnd !== hwnd) continue;
+    if (kinds.includes(c.kind) && !kindDy.has(c.kind)) kindDy.set(c.kind, c.rect.dy);
+    if (!c.kind.toLowerCase().includes("button") || !c.text) continue;
     buttons.set(c.text, { dx: c.rect.dx, dy: c.rect.dy });
   }
   const fields: number[] = [];
@@ -76,17 +89,19 @@ async function measure(client: ControlClient, hwnd: number): Promise<Sizes> {
     }
     return true;
   });
-  return { buttons, fields, rects };
+  return { buttons, fields, rects, kinds: kindDy };
 }
 
 // The first column where a field's top or bottom edge differs from its middle
 // column, or -1: a frame left at an old size stops short of the field's width.
 // Only on the screen: a window DC is clipped off it, until moved there
-function frameGapAt(pix: { w: number; data: Uint8Array }, win: Rect, f: Rect): number {
+function frameGapAt(pix: { w: number; data: Uint8Array }, win: Rect, f: Rect, dpi: number): number {
   const left = f.left - win.left;
   const top = f.top - win.top;
   const rows: number[] = [];
-  for (let i = 0; i < kEdgeRows; i++) rows.push(top + i, f.bottom - win.top - 1 - i);
+  // a tight drop-down's descenders come close to its edge at 100%
+  const edgeRows = kEdgeDip + Math.floor((kRingDip * dpi) / kLowDpi);
+  for (let i = 0; i < edgeRows; i++) rows.push(top + i, f.bottom - win.top - 1 - i);
   const x0 = left + kCornerPx;
   const x1 = Math.min(f.right, getWorkArea().right) - win.left - kCornerPx;
   const mid = (x0 + x1) >> 1;
@@ -103,7 +118,7 @@ function frameGapAt(pix: { w: number; data: Uint8Array }, win: Rect, f: Rect): n
 }
 
 // every field's frame drawn along its full width, once the window has painted
-async function checkFrames(hwnd: number, what: string, rects: Rect[], failures: string[]): Promise<void> {
+async function checkFrames(hwnd: number, what: string, dpi: number, rects: Rect[], failures: string[]): Promise<void> {
   let gaps: string[] = [];
   const deadline = Date.now() + kPaintWaitMs;
   do {
@@ -112,7 +127,7 @@ async function checkFrames(hwnd: number, what: string, rects: Rect[], failures: 
     const win = getWindowRect(hwnd);
     gaps = [];
     rects.forEach((f, i) => {
-      const x = frameGapAt(pix, win, f);
+      const x = frameGapAt(pix, win, f, dpi);
       if (x >= 0) gaps.push(`${what} field ${i}: frame stops at x=${x} of ${f.right - f.left}`);
     });
     if (gaps.length === 0) return;
@@ -141,28 +156,32 @@ function checkComboSelection(hwnd: number, what: string, failures: string[]): vo
 async function checkAfterChange(
   hwnd: number,
   what: string,
+  dpi: number,
   stale: string[],
   s: Sizes,
   failures: string[],
 ): Promise<void> {
   for (const line of stale) failures.push(`${what}: ${line}`);
-  await checkFrames(hwnd, what, s.rects, failures);
+  await checkFrames(hwnd, what, dpi, s.rects, failures);
   checkComboSelection(hwnd, what, failures);
 }
 
-// what didn't grow by the ratio, one line each
-function grew(what: string, low: number, high: number, failures: string[]): void {
-  const want = Math.round((low * kHighDpi) / kLowDpi) - kSlackPx;
+// what didn't grow by the ratio, less `slack` of it, one line each
+function grew(what: string, low: number, high: number, failures: string[], slack = 0): void {
+  const scaled = (low * kHighDpi) / kLowDpi;
+  const want = Math.round(scaled - scaled * slack) - kSlackPx;
   if (high < want) failures.push(`${what}: ${low} at 100% -> ${high} at 150%, want >= ${want}`);
 }
 
-// 100% then 150%: every button and field grows by the ratio
+// 100% then 150%: every button and field, and the first control of each of
+// `kinds`, grows by the ratio
 async function checkRestyle(
   client: ControlClient,
   hwnd: number,
   name: string,
   dir: string,
   failures: string[],
+  kinds: string[] = [],
 ): Promise<void> {
   const before = failures.length;
   // at the screen's corner, so the screenshots show it whole
@@ -170,23 +189,24 @@ async function checkRestyle(
   const r = getWindowRect(hwnd);
   moveWindow(hwnd, wa.left, wa.top, r.right - r.left, r.bottom - r.top);
   const staleLow = await deliverDpi(client, hwnd, kLowDpi);
-  const low = await measure(client, hwnd);
-  await checkAfterChange(hwnd, `${name} 100%`, staleLow, low, failures);
+  const low = await measure(client, hwnd, kinds);
+  await checkAfterChange(hwnd, `${name} 100%`, kLowDpi, staleLow, low, failures);
   captureWindowToPng(hwnd, join(dir, `${name}-100.png`));
   const staleHigh = await deliverDpi(client, hwnd, kHighDpi);
-  const high = await measure(client, hwnd);
-  await checkAfterChange(hwnd, `${name} 150%`, staleHigh, high, failures);
+  const high = await measure(client, hwnd, kinds);
+  await checkAfterChange(hwnd, `${name} 150%`, kHighDpi, staleHigh, high, failures);
   captureWindowToPng(hwnd, join(dir, `${name}-150.png`));
   if (low.buttons.size === 0) failures.push(`${name}: no buttons found`);
   for (const [text, b] of low.buttons) {
     const h = high.buttons.get(text) ?? { dx: 0, dy: 0 };
-    grew(`${name} button '${text}' width`, b.dx, h.dx, failures);
+    grew(`${name} button '${text}' width`, b.dx, h.dx, failures, kTextWidthSlack);
     grew(`${name} button '${text}' height`, b.dy, h.dy, failures);
   }
   if (low.fields.length !== high.fields.length) {
     failures.push(`${name}: fields ${low.fields} at 100%, ${high.fields} at 150%`);
   }
   low.fields.forEach((dy, i) => grew(`${name} field ${i} height`, dy, high.fields[i] ?? 0, failures));
+  for (const k of kinds) grew(`${name} ${k} height`, low.kinds.get(k) ?? 0, high.kinds.get(k) ?? 0, failures);
   const ok = failures.length === before ? "OK" : "FAILED";
   console.log(`dialog-dpi-restyle: ${name} ${ok} (${low.buttons.size} buttons, ${low.fields.length} fields)`);
 }
@@ -282,13 +302,17 @@ export async function testit(): Promise<void> {
     await checkRestyle(client, translate, "translate", dir, failures);
     postMessage(translate, WM_CLOSE, 0, 0);
 
-    // the dialogs sharing OnDlgDpiChanged
-    for (const [cmd, name] of [
-      ["CmdZoomCustom", "zoom"],
-      ["CmdConfigurePageGrid", "page-grid"],
-    ]) {
-      const dlg = await openTool(pid, frame, cmd!);
-      await checkRestyle(client, dlg, name!, dir, failures);
+    // the dialogs sharing the layout's DPI handler. Restricted Use's and
+    // Measure's buttons aren't NewDlgButton's; Restricted Use's list and note
+    // keep fonts of their own
+    for (const [cmd, name, kinds] of [
+      ["CmdZoomCustom", "zoom", []],
+      ["CmdConfigurePageGrid", "page-grid", []],
+      ["CmdConfigureRestrictedUse", "restricted-use", ["virtCtrlListBox", "virtRichText"]],
+      ["CmdMeasure", "measure", []],
+    ] as const) {
+      const dlg = await openTool(pid, frame, cmd);
+      await checkRestyle(client, dlg, name, dir, failures, [...kinds]);
       postMessage(dlg, WM_CLOSE, 0, 0);
       await pollUntil(() => !isWindowVisible(dlg), Boolean, { error: `${name} did not close` });
     }

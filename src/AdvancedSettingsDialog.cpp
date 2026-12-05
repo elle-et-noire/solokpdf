@@ -2130,7 +2130,6 @@ struct RestrictedUseWnd : WindowBase {
     VirtButton* btnSave = nullptr;
     ILayout* saveLayout = nullptr;
     ILayout* deleteLayout = nullptr;
-    PlatformFont* fontBold = nullptr;
 
     bool Create(HWND owner);
     void ToggleSelected();
@@ -2199,12 +2198,13 @@ void RestrictedUseWnd::DrawItem(VirtListBox::DrawItemEvent* ev) {
     }
     gfx->FillRect(row, bg);
 
-    int boxDx = DpiScale(kCtrlCheckDip);
-    int pad = DpiScale(5);
+    int boxDx = DpiScaleByDpi(GetDpi(), kCtrlCheckDip);
+    int pad = DpiScaleByDpi(GetDpi(), 5);
     Rect box{row.Right() - pad - boxDx, row.y + (row.dy - boxDx) / 2, boxDx, boxDx};
     Rect name = row;
     name.SubLR(pad, pad + boxDx + pad);
-    PlatformFont* itemFont = config.items[idx].changed ? fontBold : GetFont();
+    // from the window's font, which follows DPI changes
+    PlatformFont* itemFont = config.items[idx].changed ? GetBoldPlatformFont(GetFont()) : GetFont();
     gfx->DrawText(RestrictedUseFeatureName(idx), name, gfxTextLeft | gfxTextVCenter | gfxTextEllipsis, itemFont, text);
     CtrlMetrics m = GetCtrlMetrics(CtrlRole::Field, GetFont(), GetDpi());
     CtrlCheck check = config.items[idx].enabled ? CtrlCheck::On : CtrlCheck::Off;
@@ -2264,7 +2264,6 @@ bool RestrictedUseWnd::Create(HWND owner) {
     if (!hwnd) {
         return false;
     }
-    fontBold = GetBoldPlatformFont(GetFont());
 
     auto* vbox = new VBox();
     vbox->alignCross = CrossAxisAlign::Stretch;

@@ -192,44 +192,10 @@ void PrintAdvancedSetPage(PROPSHEETPAGE* psp) {
     }
 }
 
-// A redrawn dialog moved to a monitor with another scale: its fonts, buttons,
-// fields and spacing scale from the DPI they were made for, then it takes the
-// suggested rect, grown if what it holds needs more. The fonts it keeps for
-// controls it adds later scale with them
-static void OnDlgDpiChanged(WindowBase* w, WindowBase::DpiChangedEvent* ev) {
-    ev->didHandle = true;
-    if (!w->layout) {
-        return;
-    }
-    int dpi = (int)ev->dpiX;
-    for (PlatformFont** f : w->layoutFonts) {
-        *f = GetDpiScaledPlatformFont(*f, w->layoutDpi, dpi);
-    }
-    w->SetFont(GetDpiScaledPlatformFont(w->GetFont(), w->layoutDpi, dpi));
-    ScaleLayoutForDpi(w->layout, w->layoutDpi, dpi);
-    w->layoutDpi = dpi;
-    ApplyDpiChangedRect(w->hwnd, ev, true);
-    Rect rc = HwndClientRect(w->hwnd);
-    LayoutAndSizeToContent(w->layout, rc.dx, rc.dy, w->hwnd);
-    w->DoLayout();
-}
-
-// The window of a redrawn dialog's buttons restyles on a DPI change, unless it
-// handles that itself: one place for every dialog that uses them
-static void FollowDpiChanges(HWND hwnd) {
-    WindowBase* w = WindowBaseFromHwnd(hwnd);
-    if (!w || w->onDpiChanged.IsValid()) {
-        return;
-    }
-    w->layoutDpi = DpiGetForHwnd(hwnd);
-    w->onDpiChanged = MkFunc1(OnDlgDpiChanged, w);
-}
-
 // A redrawn dialog's button: the chrome's push button on the dialog's surface.
 // The primary one is the default action, which Enter clicks
 VirtButton* NewDlgButton(HWND hwndForDpi, Str text, PlatformFont* font, CtrlButton kind) {
     DpiSetFromHwnd(hwndForDpi);
-    FollowDpiChanges(hwndForDpi);
     VirtButton* b = NewCtrlButton(hwndForDpi, text, font, CtrlSurface::Dialog, kind);
     b->SetIsDefault(kind == CtrlButton::Primary);
     return b;
@@ -270,6 +236,7 @@ bool CreateToolDialog(WindowBase* w, HWND owner, Str title, PlatformFont* font, 
 // sizes the dialog to fit `layout` (at least minDx x minDy), lays it out and
 // centers it on `centerOn`
 void SizeToLayout(WindowBase* w, ILayout* layout, int minDx, int minDy, HWND centerOn) {
+    FollowLayoutDpi(w->hwnd);
     LayoutAndSizeToContent(layout, minDx, minDy, w->hwnd);
     w->DoLayout();
     HwndCenterDialog(w->hwnd, centerOn);

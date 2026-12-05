@@ -2301,6 +2301,39 @@ bool ApplyDpiChangedRect(HWND hwnd, WindowBase::DpiChangedEvent* ev, bool ready)
     return true;
 }
 
+// A window built on a layout moved to a monitor with another scale: its fonts,
+// controls and spacing scale from the DPI they were made for, then it takes the
+// suggested rect, grown if what it holds needs more. The fonts it keeps for
+// controls it adds later scale with them
+static void OnLayoutDpiChanged(WindowBase* w, WindowBase::DpiChangedEvent* ev) {
+    ev->didHandle = true;
+    if (!w->layout) {
+        return;
+    }
+    int dpi = (int)ev->dpiX;
+    for (PlatformFont** f : w->layoutFonts) {
+        *f = GetDpiScaledPlatformFont(*f, w->layoutDpi, dpi);
+    }
+    w->SetFont(GetDpiScaledPlatformFont(w->GetFont(), w->layoutDpi, dpi));
+    ScaleLayoutForDpi(w->layout, w->layoutDpi, dpi);
+    w->layoutDpi = dpi;
+    ApplyDpiChangedRect(w->hwnd, ev, true);
+    Rect rc = HwndClientRect(w->hwnd);
+    LayoutAndSizeToContent(w->layout, rc.dx, rc.dy, w->hwnd);
+    w->DoLayout();
+}
+
+// hwnd's window restyles its layout on a DPI change, unless it handles that
+// itself. Dialog buttons and SizeToLayout install it, so no dialog misses it
+void FollowLayoutDpi(HWND hwnd) {
+    WindowBase* w = WindowBaseFromHwnd(hwnd);
+    if (!w || w->onDpiChanged.IsValid()) {
+        return;
+    }
+    w->layoutDpi = DpiGetForHwnd(hwnd);
+    w->onDpiChanged = MkFunc1(OnLayoutDpiChanged, w);
+}
+
 // application.cpp
 bool PreTranslateMessage(MSG& msg) {
     bool shouldProcess = (WM_KEYFIRST <= msg.message && msg.message <= WM_KEYLAST) ||

@@ -1160,6 +1160,12 @@ int Table::LayoutChildCount() {
     return n;
 }
 
+void Table::ScaleForDpi(int fromDpi, int toDpi) {
+    colGap = ScaleByDpi(colGap, fromDpi, toDpi);
+    rowGap = ScaleByDpi(rowGap, fromDpi, toDpi);
+    padding = ScaleInsetsForDpi(padding, fromDpi, toDpi);
+}
+
 ILayout* Table::LayoutChildAt(int idx) {
     int i = 0;
     for (TableCell& c : cells) {

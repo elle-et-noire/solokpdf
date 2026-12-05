@@ -480,6 +480,7 @@ struct WindowBase : HwndBase {
 void ReapplyEditFont(Edit* edit, PlatformFont* font);
 void PaintBorderedBar(HwndBase* w, HDC hdc, Color colBg, Color colBorder);
 bool ApplyDpiChangedRect(HWND hwnd, WindowBase::DpiChangedEvent* ev, bool ready);
+void FollowLayoutDpi(HWND);
 
 // for a window with `layout` and UpdateDpi(int)
 template <typename T>

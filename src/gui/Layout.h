@@ -361,6 +361,7 @@ struct Table : ILayout {
 
     int LayoutChildCount() override;
     ILayout* LayoutChildAt(int) override;
+    void ScaleForDpi(int fromDpi, int toDpi) override;
 
     void SetSize(int rows, int cols);
     TableCell& SetCell(int row, int col, ILayout* child, int rowSpan = 1, int colSpan = 1);
