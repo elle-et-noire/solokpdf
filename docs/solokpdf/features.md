@@ -324,7 +324,8 @@ buttons and groups, and AI Chat's controls and rows, are 4 DIP apart. Tab and
 Shift+Tab move through AI Chat's controls, its input included, as part of the
 window's Tab ring (before: the input typed a tab). AI
 Chat's input shows its scroll position as a 3 DIP mark in its frame instead of
-a scroll bar: the wheel and keys scroll, the mark can't be dragged. Upstream:
+a scroll bar: the wheel and keys scroll, dragging the mark scrolls with it and a click
+above or below it pages. Upstream:
 native boxes (white in Light), Windows' drop-downs and buttons, a classic scroll
 bar, and a page box 2 px shorter than the bookmarks' search box.
 

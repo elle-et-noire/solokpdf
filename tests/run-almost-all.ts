@@ -420,6 +420,7 @@ import { testit as sidePanelsNarrow } from "./side-panels-narrow.ts";
 import { testit as sidebarHomeFavorites } from "./sidebar-home-favorites.ts";
 import { testit as aiChatNarrowWrap } from "./ai-chat-narrow-wrap.ts";
 import { testit as aiChatTabFocus } from "./ai-chat-tab-focus.ts";
+import { testit as chatInputScrollMark } from "./chat-input-scroll-mark.ts";
 import { testit as issue6070 } from "./issue-6070.ts";
 import { testit as issue6371 } from "./issue-6371.ts";
 import { testit as issue6372 } from "./issue-6372.ts";
@@ -1080,6 +1081,7 @@ export const tests: NamedTest[] = [
   ["sidebar-home-favorites", sidebarHomeFavorites],
   ["ai-chat-narrow-wrap", aiChatNarrowWrap],
   ["ai-chat-tab-focus", aiChatTabFocus],
+  ["chat-input-scroll-mark", chatInputScrollMark],
   ["wheel-while-closing", wheelWhileClosing],
   ["hwheel-home", hwheelHome],
   ["tab-menu-close", tabMenuClose],

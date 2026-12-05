@@ -274,6 +274,123 @@ static bool MayScroll(UINT msg) {
     return false;
 }
 
+// A multi-line field's scroll mark, in window coords as drawn left to right:
+// the strip its frame shows it in, the track and the mark
+struct ScrollMarkGeom {
+    Rect strip;
+    Rect track;
+    Rect mark;
+    int lines = 0;
+    int shown = 0;
+    int first = 0;
+};
+
+// false while every line shows
+static bool GetScrollMark(Edit* e, ScrollMarkGeom* g) {
+    HWND hwnd = e->hwnd;
+    if (!IsMultiLine(hwnd)) {
+        return false;
+    }
+    int lineDy = e->LineDy();
+    g->lines = (int)SendMessageW(hwnd, EM_GETLINECOUNT, 0, 0);
+    g->shown = lineDy > 0 ? HwndClientRect(hwnd).dy / lineDy : 0;
+    if (g->shown <= 0 || g->lines <= g->shown) {
+        return false;
+    }
+    g->first = (int)SendMessageW(hwnd, EM_GETFIRSTVISIBLELINE, 0, 0);
+    Rect wr = HwndWindowRect(hwnd);
+    CtrlMetrics m = FieldMetrics(e);
+    int markDx = DpiScaleByDpi(DpiGetForHwnd(hwnd), kScrollMarkDxDip);
+    g->strip = {wr.dx - m.ring - markDx, 0, m.ring + markDx, wr.dy};
+    g->track = {g->strip.x, m.padY, markDx - m.edge, wr.dy - 2 * m.padY};
+    int range = g->lines - g->shown;
+    int markDy = std::max(g->track.dy * g->shown / g->lines, markDx);
+    int y = g->track.y + (g->track.dy - markDy) * std::min(g->first, range) / range;
+    g->mark = {g->track.x, y, g->track.dx, markDy};
+    return true;
+}
+
+// a screen point in the window's coords as drawn left to right
+static Point WindowPointLtr(HWND hwnd, Point screen) {
+    Rect wr = HwndWindowRect(hwnd);
+    int x = HwndIsRtl(hwnd) ? wr.Right() - 1 - screen.x : screen.x - wr.x;
+    return {x, screen.y - wr.y};
+}
+
+// Mouse on the scroll mark (ADR-024): a press on the track pages, on the mark
+// starts a drag that scrolls the lines as far as the mark moves
+static bool ScrollMarkMouse(Edit* e, ControlBase::WndProcEvent* ev) {
+    HWND hwnd = ev->hwnd;
+    ScrollMarkGeom g;
+    switch (ev->msg) {
+        case WM_NCHITTEST: {
+            if (!GetScrollMark(e, &g)) {
+                return false;
+            }
+            // the strip is a few px: the mark's width of the text margin counts too
+            Rect hit = g.strip;
+            hit.x -= g.track.dx;
+            hit.dx += g.track.dx;
+            Point pt = WindowPointLtr(hwnd, {GET_X_LPARAM(ev->lparam), GET_Y_LPARAM(ev->lparam)});
+            if (!hit.Contains(pt)) {
+                return false;
+            }
+            ev->result = HTVSCROLL;
+            return true;
+        }
+        case WM_NCLBUTTONDOWN: {
+            if (ev->wparam != HTVSCROLL) {
+                return false;
+            }
+            if (GetScrollMark(e, &g)) {
+                int y = WindowPointLtr(hwnd, {GET_X_LPARAM(ev->lparam), GET_Y_LPARAM(ev->lparam)}).y;
+                if (y < g.mark.y || y >= g.mark.y + g.mark.dy) {
+                    SendMessageW(hwnd, EM_SCROLL, y < g.mark.y ? SB_PAGEUP : SB_PAGEDOWN, 0);
+                } else {
+                    e->scrollMarkDrag = true;
+                    e->scrollMarkDragY = GET_Y_LPARAM(ev->lparam);
+                    e->scrollMarkDragFirst = g.first;
+                    SetCapture(hwnd);
+                }
+                e->UpdateScrollMark();
+            }
+            ev->result = 0;
+            return true;
+        }
+        case WM_MOUSEMOVE: {
+            if (!e->scrollMarkDrag) {
+                return false;
+            }
+            if (GetScrollMark(e, &g)) {
+                Point pt = HwndClientToScreen(hwnd, {GET_X_LPARAM(ev->lparam), GET_Y_LPARAM(ev->lparam)});
+                int span = g.track.dy - g.mark.dy;
+                int range = g.lines - g.shown;
+                int moved = span > 0 ? MulDiv(pt.y - e->scrollMarkDragY, range, span) : 0;
+                int want = std::clamp(e->scrollMarkDragFirst + moved, 0, range);
+                if (want != g.first) {
+                    SendMessageW(hwnd, EM_LINESCROLL, 0, want - g.first);
+                }
+                e->UpdateScrollMark();
+            }
+            ev->result = 0;
+            return true;
+        }
+        case WM_LBUTTONUP: {
+            if (!e->scrollMarkDrag) {
+                return false;
+            }
+            e->scrollMarkDrag = false;
+            ReleaseCapture();
+            ev->result = 0;
+            return true;
+        }
+        case WM_CAPTURECHANGED:
+            e->scrollMarkDrag = false;
+            return false;
+    }
+    return false;
+}
+
 static UINT ScrollMarkMsg() {
     static UINT msg = RegisterWindowMessageW(L"SumatraEditScrollMark");
     return msg;
@@ -730,6 +847,10 @@ void Edit::CtrlFieldMsg(ControlBase::WndProcEvent* ev) {
         ev->didHandle = true;
         return;
     }
+    if (ScrollMarkMouse(this, ev)) {
+        ev->didHandle = true;
+        return;
+    }
     if (IsMultiLine(hwnd) && MayScroll(msg) && !scrollMarkPosted) {
         scrollMarkPosted = PostMessageW(hwnd, ScrollMarkMsg(), 0, 0) != 0;
     }
@@ -798,17 +919,10 @@ void Edit::PaintCtrlNc(HDC hdc) {
     Gfx* gfx = GfxCreate(hdc);
     PaintCtrlFrame(gfx, r, ctrlSurface, CtrlRole::Field, m, look, IsSpecialColor(bgColor) ? kColorUnset : bgColor);
 
-    int lineDy = LineDy();
-    int lines = (int)SendMessageW(hwnd, EM_GETLINECOUNT, 0, 0);
-    int shown = lineDy > 0 ? client.dy / lineDy : 0;
-    if (IsMultiLine(hwnd) && shown > 0 && lines > shown) {
-        int first = (int)SendMessageW(hwnd, EM_GETFIRSTVISIBLELINE, 0, 0);
-        int markDx = DpiScaleByDpi(DpiGetForHwnd(hwnd), kScrollMarkDxDip);
-        Rect track{r.dx - m.ring - markDx, m.padY, markDx - m.edge, r.dy - 2 * m.padY};
-        int markDy = std::max(track.dy * shown / lines, markDx);
-        int y = track.y + (track.dy - markDy) * std::min(first, lines - shown) / (lines - shown);
+    ScrollMarkGeom g;
+    if (GetScrollMark(this, &g)) {
         Color col = CtrlPalette(ctrlSurface)[kColCtrlEdgeHover];
-        gfx->FillRoundShape({track.x, y, track.dx, markDy}, (float)track.dx / 2.0f, col);
+        gfx->FillRoundShape(g.mark, (float)g.mark.dx / 2.0f, col);
     }
     delete gfx;
     RestoreDC(hdc, saved);

@@ -839,6 +839,10 @@ struct Edit : ControlBase {
     bool scrollMarkPosted = false;
     int scrollMarkFirst = -1;
     int scrollMarkLines = -1;
+    // dragging the scroll mark: the screen y and first line it started at
+    bool scrollMarkDrag = false;
+    int scrollMarkDragY = 0;
+    int scrollMarkDragFirst = 0;
 
     Edit();
     ~Edit() override;
