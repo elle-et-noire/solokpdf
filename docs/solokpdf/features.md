@@ -41,6 +41,10 @@ Debug and prerelease builds also show Debug.
 - On an empty Home, **Open…** is the primary action. File search and the view
   buttons appear when history has entries. A search with no matches keeps
   its query and view buttons.
+- Home keeps the toolbar row but shows only the buttons that work without a
+  document, such as Open; the page box, page arrows, zoom and search are
+  hidden rather than disabled (ADR-027). The row keeps its height, so
+  switching between Home and a document doesn't move anything.
 - Tools starts with Command Palette. It also contains Selection, Read Aloud,
   PDF Operations and Measurement. **Save Trimmed Pages As…**
   is under **Tools → PDF Operations**. The palette offers hex view and either

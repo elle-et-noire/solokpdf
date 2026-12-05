@@ -322,6 +322,11 @@ static void SetPdfAnnotationsToolbarVisible(MainWindow* win, bool visible) {
     ScheduleUiUpdate(win, kUiForceRelayout | kUiToolbarDirty);
 }
 
+// Home shows only the buttons that work without a document (ADR-027)
+static bool IsHomeToolbar(MainWindow* win) {
+    return !win->IsDocLoaded() && (!win->CurrentTab() || win->IsCurrentTabAbout());
+}
+
 // TODO: this is called too often
 // TODO: also set checked state instead of calling SetToolbarButtonCheckedState() all over
 void ToolbarUpdateStateForWindow(MainWindow* win, bool setButtonsVisibility) {
@@ -335,14 +340,23 @@ void ToolbarUpdateStateForWindow(MainWindow* win, bool setButtonsVisibility) {
     if (setButtonsVisibility && win->toolbarVirt) {
         VecReset(win->toolbarVirt->yieldedItems);
     }
+    bool home = IsHomeToolbar(win);
+    // what a document would show, so Home keeps its rows
+    Vec<u8> docShown;
     for (int i = 0; i < n; i++) {
         auto& tb = GetToolbarButtonInfoByIdx(i);
         int cmdId = tb.cmdId;
+        VirtCtrl* item = ToolbarItemAt(win, i);
+        VecAppend(docShown, (u8)(item && item->GetVisibility() == Visibility::Visible));
         // cmdId 0 is a separator; GetCommandVisibility treats 0 as Hide, but
         // separators are always drawn. Which ones to drop is decided below,
         // by position, not by command availability.
         if (setButtonsVisibility && cmdId != WarningMsgId && cmdId != 0) {
             bool hide = !IsCmdAvailable(win, cmdId, ctx);
+            docShown[i] = !hide;
+            if (home && (cmdId == PageInfoId || !IsCmdEnabled(win, cmdId, ctx))) {
+                hide = true;
+            }
             visibilityChanged |= SetToolbarButtonHiddenByIdx(win, i, hide);
         }
         if (!HasToolbarButtonContent(tb)) {
@@ -403,6 +417,8 @@ void ToolbarUpdateStateForWindow(MainWindow* win, bool setButtonsVisibility) {
         // (Read Aloud is hidden by default, which would otherwise leave ||)
         bool prevVisibleNonSep = false;
         int lastSep = -1;
+        bool prevDocNonSep = false;
+        int lastDocSep = -1;
         for (int i = 0; i < n; i++) {
             const ToolbarButtonInfo& bi = GetToolbarButtonInfoByIdx(i);
             VirtCtrl* w = ToolbarItemAt(win, i);
@@ -416,6 +432,11 @@ void ToolbarUpdateStateForWindow(MainWindow* win, bool setButtonsVisibility) {
                 if (!hide) {
                     lastSep = i;
                 }
+                docShown[i] = prevDocNonSep;
+                if (prevDocNonSep) {
+                    lastDocSep = i;
+                }
+                prevDocNonSep = false;
                 continue;
             }
             // the page box counts as visible content: a separator right after
@@ -424,9 +445,25 @@ void ToolbarUpdateStateForWindow(MainWindow* win, bool setButtonsVisibility) {
                 prevVisibleNonSep = true;
                 lastSep = -1;
             }
+            if (docShown[i]) {
+                prevDocNonSep = true;
+                lastDocSep = -1;
+            }
         }
         if (lastSep >= 0) {
             visibilityChanged |= SetToolbarButtonHiddenByIdx(win, lastSep, true);
+        }
+        if (lastDocSep >= 0) {
+            docShown[lastDocSep] = 0;
+        }
+        if (ToolbarVirt* tbv = win->toolbarVirt) {
+            VecReset(tbv->homeHidden);
+            for (int i = 0; i < n; i++) {
+                VirtCtrl* w = ToolbarItemAt(win, i);
+                if (w && docShown[i] && w->GetVisibility() != Visibility::Visible) {
+                    VecAppend(tbv->homeHidden, i);
+                }
+            }
         }
     }
 
@@ -3293,7 +3330,27 @@ int ToolbarDyForWidth(MainWindow* win, int dx) {
     int rowDx = ToolbarRowDx(dx);
     FitAnnotationTools(win, rowDx);
 
-    return std::max(tb->buttonRow->MinIntrinsicHeight(rowDx), tb->rowDy);
+    // Home hides the document's buttons but keeps their rows, so switching
+    // between Home and a document doesn't move anything (ADR-027)
+    Vec<ILayout*> shown;
+    for (int idx : tb->homeHidden) {
+        VirtCtrl* w = ToolbarItemAt(win, idx);
+        if (w && w->id == PageInfoId) {
+            VecAppend(shown, (ILayout*)tb->pageLabel);
+            VecAppend(shown, (ILayout*)win->pageEdit);
+            VecAppend(shown, (ILayout*)tb->pageTotal);
+        } else if (w) {
+            VecAppend(shown, (ILayout*)w);
+        }
+    }
+    for (ILayout* w : shown) {
+        SetShown(w, true);
+    }
+    int dy = tb->buttonRow->MinIntrinsicHeight(rowDx);
+    for (ILayout* w : shown) {
+        SetShown(w, false);
+    }
+    return std::max(dy, tb->rowDy);
 }
 
 void ToolbarSetHeight(MainWindow* win, int dy) {

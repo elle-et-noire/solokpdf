@@ -1,23 +1,42 @@
-// Regression test: toolbar Open/Print stay put when switching document <-> Home,
-// and a background tab's GoToPage must not crash UpdateScrollbars.
+// Regression test: toolbar Open stays put when switching document <-> Home,
+// and a background tab's GoToPage must not crash UpdateScrollbars. Home keeps
+// the toolbar's height but shows only buttons that work without a document,
+// none disabled (ADR-027).
 //
 // Run: bun tests/toolbar-tab-switch-pos.ts [--no-build]
 
 import { existsSync } from "node:fs";
 import { ControlCommand, withControlledSumatra } from "./control.ts";
-import { cmdId, EXE, runStandalone, writeAppdata } from "./util.ts";
+import { cmdId, EXE, runStandalone, USE_NG, writeAppdata } from "./util.ts";
 import { sleep } from "./winapi.ts";
 
 function parseToolbarX(layoutOutput: string): number {
+  return parseToolbarRect(layoutOutput).x;
+}
+
+function parseToolbarRect(layoutOutput: string): { x: number; y: number; dx: number; dy: number } {
   for (const line of layoutOutput.split("\n")) {
     if (line.startsWith("item name=toolbar")) {
       const match = line.match(/rect=(-?\d+),(-?\d+),(\d+),(\d+)/);
       if (match) {
-        return parseInt(match[1]!, 10);
+        return { x: +match[1]!, y: +match[2]!, dx: +match[3]!, dy: +match[4]! };
       }
     }
   }
   throw new Error(`toolbar item not found in layout:\n${layoutOutput}`);
+}
+
+// shown buttons that are disabled, and whether cmd is shown
+function homeButtons(raw: string): { disabled: string[]; shown: (cmd: number) => boolean } {
+  const enabled = new Map<string, boolean>();
+  for (const m of raw.matchAll(/^button-enabled idx=(\d+) enabled=(\d)/gm)) enabled.set(m[1]!, m[2] === "1");
+  const disabled: string[] = [];
+  const shownCmds = new Set<number>();
+  for (const m of raw.matchAll(/^idx=(\d+) cmd=(\d+) hidden=0 .* text=(.*)$/gm)) {
+    shownCmds.add(+m[2]!);
+    if (m[2] !== "0" && enabled.get(m[1]!) === false) disabled.push(`${m[3]} (cmd=${m[2]})`);
+  }
+  return { disabled, shown: (cmd) => shownCmds.has(cmd) };
 }
 
 function parseButtonRect(buttonsOutput: string, id: number): { x: number; y: number; dx: number; dy: number } {
@@ -73,6 +92,24 @@ export async function testit(): Promise<void> {
       const [, buttonsHome] = await client.request(ControlCommand.TestToolbarButtons, []);
       const tbXHome = parseToolbarX(String(layoutHome));
       const openHome = parseButtonRect(String(buttonsHome), cmdOpen);
+
+      const tbDoc = parseToolbarRect(String(layoutDoc));
+      const tbHome = parseToolbarRect(String(layoutHome));
+      if (tbDoc.y + tbDoc.dy !== tbHome.y + tbHome.dy) {
+        throw new Error(`Home moved the toolbar's bottom: doc=${JSON.stringify(tbDoc)} home=${JSON.stringify(tbHome)}`);
+      }
+      if (!USE_NG) {
+        const home = homeButtons(String(buttonsHome));
+        if (home.disabled.length > 0) throw new Error(`Home shows disabled buttons: ${home.disabled.join(", ")}`);
+        for (const cmd of ["CmdPrint", "CmdGoToNextPage", "CmdZoomIn", "CmdFindFirst"]) {
+          if (home.shown(cmdId(cmd))) throw new Error(`Home shows ${cmd}`);
+        }
+        if (!home.shown(cmdOpen)) throw new Error(`Home hides Open:\n${buttonsHome}`);
+        if (tbXDoc !== tbXHome || tbXDoc + openDoc.x !== tbXHome + openHome.x) {
+          throw new Error(`Open icon shifted: doc=${tbXDoc + openDoc.x} home=${tbXHome + openHome.x}`);
+        }
+        return;
+      }
       const printHome = parseButtonRect(String(buttonsHome), cmdPrint);
 
       if (tbXDoc !== tbXHome) {

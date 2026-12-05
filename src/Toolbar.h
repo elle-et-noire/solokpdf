@@ -150,6 +150,8 @@ struct ToolbarVirt {
     VirtCtrl* annotationMore = nullptr;
     // main buttons hidden to make room for the tools (FitAnnotationTools)
     Vec<VirtCtrl*> yieldedItems;
+    // items (by index) Home hides that a document shows; they keep their rows
+    Vec<int> homeHidden;
     // the main buttons; wraps onto more rows when the window is narrow
     Wrap* buttonRow = nullptr;
     VirtText* pageLabel = nullptr;
