@@ -274,6 +274,15 @@ async function checkChromeControls(dir: string, pdf: string): Promise<void> {
           throw new Error(`${theme}: AI Chat drop-down ${i}=${bg}, expected chrome=${chrome} (canvas=${canvas})`);
         }
       }
+      // the transcript shows the chrome until its page paints
+      const transcript = await pollUntil(
+        async () => String((await client.request(ControlCommand.TestAIChat, ["background"]))[1] ?? ""),
+        (bg) => bg !== "no chat WebView",
+        { error: `${theme}: AI Chat WebView missing` },
+      );
+      if (transcript !== chrome) {
+        throw new Error(`${theme}: AI Chat transcript before its page=${transcript}, expected chrome=${chrome}`);
+      }
       console.log(`${theme}: find=${find} chat drop-downs=${combos.length} chrome=${chrome} canvas=${canvas}`);
       sendCommandSync(frame, cmdId("CmdAIChatWithCustomAPI"));
       sendCommandSync(frame, cmdId("CmdFindFirst"));
@@ -295,8 +304,9 @@ function edits(frame: number): number[] {
     return true;
   });
   sidebar.sort((a, b) => getWindowRect(a).top - getWindowRect(b).top);
-  if (toolbar.length !== 1 || sidebar.length !== 2) {
-    throw new Error(`expected page and two sidebar edits, got ${toolbar.length} and ${sidebar.length}`);
+  // the sidebar's one panel shows the bookmarks' search (ADR-027)
+  if (toolbar.length !== 1 || sidebar.length !== 1) {
+    throw new Error(`expected page and one sidebar edit, got ${toolbar.length} and ${sidebar.length}`);
   }
   return [...toolbar, ...sidebar];
 }

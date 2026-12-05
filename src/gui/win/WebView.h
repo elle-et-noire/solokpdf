@@ -141,6 +141,7 @@ struct WebviewWnd : WindowBase {
     void QueuePendingOp(PendingWebViewOp::Kind kind, Str text, int token = 0);
     void FlushPendingOps();
     void SetControllerVisible(bool visible);
+    void SetBackgroundColor(Color col);
     void RefreshControllerSurface();
 
     virtual void OnBrowserMessage(Str msg);

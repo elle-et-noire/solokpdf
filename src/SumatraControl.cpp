@@ -3727,6 +3727,19 @@ static void ExecuteControlRequest(ControlRequest* req) {
                 break;
             }
 #endif
+            if (str::Eq(StringArg(req, 0), StrL("background"))) {
+                // what the transcript shows until its page paints: rrggbb, or none
+                MainWindow* win = len(gWindows) > 0 ? gWindows[0] : nullptr;
+                WebviewWnd* view = win ? win->aiChatWebView : nullptr;
+                if (!view) {
+                    AppendTestResult(req, 2, StrL("no chat WebView"));
+                    break;
+                }
+                Color c = view->defaultBackgroundColor;
+                TempStr hex = fmt("%02x%02x%02x", GetRed(c), GetGreen(c), GetBlue(c));
+                AppendTestResult(req, 0, ColorSkipsPaint(c) ? StrL("none") : Str(hex));
+                break;
+            }
             if (str::Eq(StringArg(req, 0), StrL("installed"))) {
                 bool installed = GetClaudeCodeProvider()->IsInstalled();
                 AppendTestResult(req, 0, installed ? StrL("installed=1") : StrL("installed=0"));

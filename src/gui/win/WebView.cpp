@@ -1300,6 +1300,33 @@ void WebviewWnd::FailInit() {
     HwndDestroyWindowSafe(&hwnd);
 }
 
+// what WebView2 shows where the page hasn't painted; transparent shows the host
+static void PutDefaultBackground(ICoreWebView2Controller* controller, Color col) {
+    ICoreWebView2Controller2* controller2 = nullptr;
+    HRESULT hr = controller->QueryInterface(IID_PPV_ARGS(&controller2));
+    if (FAILED(hr) || !controller2) {
+        return;
+    }
+    COREWEBVIEW2_COLOR bg = {};
+    if (!ColorSkipsPaint(col)) {
+        bg.A = 255;
+        bg.R = GetRed(col);
+        bg.G = GetGreen(col);
+        bg.B = GetBlue(col);
+    }
+    controller2->put_DefaultBackgroundColor(bg);
+    controller2->Release();
+}
+
+// the color shown until the page paints: the host's fill and WebView2's own
+void WebviewWnd::SetBackgroundColor(Color col) {
+    defaultBackgroundColor = col;
+    SetColors(kColorNoChange, ColorSkipsPaint(col) ? gColsWin[kColWinBg] : col);
+    if (controller) {
+        PutDefaultBackground(controller, col);
+    }
+}
+
 void WebviewWnd::SetControllerVisible(bool visible) {
     desiredVisible = visible;
     if (visible == isVisible) {
@@ -1366,19 +1393,7 @@ void WebviewWnd::OnControllerReady(ICoreWebView2Controller* controller) {
     isVisible = false;
     controller->put_IsVisible(FALSE);
 
-    ICoreWebView2Controller2* controller2 = nullptr;
-    HRESULT bgHr = controller->QueryInterface(IID_PPV_ARGS(&controller2));
-    if (SUCCEEDED(bgHr) && controller2) {
-        COREWEBVIEW2_COLOR bg = {};
-        if (!ColorSkipsPaint(defaultBackgroundColor)) {
-            bg.A = 255;
-            bg.R = GetRed(defaultBackgroundColor);
-            bg.G = GetGreen(defaultBackgroundColor);
-            bg.B = GetBlue(defaultBackgroundColor);
-        }
-        controller2->put_DefaultBackgroundColor(bg);
-        controller2->Release();
-    }
+    PutDefaultBackground(controller, defaultBackgroundColor);
 
     if (!allowExternalDrop) {
         ICoreWebView2Controller4* controller4 = nullptr;

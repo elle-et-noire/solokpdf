@@ -2810,8 +2810,16 @@ void RelayoutAIChatPanel(MainWindow* win) {
 
 // --- Lazy WebView2 init ---
 
-// the page's colors and its scrollbar's, which takes the page's background
+// the transcript's background: the chrome, unless the provider sets its own
+static Color ChatPageBgColor(MainWindow* win) {
+    AIChatProvider* p = CurrentProvider(win);
+    return AIChatBgColor(p ? BgColorForProvider(p) : Str());
+}
+
+// the page's colors and its scrollbar's, which takes the page's background;
+// the WebView shows that background until the page paints
 static void UpdateChatPageTheme(MainWindow* win) {
+    if (win->aiChatWebView) win->aiChatWebView->SetBackgroundColor(ChatPageBgColor(win));
     if (win->aiChatWebViewReady) WebViewEval(win, AIChatThemeJsTemp(BgColorForProvider(CurrentProvider(win))), false);
     UpdateAIChatScrollbar(win);
 }
@@ -3000,6 +3008,7 @@ static void EnsureWebViewReady(MainWindow* win) {
     webView->resourceUriPrefix = wstr::Dup(ToWStrTemp(kChatHost));
     webView->resourceProvider.getResource = AIChatGetResource;
 
+    webView->defaultBackgroundColor = ChatPageBgColor(win);
     Rect rc = HwndClientRect(win->hwndAiChatBox);
     CreateWebViewArgs wvArgs;
     wvArgs.parent = win->hwndAiChatBox;

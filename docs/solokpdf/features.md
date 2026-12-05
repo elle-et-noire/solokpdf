@@ -299,7 +299,9 @@ document. The page and its surroundings keep the canvas color, with no frame
 or shadow. The panels' search fields and AI Chat's inputs take
 `ControlBackgroundColor` when the theme sets it, else the chrome
 (`ThemeChromeFieldColor`); they and the Bookmarks and Favorites trees have a
-6×4 DIP margin (upstream: flush with the panel's edges). A hovered bookmark or
+6×4 DIP margin (upstream: flush with the panel's edges). AI Chat's transcript
+is the chrome (or the provider's `BgColor`) from its creation, before its page
+loads (before: black until it loaded). A hovered bookmark or
 favorite fills its row with the hover color below (upstream: the Explorer
 theme's own hot face). The Signatures and Layers lists take the chrome too
 (upstream: `ControlBackgroundColor`). Muted texts are lifted to stay readable
