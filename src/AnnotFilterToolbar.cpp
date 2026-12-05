@@ -471,10 +471,6 @@ static AnnotFilterToolbar* GetOrCreate(MainWindow* win) {
     return f;
 }
 
-static int FilterEditPadR() {
-    return UiEdgeDx() + DpiScale(4);
-}
-
 static bool FrameIsMaxOrFullscreen(MainWindow* win) {
     if (!win || !win->hwndFrame) {
         return false;
@@ -885,14 +881,10 @@ bool AnnotFilterWindow::Create(MainWindow* mainWin) {
         args.parent = hwnd;
         args.font = GetAppFont();
         args.isRtl = IsUIRtl();
-        args.withFrame = true;
-        args.noTheme = true;
+        args.ctrlSurface = CtrlSurface::Dialog;
         args.selectAllOnFocus = true;
         args.centerTextVert = true;
-        args.marginLeft = UiEdgeDx();
-        args.marginRight = FilterEditPadR();
         edit = new Edit();
-        edit->SetColors(colTxt, colBg);
         edit->Create(args);
         edit->SetIdealWidthFromText(fmt(Tr("filter %d annotations").s, 999), DpiScale(8));
         EditSetCueText(edit, fmt(Tr("filter %d annotations").s, 0));

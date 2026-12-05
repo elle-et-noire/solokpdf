@@ -519,12 +519,12 @@ void NavFilesInFolderWnd::BeginEditPath() {
     EditSelectAll(dirEdit);
 }
 
-// a little taller than the label so the border doesn't crowd the text
+// the field at its own height, centered on the label
 Rect NavFilesInFolderWnd::PathEditRect() {
     Rect r = dirLabel->VisibleRectInWindow();
-    int pad = DpiScale(2);
-    r.y -= pad;
-    r.dy += 2 * pad;
+    int dy = dirEdit->GetIdealSize().dy;
+    r.y += (r.dy - dy) / 2;
+    r.dy = dy;
     return r;
 }
 
@@ -1295,11 +1295,10 @@ bool NavFilesInFolderWnd::Create(MainWindow* mainWin, Str filePath) {
         // path editor: not in the layout, placed over dirLabel while editing
         Edit::CreateArgs args;
         args.parent = hwnd;
-        args.withBorder = true;
+        args.ctrlSurface = CtrlSurface::Dialog;
         args.font = font;
         args.isRtl = IsUIRtl();
         dirEdit = new Edit();
-        dirEdit->SetColors(colTxt, colBg);
         dirEdit->Create(args);
         dirEdit->SetIsVisible(false);
         dirEdit->onKillFocus = MkMethod0<NavFilesInFolderWnd, &NavFilesInFolderWnd::OnDirEditKillFocus>(this);

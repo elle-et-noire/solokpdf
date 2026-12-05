@@ -1582,13 +1582,12 @@ static void StartContentsEdit(AnnotEditToolbar* tb) {
     Edit::CreateArgs args;
     args.parent = tb->host->native;
     args.isMultiLine = true;
-    args.withFrame = true;
+    args.ctrlSurface = CtrlSurface::Raised;
     args.idealSizeLines = 5;
     args.textPadding = 3;
     args.font = tb->font;
     args.isRtl = IsUIRtl();
     auto* edit = new Edit();
-    edit->SetColors(BarTextColor(), ThemeControlBackgroundColor());
     HWND hwnd = edit->Create(args);
     if (!hwnd) {
         delete edit;

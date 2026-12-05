@@ -10,6 +10,7 @@
 #include "gui/win/WinGui.h"
 #include "gui/PlatformFont.h"
 #include "gui/Gfx.h"
+#include "gui/GuiColors.h"
 #include "gui/VirtCtrl.h"
 #include "Settings.h"
 #include "AppSettings.h"
@@ -469,6 +470,7 @@ bool MeasurementToolbar::Create(MainWindow* mainWin) {
     ddArgs.parent = hwnd;
     ddArgs.font = font;
     ddArgs.isRtl = IsUIRtl();
+    ddArgs.ctrlSurface = CtrlSurface::Dialog;
     mode = new DropDown();
     mode->Create(ddArgs);
     // in MeasureTool order
@@ -486,7 +488,7 @@ bool MeasurementToolbar::Create(MainWindow* mainWin) {
     Edit::CreateArgs editArgs;
     editArgs.parent = hwnd;
     editArgs.font = font;
-    editArgs.withBorder = true;
+    editArgs.ctrlSurface = CtrlSurface::Dialog;
     editArgs.isRtl = IsUIRtl();
     editArgs.idealWidthChars = 12;
     knownLength = new Edit();
