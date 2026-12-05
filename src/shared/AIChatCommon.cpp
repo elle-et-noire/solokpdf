@@ -1219,9 +1219,9 @@ Color AIChatBgColor(Str bgColor) {
     return AIChatFollowsTheme(bgColor, &customBg) ? ThemeChromeColor() : customBg;
 }
 
-// An explicitly different bgColor keeps the classic light chat colors on top
-// of that background.
-TempStr AIChatThemeJsTemp(Str bgColor) {
+// The page's theme rules. An explicitly different bgColor keeps the classic
+// light chat colors on top of that background.
+TempStr AIChatThemeCssTemp(Str bgColor) {
     Color customBg;
     bool followTheme = AIChatFollowsTheme(bgColor, &customBg);
     Color bgCol = AIChatBgColor(bgColor);
@@ -1242,7 +1242,11 @@ TempStr AIChatThemeJsTemp(Str bgColor) {
         fmt("--bg:%s; --fg:%s; --muted:%s; --user:%s; --user-bg:%s; --assistant-bg:%s; --border:%s; --code-bg:%s; "
             "--link:%s; --error:%s; --error-bg:%s;",
             bg, fg, muted, user, userBg, assistantBg, border, codeBg, link, error, errorBg);
-    TempStr css = fmt(":root { %s %s }", colorVars, AIChatTextCssVarsTemp());
+    return fmt(":root { %s %s }", colorVars, AIChatTextCssVarsTemp());
+}
+
+TempStr AIChatThemeJsTemp(Str bgColor) {
+    TempStr css = AIChatThemeCssTemp(bgColor);
     return fmt("applyChatTheme('%s', %d)", AIChatJsEscapeTemp(css), gSettings->aiChat.bubbles ? 0 : 1);
 }
 

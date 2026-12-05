@@ -684,6 +684,9 @@ class webview2_navigation_completed_handler : public ICoreWebView2NavigationComp
         return E_NOINTERFACE;
     }
     HRESULT STDMETHODCALLTYPE Invoke(ICoreWebView2* /*sender*/, ICoreWebView2NavigationCompletedEventArgs* args) {
+        if (m_wnd) {
+            m_wnd->RevealLoaded();
+        }
         if (!args || !m_wnd || !m_wnd->events.navigationCompleted) {
             return S_OK;
         }
@@ -1329,6 +1332,9 @@ void WebviewWnd::SetBackgroundColor(Color col) {
 
 void WebviewWnd::SetControllerVisible(bool visible) {
     desiredVisible = visible;
+    if (visible && revealAfterLoad) {
+        return;
+    }
     if (visible == isVisible) {
         if ((visible && !isSuspended) || (!visible && isSuspended)) {
             return;
@@ -1365,11 +1371,23 @@ void WebviewWnd::SetControllerVisible(bool visible) {
     webview3->Release();
 }
 
+// shows a revealAfterLoad controller once its first page has loaded
+void WebviewWnd::RevealLoaded() {
+    if (!revealAfterLoad) {
+        return;
+    }
+    revealAfterLoad = false;
+    if (desiredVisible) {
+        isVisible = false;
+        SetControllerVisible(true);
+    }
+}
+
 // WebView2 can keep a hidden or old-size composition surface after showing a
 // tab or after its parent changes from a normal window to fullscreen. Briefly
 // detaching that surface makes it rebuild without reloading the document.
 void WebviewWnd::RefreshControllerSurface() {
-    if (!controller || !desiredVisible) {
+    if (!controller || !desiredVisible || revealAfterLoad) {
         return;
     }
     controller->put_IsVisible(FALSE);

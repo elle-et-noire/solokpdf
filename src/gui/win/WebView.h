@@ -141,6 +141,7 @@ struct WebviewWnd : WindowBase {
     void QueuePendingOp(PendingWebViewOp::Kind kind, Str text, int token = 0);
     void FlushPendingOps();
     void SetControllerVisible(bool visible);
+    void RevealLoaded();
     void SetBackgroundColor(Color col);
     void RefreshControllerSurface();
 
@@ -178,6 +179,9 @@ struct WebviewWnd : WindowBase {
     // callback flipping it visible again. Default true matches hosts that call
     // SetIsVisible(true) after Create; BrowserDocView clears it until show.
     bool desiredVisible = true;
+    // hidden until its first page loads, so the host fill shows meanwhile, not
+    // WebView2's color-scheme canvas (#121212 when Windows is dark)
+    bool revealAfterLoad = false;
     bool isVisible = true;
     bool isSuspended = false;
     bool isInSizeMove = false;

@@ -302,10 +302,12 @@ or shadow. The panels' search fields and AI Chat's inputs take
 (`ThemeChromeFieldColor`); they and the Bookmarks and Favorites trees have a
 6×4 DIP margin (upstream: flush with the panel's edges). AI Chat's transcript
 is the chrome (or the provider's `BgColor`) from its creation, before its page
-loads (before: black until it loaded). A hovered bookmark or
-favorite fills its row with the hover color below (upstream: the Explorer
-theme's own hot face). The Signatures and Layers lists take the chrome too
-(upstream: `ControlBackgroundColor`). Muted texts are lifted to stay readable
+loads (before: black until it loaded). The WebView shows once the page has
+loaded, with its theme already in the page: WebView2 would otherwise show its
+dark color-scheme canvas (#121212) while a dark Windows starts the page. A
+hovered bookmark or favorite fills its row with the hover color below
+(upstream: the Explorer theme's own hot face). The Signatures and Layers lists
+take the chrome too (upstream: `ControlBackgroundColor`). Muted texts are lifted to stay readable
 on the chrome as on dialogs. The signature bar below the toolbar is chrome,
 with the chrome line at its document side (upstream: `ControlBackgroundColor`,
 no line). Only the lowest strip above the document draws that line, so the

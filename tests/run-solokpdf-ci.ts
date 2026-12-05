@@ -121,6 +121,7 @@ import { testit as sidebarHomeFavorites } from "./sidebar-home-favorites.ts";
 import { testit as aiChatNarrowWrap } from "./ai-chat-narrow-wrap.ts";
 import { testit as aiChatTabFocus } from "./ai-chat-tab-focus.ts";
 import { testit as chatInputScrollMark } from "./chat-input-scroll-mark.ts";
+import { testit as chatTranscriptFirstPaint } from "./chat-transcript-first-paint.ts";
 
 import { testit as upstreamD14 } from "./ad-hoc-pdfium-d14.ts";
 
@@ -137,6 +138,7 @@ const tests: NamedTest[] = [
   ["ai-chat-narrow-wrap", aiChatNarrowWrap],
   ["ai-chat-tab-focus", aiChatTabFocus],
   ["chat-input-scroll-mark", chatInputScrollMark],
+  ["chat-transcript-first-paint", chatTranscriptFirstPaint],
   ["ad-hoc-e98-anchored-popups", anchoredPopupsE98],
   ["ad-hoc-e128-busy-render", busyRenderE128],
   ["ad-hoc-pdfium-d14", upstreamD14],

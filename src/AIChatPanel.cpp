@@ -216,11 +216,21 @@ void ShutdownAIChatForMainWindow(MainWindow* win) {
     gChatConversationsLoaded = false;
 }
 
-static bool AIChatGetResource(void*, Str path, WebViewResourceResult* res) {
+// The chat page with its theme in place: the WebView shows on load, before the
+// theme script runs, and must not show an unthemed frame
+static TempStr ChatPageHtmlTemp(MainWindow* win) {
+    AIChatProvider* p = CurrentProvider(win);
+    Str scheme = DarkModeScrollBarsAreDark() ? StrL("dark") : StrL("light");
+    TempStr css = fmt("%s :root { color-scheme: %s; }", AIChatThemeCssTemp(p ? BgColorForProvider(p) : Str()), scheme);
+    TempStr style = fmt("<style id='chat-theme'>%s</style>", css);
+    return str::ReplaceTemp(AIChatHtml(), StrL("<style id='chat-theme'></style>"), style);
+}
+
+static bool AIChatGetResource(void* ctx, Str path, WebViewResourceResult* res) {
     Str data;
     Str mime;
     if (AIChatPathIs(path, kChatPage)) {
-        data = AIChatHtml();
+        data = ChatPageHtmlTemp((MainWindow*)ctx);
         mime = StrL("text/html; charset=utf-8");
         res->ownsData = false;
     } else {
@@ -3033,9 +3043,11 @@ static void EnsureWebViewReady(MainWindow* win) {
                                     (const void*)win->hwndAiChatBox));
     wstr::Free(webView->resourceUriPrefix);
     webView->resourceUriPrefix = wstr::Dup(ToWStrTemp(kChatHost));
+    webView->resourceProvider.ctx = win;
     webView->resourceProvider.getResource = AIChatGetResource;
 
     webView->defaultBackgroundColor = ChatPageBgColor(win);
+    webView->revealAfterLoad = true;
     Rect rc = HwndClientRect(win->hwndAiChatBox);
     CreateWebViewArgs wvArgs;
     wvArgs.parent = win->hwndAiChatBox;
