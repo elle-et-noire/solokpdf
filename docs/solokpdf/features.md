@@ -400,7 +400,9 @@ chrome's button look on the dialog (before: a 13 DIP outline with a drawn
 check, and gray filled buttons).
 So do the buttons of Measure and the floating annotation list (dialog
 surface), the manual's Back and Forward, AI Chat's PDF buttons (chrome) and
-the background-response notification's button (raised).
+the background-response notification's button (raised). The manual's row
+takes a new monitor's scale with its buttons (before: they kept the padding of
+the monitor it opened on).
 
 The Windows bookmark tree uses the virtual sidebar control and follows the
 document's `Scrollbars` setting. Long titles scroll horizontally by default.

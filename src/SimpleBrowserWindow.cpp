@@ -62,7 +62,7 @@ static void LayoutControls(SimpleBrowserWindow* w) {
     // window coordinates in the tree are relative to
     RefreshVirtTops(w->hwnd, w->layout, rc, &w->vroot);
 
-    int pad = DpiScale(kNavRowPadding);
+    int pad = DpiScaleByDpi(DpiGetForHwnd(w->hwnd), kNavRowPadding);
     int webDy = rc.dy - navSize.dy - pad;
     webDy = std::max(webDy, 0);
     int webDx = rc.dx - (2 * pad);
@@ -153,6 +153,26 @@ void SimpleBrowserWindow::OnSize(WindowBase::SizeEvent* ev) {
     LayoutControls(this);
 }
 
+// the nav row's font, buttons and spacing follow the window's DPI (WM_DPICHANGED
+// has made it the current one)
+void SimpleBrowserWindow::UpdateDpi(int dpi) {
+    font = GetDefaultGuiFont();
+    VirtButton* buttons[] = {btnBack, btnForward};
+    for (VirtButton* b : buttons) {
+        b->font = font;
+        ApplyCtrlStyle(b, CtrlSurface::Chrome, font, dpi);
+    }
+    urlText->font = font;
+
+    int pad = DpiScaleByDpi(dpi, kNavRowPadding);
+    rowPadding->insets = Insets{pad, pad, pad, pad};
+    Insets gap = Insets{0, 0, 0, DpiScaleByDpi(dpi, kNavBtnGap)};
+    forwardGap->insets = gap;
+    urlGap->insets = gap;
+    LayoutControls(this);
+    HwndInvalidate(hwnd, true);
+}
+
 HWND SimpleBrowserWindow::Create(const SimpleBrowserCreateArgs& args) {
     // LayoutControls sizes the nav row to its natural height and the webview
     // into the leftover client area, not a full-client DoLayout
@@ -167,6 +187,7 @@ HWND SimpleBrowserWindow::Create(const SimpleBrowserCreateArgs& args) {
     closeOnCtrlW = true;
     onFocus = MkMethod1<SimpleBrowserWindow, WindowBase::FocusEvent*, &SimpleBrowserWindow::OnFocus>(this);
     onSize = MkMethod1<SimpleBrowserWindow, WindowBase::SizeEvent*, &SimpleBrowserWindow::OnSize>(this);
+    onDpiChanged = MkFunc1(HandleDpiChanged<SimpleBrowserWindow>, this);
     HWND frameHwnd = nullptr;
     {
         CreateCustomArgs cargs;
@@ -206,14 +227,16 @@ HWND SimpleBrowserWindow::Create(const SimpleBrowserCreateArgs& args) {
             .pathEllipsis = true,
         });
 
-        int pad = DpiScale(kNavRowPadding);
-        Insets gap = DpiScaledInsets(0, 0, 0, kNavBtnGap);
+        // the spacing is set by UpdateDpi
         auto* row = new HBox();
         row->alignCross = CrossAxisAlign::CrossCenter;
         row->AddChild(btnBack);
-        row->AddChild(new Padding(btnForward, gap));
-        row->AddChild(new Padding(urlText, gap), 1);
-        layout = new Padding(row, Insets{pad, pad, pad, pad});
+        forwardGap = new Padding(btnForward, Insets{});
+        row->AddChild(forwardGap);
+        urlGap = new Padding(urlText, Insets{});
+        row->AddChild(urlGap, 1);
+        rowPadding = new Padding(row, Insets{});
+        layout = rowPadding;
     }
 
     {
@@ -252,7 +275,7 @@ HWND SimpleBrowserWindow::Create(const SimpleBrowserCreateArgs& args) {
     }
 
     SetCurrentUrl(this, args.url);
-    LayoutControls(this);
+    UpdateDpi(DpiGetForHwnd(frameHwnd));
 
     // important to call this after hooking up onSize to ensure
     // first layout is triggered

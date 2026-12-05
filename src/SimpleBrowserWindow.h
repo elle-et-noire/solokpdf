@@ -14,12 +14,17 @@ struct VirtButton;
 struct VirtText;
 struct VirtMouseEvent;
 struct PlatformFont;
+struct Padding;
 
 struct SimpleBrowserWindow : WindowBase {
     WebviewWnd* webView = nullptr;
     VirtButton* btnBack = nullptr;
     VirtButton* btnForward = nullptr;
     VirtText* urlText = nullptr;
+    // the nav row's padding and the gaps before Forward and the url
+    Padding* rowPadding = nullptr;
+    Padding* forwardGap = nullptr;
+    Padding* urlGap = nullptr;
     PlatformFont* font = nullptr; // not owned, interned
     bool webViewFocusSet = false;
     // WM_EXITSIZEMOVE: caller can persist the window rect
@@ -28,6 +33,7 @@ struct SimpleBrowserWindow : WindowBase {
     HWND Create(const SimpleBrowserCreateArgs&);
     void OnFocus(WindowBase::FocusEvent*);
     void OnSize(WindowBase::SizeEvent*);
+    void UpdateDpi(int dpi);
     void OnBack(VirtMouseEvent* ev = nullptr);
     void OnForward(VirtMouseEvent* ev = nullptr);
     ~SimpleBrowserWindow() override;
