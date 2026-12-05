@@ -5231,7 +5231,8 @@ static void CloseDocumentInCurrentTab(MainWindow* win, bool keepUIEnabled, bool 
     }
 
     if (!keepUIEnabled) {
-        SetTocVisibility(win, false);
+        // the window is Home now: its sidebar shows Favorites or nothing
+        ApplySidebarPanels(win);
         ToolbarUpdateStateForWindow(win, true);
         UpdateToolbarPageText(win, 0);
         UpdateToolbarFindText(win);
@@ -6082,6 +6083,10 @@ void CloseWindow(MainWindow* win, bool quitIfLast, bool forceClose) {
         if (!IsMainWindowValid(win)) {
             return;
         }
+    }
+    // Favorites shown with the last document stay shown on Home
+    if (lastWindow && !quitIfLast && IsSidebarViewShown(win, SidebarView::Favorites)) {
+        win->homeSidebarVisible = true;
     }
     TabsOnCloseWindow(win);
 
@@ -8823,8 +8828,7 @@ void ExitFullScreen(MainWindow* win) {
     }
 
     BeginFrameRedrawSuppression(win);
-    bool tocVisible = win->CurrentTab() && win->CurrentTab()->showToc;
-    SetTocVisibility(win, tocVisible);
+    ApplySidebarPanels(win);
 
     if (win->tabsVisible) {
         win->tabsCtrl->SetIsVisible(true);
@@ -9430,13 +9434,13 @@ static void AdjustFrameForSidebar(MainWindow* win, bool show) {
 void SetTocVisibility(MainWindow* win, bool visible, SidebarResizeFrame resizeFrame) {
     WindowTab* tab = win->CurrentTab();
     SidebarPanel* panel = win->sidebarPanel;
-    panel->view = tab ? tab->sidebarView : SidebarView::Bookmarks;
+    panel->view = tab ? tab->sidebarView : SidebarView::Favorites;
     SidebarView view = panel->view;
 
     bool requested = visible;
     EngineBase* engine = tab ? tab->GetEngine() : nullptr;
     bool headingPending = EngineMupdfHeadingTocPending(engine);
-    bool available = tab && IsSidebarViewAvailable(win, view);
+    bool available = IsSidebarViewAvailable(win, view);
     visible = visible && available && !win->InBlankPresentation();
 
     // the bookmarks tree is loaded when the sidebar shows it
@@ -9449,7 +9453,7 @@ void SetTocVisibility(MainWindow* win, bool visible, SidebarResizeFrame resizeFr
     }
 
     if (!tab) {
-        // nowhere to keep the request
+        win->homeSidebarVisible = requested;
     } else if (!win->InPresentation()) {
         // remember the request if the document can show the view, so it opens
         // once the bookmarks from headings arrive

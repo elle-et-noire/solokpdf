@@ -102,7 +102,8 @@ Debug and prerelease builds also show Debug.
   Settings saved with stacked panels open each document of the next session
   with one view: its own if shown, else the old bottom panel's. `ShowFavorites`,
   `SidebarBottomView`, `ShowSidebarMiddle`, `TocDy` and `SidebarMiddleDy` are
-  then reset.
+  then reset. Home shows only Favorites, with or without a Home tab; Favorites
+  shown when the last document closes stay shown on Home.
   **Change Scrollbars (App-wide)** opens the shared setting for the document
   canvas, app-controlled lists and the AI chat transcript.
 - Right-click a signature for its properties and, when available, its signer's

@@ -182,7 +182,7 @@ bool UseLegacySidebarView(MainWindow* win, WindowTab* tab, bool showToc) {
 static bool RequestedVisible(MainWindow* win) {
     WindowTab* tab = win->CurrentTab();
     if (!tab) {
-        return false;
+        return win->homeSidebarVisible;
     }
     return win->windowMode == WindowMode::Presentation ? tab->showTocPresentation : tab->showToc;
 }
@@ -192,17 +192,21 @@ void ApplySidebarPanels(MainWindow* win) {
     SetTocVisibility(win, RequestedVisible(win));
 }
 
-// the panel shows v instead of its view, or shows v if it was closed
+// the panel shows v instead of its view, or shows v if it was closed. Home
+// without a tab shows only Favorites
 void ShowSidebarView(MainWindow* win, SidebarView v) {
     WindowTab* tab = win->CurrentTab();
-    if (!tab || !IsSidebarViewAvailable(win, v)) {
+    bool homeView = tab || v == SidebarView::Favorites;
+    if (!homeView || !IsSidebarViewAvailable(win, v)) {
         return;
     }
     SidebarPanel* p = win->sidebarPanel;
     if (!SidebarPanelShowing(win, v)) {
         // AI Chat gives way to it in a narrow frame
         win->uiState.sidePanelLast = SidePanel::Sidebar;
-        tab->sidebarView = v;
+        if (tab) {
+            tab->sidebarView = v;
+        }
         SetTocVisibility(win, true, SidebarResizeFrame::Adjust);
         ScheduleUiUpdate(win, kUiRelayout | kUiNoToolbars | kUiSidebarDirty);
     }

@@ -305,6 +305,8 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
     // one of the views below (see SidebarPanel.h)
     SidebarPanel* sidebarPanel = nullptr;
     SidebarPanel* favoritesTabPanel = nullptr;
+    // Home without a tab shows the sidebar's Favorites view (ADR-027)
+    bool homeSidebarVisible = false;
 
     // the Bookmarks view (PDF bookmarks etc.): VBox(filter edit, tree), owns them
     ILayout* tocViewLayout = nullptr;
