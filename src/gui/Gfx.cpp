@@ -554,17 +554,18 @@ Gfx* GfxCreate(HDC hdc) {
 // Text laid out word by word (VirtRichText) must be measured by the engine that
 // will draw it: gdi metrics run up to 4px wider than DirectWrite for a word of
 // digits and narrower for one of letters, which shows up as uneven word gaps.
-Size GfxMeasureText(PlatformFont* font, Str s) {
+// TextMeasure::Advance leaves out the fit slack, which widens every gap.
+Size GfxMeasureText(PlatformFont* font, Str s, TextMeasure m) {
     if (len(s) == 0) {
         return {};
     }
     if (gUseDirect2D && Direct2DAvailable()) {
-        Size sz = D2DMeasureText(font, s);
+        Size sz = D2DMeasureText(font, s, 0, m);
         if (!sz.IsEmpty()) {
             return sz;
         }
     }
-    Size sz = GdiplusMeasureText(font, s);
+    Size sz = GdiplusMeasureText(font, s, m);
     if (!sz.IsEmpty()) {
         return sz;
     }

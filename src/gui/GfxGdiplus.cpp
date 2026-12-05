@@ -362,13 +362,17 @@ void GfxGdiplus::DrawTextAt(Str s, Point pos, u32 flags, PlatformFont* font, Col
 }
 
 // measures on a screen dc, for callers that only lay text out
-Size GdiplusMeasureText(PlatformFont* font, Str s) {
+Size GdiplusMeasureText(PlatformFont* font, Str s, TextMeasure m) {
     AutoReleaseDC dc(nullptr);
     GfxGdiplus gfx(dc);
-    return gfx.MeasureText(s, font);
+    return gfx.MeasureText(s, font, m);
 }
 
 Size GfxGdiplus::MeasureText(Str s, PlatformFont* font) {
+    return MeasureText(s, font, TextMeasure::Fit);
+}
+
+Size GfxGdiplus::MeasureText(Str s, PlatformFont* font, TextMeasure m) {
     if (len(s) == 0) {
         return {};
     }
@@ -377,7 +381,8 @@ Size GfxGdiplus::MeasureText(Str s, PlatformFont* font) {
     if (!f) {
         return {};
     }
-    RectF bbox = MeasureTextAccurate(gfx, f, ToWStrTemp(s));
+    TempWStr ws = ToWStrTemp(s);
+    RectF bbox = (m == TextMeasure::Advance) ? MeasureTextAdvance(gfx, f, ws) : MeasureTextAccurate(gfx, f, ws);
     if (ownsFont) {
         delete f;
     }

@@ -327,6 +327,29 @@ static void GdiFontDpiTest() {
     }
 }
 
+// words laid out one by one span what the line drawn whole does: gdiplus' fit
+// slack on each word and space nearly doubled the gaps between them
+static void RichTextSpacingTest() {
+    Str text = StrL("Allow update checks, crash reports, and other Internet access.");
+    PlatformFont* fonts[] = {GetPlatformFont(StrL("Segoe UI"), 12.f, PlatformFontStyle::Regular),
+                             GetPlatformFont(StrL("Segoe UI"), 18.f, PlatformFontStyle::Regular)};
+    for (PlatformFont* font : fonts) {
+        utassert(font != nullptr);
+        if (!font) {
+            continue;
+        }
+        auto* tip = new VirtRichText();
+        tip->font = font;
+        tip->AddPlainText(text);
+        tip->LayoutText(1 << 20);
+        int whole = GfxMeasureText(font, text, TextMeasure::Advance).dx;
+        // each word and space rounds its own advance
+        int slack = TipWordCount(tip);
+        utassert(whole > 0 && abs(tip->totalDx - whole) <= slack);
+        delete tip;
+    }
+}
+
 struct TreeStateTestModel : TreeModel {
     TreeItem Root() override { return 1; }
     Str Text(TreeItem) override { return StrL("item"); }
@@ -486,6 +509,7 @@ void VirtCtrl_UnitTests() {
     TreeModelItemsTest();
     VirtTreeStateTest();
     GdiFontDpiTest();
+    RichTextSpacingTest();
     Slider_HaloFitsTest();
     TipLinkUnderlines_Test();
     Table_TestGrid();

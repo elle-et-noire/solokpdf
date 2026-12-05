@@ -849,7 +849,7 @@ void GfxDirect2D::DrawTextAt(Str s, Point pos, u32 flags, PlatformFont* font, Co
 }
 
 // no render target needed, so callers that only lay text out can use it
-Size D2DMeasureText(PlatformFont* font, Str s, int wrapWidth) {
+Size D2DMeasureText(PlatformFont* font, Str s, int wrapWidth, TextMeasure m) {
     if (len(s) == 0 || !gDWriteFactory) {
         return {};
     }
@@ -869,7 +869,10 @@ Size D2DMeasureText(PlatformFont* font, Str s, int wrapWidth) {
     DWRITE_TEXT_METRICS tm{};
     layout->GetMetrics(&tm);
     layout->Release();
-    return {(int)ceilf(tm.widthIncludingTrailingWhitespace), (int)ceilf(tm.height)};
+    // an advance is rounded, not rounded up, so runs placed by it don't drift apart
+    float dx = tm.widthIncludingTrailingWhitespace;
+    int w = (m == TextMeasure::Advance) ? (int)lroundf(dx) : (int)ceilf(dx);
+    return {w, (int)ceilf(tm.height)};
 }
 
 Size GfxDirect2D::MeasureText(Str s, PlatformFont* font) {

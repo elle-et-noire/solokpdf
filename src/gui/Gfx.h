@@ -62,6 +62,13 @@ enum GfxTextFlags : u32 {
     gfxTextWrap = 1 << 8,
 };
 
+// Fit: the room a label needs to draw unclipped (gdiplus pads it).
+// Advance: where the next run starts, to lay out words side by side
+enum class TextMeasure {
+    Fit,
+    Advance
+};
+
 inline bool GfxTextAlignToReadingStart(u32 flags) {
     bool rtl = (flags & gfxTextRtl) != 0;
     bool right = (flags & gfxTextRight) != 0;
@@ -194,6 +201,7 @@ struct GfxGdiplus : Gfx {
     void DrawText(Str, const Rect&, u32 flags, PlatformFont*, Color = kColorUnset) override;
     void DrawTextAt(Str, Point, u32 flags, PlatformFont*, Color = kColorUnset) override;
     Size MeasureText(Str, PlatformFont*) override;
+    Size MeasureText(Str, PlatformFont*, TextMeasure);
     int MeasureWrappedHeight(Str, PlatformFont*, int width) override;
     void DrawPixmap(Pixmap*, const Rect&) override;
     void PushClip(const Rect&) override;
@@ -252,13 +260,13 @@ struct GfxDirect2D : Gfx {
 bool Direct2DAvailable();
 
 // measure text the way GfxCreate()'s backend draws it
-Size GfxMeasureText(PlatformFont*, Str);
+Size GfxMeasureText(PlatformFont*, Str, TextMeasure = TextMeasure::Fit);
 Size MeasureLabel(PlatformFont*, Str);
 // texts drawn with an "…" because they didn't fit, for tests
 extern StrVec gGdiplusTrimmed;
-Size D2DMeasureText(PlatformFont*, Str, int wrapWidth = 0);
+Size D2DMeasureText(PlatformFont*, Str, int wrapWidth = 0, TextMeasure = TextMeasure::Fit);
 int MeasureWrappedTextHeight(PlatformFont*, Str, int width);
-Size GdiplusMeasureText(PlatformFont*, Str);
+Size GdiplusMeasureText(PlatformFont*, Str, TextMeasure = TextMeasure::Fit);
 Size D2DMeasureBoldText(PlatformFont*, Str, int start, int count);
 bool D2DDrawBoldText(Gfx*, Str, Rect, Rect clip, u32 flags, PlatformFont*, int start, int count, Color, Color bg);
 

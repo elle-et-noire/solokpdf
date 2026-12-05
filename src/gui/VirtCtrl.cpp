@@ -4471,7 +4471,7 @@ void VirtRichText::LayoutText(int areaWidth) {
             boldFont = GetBoldPlatformFont(font);
         }
         PlatformFont* use = (w->isBold && boldFont) ? boldFont : font;
-        Size sz = GfxMeasureText(use, w->text);
+        Size sz = GfxMeasureText(use, w->text, TextMeasure::Advance);
         w->dx = sz.dx + (w->isKbd ? (2 * kbdPadX) : 0);
         w->dy = sz.dy + (2 * padY);
     }
@@ -4482,7 +4482,7 @@ void VirtRichText::LayoutText(int areaWidth) {
     int y = startY;
     int lineHeight = 0;
     // the font's own space advance: a fixed value doesn't scale with dpi
-    int spaceWidth = GfxMeasureText(font, StrL(" ")).dx;
+    int spaceWidth = GfxMeasureText(font, StrL(" "), TextMeasure::Advance).dx;
     if (spaceWidth <= 0) {
         spaceWidth = DpiScale(4);
     }

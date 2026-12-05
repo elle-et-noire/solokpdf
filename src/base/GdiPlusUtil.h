@@ -17,6 +17,7 @@ Pixmap* PixmapFromGdiplus(Gdiplus::Bitmap* bmp);
 Pixmap* PixmapApplyExifOrientation(Pixmap* px, int orientation);
 
 RectF MeasureTextAccurate(Gdiplus::Graphics* g, Gdiplus::Font* f, WStr s);
+RectF MeasureTextAdvance(Gdiplus::Graphics* g, Gdiplus::Font* f, WStr s);
 RectF MeasureTextStandard(Gdiplus::Graphics* g, Gdiplus::Font* f, WStr s);
 
 void GetBaseTransform(Gdiplus::Matrix& m, Gdiplus::RectF pageRect, float zoom, int rotation);

@@ -36,7 +36,17 @@ constexpr float kPerStrDxAdjust = 1.f;
 
 // http://www.codeproject.com/KB/GDI-plus/measurestring.aspx
 RectF MeasureTextAccurate(Graphics* g, Font* f, WStr s) {
-    int n = s.len;
+    RectF bbox = MeasureTextAdvance(g, f, s);
+    if (bbox.dx != 0) {
+        bbox.dx += kPerStrDxAdjust + (kPerCharDxAdjust * (float)len(s));
+    }
+    return bbox;
+}
+
+// the pen advance, with no slack: runs placed this far apart (e.g. words and
+// spaces) are spaced as if drawn as one string
+RectF MeasureTextAdvance(Graphics* g, Font* f, WStr s) {
+    int n = len(s);
     if (0 == n) {
         return {0, 0, 0, 0}; // TODO: should set height to font's height
     }
@@ -55,9 +65,6 @@ RectF MeasureTextAccurate(Graphics* g, Font* f, WStr s) {
     }
     Gdiplus::RectF bbox;
     r.GetBounds(&bbox, g);
-    if (bbox.Width != 0) {
-        bbox.Width += kPerStrDxAdjust + (kPerCharDxAdjust * (float)n);
-    }
     return RectF{bbox};
 }
 
