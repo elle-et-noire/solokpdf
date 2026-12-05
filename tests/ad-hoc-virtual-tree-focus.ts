@@ -2,7 +2,7 @@ import { strict as assert } from "node:assert";
 import { writeFileSync } from "node:fs";
 import { ControlCommand } from "./control";
 import { makeBookmarkedPdf } from "./toc-tree-sent-click";
-import { cmdId, runStandalone, tmpPath, writeAppdata } from "./util";
+import { cmdId, pollUntil, runStandalone, tmpPath, writeAppdata } from "./util";
 import { activateTestFrame, killAndWait, launchControlled, pressKey, sendCommandSync } from "./win-automation";
 import {
   findChildWindow,
@@ -50,7 +50,7 @@ export async function testit(): Promise<void> {
   const other = tmpPath("virtual-tree-focus-other.pdf");
   writeFileSync(pdf, makeBookmarkedPdf());
   writeFileSync(other, makeBookmarkedPdf());
-  const appdata = writeAppdata("virtual-tree-focus-settings", "ShowToc = true\nShowFavorites = true\n");
+  const appdata = writeAppdata("virtual-tree-focus-settings", "ShowToc = true\n");
   const { proc, client, frame } = await launchControlled(["-appdata", appdata, pdf, other]);
   try {
     await client.waitForRenderIdle();
@@ -59,23 +59,32 @@ export async function testit(): Promise<void> {
     const toc = findChildWindow(frame, "SumatraVirtualBookmarksTree");
     const favorites = findChildWindow(frame, "SumatraVirtualFavoritesTree");
     assert.ok(toc && favorites, "sidebar trees unavailable");
-    if (!isWindowVisible(favorites)) sendCommandSync(frame, cmdId("CmdFavoriteToggle"));
-    assert.ok(isWindowVisible(toc) && isWindowVisible(favorites), "sidebar trees not visible");
-    const filter = findChildWindow(getParentWindow(getParentWindow(favorites)), "Edit");
-    assert.ok(filter, "favorites filter unavailable");
-    sendText(filter, "virtual-tree-focus");
-    sendText(filter, "");
+    assert.ok(isWindowVisible(toc), "bookmarks tree not visible");
+
+    // the sidebar's one panel (ADR-027): Tab leaves the bookmarks for the
+    // document, Shift+Tab for the page box
     await activateTestFrame(client);
     sendMessage(toc, WM_LBUTTONDOWN, 0, packCoords(40, 5));
     assert.equal(getFocusedHwnd(frame), toc, "bookmark tree did not receive focus");
     sendMessage(toc, WM_KEYDOWN, VK_TAB, 0);
-    assert.equal(getFocusedHwnd(frame), favorites, "Tab did not move from bookmarks to favorites");
+    assert.equal(getFocusedHwnd(frame), frame, "Tab did not move from bookmarks to the document");
+    sendMessage(toc, WM_LBUTTONDOWN, 0, packCoords(40, 5));
     await client.request(ControlCommand.TestFocusState, ["shift-down"]);
-    sendMessage(favorites, WM_KEYDOWN, VK_TAB, 0);
-    await client.request(ControlCommand.TestFocusState, ["shift-up"]);
-    assert.equal(getFocusedHwnd(frame), toc, "Shift+Tab did not move from favorites to bookmarks");
     sendMessage(toc, WM_KEYDOWN, VK_TAB, 0);
-    assert.equal(getFocusedHwnd(frame), favorites, "Tab did not return to favorites");
+    await client.request(ControlCommand.TestFocusState, ["shift-up"]);
+    const pageBox = getFocusedHwnd(frame);
+    assert.equal(getClassName(pageBox), "Edit", "Shift+Tab did not move from bookmarks to the page box");
+
+    // Favorites replaces the bookmarks and takes the focus
+    sendCommandSync(frame, cmdId("CmdFavoriteToggle"));
+    await pollUntil(() => isWindowVisible(favorites) && !isWindowVisible(toc), Boolean, {
+      error: "favorites did not replace the bookmarks",
+    });
+    assert.equal(getFocusedHwnd(frame), favorites, "Show Favorites did not focus the favorites");
+    const filter = findChildWindow(getParentWindow(getParentWindow(favorites)), "Edit");
+    assert.ok(filter, "favorites filter unavailable");
+    sendText(filter, "virtual-tree-focus");
+    sendText(filter, "");
     assert.equal(Number(sendMessage(favorites, 0x8000 + 102, 14, 0)), 1, "favorite selection failed");
     postMessage(favorites, WM_CONTEXTMENU, favorites, -1);
     const popup = await waitMenu(proc.pid!);
@@ -88,10 +97,10 @@ export async function testit(): Promise<void> {
     await pressKey(favorites, 0x75, 100); // VK_F6
     assert.equal(getFocusedHwnd(frame), frame, "F6 did not move focus to the document");
     await pressKey(frame, 0x75, 100);
-    assert.equal(getFocusedHwnd(frame), toc, "F6 did not return focus to bookmarks");
+    assert.equal(getFocusedHwnd(frame), favorites, "F6 did not return focus to favorites");
     const before = String((await client.request(ControlCommand.TestCurrentTab, []))[1]);
     await client.request(ControlCommand.TestFocusState, ["ctrl-down"]);
-    sendMessage(toc, WM_KEYDOWN, VK_TAB, 0);
+    sendMessage(favorites, WM_KEYDOWN, VK_TAB, 0);
     await client.request(ControlCommand.TestFocusState, ["ctrl-up"]);
     const after = String((await client.request(ControlCommand.TestCurrentTab, []))[1]);
     assert.notEqual(after, before, "Ctrl+Tab did not change documents");

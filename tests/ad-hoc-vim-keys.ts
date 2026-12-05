@@ -6,6 +6,7 @@ import {
   cmdId,
   dpiRequest,
   parseDpiFields,
+  pollUntil,
   runStandalone,
   SETTINGS_FILE,
   tmpPath,
@@ -40,7 +41,6 @@ import {
   sendMessage,
   sendText,
   sleep,
-  VK_TAB,
   WM_KEYDOWN,
   WM_KEYUP,
   WM_LBUTTONDOWN,
@@ -75,7 +75,7 @@ async function testTreeKeys(): Promise<void> {
   for (const vim of [false, true]) {
     const dir = writeAppdata(
       `vim-keys-tree-${vim}`,
-      `VimKeys = ${vim}\nRestoreSession = false\nShowToc = true\nShowFavorites = true\nShortcuts [\n [\n  Cmd = CmdGoToNextPage\n  Key = g\n ]\n]\n`,
+      `VimKeys = ${vim}\nRestoreSession = false\nShowToc = true\nShortcuts [\n [\n  Cmd = CmdGoToNextPage\n  Key = g\n ]\n]\n`,
     );
     const treeApp = await launchControlled(["-appdata", dir, outline]);
     try {
@@ -101,15 +101,23 @@ async function testTreeKeys(): Promise<void> {
         if (added[0] !== 0) throw new Error(`adding favorite: ${added}`);
       }
       sendCommandSync(treeApp.frame, cmdId("CmdGoToFirstPage"));
-      const favorites = findSidebarTree(treeApp.frame, true, "favorites");
+      // the sidebar's one panel swaps the bookmarks for the favorites (ADR-027)
+      sendCommandSync(treeApp.frame, cmdId("CmdFavoriteToggle"));
+      const favorites = await pollUntil(
+        () => findSidebarTree(treeApp.frame, true, "favorites"),
+        (found) => found !== null,
+        { error: "favorites tree not found" },
+      );
       if (!favorites) throw new Error("favorites tree not found");
       const filter = findVisibleChildWindow(getParentWindow(getParentWindow(favorites.hwnd)), "Edit");
       if (!filter) throw new Error("favorites filter not found");
       sendText(filter, "vim-keys-outline");
       sendText(filter, "");
-      await clickAt(tree, 40, Math.floor(sidebarItemHeight(sidebar) / 2));
-      sendMessage(tree, WM_KEYDOWN, VK_TAB, 0);
-      if (getFocusedHwnd(treeApp.frame) !== favorites.hwnd) throw new Error("Tab did not focus favorites");
+      // F6 alternates between the document and the sidebar
+      for (let i = 0; i < 2 && getFocusedHwnd(treeApp.frame) !== favorites.hwnd; i++) {
+        sendCommandSync(treeApp.frame, cmdId("CmdMoveFrameFocus"));
+      }
+      if (getFocusedHwnd(treeApp.frame) !== favorites.hwnd) throw new Error("favorites did not take the focus");
       sidebarSelectRow(favorites, 0);
       await pressKey(favorites.hwnd, 0x27);
       const first = sidebarSelection(favorites);
