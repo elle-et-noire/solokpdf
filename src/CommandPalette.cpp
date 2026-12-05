@@ -1086,10 +1086,10 @@ bool CommandPaletteWnd::Create(MainWindow* win, Str prefix, int smartTabAdvance)
         auto* c = new VirtFixedLinesText();
         c->font = font;
         c->colorDefaults = gColsRichTextRaised;
-        c->withBorder = true;
-        c->padding = DpiScaledInsets(4);
+        c->ctrlSurface = CtrlSurface::Raised;
         settingHelp = c;
-        auto* box = new Padding(c, DpiScaledInsets(4, 0));
+        // a field like the query's, aligned with it
+        auto* box = new Padding(c, DpiScaledInsets(4, kPalettePadDx));
         box->SetVisibility(Visibility::Collapse);
         settingHelpBox = box;
         vbox->AddChild(box);

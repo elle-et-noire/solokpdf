@@ -2293,8 +2293,7 @@ bool RestrictedUseWnd::Create(HWND owner) {
 
     auto* help = new VirtFixedLinesText();
     help->font = GetFont();
-    help->withBorder = true;
-    help->padding = DpiScaledInsets(4);
+    help->ctrlSurface = CtrlSurface::Dialog;
     commentText = help;
     vbox->AddChild(new Padding(help, DpiScaledInsets(4, 2)));
     UpdateSelection();

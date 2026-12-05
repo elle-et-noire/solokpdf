@@ -1059,9 +1059,10 @@ struct VirtRichText : VirtCtrl {
 // lengths come and go
 struct VirtFixedLinesText : VirtRichText {
     int nLines = 6;
-    // framed in the line color, like every other border
-    bool withBorder = false;
+    // not None: framed and padded as a field on that surface (ChromeCtrl.h)
+    CtrlSurface ctrlSurface{};
 
+    void FitFieldPadding();
     int FixedDy();
     int MinIntrinsicWidth(int height) override;
     int MinIntrinsicHeight(int width) override;

@@ -914,8 +914,7 @@ bool AnnotFilterWindow::Create(MainWindow* mainWin) {
         auto* c = new VirtFixedLinesText();
         c->font = GetAppFont();
         c->nLines = kAnnotNotePreviewLines;
-        c->withBorder = true;
-        c->padding = DpiScaledInsets(4);
+        c->ctrlSurface = CtrlSurface::Dialog;
         notePreview = c;
     }
 

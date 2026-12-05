@@ -307,14 +307,20 @@ async function checkChromeControls(dir: string, pdf: string): Promise<void> {
   }
 }
 
-// dialogs whose drop-downs take the chrome look on the dialog's surface
-const kDialogDropDowns = ["CmdChangeTheme", "CmdConfigurePageGrid", "CmdConvertPdfToImages", "CmdSetInverseSearch"];
+// dialogs whose drop-downs, or read-only text field, take the chrome look on the dialog's surface
+const kDialogFields: [string, string][] = [
+  ["CmdChangeTheme", "ComboBox"],
+  ["CmdConfigurePageGrid", "ComboBox"],
+  ["CmdConvertPdfToImages", "ComboBox"],
+  ["CmdSetInverseSearch", "ComboBox"],
+  ["CmdPdfShowInfo", "Edit"],
+];
 
-// A dialog's drop-downs are chrome ones on its surface: rounded, so the corner
-// shows the dialog's color, with an outline and the dialog's fill inside
-// (native: a square border in the corner). An editable one's edit sits padX
-// inside the frame, past the focus ring.
-async function checkDialogDropDowns(dir: string, pdf: string): Promise<void> {
+// A dialog's drop-downs and text viewer's field are chrome ones on its
+// surface: rounded, so the corner shows the dialog's color, with an outline
+// and the dialog's fill inside (native: a square border in the corner). An
+// editable drop-down's edit sits padX inside the frame, past the focus ring.
+async function checkDialogFields(dir: string, pdf: string): Promise<void> {
   const { proc, client, frame } = await launchControlled(["-appdata", dir, pdf]);
   try {
     await client.waitForRenderIdle();
@@ -322,7 +328,7 @@ async function checkDialogDropDowns(dir: string, pdf: string): Promise<void> {
       const res = await client.request(ControlCommand.TestInvokeCommand, [`CmdSetTheme ${theme}`]);
       if (res[0] !== 0) throw new Error(`theme change failed: ${theme}: ${res[1]}`);
       await sleep(300);
-      for (const cmd of kDialogDropDowns) {
+      for (const [cmd, cls] of kDialogFields) {
         const before = new Set<number>();
         enumWindows((hwnd) => (before.add(hwnd), true));
         // posted: a modal dialog runs its own loop
@@ -332,11 +338,11 @@ async function checkDialogDropDowns(dir: string, pdf: string): Promise<void> {
         const combos = await pollUntil(
           () => {
             const found: number[] = [];
-            enumChildWindows(dialog, (hwnd) => (getClassName(hwnd) === "ComboBox" && found.push(hwnd), true));
+            enumChildWindows(dialog, (hwnd) => (getClassName(hwnd) === cls && found.push(hwnd), true));
             return found;
           },
           (found) => found.length > 0,
-          { error: `${theme}: ${cmd} has no drop-down` },
+          { error: `${theme}: ${cmd} has no ${cls}` },
         );
         await sleep(300);
         const path = join(dir, `dialog-${cmd}.png`);
@@ -355,7 +361,7 @@ async function checkDialogDropDowns(dir: string, pdf: string): Promise<void> {
           const [bg, corner, edge, fill] = [at(x - 2, midY), at(x, y), at(x, midY), at(x + 3, midY)];
           if (corner !== bg || fill !== bg || edge === bg) {
             throw new Error(
-              `${theme}: ${cmd} drop-down ${i} is not the chrome one: bg=${bg} corner=${corner} edge=${edge} fill=${fill}`,
+              `${theme}: ${cmd} ${cls} ${i} is not the chrome one: bg=${bg} corner=${corner} edge=${edge} fill=${fill}`,
             );
           }
           const edit = findChildWindow(combo, "Edit");
@@ -363,7 +369,7 @@ async function checkDialogDropDowns(dir: string, pdf: string): Promise<void> {
           const minEditX = 5;
           if (edit && editX < minEditX) throw new Error(`${theme}: ${cmd} drop-down ${i}'s edit at x=${editX}`);
         }
-        console.log(`${theme}: ${cmd}: ${combos.length} chrome drop-downs`);
+        console.log(`${theme}: ${cmd}: ${combos.length} chrome ${cls}`);
         postMessage(dialog, WM_CLOSE, 0, 0);
         await pollUntil(
           () => isWindowVisible(dialog),
@@ -414,7 +420,7 @@ export async function testit(): Promise<void> {
   );
 
   if (process.argv.includes("--dialogs-only")) {
-    await checkDialogDropDowns(dir, pdf);
+    await checkDialogFields(dir, pdf);
     return;
   }
 
@@ -575,7 +581,7 @@ export async function testit(): Promise<void> {
   }
   await checkChapterEdit();
   await checkChromeControls(dir, pdf);
-  await checkDialogDropDowns(dir, pdf);
+  await checkDialogFields(dir, pdf);
 }
 
 if (import.meta.main) {

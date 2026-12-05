@@ -15,6 +15,7 @@
 #include "gui/Layout.h"
 #include "gui/PlatformFont.h"
 #include "gui/Gfx.h"
+#include "gui/GuiColors.h"
 #include "gui/win/WinGui.h"
 #endif
 
@@ -1945,6 +1946,9 @@ extern RenderCache* gRenderCache;
 
 #if !defined(SUMATRA_NG)
 
+// the read-only field's distance from the window's edges
+constexpr int kDebugTextPadDip = 8;
+
 struct DebugTextWnd : WindowBase {
     Edit* edit = nullptr;
     PlatformFont* monoFont = nullptr;
@@ -1983,11 +1987,11 @@ bool DebugTextWnd::Create(Str title, int fontSize) {
         return false;
     }
 
+    // a read-only field wraps: its frame has no horizontal scroll bar
     Edit::CreateArgs args;
     args.parent = hwnd;
     args.isMultiLine = true;
-    args.noWrap = true;
-    args.withBorder = true;
+    args.ctrlSurface = CtrlSurface::Dialog;
     edit = new Edit();
     edit->Create(args);
     SendMessageW(edit->hwnd, EM_SETREADONLY, TRUE, 0);
@@ -1999,7 +2003,7 @@ bool DebugTextWnd::Create(Str title, int fontSize) {
     if (monoFont) {
         edit->SetFont(monoFont);
     }
-    layout = edit;
+    layout = new Padding(edit, DpiScaledInsets(kDebugTextPadDip));
 
     int winW = DpiScale(800);
     int winH = DpiScale(500);

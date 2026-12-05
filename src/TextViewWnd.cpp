@@ -7,12 +7,16 @@
 #include "gui/UIModels.h"
 #include "gui/Layout.h"
 #include "gui/PlatformFont.h"
+#include "gui/GuiColors.h"
 #include "gui/win/WinGui.h"
 
 #include "Theme.h"
 #include "DarkMode.h"
 #include "SumatraConfig.h"
 #include "base/Win.h"
+
+// the read-only field's distance from the window's edges
+constexpr int kTextViewPadDip = 8;
 
 struct TextViewWnd : WindowBase {
     Edit* edit = nullptr;
@@ -64,7 +68,7 @@ bool TextViewWnd::Create(Str title, Str text) {
     Edit::CreateArgs args;
     args.parent = hwnd;
     args.isMultiLine = true;
-    args.withBorder = true;
+    args.ctrlSurface = CtrlSurface::Dialog;
     edit = new Edit();
     edit->Create(args);
     SendMessageW(edit->hwnd, EM_SETREADONLY, TRUE, 0);
@@ -83,7 +87,7 @@ bool TextViewWnd::Create(Str title, Str text) {
 
     edit->SetText(FormatTextForEdit(text));
     SendMessageW(edit->hwnd, EM_SETSEL, 0, 0);
-    layout = edit;
+    layout = new Padding(edit, DpiScaledInsets(kTextViewPadDip));
 
     int winW = DpiScale(800);
     int winH = DpiScale(600);

@@ -354,6 +354,12 @@ Inverse Search, Save Image and Advanced Settings' value editor, which shows
 its frame instead of the edit's underline (before: Windows' drop-downs). An
 editable drop-down keeps its text inside the frame after a theme change
 (before: darkmodelib's restyle moved it over the focus ring).
+The read-only boxes (the setting help of Configure Restricted Use and the
+command palette, the Annotations window's note) and the text viewers (PDF
+Info, the outline, errors, fonts, render and cache info) are framed and padded
+like a field on their surface, the palette's help aligned with its query
+(before: a square 1 px line, or a native frame at the window's edges). Render
+info now wraps its lines.
 
 The Windows bookmark tree uses the virtual sidebar control and follows the
 document's `Scrollbars` setting. Long titles scroll horizontally by default.

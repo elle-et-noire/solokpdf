@@ -4671,9 +4671,19 @@ TipLink* VirtRichText::LinkAt(Point ptLocal) {
 }
 
 // a click on a link runs it; anything else bubbles up to whoever hosts us
+// a framed box has a field's padding, at the DPI it is laid out in
+void VirtFixedLinesText::FitFieldPadding() {
+    if (ctrlSurface == CtrlSurface::None) {
+        return;
+    }
+    CtrlMetrics m = GetCtrlMetrics(CtrlRole::Field, font, DpiGetForHwnd(GetHwnd()));
+    padding = Insets{m.padY, m.padX, m.padY, m.padX};
+}
+
 // LayoutText's line pitch: a word's height with a pixel above and below it,
 // and 2 between the lines
 int VirtFixedLinesText::FixedDy() {
+    FitFieldPadding();
     int lineDy = PlatformFontMeasureText(font, StrL("Ag")).dy + (2 * DpiScale(1));
     return (lineDy * nLines) + (2 * (nLines - 1)) + padding.top + padding.bottom;
 }
@@ -4693,11 +4703,13 @@ Size VirtFixedLinesText::GetIdealSize() {
 }
 
 int VirtFixedLinesText::MinIntrinsicHeight(int width) {
+    FitFieldPadding();
     VirtRichText::MinIntrinsicHeight(width); // wraps to `width`
     return FixedDy();
 }
 
 Size VirtFixedLinesText::Layout(Constraints bc) {
+    FitFieldPadding();
     Size sz = VirtRichText::Layout(bc);
     sz.dy = FixedDy();
     return bc.Constrain(sz);
@@ -4711,13 +4723,17 @@ void VirtFixedLinesText::Paint(VirtPaintCtx& ctx) {
     }
     ctx.gfx->PushClip(clip);
     Color bg = GetColor(kColRichBg);
-    if (!ColorSkipsPaint(bg)) {
+    if (ctrlSurface != CtrlSurface::None) {
+        // a read-only field: the frame at rest
+        CtrlMetrics m = GetCtrlMetrics(CtrlRole::Field, font, DpiGetForHwnd(GetHwnd()));
+        PaintCtrlFrame(ctx.gfx, ctx.bounds, ctrlSurface, CtrlRole::Field, m, CtrlLook{});
+    } else if (!ColorSkipsPaint(bg)) {
         ctx.gfx->FillRect(ctx.bounds, bg);
     }
+    // the line past the last one stays out of the bottom padding
+    ctx.gfx->PushClip(ShrinkByInsets(ctx.bounds, padding).Intersect(clip));
     VirtRichText::Paint(ctx);
-    if (withBorder) {
-        ctx.gfx->DrawRect(ctx.bounds, gColsLine[kColLineFg]);
-    }
+    ctx.gfx->PopClip();
     ctx.gfx->PopClip();
 }
 
