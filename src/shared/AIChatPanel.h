@@ -28,6 +28,7 @@ void OnAIChatToggle(MainWindow* win, int providerId);
 void OnAIChatTabChanged(MainWindow* win);
 #if !defined(SUMATRA_NG)
 void ToggleDocumentChat(MainWindow* win);
+void RestoreAIChatInputFocus(MainWindow* win);
 void RefreshAIChatSettings(MainWindow* win);
 void AIChatTabClosed(MainWindow* win);
 TempStr ChatFileVersionTemp(Str path);

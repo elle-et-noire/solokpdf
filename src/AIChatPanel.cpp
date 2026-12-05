@@ -2541,9 +2541,15 @@ static LRESULT CALLBACK WndProcAIChatInput(HWND hwnd, UINT msg, WPARAM wp, LPARA
                                            DWORD_PTR data) {
     MainWindow* win = (MainWindow*)data;
     if (msg == WM_DESTROY) {
+        win->aiChatRestoreInputFocus = false;
         RemoveWindowSubclass(hwnd, WndProcAIChatInput, idSubclass);
         if (win->aiChatEditMode == ChatEditMode::Normal) ImmAssociateContext(hwnd, (HIMC)win->aiChatInputContext);
         return DefSubclassProc(hwnd, msg, wp, lp);
+    }
+    if (msg == WM_KILLFOCUS) {
+        // A switch to another control in this frame ends chat input focus.
+        HWND next = (HWND)wp;
+        win->aiChatRestoreInputFocus = next != win->hwndFrame && !IsChild(win->hwndFrame, next);
     }
     if (msg == WM_SETTEXT) {
         LRESULT result = DefSubclassProc(hwnd, msg, wp, lp);
@@ -2584,6 +2590,17 @@ static LRESULT CALLBACK WndProcAIChatInput(HWND hwnd, UINT msg, WPARAM wp, LPARA
         return 0;
     }
     return DefSubclassProc(hwnd, msg, wp, lp);
+}
+
+void RestoreAIChatInputFocus(MainWindow* win) {
+    if (!win->aiChatRestoreInputFocus || GetActiveWindow() != win->hwndFrame) return;
+    win->aiChatRestoreInputFocus = false;
+    if (!win->uiState.aiChatVisible || !win->aiChatInput) return;
+
+    HWND input = win->aiChatInput->hwnd;
+    if (HwndIsVisible(input) && IsWindowEnabled(input) && !IsChild(win->hwndFrame, HwndThreadFocus())) {
+        HwndSetFocus(input);
+    }
 }
 
 static void CloseAIChatPanelFromLabel(MainWindow* win);

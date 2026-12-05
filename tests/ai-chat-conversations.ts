@@ -4,13 +4,14 @@ import { join } from "node:path";
 import { addChatPdf, clickChatSourceButton } from "./ai-chat-ui.ts";
 import { type ControlClient, ControlCommand, withControlledSumatra } from "./control.ts";
 import { APP_NAME, cmdId, EXE, makeTopBottomPdf, pollUntil, runStandalone, USE_NG, writeAppdata } from "./util.ts";
-import { FRAME_CLASS, sendCommandSync } from "./win-automation.ts";
+import { canActivateTestFrame, clickAt, FRAME_CLASS, sendCommandSync } from "./win-automation.ts";
 import {
   enumChildWindows,
   enumWindows,
   ES_MULTILINE,
   getClassName,
   getControlText,
+  getFocusedHwnd,
   getParentWindow,
   getWindowLong,
   getWindowPid,
@@ -23,11 +24,13 @@ import {
   VK_RETURN,
   waitForTopWindow,
   WM_CLOSE,
+  WM_CHAR,
   WM_COMMAND,
   WM_KEYDOWN,
 } from "./winapi.ts";
 
 const BM_CLICK = 0x00f5;
+const EM_SETSEL = 0x00b1;
 const IDOK = 1;
 
 function visibleChild(parent: number, match: (hwnd: number) => boolean): number {
@@ -245,6 +248,28 @@ export async function testit(): Promise<void> {
           return result;
         }, Boolean);
         try {
+          if (canActivateTestFrame()) {
+            const focus = (action: string) => client.request(ControlCommand.TestFocusState, [action]);
+            await focus("click-frame");
+            await clickAt(input, 8, 8, 0, 0, client);
+            assert.equal(getFocusedHwnd(frame), input);
+            sendMessage(input, EM_SETSEL, 6, 6);
+            for (const action of ["click-last", "away"]) {
+              await focus(action);
+              assert.notEqual(getFocusedHwnd(frame), input, `${action} did not leave the chat input`);
+              await focus("click-frame");
+              assert.equal(getFocusedHwnd(frame), input, `${action} lost chat focus on return`);
+            }
+            sendMessage(getFocusedHwnd(frame), WM_CHAR, "!".charCodeAt(0), 1);
+            assert.equal(getControlText(input), "Shared! draft");
+            sendText(input, "Shared draft");
+
+            await focus("page-edit");
+            assert.notEqual(getFocusedHwnd(frame), input);
+            await focus("click-last");
+            await focus("click-frame");
+            assert.notEqual(getFocusedHwnd(frame), input, "Chat stole focus after leaving its input");
+          }
           sendCommandSync(other, cmdId("CmdAIChatWithCustomAPI"));
           const secondInput = await pollUntil(
             () =>

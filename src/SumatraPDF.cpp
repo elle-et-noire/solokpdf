@@ -14504,9 +14504,12 @@ static LRESULT CALLBACK WndProcSumatraFrame(HWND hwnd, UINT msg, WPARAM wp, LPAR
             break;
 
         case WM_ACTIVATE:
-            if (wp != WA_INACTIVE) {
+            if (LOWORD(wp) != WA_INACTIVE) {
                 gLastActiveFrameHwnd = hwnd;
                 GlobalHotkeysOnActivate(hwnd);
+                if (win && !HIWORD(wp)) {
+                    RestoreAIChatInputFocus(win);
+                }
             } else if (win) {
                 ClearKeyCount(win);
                 // hide the topmost citation-hover popup when switching to
