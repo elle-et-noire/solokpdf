@@ -555,13 +555,27 @@ void VirtTree::LayoutRows(int viewport) {
     state.rowOffsets[0] = 0;
     contentDx = 0;
     int padding = DpiScaleByDpi(measureDpi, 6);
+    // The drawing backend's line can be taller than gdi's, which rowDy is made
+    // of: a one-line title keeps the row height every row has, more lines add
+    // the backend's lines. Paint lets the last line into the bottom padding.
+    PlatformFont* lineFont = nullptr;
+    int lineSlack = 0;
     for (int row = 0; row < len(state.rows); ++row) {
         AutoArenaSavepoint temp;
         int node = state.rows[row];
         int width = TextWidth(node, viewport);
         Str text = state.model->Text(state.nodes[node].item);
-        int height = MeasureWrappedTextHeight(metrics.fonts[node], text, width);
-        state.rowOffsets[row + 1] = state.RowTop(row) + std::max(state.rowDy, height + padding);
+        PlatformFont* nodeFont = metrics.fonts[node];
+        if (nodeFont != lineFont) {
+            lineFont = nodeFont;
+            constexpr int kOneLineDx = 1 << 20;
+            int backendDy = MeasureWrappedTextHeight(nodeFont, StrL("Ag"), kOneLineDx);
+            int slack = backendDy - PlatformFontMeasureText(nodeFont, StrL("Ag")).dy;
+            lineSlack = limitValue(slack, 0, padding / 2);
+        }
+        int height = MeasureWrappedTextHeight(nodeFont, text, width);
+        int rowHeight = std::max(state.rowDy, height + padding - lineSlack);
+        state.rowOffsets[row + 1] = state.RowTop(row) + rowHeight;
         i64 extent = ((i64)state.nodes[node].depth + 2) * state.rowDy + std::min(width, metrics.widths[node]) + column;
         contentDx = std::max(contentDx, (int)std::min(extent, (i64)INT_MAX));
     }
@@ -783,7 +797,7 @@ void VirtTree::Paint(VirtHostPaintEvent* ev) {
             flags |= gfxTextWrap;
             int pad = DpiScaleByDpi(measureDpi, 6) / 2;
             textRect.y += pad;
-            textRect.dy -= 2 * pad;
+            textRect.dy -= pad;
         } else {
             flags |= gfxTextVCenter;
         }
