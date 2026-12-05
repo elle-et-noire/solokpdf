@@ -123,14 +123,13 @@ bool GetPasswordWnd::Create() {
         Edit::CreateArgs args;
         args.parent = hwnd;
         args.font = fontQuery;
-        args.withBorder = false;
+        args.ctrlSurface = CtrlSurface::Dialog;
         args.isPassword = true;
         args.selectAllOnFocus = true;
         args.isRtl = isRtl;
         editPwd = new Edit();
-        editPwd->SetColors(colTxt, colBg);
         editPwd->Create(args);
-        row->AddChild(NewDlgUnderlined(editPwd), 1);
+        row->AddChild(editPwd, 1);
         vbox->AddChild(new Padding(row, DpiScaledInsets(0, kToolDlgPadDx)));
     }
     vbox->AddChild(new VirtLine());

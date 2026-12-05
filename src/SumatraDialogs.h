@@ -132,7 +132,6 @@ bool CreateToolDialog(WindowBase* w, HWND owner, Str title, PlatformFont* font, 
 void SizeToLayout(WindowBase* w, ILayout* layout, int minDx, int minDy, HWND centerOn);
 VirtText* NewDlgLabel(Str s, PlatformFont* font, TextRole role, int dy, bool prefix = false);
 VirtText* NewDlgCaption(Str s, PlatformFont* font, TextRole role);
-ILayout* NewDlgUnderlined(ILayout* field);
 HBox* NewDlgRow();
 ILayout* NewDlgFooter(VirtButton* cancel, VirtButton* ok, VirtButton* extra = nullptr);
 ILayout* NewSettingsFooter(HBox* row, VirtButton* cancel, VirtButton* ok);

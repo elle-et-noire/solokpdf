@@ -99,14 +99,14 @@ bool OpenFromUrlWnd::Create(MainWindow* win) {
 
     // the URL, in the larger font
     editUrl = NewDlgEdit(hwnd, DlgUiFont(kToolDlgQueryFontPx), {}, 0);
-    vbox->AddChild(new Padding(NewDlgUnderlined(editUrl),
-                               DpiScaledInsets(kUrlFieldPadTop, kToolDlgPadDx, kUrlFieldPadBottom, kToolDlgPadDx)));
+    vbox->AddChild(
+        new Padding(editUrl, DpiScaledInsets(kUrlFieldPadTop, kToolDlgPadDx, kUrlFieldPadBottom, kToolDlgPadDx)));
 
     // the folder: the remembered one, else the Downloads folder
     HBox* row = NewDlgFieldRow();
     row->AddChild(NewDlgLabel(Tr("Save to"), fontText, TextRole::Muted, kToolDlgRowDy));
     editDir = NewDlgEdit(hwnd, fontText, DownloadDirTemp(), 0);
-    row->AddChild(NewDlgUnderlined(editDir), 1);
+    row->AddChild(editDir, 1);
     btnBrowse = NewDlgButton(hwnd, Tr("Browse..."), fontText, DlgButtonStyle::Ghost, false);
     btnBrowse->onClick = MkMethod1<OpenFromUrlWnd, VirtMouseEvent*, &OpenFromUrlWnd::OnBrowse>(this);
     row->AddChild(btnBrowse);

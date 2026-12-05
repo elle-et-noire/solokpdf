@@ -337,16 +337,15 @@ VirtText* PdfToolDialog::NewLabel(Str s, PlatformFont* font, TextRole role, int 
     return t;
 }
 
-// a bare edit, in the dialog's colors
+// a chrome field on the dialog's surface
 Edit* PdfToolDialog::NewEdit(Str text, PlatformFont* font, bool isPassword) {
     Edit::CreateArgs args;
     args.parent = hwnd;
-    args.withBorder = false;
+    args.ctrlSurface = CtrlSurface::Dialog;
     args.font = font;
     args.text = text;
     args.isRtl = IsUIRtl();
     auto* e = new Edit();
-    e->SetColors(colTxt, colBg);
     e->Create(args);
     if (isPassword) {
         HwndSetWindowStyle(e->hwnd, ES_PASSWORD, true);
@@ -451,11 +450,7 @@ void PdfToolDialog::AddFilesBlock(Str destPath, WStr filter, WStr defExt, bool w
     destEdit = NewEdit(destPath, fontText);
     // the source path lines up with the destination's text
     from->AddChild(new Padding(path, Insets{0, 0, 0, destEdit->GetLeftTextMargin()}), 1);
-    auto* underlined = new VBox();
-    underlined->alignCross = CrossAxisAlign::Stretch;
-    underlined->AddChild(destEdit);
-    underlined->AddChild(new VirtLine());
-    save->AddChild(underlined, 1);
+    save->AddChild(destEdit, 1);
     if (withFormat) {
         dropFormat = NewFormatDropDown(hwnd, fontText);
         dropFormat->onSelectionChanged = MkMethod0<PdfToolDialog, &PdfToolDialog::OnFormatChanged>(this);

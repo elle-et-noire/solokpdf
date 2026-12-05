@@ -965,7 +965,7 @@ bool SumatraPDFWebWnd::Create(MainWindow* mainWin) {
 
     edit = NewDlgEdit(hwnd, fontText, saved, kOnlineApiKeyLen);
     Insets fieldPad = DpiScaledInsets(8, kToolDlgPadDx, 4, kToolDlgPadDx);
-    vbox->AddChild(new Padding(NewDlgUnderlined(edit), fieldPad));
+    vbox->AddChild(new Padding(edit, fieldPad));
 
     listBox = NewDlgList(GetDpi(), fontText);
     listBox->idealSizeLines = kOnlineFileLines;

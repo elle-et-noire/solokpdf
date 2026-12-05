@@ -1010,7 +1010,8 @@ Size Edit::GetIdealSize() {
 // internal margin); used to align a borderless label with the edit's text
 int Edit::GetLeftTextMargin() {
     int border = 0;
-    if (HasBorder()) {
+    // a chrome field's frame is non-client too
+    if (HasBorder() || IsCtrlField(this)) {
         Point clientOrigin = HwndClientToScreen(hwnd, Point());
         Rect wr = HwndWindowRect(hwnd);
         border = clientOrigin.x - wr.x;

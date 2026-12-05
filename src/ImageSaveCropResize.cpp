@@ -2206,8 +2206,7 @@ void ShowImageEditWindow(HWND parent, ImageEditMode mode, Str filePath, Rendered
         editArgs.parent = hwnd;
         editArgs.font = ew->font;
         editArgs.text = destPath;
-        editArgs.withBorder = false;
-        edit->SetColors(gColsWin[kColWinText], gColsWin[kColWinBg]);
+        editArgs.ctrlSurface = CtrlSurface::Dialog;
         edit->Create(editArgs);
         edit->onTextChanged = MkFunc0<ImageEditWindow>(UpdateSaveButtonText, ew);
         if (!gDestEditSubclassId) {
@@ -2301,12 +2300,7 @@ void ShowImageEditWindow(HWND parent, ImageEditMode mode, Str filePath, Rendered
             row2->alignMain = MainAxisAlign::MainStart;
             row2->alignCross = CrossAxisAlign::CrossCenter;
             row2->gap = ew->font->averageCharWidth;
-            // the destination, a bare field over a hairline
-            auto* dest = new VBox();
-            dest->alignCross = CrossAxisAlign::Stretch;
-            dest->AddChild(ew->destEdit);
-            dest->AddChild(new VirtLine());
-            row2->AddChild(dest, 1);
+            row2->AddChild(ew->destEdit, 1);
             row2->AddChild(ew->btnBrowse);
             row2->AddChild(ew->btnCopy);
             row2->AddChild(ew->btnSave);

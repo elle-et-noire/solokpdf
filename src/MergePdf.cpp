@@ -1768,28 +1768,23 @@ bool InsertPosWnd::Create(HWND owner, Str what, int n, int afterPage) {
     rbAfter = NewRadio(Tr("&After page"), hasPage, false);
     HBox* rowAfter = addRow(rbAfter);
 
-    // the page: a bare field over a hairline, then the count, muted
+    // the page's field, then the count, muted
     Edit::CreateArgs eargs;
     eargs.parent = hwnd;
     eargs.font = fontText;
-    eargs.withBorder = false;
+    eargs.ctrlSurface = CtrlSurface::Dialog;
     eargs.numbersOnly = true;
     eargs.selectAllOnFocus = true;
     eargs.isRtl = isRtl;
     eargs.text = fmt("%d", hasPage ? afterPage : nItems);
     eargs.idealWidthChars = kInsertPageChars;
     editPage = new Edit();
-    editPage->SetColors(colTxt, colBg);
     editPage->Create(eargs);
     // set after Create(), which reports the initial text as a change
     editPage->onTextChanged = MkMethod0<InsertPosWnd, &InsertPosWnd::OnPageEdited>(this);
-    auto* underlined = new VBox();
-    underlined->alignCross = CrossAxisAlign::Stretch;
-    underlined->AddChild(editPage);
-    underlined->AddChild(new VirtLine());
     // the radio pads its own text on the right
     rowAfter->gap = 0;
-    rowAfter->AddChild(underlined);
+    rowAfter->AddChild(editPage);
     rowAfter->AddChild(new Spacer(DpiScale(kToolDlgGapDx), 0));
     rowAfter->AddChild(
         NewVirtText({.s = fmt(Tr("(of %d)").s, nItems), .font = fontMeta, .role = TextRole::Muted, .isRtl = isRtl}));

@@ -439,19 +439,19 @@ bool EbookSettingsWnd::Create(MainWindow* mainWin) {
         labelSize = label(Tr("Size:"));
         row->AddChild(labelSize);
         editSize = numberField();
-        row->AddChild(NewDlgUnderlined(editSize));
+        row->AddChild(editSize);
         row->AddChild(new Spacer(DpiScale(kToolDlgGapDx), 0));
         labelMargin = label(Tr("Margin:"));
         row->AddChild(labelMargin);
         editMargin = numberField();
         editMargin->onTextChanged = MkMethod0<EbookSettingsWnd, &EbookSettingsWnd::OnControlChanged>(this);
-        row->AddChild(NewDlgUnderlined(editMargin));
+        row->AddChild(editMargin);
         row->AddChild(new Spacer(DpiScale(kToolDlgGapDx), 0));
         labelSpacing = label(Tr("Line spacing:"));
         row->AddChild(labelSpacing);
         editSpacing = numberField();
         editSpacing->onTextChanged = MkMethod0<EbookSettingsWnd, &EbookSettingsWnd::OnControlChanged>(this);
-        row->AddChild(NewDlgUnderlined(editSpacing));
+        row->AddChild(editSpacing);
         fields->AddChild(row);
     }
     Vec<VirtText*> labels;

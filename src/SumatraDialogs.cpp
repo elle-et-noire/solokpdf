@@ -263,15 +263,6 @@ VirtText* NewDlgCaption(Str s, PlatformFont* font, TextRole role) {
     return t;
 }
 
-// a bare field over a hairline, so an empty one still reads as a field
-ILayout* NewDlgUnderlined(ILayout* field) {
-    auto* box = new VBox();
-    box->alignCross = CrossAxisAlign::Stretch;
-    box->AddChild(field);
-    box->AddChild(new VirtLine());
-    return box;
-}
-
 // controls side by side, centered, the dialogs' gap apart
 HBox* NewDlgRow() {
     auto* row = new HBox();
@@ -397,17 +388,16 @@ Edit* NewDlgBorderedEdit(HWND parent, PlatformFont* font, Str cue) {
     return e;
 }
 
-// a bare field in the dialog's colors; the caller underlines it
+// a chrome field on the dialog's surface, as tall as its drop-downs
 Edit* NewDlgEdit(HWND parent, PlatformFont* font, Str text, int idealChars) {
     Edit::CreateArgs args;
     args.parent = parent;
     args.font = font;
-    args.withBorder = false;
+    args.ctrlSurface = CtrlSurface::Dialog;
     args.isRtl = IsUIRtl();
     args.text = text;
     args.idealWidthChars = idealChars;
     auto* e = new Edit();
-    e->SetColors(ThemeWindowTextColor(), ThemeWindowControlBackgroundColor());
     e->Create(args);
     return e;
 }

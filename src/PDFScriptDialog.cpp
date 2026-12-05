@@ -164,11 +164,11 @@ VirtText* PDFScriptWnd::NewLabel(Str s, PlatformFont* font, Color col, int dy, i
     return t;
 }
 
-// a bare edit, in the dialog's colors
+// an argument's chrome field, or a bare pane between hairlines (the script, its output)
 Edit* PDFScriptWnd::NewEdit(Str text, PlatformFont* font, ControlRole role, bool isMultiLine) {
     Edit::CreateArgs args;
     args.parent = hwnd;
-    args.withBorder = false;
+    args.ctrlSurface = isMultiLine ? CtrlSurface::None : CtrlSurface::Dialog;
     args.font = font;
     args.text = text;
     args.isRtl = IsUIRtl();
@@ -219,11 +219,7 @@ void PDFScriptWnd::AddArg(Str value, Str hint) {
     label->SetFlag(vwfNoHitTest, true);
     row->AddChild(label);
     Edit* edit = NewEdit(value, fontText, ControlRole::Surface);
-    auto* underlined = new VBox();
-    underlined->alignCross = CrossAxisAlign::Stretch;
-    underlined->AddChild(edit);
-    underlined->AddChild(new VirtLine());
-    row->AddChild(underlined, 1);
+    row->AddChild(edit, 1);
     auto* arg = new ScriptArgRow{this, label, edit, {}};
     VecAppend(rows, arg);
     SetArgLabel(arg, len(rows) - 1, hint);

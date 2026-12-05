@@ -452,20 +452,20 @@ bool PageGridWnd::Create(MainWindow* mainWin) {
     VBox* spacing = newSection();
     addHeader(spacing, Tr("Distance between grid lines"));
     editWidth = makeEdit();
-    addRow(spacing, Tr("Horizontal:"), NewDlgUnderlined(editWidth), 0);
+    addRow(spacing, Tr("Horizontal:"), editWidth, 0);
     editHeight = makeEdit();
-    addRow(spacing, Tr("Vertical:"), NewDlgUnderlined(editHeight), 0);
+    addRow(spacing, Tr("Vertical:"), editHeight, 0);
     editSub = makeEdit();
-    addRow(spacing, Tr("Subdivisions:"), NewDlgUnderlined(editSub), 0);
+    addRow(spacing, Tr("Subdivisions:"), editSub, 0);
     editSlant = makeEdit();
-    addRow(spacing, Tr("Slant:"), NewDlgUnderlined(editSlant), 0);
+    addRow(spacing, Tr("Slant:"), editSlant, 0);
     addHeader(spacing, Tr("Drag a line on the page to resize it"));
     addHeader(spacing, Tr("Alt+drag when this dialog is closed"));
     addHeader(spacing, Tr("Grid line origin offset"));
     editOffX = makeEdit();
-    addRow(spacing, Tr("From left:"), NewDlgUnderlined(editOffX), 0);
+    addRow(spacing, Tr("From left:"), editOffX, 0);
     editOffY = makeEdit();
-    addRow(spacing, Tr("From bottom:"), NewDlgUnderlined(editOffY), 0);
+    addRow(spacing, Tr("From bottom:"), editOffY, 0);
     vbox->AddChild(NewDlgSection(spacing));
     vbox->AddChild(new VirtLine());
 
@@ -486,7 +486,7 @@ bool PageGridWnd::Create(MainWindow* mainWin) {
         colorRow->AddChild(c);
         editColor = NewDlgEdit(hwnd, fontText, {}, kGridNumChars);
         editColor->onTextChanged = MkMethod0<PageGridWnd, &PageGridWnd::OnColorEditChanged>(this);
-        colorRow->AddChild(NewDlgUnderlined(editColor));
+        colorRow->AddChild(editColor);
         addRow(look, Tr("Color:"), colorRow, 0);
     }
     cbShow = NewDlgCheckbox(hwnd, Tr("&Show Grid"), fontText, false);

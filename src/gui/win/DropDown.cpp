@@ -235,14 +235,14 @@ static LRESULT CALLBACK ChromeDropDownProc(HWND hwnd, UINT msg, WPARAM wp, LPARA
         case WM_LBUTTONDOWN:
         case WM_LBUTTONDBLCLK:
             return DefSubclassProc(hwnd, msg, wp, ArrowPress(dd, lp));
-        // a style or theme change (darkmodelib's) lays the edit out natively again
-        case WM_SIZE:
-        case WM_STYLECHANGED:
-        case WM_THEMECHANGED: {
+        case WM_SIZE: {
             LRESULT res = DefSubclassProc(hwnd, msg, wp, lp);
             dd->PlaceCtrlEdit();
             return res;
         }
+        // a style or theme change (darkmodelib's) sizes and lays the edit out natively again
+        case WM_STYLECHANGED:
+        case WM_THEMECHANGED:
         case WM_SETFONT: {
             LRESULT res = DefSubclassProc(hwnd, msg, wp, lp);
             dd->FitCtrlHeight();

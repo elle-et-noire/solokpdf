@@ -10,6 +10,7 @@
 #include "gui/win/WinGui.h"
 #include "gui/PlatformFont.h"
 #include "gui/Gfx.h"
+#include "gui/GuiColors.h"
 #include "gui/VirtCtrl.h"
 
 #include "Settings.h"
@@ -267,15 +268,14 @@ bool AddFavoriteWnd::Create(MainWindow* win, FavDlgMode modeIn, Str path, int pa
         Edit::CreateArgs args;
         args.parent = hwnd;
         args.font = DlgUiFont(kToolDlgQueryFontPx);
-        args.withBorder = false;
+        args.ctrlSurface = CtrlSurface::Dialog;
         args.selectAllOnFocus = true;
         args.isRtl = isRtl;
         args.text = name;
         editName = new Edit();
-        editName->SetColors(colTxt, colBg);
         editName->Create(args);
         Insets insets = DpiScaledInsets(kFavFieldPadTop, kToolDlgPadDx, kFavFieldPadBottom, kToolDlgPadDx);
-        vbox->AddChild(new Padding(NewDlgUnderlined(editName), insets));
+        vbox->AddChild(new Padding(editName, insets));
         vbox->AddChild(new VirtLine());
     }
 
@@ -292,7 +292,7 @@ bool AddFavoriteWnd::Create(MainWindow* win, FavDlgMode modeIn, Str path, int pa
         HBox* row = NewDlgFieldRow();
         row->AddChild(NewDlgLabel(Tr("Name:"), fontText, TextRole::Muted, kToolDlgRowDy));
         editRename = NewDlgEdit(hwnd, fontText, {}, 0);
-        row->AddChild(NewDlgUnderlined(editRename), 1);
+        row->AddChild(editRename, 1);
         btnRename = NewFavButton(this, Tr("Rename"), fontText);
         btnRename->onClick = MkMethod1<AddFavoriteWnd, VirtMouseEvent*, &AddFavoriteWnd::OnRename>(this);
         row->AddChild(btnRename);

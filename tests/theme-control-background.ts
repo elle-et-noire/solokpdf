@@ -307,11 +307,11 @@ async function checkChromeControls(dir: string, pdf: string): Promise<void> {
   }
 }
 
-// dialogs whose drop-downs, check boxes and radio buttons, or read-only text
-// field take the chrome look on the dialog's surface
+// dialogs whose fields, drop-downs, check boxes and radio buttons, or read-only
+// text field take the chrome look on the dialog's surface
 const kDialogFields: [string, string[]][] = [
   ["CmdChangeTheme", ["ComboBox"]],
-  ["CmdConfigurePageGrid", ["ComboBox", "Button"]],
+  ["CmdConfigurePageGrid", ["ComboBox", "Button", "Edit"]],
   ["CmdConvertPdfToImages", ["ComboBox", "Button"]],
   ["CmdSetInverseSearch", ["ComboBox"]],
   ["CmdPdfShowInfo", ["Edit"]],
@@ -323,7 +323,8 @@ const BM_GETCHECK = 0xf0;
 // and the dialog's fill inside (native: a square border in the corner). An
 // editable drop-down's edit sits padX inside the frame, past the focus ring.
 // An unchecked box or radio button has the dialog's fill inside its outline
-// (native in Light: white).
+// (native in Light: white). A field is as tall as the drop-downs beside it (a
+// bare field over a hairline: no outline, and shorter).
 async function checkDialogFields(dir: string, pdf: string): Promise<void> {
   const { proc, client, frame } = await launchControlled(["-appdata", dir, pdf]);
   try {
@@ -385,6 +386,10 @@ async function checkDialogFields(dir: string, pdf: string): Promise<void> {
           }
           counts.push(`${found.length} ${cls}`);
         }
+        const [combos, fields] = [ctrls("ComboBox").map(rectDy), ctrls("Edit").filter(notInCombo).map(rectDy)];
+        if (classes.includes("Edit") && new Set([...combos, ...fields]).size > 1) {
+          throw new Error(`${theme}: ${cmd} heights differ: drop-downs ${combos}, fields ${fields}`);
+        }
         console.log(`${theme}: ${cmd}: chrome ${counts.join(", ")}`);
         postMessage(dialog, WM_CLOSE, 0, 0);
         await pollUntil(
@@ -398,6 +403,14 @@ async function checkDialogFields(dir: string, pdf: string): Promise<void> {
     client.close();
     await killAndWait(proc);
   }
+}
+
+// an editable drop-down's own edit is not one of the dialog's fields
+const notInCombo = (hwnd: number): boolean => getClassName(getParentWindow(hwnd)) !== "ComboBox";
+
+function rectDy(hwnd: number): number {
+  const r = getWindowRect(hwnd);
+  return r.bottom - r.top;
 }
 
 function edits(frame: number): number[] {

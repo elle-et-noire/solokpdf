@@ -916,7 +916,7 @@ bool ChangeColorWnd::Create(MainWindow* mainWin) {
         row->AddChild(labelRgb);
         editRgb = NewDlgEdit(hwnd, fontText, {}, kColorRgbChars);
         editRgb->onTextChanged = MkMethod0<ChangeColorWnd, &ChangeColorWnd::OnEditChanged>(this);
-        row->AddChild(NewDlgUnderlined(editRgb));
+        row->AddChild(editRgb);
         Size previewSz{DpiScale(42), DpiScale(20)};
         swatchPreview = MakeSwatch(this, kIdPreview, previewSz, false);
         row->AddChild(swatchPreview);

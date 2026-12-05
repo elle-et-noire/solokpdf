@@ -681,12 +681,12 @@ bool SignDocumentWnd::Create(MainWindow* mainWin) {
         btnBrowse = NewDlgButton(hwnd, Tr("&Browse..."), fontText, DlgButtonStyle::Ghost, false);
         btnBrowse->onClick = MkMethod1<SignDocumentWnd, VirtMouseEvent*, &SignDocumentWnd::OnBrowse>(this);
         HBox* file = NewDlgRow();
-        file->AddChild(NewDlgUnderlined(editCert), 1);
+        file->AddChild(editCert, 1);
         file->AddChild(btnBrowse);
         addRow(cert, {}, file);
     }
     editPassword = newEdit(true);
-    addRow(cert, Tr("&Password:"), NewDlgUnderlined(editPassword));
+    addRow(cert, Tr("&Password:"), editPassword);
     UpdateCertFileEnabled();
     vbox->AddChild(NewDlgSection(cert));
     vbox->AddChild(new VirtLine());
@@ -694,9 +694,9 @@ bool SignDocumentWnd::Create(MainWindow* mainWin) {
     // what the signature says and where it goes
     VBox* details = newSection();
     editReason = newEdit(false);
-    addRow(details, Tr("&Reason (optional):"), NewDlgUnderlined(editReason));
+    addRow(details, Tr("&Reason (optional):"), editReason);
     editLocation = newEdit(false);
-    addRow(details, Tr("&Location (optional):"), NewDlgUnderlined(editLocation));
+    addRow(details, Tr("&Location (optional):"), editLocation);
     ddPlacement = newDropDown();
     addRow(details, Tr("&Where to sign:"), ddPlacement);
     FillPlacement();
@@ -735,7 +735,7 @@ bool SignDocumentWnd::Create(MainWindow* mainWin) {
         btnBrowseImage = NewDlgButton(hwnd, Tr("C&hoose..."), fontText, DlgButtonStyle::Ghost, false);
         btnBrowseImage->onClick = MkMethod1<SignDocumentWnd, VirtMouseEvent*, &SignDocumentWnd::OnBrowseImage>(this);
         HBox* image = NewDlgRow();
-        image->AddChild(NewDlgUnderlined(editImage), 1);
+        image->AddChild(editImage, 1);
         image->AddChild(btnBrowseImage);
         addRow(look, Tr("&Image (optional):"), image);
     }
