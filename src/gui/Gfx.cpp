@@ -385,7 +385,16 @@ static uint ToDrawTextFormat(u32 flags) {
 
 int MeasureWrappedTextHeight(PlatformFont* font, Str text, int width) {
     if (len(text) == 0) return 0;
-    int height = D2DMeasureText(font, text, width).dy;
+    // measure with the backend GfxCreate draws with: gdiplus wraps sooner
+    // than DirectWrite, so a DirectWrite height clipped the last lines
+    int height = 0;
+    if (gUseDirect2D && Direct2DAvailable()) {
+        height = D2DMeasureText(font, text, width).dy;
+    } else if (HDC screen = GetDC(nullptr)) {
+        GfxGdiplus gdiplus(screen);
+        height = gdiplus.MeasureWrappedHeight(text, font, width);
+        ReleaseDC(nullptr, screen);
+    }
     if (height > 0) return height;
 
     HDC dc = GetDC(nullptr);

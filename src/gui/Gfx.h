@@ -193,6 +193,7 @@ struct GfxGdiplus : Gfx {
     bool SetMirrored(bool) override;
 
     Gdiplus::Font* GetGdiplusFont(PlatformFont*, bool* owned);
+    int MeasureWrappedHeight(Str, PlatformFont*, int width);
 };
 
 struct ID2D1DCRenderTarget;

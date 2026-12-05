@@ -366,6 +366,27 @@ Size GfxGdiplus::MeasureText(Str s, PlatformFont* font) {
     return {(int)lroundf(bbox.dx), (int)lroundf(bbox.dy)};
 }
 
+// the height DrawText(gfxTextWrap) takes for s in a rect this wide
+int GfxGdiplus::MeasureWrappedHeight(Str s, PlatformFont* font, int width) {
+    if (len(s) == 0) {
+        return 0;
+    }
+    bool ownsFont = false;
+    Gdiplus::Font* f = GetGdiplusFont(font, &ownsFont);
+    if (!f) {
+        return 0;
+    }
+    StringFormat sf(StringFormat::GenericTypographic());
+    InitStringFormat(sf, gfxTextWrap);
+    TempWStr ws = ToWStrTemp(s);
+    Gdiplus::RectF bbox;
+    gfx->MeasureString(ws.s, ws.len, f, Gdiplus::RectF(0, 0, (float)width, 1e6f), &sf, &bbox);
+    if (ownsFont) {
+        delete f;
+    }
+    return (int)ceilf(bbox.Height);
+}
+
 void GfxGdiplus::DrawPixmap(Pixmap* px, const Rect& r) {
     if (!px || r.IsEmpty()) {
         return;
