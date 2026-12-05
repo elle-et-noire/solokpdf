@@ -23,18 +23,6 @@
 
 //--- VirtCtrl
 
-VirtButton* NewThemedButton(HWND hwndForDpi, Str text, PlatformFont* font, bool isDefault) {
-    DpiSetFromHwnd(hwndForDpi);
-    auto* b = new VirtButton(text, font);
-    b->SetIsDefault(isDefault);
-    b->textPadding = DpiScaledInsets(5, 12);
-    return b;
-}
-
-void SetVirtButtonStyle(VirtButton* b, VirtButtonStyle style) {
-    b->style = style;
-}
-
 static Kind kindVirtCtrl = "virtCtrl";
 
 VirtCtrl::VirtCtrl() {
@@ -3009,41 +2997,6 @@ Size VirtButton::GetIdealSize() {
     return {s2.dx + textPadding.left + textPadding.right, s2.dy + textPadding.top + textPadding.bottom};
 }
 
-Color VirtButton::GetColor(int idx) const {
-    if (style == VirtButtonStyle::Unstyled || idx == kColBtnTextDisabled || (colors && colors[idx] != kColorUnset)) {
-        return VirtCtrl::GetColor(idx);
-    }
-    WindowBase* host = root ? WindowBaseFromHwnd(root->hwnd) : nullptr;
-    Color surface = host ? host->GetColor(kColWinBg) : gColsWin[kColWinBg];
-    Color text = gColsWin[kColWinText];
-    Color fill = surface;
-    Color border = style == VirtButtonStyle::Outline ? gColsLine[kColLineFg] : kColorTransparent;
-    constexpr int kHoverShift = 14;
-    constexpr int kDarkFillHoverShift = 48;
-    constexpr int kDisabledFillShift = 28;
-    int hoverShift = kHoverShift;
-    if (style == VirtButtonStyle::Filled) {
-        if (HasFlag(vwfEnabled)) {
-            fill = border = text;
-            hoverShift = IsLightColor(fill) ? kHoverShift : kDarkFillHoverShift;
-        } else {
-            fill = AccentColor(surface, kDisabledFillShift);
-        }
-        text = surface;
-    }
-    switch (idx) {
-        case kColBtnText:
-            return text;
-        case kColBtnBg:
-            return fill;
-        case kColBtnBgHover:
-            return AccentColor(fill, hoverShift);
-        case kColBtnBorder:
-            return border;
-    }
-    return VirtCtrl::GetColor(idx);
-}
-
 // Disabled labels are muted, then lifted if they would vanish into `bg`.
 Color VirtButton::TextColor(Color bg) const {
     Color textCol = GetColor(kColBtnText);
@@ -3072,14 +3025,15 @@ void VirtButton::Paint(VirtPaintCtx& ctx) {
         look.pressed = isEnabled && HasFlag(vwfPressed);
         look.focused = HasFlag(vwfFocused);
         look.disabled = !isEnabled;
-        CtrlMetrics m = GetCtrlMetrics(CtrlRole::Button, font, DpiGetForHwnd(GetHwnd()));
-        PaintCtrlFrame(ctx.gfx, ShrinkByInsets(ctx.bounds, bgInsets), ctrlSurface, CtrlRole::Button, m, look);
+        CtrlRole role = ctrlButton == CtrlButton::Primary ? CtrlRole::PrimaryButton : CtrlRole::Button;
+        CtrlMetrics m = GetCtrlMetrics(role, font, DpiGetForHwnd(GetHwnd()));
+        PaintCtrlFrame(ctx.gfx, ShrinkByInsets(ctx.bounds, bgInsets), ctrlSurface, role, m, look);
         Rect r = ctx.content;
         r.SubTB(textPadding.top, textPadding.bottom);
         r.SubLR(textPadding.left, textPadding.right);
         VirtPaintCtx c2 = ctx;
         c2.content = r;
-        PaintText(c2, CtrlTextColor(ctrlSurface, look));
+        PaintText(c2, CtrlTextColor(ctrlSurface, look, role));
         return;
     }
     Color bg = GetColor((isEnabled && HasFlag(vwfHovered)) ? kColBtnBgHover : kColBtnBg);

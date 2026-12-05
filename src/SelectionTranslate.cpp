@@ -16,6 +16,7 @@
 #include "gui/Gfx.h"
 #include "gui/GuiColors.h"
 #include "gui/VirtCtrl.h"
+#include "gui/win/ChromeCtrl.h"
 
 #include "Settings.h"
 #include "AppSettings.h"
@@ -241,11 +242,14 @@ void SelectionTranslateWnd::UpdateFont() {
             w->font = font;
         }
     }
+    // the buttons' height and padding follow the font and DPI
+    int dpi = DpiGetForHwnd(hwnd);
+    ApplyCtrlStyle(btnTranslate, CtrlSurface::Dialog, font, dpi);
+    ApplyCtrlStyle(btnClose, CtrlSurface::Dialog, font, dpi);
 }
 
 VirtButton* SelectionTranslateWnd::NewButton(Str text, bool isDefault) {
-    DlgButtonStyle style = isDefault ? DlgButtonStyle::Filled : DlgButtonStyle::Outline;
-    return NewDlgButton(hwnd, text, font, style, isDefault);
+    return NewDlgButton(hwnd, text, font, isDefault ? CtrlButton::Primary : CtrlButton::Secondary);
 }
 
 void SelectionTranslateWnd::SetTranslateButtonText(Str s) {
@@ -317,7 +321,7 @@ void SelectionTranslateWnd::UpdateTranslateButtonState() {
     bool sameLang = LanguagesAreSameTemp(srcLang, dstLang);
     bool hasText = !str::IsEmptyOrWhiteSpace(srcText);
     bool enable = !translating && hasText && !sameLang;
-    SetDlgButtonEnabled(btnTranslate, DlgButtonStyle::Filled, enable);
+    SetDlgButtonEnabled(btnTranslate, enable);
 }
 
 void SelectionTranslateWnd::ShowTranslationResult(Str text, bool isError) {
@@ -380,7 +384,7 @@ void SelectionTranslateWnd::StartTranslation(VirtMouseEvent*) {
         dropDstLang->SetIsEnabled(false);
     }
     if (btnTranslate) {
-        SetDlgButtonEnabled(btnTranslate, DlgButtonStyle::Filled, false);
+        SetDlgButtonEnabled(btnTranslate, false);
         SetTranslateButtonText(Tr("Translating..."));
     }
     if (resultVisible) {

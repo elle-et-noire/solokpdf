@@ -213,9 +213,9 @@ bool GoToPageWnd::Create(MainWindow* mainWin) {
     // the fields start in one column
     AlignDlgLabels(labels);
 
-    btnCancel = NewDlgButton(hwnd, Tr("Cancel"), fontText, DlgButtonStyle::Outline, false);
+    btnCancel = NewDlgButton(hwnd, Tr("Cancel"), fontText, CtrlButton::Secondary);
     btnCancel->onClick = MkMethod1<GoToPageWnd, VirtMouseEvent*, &GoToPageWnd::OnCancel>(this);
-    btnGo = NewDlgButton(hwnd, Tr("Go to page"), fontText, DlgButtonStyle::Filled, true);
+    btnGo = NewDlgButton(hwnd, Tr("Go to page"), fontText, CtrlButton::Primary);
     btnGo->onClick = MkMethod1<GoToPageWnd, VirtMouseEvent*, &GoToPageWnd::OnOk>(this);
     vbox->AddChild(NewDlgFooter(btnCancel, btnGo));
     layout = vbox;

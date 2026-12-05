@@ -163,7 +163,7 @@ void TabGroupsWnd::UpdateDeleteButton() {
         return;
     }
     int sel = listBox ? listBox->GetCurrentSelection() : -1;
-    SetDlgButtonEnabled(btnDelete, DlgButtonStyle::Ghost, sel >= 0);
+    SetDlgButtonEnabled(btnDelete, sel >= 0);
 }
 
 void TabGroupsWnd::DeleteTabGroup(VirtMouseEvent*) {
@@ -348,12 +348,12 @@ bool TabGroupsWnd::Create(MainWindow* winIn, TabGroupDialogMode modeIn) {
     PopulateListBox(this);
     vbox->AddChild(NewDlgListBox(listBox), 1);
 
-    btnDelete = NewDlgButton(hwnd, Tr("Delete"), fontText, DlgButtonStyle::Ghost, false);
+    btnDelete = NewDlgButton(hwnd, Tr("Delete"), fontText, CtrlButton::Secondary);
     btnDelete->onClick = MkMethod1<TabGroupsWnd, VirtMouseEvent*, &TabGroupsWnd::DeleteTabGroup>(this);
-    btnCancel = NewDlgButton(hwnd, Tr("Cancel"), fontText, DlgButtonStyle::Outline, false);
+    btnCancel = NewDlgButton(hwnd, Tr("Cancel"), fontText, CtrlButton::Secondary);
     btnCancel->onClick = MkMethod1<TabGroupsWnd, VirtMouseEvent*, &TabGroupsWnd::OnCancel>(this);
     Str okText = (mode == TabGroupDialogMode::Save) ? Str(Tr("Save")) : Str(Tr("Restore"));
-    btnOk = NewDlgButton(hwnd, okText, fontText, DlgButtonStyle::Filled, true);
+    btnOk = NewDlgButton(hwnd, okText, fontText, CtrlButton::Primary);
     btnOk->onClick = MkMethod1<TabGroupsWnd, VirtMouseEvent*, &TabGroupsWnd::OnOk>(this);
     vbox->AddChild(NewDlgFooter(btnCancel, btnOk, btnDelete));
     layout = vbox;

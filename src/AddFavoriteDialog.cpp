@@ -145,10 +145,10 @@ void AddFavoriteWnd::OnSelectionChanged() {
     FileState* fs = row ? row->fs : nullptr;
     editRename->SetText(fav ? fav->name : Str{});
     editRename->SetIsEnabled(fav != nullptr);
-    SetDlgButtonEnabled(btnRename, DlgButtonStyle::Ghost, fav != nullptr);
-    SetDlgButtonEnabled(btnDelete, DlgButtonStyle::Ghost, fav != nullptr);
-    SetDlgButtonEnabled(btnUp, DlgButtonStyle::Ghost, CanMoveFavorite(fs, fav, FavMove::Up));
-    SetDlgButtonEnabled(btnDown, DlgButtonStyle::Ghost, CanMoveFavorite(fs, fav, FavMove::Down));
+    SetDlgButtonEnabled(btnRename, fav != nullptr);
+    SetDlgButtonEnabled(btnDelete, fav != nullptr);
+    SetDlgButtonEnabled(btnUp, CanMoveFavorite(fs, fav, FavMove::Up));
+    SetDlgButtonEnabled(btnDown, CanMoveFavorite(fs, fav, FavMove::Down));
 }
 
 void AddFavoriteWnd::OnRename(VirtMouseEvent*) {
@@ -239,7 +239,7 @@ static void OnDestroy(WindowBase::DestroyEvent* /*ev*/) {
 }
 
 static VirtButton* NewFavButton(AddFavoriteWnd* w, Str text, PlatformFont* font) {
-    return NewDlgButton(w->hwnd, text, font, DlgButtonStyle::Ghost, false);
+    return NewDlgButton(w->hwnd, text, font, CtrlButton::Secondary);
 }
 
 bool AddFavoriteWnd::Create(MainWindow* win, FavDlgMode modeIn, Str path, int page, Str labelIn, Str name) {
@@ -313,11 +313,11 @@ bool AddFavoriteWnd::Create(MainWindow* win, FavDlgMode modeIn, Str path, int pa
     }
 
     if (isAdd) {
-        btnCancel = NewDlgButton(hwnd, Tr("Cancel"), fontText, DlgButtonStyle::Outline, false);
+        btnCancel = NewDlgButton(hwnd, Tr("Cancel"), fontText, CtrlButton::Secondary);
         btnCancel->onClick = MkMethod1<AddFavoriteWnd, VirtMouseEvent*, &AddFavoriteWnd::OnCancel>(this);
     }
     Str okText = isAdd ? Tr("Add Favorite") : Tr("Close");
-    btnOk = NewDlgButton(hwnd, okText, fontText, DlgButtonStyle::Filled, true);
+    btnOk = NewDlgButton(hwnd, okText, fontText, CtrlButton::Primary);
     btnOk->onClick = MkMethod1<AddFavoriteWnd, VirtMouseEvent*, &AddFavoriteWnd::OnOk>(this);
     vbox->AddChild(NewDlgFooter(btnCancel, btnOk));
     layout = vbox;

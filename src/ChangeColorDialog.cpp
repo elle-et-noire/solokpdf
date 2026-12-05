@@ -11,6 +11,7 @@
 #include "gui/win/WinGui.h"
 #include "gui/PlatformFont.h"
 #include "gui/Gfx.h"
+#include "gui/GuiColors.h"
 #include "gui/VirtCtrl.h"
 #include "gui/win/TabsCtrl.h"
 
@@ -245,7 +246,7 @@ void ChangeColorWnd::UpdateRemoveBtn() {
     if (!btnRemove) {
         return;
     }
-    SetDlgButtonEnabled(btnRemove, DlgButtonStyle::Ghost, selectedCustomIdx >= 0 && selectedCustomIdx < nCustom);
+    SetDlgButtonEnabled(btnRemove, selectedCustomIdx >= 0 && selectedCustomIdx < nCustom);
 }
 
 // Visibility on the row only takes it out of the layout, so the controls in it
@@ -961,11 +962,11 @@ bool ChangeColorWnd::Create(MainWindow* mainWin) {
         vbox->AddChild(radiosBox);
     }
 
-    btnRemove = NewDlgButton(hwnd, Tr("Remove"), fontText, DlgButtonStyle::Ghost, false);
+    btnRemove = NewDlgButton(hwnd, Tr("Remove"), fontText, CtrlButton::Secondary);
     btnRemove->onClick = MkMethod1<ChangeColorWnd, VirtMouseEvent*, &ChangeColorWnd::OnRemove>(this);
-    btnCancel = NewDlgButton(hwnd, Tr("Cancel"), fontText, DlgButtonStyle::Outline, false);
+    btnCancel = NewDlgButton(hwnd, Tr("Cancel"), fontText, CtrlButton::Secondary);
     btnCancel->onClick = MkMethod1<ChangeColorWnd, VirtMouseEvent*, &ChangeColorWnd::OnCancel>(this);
-    btnOk = NewDlgButton(hwnd, colorsArgs ? Tr("Select") : Tr("OK"), fontText, DlgButtonStyle::Filled, true);
+    btnOk = NewDlgButton(hwnd, colorsArgs ? Tr("Select") : Tr("OK"), fontText, CtrlButton::Primary);
     btnOk->onClick = MkMethod1<ChangeColorWnd, VirtMouseEvent*, &ChangeColorWnd::OnOk>(this);
     vbox->AddChild(NewDlgFooter(btnCancel, btnOk, btnRemove));
     layout = vbox;

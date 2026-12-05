@@ -162,9 +162,9 @@ bool GetPasswordWnd::Create() {
     }
     vbox->AddChild(new Padding(options, DpiScaledInsets(kToolDlgFilesPadDy, kToolDlgPadDx)));
 
-    btnCancel = NewDlgButton(hwnd, Tr("Cancel"), fontText, DlgButtonStyle::Outline, false);
+    btnCancel = NewDlgButton(hwnd, Tr("Cancel"), fontText, CtrlButton::Secondary);
     btnCancel->onClick = MkMethod1<GetPasswordWnd, VirtMouseEvent*, &GetPasswordWnd::OnCancel>(this);
-    btnOk = NewDlgButton(hwnd, Tr("OK"), fontText, DlgButtonStyle::Filled, true);
+    btnOk = NewDlgButton(hwnd, Tr("OK"), fontText, CtrlButton::Primary);
     btnOk->onClick = MkMethod1<GetPasswordWnd, VirtMouseEvent*, &GetPasswordWnd::OnOk>(this);
     vbox->AddChild(NewDlgFooter(btnCancel, btnOk));
     layout = vbox;

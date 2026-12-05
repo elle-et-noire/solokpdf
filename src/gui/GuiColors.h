@@ -195,6 +195,11 @@ enum class CtrlSurface : u8 {
     Raised,
     Dialog,
 };
+// a push button's emphasis: a dialog's default action is filled in the text color
+enum class CtrlButton : u8 {
+    Secondary,
+    Primary,
+};
 
 enum {
     kColCtrlText,

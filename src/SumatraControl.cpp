@@ -17,6 +17,7 @@
 #include "gui/Layout.h"
 #include "gui/PlatformFont.h"
 #include "gui/Gfx.h"
+#include "gui/GuiColors.h"
 #include "gui/VirtCtrl.h"
 #include "gui/win/WinGui.h"
 #include "gui/win/TabsCtrl.h"

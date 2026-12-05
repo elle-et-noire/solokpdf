@@ -21,6 +21,7 @@
 #include "gui/GuiColors.h"
 #include "gui/VirtCtrl.h"
 #include "gui/win/WinGui.h"
+#include "gui/win/ChromeCtrl.h"
 
 #include "AppTools.h"
 #include "Settings.h"
@@ -218,7 +219,7 @@ static void PaletteRowColorTest() {
     }
 }
 
-// a disabled ghost button (Merge PDF's Remove) must look different from an
+// a disabled dialog button (Merge PDF's Remove) must look different from an
 // enabled one in every built-in theme (#6478)
 static void GhostButtonDisabledTest() {
     Settings* prevSettings = gSettings;
@@ -230,12 +231,10 @@ static void GhostButtonDisabledTest() {
     int nBuiltIn = ThemeGetCount() - len(*gSettings->themes);
     for (int i = 0; i < nBuiltIn; i++) {
         SetThemeByIndex(i);
-        VirtButton b(StrL("Remove"), nullptr);
-        SetVirtButtonStyle(&b, VirtButtonStyle::Ghost);
-        Color bg = b.GetColor(kColBtnBg);
-        Color enabled = b.TextColor(bg);
-        b.SetFlag(vwfEnabled, false);
-        Color disabled = b.TextColor(bg);
+        CtrlLook look;
+        Color enabled = CtrlTextColor(CtrlSurface::Dialog, look, CtrlRole::Button);
+        look.disabled = true;
+        Color disabled = CtrlTextColor(CtrlSurface::Dialog, look, CtrlRole::Button);
         // Solarized Dark's own text and disabled colors are only ~24 apart
         float delta = GetLightness(enabled) - GetLightness(disabled);
         utassert(delta > 20 || delta < -20);
@@ -518,27 +517,14 @@ static void ControlSurfaceTest() {
         memcpy(gColsWin, saved, sizeof(saved));
     };
     gColsWin[kColWinBg] = kColWhite;
-    gColsWin[kColWinRaisedBg] = kColBlack;
     gColsWin[kColWinSelectedBg] = kColRed;
     gColsWin[kColWinMainSelectedBg] = kColBlue;
 
     WindowBase host;
-    host.surface = WinSurface::Raised;
     CreateCustomArgs args;
     args.visible = false;
     host.CreateCustom(args);
     utassert(host.hwnd != nullptr);
-    VirtRoot root(host.hwnd);
-    VirtButton button(StrL("Apply"));
-    button.SetRoot(&root);
-    SetVirtButtonStyle(&button, VirtButtonStyle::Outline);
-    utassert(button.GetColor(kColBtnBg) == kColBlack);
-    SetVirtButtonStyle(&button, VirtButtonStyle::Filled);
-    utassert(button.GetColor(kColBtnText) == kColBlack);
-    Color enabled = button.GetColor(kColBtnBg);
-    button.SetFlag(vwfEnabled, false);
-    utassert(button.GetColor(kColBtnBg) != enabled);
-
     host.surface = WinSurface::Main;
     Edit edit;
     edit.role = ControlRole::Selected;

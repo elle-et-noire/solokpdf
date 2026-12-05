@@ -456,7 +456,7 @@ void PdfToolDialog::AddFilesBlock(Str destPath, WStr filter, WStr defExt, bool w
         dropFormat->onSelectionChanged = MkMethod0<PdfToolDialog, &PdfToolDialog::OnFormatChanged>(this);
         save->AddChild(dropFormat);
     }
-    browseBtn = NewDlgButton(hwnd, Tr("Browse..."), fontMeta, DlgButtonStyle::Ghost, false);
+    browseBtn = NewDlgButton(hwnd, Tr("Browse..."), fontMeta, CtrlButton::Secondary);
     browseBtn->onClick = MkMethod1<PdfToolDialog, VirtMouseEvent*, &PdfToolDialog::OnBrowse>(this);
     save->AddChild(browseBtn);
     box->AddChild(save);
@@ -473,17 +473,17 @@ void PdfToolDialog::AddFooter(Str actionText, Str hint, Str footerBtnText) {
         row->AddChild(hintText);
     }
     if (footerBtnText) {
-        footerBtn = NewDlgButton(hwnd, footerBtnText, fontMeta, DlgButtonStyle::Ghost, false);
+        footerBtn = NewDlgButton(hwnd, footerBtnText, fontMeta, CtrlButton::Secondary);
         footerBtn->SetIsVisible(false);
         row->AddChild(footerBtn);
     }
     row->AddChild(new Spacer(0, 0), 1);
 
-    cancelBtn = NewDlgButton(hwnd, Tr("Cancel"), fontText, DlgButtonStyle::Outline, false);
+    cancelBtn = NewDlgButton(hwnd, Tr("Cancel"), fontText, CtrlButton::Secondary);
     cancelBtn->onClick = MkMethod1<PdfToolDialog, VirtMouseEvent*, &PdfToolDialog::OnCancel>(this);
     row->AddChild(cancelBtn);
 
-    actionBtn = NewDlgButton(hwnd, actionText, fontText, DlgButtonStyle::Filled, true);
+    actionBtn = NewDlgButton(hwnd, actionText, fontText, CtrlButton::Primary);
     actionBtn->onClick = MkMethod1<PdfToolDialog, VirtMouseEvent*, &PdfToolDialog::DoIt>(this);
     row->AddChild(actionBtn);
     mainBox->AddChild(new Padding(row, DpiScaledInsets(kToolDlgFootPadDy, kToolDlgPadDx)));
@@ -510,7 +510,7 @@ void PdfToolDialog::FinishDialog(Edit* focusOn) {
 
 void PdfToolDialog::SetActionEnabled(bool enabled) {
     if (actionBtn) {
-        SetDlgButtonEnabled(actionBtn, DlgButtonStyle::Filled, enabled);
+        SetDlgButtonEnabled(actionBtn, enabled);
     }
 }
 

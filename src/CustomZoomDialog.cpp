@@ -264,9 +264,9 @@ bool CustomZoomWnd::Create(MainWindow* mainWin) {
         FillZoom();
     }
 
-    btnCancel = NewDlgButton(hwnd, Tr("Cancel"), fontText, DlgButtonStyle::Outline, false);
+    btnCancel = NewDlgButton(hwnd, Tr("Cancel"), fontText, CtrlButton::Secondary);
     btnCancel->onClick = MkMethod1<CustomZoomWnd, VirtMouseEvent*, &CustomZoomWnd::OnCancel>(this);
-    btnZoom = NewDlgButton(hwnd, Tr("Zoom"), fontText, DlgButtonStyle::Filled, true);
+    btnZoom = NewDlgButton(hwnd, Tr("Zoom"), fontText, CtrlButton::Primary);
     btnZoom->onClick = MkMethod1<CustomZoomWnd, VirtMouseEvent*, &CustomZoomWnd::OnOk>(this);
     vbox->AddChild(NewDlgFooter(btnCancel, btnZoom));
     layout = vbox;

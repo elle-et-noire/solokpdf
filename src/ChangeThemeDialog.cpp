@@ -294,11 +294,11 @@ bool ChangeThemeWnd::Create(MainWindow* mainWin) {
         vbox->AddChild(new Padding(row, DpiScaledInsets(0, kToolDlgPadDx)));
     }
 
-    btnCancel = NewDlgButton(hwnd, Tr("Cancel"), fontText, DlgButtonStyle::Outline, false);
+    btnCancel = NewDlgButton(hwnd, Tr("Cancel"), fontText, CtrlButton::Secondary);
     btnCancel->onClick = MkMethod1<ChangeThemeWnd, VirtMouseEvent*, &ChangeThemeWnd::OnCancel>(this);
     // Enter runs this one (WindowBase::ActivateOnEnter), so draw it as the
     // default button to say so
-    btnChange = NewDlgButton(hwnd, Tr("Change"), fontText, DlgButtonStyle::Filled, true);
+    btnChange = NewDlgButton(hwnd, Tr("Change"), fontText, CtrlButton::Primary);
     btnChange->onClick = MkMethod1<ChangeThemeWnd, VirtMouseEvent*, &ChangeThemeWnd::OnChange>(this);
     vbox->AddChild(NewDlgFooter(btnCancel, btnChange));
     layout = vbox;

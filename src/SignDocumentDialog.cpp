@@ -295,7 +295,7 @@ void SignDocumentWnd::UpdateCertFileEnabled() {
         editCert->SetIsEnabled(file);
     }
     if (btnBrowse) {
-        SetDlgButtonEnabled(btnBrowse, DlgButtonStyle::Ghost, file);
+        SetDlgButtonEnabled(btnBrowse, file);
     }
     if (editPassword) {
         editPassword->SetIsEnabled(file);
@@ -678,7 +678,7 @@ bool SignDocumentWnd::Create(MainWindow* mainWin) {
     FillCertificates();
     {
         editCert = newEdit(false);
-        btnBrowse = NewDlgButton(hwnd, Tr("&Browse..."), fontText, DlgButtonStyle::Ghost, false);
+        btnBrowse = NewDlgButton(hwnd, Tr("&Browse..."), fontText, CtrlButton::Secondary);
         btnBrowse->onClick = MkMethod1<SignDocumentWnd, VirtMouseEvent*, &SignDocumentWnd::OnBrowse>(this);
         HBox* file = NewDlgRow();
         file->AddChild(editCert, 1);
@@ -732,7 +732,7 @@ bool SignDocumentWnd::Create(MainWindow* mainWin) {
     {
         editImage = newEdit(false);
         editImage->onTextChanged = MkMethod0<SignDocumentWnd, &SignDocumentWnd::OnImageChanged>(this);
-        btnBrowseImage = NewDlgButton(hwnd, Tr("C&hoose..."), fontText, DlgButtonStyle::Ghost, false);
+        btnBrowseImage = NewDlgButton(hwnd, Tr("C&hoose..."), fontText, CtrlButton::Secondary);
         btnBrowseImage->onClick = MkMethod1<SignDocumentWnd, VirtMouseEvent*, &SignDocumentWnd::OnBrowseImage>(this);
         HBox* image = NewDlgRow();
         image->AddChild(editImage, 1);
@@ -743,9 +743,9 @@ bool SignDocumentWnd::Create(MainWindow* mainWin) {
     vbox->AddChild(NewDlgSection(look));
     AlignDlgLabels(labels);
 
-    btnCancel = NewDlgButton(hwnd, Tr("Cancel"), fontText, DlgButtonStyle::Outline, false);
+    btnCancel = NewDlgButton(hwnd, Tr("Cancel"), fontText, CtrlButton::Secondary);
     btnCancel->onClick = MkMethod1<SignDocumentWnd, VirtMouseEvent*, &SignDocumentWnd::OnCancel>(this);
-    btnSign = NewDlgButton(hwnd, Tr("Sign"), fontText, DlgButtonStyle::Filled, true);
+    btnSign = NewDlgButton(hwnd, Tr("Sign"), fontText, CtrlButton::Primary);
     btnSign->onClick = MkMethod1<SignDocumentWnd, VirtMouseEvent*, &SignDocumentWnd::OnSign>(this);
     vbox->AddChild(NewDlgFooter(btnCancel, btnSign));
     layout = vbox;

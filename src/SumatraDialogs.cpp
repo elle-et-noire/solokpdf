@@ -11,6 +11,7 @@
 #include "gui/Gfx.h"
 #include "gui/GuiColors.h"
 #include "gui/VirtCtrl.h"
+#include "gui/win/ChromeCtrl.h"
 
 #include "Settings.h"
 #include "AppSettings.h"
@@ -191,24 +192,20 @@ void PrintAdvancedSetPage(PROPSHEETPAGE* psp) {
     }
 }
 
-// --- the buttons of the redrawn dialogs; here, not in VirtCtrl.cpp, for the
-// theme colors (logview links VirtCtrl without Theme) ---
-
-constexpr int kDlgBtnRadius = 4;
-
-VirtButton* NewDlgButton(HWND hwndForDpi, Str text, PlatformFont* font, DlgButtonStyle style, bool isDefault) {
-    VirtButton* b = NewThemedButton(hwndForDpi, text, font, isDefault);
-    b->cornerRadius = DpiScale(kDlgBtnRadius);
-    SetVirtButtonStyle(b, style);
+// A redrawn dialog's button: the chrome's push button on the dialog's surface.
+// The primary one is the default action, which Enter clicks
+VirtButton* NewDlgButton(HWND hwndForDpi, Str text, PlatformFont* font, CtrlButton kind) {
+    DpiSetFromHwnd(hwndForDpi);
+    VirtButton* b = NewCtrlButton(hwndForDpi, text, font, CtrlSurface::Dialog, kind);
+    b->SetIsDefault(kind == CtrlButton::Primary);
     return b;
 }
 
-void SetDlgButtonEnabled(VirtButton* b, DlgButtonStyle style, bool enabled) {
+void SetDlgButtonEnabled(VirtButton* b, bool enabled) {
     if (enabled == b->HasFlag(vwfEnabled)) {
         return;
     }
     b->SetFlag(vwfEnabled, enabled);
-    SetVirtButtonStyle(b, style);
     b->Invalidate();
 }
 

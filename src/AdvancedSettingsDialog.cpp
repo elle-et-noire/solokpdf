@@ -1600,18 +1600,17 @@ bool AdvancedSettingsWnd::Create(MainWindow* mainWin) {
         actions->gap = DpiScale(kAdvGapDx);
 #endif
         PlatformFont* btnFont = DlgUiFont(kAdvTextFontPx);
-        btnOpenSettingsFile = NewDlgButton(hwnd, Tr("Open Settings File"), btnFont, DlgButtonStyle::Ghost, false);
+        btnOpenSettingsFile = NewDlgButton(hwnd, Tr("Open Settings File"), btnFont, CtrlButton::Secondary);
         btnOpenSettingsFile->onClick =
             MkMethod1<AdvancedSettingsWnd, VirtMouseEvent*, &AdvancedSettingsWnd::OnOpenSettingsFile>(this);
         actions->AddChild(btnOpenSettingsFile);
 #ifdef SOLOKPDF_PDFIUM
-        auto* btnRestricted =
-            NewDlgButton(hwnd, Tr("Configure Restricted Use..."), btnFont, DlgButtonStyle::Ghost, false);
+        auto* btnRestricted = NewDlgButton(hwnd, Tr("Configure Restricted Use..."), btnFont, CtrlButton::Secondary);
         btnRestricted->onClick =
             MkMethod1<AdvancedSettingsWnd, VirtMouseEvent*, &AdvancedSettingsWnd::OnRestrictedUse>(this);
         actions->AddChild(btnRestricted);
 #endif
-        btnHelp = NewDlgButton(hwnd, Tr("Help"), btnFont, DlgButtonStyle::Ghost, false);
+        btnHelp = NewDlgButton(hwnd, Tr("Help"), btnFont, CtrlButton::Secondary);
         btnHelp->onClick = MkMethod1<AdvancedSettingsWnd, VirtMouseEvent*, &AdvancedSettingsWnd::OnHelp>(this);
         actions->AddChild(btnHelp);
 #ifdef SOLOKPDF_PDFIUM
@@ -1638,9 +1637,9 @@ bool AdvancedSettingsWnd::Create(MainWindow* mainWin) {
         unsavedRow = unsaved;
         row->AddChild(new Padding(unsaved, DpiScaledInsets(0, kAdvGapDx)));
 
-        btnCancel = NewDlgButton(hwnd, Tr("Cancel"), btnFont, DlgButtonStyle::Outline, false);
+        btnCancel = NewDlgButton(hwnd, Tr("Cancel"), btnFont, CtrlButton::Secondary);
         btnCancel->onClick = MkMethod1<AdvancedSettingsWnd, VirtMouseEvent*, &AdvancedSettingsWnd::OnCancel>(this);
-        btnSave = NewDlgButton(hwnd, Tr("Save"), btnFont, DlgButtonStyle::Filled, true);
+        btnSave = NewDlgButton(hwnd, Tr("Save"), btnFont, CtrlButton::Primary);
         btnSave->onClick = MkMethod1<AdvancedSettingsWnd, VirtMouseEvent*, &AdvancedSettingsWnd::OnSave>(this);
         vbox->AddChild(NewSettingsFooter(row, btnCancel, btnSave));
     }
@@ -2302,7 +2301,7 @@ bool RestrictedUseWnd::Create(HWND owner) {
     auto* left = new HBox();
     left->gap = GetFont()->averageCharWidth;
     auto pad = Insets{4, 0, 4, 0};
-    btnSave = NewCtrlButton(hwnd, Tr("Save"), GetFont(), CtrlSurface::Dialog);
+    btnSave = NewCtrlButton(hwnd, Tr("Save"), GetFont(), CtrlSurface::Dialog, CtrlButton::Primary);
     btnSave->onClick = MkMethod1<RestrictedUseWnd, VirtMouseEvent*, &RestrictedUseWnd::OnSave>(this);
     saveLayout = new Padding(btnSave, pad);
     left->AddChild(saveLayout);

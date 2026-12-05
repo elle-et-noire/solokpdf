@@ -1628,11 +1628,11 @@ void MergePdfWnd::UpdateUI() {
     }
     int nSel = grid->SelectedCount();
     int nSelRemoved = grid->SelectedRemovedCount();
-    SetDlgButtonEnabled(btnRemove, DlgButtonStyle::Ghost, nSel > nSelRemoved);
-    SetDlgButtonEnabled(btnRestore, DlgButtonStyle::Ghost, nSelRemoved > 0);
+    SetDlgButtonEnabled(btnRemove, nSel > nSelRemoved);
+    SetDlgButtonEnabled(btnRestore, nSelRemoved > 0);
     bool canSave = nPages > nRemoved;
-    SetDlgButtonEnabled(btnSave, DlgButtonStyle::Outline, canSave);
-    SetDlgButtonEnabled(btnSaveAs, DlgButtonStyle::Filled, canSave);
+    SetDlgButtonEnabled(btnSave, canSave);
+    SetDlgButtonEnabled(btnSaveAs, canSave);
     info->Invalidate();
 }
 
@@ -1796,10 +1796,10 @@ bool InsertPosWnd::Create(HWND owner, Str what, int n, int afterPage) {
     footer->rtl = isRtl;
     footer->gap = DpiScale(kToolDlgGapDx);
     footer->AddChild(new Spacer(0, 0), 1);
-    auto* btnCancel = NewDlgButton(hwnd, Tr("Cancel"), fontText, DlgButtonStyle::Outline, false);
+    auto* btnCancel = NewDlgButton(hwnd, Tr("Cancel"), fontText, CtrlButton::Secondary);
     btnCancel->onClick = MkMethod1<InsertPosWnd, VirtMouseEvent*, &InsertPosWnd::OnCancel>(this);
     footer->AddChild(btnCancel);
-    auto* btnOk = NewDlgButton(hwnd, Tr("Add"), fontText, DlgButtonStyle::Filled, true);
+    auto* btnOk = NewDlgButton(hwnd, Tr("Add"), fontText, CtrlButton::Primary);
     btnOk->onClick = MkMethod1<InsertPosWnd, VirtMouseEvent*, &InsertPosWnd::OnOk>(this);
     footer->AddChild(btnOk);
     vbox->AddChild(new Padding(footer, DpiScaledInsets(kToolDlgFootPadDy, kToolDlgPadDx)));
@@ -2077,13 +2077,13 @@ bool MergePdfWnd::Create(MainWindow* w, WindowTab* tab) {
     footer->alignCross = CrossAxisAlign::CrossCenter;
     footer->rtl = IsUIRtl();
     footer->gap = DpiScale(kToolDlgGapDx);
-    btnAdd = NewDlgButton(hwnd, Tr("Add PDF..."), fontText, DlgButtonStyle::Ghost, false);
+    btnAdd = NewDlgButton(hwnd, Tr("Add PDF..."), fontText, CtrlButton::Secondary);
     btnAdd->onClick = MkMethod1<MergePdfWnd, VirtMouseEvent*, &MergePdfWnd::OnAdd>(this);
     footer->AddChild(btnAdd);
-    btnRemove = NewDlgButton(hwnd, Tr("Remove"), fontText, DlgButtonStyle::Ghost, false);
+    btnRemove = NewDlgButton(hwnd, Tr("Remove"), fontText, CtrlButton::Secondary);
     btnRemove->onClick = MkMethod1<MergePdfWnd, VirtMouseEvent*, &MergePdfWnd::OnRemove>(this);
     footer->AddChild(btnRemove);
-    btnRestore = NewDlgButton(hwnd, Tr("Restore"), fontText, DlgButtonStyle::Ghost, false);
+    btnRestore = NewDlgButton(hwnd, Tr("Restore"), fontText, CtrlButton::Secondary);
     btnRestore->onClick = MkMethod1<MergePdfWnd, VirtMouseEvent*, &MergePdfWnd::OnRestore>(this);
     footer->AddChild(btnRestore);
     info = new VirtCustom();
@@ -2091,13 +2091,13 @@ bool MergePdfWnd::Create(MainWindow* w, WindowTab* tab) {
     info->onPaint = MkFunc1(PaintMergeInfo, this);
     footer->AddChild(new Spacer(DpiScale(kToolDlgGapDx), 0));
     footer->AddChild(info, 1);
-    btnCancel = NewDlgButton(hwnd, Tr("Cancel"), fontText, DlgButtonStyle::Outline, false);
+    btnCancel = NewDlgButton(hwnd, Tr("Cancel"), fontText, CtrlButton::Secondary);
     btnCancel->onClick = MkMethod1<MergePdfWnd, VirtMouseEvent*, &MergePdfWnd::OnCancel>(this);
     footer->AddChild(btnCancel);
-    btnSave = NewDlgButton(hwnd, Tr("Save"), fontText, DlgButtonStyle::Outline, false);
+    btnSave = NewDlgButton(hwnd, Tr("Save"), fontText, CtrlButton::Secondary);
     btnSave->onClick = MkMethod1<MergePdfWnd, VirtMouseEvent*, &MergePdfWnd::OnSave>(this);
     footer->AddChild(btnSave);
-    btnSaveAs = NewDlgButton(hwnd, Tr("Save As..."), fontText, DlgButtonStyle::Filled, true);
+    btnSaveAs = NewDlgButton(hwnd, Tr("Save As..."), fontText, CtrlButton::Primary);
     btnSaveAs->onClick = MkMethod1<MergePdfWnd, VirtMouseEvent*, &MergePdfWnd::OnSaveAs>(this);
     footer->AddChild(btnSaveAs);
 

@@ -10,6 +10,7 @@
 #include "gui/win/WinGui.h"
 #include "gui/PlatformFont.h"
 #include "gui/Gfx.h"
+#include "gui/GuiColors.h"
 #include "gui/VirtCtrl.h"
 
 #include "Settings.h"
@@ -175,11 +176,11 @@ bool BrightnessContrastWnd::Create(MainWindow* mainWin) {
     AlignDlgLabels(labels);
     vbox->AddChild(NewDlgSection(rows));
 
-    auto* btnReset = NewDlgButton(hwnd, Tr("&Reset"), fontText, DlgButtonStyle::Ghost, false);
+    auto* btnReset = NewDlgButton(hwnd, Tr("&Reset"), fontText, CtrlButton::Secondary);
     btnReset->onClick = MkMethod1<BrightnessContrastWnd, VirtMouseEvent*, &BrightnessContrastWnd::OnReset>(this);
-    auto* btnCancel = NewDlgButton(hwnd, Tr("Cancel"), fontText, DlgButtonStyle::Outline, false);
+    auto* btnCancel = NewDlgButton(hwnd, Tr("Cancel"), fontText, CtrlButton::Secondary);
     btnCancel->onClick = MkMethod1<BrightnessContrastWnd, VirtMouseEvent*, &BrightnessContrastWnd::OnCancel>(this);
-    auto* btnOk = NewDlgButton(hwnd, Tr("OK"), fontText, DlgButtonStyle::Filled, true);
+    auto* btnOk = NewDlgButton(hwnd, Tr("OK"), fontText, CtrlButton::Primary);
     btnOk->onClick = MkMethod1<BrightnessContrastWnd, VirtMouseEvent*, &BrightnessContrastWnd::OnOk>(this);
     vbox->AddChild(NewDlgFooter(btnCancel, btnOk, btnReset));
     layout = vbox;

@@ -20,8 +20,9 @@ struct GfxDoubleBuffer;
 struct WindowBase;
 struct ControlBase;
 struct Tooltip;
-// GuiColors.h; {} is None
+// GuiColors.h; {} is None, Secondary
 enum class CtrlSurface : u8;
+enum class CtrlButton : u8;
 
 enum VirtFlags : u32 {
     vwfEnabled = 1 << 0,
@@ -744,22 +745,15 @@ struct VirtLink : VirtText {
     void OnMouseLeave();
 };
 
-enum class VirtButtonStyle {
-    Unstyled,
-    Filled,
-    Outline,
-    Ghost
-};
-
 struct VirtButton : VirtText {
     // colors: kColBtn*, defaulting to gColsBtnDefault when isDefault
     Insets textPadding{.top = 4, .right = 8, .bottom = 4, .left = 8};
     int cornerRadius = 0;
     // the background and border keep this far inside the bounds
     Insets bgInsets{};
-    VirtButtonStyle style = VirtButtonStyle::Unstyled;
     // not None: painted with the chrome look (ChromeCtrl.h) on this surface
     CtrlSurface ctrlSurface{};
+    CtrlButton ctrlButton{};
 
     VirtButton(Str s, PlatformFont* font = nullptr);
     ~VirtButton() override;
@@ -770,7 +764,6 @@ struct VirtButton : VirtText {
     void SetIsDefault(bool);
 
     Size GetIdealSize() override;
-    Color GetColor(int idx) const override;
     Color TextColor(Color bg) const;
     void Paint(VirtPaintCtx&) override;
     void OnMouseEnter();
@@ -783,8 +776,6 @@ struct VirtButton : VirtText {
 };
 
 VirtButton* AsVirtButton(ILayout*);
-
-void SetVirtButtonStyle(VirtButton* b, VirtButtonStyle style);
 
 struct VirtIconButton : VirtCtrl {
     // not owned; in SumatraPDF it comes from GetCachedPixmapForSvg()

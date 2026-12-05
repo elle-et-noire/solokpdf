@@ -135,11 +135,11 @@ bool InverseSearchWnd::Create(MainWindow* mainWin) {
     vbox->AddChild(new Padding(dropDown, pad));
     FillCommands();
 
-    btnHelp = NewDlgButton(hwnd, Tr("Help"), fontText, DlgButtonStyle::Ghost, false);
+    btnHelp = NewDlgButton(hwnd, Tr("Help"), fontText, CtrlButton::Secondary);
     btnHelp->onClick = MkMethod1<InverseSearchWnd, VirtMouseEvent*, &InverseSearchWnd::OnHelp>(this);
-    btnCancel = NewDlgButton(hwnd, Tr("Cancel"), fontText, DlgButtonStyle::Outline, false);
+    btnCancel = NewDlgButton(hwnd, Tr("Cancel"), fontText, CtrlButton::Secondary);
     btnCancel->onClick = MkMethod1<InverseSearchWnd, VirtMouseEvent*, &InverseSearchWnd::OnCancel>(this);
-    btnOk = NewDlgButton(hwnd, Tr("OK"), fontText, DlgButtonStyle::Filled, true);
+    btnOk = NewDlgButton(hwnd, Tr("OK"), fontText, CtrlButton::Primary);
     btnOk->onClick = MkMethod1<InverseSearchWnd, VirtMouseEvent*, &InverseSearchWnd::OnOk>(this);
     vbox->AddChild(NewDlgFooter(btnCancel, btnOk, btnHelp));
     layout = vbox;

@@ -10,6 +10,7 @@
 #include "gui/win/WinGui.h"
 #include "gui/PlatformFont.h"
 #include "gui/Gfx.h"
+#include "gui/GuiColors.h"
 #include "gui/VirtCtrl.h"
 
 #include "Settings.h"
@@ -107,14 +108,14 @@ bool OpenFromUrlWnd::Create(MainWindow* win) {
     row->AddChild(NewDlgLabel(Tr("Save to"), fontText, TextRole::Muted, kToolDlgRowDy));
     editDir = NewDlgEdit(hwnd, fontText, DownloadDirTemp(), 0);
     row->AddChild(editDir, 1);
-    btnBrowse = NewDlgButton(hwnd, Tr("Browse..."), fontText, DlgButtonStyle::Ghost, false);
+    btnBrowse = NewDlgButton(hwnd, Tr("Browse..."), fontText, CtrlButton::Secondary);
     btnBrowse->onClick = MkMethod1<OpenFromUrlWnd, VirtMouseEvent*, &OpenFromUrlWnd::OnBrowse>(this);
     row->AddChild(btnBrowse);
     vbox->AddChild(NewDlgSection(row));
 
-    btnCancel = NewDlgButton(hwnd, Tr("Cancel"), fontText, DlgButtonStyle::Outline, false);
+    btnCancel = NewDlgButton(hwnd, Tr("Cancel"), fontText, CtrlButton::Secondary);
     btnCancel->onClick = MkMethod1<OpenFromUrlWnd, VirtMouseEvent*, &OpenFromUrlWnd::OnCancel>(this);
-    btnOk = NewDlgButton(hwnd, Tr("Download"), fontText, DlgButtonStyle::Filled, true);
+    btnOk = NewDlgButton(hwnd, Tr("Download"), fontText, CtrlButton::Primary);
     btnOk->onClick = MkMethod1<OpenFromUrlWnd, VirtMouseEvent*, &OpenFromUrlWnd::OnOk>(this);
     vbox->AddChild(NewDlgFooter(btnCancel, btnOk));
     layout = vbox;

@@ -28,6 +28,7 @@ constexpr int kCtrlChevronDxDip = 20;
 static int CtrlPadXDip(CtrlRole role) {
     switch (role) {
         case CtrlRole::Button:
+        case CtrlRole::PrimaryButton:
             return 12;
         case CtrlRole::IconButton:
             return kCtrlPadYDip;
@@ -69,12 +70,30 @@ const Color* CtrlPalette(CtrlSurface surface) {
     }
 }
 
+// a primary button's hover step, on a light and on a dark fill
+constexpr int kPrimaryHoverShift = 14;
+constexpr int kPrimaryDarkHoverShift = 48;
+
+// A primary button is filled in the text color, a step off it under the mouse
+// and two steps when pressed
+static Color PrimaryFill(const Color* cols, CtrlLook look) {
+    Color fill = cols[kColCtrlText];
+    int step = IsLightColor(fill) ? kPrimaryHoverShift : kPrimaryDarkHoverShift;
+    if (look.pressed) {
+        return AccentColor(fill, 2 * step);
+    }
+    return look.hover ? AccentColor(fill, step) : fill;
+}
+
 // A field keeps its fill; a drop-down or button takes the hover and pressed
-// gray steps, like the toolbar's buttons
+// gray steps, like the toolbar's buttons; a primary button its own steps
 Color CtrlFillColor(CtrlSurface surface, CtrlRole role, CtrlLook look) {
     const Color* cols = CtrlPalette(surface);
     if (role == CtrlRole::Field || look.disabled) {
         return cols[kColCtrlFill];
+    }
+    if (role == CtrlRole::PrimaryButton) {
+        return PrimaryFill(cols, look);
     }
     if (look.pressed) {
         return cols[kColCtrlPressed];
@@ -82,9 +101,13 @@ Color CtrlFillColor(CtrlSurface surface, CtrlRole role, CtrlLook look) {
     return look.hover ? cols[kColCtrlHover] : cols[kColCtrlFill];
 }
 
-Color CtrlTextColor(CtrlSurface surface, CtrlLook look) {
+// a primary button's text is in the field's color, on the text color
+Color CtrlTextColor(CtrlSurface surface, CtrlLook look, CtrlRole role) {
     const Color* cols = CtrlPalette(surface);
-    return cols[look.disabled ? kColCtrlTextDisabled : kColCtrlText];
+    if (look.disabled) {
+        return cols[kColCtrlTextDisabled];
+    }
+    return cols[role == CtrlRole::PrimaryButton ? kColCtrlFill : kColCtrlText];
 }
 
 // The surface in the corners, the outline, the fill inside it. Focus turns the
@@ -110,6 +133,8 @@ void PaintCtrlFrame(Gfx* gfx, Rect r, CtrlSurface surface, CtrlRole role, const 
         edgeDx = m.ring;
     } else if (look.hover && role == CtrlRole::Field) {
         edge = cols[kColCtrlEdgeHover];
+    } else if (role == CtrlRole::PrimaryButton) {
+        edge = fill;
     }
     float radius = (float)m.radius;
     gfx->FillRoundShape(r, radius, edge);
@@ -304,9 +329,10 @@ void ApplyCtrlStyle(VirtButton* b, CtrlSurface surface, PlatformFont* font, int 
     b->SetColor(kColBtnBorder, cols[kColCtrlEdge]);
 }
 
-// a push button in the shared style on surface
-VirtButton* NewCtrlButton(HWND hwndForDpi, Str text, PlatformFont* font, CtrlSurface surface) {
+// a push button in the shared style on surface, filled when it is primary
+VirtButton* NewCtrlButton(HWND hwndForDpi, Str text, PlatformFont* font, CtrlSurface surface, CtrlButton kind) {
     auto* b = new VirtButton(text, font);
+    b->ctrlButton = kind;
     ApplyCtrlStyle(b, surface, font, DpiGetForHwnd(hwndForDpi));
     return b;
 }

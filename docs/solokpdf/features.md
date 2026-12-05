@@ -323,7 +323,11 @@ AI Chat's fields, drop-downs and buttons share one look (ADR-024,
 from the edge (buttons 12), a 1 DIP outline in the chrome line color with 4 DIP
 corners. Under the mouse a field's outline turns the hover edge, a drop-down or
 button takes the hover gray step, pressed the pressed step; keyboard focus is a
-2 DIP ring in the accent; disabled takes the disabled outline and text. A
+2 DIP ring in the accent; disabled takes the disabled outline and text. The
+redrawn dialogs' and Save Image's buttons are these buttons on the dialog
+color; the default action, which Enter clicks, is filled in the text color
+with the field color's text, a step lighter or darker under the mouse (before:
+their own filled, outlined and outline-less ghost buttons). A
 drop-down's arrow is the toolbar's chevron icon, and its whole 20 DIP arrow
 area opens the list (before: a 2 px line at 150%, and an editable one opened
 only from the narrower native button). They

@@ -11,7 +11,7 @@ struct Checkbox;
 struct PlatformFont;
 struct WindowBase;
 enum class TextRole;
-enum class VirtButtonStyle;
+enum class CtrlButton : u8;
 
 void ShowAddFavoriteDialog(MainWindow* win, Str filePath, int pageNo, Str pageLabel, Str name);
 struct Favorite;
@@ -120,12 +120,8 @@ struct Print_Advanced_Data {
 void ShowPDFScriptDialog(MainWindow* win);
 TempStr PDFScriptTestTemp(Str action, int idx, Str path, int* exitCodeOut);
 
-// the buttons of the redrawn dialogs: the one action filled with the text
-// color, Cancel outlined, the quiet ones plain words that fill on hover
-using DlgButtonStyle = VirtButtonStyle;
-VirtButton* NewDlgButton(HWND hwndForDpi, Str text, PlatformFont* font, DlgButtonStyle style, bool isDefault);
-// a filled button goes pale while disabled
-void SetDlgButtonEnabled(VirtButton* b, DlgButtonStyle style, bool enabled);
+VirtButton* NewDlgButton(HWND hwndForDpi, Str text, PlatformFont* font, CtrlButton kind);
+void SetDlgButtonEnabled(VirtButton* b, bool enabled);
 // the dialogs' UI font at `px`
 PlatformFont* DlgUiFont(int px);
 bool CreateToolDialog(WindowBase* w, HWND owner, Str title, PlatformFont* font, Color txt, Color bg);

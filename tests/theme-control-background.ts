@@ -410,7 +410,20 @@ async function checkDialogFields(dir: string, pdf: string): Promise<void> {
         if (classes.includes("Edit") && new Set([...combos, ...fields]).size > 1) {
           throw new Error(`${theme}: ${cmd} heights differ: drop-downs ${combos}, fields ${fields}`);
         }
-        console.log(`${theme}: ${cmd}: chrome ${counts.join(", ")}`);
+        // the buttons are the chrome's: outlined, the quiet ones too, and as tall as
+        // Page Grid's fields and drop-downs
+        const buttons = (await client.virtTree(getClassName(dialog))).filter(
+          (c) => c.hwnd === dialog && c.kind === "virtCtrlButton" && c.rect.dx > 0,
+        );
+        for (const b of buttons) {
+          const midY = b.rect.y + (b.rect.dy >> 1);
+          const [bg, edge] = [at(b.rect.x - 2, midY), at(b.rect.x, midY)];
+          if (edge === bg) throw new Error(`${theme}: ${cmd} button '${b.text}' has no outline: bg=${bg}`);
+          if (classes.includes("Edit") && combos.length > 0 && b.rect.dy !== combos[0]) {
+            throw new Error(`${theme}: ${cmd} button '${b.text}' dy=${b.rect.dy}, drop-downs ${combos[0]}`);
+          }
+        }
+        console.log(`${theme}: ${cmd}: chrome ${counts.join(", ")}, ${buttons.length} buttons`);
         postMessage(dialog, WM_CLOSE, 0, 0);
         await pollUntil(
           () => isWindowVisible(dialog),

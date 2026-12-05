@@ -223,10 +223,10 @@ void PDFScriptWnd::AddArg(Str value, Str hint) {
     auto* arg = new ScriptArgRow{this, label, edit, {}};
     VecAppend(rows, arg);
     SetArgLabel(arg, len(rows) - 1, hint);
-    auto* pick = NewDlgButton(hwnd, Tr("Browse..."), fontMeta, DlgButtonStyle::Ghost, false);
+    auto* pick = NewDlgButton(hwnd, Tr("Browse..."), fontMeta, CtrlButton::Secondary);
     pick->onClick = MkFunc0(PickScriptArg, arg);
     row->AddChild(pick);
-    auto* remove = NewDlgButton(hwnd, Tr("Remove"), fontMeta, DlgButtonStyle::Ghost, false);
+    auto* remove = NewDlgButton(hwnd, Tr("Remove"), fontMeta, CtrlButton::Secondary);
     remove->onClick = MkFunc0(QueueDeleteScriptArg, arg);
     row->AddChild(remove);
     argsBox->AddChild(row);
@@ -262,7 +262,7 @@ static void ScriptFinished(u64* runId, PDFScriptResult* result) {
         auto* wnd = gScriptWnd;
         wnd->running = false;
         wnd->run->SetText(Tr("Run Script"));
-        SetDlgButtonEnabled(wnd->run, DlgButtonStyle::Filled, true);
+        SetDlgButtonEnabled(wnd->run, true);
         wnd->examples->SetIsEnabled(true);
         wnd->output->SetText(str::LFToCRLFTemp(result->output));
         wnd->ShowOutput(len(result->output) > 0);
@@ -278,7 +278,7 @@ void PDFScriptWnd::OnRun(VirtMouseEvent*) {
     running = true;
     runId = ++gScriptRunId;
     run->SetText(Tr("Running..."));
-    SetDlgButtonEnabled(run, DlgButtonStyle::Filled, false);
+    SetDlgButtonEnabled(run, false);
     examples->SetIsEnabled(false);
     output->SetText({});
     ShowOutput(false);
@@ -442,7 +442,7 @@ void PDFScriptWnd::Create(MainWindow* owner, Str path) {
     auto* addRow = new HBox();
     addRow->alignCross = CrossAxisAlign::CrossCenter;
     addRow->rtl = isRtl;
-    add = NewDlgButton(hwnd, Tr("Add argument"), fontMeta, DlgButtonStyle::Ghost, false);
+    add = NewDlgButton(hwnd, Tr("Add argument"), fontMeta, CtrlButton::Secondary);
     add->onClick = MkMethod1<PDFScriptWnd, VirtMouseEvent*, &PDFScriptWnd::OnAdd>(this);
     // lines up with the fields; the button pads its own text by 8
     addRow->AddChild(new Spacer(DpiScale(kScriptLabelDx + kToolDlgGapDx) - add->textPadding.left, 0));
@@ -474,20 +474,20 @@ void PDFScriptWnd::Create(MainWindow* owner, Str path) {
     footer->rtl = isRtl;
     footer->gap = DpiScale(kToolDlgGapDx);
     footer->AddChild(NewKeyHint(fontMeta, StrL("Ctrl+Enter"), Tr("Run Script"), gColsRichTextMuted));
-    auto* showExamples = NewDlgButton(hwnd, Tr("Example Scripts"), fontText, DlgButtonStyle::Ghost, false);
+    auto* showExamples = NewDlgButton(hwnd, Tr("Example Scripts"), fontText, CtrlButton::Secondary);
     showExamples->onClick = MkMethod1<PDFScriptWnd, VirtMouseEvent*, &PDFScriptWnd::OnExamples>(this);
     footer->AddChild(showExamples);
-    auto* help = NewDlgButton(hwnd, Tr("Help"), fontText, DlgButtonStyle::Ghost, false);
+    auto* help = NewDlgButton(hwnd, Tr("Help"), fontText, CtrlButton::Secondary);
     help->onClick = MkMethod1<PDFScriptWnd, VirtMouseEvent*, &PDFScriptWnd::OnHelp>(this);
     footer->AddChild(help);
-    auto* reset = NewDlgButton(hwnd, Tr("Reset"), fontText, DlgButtonStyle::Ghost, false);
+    auto* reset = NewDlgButton(hwnd, Tr("Reset"), fontText, CtrlButton::Secondary);
     reset->onClick = MkMethod1<PDFScriptWnd, VirtMouseEvent*, &PDFScriptWnd::OnReset>(this);
     footer->AddChild(reset);
     footer->AddChild(new Spacer(0, 0), 1);
-    auto* cancel = NewDlgButton(hwnd, Tr("Cancel"), fontText, DlgButtonStyle::Outline, false);
+    auto* cancel = NewDlgButton(hwnd, Tr("Cancel"), fontText, CtrlButton::Secondary);
     cancel->onClick = MkMethod1<PDFScriptWnd, VirtMouseEvent*, &PDFScriptWnd::OnCancel>(this);
     footer->AddChild(cancel);
-    run = NewDlgButton(hwnd, Tr("Run Script"), fontText, DlgButtonStyle::Filled, true);
+    run = NewDlgButton(hwnd, Tr("Run Script"), fontText, CtrlButton::Primary);
     run->onClick = MkMethod1<PDFScriptWnd, VirtMouseEvent*, &PDFScriptWnd::OnRun>(this);
     footer->AddChild(run);
     body->AddChild(new Padding(footer, DpiScaledInsets(kToolDlgFootPadDy, kToolDlgPadDx)));

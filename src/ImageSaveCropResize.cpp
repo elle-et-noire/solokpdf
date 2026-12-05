@@ -18,6 +18,7 @@
 #include "gui/Gfx.h"
 #include "gui/GuiColors.h"
 #include "gui/VirtCtrl.h"
+#include "gui/win/ChromeCtrl.h"
 
 #if COMPILER_MSVC
 #pragma warning(disable : 4668)
@@ -89,7 +90,6 @@ constexpr int kRowPadding = 6;
 // the strip's padding, as the redrawn dialogs pad their footers
 constexpr int kButtonPadding = 16;
 constexpr int kStripPadDy = 10;
-constexpr int kStripBtnRadius = 4;
 // WM_TIMER id used to clear the transient "Copied to clipboard" info label
 constexpr UINT_PTR kCopyStatusTimerId = 1;
 constexpr UINT kCopyStatusTimeoutMs = 1500;
@@ -514,11 +514,13 @@ static void ImageEditApplyFont(ImageEditWindow* ew) {
     };
     setVirtFont(ew->staticPathLabel);
     setVirtFont(ew->staticInfoLabel);
-    setVirtFont(ew->btnBrowse);
-    setVirtFont(ew->btnSave);
-    setVirtFont(ew->btnCrop);
-    setVirtFont(ew->btnResize);
-    setVirtFont(ew->btnCopy);
+    // the buttons' height and padding follow the font and DPI
+    int dpi = DpiGetForHwnd(ew->hwnd);
+    VirtButton* buttons[] = {ew->btnBrowse, ew->btnSave, ew->btnCrop, ew->btnResize, ew->btnCopy};
+    for (VirtButton* b : buttons) {
+        setVirtFont(b);
+        ApplyCtrlStyle(b, CtrlSurface::Dialog, font, dpi);
+    }
     setWndFont(ew->destEdit);
     setWndFont(ew->dropFormat);
 }
@@ -2055,13 +2057,12 @@ void ImageEditWindow::WndProc(WindowBase::WndProcEvent* ev) {
     }
 }
 
-// the strip is drawn like the redrawn dialogs' footers, in the gui colors
+// the strip's buttons are the redrawn dialogs' ones
 static ImageEditButton* NewImageEditButton(ImageEditWindow* ew, Str text, const VirtMouseHandler& onClick,
-                                           VirtButtonStyle style) {
+                                           CtrlButton kind) {
     auto* b = new ImageEditButton(Str{}, ew->font);
-    SetVirtButtonStyle(b, style);
-    b->cornerRadius = DpiScale(kStripBtnRadius);
-    b->textPadding = DpiScaledInsets(5, 12);
+    b->ctrlButton = kind;
+    ApplyCtrlStyle(b, CtrlSurface::Dialog, ew->font, DpiGetForHwnd(ew->hwnd));
     b->SetLabel(text);
     b->onClick = onClick;
     return b;
@@ -2215,7 +2216,7 @@ void ShowImageEditWindow(HWND parent, ImageEditMode mode, Str filePath, Rendered
         SetWindowSubclass(edit->hwnd, WndProcDestEditSubclass, gDestEditSubclassId, (DWORD_PTR)ew);
         ew->destEdit = edit;
     }
-    ew->btnBrowse = NewImageEditButton(ew, StrL("..."), MkFunc0(OnBrowse, ew), VirtButtonStyle::Ghost);
+    ew->btnBrowse = NewImageEditButton(ew, StrL("..."), MkFunc0(OnBrowse, ew), CtrlButton::Secondary);
     if (!fromRenderedBitmap) {
         ew->staticPathLabel = NewVirtText({
             .s = filePath ? filePath : Str{},
@@ -2242,11 +2243,10 @@ void ShowImageEditWindow(HWND parent, ImageEditMode mode, Str filePath, Rendered
     });
 
     // buttons
-    ew->btnSave = NewImageEditButton(ew, HostTr(StrL("&Save")), MkFunc0(OnSave, ew), VirtButtonStyle::Filled);
-    ew->btnCrop = NewImageEditButton(ew, HostTr(StrL("&Crop")), MkFunc0(OnCropButton, ew), VirtButtonStyle::Ghost);
-    ew->btnResize =
-        NewImageEditButton(ew, HostTr(StrL("&Resize")), MkFunc0(OnResizeButton, ew), VirtButtonStyle::Ghost);
-    ew->btnCopy = NewImageEditButton(ew, HostTr(StrL("C&opy")), MkFunc0(OnCopyButton, ew), VirtButtonStyle::Outline);
+    ew->btnSave = NewImageEditButton(ew, HostTr(StrL("&Save")), MkFunc0(OnSave, ew), CtrlButton::Primary);
+    ew->btnCrop = NewImageEditButton(ew, HostTr(StrL("&Crop")), MkFunc0(OnCropButton, ew), CtrlButton::Secondary);
+    ew->btnResize = NewImageEditButton(ew, HostTr(StrL("&Resize")), MkFunc0(OnResizeButton, ew), CtrlButton::Secondary);
+    ew->btnCopy = NewImageEditButton(ew, HostTr(StrL("C&opy")), MkFunc0(OnCopyButton, ew), CtrlButton::Secondary);
 
     // format dropdown
     {

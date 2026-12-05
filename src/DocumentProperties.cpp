@@ -429,15 +429,15 @@ bool PropertiesWnd::Create(HWND parent) {
         footer->rtl = isRtl;
         footer->gap = DpiScale(kToolDlgGapDx);
         if (certs) {
-            btnViewCert = NewDlgButton(hwnd, Tr("View Certificate..."), fontText, DlgButtonStyle::Ghost, false);
+            btnViewCert = NewDlgButton(hwnd, Tr("View Certificate..."), fontText, CtrlButton::Secondary);
             btnViewCert->onClick = MkMethod1<PropertiesWnd, VirtMouseEvent*, &PropertiesWnd::ViewCertificate>(this);
             footer->AddChild(btnViewCert);
-            btnUpdateEutl = NewDlgButton(hwnd, Tr("Update EU Trusted List"), fontText, DlgButtonStyle::Ghost, false);
+            btnUpdateEutl = NewDlgButton(hwnd, Tr("Update EU Trusted List"), fontText, CtrlButton::Secondary);
             btnUpdateEutl->onClick = MkMethod1<PropertiesWnd, VirtMouseEvent*, &PropertiesWnd::UpdateEutl>(this);
             footer->AddChild(btnUpdateEutl);
         }
         footer->AddChild(new Spacer(0, 0), 1);
-        btnCopyToClipboard = NewDlgButton(hwnd, Tr("Copy To Clipboard"), fontText, DlgButtonStyle::Filled, true);
+        btnCopyToClipboard = NewDlgButton(hwnd, Tr("Copy To Clipboard"), fontText, CtrlButton::Primary);
         btnCopyToClipboard->onClick = MkMethod1<PropertiesWnd, VirtMouseEvent*, &PropertiesWnd::CopyToClipboard>(this);
         footer->AddChild(btnCopyToClipboard);
         vbox->AddChild(new Padding(footer, DpiScaledInsets(kToolDlgFootPadDy, kToolDlgPadDx)));

@@ -443,7 +443,7 @@ void SigBarUpdate(MainWindow* win) {
     icon->pixmap = VerdictPixmap(verdict, iconDx);
     row->AddChild(icon);
     row->AddChild(NewSigCaption(msg, font, txt), 1);
-    VirtButton* panel = NewDlgButton(hwnd, Tr("Signature Panel"), font, DlgButtonStyle::Ghost, false);
+    VirtButton* panel = NewDlgButton(hwnd, Tr("Signature Panel"), font, CtrlButton::Secondary);
     panel->onClick = MkFunc1(OnSigBarPanelClick, win);
     row->AddChild(panel);
     auto* close = new VirtCloseButton();
@@ -574,10 +574,10 @@ bool SignatureWnd::Create(MainWindow* w, const PdfSigEntry* e) {
 
     VirtButton* cert = nullptr;
     if (len(certDer) > 0) {
-        cert = NewDlgButton(hwnd, Tr("Show Signer's Certificate..."), fontText, DlgButtonStyle::Outline, false);
+        cert = NewDlgButton(hwnd, Tr("Show Signer's Certificate..."), fontText, CtrlButton::Secondary);
         cert->onClick = MkMethod1<SignatureWnd, VirtMouseEvent*, &SignatureWnd::OnShowCert>(this);
     }
-    VirtButton* close = NewDlgButton(hwnd, Tr("Close"), fontText, DlgButtonStyle::Filled, true);
+    VirtButton* close = NewDlgButton(hwnd, Tr("Close"), fontText, CtrlButton::Primary);
     close->onClick = MkMethod1<SignatureWnd, VirtMouseEvent*, &SignatureWnd::OnCloseClick>(this);
     vbox->AddChild(NewDlgFooter(nullptr, close, cert));
     layout = vbox;

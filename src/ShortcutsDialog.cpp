@@ -551,20 +551,20 @@ bool ShortcutsWnd::Create(MainWindow* mainWin) {
 
     auto* actions = new HBox();
     actions->gap = DpiScale(8);
-    auto* add = NewDlgButton(hwnd, Tr("Add key..."), font, DlgButtonStyle::Outline, false);
+    auto* add = NewDlgButton(hwnd, Tr("Add key..."), font, CtrlButton::Secondary);
     add->onClick = MkMethod1<ShortcutsWnd, VirtMouseEvent*, &ShortcutsWnd::OnAdd>(this);
     actions->AddChild(add);
-    removeButton = NewDlgButton(hwnd, Tr("Remove key"), font, DlgButtonStyle::Outline, false);
+    removeButton = NewDlgButton(hwnd, Tr("Remove key"), font, CtrlButton::Secondary);
     removeButton->onClick = MkMethod1<ShortcutsWnd, VirtMouseEvent*, &ShortcutsWnd::OnRemove>(this);
     actions->AddChild(removeButton);
-    auto* reset = NewDlgButton(hwnd, Tr("Reset to defaults"), font, DlgButtonStyle::Outline, false);
+    auto* reset = NewDlgButton(hwnd, Tr("Reset to defaults"), font, CtrlButton::Secondary);
     reset->onClick = MkMethod1<ShortcutsWnd, VirtMouseEvent*, &ShortcutsWnd::OnReset>(this);
     actions->AddChild(reset);
     vbox->AddChild(new Padding(actions, DpiScaledInsets(6, 8)));
 
-    auto* cancel = NewDlgButton(hwnd, Tr("Cancel"), font, DlgButtonStyle::Outline, false);
+    auto* cancel = NewDlgButton(hwnd, Tr("Cancel"), font, CtrlButton::Secondary);
     cancel->onClick = MkMethod1<ShortcutsWnd, VirtMouseEvent*, &ShortcutsWnd::OnCancel>(this);
-    auto* ok = NewDlgButton(hwnd, Tr("OK"), font, DlgButtonStyle::Filled, true);
+    auto* ok = NewDlgButton(hwnd, Tr("OK"), font, CtrlButton::Primary);
     ok->onClick = MkMethod1<ShortcutsWnd, VirtMouseEvent*, &ShortcutsWnd::OnOk>(this);
     okButton = ok;
     auto* footer = NewDlgRow();

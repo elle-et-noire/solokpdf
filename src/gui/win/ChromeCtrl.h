@@ -16,6 +16,8 @@ enum class CtrlRole {
     Field,
     DropDown,
     Button,
+    // a dialog's default action (CtrlButton::Primary)
+    PrimaryButton,
     IconButton,
 };
 
@@ -60,7 +62,7 @@ struct CtrlLook {
 CtrlMetrics GetCtrlMetrics(CtrlRole, PlatformFont*, int dpi);
 const Color* CtrlPalette(CtrlSurface);
 Color CtrlFillColor(CtrlSurface, CtrlRole, CtrlLook);
-Color CtrlTextColor(CtrlSurface, CtrlLook);
+Color CtrlTextColor(CtrlSurface, CtrlLook, CtrlRole = CtrlRole::Field);
 void PaintCtrlFrame(Gfx*, Rect, CtrlSurface, CtrlRole, const CtrlMetrics&, CtrlLook, Color fill = kColorUnset);
 void PaintCtrlChevron(Gfx*, Rect, const CtrlMetrics&, Color);
 void PaintCtrlCheck(Gfx*, Rect box, CtrlSurface, const CtrlMetrics&, CtrlLook, CtrlCheck, CtrlMark);
@@ -70,5 +72,5 @@ HDC CtrlFrameBuffer(ControlBase*, HDC, Size, u32 key, bool* repaint);
 extern int gCtrlFramePaints;
 void ApplyCtrlColors(ControlBase*);
 void ApplyCtrlStyle(VirtButton*, CtrlSurface, PlatformFont*, int dpi);
-VirtButton* NewCtrlButton(HWND hwndForDpi, Str text, PlatformFont*, CtrlSurface);
+VirtButton* NewCtrlButton(HWND hwndForDpi, Str text, PlatformFont*, CtrlSurface, CtrlButton = CtrlButton::Secondary);
 void ApplyCtrlStyle(VirtIconButton*, CtrlSurface, int dpi);
