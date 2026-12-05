@@ -304,6 +304,13 @@ row, or the text's own if lower) so they read as secondary to the titles
 (ADR-024; upstream: the titles' color). A selected row's page number keeps
 the selection's text color.
 `TocWrapText` wraps long titles to the sidebar width.
+A narrow window narrows the sidebar (ADR-024): the document keeps 480 DIP,
+or 3/5 of a window too narrow for that, and the sidebar may drop below its
+150 DIP minimum to allow it. Wrapped titles take more lines. `SidebarDx`
+keeps the width the user chose, which comes back when the window grows;
+the AI Chat panel likewise keeps `AIChatSidebarDx` and only shows narrower
+(at most half of what the sidebar leaves). Upstream kept 200 px for the
+document and saved the narrowed width as the new choice.
 Search matches are filtered without highlighting the matched text.
 
 The F12 bookmark row menu navigates to the clicked bookmark, copies its title

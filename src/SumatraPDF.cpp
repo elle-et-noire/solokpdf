@@ -7380,15 +7380,16 @@ static void ClearSlotDefer(HwndSlot* slot) {
     slot->winPos = nullptr;
 }
 
-// Keep x/width, apply the layout's y/height. Used on a live frame resize so
-// the sidebar is not nudged 1px when the caption-border inset changes.
+// Keep x, apply the layout's y/height and width. Used on a live frame resize so
+// the sidebar is not nudged 1px when the caption-border inset changes; the width
+// changes only when a narrow window clamps it (ADR-024).
 // A right sidebar follows the frame's right edge, so it takes x too (#6203).
-static void StretchHwndHeight(DeferWinPosHelper& dh, HWND hwnd, const Rect& want) {
+static void StretchHwndOnResize(DeferWinPosHelper& dh, HWND hwnd, const Rect& want) {
     if (!hwnd) {
         return;
     }
     Rect cur = ChildPosWithinParent(hwnd);
-    Rect next{cur.x, want.y, cur.dx, want.dy};
+    Rect next{cur.x, want.y, want.dx, want.dy};
     if (SidebarOnRightLayout()) {
         next.x = want.x;
     }
@@ -7514,6 +7515,21 @@ static bool SidebarFloats(MainWindow* win) {
         return false;
     }
     return win->uiState.sidebarTopVisible || win->uiState.sidebarBottomVisible;
+}
+
+// A narrow window keeps the document usable (ADR-024): it gets at least
+// kMinDocCanvasDip, or 3/5 of a frame too narrow for that, and the sidebar
+// gives way below its usual minimum. Wider windows leave the sidebar alone.
+constexpr int kMinDocCanvasDip = 480;
+
+static void SidebarDxLimits(int frameDx, int& minDx, int& maxDx) {
+    minDx = kSidebarMinDx;
+#if defined(SOLOKPDF_PDFIUM)
+    minDx = DpiScale(minDx);
+#endif
+    int docDx = std::min(DpiScale(kMinDocCanvasDip), frameDx * 3 / 5);
+    maxDx = std::max(frameDx - docDx, 0);
+    minDx = std::min(minDx, maxDx);
 }
 
 static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
@@ -7716,12 +7732,9 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
     SetVis(win->pageInfoBarSlot, infoBarRow);
     win->pageInfoBarSlot->dy = infoBarDy;
 
-    // leave at least this much canvas for the document when sidebar is open
-    constexpr int kMinDocCanvasDx = 200;
-    int minSidebarDx = kSidebarMinDx;
-#if defined(SOLOKPDF_PDFIUM)
-    minSidebarDx = DpiScale(minSidebarDx);
-#endif
+    int minSidebarDx = 0;
+    int maxSidebarDx = 0;
+    SidebarDxLimits(rc.dx, minSidebarDx, maxSidebarDx);
     int sidebarDxApplied = 0;
     if (sidebarVisible) {
         if (sidebarDx > 0) {
@@ -7736,11 +7749,12 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
         if (0 == sidebarDxApplied) {
             sidebarDxApplied = rc.dx / 4;
         }
-        // never too narrow; max leaves kMinDocCanvasDx for the document
-        // (was hard-capped at half the frame, which cut long favorite names)
-        int maxSidebarDx = std::max(minSidebarDx, rc.dx - kMinDocCanvasDx);
+        // win->sidebarDx is the width the user chose and is saved: a narrow
+        // window only narrows what is shown, so growing it brings that back
+        if (0 == win->sidebarDx) {
+            win->sidebarDx = sidebarDxApplied;
+        }
         sidebarDxApplied = limitValue(sidebarDxApplied, minSidebarDx, maxSidebarDx);
-        win->sidebarDx = sidebarDxApplied; // remember what's applied
     }
 
     // A live frame or splitter resize must not nudge the sidebar origin. The
@@ -7758,12 +7772,12 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
                 rc.dx = std::max(0, right - rc.x);
                 if (isFrameResize) {
 #if defined(SOLOKPDF_PDFIUM)
-                    sidebarDxApplied =
-                        limitValue(side.dx, minSidebarDx, std::max(minSidebarDx, rc.dx - kMinDocCanvasDx));
+                    SidebarDxLimits(rc.dx, minSidebarDx, maxSidebarDx);
+                    sidebarDxApplied = limitValue(win->sidebarDx, minSidebarDx, maxSidebarDx);
 #else
                     sidebarDxApplied = side.dx;
-#endif
                     win->sidebarDx = sidebarDxApplied;
+#endif
                 }
             }
         }
@@ -7797,13 +7811,14 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
 
     int aiChatDx = 0;
     if (aiChatVisible) {
-        aiChatDx = win->aiChatDx;
-        if (aiChatDx <= 0) {
-            aiChatDx = rc.dx * 3 / 8;
+        if (win->aiChatDx <= 0) {
+            win->aiChatDx = rc.dx * 3 / 8;
         }
+        // like the sidebar: the chosen width stays in win->aiChatDx, and
+        // below its minimum the panel still leaves half the room
         int availDx = rc.dx - (laySidebar ? sidebarDxApplied + kSplitterDx : 0);
-        aiChatDx = limitValue(aiChatDx, kSidebarMinDx, availDx / 2);
-        win->aiChatDx = aiChatDx;
+        int maxAiChatDx = std::max(availDx / 2, 0);
+        aiChatDx = limitValue(win->aiChatDx, std::min(kSidebarMinDx, maxAiChatDx), maxAiChatDx);
     }
 
     SetVis(win->sidebarTopSlot, layTop);
@@ -7862,13 +7877,13 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
     // Splitter drag: keep x/y/height, only stretch its width.
     if (isFrameResize) {
         if (layTop) {
-            StretchHwndHeight(dh, topHwnd, win->sidebarTopSlot->lastBounds);
+            StretchHwndOnResize(dh, topHwnd, win->sidebarTopSlot->lastBounds);
         }
         if (layMiddle) {
-            StretchHwndHeight(dh, middleHwnd, win->sidebarMiddleSlot->lastBounds);
+            StretchHwndOnResize(dh, middleHwnd, win->sidebarMiddleSlot->lastBounds);
         }
         if (layBottom) {
-            StretchHwndHeight(dh, bottomHwnd, win->sidebarBottomSlot->lastBounds);
+            StretchHwndOnResize(dh, bottomHwnd, win->sidebarBottomSlot->lastBounds);
         }
     } else if (isSplitterDrag) {
         if (layTop) {
@@ -9384,11 +9399,13 @@ static void OnSidebarSplitterMove(VirtSplitter::MoveEvent* ev) {
     // make sure to keep this in sync with the calculations in RelayoutFrame
     // note: without the min/max(..., curDx), the sidebar will be
     //       stuck at its width if it accidentally got too wide or too narrow
-    int curDx = win->sidebarDx; // don't read the toc box rect, it can be stale
-    int minDx = std::min(kSidebarMinDx, curDx);
-    // match RelayoutFrame: allow wider than half window (long Favorites names)
-    constexpr int kMinDocCanvasDx = 200;
-    int maxDx = std::max(rFrame.dx - kMinDocCanvasDx, curDx);
+    // the shown width, which a narrow window keeps below the chosen one
+    int curDx = win->sidebarTopSlot->dx; // don't read the toc box rect, it can be stale
+    int minDx = 0;
+    int maxDx = 0;
+    SidebarDxLimits(rFrame.dx, minDx, maxDx);
+    minDx = std::min(minDx, curDx);
+    maxDx = std::max(maxDx, curDx);
     if (sidebarDx < minDx || sidebarDx > maxDx) {
         ev->resizeAllowed = false;
         return;

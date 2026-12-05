@@ -4,13 +4,17 @@
 // rows tall as its lines; short ones keep one row. Without the setting every
 // row is one row tall.
 //
+// SolokPDF (ADR-024): a narrow window narrows the sidebar, more lines wrap, and
+// the chosen width comes back when the window grows and is the one saved.
+//
 // Run:  bun tests/issue-1139.ts [--no-build]
 
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlCommand, withControlledSumatra, type ControlClient } from "./control.ts";
 import { APP_NAME, assemblePdf, EXE, runStandalone, tmpPath, SETTINGS_FILE, USE_NG } from "./util.ts";
-import { sleep } from "./winapi.ts";
+import { killAndWait, launchControlled } from "./win-automation.ts";
+import { getWindowRect, moveWindow, sleep } from "./winapi.ts";
 
 const kLong =
   "A very long bookmark title that cannot possibly fit on a single line of the sidebar and has to wrap over several lines";
@@ -86,6 +90,80 @@ async function withToc(name: string, wrap: boolean, fn: (r: Rows) => void, sideb
   );
 }
 
+async function waitRows(client: ControlClient, ok: (r: Rows) => boolean): Promise<Rows | null> {
+  let r: Rows | null = null;
+  for (let i = 0; i < 50; i++) {
+    r = await tocRows(client);
+    if (r && r.rows.size === kTitles.length && ok(r)) break;
+    await sleep(100);
+  }
+  return r;
+}
+
+const kChosenDx = 300;
+const kWideDx = 1200;
+const kNarrowDx = 430;
+
+// the window narrowed to its minimum and grown back
+async function testNarrowWindow(): Promise<void> {
+  const dir = tmpPath("issue-1139-narrow-window");
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  const pdf = join(dir, "issue-1139.pdf");
+  writeFileSync(pdf, makePdf(), "latin1");
+  writeFileSync(
+    join(dir, SETTINGS_FILE),
+    `RestoreSession = false\nShowToc = true\nTocWrapText = true\nSidebarDx = ${kChosenDx}\nCheckForUpdates = false\n`,
+  );
+  const s = await launchControlled(["-appdata", dir, "-window-pos", `${kWideDx}x700@0x0`, pdf], { saveSettings: true });
+  const resize = async (dx: number) => {
+    const r = getWindowRect(s.frame);
+    moveWindow(s.frame, r.left, r.top, dx, r.bottom - r.top);
+    await s.client.waitForRenderIdle();
+    await sleep(200);
+    const it = (await s.client.layout("get")).items;
+    return { frame: it.frame!.rect.dx, sidebar: it.sidebarTop!.rect.dx, canvas: it.canvas!.rect.dx };
+  };
+  try {
+    await s.client.waitForRenderIdle();
+    const wide = await resize(kWideDx);
+    const wideRows = (await waitRows(s.client, () => true))?.rows.get(kLong) ?? 0;
+    if (wide.sidebar !== kChosenDx) {
+      throw new Error(`issue-1139: the sidebar is ${wide.sidebar}px in a wide window, want ${kChosenDx}`);
+    }
+
+    const narrow = await resize(kNarrowDx);
+    const at = `frame ${narrow.frame}, sidebar ${narrow.sidebar}, canvas ${narrow.canvas}`;
+    if (narrow.sidebar >= kChosenDx || narrow.canvas * 2 < narrow.frame) {
+      throw new Error(`issue-1139: a narrow window kept the sidebar wide: ${at}`);
+    }
+    const narrowRows = (await waitRows(s.client, (r) => r.rows.get(kLong)! > wideRows))?.rows.get(kLong) ?? 0;
+    if (narrowRows <= wideRows) {
+      throw new Error(`issue-1139: the long bookmark is ${narrowRows}px narrow, ${wideRows}px wide: ${at}`);
+    }
+
+    const grown = await resize(kWideDx);
+    if (grown.sidebar !== kChosenDx) {
+      throw new Error(`issue-1139: the sidebar came back ${grown.sidebar}px, want the chosen ${kChosenDx}`);
+    }
+
+    // quit narrow: the chosen width is the one saved
+    await resize(kNarrowDx);
+    await s.client.request(ControlCommand.Quit, []).catch(() => {});
+    await Promise.race([s.proc.exited, sleep(15000)]);
+    const settings = readFileSync(join(dir, SETTINGS_FILE), "utf8");
+    const saved = /^SidebarDx = (\d+)\r?$/m.exec(settings)?.[1];
+    const pos = /^WindowPos = -?\d+ -?\d+ (\d+) \d+\r?$/m.exec(settings)?.[1];
+    if (Number(pos) !== kNarrowDx) throw new Error(`issue-1139: settings not saved on quit (WindowPos dx ${pos})`);
+    if (Number(saved) !== kChosenDx) {
+      throw new Error(`issue-1139: saved SidebarDx = ${saved} after quitting narrow, want ${kChosenDx}`);
+    }
+  } finally {
+    s.client.close();
+    await killAndWait(s.proc);
+  }
+}
+
 export async function testit(): Promise<void> {
   if (!USE_NG && APP_NAME !== "SolokPDF") {
     for (const wrap of [false, true]) {
@@ -127,6 +205,10 @@ export async function testit(): Promise<void> {
     },
     600,
   );
+
+  if (APP_NAME === "SolokPDF") {
+    await testNarrowWindow();
+  }
 
   await withToc("nowrap", false, (r) => {
     for (const [t, dy] of r.rows) {
