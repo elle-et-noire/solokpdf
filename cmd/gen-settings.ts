@@ -299,6 +299,12 @@ const theme: Field[] = [
     "3.7",
   ),
   field("SelectionTextColor", Color, "", "text color of selected items; empty derives from the theme").ver("3.7"),
+  field(
+    "AccentColor",
+    Color,
+    "",
+    "color that marks selected items, toggled-on buttons and keyboard focus; if empty, a blue for a light or dark theme",
+  ).ver("3.7"),
   field("TextSelectionColor", Color, "", "document text selection overlay, #aarrggbb; empty uses the default"),
   field("SearchMatchColor", Color, "", "search result overlay, #aarrggbb; empty uses the default"),
   field("CurrentSearchMatchColor", Color, "", "current search result overlay, #aarrggbb; empty uses the default"),
@@ -1938,8 +1944,8 @@ const globalPrefs: Field[] = [
     "TocHighlightAllMatches",
     Bool,
     true,
-    "if true, highlight every bookmark / table-of-contents entry on the current page and its parent entries; " +
-      "if false, highlight only the current entry",
+    "if true, mark every bookmark / table-of-contents entry on the current page and its parent entries with a bar at its leading edge; " +
+      "if false, only the selected entry shows the current page",
   ).ver("3.7"),
   field(
     "AutoGenerateTOC",

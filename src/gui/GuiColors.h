@@ -157,6 +157,8 @@ enum {
     kColWinMainSelectedBg,
     kColWinComboText,
     kColWinComboBg,
+    // the keyboard focus ring; kColorUnset draws it in the control's text color
+    kColWinFocus,
     kColWinCount,
 };
 extern Color gColsWin[kColWinCount];

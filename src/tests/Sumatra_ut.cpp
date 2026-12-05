@@ -244,9 +244,16 @@ static void GhostButtonDisabledTest() {
         // neither has to beat the theme's own text (Solarized Dark's is 4.1)
         Color ctlBg = ThemeWindowControlBackgroundColor();
         float textRatio = ContrastRatio(ThemeWindowTextColor(), ctlBg);
-        Color selectionBg = ThemeSelectionBg(ctlBg);
-        Color selectionText = ThemeSelectionText(selectionBg, ThemeWindowTextColor());
-        utassert(ContrastRatio(selectionText, selectionBg) >= 4.5f);
+        // ADR-026: on every surface the selection's text and outline stay readable,
+        // and the fill takes the accent rather than the neutral pressed step
+        for (Color surface : {ctlBg, ThemeChromeColor(), ThemeRaisedColor()}) {
+            Color selectionBg = ThemeSelectionBg(surface);
+            Color selectionText = ThemeSelectionText(selectionBg, ThemeWindowTextColor());
+            Color edge = ThemeSelectionEdgeOn(surface);
+            utassert(ContrastRatio(selectionText, selectionBg) >= 4.5f);
+            utassert(ContrastRatio(edge, surface) >= 3.f);
+            utassert(selectionBg != ThemePressedColorOn(surface));
+        }
         utassert(MarkdownSelectionCss_UnitTest());
         utassert(ContrastRatio(ThemeWindowDarkerTextColor(), ctlBg) >= std::min(4.5f, textRatio) - 0.05f);
         utassert(ContrastRatio(ThemeWindowTextDisabledColor(), ctlBg) >= std::min(3.f, textRatio) - 0.05f);

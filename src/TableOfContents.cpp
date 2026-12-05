@@ -842,13 +842,18 @@ static void OnTocItemStyle(TreeView::ItemStyleEvent* ev) {
     if (!item) return;
     TreeView* tree = ev->treeView;
     MainWindow* win = FindMainWindowByHwnd(tree->hwnd);
-    bool selected = ev->selected || TocItemIsMultiHighlight(win, item);
-    if (selected && ev->selected && ev->focused && ThemeUsesHighContrastColors()) {
+    bool selected = ev->selected;
+    Color bg = IsSpecialColor(tree->bgColor) ? ThemeChromeColor() : tree->bgColor;
+    // the current page's entries and their parents take a bar, not the
+    // selection's fill, so the selection stays one row (ADR-026)
+    if (TocItemIsMultiHighlight(win, item)) {
+        ev->markColor = ThemeSelectionEdgeOn(bg);
+    }
+    if (selected && ev->focused && ThemeUsesHighContrastColors()) {
         ev->bgColor = GetSysColor(COLOR_HIGHLIGHT);
         ev->textColor = GetSysColor(COLOR_HIGHLIGHTTEXT);
         ev->focusOutline = true;
     } else if (selected) {
-        Color bg = IsSpecialColor(tree->bgColor) ? ThemeChromeColor() : tree->bgColor;
         Color text = IsSpecialColor(tree->textColor) ? ThemeWindowTextColor() : tree->textColor;
         ev->bgColor = ThemeSelectionBg(bg);
         ev->textColor = ThemeSelectionText(ev->bgColor, text);

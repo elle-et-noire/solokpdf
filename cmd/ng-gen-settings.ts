@@ -294,6 +294,12 @@ const theme: Field[] = [
     "3.7",
   ),
   field("SelectionTextColor", Color, "", "text color of selected items; empty derives from the theme").ver("3.7"),
+  field(
+    "AccentColor",
+    Color,
+    "",
+    "color that marks selected items, toggled-on buttons and keyboard focus; if empty, a blue for a light or dark theme",
+  ).ver("3.7"),
   field("TextSelectionColor", Color, "", "document text selection overlay, #aarrggbb; empty uses the default"),
   field("SearchMatchColor", Color, "", "search result overlay, #aarrggbb; empty uses the default"),
   field("CurrentSearchMatchColor", Color, "", "current search result overlay, #aarrggbb; empty uses the default"),

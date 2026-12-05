@@ -582,7 +582,7 @@ void MergeGrid::DrawCell(Gfx* gfx, int idx) {
     if (colFrame != kColorUnset) {
         gfx->FillRoundedRect(fr, radius, colFrame);
     } else if (idx == focusIdx && isFocused) {
-        gfx->FillRoundedRect(fr, radius, colBg, ThemeHotEdgeColor());
+        gfx->FillRoundedRect(fr, radius, colBg, ThemeFocusColorOn(colBg));
     }
 
     // the page is the thumbnail's size once rendered: rotated, it's landscape

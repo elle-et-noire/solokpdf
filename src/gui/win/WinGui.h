@@ -1091,6 +1091,8 @@ struct TreeView : ControlBase {
         bool focused = false;
         bool hot = false;
         bool focusOutline = false;
+        // a bar at the row's leading edge; kColorUnset for none
+        Color markColor = kColorUnset;
     };
 
     struct ClickEvent {

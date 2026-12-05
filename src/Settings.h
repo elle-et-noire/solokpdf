@@ -166,6 +166,9 @@ struct Theme {
     ParsedColor selectionBackgroundColor;
     // text color of selected items; empty derives from the theme
     ParsedColor selectionTextColor;
+    // color that marks selected items, toggled-on buttons and keyboard
+    // focus; if empty, a blue for a light or dark theme
+    ParsedColor accentColor;
     // document text selection overlay, #aarrggbb; empty uses the default
     ParsedColor textSelectionColor;
     // search result overlay, #aarrggbb; empty uses the default
@@ -1412,9 +1415,9 @@ struct Settings {
     // if true, long bookmark / table-of-contents entries wrap to the
     // sidebar's width instead of being cut off
     bool tocWrapText;
-    // if true, highlight every bookmark / table-of-contents entry on the
-    // current page and its parent entries; if false, highlight only the
-    // current entry
+    // if true, mark every bookmark / table-of-contents entry on the
+    // current page and its parent entries with a bar at its leading edge;
+    // if false, only the selected entry shows the current page
     bool tocHighlightAllMatches;
     // if true, show a list of frequently read documents when no document
     // is loaded

@@ -164,6 +164,9 @@ struct Theme {
     ParsedColor selectionBackgroundColor;
     // text color of selected items; empty derives from the theme
     ParsedColor selectionTextColor;
+    // color that marks selected items, toggled-on buttons and keyboard
+    // focus; if empty, a blue for a light or dark theme
+    ParsedColor accentColor;
     // document text selection overlay, #aarrggbb; empty uses the default
     ParsedColor textSelectionColor;
     // search result overlay, #aarrggbb; empty uses the default

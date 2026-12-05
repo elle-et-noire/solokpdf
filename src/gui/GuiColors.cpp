@@ -145,6 +145,7 @@ void GuiSetDefaultColorsFromSystem() {
     // the system's own combobox colors
     gColsWin[kColWinComboText] = kColorUnset;
     gColsWin[kColWinComboBg] = kColorUnset;
+    gColsWin[kColWinFocus] = kColorUnset;
 
     gColsEdit[kColEditBottomBorder] = edge;
     GuiDeriveRolePalettes();

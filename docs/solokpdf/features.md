@@ -295,10 +295,11 @@ the current page's bookmark and search. Clearing an active search restores
 the full tree. The row, blank space and header menus offer current-item
 highlighting, page labels and title wrapping.
 
-A hovered toolbar or sidebar button is filled halfway from its surface to the
-selection color (`ThemeHoverColorOn`), so hover and toggled-on read as two
-steps of one color; a toggled-on button keeps the selection color under the
-mouse (upstream: it took the hover color).
+A hovered toolbar or sidebar button is filled with a gray step of its surface
+(`ThemeHoverColorOn`); a toggled-on one (the shown sidebar view, Edit PDF, the
+zoom mode) takes the accent's selection fill (ADR-026, see
+[Selection colors](#selection-colors)) and keeps it under the mouse (upstream:
+it took the hover color).
 
 Toolbar buttons light up in a rounded box 2 DIP inside their neighbors and 4
 DIP inside the bar's top and bottom (upstream: the full button, edge to edge).
@@ -333,7 +334,11 @@ The virtual trees use the existing `TreeModel` and support `Scrollbars` modes
 keyboard navigation, UI Automation and MSAA. The scroll area reaches the
 document area's bottom, with 4 DIP padding below the last row.
 `TocHighlightAllMatches = false` highlights only the current bookmark, as in 3.6
-(upstream: every bookmark on the current page and its parents, always).
+(upstream: every bookmark on the current page and its parents, always). With
+it on, those bookmarks get a 3-DIP accent bar at the row's leading edge,
+half a line tall, in the selection outline's color; only the selected row
+takes the selection fill (ADR-026; upstream and before: all of them took the
+fill, so several rows looked selected).
 To switch modes, right-click a row, blank space or the Bookmarks header and
 choose **Highlight Only the Current Item**. The checkmark follows the setting
 in Advanced Settings and the `=` palette.
@@ -358,9 +363,10 @@ Use the [test setup](testing.md#virtual-sidebar-trees) and
 Home list rows, Home thumbnails and F12 page thumbnails show a selection as
 in Windows 11 and macOS: the selection color (`ThemeSelectionBg`, from
 `SelectionBackgroundColor` when the theme sets it) behind the entry, and a
-2-DIP rounded outline in that color's own hue, mixed toward the text color
-until it stands out from the surface by 3:1 (`ThemeSelectionEdgeOn`, WCAG
-1.4.11; the fill alone is 1.35). The fill takes the hover fill's shape: the
+2-DIP rounded outline in that color's own hue, mixed toward the accent (toward
+the text color for a theme's own `SelectionBackgroundColor`) until it stands
+out from the surface by 3:1 (`ThemeSelectionEdgeOn`, WCAG 1.4.11; the fill
+alone is 1.35). The fill takes the hover fill's shape: the
 row in the list, the cell and caption in Home thumbnails, the gap between the
 page and its outline in F12; it never tints a page image. The selected entry's
 text takes `SelectionTextColor`, as in the bookmarks. High contrast mode uses
@@ -372,20 +378,25 @@ Fluent keyboard focus visual, too harsh as a lasting selection mark (E94).
 On Home the selection marks the entry chosen by a click, the arrow keys or the
 filter; hovering no longer moves it (upstream did, so the mouse took the
 selection from the keys). A hovered Home entry gets a fill of its own, as in
-Explorer: the hover step on Home's background (`ThemeHoverColorOn`, half the
-selection step). Selected and hovered, it keeps the selection look, as the
+Explorer: a gray step of Home's background (`ThemeHoverColorOn`, half the
+pressed step). Selected and hovered, it keeps the selection look, as the
 bookmarks do: hover adds no third shade. The selection hides while the search
 box has the focus (as upstream; Enter there opens nothing); the hover fill
 stays. Home file entries have no tooltips in either view. On hover, F12 page
-thumbnails get the selection outline at half strength with no fill: a 2-DIP ring in
-its hue, mixed from the sidebar until it stands out by the square root of the
-outline's ratio (`ThemeHoverEdgeOn`, about 1.75:1 against 3:1; E95). E92's
+thumbnails get a ring at the selection outline's place and half its strength
+with no fill: a 2-DIP ring mixed from the sidebar toward the text color until
+it stands out by the square root of the outline's ratio (`ThemeHoverEdgeOn`,
+about 1.75:1 against 3:1; E95). Like every hover it is gray (ADR-026; E95
+gave it the outline's hue, which was gray too before the accent). E92's
 hover fill there, 1.13:1 in a 4-DIP band, was hard to see. The current page
 keeps its selection look when hovered, and leaving the sidebar clears it
 (E92). Page thumbnails keep their thin frame; the selection outline sits
 four DPI-scaled pixels outside the page. The sidebar reserves room for the
 outline at its edges and between rows. Neither Home nor the sidebar has a
-separate keyboard focus ring.
+separate keyboard focus ring. Focus rings that exist (dialog buttons, the
+dashed ring of a focused list, the Merge grid's focused page) take the
+accent's outline color (`ThemeFocusColorOn`, upstream: the text color or
+`HotEdgeColor`).
 
 The command palette and the floating selection toolbar are the topmost layer,
 so they take a raised surface (`ThemeRaisedColor`), lighter than the canvas
@@ -417,20 +428,80 @@ is adjusted to contrast 4.5 with that background. Explicit colors are respected.
 Windows high contrast mode uses its system selection colors. Native edit controls,
 HTML, CHM and the manual use their own selection colors.
 
-The fallback selection background stands out equally in every theme, in the
-surface's own hue. Upstream shifted the background's HSL lightness by 25 to 45
-units, which made saturated themes garish (Solarized Dark a bright teal, Greeny
-a bright green); picking a palette color instead mostly picked `EdgeColor`, a
-line color, too strong and sometimes off-hue (Solarized Light's gray-blue).
+Selections, toggled-on buttons and focus rings take each theme's accent
+(ADR-026, `ThemeStateAccentColor`). `AccentColor` (new theme field) sets it;
+user themes without it get Light's blue on a light canvas, Dark's on a dark
+one. The fallback selection background is its surface mixed toward the accent
+by the first 1% step that stands out by 1.35 (at most halfway, then on toward
+the text color, so an accent as light as the surface never fills a row), so it
+stands out equally in every theme in the accent's hue. Hover stays a gray step
+of the surface: halfway to the pressed step, the surface mixed toward the text
+color to 1.35 (`ThemePressedColorOn`). Before ADR-026 the selection was that
+gray step too, 1.35 from toolbars and trees in their own hue, and hard to see.
+The accent is not the app icon's yellow of reading progress and search matches
+(`ThemeAccentColor`); text selection on the page, search matches and
+annotation colors keep their own colors.
 
-Every list and button that marks a selection or a hover takes these two steps
+| Theme                | `AccentColor` | Selection on chrome | On canvas / dialogs |
+| -------------------- | ------------- | ------------------- | ------------------- |
+| Light                | #0f6cbd       | #b5cadd             | #bed3e6             |
+| Dark                 | #4c9ee8       | #2c3b49             | #122638             |
+| Light Warm           | #0b62c4       | #aebfcc             | #bac9d5             |
+| Light Gray           | #1f5fbf       | #a4b3ca             | #bdcbe1             |
+| Dark from 3.5        | #5aa8d8       | #374f5d             | #304856             |
+| Charcoal             | #3794ff       | #3b516c             | #2f435b             |
+| Solarized Light      | #268bd2       | #b7cfd6             | #c3d9de             |
+| Solarized Dark       | #268bd2       | #083950             | #09415a             |
+| Dracula              | #bd93f9       | #554f6b             | #413c57             |
+| Nebula               | #91ddff       | #2b3349             | #232d44             |
+| Greeny               | #a2e53b       | #577131             | #5e7a34             |
+| Choco                | #6c6cf0       | #42314b             | #3c2a44             |
+| Choco Navy           | #5fa8d3       | #213a4d             | #193447             |
+| Purpy                | #c792ea       | #4d3756             | #462f50             |
+| Purpy Slate          | #c792ea       | #443d52             | #3c354b             |
+| One Dark             | #61afef       | #3f5061             | #324254             |
+| Monokai              | #ae81ff       | #564c64             | #41394c             |
+| Nord                 | #88c0d0       | #43515e             | #3c4956             |
+| GitHub Dark          | #388bfd       | #203553             | #172d4c             |
+| Catppuccin Mocha     | #89b4fa       | #373e55             | #2e354d             |
+| Tokyo Night          | #7aa2f7       | #3d455c             | #2b334c             |
+| Gruvbox              | #4a8fe0       | #374658             | #2f3f50             |
+| Night Owl            | #82aaff       | #304661             | #172f4c             |
+| Ayu                  | #59c2ff       | #223544             | #182d3c             |
+| Palenight            | #82aaff       | #45506c             | #38425f             |
+| Catppuccin Latte     | #1e66f5       | #b4c7ec             | #bfd1f5             |
+| Catppuccin Frappe    | #8caaee       | #47506a             | #404863             |
+| Catppuccin Macchiato | #8aadf4       | #3c445e             | #343c58             |
+| Gruvbox Light        | #076678       | #bdcaaf             | #c8d4b6             |
+| Everforest Light     | #3a94c5       | #b8cfd2             | #c4dada             |
+| Rose Pine Dawn       | #8a5cc4       | #d4c4d9             | #decee3             |
+| Sepia                | #0b62c4       | #b7c4cb             | #c3cfd4             |
+
+On the chrome, the canvas and the raised surface of every built-in theme the
+fill stands out by 1.35 to 1.39, its text by 4.69 or more and its outline by
+3.00 or more; the Debug unit tests check those floors. The accents come from
+each theme's palette where one fits (Solarized's blue, Dracula's purple,
+Nord's frost) and are restrained blues for Light and Dark. Warm canvases
+(Choco, Gruvbox, Rose Pine Dawn) take a stronger blue or violet, since their
+palette blues mix to gray there; Greeny keeps its lime. Fills stay dark on
+dark themes, so saturated ones (Solarized Dark, Greeny) don't glare.
+
+The fallback selection background used to be the surface's own hue. Upstream
+shifted the background's HSL lightness by 25 to 45 units, which made saturated
+themes garish (Solarized Dark a bright teal, Greeny a bright green); picking a
+palette color instead mostly picked `EdgeColor`, a line color, too strong and
+sometimes off-hue (Solarized Light's gray-blue).
+
+Every list and button that marks a selection or a hover takes these steps
 on its own background, where each used to shift the lightness by its own amount
 (14 to 45 units): the command palette, the find results, the files-in-folder and
 annotation lists, Advanced Settings and the other dialogs' lists, the Merge
 grid, the Home page's view buttons, the minimize and maximize buttons, the
-sidebar splitters and dialog buttons (resting at the hover step, the default
-one at the selection). Slider tracks and the Home list's separators take
-`EdgeColor`. Context menus aren't ours to color: Windows draws them.
+sidebar splitters and dialog buttons. Dialog buttons rest at the hover step and
+light up to the gray pressed step, the default one a step further; the minimize,
+maximize and menu buttons press to it too. Slider tracks and the Home list's
+separators take `EdgeColor`. Context menus aren't ours to color: Windows draws
+them.
 
 The built-in themes' `EdgeColor` (borders, dividers, scrollbar thumbs) stands
 out from the canvas by contrast 1.7 to 2 and from fields by 1.3 or more.

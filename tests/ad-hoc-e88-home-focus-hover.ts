@@ -3,7 +3,8 @@
 // the focus, and the selection outline stays where the keys put it (list and
 // thumbnails, Light and Dark). E90: plain keys on Home run their shortcuts;
 // Ctrl+F, or / with Vim keys, starts a search. E94: the selected entry takes
-// the selection color with a same-hue outline at 3:1; hover is half of it.
+// the selection color with a same-hue outline at 3:1; hover is a gray step of
+// the background (ADR-026: the accent marks only the selection).
 import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlCommand, type ControlClient, type HomeSelection, waitForHome } from "./control.ts";
@@ -129,13 +130,14 @@ async function checkSelected(
   check(err === "", `${what}: ${err}`);
 }
 
-// hover is halfway from the background to the selection color
+// hover is a gray step of the background (Light and Dark are gray), not the selection
 function checkHoverFill(fill: number, bg: number, sel: number, what: string) {
-  for (let shift = 0; shift < 24; shift += 8) {
-    const want = (((bg >> shift) & 0xff) + ((sel >> shift) & 0xff)) / 2;
-    const got = (fill >> shift) & 0xff;
-    check(Math.abs(got - want) <= 1, `${what}: hover fill ${hex(fill)} is not halfway from ${hex(bg)} to ${hex(sel)}`);
-  }
+  const d = [0, 8, 16].map((shift) => ((fill >> shift) & 0xff) - ((bg >> shift) & 0xff));
+  const gray = d[0] !== 0 && Math.max(...d) - Math.min(...d) <= 2;
+  check(
+    gray && fill !== sel,
+    `${what}: hover fill ${hex(fill)} is not a gray step from ${hex(bg)} (selection ${hex(sel)})`,
+  );
 }
 
 // a point inside an entry's hover fill but outside its page / row content and
@@ -147,7 +149,7 @@ function fillPoint(r: number[], mode: "list" | "thumbnails"): [number, number] {
 }
 
 // Arrow keys select entry A, the mouse moves onto entry B: the selection stays
-// on A, B is hovered and filled with half the selection step, not over its
+// on A, B is hovered and filled with a gray step, not over its
 // thumbnail image. Hovering A keeps its selection look. Then the search box
 // takes the focus: the selection hides (Enter there opens nothing) and B keeps
 // its fill.

@@ -649,6 +649,7 @@ static const FieldInfo gThemeFields[] = {
     {offsetof(Theme, linkColor), SettingType::Color, (intptr_t)""},
     {offsetof(Theme, selectionBackgroundColor), SettingType::Color, (intptr_t)""},
     {offsetof(Theme, selectionTextColor), SettingType::Color, (intptr_t)""},
+    {offsetof(Theme, accentColor), SettingType::Color, (intptr_t)""},
     {offsetof(Theme, textSelectionColor), SettingType::Color, (intptr_t)""},
     {offsetof(Theme, searchMatchColor), SettingType::Color, (intptr_t)""},
     {offsetof(Theme, currentSearchMatchColor), SettingType::Color, (intptr_t)""},
@@ -673,18 +674,19 @@ static const StructInfo gThemeInfo = {
     (u16)dimof(gThemeFields),
     gThemeFields,
     "Name\0TextColor\0BackgroundColor\0ControlBackgroundColor\0ActiveTabBackgroundColor\0InactiveTabBackgroundColor\0Ch"
-    "romeBackgroundColor\0LinkColor\0SelectionBackgroundColor\0SelectionTextColor\0TextSelectionColor\0SearchMatchColor"
-    "\0CurrentSearchMatchColor\0DisabledTextColor\0DarkerTextColor\0HotBackgroundColor\0EdgeColor\0HotEdgeColor\0Disabl"
-    "edEdgeColor\0ErrorBackgroundColor\0NotificationBackgroundColor\0NotificationHighlightColor\0NotificationHighlightT"
-    "extColor\0HoverPreviewBackgroundColor\0HoverPreviewEdgeColor\0ScrollbarColor\0ScrollbarThumbColor\0ColorizeControl"
-    "s",
+    "romeBackgroundColor\0LinkColor\0SelectionBackgroundColor\0SelectionTextColor\0AccentColor\0TextSelectionColor\0Sea"
+    "rchMatchColor\0CurrentSearchMatchColor\0DisabledTextColor\0DarkerTextColor\0HotBackgroundColor\0EdgeColor\0HotEdge"
+    "Color\0DisabledEdgeColor\0ErrorBackgroundColor\0NotificationBackgroundColor\0NotificationHighlightColor\0Notificat"
+    "ionHighlightTextColor\0HoverPreviewBackgroundColor\0HoverPreviewEdgeColor\0ScrollbarColor\0ScrollbarThumbColor\0Co"
+    "lorizeControls",
     "name of the theme, as shown in the Settings / Theme menu\0color of text in menus, toolbar, tabs and "
     "sidebars\0background color of the window around the document\0background color of toolbar, tabs, sidebars and "
     "dialogs\0background color of the active tab; if empty, uses ControlBackgroundColor\0background color of inactive "
     "tabs; if empty, derived from ControlBackgroundColor\0background color of the toolbar, the sidebar and the AI chat "
     "panel; if empty, derived from BackgroundColor, InactiveTabBackgroundColor and TextColor\0color of clickable links "
     "in the UI\0background color of selected items; empty derives from the theme\0text color of selected items; empty "
-    "derives from the theme\0document text selection overlay, #aarrggbb; empty uses the default\0search result "
+    "derives from the theme\0color that marks selected items, toggled-on buttons and keyboard focus; if empty, a blue "
+    "for a light or dark theme\0document text selection overlay, #aarrggbb; empty uses the default\0search result "
     "overlay, #aarrggbb; empty uses the default\0current search result overlay, #aarrggbb; empty uses the "
     "default\0color of disabled (grayed out) text; if empty, derived from the colors above\0color of secondary / muted "
     "text like the page label; if empty, derived from the colors above\0background color of a control the mouse is "
@@ -701,7 +703,7 @@ static const StructInfo gThemeInfo = {
     "EdgeColor is too close to ScrollbarColor\0if true, apply the theme colors to Windows controls and window areas "
     "too",
     false};
-static_assert(dimof(gThemeFields) == 28);
+static_assert(dimof(gThemeFields) == 29);
 
 static const FieldInfo gTabFileFields[] = {
     {offsetof(TabFile, path), SettingType::String, (intptr_t)""},
@@ -1523,6 +1525,7 @@ static const FieldInfo gTheme_1_Fields[] = {
     {offsetof(Theme, linkColor), SettingType::Color, (intptr_t)""},
     {offsetof(Theme, selectionBackgroundColor), SettingType::Color, (intptr_t)""},
     {offsetof(Theme, selectionTextColor), SettingType::Color, (intptr_t)""},
+    {offsetof(Theme, accentColor), SettingType::Color, (intptr_t)""},
     {offsetof(Theme, textSelectionColor), SettingType::Color, (intptr_t)""},
     {offsetof(Theme, searchMatchColor), SettingType::Color, (intptr_t)""},
     {offsetof(Theme, currentSearchMatchColor), SettingType::Color, (intptr_t)""},
@@ -1547,18 +1550,19 @@ static const StructInfo gTheme_1_Info = {
     (u16)dimof(gTheme_1_Fields),
     gTheme_1_Fields,
     "Name\0TextColor\0BackgroundColor\0ControlBackgroundColor\0ActiveTabBackgroundColor\0InactiveTabBackgroundColor\0Ch"
-    "romeBackgroundColor\0LinkColor\0SelectionBackgroundColor\0SelectionTextColor\0TextSelectionColor\0SearchMatchColor"
-    "\0CurrentSearchMatchColor\0DisabledTextColor\0DarkerTextColor\0HotBackgroundColor\0EdgeColor\0HotEdgeColor\0Disabl"
-    "edEdgeColor\0ErrorBackgroundColor\0NotificationBackgroundColor\0NotificationHighlightColor\0NotificationHighlightT"
-    "extColor\0HoverPreviewBackgroundColor\0HoverPreviewEdgeColor\0ScrollbarColor\0ScrollbarThumbColor\0ColorizeControl"
-    "s",
+    "romeBackgroundColor\0LinkColor\0SelectionBackgroundColor\0SelectionTextColor\0AccentColor\0TextSelectionColor\0Sea"
+    "rchMatchColor\0CurrentSearchMatchColor\0DisabledTextColor\0DarkerTextColor\0HotBackgroundColor\0EdgeColor\0HotEdge"
+    "Color\0DisabledEdgeColor\0ErrorBackgroundColor\0NotificationBackgroundColor\0NotificationHighlightColor\0Notificat"
+    "ionHighlightTextColor\0HoverPreviewBackgroundColor\0HoverPreviewEdgeColor\0ScrollbarColor\0ScrollbarThumbColor\0Co"
+    "lorizeControls",
     "name of the theme, as shown in the Settings / Theme menu\0color of text in menus, toolbar, tabs and "
     "sidebars\0background color of the window around the document\0background color of toolbar, tabs, sidebars and "
     "dialogs\0background color of the active tab; if empty, uses ControlBackgroundColor\0background color of inactive "
     "tabs; if empty, derived from ControlBackgroundColor\0background color of the toolbar, the sidebar and the AI chat "
     "panel; if empty, derived from BackgroundColor, InactiveTabBackgroundColor and TextColor\0color of clickable links "
     "in the UI\0background color of selected items; empty derives from the theme\0text color of selected items; empty "
-    "derives from the theme\0document text selection overlay, #aarrggbb; empty uses the default\0search result "
+    "derives from the theme\0color that marks selected items, toggled-on buttons and keyboard focus; if empty, a blue "
+    "for a light or dark theme\0document text selection overlay, #aarrggbb; empty uses the default\0search result "
     "overlay, #aarrggbb; empty uses the default\0current search result overlay, #aarrggbb; empty uses the "
     "default\0color of disabled (grayed out) text; if empty, derived from the colors above\0color of secondary / muted "
     "text like the page label; if empty, derived from the colors above\0background color of a control the mouse is "
@@ -1575,7 +1579,7 @@ static const StructInfo gTheme_1_Info = {
     "EdgeColor is too close to ScrollbarColor\0if true, apply the theme colors to Windows controls and window areas "
     "too",
     false};
-static_assert(dimof(gTheme_1_Fields) == 28);
+static_assert(dimof(gTheme_1_Fields) == 29);
 
 static const FieldInfo gThemesFields[] = {
     {offsetof(Themes, themes), SettingType::Array, (intptr_t)&gTheme_1_Info},

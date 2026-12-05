@@ -48,13 +48,13 @@ function makePdf(): string {
 const hex = (c: number) =>
   "#" + [c & 0xff, (c >> 8) & 0xff, (c >> 16) & 0xff].map((v) => v.toString(16).padStart(2, "0")).join("");
 
-// a row's fill at its left edge (left of the title) and at its right end
-// (past the title; page numbers are off)
+// a row's fill left of the title, past the current-position bar at the edge,
+// and at its right end (past the title; page numbers are off)
 function rowEnds(tree: SidebarTree, row: number): [number, number] {
   const dy = sidebarItemHeight(tree);
   const dx = getClientRect(tree.hwnd).right;
   const y = row * dy + Math.floor(dy / 2);
-  const left = readWindowDCRow(tree.hwnd, 2, y, 1)[0]!;
+  const left = readWindowDCRow(tree.hwnd, 8, y, 1)[0]!;
   const right = readWindowDCRow(tree.hwnd, dx - 3, y, 1)[0]!;
   return [left, right];
 }

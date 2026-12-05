@@ -41,6 +41,7 @@ static Str themesTxt = StrL(R"(Themes [
         BackgroundColor = #f2f2f2
         InactiveTabBackgroundColor = #e6e6e6
         LinkColor = #0020a0
+        AccentColor = #0f6cbd
         DisabledTextColor = #808080
         DarkerTextColor = #404040
         HotBackgroundColor = #e8e8e8
@@ -59,6 +60,7 @@ static Str themesTxt = StrL(R"(Themes [
         BackgroundColor = #000000
         InactiveTabBackgroundColor = #191919
         LinkColor = #6B7280
+        AccentColor = #4c9ee8
         DisabledTextColor = #6B7280
         DarkerTextColor = #9CA3AF
         HotBackgroundColor = #1F2937
@@ -77,6 +79,7 @@ static Str themesTxt = StrL(R"(Themes [
         BackgroundColor = #ebe6da
         InactiveTabBackgroundColor = #cbc4b3
         LinkColor = #0020a0
+        AccentColor = #0b62c4
         DisabledTextColor = #8a8578
         DarkerTextColor = #5c574c
         HotBackgroundColor = #e8e2d4
@@ -95,6 +98,7 @@ static Str themesTxt = StrL(R"(Themes [
         BackgroundColor = #eaeaea
         InactiveTabBackgroundColor = #d8d8d8
         LinkColor = #0020a0
+        AccentColor = #1f5fbf
         DisabledTextColor = #808080
         DarkerTextColor = #404040
         HotBackgroundColor = #dcdcdc
@@ -113,6 +117,7 @@ static Str themesTxt = StrL(R"(Themes [
         BackgroundColor = #263238
         InactiveTabBackgroundColor = #152026
         LinkColor = #8aa3b0
+        AccentColor = #5aa8d8
         DisabledTextColor = #6b7c85
         DarkerTextColor = #8aa3b0
         HotBackgroundColor = #324047
@@ -131,6 +136,7 @@ static Str themesTxt = StrL(R"(Themes [
         BackgroundColor = #2d2d30
         InactiveTabBackgroundColor = #1b1b1e
         LinkColor = #9999a0
+        AccentColor = #3794ff
         DisabledTextColor = #808088
         DarkerTextColor = #b0b0b8
         HotBackgroundColor = #3e3e42
@@ -149,6 +155,7 @@ static Str themesTxt = StrL(R"(Themes [
         BackgroundColor = #fdf6e3
         InactiveTabBackgroundColor = #e0d5b1
         LinkColor = #268bd2
+        AccentColor = #268bd2
         DisabledTextColor = #93a1a1
         DarkerTextColor = #586e75
         HotBackgroundColor = #e6dfc8
@@ -167,6 +174,7 @@ static Str themesTxt = StrL(R"(Themes [
         BackgroundColor = #002b36
         InactiveTabBackgroundColor = #00232f
         LinkColor = #268bd2
+        AccentColor = #268bd2
         DisabledTextColor = #586e75
         DarkerTextColor = #657b83
         HotBackgroundColor = #0a4a58
@@ -185,6 +193,7 @@ static Str themesTxt = StrL(R"(Themes [
         BackgroundColor = #282a36
         InactiveTabBackgroundColor = #343746
         LinkColor = #8be9fd
+        AccentColor = #bd93f9
         DisabledTextColor = #6272a4
         DarkerTextColor = #6272a4
         HotBackgroundColor = #565a73
@@ -203,6 +212,7 @@ static Str themesTxt = StrL(R"(Themes [
         BackgroundColor = #100E23
         InactiveTabBackgroundColor = #312e51
         LinkColor = #91DDFF
+        AccentColor = #91ddff
         DisabledTextColor = #6b6b8a
         DarkerTextColor = #a0a0c0
         HotBackgroundColor = #2a2745
@@ -221,6 +231,7 @@ static Str themesTxt = StrL(R"(Themes [
         BackgroundColor = #4F6232
         InactiveTabBackgroundColor = #394c22
         LinkColor = #A2E53B
+        AccentColor = #a2e53b
         DisabledTextColor = #8a9a60
         DarkerTextColor = #c0c878
         HotBackgroundColor = #2a4210
@@ -239,6 +250,7 @@ static Str themesTxt = StrL(R"(Themes [
         BackgroundColor = #2A1104
         InactiveTabBackgroundColor = #1c0802
         LinkColor = #E8CD12
+        AccentColor = #6c6cf0
         DisabledTextColor = #8a7040
         DarkerTextColor = #b09050
         HotBackgroundColor = #482f22
@@ -257,6 +269,7 @@ static Str themesTxt = StrL(R"(Themes [
         BackgroundColor = #0a1a28
         InactiveTabBackgroundColor = #03111f
         LinkColor = #E8CD12
+        AccentColor = #5fa8d3
         DisabledTextColor = #8a7040
         DarkerTextColor = #b09050
         HotBackgroundColor = #243848
@@ -275,6 +288,7 @@ static Str themesTxt = StrL(R"(Themes [
         BackgroundColor = #2c1b30
         InactiveTabBackgroundColor = #301d35
         LinkColor = #EFF0B8
+        AccentColor = #c792ea
         DisabledTextColor = #8a7088
         DarkerTextColor = #b0a0b0
         HotBackgroundColor = #2e1838
@@ -293,6 +307,7 @@ static Str themesTxt = StrL(R"(Themes [
         BackgroundColor = #20222A
         InactiveTabBackgroundColor = #282a35
         LinkColor = #EFF0B8
+        AccentColor = #c792ea
         DisabledTextColor = #8a7088
         DarkerTextColor = #b0a0b0
         HotBackgroundColor = #20222d
@@ -311,6 +326,7 @@ static Str themesTxt = StrL(R"(Themes [
         BackgroundColor = #282c34
         InactiveTabBackgroundColor = #0b0e14
         LinkColor = #61afef
+        AccentColor = #61afef
         DisabledTextColor = #5c6370
         DarkerTextColor = #7f848e
         HotBackgroundColor = #2c313c
@@ -329,6 +345,7 @@ static Str themesTxt = StrL(R"(Themes [
         BackgroundColor = #272822
         InactiveTabBackgroundColor = #272822
         LinkColor = #66d9ef
+        AccentColor = #ae81ff
         DisabledTextColor = #75715e
         DarkerTextColor = #a6a68a
         HotBackgroundColor = #49483e
@@ -347,6 +364,7 @@ static Str themesTxt = StrL(R"(Themes [
         BackgroundColor = #2e3440
         InactiveTabBackgroundColor = #2e3440
         LinkColor = #88c0d0
+        AccentColor = #88c0d0
         DisabledTextColor = #4c566a
         DarkerTextColor = #81a1c1
         HotBackgroundColor = #434c5e
@@ -365,6 +383,7 @@ static Str themesTxt = StrL(R"(Themes [
         BackgroundColor = #0d1117
         InactiveTabBackgroundColor = #30363d
         LinkColor = #2f81f7
+        AccentColor = #388bfd
         DisabledTextColor = #6e7681
         DarkerTextColor = #8b949e
         HotBackgroundColor = #21262d
@@ -383,6 +402,7 @@ static Str themesTxt = StrL(R"(Themes [
         BackgroundColor = #1e1e2e
         InactiveTabBackgroundColor = #313244
         LinkColor = #89b4fa
+        AccentColor = #89b4fa
         DisabledTextColor = #6c7086
         DarkerTextColor = #a6adc8
         HotBackgroundColor = #313244
@@ -401,6 +421,7 @@ static Str themesTxt = StrL(R"(Themes [
         BackgroundColor = #1a1b26
         InactiveTabBackgroundColor = #24283b
         LinkColor = #7aa2f7
+        AccentColor = #7aa2f7
         DisabledTextColor = #565f89
         DarkerTextColor = #a9b1d6
         HotBackgroundColor = #292e42
@@ -419,6 +440,7 @@ static Str themesTxt = StrL(R"(Themes [
         BackgroundColor = #282828
         InactiveTabBackgroundColor = #282828
         LinkColor = #83a598
+        AccentColor = #4a8fe0
         DisabledTextColor = #928374
         DarkerTextColor = #a89984
         HotBackgroundColor = #504945
@@ -437,6 +459,7 @@ static Str themesTxt = StrL(R"(Themes [
         BackgroundColor = #011627
         InactiveTabBackgroundColor = #011627
         LinkColor = #82aaff
+        AccentColor = #82aaff
         DisabledTextColor = #5f7e97
         DarkerTextColor = #7fdbca
         HotBackgroundColor = #1d3b53
@@ -455,6 +478,7 @@ static Str themesTxt = StrL(R"(Themes [
         BackgroundColor = #0b0e14
         InactiveTabBackgroundColor = #1b2733
         LinkColor = #59c2ff
+        AccentColor = #59c2ff
         DisabledTextColor = #565b66
         DarkerTextColor = #acb6bf
         HotBackgroundColor = #1b2733
@@ -473,6 +497,7 @@ static Str themesTxt = StrL(R"(Themes [
         BackgroundColor = #292d3e
         InactiveTabBackgroundColor = #292d3e
         LinkColor = #82aaff
+        AccentColor = #82aaff
         DisabledTextColor = #676e95
         DarkerTextColor = #8796b0
         HotBackgroundColor = #32374d
@@ -491,6 +516,7 @@ static Str themesTxt = StrL(R"(Themes [
         BackgroundColor = #eff1f5
         InactiveTabBackgroundColor = #ccd0da
         LinkColor = #1e66f5
+        AccentColor = #1e66f5
         DisabledTextColor = #9ca0b0
         DarkerTextColor = #5c5f77
         HotBackgroundColor = #ccd0da
@@ -509,6 +535,7 @@ static Str themesTxt = StrL(R"(Themes [
         BackgroundColor = #303446
         InactiveTabBackgroundColor = #171928
         LinkColor = #8caaee
+        AccentColor = #8caaee
         DisabledTextColor = #737994
         DarkerTextColor = #a5adce
         HotBackgroundColor = #414559
@@ -527,6 +554,7 @@ static Str themesTxt = StrL(R"(Themes [
         BackgroundColor = #24273a
         InactiveTabBackgroundColor = #363a4f
         LinkColor = #8aadf4
+        AccentColor = #8aadf4
         DisabledTextColor = #6e738d
         DarkerTextColor = #a5adcb
         HotBackgroundColor = #363a4f
@@ -545,6 +573,7 @@ static Str themesTxt = StrL(R"(Themes [
         BackgroundColor = #fbf1c7
         InactiveTabBackgroundColor = #d5c4a1
         LinkColor = #076678
+        AccentColor = #076678
         DisabledTextColor = #928374
         DarkerTextColor = #7c6f64
         HotBackgroundColor = #ebdbb2
@@ -563,6 +592,7 @@ static Str themesTxt = StrL(R"(Themes [
         BackgroundColor = #fdf6e3
         InactiveTabBackgroundColor = #dcd8c2
         LinkColor = #3a94c5
+        AccentColor = #3a94c5
         DisabledTextColor = #a6b0a0
         DarkerTextColor = #829181
         HotBackgroundColor = #efebd4
@@ -581,6 +611,7 @@ static Str themesTxt = StrL(R"(Themes [
         BackgroundColor = #faf4ed
         InactiveTabBackgroundColor = #dfdad9
         LinkColor = #286983
+        AccentColor = #8a5cc4
         DisabledTextColor = #9893a5
         DarkerTextColor = #797593
         HotBackgroundColor = #f4ede8
@@ -599,6 +630,7 @@ static Str themesTxt = StrL(R"(Themes [
         BackgroundColor = #f4ecd8
         InactiveTabBackgroundColor = #cdbf9f
         LinkColor = #2f5d8a
+        AccentColor = #0b62c4
         DisabledTextColor = #9c8e74
         DarkerTextColor = #6b5a42
         HotBackgroundColor = #e6dbbf
@@ -1134,6 +1166,18 @@ bool ThemeHighContrast_UnitTest() {
     Color edge = ThemeSelectionEdgeOn(kColWhite);
     ok &= ContrastRatio(edge, kColWhite) >= 3.f && GetBlue(edge) > GetRed(edge);
     FreeColorText(theme.selectionBackgroundColor);
+    // ADR-026: a selection and the focus ring take the accent's hue, hover stays gray
+    SetColorText(theme.textColor, StrL("#ffffff"));
+    SetColorText(theme.accentColor, StrL("#3080ff"));
+    Color gray = MkRgb(0x40, 0x40, 0x40);
+    ok &= ThemeStateAccentColor() == MkRgb(0x30, 0x80, 0xff);
+    Color sel = ThemeSelectedColorOn(gray);
+    ok &= GetBlue(sel) > GetRed(sel) + 16 && ContrastRatio(sel, gray) >= 1.35f;
+    Color hover = ThemeHoverColorOn(gray);
+    ok &= GetRed(hover) == GetBlue(hover) && hover != gray;
+    Color focus = ThemeFocusColorOn(gray);
+    ok &= ContrastRatio(focus, gray) >= 3.f && GetBlue(focus) > GetRed(focus);
+    FreeColorText(theme.accentColor);
     FreeColorText(theme.textColor);
     DeleteSettings(gSettings);
     gSettings = oldSettings;
@@ -1311,11 +1355,23 @@ static Color MixColors(Color a, Color b, float t) {
     return MkRgb(mix(GetRed(a), GetRed(b)), mix(GetGreen(a), GetGreen(b)), mix(GetBlue(a), GetBlue(b)));
 }
 
-// A selection on surface bg: bg mixed toward the text color until it stands
-// out by kSelectedContrast, so every theme shows it equally strong in the
-// surface's own hue. Palette colors were too strong or off-hue (EdgeColor is
-// a line color: Solarized Light's gray-blue).
-Color ThemeSelectedColorOn(Color bg) {
+// The color of selections, toggled-on buttons and keyboard focus (ADR-026):
+// AccentColor, else Light's or Dark's blue for the canvas's side. Not the
+// yellow of ThemeAccentColor, which marks progress and search matches.
+Color ThemeStateAccentColor() {
+    if (gUseHighContrast) {
+        return SysHighlightBgColor();
+    }
+    ParsedColor* own = GetParsedColor(gCurrentTheme->accentColor);
+    if (own->parsedOk) {
+        return own->col;
+    }
+    return IsLightColor(ThemeCanvasColor()) ? MkRgb(0x0f, 0x6c, 0xbd) : MkRgb(0x4c, 0x9e, 0xe8);
+}
+
+// A neutral step on surface bg: bg mixed toward the text color until it stands
+// out by kSelectedContrast. A pressed button takes it, a hovered one half of it.
+Color ThemePressedColorOn(Color bg) {
     if (gUseHighContrast) {
         return AccentColor(bg, 28);
     }
@@ -1327,6 +1383,35 @@ Color ThemeSelectedColorOn(Color bg) {
         }
     }
     return MixColors(bg, text, 0.5f);
+}
+
+// how far a selection goes toward the accent before it turns toward the text
+constexpr float kMaxAccentTint = 0.5f;
+
+// A selection on surface bg: bg mixed toward the accent until it stands out by
+// kSelectedContrast, so every theme shows it equally strong in the accent's hue.
+// An accent as light as bg stops at kMaxAccentTint and goes on toward the text
+// rather than filling the row with the accent itself.
+Color ThemeSelectedColorOn(Color bg) {
+    if (gUseHighContrast) {
+        return AccentColor(bg, 28);
+    }
+    Color accent = ThemeStateAccentColor();
+    for (float t = kSelectionMixStep; t <= kMaxAccentTint; t += kSelectionMixStep) {
+        Color c = MixColors(bg, accent, t);
+        if (ContrastRatio(c, bg) >= kSelectedContrast) {
+            return c;
+        }
+    }
+    Color tint = MixColors(bg, accent, kMaxAccentTint);
+    Color text = ThemeWindowTextColor();
+    for (float t = kSelectionMixStep; t < 1.0f; t += kSelectionMixStep) {
+        Color c = MixColors(tint, text, t);
+        if (ContrastRatio(c, bg) >= kSelectedContrast) {
+            return c;
+        }
+    }
+    return MixColors(tint, text, 0.5f);
 }
 
 Color ThemeSelectionBg(Color bg) {
@@ -1442,41 +1527,58 @@ Color ThemeInkOn(Color bg) {
     return away;
 }
 
-// A selection's outline on surface bg: its fill mixed toward the text color
-// until it shows by kMinInkContrast (WCAG 1.4.11), so it keeps the fill's hue.
-// The fill alone stands out by only kSelectedContrast.
+// the first color from `from` toward `to` that shows on bg by kMinInkContrast
+static Color InkToward(Color from, Color to, Color bg) {
+    for (float t = kSelectionMixStep; t < 1.0f; t += kSelectionMixStep) {
+        Color c = MixColors(from, to, t);
+        if (ContrastRatio(c, bg) >= kMinInkContrast) {
+            return c;
+        }
+    }
+    return kColorUnset;
+}
+
+// A selection's outline on surface bg: its fill mixed toward the accent until
+// it shows by kMinInkContrast (WCAG 1.4.11), then from the accent toward the
+// text if the accent is fainter. A theme's own SelectionBackgroundColor heads
+// for the text, keeping its hue. The fill alone stands out by kSelectedContrast.
 Color ThemeSelectionEdgeOn(Color bg) {
     Color fill = ThemeSelectionBg(bg);
     if (gUseHighContrast || ContrastRatio(fill, bg) >= kMinInkContrast) {
         return fill;
     }
     Color text = ThemeWindowTextColor();
-    for (float t = kSelectionMixStep; t < 1.0f; t += kSelectionMixStep) {
-        Color c = MixColors(fill, text, t);
-        if (ContrastRatio(c, bg) >= kMinInkContrast) {
-            return c;
-        }
+    bool ownFill = !IsSpecialColor(GetThemeCol(gCurrentTheme->selectionBackgroundColor, kColorUnset));
+    Color accent = ownFill ? text : ThemeStateAccentColor();
+    Color c = InkToward(fill, accent, bg);
+    if (c == kColorUnset && !ownFill) {
+        c = InkToward(accent, text, bg);
     }
     // the text itself is fainter than that
-    return EnsureContrastRatio(fill, bg, kMinInkContrast);
+    return c == kColorUnset ? EnsureContrastRatio(fill, bg, kMinInkContrast) : c;
 }
 
-// A hover outline on surface bg: bg mixed toward the selection outline until
-// it has half its strength. Ratios multiply, so half is the square root
-// (3:1 -> 1.73:1) in every theme; a plain halfway mix gave Dark only 1.53:1.
+// the keyboard focus ring on surface bg: the selection outline's accent
+Color ThemeFocusColorOn(Color bg) {
+    return ThemeSelectionEdgeOn(bg);
+}
+
+// A hover outline on surface bg: bg mixed toward the text color until it has
+// half the selection outline's strength. Ratios multiply, so half is the
+// square root (3:1 -> 1.73:1) in every theme. Neutral, as the hover fill is.
 Color ThemeHoverEdgeOn(Color bg) {
     if (gUseHighContrast) {
         return ThemeHotEdgeColor();
     }
-    Color edge = ThemeSelectionEdgeOn(bg);
-    float half = sqrtf(ContrastRatio(edge, bg));
+    float half = sqrtf(ContrastRatio(ThemeSelectionEdgeOn(bg), bg));
+    Color text = ThemeWindowTextColor();
     for (float t = kSelectionMixStep; t < 1.0f; t += kSelectionMixStep) {
-        Color c = MixColors(bg, edge, t);
+        Color c = MixColors(bg, text, t);
         if (ContrastRatio(c, bg) >= half) {
             return c;
         }
     }
-    return edge;
+    return text;
 }
 
 // the selected tab against the tab strip
@@ -1593,16 +1695,16 @@ Color ThemeActiveTabColorOn(Color below) {
     return gUseHighContrast ? SysWindowBgColor() : GetThemeCol(gCurrentTheme->activeTabBackgroundColor, below);
 }
 
-// how far a hovered button's fill goes from its surface to the selection
-constexpr float kHoverTowardSelected = 0.5f;
+// how far a hovered button's fill goes from its surface to the pressed step
+constexpr float kHoverTowardPressed = 0.5f;
 
-// A hovered button on surface bg: halfway to the selection there, so hover
-// and toggled-on read as two steps of one color.
+// A hovered button or row on surface bg: halfway to the pressed step, a
+// neutral shade of the surface; the selection takes the accent (ADR-026).
 Color ThemeHoverColorOn(Color bg) {
     if (gUseHighContrast) {
         return ThemeHotBackgroundColor();
     }
-    return MixColors(bg, ThemeSelectedColorOn(bg), kHoverTowardSelected);
+    return MixColors(bg, ThemePressedColorOn(bg), kHoverTowardPressed);
 }
 
 Color ThemeEdgeColor() {
@@ -1615,7 +1717,7 @@ Color ThemeEdgeColor() {
 }
 
 // the app icon's yellow, lighter on a dark page: reading progress, the build
-// note, the search matches
+// note, the search matches. Not the theme's AccentColor (ThemeStateAccentColor).
 Color ThemeAccentColor() {
     bool light = IsLightColor(ThemeMainWindowBackgroundColor());
     return light ? MkRgb(0xe9, 0xb4, 0x00) : MkRgb(0xf2, 0xc5, 0x3d);

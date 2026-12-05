@@ -1,6 +1,7 @@
 // F12 page thumbnails: the page under the mouse gets an outline where the
-// selection's goes, in its hue at about half its strength and with no fill
-// (E95); the current page keeps its selection look, and leaving the sidebar or
+// selection's goes, a gray step of the sidebar at about half its strength and
+// with no fill (E95, ADR-026: hover stays neutral, the accent marks the
+// selection); the current page keeps its selection look, and leaving the sidebar or
 // scrolling another page under the mouse moves the hover (E92).
 //
 // Run: bun tests/ad-hoc-f12-thumb-hover.ts [--no-build]
@@ -97,9 +98,9 @@ function strongest(col: number[][]): number {
   return best;
 }
 
-// what is wrong with page 2's hover ring, "" when right: an outline in the
-// selection outline's hue, fainter than it but at least ~1.5:1, and no fill
-// between it and the page (E95)
+// what is wrong with page 2's hover ring, "" when right: a gray outline (Light
+// and Dark are gray), fainter than the selection outline but at least ~1.5:1,
+// and no fill between it and the page (E95)
 function hoverError(col: number[][], selCol: number[][]): string {
   const bg = col[0]!;
   const ringAt = strongest(col);
@@ -111,12 +112,9 @@ function hoverError(col: number[][], selCol: number[][]): string {
   if (ringK < 1.5) return `no hover ring above page 2: ${what}`;
   if (ringK >= selK - 0.3) return `hover ring not fainter than the selection outline: ${what}`;
 
-  // same hue: the ring moves from the sidebar the way the selection outline does
+  // neutral: every channel moves from the sidebar by the same step
   const d = ring.map((v, i) => v - bg[i]!);
-  const e = selEdge.map((v, i) => v - bg[i]!);
-  const dot = d.reduce((a, v, i) => a + v * e[i]!, 0);
-  const cos = dot / Math.sqrt(d.reduce((a, v) => a + v * v, 0) * e.reduce((a, v) => a + v * v, 0));
-  if (!(cos > 0.97)) return `hover ring off the selection hue (cos ${cos.toFixed(3)}): ${what}`;
+  if (Math.max(...d) - Math.min(...d) > 3) return `hover ring not a gray step: ${what}`;
 
   // the band inside the ring, up to the page frame, stays the sidebar color
   let i = ringAt + 1;

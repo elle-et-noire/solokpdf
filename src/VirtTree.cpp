@@ -737,6 +737,14 @@ void VirtTree::Paint(VirtHostPaintEvent* ev) {
             measureGeneration != measure || !host->native)
             return;
         if (style.bgColor != bg) ev->gfx->FillRect(row, style.bgColor);
+        if (style.markColor != kColorUnset) {
+            // a pill at the leading edge, half a line tall (Fluent's list indicator)
+            constexpr int kMarkDip = 3;
+            int markDx = DpiScaleByDpi(measureDpi, kMarkDip);
+            int markDy = std::max(rowDy / 2, markDx);
+            Rect mark{rtl ? rc.dx - markDx : 0, row.y + (row.dy - markDy) / 2, markDx, markDy};
+            ev->gfx->FillRoundedRect(mark, markDx / 2, style.markColor);
+        }
         if (column > 0) {
             int inset = scrollX.viewport < rc.dx ? rc.dx - scrollX.viewport : 0;
             int left = rtl ? inset : scrollX.viewport - column;

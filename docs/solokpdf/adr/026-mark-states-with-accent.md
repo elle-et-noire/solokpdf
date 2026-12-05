@@ -1,6 +1,6 @@
 ---
 id: "026"
-status: Proposed
+status: Accepted
 date: "2026-12-05"
 ---
 
@@ -44,6 +44,14 @@ SolokPDF Win32 は、選択行、押し込まれたボタン、ホバーを、�
 ## 参照
 
 2026-12-05 に Win32 Debug 版の閲覧画面を Light と Dark で撮影し、`79eed5dd7` の実装と照合した。
+
+2026-12-05 に、この ADR を Accepted にしたコミットの Win32 Debug 版を非表示デスクトップで Light、Dark、Solarized Dark、Dracula、Greeny で撮影した。目次の選択行と現在位置の帯、表示中のサイドバービュー、押し込まれた Edit PDF とズームのボタン、コマンドパレットと Advanced Settings の選択行、ボタンのフォーカス枠を確認した。全組み込みテーマで、操作面、本文の地、浮いた部品の上の選択の塗りは面との比 1.35 から 1.39、塗りの上の文字は 4.69 以上、縁は 3.00 以上だった。Win32 の Edit PDF の注釈ツールは、配置中は無効になり選択状態を持たないため、撮影していない。
+
+- 強調色 `ThemeStateAccentColor`、選択の塗り `ThemeSelectedColorOn`、縁 `ThemeSelectionEdgeOn`、フォーカス枠 `ThemeFocusColorOn`、ホバーと押下の灰色の段 `ThemeHoverColorOn`・`ThemePressedColorOn`、組み込みテーマの `AccentColor`。テーマのキーは `AccentColor`。 [Theme.cpp](../../../src/shared/Theme.cpp) · [gen-settings.ts](../../../cmd/gen-settings.ts)
+- 目次の現在位置の帯 `OnTocItemStyle` の `markColor`、帯の描画 `VirtTree::Paint`。 [TableOfContents.cpp](../../../src/TableOfContents.cpp) · [VirtTree.cpp](../../../src/VirtTree.cpp)
+- ボタンと一覧のフォーカス枠 `kColWinFocus`。 [VirtCtrl.cpp](../../../src/gui/VirtCtrl.cpp) · [DarkMode.cpp](../../../src/DarkMode.cpp)
+- 全組み込みテーマの塗り、文字、縁の下限と、塗りが灰色の段と異なること。 [Sumatra_ut.cpp](../../../src/tests/Sumatra_ut.cpp)
+- 現在位置の帯が選択の塗りと異なり、強調色を指定したテーマで選択が強調色の色相になること。 [目次の現在位置の試験](../../../tests/toc-highlight-all.ts)
 
 - 選択とホバーの色の導出。`ThemeSelectedColorOn`、`ThemeSelectionBg`、`ThemeSelectionEdgeOn`、`ThemeHoverColorOn`、`kSelectedContrast`。黄色は `ThemeAccentColor`。 [Theme.cpp](../../../src/shared/Theme.cpp)
 - 選択色、縁、フォーカスの現行仕様とコントラストの下限。 [Selection colors](../features.md#selection-colors)

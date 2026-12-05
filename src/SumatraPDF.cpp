@@ -13624,7 +13624,7 @@ static void DrawCaptionButton(MainWindow* win, HDC hdc, ButtonInfo* bi) {
             if (isClose) {
                 bgCol = isPushed ? Gdiplus::Color(200, 196, 43, 28) : Gdiplus::Color(255, 196, 43, 28);
             } else {
-                Color hotBg = isPushed ? ThemeSelectedColorOn(bgc) : ThemeHoverColorOn(bgc);
+                Color hotBg = isPushed ? ThemePressedColorOn(bgc) : ThemeHoverColorOn(bgc);
                 bgCol = GdiRgbFromColor(hotBg);
             }
             SolidBrush bgBr(bgCol);
@@ -13676,7 +13676,7 @@ static void DrawCaptionButton(MainWindow* win, HDC hdc, ButtonInfo* bi) {
         // same hover / pressed colors as the caption buttons beside it
         Color bgc = ThemeTabStripColor();
         if (CBS_PUSHED == stateId) {
-            bgc = ThemeSelectedColorOn(bgc);
+            bgc = ThemePressedColorOn(bgc);
         } else if (CBS_HOT == stateId) {
             bgc = ThemeHoverColorOn(bgc);
         }

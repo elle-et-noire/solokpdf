@@ -133,18 +133,19 @@ void ThemeApplyPlatformColors() {
     gColsText[kColText] = text;
     gColsLink[kColText] = link;
 
-    // buttons in the hover / selection steps: a button rests at the hover
-    // color and lights up to the selection; the default one a step further
-    Color btnSel = ThemeSelectedColorOn(ctlBg);
+    // buttons in the hover / pressed steps: a button rests at the hover color
+    // and lights up to the pressed step; the default one a step further. Both
+    // neutral: the accent marks selections (ADR-026)
+    Color btnPressed = ThemePressedColorOn(ctlBg);
     gColsBtn[kColBtnText] = text;
     gColsBtn[kColBtnBg] = ThemeHoverColorOn(ctlBg);
-    gColsBtn[kColBtnBgHover] = btnSel;
+    gColsBtn[kColBtnBgHover] = btnPressed;
     gColsBtn[kColBtnBorder] = edge;
     gColsBtn[kColBtnTextDisabled] = disabled;
 
     gColsBtnDefault[kColBtnText] = text;
-    gColsBtnDefault[kColBtnBg] = btnSel;
-    gColsBtnDefault[kColBtnBgHover] = ThemeSelectedColorOn(btnSel);
+    gColsBtnDefault[kColBtnBg] = btnPressed;
+    gColsBtnDefault[kColBtnBgHover] = ThemePressedColorOn(btnPressed);
     gColsBtnDefault[kColBtnBorder] = hotEdge;
     gColsBtnDefault[kColBtnTextDisabled] = disabled;
 
@@ -186,7 +187,7 @@ void ThemeApplyPlatformColors() {
     gColsWin[kColWinMainBg] = ThemeMainWindowBackgroundColor();
     gColsWin[kColWinChromeBg] = ThemeChromeColor();
     gColsWin[kColWinMutedText] = ThemeWindowDarkerTextColor();
-    gColsWin[kColWinSelectedBg] = btnSel;
+    gColsWin[kColWinSelectedBg] = ThemeSelectedColorOn(ctlBg);
     gColsWin[kColWinRaisedSelectedBg] = ThemeSelectedColorOn(ThemeRaisedColor());
     gColsWin[kColWinMainSelectedBg] = ThemeSelectedColorOn(ThemeMainWindowBackgroundColor());
     // a native combobox paints its ring white unless darkmodelib themes it:
@@ -194,6 +195,7 @@ void ThemeApplyPlatformColors() {
     bool comboThemed = DarkModeThemesControls();
     gColsWin[kColWinComboText] = comboThemed ? text : kColorUnset;
     gColsWin[kColWinComboBg] = comboThemed ? ctlBg : kColorUnset;
+    gColsWin[kColWinFocus] = ThemeFocusColorOn(ctlBg);
     gColsEdit[kColEditBottomBorder] = edge;
     GuiDeriveRolePalettes();
 }

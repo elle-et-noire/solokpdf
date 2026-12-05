@@ -522,6 +522,7 @@ void SidebarTree::QueryStyle(VirtTreeStyle* ev) {
     ev->textColor = item.textColor;
     ev->bgColor = item.bgColor;
     ev->focusOutline = item.focusOutline;
+    ev->markColor = item.markColor;
 }
 
 TreeView* CreateVirtualSidebarTree(SidebarTreeKind kind, Str name) {

@@ -2255,6 +2255,9 @@ void VirtListBox::Paint(VirtPaintCtx& ctx) {
         ring.SubTB(1, 1);
         ring.SubLR(1, 1);
         Color colRing = GetColor(kColListText);
+        if (gColsWin[kColWinFocus] != kColorUnset) {
+            colRing = gColsWin[kColWinFocus];
+        }
         if (ColorSkipsPaint(colRing) && !ColorSkipsPaint(colBg)) {
             colRing = AccentColor(colBg, 90);
         }
@@ -3090,6 +3093,9 @@ void VirtButton::Paint(VirtPaintCtx& ctx) {
         b.SubTB(2, 2);
         b.SubLR(2, 2);
         Color col = (textCol != kColorUnset) ? textCol : borderCol;
+        if (gColsWin[kColWinFocus] != kColorUnset) {
+            col = gColsWin[kColWinFocus];
+        }
         if (col != kColorUnset && !b.IsEmpty()) {
             ctx.gfx->FillRect({b.x, b.y, b.dx, 1}, col);
             ctx.gfx->FillRect({b.x, b.Bottom() - 1, b.dx, 1}, col);
