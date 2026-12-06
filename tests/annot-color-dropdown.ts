@@ -20,6 +20,7 @@ import {
   getWindowPid,
   getWindowRect,
   getWindowText,
+  getWorkArea,
   isWindowAbove,
   isWindowVisible,
   MK_RBUTTON,
@@ -27,6 +28,7 @@ import {
   postMessage,
   sendMessage,
   sleep,
+  testWindowPos,
   VK_ESCAPE,
   WM_COMMAND,
   WM_KEYDOWN,
@@ -480,6 +482,14 @@ const DEFAULT_COLORS: Record<string, string> = {
   CmdCreateAnnotFileAttachment: "#ffff00",
 };
 
+// The Edit PDF tools that don't fit go in the ⌄ drop-down, which has no color
+// drop-downs: the whole work area's width has room for all of them
+function wideWindowArgs(): string[] {
+  const wa = getWorkArea();
+  const p = testWindowPos();
+  return ["-window-pos", `${wa.right - wa.left}x${p.dy}@${wa.left}x${p.y}`];
+}
+
 // enabled too: a placement mode just left by a posted Esc still has the
 // buttons disabled until that key is processed
 async function waitAnnotButton(client: ControlClient, cmd: number, name: string): Promise<Rect> {
@@ -586,7 +596,7 @@ async function testToolbarButtons(): Promise<void> {
     "latin1",
   );
 
-  const { proc, client, frame } = await launchControlled(["-appdata", appdata, pdf]);
+  const { proc, client, frame } = await launchControlled(["-appdata", appdata, ...wideWindowArgs(), pdf]);
   await parkCursorAway();
   const pid = proc.pid!;
   try {
@@ -774,7 +784,7 @@ async function testCurrentColorAdded(): Promise<void> {
     "latin1",
   );
 
-  const { proc, client, frame } = await launchControlled(["-appdata", appdata, pdf]);
+  const { proc, client, frame } = await launchControlled(["-appdata", appdata, ...wideWindowArgs(), pdf]);
   await parkCursorAway();
   const pid = proc.pid!;
   try {
