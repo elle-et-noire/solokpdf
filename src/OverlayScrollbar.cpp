@@ -851,7 +851,7 @@ void SetState(OverlayScrollbar* sb, State newState) {
             SetTimer(sb->hwnd, OverlayScrollbar::kTimerFadeOut, kHoverAnimFrameMs, nullptr);
         } else if (newState == State::Hidden) {
             // not needed: no window is left over the owner (a child's hiding
-            // doesn't reorder or activate other windows, as a popup's did)
+            // doesn't reorder or activate other windows)
             KillTimer(sb->hwnd, OverlayScrollbar::kTimerFadeOut);
             SetWindowPos(sb->hwnd, nullptr, 0, 0, 0, 0,
                          SWP_HIDEWINDOW | SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER);

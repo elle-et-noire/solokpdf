@@ -1166,7 +1166,7 @@ void VirtTree::Search(WCHAR ch) {
 }
 
 // Three rows per wheel notch. Precision touchpads send small deltas; the
-// rest below a pixel carries over to the next message (E50)
+// rest below a pixel carries over to the next message
 int VirtTree::WheelPixels(int wheel, i64* rest) {
     i64 total = (i64)wheel * state.rowDy * 3 + *rest;
     i64 px = total / WHEEL_DELTA;

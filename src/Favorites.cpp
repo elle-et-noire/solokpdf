@@ -207,7 +207,7 @@ static void SelectFirstFavTreeItem(MainWindow* win) {
 }
 
 // set when a mouse click changed the selection and navigated, so the click
-// notification that follows doesn't add a second navigation point (E45).
+// notification that follows doesn't add a second navigation point.
 // A rebuild drops that click, so it clears the flag
 static bool gFavSelChangedByMouseClick = false;
 

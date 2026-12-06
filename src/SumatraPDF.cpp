@@ -1540,8 +1540,7 @@ void ControllerCallbackHandler::UpdateScrollbars(DisplayModel* dm, Size canvas) 
             OverlayScrollbarShow(win->overlayScrollV, true);
             OverlayScrollbarSetInfo(win->overlayScrollV, &si, TRUE);
         } else {
-            // OnVScroll steps from the bar's range even when it's hidden: a stale
-            // one let a page that fits "scroll", so the wheel never turned it
+            // OnVScroll steps from the bar's range even when it's hidden
             OverlayScrollbarSetInfo(win->overlayScrollV, &si, FALSE);
             OverlayScrollbarShow(win->overlayScrollV, false);
         }
@@ -4879,7 +4878,7 @@ void MainWindowRerender(MainWindow* win, bool includeNonClientArea) {
     // after this is either still valid or dropped by the darkModeEpoch check
     gRenderCache->AbortRendering(dm);
     gRenderCache->KeepForDisplayModel(dm, dm);
-    // hidden thumbnails only become stale; Activate renders them again (E47)
+    // hidden thumbnails only become stale; Activate renders them again
     if (win->pageThumbs) {
         win->pageThumbs->Refresh();
     }
@@ -8945,7 +8944,6 @@ static Annotation* GetAnnotionUnderCursor(WindowTab* tab, Annotation* annot, LPA
     if (!dm) return nullptr;
     Point pt = HwndGetCursorPos(tab->win->hwndCanvas);
     if (lp != 0) {
-        // The caller supplied a canvas position.
         pt.x = GET_X_LPARAM(lp);
         pt.y = GET_Y_LPARAM(lp);
     }
@@ -9008,7 +9006,7 @@ static bool FrameOnKeydown(MainWindow* win, WPARAM key, LPARAM lp) {
 
     if (VK_ESCAPE == key) {
         CancelDrag(win);
-        // and leave a selected annotation's edit mode (issue #5933). That spends
+        // and deselect a selected annotation (issue #5933). That spends
         // the press: its queued Esc char must not also reach EscToExit (ADR-031)
         WindowTab* tabEsc = win->CurrentTab();
         if (tabEsc && tabEsc->selectedAnnotation) {
@@ -15211,7 +15209,7 @@ static bool MaybeTranslateAccelerator(MSG& msg) {
             ClearKeyCount(win);
             return true;
         }
-        // only document keys: the Vim ':' line and other edits keep theirs (E52)
+        // only document keys: the Vim ':' line and other edits keep theirs
         if (IsDocKeyTarget(win, msg.hwnd) &&
             ReadingAutoScrollOnKey(win, (int)key, IsCtrlPressed(), IsShiftPressed(), IsAltPressed())) {
             return true;

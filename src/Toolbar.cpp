@@ -67,7 +67,7 @@ static VirtHost* ToolbarHost(MainWindow* win) {
     return tb ? tb->host : nullptr;
 }
 
-// the Edit PDF tools' overflow button: no command, only a drop-down
+// the annotation tools' overflow button: no command, only a drop-down
 constexpr int kAnnotMoreId = (int)CmdLast + 18;
 
 static VirtCtrl* ToolbarItemAt(MainWindow* win, int idx) {
@@ -406,7 +406,6 @@ void ToolbarUpdateStateForWindow(MainWindow* win, bool setButtonsVisibility) {
         }
     }
 
-    // supportsAnnots is true only for a PDF; EnginePdfium documents aren't isPdf (MuPDF tools)
     bool showPdfAnnotationsToolbar = ctx->supportsAnnots && !home;
     // A placement mode (ink, shape, highlighter...) owns the page until it
     // ends. Its tool shows selected and ends it (ADR-026). The other tools and
@@ -846,7 +845,7 @@ void UpdateToolbarPageText(MainWindow* win, int pageCount, bool updateOnly) {
     bool hasChapters = ShowChapterUi(win->ctrl);
     if (tb->pageLabel) {
         Str label = hasChapters ? Tr("Chapter:") : Tr("Page:");
-        // the grouped layout shows the page box and its total, as Edge
+        // the grouped layout shows the page box and its total
         if (tb->grouped && !hasChapters) {
             label = StrL("");
         }
@@ -2056,7 +2055,7 @@ static void BuildSaveHoverMenu(MainWindow* win, ToolbarHoverBuildEvent* ev) {
 
 #if defined(SOLOKPDF_PDFIUM)
 // The page view button's drop-down: the page layouts, the one in use marked,
-// and rotation, as Edge's "Page view"
+// and rotation
 static void BuildPageViewHoverMenu(MainWindow* win, ToolbarHoverBuildEvent* ev) {
     DocController* ctrl = win ? win->ctrl : nullptr;
     if (!ctrl) {
@@ -2169,7 +2168,7 @@ struct ToolbarColorSwatch : VirtCtrl {
     }
 };
 
-// The Edit PDF tools' color button (ADR-029): a disc of the color the tool in
+// The annotation tools' color button (ADR-029): a disc of the color the tool in
 // use makes annotations in. Its drop-down sets that color.
 struct ToolbarColorButton : VirtIconButton {
     MainWindow* win = nullptr;
@@ -2851,7 +2850,7 @@ static void OnToolbarMouseLeave(MainWindow* win) {
     ToolbarHoverDropdownOnMouseMove(win, nullptr);
 }
 
-// Edge's PDF viewer toolbar (ADR-029): the icon in a square fill at least
+// The grouped layout (ADR-029): the icon in a square fill at least
 // kTbFillDip wide, centered in a cell kTbCellGapDip wider (the row's height).
 // A thin line kTbSepDxDip wide between groups of buttons, at least
 // kTbGroupGapDip between the left, center and right groups.
@@ -2892,8 +2891,7 @@ static VirtCtrl* MakeToolbarGroupGap(ToolbarVirt* tb) {
 
 static Edit* ToolbarCreateLocationEdit(MainWindow* win, PlatformFont* font);
 
-// (re)build the tree of virtual controls the toolbar is made of, one per button
-//--- the Edit PDF tools in the button row (ADR-027)
+//--- the annotation tools in the button row (ADR-027)
 
 // By how soon they're needed (ADR-013): Save ends the session (ADR-002), then
 // the markup used most. The last ones go in the overflow drop-down first.
@@ -3257,6 +3255,7 @@ static void BuildAnnotMoreHoverMenu(MainWindow* win, ToolbarHoverBuildEvent* ev)
     ev->layout = NewToolbarHoverMenu(win, items);
 }
 
+// (re)build the tree of virtual controls the toolbar is made of, one per button
 static void BuildToolbarLayout(MainWindow* win) {
     PopulateToolbarLayout();
     PopulateCustomToolbarButtons();
@@ -3282,7 +3281,7 @@ static void BuildToolbarLayout(MainWindow* win) {
     int pageGap = DpiScale(kTextPaddingRight) + DpiScale(kButtonSpacingX);
     int labelGap = DpiScale(kCtrlLabelGapDip);
     tb->rowDy = ToolbarRowDy(tb->iconSize);
-    // a layout with group spacers, like SolokPDF's default, takes Edge's look
+    // a layout with group spacers, like SolokPDF's default, is grouped (ADR-029)
     tb->grouped = false;
     for (int i = 0; i < gLayoutButtonsCount; i++) {
         tb->grouped |= gLayoutButtons[i].cmdId == ToolbarGroupId;
@@ -3302,7 +3301,7 @@ static void BuildToolbarLayout(MainWindow* win) {
     box->rtl = IsUIRtl();
     tb->buttonRow = box;
 
-    // the Edit PDF tools follow in the same row (ADR-027): at the end of the
+    // the annotation tools follow in the same row (ADR-027): at the end of the
     // center group, else of the row. FitAnnotationTools() shows the ones that fit
     auto addAnnotationTools = [&]() {
         tb->annotationToolsAt = len(tb->items);
@@ -3420,7 +3419,7 @@ static void BuildToolbarLayout(MainWindow* win) {
             continue;
         }
         if (bi.cmdId == ToolbarGroupId) {
-            // the Edit PDF tools end the center group
+            // the annotation tools end the center group
             if (++groupsSeen == 2) {
                 addAnnotationTools();
             }
@@ -3629,7 +3628,7 @@ static int ToolbarRowDx(int dx) {
 }
 
 // Height of the toolbar dx wide: as many rows as the main buttons wrap onto.
-// Fits the Edit PDF tools in that width too: they never add a row.
+// Fits the annotation tools in that width too: they never add a row.
 int ToolbarDyForWidth(MainWindow* win, int dx) {
     ToolbarVirt* tb = win ? win->toolbarVirt : nullptr;
     if (!tb || !tb->buttonRow || dx <= 0) {

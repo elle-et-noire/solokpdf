@@ -566,7 +566,7 @@ void PageThumbnailsCtrl::DrawRow(DrawItemEvent* ev) {
         outline.Inflate(DpiScaleByDpi(dpi, kThumbnailSelectionGap), DpiScaleByDpi(dpi, kThumbnailSelectionGap));
         int ringDx = DpiScaleByDpi(dpi, kThumbnailSelectionWidth);
         if (isCurrent) {
-            // the selection color around the page, inside its outline (E94)
+            // the selection color around the page, inside its outline
             ev->gfx->FillRoundedRect(outline, ringDx, ThemeSelectionBg(listBg));
         }
         Color pageBg;
@@ -585,7 +585,7 @@ void PageThumbnailsCtrl::DrawRow(DrawItemEvent* ev) {
         if (isCurrent) {
             DrawSelectionOutline(ev->gfx, outline, ringDx, ringDx, ThemeSelectionEdgeOn(listBg));
         } else if (pageNo == hoverPage) {
-            // the hovered page: the selection's outline at half strength, no fill (E95)
+            // the hovered page: the selection's outline at half strength, no fill
             DrawSelectionOutline(ev->gfx, outline, ringDx, ringDx, ThemeHoverEdgeOn(listBg));
         }
 

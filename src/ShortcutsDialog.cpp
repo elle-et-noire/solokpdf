@@ -47,7 +47,7 @@ static void FreeShortcut(Shortcut* sc) {
     free(sc);
 }
 
-// A shortcut's palette name and toolbar button outlive its key (E49)
+// A shortcut's palette name and toolbar button outlive its key
 static void RemoveDraftKey(Vec<Shortcut*>& draft, int idx) {
     Shortcut* sc = draft[idx];
     if (len(sc->name) || len(sc->toolbarText) || len(sc->toolbarSvgIcon)) {
@@ -291,7 +291,7 @@ bool ShortcutsWnd::Assign(Str keyText, ConflictMode mode) {
 }
 
 void ShortcutsWnd::OnKeyDown(KeyEvent* ev) {
-    // Add key focuses the dialog itself; a key for another control means focus moved on (E51)
+    // Add key focuses the dialog itself; a key for another control means focus moved on
     if (capturing && ev->hwnd != hwnd) {
         capturing = false;
         captureHint->SetText(Tr("Select a command and press Add key..."));
@@ -479,7 +479,7 @@ void ShortcutsWnd::OnOk(VirtMouseEvent*) {
         VecAppend(*gSettings->shortcuts, sc);
     }
     VecReset(draft);
-    // apply in memory: a reload from disk loses the draft under -for-testing or a failed save (E48)
+    // apply in memory: a reload from disk loses the draft under -for-testing or a failed save
     ApplySettingsChanges();
 }
 

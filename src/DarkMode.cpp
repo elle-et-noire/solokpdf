@@ -45,12 +45,14 @@ bool DarkModeIsActive() {
     return gUseDarkModeLib && DarkMode::isEnabled();
 }
 
+// darkmodelib paints native controls (a combobox ring and button) in the theme
 bool DarkModeThemesControls() {
     return gUseDarkModeLib && !IsCurrentThemeDefault();
 }
 
-// same condition under which DarkModeApplyToNewFrame() gives the canvas
-// DarkMode_Explorer scrollbars, so drawn scrollbars can match them
+// native scrollbars are drawn with the dark Explorer theme: the same condition
+// under which DarkModeApplyToNewFrame() gives the canvas DarkMode_Explorer
+// scrollbars, so drawn scrollbars can match them
 bool DarkModeScrollBarsAreDark() {
     return gUseDarkModeLib && !IsCurrentThemeDefault() && DarkMode::isExperimentalActive();
 }

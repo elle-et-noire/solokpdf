@@ -662,11 +662,10 @@ int FindBarWindowHeight(MainWindow* win) {
     return HwndWindowRect(win->findBar->hwnd).dy;
 }
 
-// rebuild the bar so it picks up new theme colors / icons (called on theme change)
-// A flyout below the toolbar's search button, right-aligned to it as Edge's
-// search box (ADR-029), so it covers neither the toolbar nor a panel's top.
-// Without the button (toolbar hidden) it goes at the right edge of the client
-// area, just below the frame top (#5739). Either way it is a raised surface.
+// A flyout below the toolbar's search button, right-aligned to it (ADR-029),
+// so it covers neither the toolbar nor a panel's top. Without the button
+// (toolbar hidden) it goes at the right edge of the client area, just below
+// the frame top (#5739). Either way it is a raised surface.
 static void PositionFindBar(FindBarWnd* bar) {
     MainWindow* win = bar->win;
     Rect btn = GetToolbarButtonScreenRect(win, CmdFindFirst);

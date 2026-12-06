@@ -144,7 +144,7 @@ struct ToolbarVirt {
     // the toolbar's window; owns the layout tree and the virtual controls
     VirtHost* host = nullptr;
     Vec<VirtCtrl*> items; // not owned; the layout owns them
-    // the Edit PDF tools (gPdfAnnotationButtons), in the button row after the
+    // the annotation tools (gPdfAnnotationButtons), in the button row after the
     // main buttons (ADR-027); the ones that don't fit are in annotationMore's
     // drop-down
     Vec<VirtCtrl*> annotationItems;

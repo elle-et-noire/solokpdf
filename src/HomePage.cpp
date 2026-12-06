@@ -854,7 +854,7 @@ constexpr int kThumbsBorderDx = 1;
 #define kThumbsProgressDy DpiScale(3)
 // the selection ring sits this far outside the page
 #define kThumbsSelectionGap DpiScale(4)
-// the hover tile reaches this far around the cell and caption (E93)
+// the hover tile reaches this far around the cell and caption
 #define kThumbsHoverPad DpiScale(8)
 #define kThumbsBottomBoxDy DpiScale(50)
 #define kHomeListThumbDx DpiScale(30)
@@ -1040,7 +1040,7 @@ struct HomeEntryCtrl : VirtCtrl {
 struct HomeEntriesCtrl : VirtCtrl {
     MainWindow* win = nullptr;
     // entry the mouse is on, -1 for none. Drives the ✕ button and the hover
-    // fill; the keyboard selection does not follow it (E93)
+    // fill; the keyboard selection does not follow it
     int activeIdx = -1;
     const StrVec* filterWords = nullptr;
     Vec<u8>* highlighted = nullptr;
@@ -2141,7 +2141,7 @@ TempStr HomeSelectionForWindowTemp(int* exitCodeOut, int winIdx) {
     TempStr header = fmt("vbar=%d logo=%s open=%s views=%s tipText=%s", HomeVScrollShown(win) ? 1 : 0,
                          RectCsvTemp(c.rcLogo), RectCsvTemp(open), RectCsvTemp(views), RectCsvTemp(tipText));
     // whether the selected entry's outline is drawn, the entry under the mouse
-    // and the selected entry's outline rect in either view (E88)
+    // and the selected entry's outline rect in either view
     bool hasSel = sel >= 0 && sel < len(c.thumbs);
     int selShown = hasSel && !searchFocus ? 1 : 0;
     Rect selRect = hasSel ? HomeSelectionOutlineRect(c.thumbs[sel]) : Rect{};
@@ -2459,8 +2459,8 @@ void HomeEntryCtrl::Paint(VirtPaintCtx& ctx) {
     Color homeBg = ThemeMainWindowBackgroundColor();
     // no selection chrome while typing in the search box
     bool isSelected = (idx == win->homePageSelIdx) && !HomeSearchHasFocus(win);
-    // the hovered entry gets a light fill of its own (E93), half the selection
-    // step; a selected one keeps the selection fill, as in the bookmarks (E94)
+    // the hovered entry gets a light fill of its own, half the selection
+    // step; a selected one keeps the selection fill, as in the bookmarks
     bool isHovered = idx == entries->activeIdx;
     Color backgroundColor = homeBg;
     if (isSelected) {
@@ -3023,7 +3023,7 @@ static void DrawHomePageLayout(HomePageLayout& l) {
 
     // hovered and selected thumbnails: a tile under the page and caption in
     // the hover or selection color, clipped like the selection outline (issue
-    // #5978). Selected and hovered shows the selection (E94).
+    // #5978). Selected and hovered shows the selection.
     HomeEntriesCtrl* entries = HomeEntries(win);
     int hoverIdx = entries ? entries->activeIdx : -1;
     bool showHover = !HomePageIsListView() && hoverIdx >= 0 && hoverIdx < nThumbs && !(showSel && hoverIdx == selIdx);

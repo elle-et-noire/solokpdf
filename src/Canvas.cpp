@@ -3539,7 +3539,7 @@ static LRESULT OnSetCursorMouseNone(MainWindow* win, HWND hwnd) {
         }
         return SetTextOrArrorCursor(dm, pt) ? TRUE : CursorHoverBusy(win);
     }
-    // The text popup has the annotation's contents. Do not put the old one-line
+    // The text popup has the annotation's contents. Do not put the one-line
     // comment tooltip on top of it.
     bool annotCardShown = IsAnnotationTextPopupShownFor(win, annot);
     if (annotCardShown && annot && pageEl->Is(kindPageElementComment)) {

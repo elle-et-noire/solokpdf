@@ -791,7 +791,7 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
     // kHoverRetryTimerID looks again
     struct {
         bool cursor = false; // the cursor and the link tip (WM_SETCURSOR)
-        bool move = false;   // the mouse-move hover: annotation card, citation popup
+        bool move = false;   // the mouse-move hover: annotation mark, citation popup
         bool show = false;   // the citation popup opened at once at showPt (TestRefHover)
         bool linkHints = false;
         bool measurement = false;
