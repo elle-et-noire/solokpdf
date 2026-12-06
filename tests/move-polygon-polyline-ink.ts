@@ -22,7 +22,6 @@ import {
   findCanvas,
   killAndWait,
   launchControlled,
-  pressEscape,
   sendCommand,
   prepareAnnotEditing,
 } from "./win-automation.ts";
@@ -127,14 +126,11 @@ export async function testit(): Promise<void> {
       throw new Error("move-polygon-polyline-ink: no canvas");
     }
 
-    // a click on an annotation selects it (ADR-031)
     await prepareAnnotEditing(client);
     await sleep(300);
 
     const before = await dumpShapes(client);
     for (const type of ["Polygon", "PolyLine", "Ink"]) {
-      // a drag leaves the annotation selected; start each type with none selected
-      await pressEscape(frame);
       const start = requireShape(before.shapes, type, before.raw);
       await dragAnnot(canvas, start);
       await client.waitForRenderIdle();

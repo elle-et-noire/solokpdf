@@ -22,7 +22,6 @@ import {
   findCanvas,
   killAndWait,
   launchControlled,
-  pressEscape,
   prepareAnnotEditing,
 } from "./win-automation.ts";
 
@@ -101,8 +100,6 @@ export async function testit(): Promise<void> {
     const oy = +m[2]! - (792 - SQUARE[3]!) * scale;
 
     for (const [name, r] of CASES) {
-      // start each case with nothing selected, not the previous drag's annotation
-      await pressEscape(frame);
       const x = Math.round(ox + r[0]! * scale) + 50;
       const y = Math.round(oy + (792 - r[3]!) * scale) + 50;
       await clickAt(canvas, x, y, 0);
