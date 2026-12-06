@@ -2238,14 +2238,18 @@ struct ToolbarColorButton : VirtIconButton {
         int d = (iconPx * 3) / 4;
         Rect r = ctx.content;
         Rect disc{r.x + ((r.dx - d) / 2), r.y + ((r.dy - d) / 2), d, d};
-        u8 alpha = enabled ? 255 : 96;
+        // disabled, it's drawn in the disabled color, as the other icons are
+        if (!enabled) {
+            ctx.gfx->FillEllipse(disc, TbDisabledColor());
+            return;
+        }
         // an outline keeps a color as light as the bar visible
-        ctx.gfx->FillEllipse(disc, TbEdgeColor(), alpha);
+        ctx.gfx->FillEllipse(disc, TbEdgeColor());
         int t = DpiScale(1);
         disc.Inflate(-t, -t);
         Color col = AnnotColorForCmd(tb ? tb->colorToolCmdId : CmdAnnotationHighlightBrush);
         u8 a = GetAlpha(col);
-        ctx.gfx->FillEllipse(disc, col & 0xffffff, (u8)((alpha * (a == 0 ? 255 : a)) / 255));
+        ctx.gfx->FillEllipse(disc, col & 0xffffff, a == 0 ? 255 : a);
     }
 };
 
