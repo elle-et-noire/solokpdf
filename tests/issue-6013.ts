@@ -12,7 +12,7 @@
 // Run: bun tests/issue-6013.ts [--no-build]
 
 import { mkdirSync, rmSync } from "node:fs";
-import { cmdId, runStandalone, tmpPath } from "./util.ts";
+import { APP_NAME, cmdId, runStandalone, tmpPath } from "./util.ts";
 import {
   enumWindows,
   getWindowPid,
@@ -27,7 +27,7 @@ import {
 } from "./winapi.ts";
 import { killAndWait, launchControlled, sendCommandSync } from "./win-automation.ts";
 
-const HELP_TITLE = "SumatraPDF Documentation";
+const HELP_TITLE = APP_NAME === "SolokPDF" ? "SolokPDF Manual" : "SumatraPDF Documentation";
 
 function findHelpWindow(pid: number): number {
   let found = 0;

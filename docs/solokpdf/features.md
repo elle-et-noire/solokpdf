@@ -141,9 +141,11 @@ Debug and prerelease builds also show Debug.
   you can remove the last image. Each message accepts up to four pasted images,
   up to 3 MiB each, within the 12 MiB budget shared with PDF page images.
   Sending images with an empty question asks the provider to describe them.
-- Help opens the in-app keyboard shortcuts dialog or the SolokPDF
-  documentation in a browser. F1 opens Keyboard Shortcuts. About links to
-  the upstream manual and website.
+- Help opens the in-app keyboard shortcuts dialog or the SolokPDF manual
+  (ADR-045), embedded from `docs/solokpdf/manual`. F1 opens Keyboard
+  Shortcuts. Links to upstream manual pages, from Home tips, notifications and
+  dialogs, open the matching SolokPDF page; without WebView2 the page opens on
+  GitHub. About links to the manual and to the upstream website.
 - The Ctrl+Tab switcher opens with the list of tabs. It loads document
   annotations when you change its `@` query to an annotation search with `*`.
 - Convert to Images runs in the background for PDFs and reports how many
@@ -299,9 +301,9 @@ SolokPDF disables upstream update checks, commands and settings UI. Existing
   preview logging key and directory also have SolokPDF names.
   `ad-hoc-solok-coexist` puts a fake SumatraPDF frame first and checks that
   reuse and DDE reach SolokPDF.
-- About links to this repository's docs, limitations, source and licenses;
-  its footer names the upstream SumatraPDF version with links to upstream's
-  website and manual. Upstream's author's product promos are not shown.
+- About links to this repository's manual, limitations, source and licenses;
+  its footer names the upstream SumatraPDF version with a link to upstream's
+  website. Upstream's author's product promos are not shown.
 - The default-app association works through `Applications\SolokPDF.exe`;
   installer behavior remains unvalidated.
 - The installer uses SolokPDF CLSIDs for Explorer previews, thumbnails and

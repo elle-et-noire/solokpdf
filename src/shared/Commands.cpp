@@ -541,8 +541,14 @@ Str GetCommandName(int commandId) {
 
 Str GetCommandDescription(int commandId) {
 #if defined(SOLOKPDF_PDFIUM)
+    if (commandId == CmdHelpOpenManual) {
+        return TrN("SolokPDF Manual");
+    }
+    if (commandId == CmdHelpOpenManualOnWebsite) {
+        return TrN("SolokPDF Manual on GitHub");
+    }
     if (commandId == CmdHelpVisitWebsite) {
-        return TrN("SolokPDF Help");
+        return TrN("SolokPDF on GitHub");
     }
 #endif
 #if OS_WASM

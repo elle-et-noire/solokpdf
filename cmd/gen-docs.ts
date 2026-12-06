@@ -1,5 +1,5 @@
-// Stages the in-app manual under .work/docs: the markdown pages (from the
-// sumatra-website repo) reachable from SumatraPDF-documentation.md, a
+// Stages the in-app manual under .work/docs: the markdown pages (SolokPDF's
+// docs/solokpdf/manual, ADR-045) reachable from the main page, a
 // manifest, all-docs.json (the pages full-text search reads) and the static files the on-demand
 // renderer (docs/gen_docs.render.js) needs. The build's prebuild packs that dir into IDR_EMBEDDED_PAK.
 import { readFileSync, writeFileSync, existsSync, readdirSync, mkdirSync, renameSync, rmSync, statSync } from "node:fs";
@@ -7,14 +7,17 @@ import { join, resolve } from "node:path";
 import { createHash } from "node:crypto";
 import { commands as commandsDef } from "./gen-commands";
 import { checkCdnImages } from "./r2";
-import { copyFileNormalized, websiteDocsDir } from "./util.js";
+import { copyFileNormalized } from "./util.js";
 import { genPDFScripts } from "./gen-pdf-scripts";
+import { manualDir as solokManualDir } from "./solok-gen-manual";
 
 const docsDir = "docs";
 const manualOutDir = join(".work", "docs");
-const mdDir = websiteDocsDir;
+// SolokPDF embeds its own manual instead of upstream's website docs (ADR-045)
+const mdDir = solokManualDir;
 
-const kMainPage = "SumatraPDF-documentation.md";
+const kMainPage = "SolokPDF-documentation.md";
+const kMainTitle = "SolokPDF manual";
 const kAllDocsFile = "all-docs.json";
 const kScriptExamplesPage = "Tool-run-javascript-examples.md";
 // hosted on the website, not in this repo
@@ -126,17 +129,19 @@ function writeBundledRenderJs(outDir: string): void {
   const searchJs = readFileSync(join(docsDir, "gen_docs.search.js"), "utf-8");
   const marker = "/*COMMANDS_SEARCH_BUNDLE*/";
   const scriptsMarker = '/*PDF_SCRIPTS_URL*/ ""';
-  if (!template.includes(marker)) {
-    throw new Error(`${join(docsDir, "gen_docs.render.js")} missing ${marker}`);
+  const mainPageMarker = '/*MAIN_PAGE*/ "SumatraPDF-documentation"';
+  const mainTitleMarker = '/*MAIN_TITLE*/ "SumatraPDF documentation"';
+  for (const m of [marker, scriptsMarker, mainPageMarker, mainTitleMarker]) {
+    if (!template.includes(m)) {
+      throw new Error(`${join(docsDir, "gen_docs.render.js")} missing ${m}`);
+    }
   }
-  if (!template.includes(scriptsMarker)) {
-    throw new Error(`${join(docsDir, "gen_docs.render.js")} missing ${scriptsMarker}`);
-  }
-  const scriptsHash = createHash("sha1")
-    .update(readFileSync(join(".work", "scripts.js")))
-    .digest("hex")
-    .slice(0, 4);
-  const scriptsURL = `https://www.sumatrapdfreader.org/docs/all-scripts-${scriptsHash}.js`;
+  // the PDF script examples come from the website checkout, absent in SolokPDF
+  const scriptsPath = join(".work", "scripts.js");
+  const scriptsHash = existsSync(scriptsPath)
+    ? createHash("sha1").update(readFileSync(scriptsPath)).digest("hex").slice(0, 4)
+    : "";
+  const scriptsURL = scriptsHash ? `https://www.sumatrapdfreader.org/docs/all-scripts-${scriptsHash}.js` : "";
   const bundle =
     "const kCommandsSearchHtml = " +
     JSON.stringify(searchHtml) +
@@ -145,7 +150,11 @@ function writeBundledRenderJs(outDir: string): void {
     ";\n";
   writeFileSync(
     join(outDir, "gen_docs.render.js"),
-    template.replace(marker, bundle).replace(scriptsMarker, JSON.stringify(scriptsURL)),
+    template
+      .replace(marker, bundle)
+      .replace(scriptsMarker, JSON.stringify(scriptsURL))
+      .replace(mainPageMarker, JSON.stringify(kMainPage.replace(/\.md$/, "")))
+      .replace(mainTitleMarker, JSON.stringify(kMainTitle)),
   );
 }
 
@@ -308,10 +317,8 @@ export async function main(opts: GenDocsOptions = {}) {
   console.log("gen-docs starting");
   genPDFScripts();
 
-  // CI has no (private) sumatra-website checkout; the exe ships without the manual
   if (!existsSync(mdDir)) {
-    console.log(`gen-docs: skipping, '${mdDir}' missing (needs sumatra-website checkout)`);
-    return;
+    throw new Error(`gen-docs: '${mdDir}' missing`);
   }
 
   // validates links by walking the doc graph from the main page

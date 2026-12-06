@@ -7,7 +7,7 @@
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { cmdId, runStandalone, tmpPath, SETTINGS_FILE } from "./util.ts";
+import { APP_NAME, cmdId, runStandalone, tmpPath, SETTINGS_FILE } from "./util.ts";
 import {
   captureWindowPixels,
   captureWindowDCRegionPixels,
@@ -29,7 +29,7 @@ import {
 } from "./winapi.ts";
 import { killAndWait, launchControlled, sendCommand } from "./win-automation.ts";
 
-const HELP_TITLE = "SumatraPDF Documentation";
+const HELP_TITLE = APP_NAME === "SolokPDF" ? "SolokPDF Manual" : "SumatraPDF Documentation";
 
 function findHelpWindow(pid: number): number {
   let found = 0;

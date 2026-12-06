@@ -19,6 +19,9 @@ await runLogged(join("bin", "premake5.exe"), ["--with-pdfium", "vs2026"]);
 
 // -quick builds only the debug app tests run
 if (config === "-quick") {
+  // the exe embeds the manual from .work/docs
+  const { genDocsForBuild } = await import("./gen-docs");
+  await genDocsForBuild();
   const { msbuildPath } = detectVisualStudio2026();
   const sln = join("vs2026", "SumatraPDF.slnx");
   await runLogged(msbuildPath, [sln, "/t:SumatraPDF", "/p:Configuration=Debug;Platform=x64", "/m"]);

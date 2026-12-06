@@ -556,14 +556,14 @@ export async function testit(): Promise<void> {
       }
       if (i === 6) {
         check(
-          ["CmdToggleKeyboardHelp", "CmdHelpVisitWebsite", "CmdHelpAbout"].every((cmd, j) => ids[j] === cmdId(cmd)),
-          "Help starts with Keyboard Shortcuts, SolokPDF Help and About",
+          ["CmdToggleKeyboardHelp", "CmdHelpOpenManual", "CmdHelpAbout"].every((cmd, j) => ids[j] === cmdId(cmd)),
+          "Help starts with Keyboard Shortcuts, SolokPDF Manual and About",
         );
         check(
-          ["CmdHelpOpenManual", "CmdHelpOpenManualOnWebsite", "CmdCheckUpdate"].every(
+          ["CmdHelpVisitWebsite", "CmdHelpOpenManualOnWebsite", "CmdCheckUpdate"].every(
             (cmd) => !ids.includes(cmdId(cmd)),
           ),
-          "Help omits the upstream manuals and update check",
+          "Help omits website links and update check",
         );
       }
       const debugIndex = chatIndex + Number(hasChat);

@@ -1633,7 +1633,11 @@ void AdvancedSettingsWnd::OnHelp(VirtMouseEvent*) {
 }
 
 void OpenSettingsHelp() {
+#if defined(SOLOKPDF_PDFIUM)
+    LaunchDocumentation(StrL("/Settings"));
+#else
     SumatraLaunchBrowser(Str(kSettingsDocsUrl));
+#endif
 }
 
 // Esc reverts a text box or closes a list; with no editor it closes the window
@@ -2914,7 +2918,11 @@ void RestrictedUseWnd::OnDelete(VirtMouseEvent*) {
 }
 
 void RestrictedUseWnd::OnHelp(VirtMouseEvent*) {
+#if defined(SOLOKPDF_PDFIUM)
+    LaunchDocumentation(StrL("/Settings#restrict-what-users-can-do"));
+#else
     SumatraLaunchBrowser(Str(kRestrictedUseDocsUrl));
+#endif
 }
 
 bool RestrictedUseWnd::Create(HWND owner) {

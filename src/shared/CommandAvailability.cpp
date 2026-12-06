@@ -509,12 +509,6 @@ CommandVisibility GetCommandVisibility(int cmdId, const AppCommandCtx& ctx, Comm
     if ((cmdId == CmdCheckUpdate || cmdId == CmdInstallPrereleaseUpdate) && !kUpdateCheckEnabled) {
         return CommandVisibility::Hide;
     }
-#if defined(SOLOKPDF_PDFIUM)
-    if (surface == CommandSurface::Palette &&
-        (cmdId == CmdHelpOpenManual || cmdId == CmdHelpOpenManualOnWebsite || cmdId == CmdHelpOpenKeyboardShortcuts)) {
-        return CommandVisibility::Hide;
-    }
-#endif
 #if !defined(SUMATRA_NG)
     // annotating has no mode to toggle; the command stays so old settings load (ADR-031)
     if (cmdId == CmdToggleEditPDF) {

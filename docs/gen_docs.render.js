@@ -10,12 +10,12 @@
     '<button type="button" class="toc-toggle" aria-label="Hide sidebar" title="Hide sidebar">' +
     '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">' +
     '<rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg></button>';
-  const h1BreadcrumbsStart =
-    '<div class="breadcrumbs"><div><a href="SumatraPDF-documentation.html">SumatraPDF documentation</a></div><div>/</div><div>';
-  const h1BreadcrumbsStartWithToggle =
-    '<div class="breadcrumbs">' +
-    tocToggleHTML +
-    '<div><a href="SumatraPDF-documentation.html">SumatraPDF documentation</a></div><div>/</div><div>';
+  // cmd/gen-docs.ts sets the manual's index page and its title
+  const kMainPage = /*MAIN_PAGE*/ "SumatraPDF-documentation";
+  const kMainTitle = /*MAIN_TITLE*/ "SumatraPDF documentation";
+  const mainCrumb = '<div><a href="' + kMainPage + '.html">' + kMainTitle + "</a></div><div>/</div><div>";
+  const h1BreadcrumbsStart = '<div class="breadcrumbs">' + mainCrumb;
+  const h1BreadcrumbsStartWithToggle = '<div class="breadcrumbs">' + tocToggleHTML + mainCrumb;
   const h1BreadcrumbsEnd = "</div></div>";
 
   let manifest = null;
@@ -40,7 +40,7 @@
 
   function htmlFileFromLocation() {
     const path = global.location.pathname || "";
-    const base = path.split("/").pop() || "SumatraPDF-documentation.html";
+    const base = path.split("/").pop() || kMainPage + ".html";
     return base.split("#")[0].split("?")[0];
   }
 
@@ -435,7 +435,7 @@
   }
 
   function renderMarkdown(mdName, text) {
-    const isMainPage = mdName === "SumatraPDF-documentation.md";
+    const isMainPage = mdName === kMainPage + ".md";
     if (isMainPage) {
       text = stripMiscDocsSection(text);
     }
@@ -835,7 +835,7 @@
 
   function ensureMainDocText() {
     if (mainDocText) return Promise.resolve(mainDocText);
-    return fetchText("SumatraPDF-documentation.md").then(function (text) {
+    return fetchText(kMainPage + ".md").then(function (text) {
       mainDocText = stripMiscDocsSection(text);
       return mainDocText;
     });

@@ -1494,7 +1494,72 @@ void ManualOnJsNotify(void*, Str method, Str paramsJson) {
     ScheduleSaveSettings();
 }
 
+#if defined(SOLOKPDF_PDFIUM)
+// Upstream manual pages the app links to (docURIs, Help/ tips) and the SolokPDF
+// page (docs/solokpdf/manual) each opens. "page#anchor" entries precede their
+// page's entry. tests/lint-manual.ts checks every link and target.
+static const struct {
+    Str from;
+    Str to;
+} gSolokManualPages[] = {
+    {StrL("SumatraPDF-documentation"), StrL("SolokPDF-documentation")},
+    {StrL("LaTeX-integration"), StrL("LaTeX")},
+    {StrL("Run-PDF-script"), StrL("PDF-tools#run-a-pdf-script")},
+    {StrL("AI-Chat-with-document"), StrL("AI-Chat")},
+    {StrL("Customize-keyboard-shortcuts"), StrL("Hotkeys-and-command-palette#assign-a-key")},
+    {StrL("Customize-toolbar"), StrL("Settings#customize-the-toolbar")},
+    {StrL("Tool-x-extract-text-from-pdf"), StrL("PDF-tools#extract-text")},
+    {StrL("Editing-annotations"), StrL("Annotating")},
+    {StrL("Citation-hover-preview"), StrL("Reading#preview-a-citation")},
+    {StrL("Read-Aloud"), StrL("Reading#have-the-document-read-aloud")},
+    {StrL("Sign-a-PDF"), StrL("PDF-tools#sign-a-pdf")},
+    {StrL("Fill-PDF-forms"), StrL("PDF-tools#fill-pdf-forms")},
+    {StrL("Merge-PDFs"), StrL("PDF-tools#merge-pdfs-and-reorder-pages")},
+    {StrL("Reorder-PDF-pages"), StrL("PDF-tools#merge-pdfs-and-reorder-pages")},
+    {StrL("Split-a-PDF"), StrL("PDF-tools#extract-or-delete-pages")},
+    {StrL("Redact-a-PDF"), StrL("PDF-tools#redact-a-pdf")},
+    {StrL("Present-a-PDF"), StrL("Reading#read-in-fullscreen-or-presentation")},
+    {StrL("Comics-and-manga"), StrL("Reading#read-comics-and-manga")},
+    {StrL("Managing-favorites"), StrL("Sidebar#add-a-favorite")},
+    {StrL("Customize-theme-colors"), StrL("Themes#make-your-own-theme")},
+    {StrL("Save-page-region-as-image"), StrL("PDF-tools#save-a-page-region-as-an-image")},
+    {StrL("Print-selected-pages"), StrL("PDF-tools#print-selected-pages")},
+    {StrL("Scrolling-and-zooming#overlay-a-page-grid"), StrL("Reading#overlay-a-page-grid-and-measure")},
+    {StrL("Scrolling-and-zooming#fit-the-page-content"), StrL("Reading#zoom-in-and-out")},
+    {StrL("Scrolling-and-zooming"), StrL("Reading")},
+    {StrL("Add-an-image-to-a-PDF"), StrL("Annotating#add-an-image")},
+    {StrL("Customize-search-translation-services"), StrL("Search")},
+    {StrL("Handling-temporary-files"), StrL("Getting-started#keep-a-file-from-a-temporary-folder")},
+};
+
+// "/Merge-PDFs" -> "/PDF-tools#merge-pdfs-and-reorder-pages"; a target without
+// an anchor keeps the link's: "/Scrolling-and-zooming#x" -> "/Reading#x"
+static TempStr SolokManualDocURITemp(Str docURI) {
+    if (len(docURI) == 0) {
+        docURI = Str(kManualDefaultDocURI);
+    }
+    if (docURI.s[0] == '/') {
+        docURI = Str(docURI.s + 1, docURI.len - 1);
+    }
+    Str fragment = str::SliceFromChar(docURI, '#');
+    Str page = fragment ? Str(docURI.s, (int)(fragment.s - docURI.s)) : docURI;
+    for (auto& e : gSolokManualPages) {
+        if (!str::Eq(e.from, docURI) && !str::Eq(e.from, page)) {
+            continue;
+        }
+        if (str::IndexOfChar(e.to, '#') >= 0) {
+            return str::JoinTemp(StrL("/"), e.to);
+        }
+        return str::JoinTemp(StrL("/"), e.to, fragment);
+    }
+    return str::JoinTemp(StrL("/"), docURI);
+}
+#endif
+
 TempStr DocURIToLocalManualUrlTemp(Str docURI) {
+#if defined(SOLOKPDF_PDFIUM)
+    docURI = SolokManualDocURITemp(docURI);
+#endif
     if (len(docURI) == 0) {
         docURI = Str(kManualDefaultDocURI);
     }
@@ -2181,6 +2246,13 @@ TempStr ManualRethemeJsTemp() {
 }
 
 TempStr DocURIToWebUrlTemp(Str docURI) {
+#if defined(SOLOKPDF_PDFIUM)
+    // the manual's source on GitHub: "/Reading#x" -> ".../manual/Reading.md#x"
+    docURI = SolokManualDocURITemp(docURI);
+    Str fragment = str::SliceFromChar(docURI, '#');
+    Str page = fragment ? Str(docURI.s + 1, (int)(fragment.s - docURI.s) - 1) : Str(docURI.s + 1, docURI.len - 1);
+    return str::JoinTemp(StrL(kSolokManualUrl), page, StrL(".md"), fragment);
+#else
     if (len(docURI) == 0) {
         docURI = Str(kManualDefaultDocURI);
     }
@@ -2188,6 +2260,7 @@ TempStr DocURIToWebUrlTemp(Str docURI) {
         return fmt("https://www.sumatrapdfreader.org/docs%s", docURI);
     }
     return fmt("https://www.sumatrapdfreader.org/docs/%s", docURI);
+#endif
 }
 
 // Pick the center of the visible part of the current page when a command has

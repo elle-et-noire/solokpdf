@@ -10544,6 +10544,12 @@ static void DiscardManualBrowserWindowIfClosed() {
     }
 }
 
+#if defined(SOLOKPDF_PDFIUM)
+constexpr Str kManualTitle = StrL("SolokPDF Manual");
+#else
+constexpr Str kManualTitle = StrL("SumatraPDF Documentation");
+#endif
+
 #if IS_DEBUG
 // The manual's window on a page themed like the manual: builds don't always embed the manual
 WebviewWnd* OpenTestManual() {
@@ -10552,7 +10558,7 @@ WebviewWnd* OpenTestManual() {
         return ManualWebViewForTest();
     }
     SimpleBrowserCreateArgs args;
-    args.title = StrL("SumatraPDF Documentation");
+    args.title = kManualTitle;
     args.url = StrL("about:blank");
     gManualBrowserWindow = SimpleBrowserWindowCreate(args);
     if (!gManualBrowserWindow) {
@@ -10679,7 +10685,7 @@ void LaunchDocumentation(Str docURI) {
         }
 
         SimpleBrowserCreateArgs args;
-        args.title = StrL("SumatraPDF Documentation");
+        args.title = kManualTitle;
         args.url = localUrl;
         HWND parentFrame = ManualBrowserParentFrame();
         gManualBrowserParentHwnd = parentFrame;
@@ -10724,6 +10730,16 @@ static void ToggleDocumentationWindow() {
 // Returns false for non-docs URLs so the caller opens them externally. Used by
 // the home-page and notification tip links.
 bool MaybeLaunchDocumentation(Str url) {
+#if defined(SOLOKPDF_PDFIUM)
+    // the manual's GitHub source: ".../manual/Reading.md#x" -> "/Reading#x"
+    if (str::TrimPrefix(url, StrL(kSolokManualUrl))) {
+        Str fragment = str::SliceFromChar(url, '#');
+        Str page = fragment ? Str(url.s, (int)(fragment.s - url.s)) : url;
+        str::TrimSuffix(page, StrL(".md"));
+        LaunchDocumentation(str::JoinTemp(StrL("/"), page, fragment));
+        return true;
+    }
+#endif
     Str docsPrefix = StrL("https://www.sumatrapdfreader.org/docs");
     if (!str::TrimPrefix(url, docsPrefix)) {
         return false;
@@ -12354,7 +12370,7 @@ static LRESULT FrameOnCommand(MainWindow* win, HWND hwnd, UINT msg, WPARAM wp, L
 
         case CmdHelpVisitWebsite:
 #if defined(SOLOKPDF_PDFIUM)
-            SumatraLaunchBrowser(kSolokDocsUrl);
+            SumatraLaunchBrowser(StrL(kSolokRepoUrl));
 #else
             SumatraLaunchBrowser(Str(kWebsiteURL));
 #endif
@@ -12373,7 +12389,11 @@ static LRESULT FrameOnCommand(MainWindow* win, HWND hwnd, UINT msg, WPARAM wp, L
             break;
 
         case CmdHelpOpenManualOnWebsite:
+#if defined(SOLOKPDF_PDFIUM)
+            SumatraLaunchBrowser(DocURIToWebUrlTemp({}));
+#else
             SumatraLaunchBrowser(Str(kManualURL));
+#endif
             break;
 
         case CmdContributeTranslation:

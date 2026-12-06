@@ -24,6 +24,11 @@ export async function testit(): Promise<void> {
         console.log("About links: SolokPDF required");
         return;
       }
+      assert.ok(
+        lines.includes(
+          `manual\tSolokPDF manual\t${repo}/blob/solokpdf-dev/docs/solokpdf/manual/SolokPDF-documentation.md`,
+        ),
+      );
       assert.ok(lines.includes(`source\tGitHub repository\t${repo}`));
       assert.ok(lines.includes(`licenses\tVarious Open Source\t${repo}/blob/solokpdf-dev/AUTHORS`));
       assert.ok(
@@ -31,7 +36,7 @@ export async function testit(): Promise<void> {
           (line) => line.startsWith("based on SumatraPDF ") && line.endsWith(`\tSumatraPDF website\t${upstream}/`),
         ),
       );
-      assert.ok(lines.includes(`\tSumatraPDF manual\t${upstream}/docs/SumatraPDF-documentation`));
+      assert.ok(!lines.some((line) => line.includes(`${upstream}/docs`)), "About links to upstream docs");
       postMessage(hwnd, WM_CLOSE, 0, 0);
       await pollUntil(() => !isWindowVisible(hwnd), Boolean, { error: "About did not close" });
     }

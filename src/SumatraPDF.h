@@ -22,7 +22,8 @@ extern bool gRedrawLog;
 constexpr const char* kWebsiteURL = "https://www.sumatrapdfreader.org/";
 #if defined(SOLOKPDF_PDFIUM)
 #define kSolokRepoUrl "https://github.com/elle-et-noire/solokpdf"
-constexpr Str kSolokDocsUrl = StrL(kSolokRepoUrl "/tree/solokpdf-dev/docs/solokpdf");
+#define kSolokBlobUrl kSolokRepoUrl "/blob/solokpdf-dev/"
+#define kSolokManualUrl kSolokBlobUrl "docs/solokpdf/manual/"
 #endif
 constexpr const char* kManualURL = "https://www.sumatrapdfreader.org/manual";
 constexpr const char* kContributeTranslationsURL = "https://www.sumatrapdfreader.org/docs/Contribute-translation";

@@ -151,16 +151,13 @@ struct AboutRow {
 };
 
 #if defined(SOLOKPDF_PDFIUM)
-#define kSolokBlobUrl kSolokRepoUrl "/blob/solokpdf-dev/"
-
 // fork links first; the footer names the upstream app this build is based on
 static AboutRow gAboutRows[] = {
-    {StrL("docs"), StrL("SolokPDF docs"), kSolokDocsUrl},
+    {StrL("manual"), StrL("SolokPDF manual"), StrL(kSolokManualUrl "SolokPDF-documentation.md")},
     {StrL("limitations"), StrL("PDFium differences"), StrL(kSolokBlobUrl "docs/solokpdf/limitations.md")},
     {StrL("source"), StrL("GitHub repository"), StrL(kSolokRepoUrl)},
     {StrL("licenses"), StrL("Various Open Source"), StrL(kSolokBlobUrl "AUTHORS")},
     {StrL("based on SumatraPDF " CURR_VERSION_STRA), StrL("SumatraPDF website"), Str(kWebsiteURL)},
-    {{}, StrL("SumatraPDF manual"), StrL("https://www.sumatrapdfreader.org/docs/SumatraPDF-documentation")},
     {{}, {}, {}}};
 #else
 static AboutRow gAboutRows[] = {
@@ -178,7 +175,11 @@ static AboutRow gAboutRows[] = {
 
 // the rows from kAboutSoftwareRow on are the other software, in the footer
 constexpr int kAboutSoftwareEnd = dimofi(gAboutRows) - 1;
+#if defined(SOLOKPDF_PDFIUM)
+constexpr int kAboutSoftwareRow = kAboutSoftwareEnd - 1;
+#else
 constexpr int kAboutSoftwareRow = kAboutSoftwareEnd - 2;
+#endif
 
 // The About box, the same in the About window, the home page's dropdown and
 // the About page: the brand over the version line, label / link rows, the

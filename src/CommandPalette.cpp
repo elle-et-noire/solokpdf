@@ -1326,7 +1326,7 @@ TempStr CommandPaletteStateTemp(int* exitCodeOut) {
 
 static TempStr UpdateCommandNameTemp(MainWindow* win, int cmdId, Str s) {
 #if defined(SOLOKPDF_PDFIUM)
-    if (cmdId == CmdHelpVisitWebsite) {
+    if (cmdId == CmdHelpOpenManual || cmdId == CmdHelpOpenManualOnWebsite || cmdId == CmdHelpVisitWebsite) {
         return Tr(GetCommandDescription(cmdId));
     }
 #endif
