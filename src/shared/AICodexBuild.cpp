@@ -1061,7 +1061,7 @@ struct CodexBuildProvider : AIChatProvider {
             }
             return;
         }
-        TempStr eventType = AIChatJsonStrTemp(line, StrL("type"));
+        TempStr eventType = AIChatJsonTopStrTemp(line, StrL("type"));
         // a failed turn sends "error" then "turn.failed" with the same message;
         // "error" also reports retries ("Reconnecting... 2/5"), so only the last counts
         if (eventType && str::Eq(eventType, StrL("turn.failed"))) {
@@ -1075,7 +1075,7 @@ struct CodexBuildProvider : AIChatProvider {
         }
 
         if (eventType && str::Eq(eventType, StrL("thread.started"))) {
-            TempStr threadId = AIChatJsonStrTemp(line, StrL("thread_id"));
+            TempStr threadId = AIChatJsonTopStrTemp(line, StrL("thread_id"));
             if (threadId) {
                 AIChatStreamSetSessionId(ctx, threadId);
             }

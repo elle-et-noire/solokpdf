@@ -422,7 +422,7 @@ struct ClaudeCodeProvider : AIChatProvider {
             AIChatPostUpdate(ctx, AIChatUpdateType::Error, line);
             return;
         }
-        TempStr eventType = AIChatJsonStrTemp(line, StrL("type"));
+        TempStr eventType = AIChatJsonTopStrTemp(line, StrL("type"));
         if (len(eventType) == 0) {
             return;
         }
@@ -451,8 +451,8 @@ struct ClaudeCodeProvider : AIChatProvider {
             return;
         }
         if (str::Eq(eventType, StrL("result"))) {
-            TempStr sub = AIChatJsonStrTemp(line, StrL("subtype"));
-            if (str::StartsWith(sub, StrL("error")) || str::Contains(line, StrL("\"is_error\":true"))) {
+            TempStr sub = AIChatJsonTopStrTemp(line, StrL("subtype"));
+            if (str::StartsWith(sub, StrL("error")) || AIChatJsonTopIsTrue(line, StrL("is_error"))) {
                 AIChatPostUpdate(ctx, AIChatUpdateType::Error, ClaudeErrorTemp(line));
             }
             // claude emits result before the process exits; don't wait for EOF

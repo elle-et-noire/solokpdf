@@ -32,6 +32,9 @@
 #include "AppSettings.h"
 #include "AIChatTypes.h"
 #include "WindowTab.h"
+#include "AIChatCommon.h"
+#include "AIChatPanel.h"
+#include "AIChatPanelCommon.h"
 #include "Flags.h"
 #include "Commands.h"
 #include "Annotation.h"
@@ -537,6 +540,23 @@ static void ControlSurfaceTest() {
     utassert(edit.bgColor == kColBlue);
 }
 
+// Claude Code's result line puts its own "type" after nested ones; a turn
+// read as "message" never finished
+static void AIChatStreamEndTest() {
+    Str line = StrL(R"({"duration_api_ms":1,"usage":{"iterations":[{"type":"message","text":"x"}]},)"
+                    R"("is_error":false,"subtype":"success","result":"ok","type":"result","session_id":"s"})");
+    utassert(str::Eq(AIChatJsonTopStrTemp(line, StrL("type")), StrL("result")));
+    utassert(str::Eq(AIChatJsonTopStrTemp(line, StrL("subtype")), StrL("success")));
+    utassert(len(AIChatJsonTopStrTemp(line, StrL("text"))) == 0);
+    utassert(!AIChatJsonTopIsTrue(line, StrL("is_error")));
+
+    AIChatCaptureSink sink;
+    AIChatStreamCtx ctx;
+    ctx.capture = &sink;
+    GetClaudeCodeProvider()->ParseStreamLine(line, &ctx);
+    utassert(ctx.finished && len(sink.err) == 0);
+}
+
 static void SumatraPDF_UnitTests() {
     utassert(ThemeHighContrast_UnitTest());
     utassert(ThemeAllColors_UnitTest());
@@ -552,6 +572,7 @@ static void SumatraPDF_UnitTests() {
     SidebarViewSettingTest();
     GhostButtonDisabledTest();
     ControlSurfaceTest();
+    AIChatStreamEndTest();
     DocPropertiesTest();
     parseCommandsTest();
     colorTest();

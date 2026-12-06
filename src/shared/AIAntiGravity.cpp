@@ -208,7 +208,7 @@ struct AntiGravityProvider : AIChatProvider {
 
     void ParseStreamLine(Str line, AIChatStreamCtx* ctx) override {
         AIChatLog(&gAntiGravityLogger, StrL("<<< stream"), line);
-        TempStr eventName = AIChatJsonStrTemp(line, StrL("event"));
+        TempStr eventName = AIChatJsonTopStrTemp(line, StrL("event"));
         if (len(eventName) == 0) {
             return;
         }

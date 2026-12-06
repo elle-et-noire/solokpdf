@@ -158,6 +158,35 @@ TempStr AIChatJsonStrTemp(Str json, Str key) {
     return ToStrTemp(buf);
 }
 
+// A field of the JSON object itself, not of an object nested in it: CLI
+// event lines nest objects with the same keys ("type" in a message), before
+// or after the event's own.
+static bool JsonTopValue(Str json, Str key, json::Value& out) {
+    json::Reader reader(json);
+    for (json::Value& v : reader) {
+        if (!v.path || v.path->next || !str::Eq(json::PathSegKey(v.path), key)) {
+            continue;
+        }
+        out = v;
+        return true;
+    }
+    return false;
+}
+
+// {"message":{"type":"message"},"type":"result"} => "result" for "type"
+TempStr AIChatJsonTopStrTemp(Str json, Str key) {
+    json::Value v;
+    if (!JsonTopValue(json, key, v) || v.type != json::Type::String) {
+        return {};
+    }
+    return v.value;
+}
+
+bool AIChatJsonTopIsTrue(Str json, Str key) {
+    json::Value v;
+    return JsonTopValue(json, key, v) && v.type == json::Type::Bool && str::Eq(v.value, StrL("true"));
+}
+
 #if !defined(SUMATRA_NG)
 MainWindow* AIChatFindMainWindowByFrame(HWND hwndFrame) {
     for (MainWindow* w : gWindows) {

@@ -226,7 +226,7 @@ TempStr BuildTranslationPromptTemp(Str srcLang, Str dstLang, Str text) {
 }
 
 static void AppendGrokTranslationText(Str line, str::Builder& out) {
-    TempStr eventType = AIChatJsonStrTemp(line, StrL("type"));
+    TempStr eventType = AIChatJsonTopStrTemp(line, StrL("type"));
     if (eventType && str::Eq(eventType, StrL("text"))) {
         TempStr text = AIChatJsonStrTemp(line, StrL("data"));
         out.AppendNonEmpty(text);
@@ -234,13 +234,13 @@ static void AppendGrokTranslationText(Str line, str::Builder& out) {
 }
 
 static void AppendClaudeTranslationText(Str line, str::Builder& out) {
-    TempStr eventType = AIChatJsonStrTemp(line, StrL("type"));
+    TempStr eventType = AIChatJsonTopStrTemp(line, StrL("type"));
     if (len(eventType) == 0) {
         return;
     }
     if (str::Eq(eventType, StrL("result"))) {
-        bool isError = str::Contains(line, StrL("\"is_error\":true"));
-        TempStr text = AIChatJsonStrTemp(line, StrL("result"));
+        bool isError = AIChatJsonTopIsTrue(line, StrL("is_error"));
+        TempStr text = AIChatJsonTopStrTemp(line, StrL("result"));
         if (len(text) > 0) {
             if (isError) {
                 out.Reset();
@@ -269,7 +269,7 @@ static void AppendCodexTranslationText(Str line, str::Builder& out) {
     if (len(line) == 0 || line.s[0] != '{') {
         return;
     }
-    TempStr eventType = AIChatJsonStrTemp(line, StrL("type"));
+    TempStr eventType = AIChatJsonTopStrTemp(line, StrL("type"));
     if (len(eventType) == 0 || !str::Eq(eventType, StrL("item.completed"))) {
         return;
     }
@@ -289,7 +289,7 @@ static void AppendCodexTranslationText(Str line, str::Builder& out) {
 // `event:step_update` lines with `step_type:agent_response`, and errors as an
 // `event:result` with status ERROR (see AIAntiGravity.cpp::ParseStreamLine).
 static void AppendAntiGravityTranslationText(Str line, str::Builder& out) {
-    TempStr eventName = AIChatJsonStrTemp(line, StrL("event"));
+    TempStr eventName = AIChatJsonTopStrTemp(line, StrL("event"));
     if (len(eventName) == 0) {
         return;
     }

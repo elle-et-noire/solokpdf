@@ -177,7 +177,9 @@ int main(int argc, char** argv) {
             printf("{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":%s}],"
                    "\"usage\":{\"input_tokens\":23,\"cache_read_input_tokens\":100,"
                    "\"cache_creation_input_tokens\":2}}}\n", reply);
-            puts("{\"type\":\"result\",\"subtype\":\"success\"}");
+            // the CLI's own "type" comes after nested ones
+            puts("{\"usage\":{\"iterations\":[{\"type\":\"message\"}]},\"is_error\":false,"
+                 "\"subtype\":\"success\",\"type\":\"result\"}");
         } else {
             puts("{\"type\":\"item.completed\",\"item\":{\"type\":\"command_execution\","
                  "\"command\":\"echo '<img src=x>'\\nsecond line\"}}");

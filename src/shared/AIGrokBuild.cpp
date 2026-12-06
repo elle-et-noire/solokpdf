@@ -350,7 +350,7 @@ struct GrokBuildProvider : AIChatProvider {
     }
 
     void ParseStreamLine(Str line, AIChatStreamCtx* ctx) override {
-        TempStr eventType = AIChatJsonStrTemp(line, StrL("type"));
+        TempStr eventType = AIChatJsonTopStrTemp(line, StrL("type"));
 
         if (eventType && str::Eq(eventType, StrL("thought"))) {
             TempStr thought = AIChatJsonStrTemp(line, StrL("data"));
