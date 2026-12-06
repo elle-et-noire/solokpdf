@@ -3096,8 +3096,8 @@ static bool YieldNextMainButtons(ToolbarVirt* tb, int& next) {
 
 // The tools take what the main buttons leave of their last row, by
 // AnnotToolRank(); the overflow button offers the rest. Main buttons in
-// kYieldToAnnotTools make room for it, and for the first tool when that is
-// the one in use or Save (ADR-031). The row never grows, so the document
+// kYieldToAnnotTools make room for it, and for the tool in use or Save before
+// any other tool gives way (ADR-031). The row never grows, so the document
 // doesn't move. Returns true if any visibility changed.
 static bool FitAnnotationTools(MainWindow* win, int rowDx) {
     ToolbarVirt* tb = win ? win->toolbarVirt : nullptr;
@@ -3166,43 +3166,69 @@ static bool FitAnnotationTools(MainWindow* win, int rowDx) {
             nextYield = fromYield;
             return false;
         };
-        SetShown(tb->annotationSep, ContentBeforeTools(tb));
-        for (int i : order) {
-            SetShown(tb->annotationItems[i], true);
-        }
+        auto showTools = [&](int from, bool shown) {
+            for (int i = from; i < len(order); i++) {
+                SetShown(tb->annotationItems[order[i]], shown);
+            }
+        };
+        auto addWhileFits = [&](int from) {
+            for (int i = from; i < len(order); i++) {
+                SetShown(tb->annotationItems[order[i]], true);
+                if (!fits()) {
+                    SetShown(tb->annotationItems[order[i]], false);
+                }
+            }
+        };
+        // the overflow button always stays reachable, taking a main button's
+        // place if need be (ADR-013)
+        auto showMore = [&]() {
+            SetShown(tb->annotationMore, true);
+            if (fits() || yieldUntilFits()) {
+                return true;
+            }
+            // too narrow for even it: the menus have them (ADR-013)
+            SetShown(tb->annotationSep, false);
+            SetShown(tb->annotationMore, false);
+            return false;
+        };
+        // the tools from order[from] on, by rank, in the room the main buttons leave
+        auto fillByRank = [&](int from) {
+            SetShown(tb->annotationSep, ContentBeforeTools(tb));
+            showTools(from, true);
+            if (fits()) {
+                return;
+            }
+            showTools(from, false);
+            if (showMore()) {
+                addWhileFits(from);
+            }
+        };
+
         // the tool in use and Save end what the user started: they outrank the
-        // buttons that yield (ADR-013); the other tools take the room left
+        // buttons that yield (ADR-013), which make room for them before any
+        // other tool does, so the other tools keep the room they had
         int firstCmdId = OriginalCommandId(gPdfAnnotationButtons[order[0]].cmdId);
         bool placing = IsPlacingAnnotation(win) && OriginalCommandId(win->annotPlacement.cmdId) == firstCmdId;
         bool makeRoom = placing || firstCmdId == CmdSaveAnnotations;
-        if (!fits()) {
-            for (int i : order) {
-                SetShown(tb->annotationItems[i], false);
-            }
-            // the overflow button always stays reachable, taking a main
-            // button's place if need be (ADR-013); the first tool joins it
-            // when there's room, made for it only when it is in use or Save
-            VirtCtrl* first = tb->annotationItems[order[0]];
-            SetShown(tb->annotationMore, true);
+        VirtCtrl* first = tb->annotationItems[order[0]];
+        fillByRank(makeRoom ? 1 : 0);
+        if (makeRoom) {
             SetShown(first, true);
-            bool firstFits = makeRoom ? yieldUntilFits() : fits();
-            if (firstFits) {
-                for (int i = 1; i < len(order); i++) {
-                    SetShown(tb->annotationItems[order[i]], true);
-                    if (!fits()) {
-                        SetShown(tb->annotationItems[order[i]], false);
-                    }
-                }
-            } else {
-                SetShown(first, false);
-                if (!yieldUntilFits()) {
-                    // too narrow for even it: the menus have them (ADR-013)
-                    SetShown(tb->annotationSep, false);
-                    SetShown(tb->annotationMore, false);
+        }
+        if (makeRoom && !fits() && !yieldUntilFits()) {
+            // the main buttons can't make enough room: the other tools take what it leaves
+            showTools(0, false);
+            SetShown(tb->annotationSep, ContentBeforeTools(tb));
+            if (showMore()) {
+                SetShown(first, true);
+                if (fits() || yieldUntilFits()) {
+                    addWhileFits(1);
+                } else {
+                    SetShown(first, false);
                 }
             }
-            ShowAnnotSeparators(tb);
         }
+        ShowAnnotSeparators(tb);
     }
 
     bool changed = false;

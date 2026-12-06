@@ -144,8 +144,9 @@ Debug and prerelease builds also show Debug.
   fit go in a ⌄ drop-down, Save and the most used first. The tools take only
   the room the main buttons leave, except for the ⌄, which a main button
   makes room for when any tool is hidden, and for the tool being placed or,
-  with none, Save, which main buttons give way to in ADR-013's order. Shape
-  tools are available under **Tools → Annotations → Shapes**.
+  with none, Save, which main buttons give way to in ADR-013's order before
+  any other tool goes in the ⌄. Shape tools are available under
+  **Tools → Annotations → Shapes**.
 - A click on an annotation selects it; a drag that starts on a highlight,
   underline, squiggly or strike-out selects text instead. Shapes, notes,
   stamps and ink are selected and moved by a drag. Over a link, the click

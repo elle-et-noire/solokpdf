@@ -1,8 +1,9 @@
 // SolokPDF's default toolbar fits at the reference width. Custom layouts
 // can wrap. The annotation tools share the button row (ADR-027, ADR-031): an
 // unsaved edit, which brings up Save, keeps the toolbar's height and the
-// document's top edge, and the tools that don't fit go in an overflow
-// drop-down. ng adds a row for them in Edit PDF.
+// document's top edge, main buttons make room for Save before any tool does,
+// and the tools that don't fit go in an overflow drop-down. ng adds a row for
+// them in Edit PDF.
 // SolokPDF's default follows Edge's PDF viewer (ADR-029): one row of three
 // groups, 40 DIP square cells with 32 DIP fills around 20 DIP icons.
 //
@@ -243,6 +244,10 @@ export async function testit(): Promise<void> {
     throw new Error(
       `toolbar-wrap: the overflow button should show only when the tools don't fit: ${JSON.stringify(all)}`,
     );
+  }
+  // Save takes its room from the main buttons, not from the other tools (ADR-031)
+  if (wide.more) {
+    throw new Error(`toolbar-wrap: Save pushed tools into the overflow drop-down: ${JSON.stringify(wide)}`);
   }
 }
 
