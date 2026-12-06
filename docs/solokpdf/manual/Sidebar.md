@@ -1,0 +1,85 @@
+# Outline and sidebar
+
+The sidebar on the left shows one view at a time: the document's Outline, page Thumbnails, Annotations, Favorites, Signatures or Layers. Use it to jump through a document and to review what you marked.
+
+**Press `F12` to show the Outline.** At a glance:
+
+- **Sidebar:** `Ctrl + Shift + B` or the toolbar's sidebar button.
+- **Outline:** `F12`; search it with `Ctrl + Shift + O`.
+- **Thumbnails:** **View → Show Thumbnails**.
+- **Annotations:** **Tools → Annotations → Find Annotation**.
+- **Favorites:** add with `Ctrl + B`; **Favorites → Show Favorites**.
+
+## Show or hide the sidebar
+
+- Press `Ctrl + Shift + B` or click the toolbar's sidebar button.
+- Click a view icon at the top of the sidebar to switch views. Running the command of the view on show (`F12` for the Outline) closes the sidebar.
+- Right-click the sidebar header to switch views, set the view's options or turn on **Auto-hide Sidebar** (also in **View → Window Layout**).
+- Drag the sidebar's edge to resize it. In a narrow window it narrows to leave the document room, and gets your width back when the window grows.
+
+## Use the outline
+
+- `F12` (**View → Show Outline**) shows the document's table of contents. Click an entry to go there.
+- Right-click an entry to copy its title or act on its destination; right-click blank space to expand the tree or choose a depth.
+- **Show page numbers**, **wrap titles** and **Highlight Only the Current Item** are in the row, blank-space and header menus (`ShowTocPageNumbers`, `TocWrapText`, `TocHighlightAllMatches`).
+- `%` or `Shift + F12` opens the outline in the [command palette](Hotkeys-and-command-palette.md).
+
+## Search the outline
+
+Click the magnifier at the header's top right, press `Ctrl + Shift + O` or choose **Search Outline** in the outline menu. Type to filter the entries.
+
+`Esc` clears the text, then hides the field. Clicking the magnifier again hides it too, and hiding clears the filter.
+
+## Browse thumbnails
+
+**View → Show Thumbnails** shows the pages as thumbnails; the current page is framed. `&` opens them in the command palette.
+
+Right-click a thumbnail to go to its page, add or remove a favorite, save the page as an image, or extract pages starting from it.
+
+## List annotations
+
+The Annotations view lists every annotation as a card, in reading order: its color, type, page, marked text and comment.
+
+- Open it with **Tools → Annotations → Find Annotation** or its view icon.
+- Click a card to go to the annotation and select it.
+- Click the comment, or press `F2`, to edit it in place. `Enter` commits, `Shift + Enter` adds a line, `Esc` reverts.
+- `Delete` removes the selected cards. Right-click for **Go to Annotation Page** and **Copy Marked Text**.
+
+## Filter annotations
+
+Type in the view's search box to filter by comment or marked text. With two or more colors, the color dots filter by color. The box also takes conditions:
+
+| Filter         | Keeps                                              |
+| -------------- | -------------------------------------------------- |
+| `todo`         | annotations whose text contains "todo"             |
+| `:a=name`      | annotations by that author (`:a!=name` drops them) |
+| `:t=highlight` | annotations of that type (`:t!=line` drops a type) |
+| `:c+`          | annotations with a comment (`:c-`: without)        |
+
+Repeating `:a=` or `:t=` keeps either value; everything else must all match. `*` in the command palette searches annotations too.
+
+## Add a favorite
+
+- Press `Ctrl + B` or choose **Favorites → Add to favorites** to remember the current page.
+- **Favorites → Show Favorites** shows them in the sidebar, **Show Favorites in Tab** in a tab of their own.
+- Click a favorite to go there. Right-click it to open it in a new tab, edit or remove it.
+- **Favorites → Edit Favorites…** edits them all. `$` opens them in the command palette.
+
+## Show layers
+
+**View → Window Layout → Show Layers** lists the document's optional content layers. Right-click a layer to show or hide it (MuPDF tabs), or restore the default visibility from the header.
+
+## Check signatures
+
+**View → Window Layout → Show Signatures** lists the document's digital signatures. A bar below the toolbar also shows their status. Right-click a signature for its properties and the signer's certificate.
+
+## Tips
+
+- Use `Ctrl + Shift + O` from any view to search the outline.
+- Use Favorites on Home to jump into a document at a saved page.
+- Use **Change Scrollbars (App-wide)…** in **View → Window Layout** to change the sidebar's scrollbars along with the document's.
+
+## See also
+
+- [Annotating](Annotating.md): make the annotations listed here.
+- [Hotkeys and command palette](Hotkeys-and-command-palette.md): the palette's modes.

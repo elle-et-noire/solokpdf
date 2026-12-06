@@ -1,0 +1,115 @@
+# AI Chat
+
+Ask an AI about your PDFs in a panel beside the document. SolokPDF runs a coding assistant you have installed (OpenAI Codex, Claude Code, Grok Build, Antigravity) or calls an OpenAI-compatible API, and lets you choose what each PDF sends.
+
+**Press `Ctrl + Shift + A`, pick a provider, add a PDF with +, and ask.** At a glance:
+
+- **Open or close:** `Ctrl + Shift + A`, **AI Chat** in the menu bar or the toolbar's AI Chat button.
+- **Add a PDF:** **+** below the input.
+- **Send / stop:** the arrow and square buttons inside the input.
+- **New conversation:** the conversation drop-down's **New conversation**.
+- **Details…:** what the provider can see and do.
+
+## Open the chat
+
+Press `Ctrl + Shift + A` or click **AI Chat** in the menu bar. The panel starts with the provider, then the conversation, then the input.
+
+A conversation stays open while you switch or close PDF tabs, and works from Home. In Settings → Hotkeys, search for `AI Chat` to change the key, or for `Codex chat`, `Claude chat` and the other providers to open one directly.
+
+## Pick a provider and model
+
+Choose the provider at the top of the panel; the model button opens the model list.
+
+### OpenAI Codex
+
+Runs the `codex` CLI. Settings: `CodexBuild.Model`, `CodexBuild.Effort`, `CodexBuild.Models` (more models for the list), `CodexBuild.Sandbox` (0 read-only, 1 workspace-write, 2 full access) and `CodexBuild.Approval`; see [Let Codex outside its sandbox](#let-codex-outside-its-sandbox).
+
+### Claude Code
+
+Runs the `claude` CLI. Settings: `ClaudeCode.Model`, `ClaudeCode.Effort`, `ClaudeCode.Models` and `ClaudeCode.PermissionMode` (`settings`, `auto` or `bypassPermissions`).
+
+Note: Claude Code runs without the `PATH` folders that hold `pdftoppm`, so other tools there, such as TeX Live's, are not available to it.
+
+### Grok Build
+
+Runs the Grok Build CLI. Settings: `GrokBuild.Model`, `GrokBuild.Effort`, `GrokBuild.Models` and `GrokBuild.AlwaysApprove`.
+
+### Antigravity
+
+Runs the Antigravity CLI. Settings: `AntiGravity.Model`, `AntiGravity.Effort`, `AntiGravity.Models` and `AntiGravity.AutoApprove`.
+
+### Custom AI
+
+Calls an OpenAI-compatible Chat Completions API. Set `CustomAI.BaseURL` (such as `https://api.deepseek.com/v1`), `CustomAI.Model` and the environment variable that holds the key, `CustomAI.ApiKeyEnv` (default `CUSTOM_AI_API_KEY`). `CustomAI.Name` names it in the panel.
+
+All of these are under **Settings → AI chat**. If a CLI is not installed, choosing it says so.
+
+## Add PDFs to a question
+
+Click **+** below the input and pick an open PDF. Each PDF gets one row above the input: its name, then toggles and **×**.
+
+- **Path** (link icon): the provider reads the file itself. CLI providers only.
+- **Page no.** (#): the pages to look at.
+- **Text**: the pages' text.
+- **Image**: pictures of the pages. Codex and Claude Code only.
+
+A toggle is filled when on; hover it to read its state. While Page no., Text or Image is on, a page range field sits before the toggles; empty means the page shown when you added the PDF.
+
+- With a CLI provider a new PDF sends only its Path. One with unsaved annotations, or not on disk, starts with Page no. and Text.
+- Adding the same PDF again keeps its choices. **×** removes it.
+- Text goes to Codex and Claude Code as a file in the conversation's folder, one `--- page N ---` line before each page. Custom AI gets the text in the message, up to 128 KiB; Grok Build and Antigravity up to 32,000 bytes. The chat names pages left out.
+- `CustomAI.IncludeCurrentPage` turns Text on by default for Custom AI.
+
+If a PDF closes or changes after you add it, its name's tooltip says so; add it again or remove it.
+
+## Send, stop and paste images
+
+- Send (arrow) and Stop (square) sit inside the input at its bottom right. The panel's keys: `CmdAIChatSend`, `CmdAIChatStop`, `CmdAIChatFocusInput`.
+- With Codex or Claude Code, paste a screenshot with `Ctrl + V`. Up to four images per message, 3 MiB each. Images with an empty question ask the provider to describe them.
+- Tab moves through the panel's controls; `Space` flips a toggle.
+
+## Follow citations and links
+
+- Click a citation to go to the cited PDF and page, when that version is open or on disk.
+- A link in a reply to a local PDF (`file:///C:/…/x.pdf#page=3`, or a path) opens it in SolokPDF at that page, switching to its tab if open. Other local files and network paths stay text; nothing is run.
+- Other links open in your browser.
+
+## Copy a reply
+
+A message's copy button, or `Ctrl + C` on selected text, copies the Markdown source: formulas and citations as written.
+
+## Manage conversations
+
+- The conversation drop-down switches conversations and shows the current one's title. **New conversation** starts one; a conversation without a sent question isn't saved.
+- **Rename** (`CmdAIChatRename`) names it.
+- **Details…** (`CmdAIChatDetails`) shows the attachments, the permissions and the working folder. Each new conversation has its own working folder.
+
+## Let Codex outside its sandbox
+
+Codex runs commands in a sandbox. Its approval drop-down, beside the sandbox, sets what happens when it needs more:
+
+- **Never ask** (default): it stays inside.
+- **Ask on request**: the chat shows the request with **Allow once** and **Deny**, and the reply waits. `Esc` denies; Stop cancels.
+
+Reading a PDF under `\\wsl.localhost` needs Ask on request: no sandbox mode can read WSL's files. `CodexBuild.WindowsSandbox` picks `elevated`, `unelevated` or `mxc`; empty follows Codex's `config.toml`.
+
+**Check Codex access** (in Details…, or `CmdAIChatCheckCodexAccess`) runs `whoami`, `wsl -l -v` and a read of the shown PDF in Codex's sandbox and shows the results.
+
+## Use the chat in a narrow window
+
+When the window is too narrow for the document, the sidebar and the panel side by side, the panel moves below the document, full width. Drag the line between them to set its height. It moves back beside once the window is wide enough. Your draft and the conversation stay.
+
+## Change its look
+
+`AIChat.FontName`, `AIChat.FontSize`, `AIChat.LineSpacing`, `AIChat.MessagePadding` and `AIChat.Bubbles` set the transcript's text and boxes. Each provider's `BgColor` sets its background.
+
+## Tips
+
+- Use Page no. and Text for a PDF with unsaved annotations: the provider can't see them in the file.
+- Use **Check Codex access** when Codex can't read a file.
+- Use one conversation per question: each has its own folder and history.
+
+## See also
+
+- [Settings](Settings.md): the AI chat category.
+- [Search](Search.md#search-or-translate-the-selection): translate a selection with an AI CLI.

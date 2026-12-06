@@ -1,0 +1,70 @@
+# Settings
+
+One page holds every setting, grouped by category. A change applies at once and is saved; there is no Save or Cancel.
+
+**Press `Ctrl + ,` to open Settings.** At a glance:
+
+- **Open:** `Ctrl + ,` or **Settings → Settings…**.
+- **Find a setting:** the search box above the categories.
+- **Restore a default:** right-click the row.
+- **Keys:** the **Hotkeys** category; see [Hotkeys and command palette](Hotkeys-and-command-palette.md).
+- **Quick change:** `=` in the command palette.
+
+## Change a setting
+
+The left pane lists the categories: **Commonly used**, Appearance, Windows and tabs, Toolbar and sidebar, Reading and navigation, Keyboard, Hotkeys, Files and history, Document types, Annotations, Printing, LaTeX, AI chat and Advanced.
+
+Each setting is a row with its name, a description and a control:
+
+- A switch for on/off; `Space` flips it.
+- A drop-down for a choice, the theme, a font or the file picker.
+- A text box for text and numbers. `Enter` or leaving the box applies it; `Esc` reverts. Refused text keeps the old value and shows why below the row.
+- A swatch for a color: click it for the annotation palette and **Custom...**.
+- A list (an array) shows its count and **Edit in settings file**.
+
+A row that says **Restart required** takes effect after a restart. One that says **Applies to documents opened after the change** leaves open documents as they are.
+
+`Tab` moves through the categories, the search box, the rows and the buttons; the arrow keys change the category. `Esc` closes Settings when no editor is open.
+
+## Find a setting
+
+Type in the search box. It matches the label, the setting's name in the settings file and its description, in every category.
+
+**Commonly used** starts with the theme and holds the default layout and zoom, tabs, session restore, the file picker and Vim keys.
+
+## Set fonts
+
+`UIFontName` sets the font of menus, the toolbar, tabs, sidebars, dialogs and the AI Chat controls; `TreeFontName` the outline and favorites, which follow the UI font when `automatic`. `AIChat.FontName`, `EBookUI.FontName` and `ChmUI.FontName` set the others.
+
+Each takes **Default** or an installed font. Type to filter the list; `Enter` takes the first match. Font changes apply to open windows at once.
+
+## Set colors
+
+Colors of the app and the page come from the theme; see [Themes](Themes.md). Color settings such as `TextSelectionColor` take `#rrggbb`, or `#aarrggbb` for a color with opacity; an opacity slider appears for those in the color dialog.
+
+## Customize the toolbar
+
+- Right-click the toolbar's blank area for its display, position, size and button settings.
+- `ToolbarCustomLayout` lists the buttons and their order: command IDs separated by spaces, `|` for a separator, `PageInfo` for the page box, `PageView` for the layout drop-down and `Spacer` for a flexible gap. Empty uses the standard layout.
+- A `Shortcuts` entry with `ToolbarText` or `ToolbarSvgIcon` adds a button for its command; see [Hotkeys and command palette](Hotkeys-and-command-palette.md#give-a-command-an-argument).
+
+## Edit the settings file
+
+**Open Settings File**, below the categories, opens `SolokPDF-settings.txt` for entries the page can't edit, such as custom themes and external viewers. SolokPDF reloads the file when you save it.
+
+Where the file lives: see [Portable use](Portable-use.md#find-your-settings).
+
+## Restrict what users can do
+
+**Configure Restricted Use…**, below the categories, edits `sumatrapdfrestrict.ini` next to `SolokPDF.exe`: what the app may do: internet access, opening and saving files, saving settings, printing, copying text, fullscreen and AI chat. The `-restrict` command-line argument starts SolokPDF restricted.
+
+## Tips
+
+- Use `=` in the command palette to change a setting without opening Settings.
+- Use **Customized only** under Hotkeys to see the keys you changed.
+- Use `-for-testing` to try settings without saving them.
+
+## See also
+
+- [Themes](Themes.md): colors.
+- [Hotkeys and command palette](Hotkeys-and-command-palette.md): keys and commands.
