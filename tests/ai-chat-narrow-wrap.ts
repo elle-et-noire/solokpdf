@@ -1,5 +1,5 @@
 // A narrow AI Chat panel shrinks or wraps controls wider than it, such as an
-// attached PDF's row at 200%, instead of clipping them at the panel's edge (ADR-024).
+// attached PDF's row at 150%, instead of clipping them at the panel's edge (ADR-024).
 // The frame is wide enough for the panel beside the document (ADR-042).
 //
 // Run: bun tests/ai-chat-narrow-wrap.ts [--no-build]
@@ -28,11 +28,12 @@ function chatPanel(frame: number): number {
   return input ? getParentWindow(input) : 0;
 }
 
-const kDpi = 200;
+const kDpi = 150;
 // px: narrower than a PDF row's buttons at kDpi
 const kChatDx = 150;
-// px: room for the document's 480 DIP and the panel's 150 DIP beside it at kDpi
-const kFrameDx = 1400;
+// px: room for the document's 480 DIP and the panel's 150 DIP beside it at kDpi,
+// within the hosted runner's 1024 px desktop
+const kFrameDx = 1000;
 
 function overflowing(raw: string): { panelDx: number; over: string[] } {
   const root = /^layout path=aiChat kind=\w+ visibility=0 rect=-?\d+,-?\d+,(\d+),/m.exec(raw);
@@ -49,6 +50,8 @@ export async function testit(): Promise<void> {
     console.log("SKIP ai-chat-narrow-wrap: Win32 layout");
     return;
   }
+  const work = getWorkArea();
+  if (work.right - work.left < kFrameDx) throw new Error(`ai-chat-narrow-wrap: work area under ${kFrameDx}px`);
   const appdata = writeAppdata(
     "ai-chat-narrow-wrap",
     `ShowToc = false\nAIChatSidebarDx = ${kChatDx}\nRestoreSession = false\n`,
@@ -79,12 +82,7 @@ export async function testit(): Promise<void> {
       (r) => r.panelDx > 0 && r.over.length === 0,
       { error: (r) => `ai-chat-narrow-wrap: past the ${r.panelDx}px panel: ${r.over.join(", ")}` },
     );
-    if (got.panelDx > kChatDx) {
-      const work = getWorkArea();
-      if (work.right - work.left >= kFrameDx) throw new Error(`ai-chat-narrow-wrap: panel ${got.panelDx}px wide`);
-      console.log(`SKIP ai-chat-narrow-wrap: work area under ${kFrameDx}px, the panel is under the document`);
-      return;
-    }
+    if (got.panelDx > kChatDx) throw new Error(`ai-chat-narrow-wrap: panel ${got.panelDx}px wide`);
     console.log(`ai-chat-narrow-wrap: OK (panel ${got.panelDx}px)`);
   } finally {
     await client.quit().catch(() => {});
