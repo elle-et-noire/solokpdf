@@ -9,6 +9,8 @@ $bunDir = Join-Path $repoDir '.work\tools\bun-windows-x64'
 $prettierBin = Join-Path $repoDir '.work\build-deps\node_modules\.bin'
 $env:PATH = "$bunDir;$prettierBin;$vsDir\MSBuild\Current\Bin;$vsDir\VC\Tools\Llvm\x64\bin;" + $env:PATH
 $env:NODE_PATH = Join-Path $repoDir '.work\build-deps\node_modules'
+# don't leave idle MSBuild worker processes holding memory after a build
+$env:MSBUILDDISABLENODEREUSE = '1'
 if ($Toolset) {
     $props = Join-Path $repoDir '.work\solok-toolset.props'
     New-Item -ItemType Directory -Force (Split-Path $props) | Out-Null
