@@ -153,6 +153,10 @@ struct ToolbarVirt {
     // false: the command is removed for this document
     Vec<u8> annotationAvailable;
     bool annotationsShown = false;
+    // Edit PDF is on; SolokPDF shows the tools without it (ADR-029)
+    bool editingShown = false;
+    // the tool the color button shows and sets the color of
+    int colorToolCmdId = 0;
     VirtCtrl* annotationSep = nullptr;
     VirtCtrl* annotationMore = nullptr;
     // main buttons hidden to make room for the tools (FitAnnotationTools)

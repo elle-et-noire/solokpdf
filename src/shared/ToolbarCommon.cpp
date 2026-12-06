@@ -64,6 +64,16 @@ Color TbTextColor() {
     return ThemeWindowTextColor();
 }
 
+// An icon at rest: SolokPDF mutes it, and hovered or toggled it takes the
+// text color (ADR-029)
+Color TbIconColor() {
+#if defined(SOLOKPDF_PDFIUM)
+    return ThemeMutedTextOn(TbBgColor());
+#else
+    return TbTextColor();
+#endif
+}
+
 Color TbDisabledColor() {
     if (IsCurrentThemeDefault() && !ThemeColorizeControls()) {
         return SysDisabledTextColor();
@@ -666,6 +676,10 @@ ToolbarButtonInfo gPdfAnnotationButtons[] = {
     {gIconAnnotFreeText, CmdCreateAnnotFreeText, TrN("Free Text")},
 #if defined(SOLOKPDF_PDFIUM)
     {gIconAnnotInk, CmdCreateAnnotInk, TrN("Ink")},
+    {nullptr, 0, {}},
+    // drawn as a swatch of the color in use; the icon only marks it a button
+    {gIconChevronDown, AnnotColorMenuId, TrN("Color")},
+// no Undo and Redo: the Edit menu and Ctrl+Z have them (ADR-029)
 #else
     {nullptr, 0, {}},
     {gIconAnnotLine, CmdCreateAnnotLine, TrN("Line")},
@@ -679,11 +693,9 @@ ToolbarButtonInfo gPdfAnnotationButtons[] = {
     {gIconAnnotStamp, CmdCreateAnnotStamp, TrN("Stamp")},
     {gIconAnnotCaret, CmdCreateAnnotCaret, TrN("Caret")},
     {gIconAnnotFileAttachment, CmdCreateAnnotFileAttachment, TrN("File Attachment")},
-#endif
     {nullptr, 0, {}},
     {gIconUndo, CmdUndo, TrN("Undo")},
     {gIconRedo, CmdRedo, TrN("Redo")},
-#if !defined(SOLOKPDF_PDFIUM)
     {nullptr, 0, {}},
     {gIconFindAnnotation, CmdFindAnnotation, TrN("Find Annotation")},
 #endif

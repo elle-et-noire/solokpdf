@@ -4,10 +4,10 @@
 // annotation plus a handful of properties, a resize drag rewrites it on every
 // mouse move, and both must come back with a single Undo.
 //
-// Also covers the buttons this state drives at the end of the Edit PDF
-// toolbar: Undo, Redo and Save (Save to a new PDF and Discard live in the
-// Save button's hover drop-down). They are only enabled when there is
-// something to do.
+// Also covers the button this state drives at the end of the Edit PDF
+// tools: Save (Save to a new PDF and Discard live in its hover drop-down).
+// It is only enabled when there is something to save. Undo and Redo are in
+// the Edit menu, not on the toolbar (ADR-029).
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -244,15 +244,11 @@ export async function testit(): Promise<void> {
     want(s, "expected one square on the page", s.squares.length === 1);
     want(s, "nothing was edited yet, so there is nothing to undo or redo", !s.canUndo && !s.canRedo);
 
-    // the toolbar buttons, in order, all inert on an unedited document
+    // Save, inert on an unedited document; Undo and Redo are menu-only
     let btns = await toolbarButtons(client);
-    const undoBtn = wantButton(btns, "CmdUndo", false);
-    const redoBtn = wantButton(btns, "CmdRedo", false);
     const saveBtn = wantButton(btns, "CmdSaveAnnotations", false);
-    if (!(undoBtn.idx < redoBtn.idx && redoBtn.idx < saveBtn.idx)) {
-      throw new Error(
-        `annot-undo-redo: want Undo, Redo, Save in that order, got ` + `${undoBtn.idx}, ${redoBtn.idx}, ${saveBtn.idx}`,
-      );
+    if (btns.has("CmdUndo") || btns.has("CmdRedo")) {
+      throw new Error("annot-undo-redo: Undo and Redo must not be on the toolbar");
     }
     if (!/square\.pdf/.test(saveBtn.tip)) {
       throw new Error(`annot-undo-redo: Save tooltip must name the file, got "${saveBtn.tip}"`);
@@ -289,8 +285,6 @@ export async function testit(): Promise<void> {
     want(s, "a delete must be undoable", s.canUndo && !s.canRedo);
     want(s, "a delete leaves unsaved changes", s.modified);
     btns = await toolbarButtons(client);
-    wantButton(btns, "CmdUndo", true);
-    wantButton(btns, "CmdRedo", false);
     wantButton(btns, "CmdSaveAnnotations", true);
 
     s = await undo(client, frame);
@@ -298,8 +292,6 @@ export async function testit(): Promise<void> {
     want(s, "after undoing the only change there is nothing left to undo", !s.canUndo && s.canRedo);
     want(s, "undoing every change leaves the document as it was on disk", !s.modified);
     btns = await toolbarButtons(client);
-    wantButton(btns, "CmdUndo", false);
-    wantButton(btns, "CmdRedo", true);
     wantButton(btns, "CmdSaveAnnotations", false);
     const back = s.squares[0]!;
     want(

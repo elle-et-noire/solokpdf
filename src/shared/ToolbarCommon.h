@@ -23,11 +23,14 @@ constexpr int PageViewMenuId = (int)CmdLast + 19;
 // in SolokPDF's default layout: where one group of buttons ends and the next,
 // pushed apart by the free width, begins (ADR-029)
 constexpr int ToolbarGroupId = (int)CmdLast + 20;
+// the Edit PDF tools' color button: the color of the tool in use (ADR-029)
+constexpr int AnnotColorMenuId = (int)CmdLast + 21;
 
 extern int gLayoutButtonsCount;
 extern ToolbarButtonInfo gCustomButtons[kMaxCustomButtons + 1];
 Color TbBgColor();
 Color TbTextColor();
+Color TbIconColor();
 Color TbDisabledColor();
 Color TbHoverColor();
 Color TbSubtleBgColor();

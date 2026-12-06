@@ -13289,6 +13289,15 @@ static void DrawCaptionIcon(MainWindow* win, HDC hdc, const char* svg, Rect rc, 
     delete gfx;
 }
 
+// muted at rest, as the toolbar's icons (ADR-029)
+static Color CaptionIconColor(Color bg, bool hot) {
+    Color rest = ThemeMutedTextOn(bg);
+#if !defined(SOLOKPDF_PDFIUM)
+    rest = ThemeWindowTextColor();
+#endif
+    return hot ? ThemeWindowTextColor() : rest;
+}
+
 static void DrawCaptionButton(MainWindow* win, HDC hdc, ButtonInfo* bi) {
     int button = bi->id;
     if (!bi->visible) {
@@ -13355,7 +13364,7 @@ static void DrawCaptionButton(MainWindow* win, HDC hdc, ButtonInfo* bi) {
         } else if (isClose && (isHot || isPushed)) {
             iconCol = kColWhite;
         } else {
-            iconCol = ThemeWindowTextColor();
+            iconCol = CaptionIconColor(bgc, isHot || isPushed);
         }
 
         const char* svg = gIconClose;
@@ -13386,7 +13395,8 @@ static void DrawCaptionButton(MainWindow* win, HDC hdc, ButtonInfo* bi) {
         SolidBrush bgBrMenu(GdiRgbFromColor(bgc));
         gfx.FillRectangle(&bgBrMenu, rButton.x, rButton.y, rButton.dx, rButton.dy);
         gfx.Flush(Gdiplus::FlushIntentionSync);
-        DrawCaptionIcon(win, hdc, gIconMenu, rc, ThemeWindowTextColor());
+        DrawCaptionIcon(win, hdc, gIconMenu, rc,
+                        CaptionIconColor(ThemeTabStripColor(), CBS_HOT == stateId || CBS_PUSHED == stateId));
     } else if (button == CB_SYSTEM_MENU) {
         SolidBrush bgBrSys(GdiRgbFromColor(ThemeTabStripColor()));
         gfx.FillRectangle(&bgBrSys, rButton.x, rButton.y, rButton.dx, rButton.dy);

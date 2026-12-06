@@ -3188,6 +3188,9 @@ void VirtIconButton::Paint(VirtPaintCtx& ctx) {
         ctx.gfx->FillRoundedRect(hi, highlightRadius, bgHover);
     }
     Pixmap* px = (!enabled && pixmapDisabled) ? pixmapDisabled : pixmap;
+    if (enabled && HasFlag(vwfHovered) && pixmapHover) {
+        px = pixmapHover;
+    }
     if (showsSelected && pixmapSelected) {
         px = pixmapSelected;
     }
