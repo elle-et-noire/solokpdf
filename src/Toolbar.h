@@ -159,7 +159,8 @@ struct ToolbarVirt {
     int colorToolCmdId = 0;
     VirtCtrl* annotationSep = nullptr;
     VirtCtrl* annotationMore = nullptr;
-    // main buttons hidden to make room for the tools (FitAnnotationTools)
+    // main buttons hidden to make room for the tools (FitAnnotationTools);
+    // only YieldToAnnotTools() adds and RestoreYielded() removes, showing them
     Vec<ToolbarYielded> yieldedItems;
     // items (by index) Home hides that a document shows; they keep their rows
     Vec<int> homeHidden;

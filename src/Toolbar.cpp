@@ -359,6 +359,8 @@ static bool IsHomeToolbar(MainWindow* win) {
     return !win->IsDocLoaded() && (!win->CurrentTab() || win->IsCurrentTabAbout());
 }
 
+static void RestoreYielded(ToolbarVirt* tb, int idx);
+
 // TODO: this is called too often
 // TODO: also set checked state instead of calling SetToolbarButtonCheckedState() all over
 void ToolbarUpdateStateForWindow(MainWindow* win, bool setButtonsVisibility) {
@@ -368,9 +370,10 @@ void ToolbarUpdateStateForWindow(MainWindow* win, bool setButtonsVisibility) {
     // HasToc() (and page hit-testing) once per toolbar item during load.
     auto* ctx = NewBuildMenuCtx(win->CurrentTab());
     AutoCall delCtx(DeleteBuildMenuCtx, ctx);
-    // sets every button's visibility; FitAnnotationTools() yields them again
+    // sets every button's visibility from where they'd be with room;
+    // FitAnnotationTools() yields them again
     if (setButtonsVisibility && win->toolbarVirt) {
-        VecReset(win->toolbarVirt->yieldedItems);
+        RestoreYielded(win->toolbarVirt, 0);
     }
     bool home = IsHomeToolbar(win);
     // what a document would show, so Home keeps its rows
@@ -3262,7 +3265,7 @@ static void BuildToolbarLayout(MainWindow* win) {
     tb->annotationsShown = false;
     tb->annotationSep = nullptr;
     tb->annotationMore = nullptr;
-    VecReset(tb->yieldedItems);
+    RestoreYielded(tb, 0);
     tb->buttonRow = nullptr;
     tb->pageLabel = nullptr;
     tb->pageLabel2 = nullptr;
