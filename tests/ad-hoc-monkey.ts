@@ -1,11 +1,6 @@
-// Opt-in monkey test (E71): seeded random sequences of UI operations driven through -dbg-control,
-// catching crashes, hangs, ReportIf asserts and ASan reports that single-scenario tests miss.
-// Build with solok-build.ts (-quick or -asan), then run on the hidden desktop:
+// Opt-in monkey test (E71): seeded random UI operations through -dbg-control, catching
+// crashes, hangs, ReportIf asserts and ASan reports that single-scenario tests miss.
 //   bun tools/solokpdf/run-hidden.ts -- bun tests/ad-hoc-monkey.ts --no-build --seed 1 --ops 300 --runs 3
-// Options: --seed <n> (default 1; run i uses seed+i), --ops <n> per run (default 300), --runs <n> (default 1),
-// --replay <ops.jsonl> (runs a saved op log once), --shrink-attempts <n> (default 30, 0 = no shrink).
-// Engine: PDFium by default, MuPDF with SOLOKPDF_ENGINE=mupdf. ASan: SUMATRA_TEST_EXE=out/dbg64_asan/...
-// Findings (op log, shrunk log, app log, stderr) go to tests/tmp/monkey/findings/.
 //
 // Excluded commands, and why:
 // - dialogs that block on input: Open*/Save As/Print/Rename/Properties/Options/Change*/Set*/Configure*/
@@ -60,7 +55,6 @@ import {
   WM_MOUSEMOVE,
 } from "./winapi.ts";
 
-// a request taking longer than this is a hang
 const kRequestTimeoutMs = 30000 * SLOW_BUILD_FACTOR;
 const kQuitTimeoutMs = 30000 * SLOW_BUILD_FACTOR;
 const kDdeCopyData = 0x44646557;
@@ -74,7 +68,6 @@ const kBtnSaveNew = 102;
 const kMaxDialogRounds = 4;
 const kFindingsDir = join(ROOT, "tests", "tmp", "monkey", "findings");
 
-// xorshift32: the same seed gives the same op sequence
 class Rng {
   constructor(private state: number) {
     if (this.state === 0) this.state = 1;
@@ -98,15 +91,12 @@ class Rng {
   }
 }
 
-//--- fixtures
-
 const kFixtures = ["text", "annots", "form", "image", "saved"] as const;
 type Fixture = (typeof kFixtures)[number];
 
 const stream = (s: string) => `<< /Length ${s.length} >>\nstream\n${s}\nendstream`;
 const kFont = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>";
 
-// 8 pages of searchable text, an outline, internal links, labels, a rotated and an odd-sized page
 function textPdf(): string {
   const nPages = 8;
   const pageObj = (i: number) => 3 + i * 2;
@@ -167,7 +157,6 @@ function annotsPdf(): string {
   ]);
 }
 
-// a text field, a checkbox and a combo box on page 1; a calculated field on page 2
 function formPdf(): string {
   const appearance = (word: string) => {
     const s = `BT /Helv 10 Tf 2 5 Td (${word}) Tj ET`;
@@ -194,8 +183,6 @@ function writeFixtures(dir: string): void {
   writeFileSync(join(dir, "form.pdf"), formPdf(), "latin1");
   writeFileSync(join(dir, "image.png"), makePng(320, 240, [40, 120, 200]));
 }
-
-//--- operations
 
 type Answer = "discard" | "existing" | "new" | "cancel";
 type Op =
@@ -411,8 +398,6 @@ function checkCommandNames(): void {
   cmdId("CmdCreateAnnotInk");
 }
 
-//--- running a session
-
 type Failure = { kind: string; detail: string; opIndex: number };
 
 class RunError extends Error {
@@ -424,7 +409,7 @@ class RunError extends Error {
   }
 }
 
-// stats: per request, how many succeeded of how many sent; shows the ops reach the code they mean to
+// per request, succeeded of sent: shows the ops reach the code they mean to
 type Session = Awaited<ReturnType<typeof launchControlled>> & {
   dir: string;
   log: string;
@@ -479,7 +464,6 @@ function dialogs(pid: number): number[] {
   return found;
 }
 
-// Answers the "Unsaved changes" prompt with the op's choice; any other dialog is noted and cancelled.
 async function handleDialogs(s: Session, answer: Answer, opIndex: number): Promise<void> {
   const seen = new Map<number, number>();
   for (let round = 0; round < kMaxDialogRounds; round++) {
@@ -546,12 +530,10 @@ async function tabCount(s: Session): Promise<number> {
 }
 
 let gLastSaved = "";
-// form.pdf and the saved copies made from it: form ops act on one of these
 const gFormPaths = new Set<string>();
 
 const pathKey = (p: string) => p.replaceAll("/", "\\").toLowerCase();
 
-// the selected tab index and each tab's file path, from TestSelectTab's per-tab lines
 async function tabPaths(s: Session): Promise<{ idx: number; paths: string[] }> {
   const res = await request(s, ControlCommand.TestSelectTab, [-1], "tab paths");
   const text = String(res[1] ?? "");
@@ -568,7 +550,6 @@ function openPath(s: Session, path: string, what: string): void {
   }
 }
 
-// Makes a form document's tab current, opening form.pdf when no tab shows one.
 async function selectFormTab(s: Session): Promise<void> {
   let t = await tabPaths(s);
   let at = t.paths.findIndex((p) => gFormPaths.has(p));
@@ -734,7 +715,7 @@ async function waitQuit(s: Session, shown: string[]): Promise<number | null> {
 
 type Outcome = { failure: Failure | null; notes: string[]; stderr: string; log: string; stats: string };
 
-// Runs ops in one app session; the first failure ends it. logPath gets each op before it runs.
+// logPath gets each op before it runs
 async function runSession(dir: string, ops: Op[], logPath?: string): Promise<Outcome> {
   let s: Session;
   try {
@@ -778,8 +759,6 @@ async function runSession(dir: string, ops: Op[], logPath?: string): Promise<Out
   return { failure, notes: s.notes, stderr, log, stats: statsText(s) };
 }
 
-//--- replay and shrink
-
 function readOps(path: string): Op[] {
   return readFileSync(path, "utf8")
     .split("\n")
@@ -791,7 +770,6 @@ function writeOps(path: string, header: string, ops: Op[]): void {
   writeFileSync(path, `# ${header}\n${ops.map((o) => JSON.stringify(o)).join("\n")}\n`);
 }
 
-// Drops chunks of ops while the same kind of failure still happens, within a bounded number of runs.
 async function shrink(dir: string, ops: Op[], kind: string, maxAttempts: number): Promise<Op[]> {
   let cur = ops;
   let chunk = Math.ceil(cur.length / 2);

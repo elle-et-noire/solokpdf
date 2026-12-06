@@ -1,60 +1,5 @@
-// E98-E100: popups that belong to a child window (toolbar hover drop-down,
-// Home's About hover, the canvas infotip) are top-level windows in screen
-// coordinates. They must show only while their window does and stay at their
-// place next to it, whatever moved or hid it:
-//
-//   toolbar drop-down   frame moved, toolbar becomes the overlay -> moves along;
-//                       overlay toolbar auto-hides, toolbar hidden -> gone;
-//                       the cursor in it keeps the overlay toolbar
-//   canvas infotip      link tip: cursor leaves the canvas -> gone
-//   Home About hover    frame moved -> moves along; Ctrl+Tab to a document -> gone
-//   citation hover      frame moved -> moves along (same flaw, found by the audit)
-//
-// E110: popups their owner places from the canvas's content (find bar,
-// Automatically Scroll and read-aloud bars, selection toolbar, comment card,
-// annotation toolbar): frame moved -> moves along; sidebar shifts the
-// canvas -> stays inside it and comes back with it; frame minimized -> gone,
-// back at its place on restore, whether Windows or the anchor layer hid it
-// (E121); hidden by its owner while minimized -> stays hidden (E124); another
-// tab -> gone. E138: closed by Esc while minimized -> stays closed.
-//
-// E124: hovers (toolbar drop-down, About hover, citation hover) go with a
-// minimize: they belong to the cursor.
-//
-// E137: the annotation toolbar's contents edit is still open, with its text
-// and the focus, after a restore, whatever took the focus as the popups hid.
-// E139: the focus moved to another window while minimized: the comment card
-// closes and the contents edit commits, as for a click there.
-//
-// E140: popups the frame owns that aren't anchored (floating find window,
-// annotation list) follow the same minimize rules: hidden with the frame, back
-// at their place with their focus on restore, closed while minimized (Esc, their
-// owner) -> stay closed.
-//
-// E142: with the focus gone to another app (`away`), the restore doesn't take it:
-// the popup gets it back once the frame is activated. A focus loss delivered to an
-// owner never moves the focus: not at once (an owner that moves it on WM_KILLFOCUS,
-// `kill-moves-focus`), not later (the contents edit's commit, also after a click into
-// another window without a minimize), also when another window takes the focus as
-// the frame is restored, before the layer's sync. The other window's page box keeps
-// its caret. Floating popups: find window, annotation list, command palette.
-//
-// E143: the other windows the frame owns (keyboard help, Merge PDF, a PDF tool dialog)
-// follow the same rules; Properties, which it doesn't own, stays on screen. A dialog of
-// a class not the app's (MessageBox, file dialog) is like another app: it keeps the
-// focus through the restore, no loss is delivered, the popup gets the focus back after.
-//
-// E145: one waiting for the restore stays off screen when WS_VISIBLE is set without a
-// show (WM_SETREDRAW TRUE, a style write).
-//
-// E148: a modal dialog, its frame disabled, loses the activation to another app as it
-// hides with the frame; the restore leaves it there until the user activates the app.
-//
-// E147: a tip (toolbar, bookmarks tree, About hover link) goes with a minimize and is not
-// back on restore. Modal Add Favorite and Zoom go and come back as Run PDF Script does,
-// whose example pick runs for real with examples the test writes.
-//
-// Run: bun tools/solokpdf/run-hidden.ts -- bun tests/ad-hoc-e98-anchored-popups.ts --no-build
+// Frame-owned and anchored popups follow the frame's moves and minimize and keep
+// or return the focus (E98-E148, docs/solokpdf/architecture.md).
 
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -149,7 +94,6 @@ const LOCK_HOLD_MS = 300;
 type Box = { x: number; y: number; dx: number; dy: number };
 
 export const failures: string[] = [];
-// the running app's log
 let gLog = "";
 
 function check(ok: boolean, what: string): void {
@@ -160,7 +104,6 @@ function logBytes(): Buffer {
   return gLog && existsSync(gLog) ? readFileSync(gLog) : Buffer.alloc(0);
 }
 
-// a step's failure is recorded, with what the app logged meanwhile, and the next step still runs
 async function step(what: string, f: () => Promise<void>): Promise<void> {
   const logStart = logBytes().length;
   try {
@@ -174,7 +117,6 @@ async function step(what: string, f: () => Promise<void>): Promise<void> {
   }
 }
 
-// launched with its log in gLog
 async function launchLogged(name: string, args: string[]) {
   gLog = tmpPath(`${name}.log`);
   rmSync(gLog, { force: true });
@@ -200,9 +142,8 @@ function shownTopWindow(pid: number, cls: string): number {
   return found;
 }
 
-// the canvas infotip: the shown topmost tooltip with no owner (the toolbar's
-// and the tabs' tips are owned by their windows). Another process can't read
-// a tooltip's text.
+// The canvas infotip has no owner; the toolbar's and tabs' tips do. Another
+// process can't read a tooltip's text.
 function shownTip(pid: number, where: (h: number) => boolean = () => true): number {
   let found = 0;
   enumWindows((h) => {
@@ -215,7 +156,6 @@ function shownTip(pid: number, where: (h: number) => boolean = () => true): numb
   return found;
 }
 
-// the shown tooltips, for a failure message
 function describeTips(pid: number): string {
   const out: string[] = [];
   enumWindows((h) => {
@@ -244,7 +184,6 @@ export async function waitGone(find: () => number, what: string): Promise<void> 
   check(h === 0, what);
 }
 
-// the popup is at `want`, give or take a pixel
 async function waitAt(find: () => number, want: Box, what: string): Promise<void> {
   const near = (b: Box) => Math.abs(b.x - want.x) <= 1 && Math.abs(b.y - want.y) <= 1;
   await pollUntil(
@@ -264,7 +203,6 @@ function moveFrame(frame: number, dx: number, dy: number): void {
   setWindowPos(frame, r.left + dx, r.top + dy, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
-// the frame moved by MOVE_DX, MOVE_DY while f runs, as Win+arrow or a drag does
 async function whileFrameMoved(frame: number, f: () => Promise<void>, dx = MOVE_DX, dy = MOVE_DY): Promise<void> {
   moveFrame(frame, dx, dy);
   try {
@@ -283,7 +221,6 @@ function makeLinkPdf(): string {
   ]);
 }
 
-// Home lists N_FILES documents, and the link document once it is open
 function makeAppDir(): string {
   const dir = tmpPath("ad-hoc-e98");
   rmSync(dir, { recursive: true, force: true });
@@ -315,7 +252,6 @@ async function mainButton(client: ControlClient, cmd: number): Promise<Box> {
   throw new Error(`no toolbar button for command ${cmd}`);
 }
 
-// E100: a link's tip goes when the cursor leaves the canvas from the link
 async function checkLinkTipLeave(pid: number, client: ControlClient, frame: number, canvas: number): Promise<void> {
   const cr = getClientRect(canvas);
   const cx = Math.floor(cr.right / 2);
@@ -335,8 +271,7 @@ async function checkLinkTipLeave(pid: number, client: ControlClient, frame: numb
   await waitGone(() => shownTip(pid), "link tip after the cursor left the canvas");
 }
 
-// E98: the drop-down moves with the frame and the toolbar, and goes with the
-// toolbar. CmdToggleToolbar cycles shown -> overlay (auto-hides) -> hidden.
+// CmdToggleToolbar cycles shown -> overlay (auto-hides) -> hidden.
 async function checkToolbarDropdown(pid: number, client: ControlClient, frame: number, canvas: number): Promise<void> {
   const toolbar = findChildByClass(frame, TOOLBAR_CLASS);
   check(toolbar !== 0, "no toolbar");
@@ -354,13 +289,11 @@ async function checkToolbarDropdown(pid: number, client: ControlClient, frame: n
     sendMessage(toolbar, WM_RBUTTONUP, 0, packCoords(x, y));
     return await waitShown(find, "zoom drop-down");
   };
-  // the cursor on the canvas: x, y in canvas client coordinates
   const cursorOnCanvas = async (x: number, y: number) => {
     const s = clientToScreen(canvas, x, y);
     await moveTestCursor(s.x, s.y, client);
     sendMessage(canvas, WM_MOUSEMOVE, 0, packCoords(x, y));
   };
-  // the drop-down's place from the toolbar's
   const offset = (menu: number) => {
     const m = getWindowRect(menu);
     const t = getWindowRect(toolbar);
@@ -390,13 +323,11 @@ async function checkToolbarDropdown(pid: number, client: ControlClient, frame: n
     const t = getWindowRect(toolbar);
     await waitAt(find, { ...box(menu), x: t.left + o0.x, y: t.top + o0.y }, "drop-down on the overlay toolbar");
 
-    // the cursor in the drop-down keeps the overlay toolbar, and so the drop-down
     const m = box(find());
     await moveTestCursor(m.x + Math.floor(m.dx / 2), m.y + Math.floor(m.dy / 2), client);
     await sleep(OVERLAY_HIDE_MS * 2);
     check(isWindowVisible(toolbar) && find() !== 0, "the overlay toolbar hid with the cursor in its drop-down");
 
-    // the cursor elsewhere: the toolbar auto-hides, the drop-down with it
     await cursorOnCanvas(Math.floor(cr.right / 2), Math.floor(cr.bottom / 2));
     await waitGone(find, "drop-down after the overlay toolbar auto-hid");
   });
@@ -416,7 +347,6 @@ async function checkToolbarDropdown(pid: number, client: ControlClient, frame: n
   sendCommandSync(frame, cmdId("CmdToggleToolbar"));
 }
 
-// Home file entries keep their selection and hover without opening a tooltip.
 async function checkHomeTips(pid: number, client: ControlClient, canvas: number): Promise<void> {
   await activateTestFrame(client);
   const hoverAt = async (x: number, y: number) => {
@@ -443,7 +373,6 @@ async function checkHomeTips(pid: number, client: ControlClient, canvas: number)
   check(find() === 0, "the hovered thumbnail showed a tooltip");
 }
 
-// E99: the About hover moves with the frame and goes with Home
 async function checkAboutHover(pid: number, client: ControlClient, frame: number, canvas: number): Promise<void> {
   const find = () => shownTopWindow(pid, ABOUT_CLASS);
   const hoverLogo = async () => {
@@ -485,7 +414,6 @@ async function checkAboutHover(pid: number, client: ControlClient, frame: number
   });
 }
 
-// the citation hover popup, opened by TestRefHover (see issue-6252)
 async function checkRefHover(): Promise<void> {
   const dir = tmpPath("ad-hoc-e98-refhover");
   rmSync(dir, { recursive: true, force: true });
@@ -521,7 +449,6 @@ async function checkRefHover(): Promise<void> {
   }
 }
 
-// E110: popups placed by their owner from the canvas's content
 export const SEL_CLASS = "SumatraSelectionToolbar";
 export const EDIT_CLASS = "SumatraAnnotEditToolbar";
 const CARD_CLASS = "SumatraAnnotTextPopup";
@@ -532,7 +459,6 @@ const FILTER_CLASS = "SUMATRA_ANNOT_FILTER_WND";
 const VK_END = 0x23;
 const E110_LINE = "The quick brown fox jumps over the lazy dog";
 
-// a line of text, a highlighted one off the selection, and a square with a comment
 export function makeE110Pdf(withBlankPage = false): string {
   const text = `BT /F1 18 Tf 72 700 Td (${E110_LINE}) Tj 0 -60 Td (Pack my box with five dozen jugs) Tj ET`;
   return assemblePdf([
@@ -561,7 +487,6 @@ export function shownTop(pid: number, cls: string, ok: (h: number) => boolean = 
   return found;
 }
 
-// the compact find bar: the frame's popup holding the search field
 export function shownFindBar(pid: number, frame: number): number {
   return shownTop(pid, FIND_BAR_CLASS, (h) => getWindowOwner(h) === frame && findChildByClass(h, COMBO_CLASS) !== 0);
 }
@@ -572,8 +497,7 @@ async function barHwnd(client: ControlClient, cmd: ControlCommand): Promise<numb
   return m && isWindowVisible(+m[1]!) ? +m[1]! : 0;
 }
 
-// a point of an annotation, fx across and half way down, in canvas
-// coordinates, once it is on screen
+// fx across, half way down, in canvas client coordinates
 export async function annotPoint(client: ControlClient, type: string, fx = 0.5): Promise<{ x: number; y: number }> {
   let raw = "";
   const re = new RegExp(`type=${type}(?:(?!type=)[\\s\\S])*?screen=(-?\\d+),(-?\\d+),(\\d+),(\\d+)`);
@@ -588,7 +512,6 @@ export async function annotPoint(client: ControlClient, type: string, fx = 0.5):
   return { x: +r![1]! + Math.floor(+r![3]! * fx), y: +r![2]! + Math.floor(+r![4]! / 2) };
 }
 
-// the popup is within the canvas's width
 async function waitInCanvas(find: () => number, canvas: number, what: string): Promise<void> {
   await pollUntil(
     () => {
@@ -625,7 +548,6 @@ const MINIMIZE_WAYS = ["os-first", "anchor-first"].flatMap((order) => [
   { order, focus: "away", how: `${order}, focus left the app` },
 ]);
 
-// for a popup with the focus, also where the focus moves to the frame (E137)
 const FOCUS_WAYS = [
   ...MINIMIZE_WAYS,
   ...["os-first", "anchor-first"].map((order) => ({
@@ -649,9 +571,8 @@ function checkForeground(hwnd: number, what: string): void {
   check(actual === hwnd, `${what}: expected foreground ${hwnd}, got ${actual}`);
 }
 
-// minimized, `during` runs, restored. The anchor layer's syncs, posted by the
-// restore, run before the next request: one Windows shows again only for its
-// owner to hide is not back when it returns
+// The anchor layer's syncs, posted by the restore, run before the next request:
+// one Windows shows again only for its owner to hide is not back when it returns
 async function minimizedAndRestored(
   client: ControlClient,
   way: { order: string; focus: string },
@@ -689,7 +610,6 @@ async function minimizedAndRestored(
     await client.request(ControlCommand.Ping, []);
     return;
   }
-  // E142: another app keeps the focus until the user activates the frame
   const res = await focusState(client);
   const other = way.focus === "away" ? / active=(away|other-window)$/ : /^focus=none active=none$/;
   check(other.test(res), `${what}: the restore took the focus from another app: ${res}`);
@@ -701,7 +621,6 @@ export async function focusState(client: ControlClient, action = ""): Promise<st
   return String((await client.request(ControlCommand.TestFocusState, [action]))[1] ?? "");
 }
 
-// another of the app's windows; cmd: CmdNewWindow or CmdDuplicateInNewWindow, which has a page box
 async function openOtherWindow(client: ControlClient, frame: number, cmd: string): Promise<number> {
   await client.request(ControlCommand.TestInvokeCommand, [cmd]);
   return await pollUntil(
@@ -711,7 +630,6 @@ async function openOtherWindow(client: ControlClient, frame: number, cmd: string
   );
 }
 
-// closed, and the frame under test active again
 async function closeOtherWindow(client: ControlClient, other: number): Promise<void> {
   if (other) {
     postMessage(other, WM_CLOSE, 0, 0);
@@ -724,14 +642,12 @@ async function closeOtherWindow(client: ControlClient, other: number): Promise<v
   await activateFrame(client);
 }
 
-// the frame under test active; its popups may take the focus back
 export async function activateFrame(client: ControlClient): Promise<void> {
   await focusState(client, "activate");
   const res = await focusState(client);
   check(!/ active=(other-window|away)$/.test(res), `the frame under test did not activate: ${res}`);
 }
 
-// another window open while f runs, the frame under test active
 export async function withOtherWindow(
   client: ControlClient,
   frame: number,
@@ -756,7 +672,6 @@ async function checkFocusInOther(client: ControlClient, what: string): Promise<v
   check(/ killMoved=0\b/.test(res), `${what}: its owner moved the focus on the loss: ${res}`);
 }
 
-// E142: the focus goes straight to the other window's page box, which shows a caret
 async function focusOtherPageBox(client: ControlClient, what: string): Promise<void> {
   await pollUntil(
     () => focusState(client, "page-edit-last"),
@@ -767,14 +682,12 @@ async function focusOtherPageBox(client: ControlClient, what: string): Promise<v
   check(/ caret=focus /.test(res), `${what}: the page box lost its caret: ${res}`);
 }
 
-// E124: the popup's owner hides it the way the user's actions reach it
 export async function hideByOwner(client: ControlClient, popup: string): Promise<void> {
   const res = await client.request(ControlCommand.TestMinimizeFrame, ["hide", popup]);
   check(res[0] === 0, `hide ${popup}: ${res[1]}`);
 }
 
-// E139: while the frame is minimized, a new window takes the focus as a click
-// on it does; `after` runs once the frame is restored without activating it
+// `after` runs once the frame is restored without activating it
 async function focusOtherWindow(
   client: ControlClient,
   frame: number,
@@ -796,7 +709,6 @@ async function focusOtherWindow(
   }
 }
 
-// a hover goes with a minimize and is not back on restore (E124)
 async function checkHoverMinimized(
   client: ControlClient,
   name: string,
@@ -863,7 +775,6 @@ async function checkFollows(p: Followed, client: ControlClient, frame: number, c
     if (p.sidebar !== "closes") await waitAt(p.find, before, `${p.name} after the sidebar hid`);
   });
 
-  // whichever hid them, they come back, also when the focus left the app meanwhile (E136)
   for (const way of p.focus ? FOCUS_WAYS : MINIMIZE_WAYS) {
     await step(`${p.name}: frame minimized, ${way.how}`, async () => {
       const before = await shown(true);
@@ -875,10 +786,8 @@ async function checkFollows(p: Followed, client: ControlClient, frame: number, c
     });
   }
 
-  // E139: the focus left for another window, its owner closes it, as for a click there
   for (const way of p.focus ? FOCUS_WAYS : []) {
     await step(`${p.name}: focus moved to another window while minimized, ${way.how}`, async () => {
-      // opened now, with the focus
       if (p.find()) await hideByOwner(client, p.hide);
       await waitGone(p.find, p.name);
       await shown();
@@ -889,7 +798,6 @@ async function checkFollows(p: Followed, client: ControlClient, frame: number, c
     });
   }
 
-  // E124: hidden by its owner meanwhile, it stays hidden
   for (const way of MINIMIZE_WAYS) {
     await step(`${p.name}: hidden by its owner while minimized, ${way.how}`, async () => {
       await shown();
@@ -898,7 +806,6 @@ async function checkFollows(p: Followed, client: ControlClient, frame: number, c
     });
   }
 
-  // E138: its owner sees it shown while minimized, so Esc closes it then
   for (const way of p.esc ? MINIMIZE_WAYS : []) {
     await step(`${p.name}: closed by Esc while minimized, ${way.how}`, async () => {
       await shown();
@@ -930,7 +837,6 @@ export async function annotToolbarDump(client: ControlClient): Promise<string> {
   return /annotEditToolbar .*/.exec(raw)?.[0] ?? "";
 }
 
-// the highlight selected, its toolbar's contents edit opened
 export async function openContentsEdit(client: ControlClient, canvas: number, find: () => number): Promise<number> {
   const c = await annotPoint(client, "Highlight", 0.6);
   await clickAt(canvas, c.x, c.y, 0, 0, client);
@@ -949,7 +855,6 @@ export async function openContentsEdit(client: ControlClient, canvas: number, fi
   );
 }
 
-// E137: a focus loss from the minimize doesn't commit and close the contents edit
 async function checkContentsEdit(pid: number, client: ControlClient, frame: number, canvas: number): Promise<void> {
   const name = "annotation toolbar contents edit";
   const find = () => shownTop(pid, EDIT_CLASS);
@@ -970,7 +875,6 @@ async function checkContentsEdit(pid: number, client: ControlClient, frame: numb
       check(res.includes("focus=annot-toolbar "), `${name}'s focus after the frame was restored: ${res}`);
     });
   }
-  // E139: the focus left for another window: committed, as for a click there
   for (const [i, way] of FOCUS_WAYS.entries()) {
     await step(`${name}: focus moved to another window while minimized, ${way.how}`, async () => {
       const text = `${CONTENTS_TEXT} ${i}`;
@@ -991,11 +895,9 @@ async function checkContentsEdit(pid: number, client: ControlClient, frame: numb
     });
   }
   await checkContentsEditFocus(client, frame, canvas, find);
-  // deselected, the toolbar goes with the edit
   await hideByOwner(client, "annotation");
 }
 
-// E142: where the focus goes when the contents edit loses it to another window
 async function checkContentsEditFocus(
   client: ControlClient,
   frame: number,
@@ -1005,7 +907,6 @@ async function checkContentsEditFocus(
   const name = "annotation toolbar contents edit";
   let edit = 0;
   const editing = async () => / editing=1\b/.test(await annotToolbarDump(client));
-  // opened afresh, focused, holding text
   const openWith = async (text: string) => {
     if (find()) await hideByOwner(client, "annotation");
     await waitGone(find, "annotation toolbar");
@@ -1104,7 +1005,6 @@ async function checkContentsEditFocus(
   }
 }
 
-// keyboard caret, visual mode, End: a selection the selection toolbar shows for
 export async function selectLineByKeyboard(client: ControlClient, frame: number): Promise<void> {
   const keyboardSel = async (re: RegExp, what: string) => {
     let raw = "";
@@ -1128,7 +1028,7 @@ ${raw}`,
   pressVKey(frame, VK_END);
 }
 
-// a shown window, remembered: a bar's handle comes from its owner's dump
+// a bar's handle comes from its owner's dump
 function keep(h: () => number): () => number {
   return () => (h() && isWindowVisible(h()) ? h() : 0);
 }
@@ -1216,7 +1116,6 @@ export async function checkCanvasPopups(): Promise<void> {
   writeFileSync(pdf, makeE110Pdf(), "latin1");
   writeFileSync(other, makeE110Pdf(), "latin1");
   writeFileSync(join(dir, SETTINGS_FILE), "UiLanguage = en\nCheckForUpdates = false\nRestoreSession = false\n");
-  // the document under test is the first tab, the other one follows it
   const { proc, client, frame } = await launchLogged("e98-e110", ["-appdata", dir, pdf, other]);
   const pid = proc.pid!;
   const invoke = async (cmd: string) => {
@@ -1341,7 +1240,7 @@ export async function checkCanvasPopups(): Promise<void> {
       esc: 2,
     });
 
-    // the square's context menu shows its comment (a click selects it, ADR-031)
+    // via the context menu: a click selects it (ADR-031)
     await follows({
       name: "comment card",
       find: () => shownTop(pid, CARD_CLASS),
@@ -1361,8 +1260,8 @@ export async function checkCanvasPopups(): Promise<void> {
       hide: "card",
     });
 
-    // a click selects an annotation, even while a render holds the page (E123).
-    // The highlight's toolbar starts at the click, which it keeps (E121)
+    // a click selects it even while a render holds the page (E123); the toolbar
+    // starts at the click and keeps that place (E121)
     await follows({
       name: "annotation toolbar",
       find: () => shownTop(pid, EDIT_CLASS),
@@ -1461,7 +1360,6 @@ type Floating = {
 };
 
 async function checkFloating(p: Floating, client: ControlClient, frame: number): Promise<void> {
-  // with the focus for the focus steps
   const shown = async (focus = false) => {
     if (!p.find()) await p.open();
     await waitShown(p.find, p.name);
@@ -1484,7 +1382,6 @@ async function checkFloating(p: Floating, client: ControlClient, frame: number):
     });
   }
 
-  // E142: delivered to an owner that moves the focus on the loss
   for (const way of p.focus ? FOCUS_WAYS.filter((w) => w.focus) : []) {
     await step(
       `${p.name}: another window takes the focus as the frame is restored, its owner moving it on the loss, ${way.how}`,
@@ -1595,7 +1492,6 @@ export async function checkFloatingPopups(): Promise<void> {
   }
 }
 
-// E143: a shown window the frame owns, by its title
 function shownOwned(pid: number, frame: number, title: RegExp): number {
   let found = 0;
   enumWindows((h) => {
@@ -1607,15 +1503,14 @@ function shownOwned(pid: number, frame: number, title: RegExp): number {
   return found;
 }
 
-// closed by its close box
 async function closeWindow(find: () => number, what: string): Promise<void> {
   const h = find();
   if (h) postMessage(h, WM_CLOSE, 0, 0);
   await waitGone(find, `${what} after WM_CLOSE`);
 }
 
-// E147: Run PDF Script's examples for the test, written by it: the app's come from the
-// website checkout, which CI doesn't have. Two, so a pick changes the script
+// The app's examples come from the website checkout, which CI lacks. Two, so a
+// pick changes the script
 const SCRIPT_EXAMPLES = [
   "// Info: Print the page count.\nprint(Document.openDocument(scriptArgs[0]).countPages());",
   "// Info: Print the first page's bounds.\nprint(Document.openDocument(scriptArgs[0]).loadPage(0).getBounds());",
@@ -1685,12 +1580,11 @@ type MinimizedAction = {
   trace?: string;
 };
 
-// E148: a modal dialog, its frame disabled, goes with the frame and is back at its place
-// with the focus. With the app in the foreground Windows gives the activation to another
-// app as it hides the dialog with the frame: the "frame" way, the same on both desktops.
-// Without a foreground the hidden desktop leaves the dialog active, so no kept way. A step
+// With the app in the foreground Windows gives the activation to another app as it
+// hides the dialog with the frame: the "frame" way, on both desktops. Without a
+// foreground the hidden desktop leaves the dialog active, so no kept way. A step
 // starts with a click on it: in the background Windows moves no activation and the
-// stand-in can't take it. `during` runs while minimized
+// stand-in can't take it (E148)
 async function checkModalMinimized(
   client: ControlClient,
   frame: number,
@@ -1765,7 +1659,6 @@ async function checkModalMinimized(
   }
 }
 
-// E143: the windows the frame owns follow its minimize; one it doesn't own stays
 export async function checkOwnedWindows(): Promise<void> {
   const dir = tmpPath("ad-hoc-e143");
   rmSync(dir, { recursive: true, force: true });
@@ -1921,8 +1814,7 @@ async function aiChatSplitter(client: ControlClient): Promise<Box> {
   );
 }
 
-// E143: the AI chat splitter's resize overlay, a popup the frame owns while the splitter
-// is dragged, follows the minimize; the drag ending meanwhile hides it for good
+// The splitter's resize overlay is a popup the frame owns only while dragging (E143)
 export async function checkResizeOverlay(): Promise<void> {
   const dir = tmpPath("ad-hoc-e143-overlay");
   rmSync(dir, { recursive: true, force: true });
@@ -2006,9 +1898,8 @@ function makeTocPdf(): string {
   ]);
 }
 
-// E147: a tip shown at the minimize goes with the frame and is not back on restore. A tip
-// has no owner: Windows doesn't hide it with the frame, and anchor-first shows again only
-// what the frame owns, so it runs where the tip's window is a popup the frame owns
+// A tip has no owner: Windows doesn't hide it with the frame, and anchor-first shows
+// again only what the frame owns, so it runs where the tip's window is an owned popup (E147)
 export async function checkTips(): Promise<void> {
   const dir = tmpPath("ad-hoc-e147");
   rmSync(dir, { recursive: true, force: true });
@@ -2028,7 +1919,6 @@ export async function checkTips(): Promise<void> {
   gPid = pid;
   const find = () => shownTip(pid);
   const osFirst = MINIMIZE_WAYS.filter((w) => w.order === "os-first");
-  // the cursor at (x, y) in hwnd's client area, as Windows reports its arrival
   const hover = async (hwnd: number, x: number, y: number) => {
     const s = clientToScreen(hwnd, x, y);
     await moveTestCursor(s.x, s.y, client);
@@ -2041,7 +1931,6 @@ export async function checkTips(): Promise<void> {
     const canvas = findCanvas(frame);
     check(canvas !== 0, "canvas not found");
 
-    // a toolbar button's tip, a virtual control's
     const toolbar = findChildByClass(frame, TOOLBAR_CLASS);
     check(toolbar !== 0, "no toolbar");
     await checkHoverMinimized(
@@ -2057,7 +1946,6 @@ export async function checkTips(): Promise<void> {
     sendMessage(toolbar, WM_MOUSELEAVE, 0, 0);
     await waitGone(find, "toolbar tip after the cursor left");
 
-    // the bookmark's tip, after the tree's hover delay
     const tree = findChildWindow(frame, TREE_CLASS);
     check(tree !== 0, "no bookmarks tree");
     await checkHoverMinimized(
@@ -2074,7 +1962,6 @@ export async function checkTips(): Promise<void> {
     sendMessage(tree, WM_MOUSELEAVE, 0, 0);
     await waitGone(find, "bookmarks tip after the cursor left");
 
-    // a link's tip in Home's About hover, a popup the frame owns
     sendCommandSync(frame, cmdId("CmdNewTab"));
     await waitForHome(client, (s) => s.logo[2]! > 0, "Home not ready");
     const aboutHover = () => shownTopWindow(pid, ABOUT_CLASS);
@@ -2087,7 +1974,7 @@ export async function checkTips(): Promise<void> {
         await hover(canvas, lx! + Math.floor(ldx! / 2), ly! + Math.floor(ldy! / 2));
       }
       const host = await waitShown(aboutHover, "About hover");
-      // a web link: its tip is the url, shown below the cursor
+      // a web link's tip shows below the cursor
       const links = (await client.virtTree(ABOUT_CLASS)).filter((c) => /link/i.test(c.kind) && c.name !== "aboutCopy");
       check(links.length > 0, "the About hover shows no web link");
       const r = links[0]!.rect;
@@ -2143,7 +2030,6 @@ export async function testit(): Promise<void> {
       await checkToolbarDropdown(pid, client, frame, canvas);
     }
 
-    // a Home tab after the document's tab
     sendCommandSync(frame, cmdId("CmdNewTab"));
     await waitForHome(client, (s) => s.entries === N_FILES + 1, "Home not ready");
     await checkHomeTips(pid, client, canvas);

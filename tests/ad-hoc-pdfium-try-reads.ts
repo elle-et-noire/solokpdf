@@ -132,7 +132,6 @@ export async function testit(): Promise<void> {
       await client.waitForRenderIdle();
       await expectNoEditor(client, "opening");
 
-      // elements: PDFium's own until the editor is loaded; the link is there
       const links: number[] = [];
       for (const page of [1, 2, 3]) {
         const res = await query(client, ["try-elements", page]);

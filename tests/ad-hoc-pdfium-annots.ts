@@ -1,9 +1,5 @@
-// Opt-in PDFium annotation check (MuPDF edits a PDFium document's annotations and draws them over
-// its pages): a PDFium document lists its annotations, a text selection becomes a highlight that
-// is drawn, saved incrementally, kept across the reload, and read back by MuPDF. Then a note,
-// square, circle and ink are created, drawn, moved and resized; undone, redone, copied, cut and
-// pasted; a Japanese free text, line, polygon, polyline, stamp and caret are created. Each part is
-// saved and read back the same way. Build with solok-build.ts, then use --no-build.
+// Opt-in: MuPDF edits a PDFium document's annotations and draws them over its pages; each
+// change is saved and read back by MuPDF. Build with solok-build.ts, then use --no-build.
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlCommand, type ControlClient } from "./control.ts";
@@ -42,10 +38,8 @@ import {
 
 const VK_END = 0x23;
 const kTimeoutMs = 10000;
-// yellow highlight pixels expected over the selected line
 const kMinYellow = 500;
 
-// a line to highlight, and a blue highlight already in the file
 function makePdf(): string {
   const text = "BT /F1 18 Tf 72 700 Td (Mark this line with a PDFium highlight) Tj ET";
   return assemblePdf([
@@ -179,11 +173,9 @@ export async function testit(): Promise<void> {
   await testOtherTypes(dir);
 }
 
-// --- notes, shapes and ink; moving and resizing
-
 type Box = { x: number; y: number; dx: number; dy: number };
 type Pt = { x: number; y: number };
-// red pixels of the square's and circle's 1pt borders; the default ink is yellow
+// the square's and circle's borders are only 1pt
 const kMinRed = 100;
 const kNum = "(-?[\\d.e+-]+)";
 
@@ -203,7 +195,6 @@ function count(raw: string): number {
   return Number(/annotations=(\d+)/.exec(raw)?.[1] ?? -1);
 }
 
-// the annotation's page rect and its canvas rect
 function shape(raw: string, type: string): { rect: Box; screen: Box } {
   const re = new RegExp(
     `type=${type} page=\\d+ rect=${kNum},${kNum},${kNum},${kNum} screen=${kNum},${kNum},${kNum},${kNum}`,
@@ -233,7 +224,7 @@ async function waitFor(client: ControlClient, pred: (raw: string) => boolean, wh
   return raw;
 }
 
-// window messages, not injected input: a press, moves to each point, a release
+// window messages, not injected input
 async function drag(canvas: number, points: Pt[]): Promise<void> {
   const first = points[0]!;
   sendMessage(canvas, WM_MOUSEMOVE, 0, packCoords(first.x, first.y));
@@ -249,7 +240,6 @@ function center(b: Box): Pt {
   return { x: Math.round(b.x + b.dx / 2), y: Math.round(b.y + b.dy / 2) };
 }
 
-// the ink's /Rect hugs its strokes: their extent plus the line width
 function checkInkBounds(raw: string, what: string): void {
   const width = Number(/ink strokes=\d+ points=\d+ opacity=\d+ width=(\d+)/.exec(raw)?.[1] ?? -1);
   const pts = inkExtent(raw);
@@ -307,11 +297,9 @@ async function testShapes(dir: string): Promise<void> {
     const png = join(dir, "shapes.png");
     captureWindowToPng(canvas, png);
     const red = countPixels(png, (r, g, b) => r > 180 && g < 90 && b < 90);
-    // the highlighter-like ink is a pale, translucent yellow
     const yellow = countPixels(png, (r, g, b) => r > 200 && g > 200 && b < 200);
     if (red < kMinRed || yellow < kMinYellow) throw new Error(`shapes not drawn: ${red} red, ${yellow} yellow, ${png}`);
 
-    // move the square: select it, then drag it
     const sq = shape(raw, "Square");
     const scale = sq.screen.dx / sq.rect.dx;
     const from = center(sq.screen);
@@ -324,7 +312,6 @@ async function testShapes(dir: string): Promise<void> {
       throw new Error(`moved square ${JSON.stringify(moved.rect)}, want ${JSON.stringify(want)}`);
     }
 
-    // resize it from the bottom-right handle
     const corner = { x: moved.screen.x + moved.screen.dx, y: moved.screen.y + moved.screen.dy };
     await drag(canvas, [corner, { x: corner.x + 15, y: corner.y + 10 }, { x: corner.x + 30, y: corner.y + 20 }]);
     raw = await waitFor(s.client, (r) => shape(r, "Square").rect.dx > moved.rect.dx + 10, "square did not resize");
@@ -333,7 +320,6 @@ async function testShapes(dir: string): Promise<void> {
       throw new Error(`resized square ${JSON.stringify(square)} from ${JSON.stringify(moved.rect)}`);
     }
 
-    // move the ink: its strokes follow
     const inkBefore = inkExtent(raw);
     const inkAt = stroke[1]!;
     await drag(canvas, [inkAt, inkAt]);
@@ -380,8 +366,6 @@ async function testShapes(dir: string): Promise<void> {
     await killAndWait(m.proc).catch(() => {});
   }
 }
-
-// --- undo / redo, copy, cut and paste
 
 function undoState(raw: string): string {
   return /undo canUndo=\d canRedo=\d modified=\d/.exec(raw)?.[0] ?? `no undo state\n${raw}`;
@@ -449,7 +433,6 @@ async function testUndoPaste(dir: string): Promise<void> {
     if (undoState(raw) !== "undo canUndo=1 canRedo=0 modified=1") throw new Error(`redone: ${undoState(raw)}`);
     console.log("PDFium undo and redo of a create and a move");
 
-    // copy and paste: same size, at the point
     const sq = shape(raw, "Square");
     const scale = sq.screen.dx / sq.rect.dx;
     command("CmdCopyAnnotation", center(sq.screen));
@@ -461,7 +444,6 @@ async function testUndoPaste(dir: string): Promise<void> {
       throw new Error(`pasted ${JSON.stringify(pasted)}, copied ${JSON.stringify(moved)}`);
     }
 
-    // cut and paste moves it, as one step
     command("CmdCutAnnotation", center(sq.screen));
     command("CmdPasteAnnotation", { x: pasteAt.x - 200, y: pasteAt.y });
     raw = await waitFor(
@@ -511,11 +493,8 @@ async function testUndoPaste(dir: string): Promise<void> {
   }
 }
 
-// --- free text, line, polygon, polyline, stamp and caret
-
 const kJapanese = "日本語の注釈";
 
-// the in-place editor of a new free text
 function freeTextBox(canvas: number): number {
   let found = 0;
   enumChildWindows(canvas, (hwnd) => {
@@ -562,7 +541,6 @@ async function testOtherTypes(dir: string): Promise<void> {
       await pressEscape(s.frame);
     }
 
-    // the line, polygon, polyline and stamp are red
     await s.client.waitForRenderIdle();
     const png = join(dir, "types.png");
     captureWindowToPng(canvas, png);

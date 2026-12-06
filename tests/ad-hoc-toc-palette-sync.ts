@@ -89,7 +89,6 @@ export async function testit(): Promise<void> {
     }
     const sel0 = sidebarSelection(tree); // Chapter One (page 1)
 
-    // open the palette in TOC ("%") mode, filter to Chapter Four, navigate to it
     const before = new Set(topWindows(proc.pid));
     sendCommand(frame, CmdNavigateTableOfContents);
     await sleep(700);

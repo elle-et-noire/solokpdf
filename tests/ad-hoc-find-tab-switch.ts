@@ -1,5 +1,5 @@
-// E74: a find that ends after its tab stopped being current left the document's TextSearch calling back
-// into the deleted find data. The next search on that document read freed memory (monkey seed 7 crash).
+// E74: a find that ends after its tab stopped being current must not leave the document's
+// TextSearch calling back into the freed find data.
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { ControlCommand } from "./control.ts";
 import { makeTextPdf, runStandalone, tmpPath } from "./util.ts";

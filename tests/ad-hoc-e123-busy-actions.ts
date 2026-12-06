@@ -1,12 +1,5 @@
-// E123: a user action while a render holds the page's lock finds what is under
-// the pointer as it would with no render running: the context menu has the
-// link's and the image's items, a press on an image starts its drag, an Edit
-// PDF click selects the annotation and a click on a link follows it.
-// E127: a press-drag on text selects it, a double-click selects the word, a
-// click on a form field edits it and Tab moves the edit to the next field.
-//
-// Test hooks hold the lock (PDFium's global lock, or MuPDF's document or render
-// lock) on another thread, as a render does, on both engines.
+// E123, E127: a user action while another thread holds the page's lock (PDFium's global lock,
+// or MuPDF's document or render lock), as a render does, finds what is under the pointer.
 //
 // Run: bun tools/solokpdf/run-hidden.ts -- bun tests/ad-hoc-e123-busy-actions.ts --no-build
 
@@ -53,20 +46,17 @@ const WAIT_MS = 5000;
 export type Engine = "pdfium" | "mupdf";
 export type Pt = { x: number; y: number };
 
-// page 1, in PDF points: a web link and a link to page 2 side by side at the
-// top, an image and a square annotation side by side below them
+// page 1, in PDF points
 export const SQUARE = { x0: 330, y0: 340, x1: 556, y1: 560 };
 export const WEB_LINK = { x: 150, y: 700 };
 export const PAGE_LINK = { x: 460, y: 700 };
 const IMAGE = { x: 173, y: 450 };
-// pages 3 and 4: "Select these words" in 36pt Helvetica, baseline at y=400; each
-// text step uses a page whose text no lookup has read yet
+// each text step uses a page whose text no lookup has read yet
 const TEXT = "BT /F1 36 Tf 72 400 Td (Select these words) Tj ET";
 export const DRAG_PAGE = 3;
 export const WORD_PAGE = 4;
 export const SELECT = { x: 80, y: 410 };
 export const THESE = { x: 225, y: 410 };
-// a form page: two text fields, "alpha" above "beta"
 export const ALPHA = { x: 300, y: 530 };
 
 export function makePdf(): string {
@@ -107,7 +97,6 @@ async function markupState(client: ControlClient): Promise<string> {
   return String((await client.request(ControlCommand.TestMarkupAnnots, []))[1] ?? "");
 }
 
-// canvas point of page-1 point p, from where the square is on screen
 export async function pageToCanvas(client: ControlClient): Promise<(p: Pt) => Pt> {
   const re = /type=Square(?:(?!type=)[\s\S])*?screen=(-?\d+),(-?\d+),(\d+),(\d+)/;
   const m = await pollUntil(
@@ -124,7 +113,6 @@ export async function pageToCanvas(client: ControlClient): Promise<(p: Pt) => Pt
   });
 }
 
-// another thread holds the lock the action's lookup needs, as a render does
 async function holdLock(client: ControlClient, hook: string): Promise<number> {
   const res = await client.request(ControlCommand.TestCurrentPdf, [hook, HOLD_MS]);
   if (res[0] !== 0) throw new Error(`${hook}: ${res[1]}`);
@@ -164,7 +152,6 @@ export async function goToPage(client: ControlClient, page: number): Promise<voi
   await client.waitForRenderIdle();
 }
 
-// canvas point of page-1 point p, as the app maps it
 export async function pagePoint(client: ControlClient, p: Pt, page = 1): Promise<Pt> {
   const res = await client.request(ControlCommand.TestCurrentPdf, ["widget-cursor", page, p.x, 792 - p.y]);
   const m = /pt=(-?\d+),(-?\d+)/.exec(String(res[1] ?? ""));
@@ -191,7 +178,6 @@ async function check(engine: Engine, failures: string[]): Promise<void> {
     const canvas = findCanvas(frame);
     const toCanvas = await pageToCanvas(client);
 
-    // each action runs while another thread holds the lock; all are reported
     const step = async (what: string, run: () => Promise<string | null>) => {
       await client.waitForRenderIdle();
       const err = await run();
@@ -280,7 +266,6 @@ async function check(engine: Engine, failures: string[]): Promise<void> {
   }
 }
 
-// a click on a form field edits it; Tab moves the edit to the next field
 async function checkForm(engine: Engine, failures: string[]): Promise<void> {
   const dir = tmpPath(`ad-hoc-e127-form-${engine}`);
   rmSync(dir, { recursive: true, force: true });

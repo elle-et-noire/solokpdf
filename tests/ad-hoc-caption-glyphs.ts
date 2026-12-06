@@ -1,8 +1,5 @@
-// The title bar's menu and window buttons and the tab bar's "+" are toolbar icons (ADR-024):
-// 24-unit SVGs at the toolbar's icon size, stroke 1 unit (SolokPDF: Lucide's 1.75, ADR-029), drawn
-// the way the toolbar draws its icons. Each glyph's ink, summed over its button, must match what the toolbar's next-page
-// arrow shows per unit of stroke, at 100/150/200%. Upstream's hamburger was rect.dy / 8 px
-// thick, and the earlier crisp minimize line and "+" were solid 1-2 px bars.
+// The title bar's glyphs and the tab bar's "+" are toolbar icons (ADR-024, ADR-029): their ink
+// per unit of stroke matches the toolbar's next-page icon at 100/150/200%.
 import { ControlCommand } from "./control.ts";
 import { APP_NAME, cmdId, makeBlankPdf, runStandalone, tmpPath, writeAppdata } from "./util.ts";
 import { writeFileSync } from "node:fs";
@@ -12,7 +9,6 @@ import { captureWindowPixels, findChildWindow, sendMessage, sleep } from "./wina
 const kScales = [100, 150, 200];
 const kToolbarSize = 18;
 const WM_NCACTIVATE = 0x0086;
-// a glyph whose ink is this far off the toolbar's weight fails
 const kTolerance = 0.3;
 
 type Cap = { w: number; h: number; data: Uint8Array };
@@ -52,7 +48,6 @@ function measuredInk(c: Cap, b: Box): number {
   return sum;
 }
 
-// ink per pixel of stroke area of the toolbar's next-page icon (gIconPageNext)
 async function toolbarWeight(s: Awaited<ReturnType<typeof launchControlled>>, px: number): Promise<number> {
   const raw = String((await s.client.request(ControlCommand.TestToolbarButtons, []))[1]);
   const re = new RegExp(`^idx=\\d+ cmd=${cmdId("CmdGoToNextPage")} hidden=0 rect=(\\d+),(\\d+),(\\d+),(\\d+)`, "m");

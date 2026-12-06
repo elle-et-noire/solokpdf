@@ -1,6 +1,5 @@
-// Virtual bookmark tree expanders are Segoe icon font chevrons ('>' collapsed, 'v' expanded),
-// sized like upstream's Explorer TreeView glyphs, centered in their cell, in the text color:
-// softened at rest, full strength on the hovered row (E85, E87).
+// Virtual bookmark tree expanders are Segoe icon font chevrons sized like upstream's TreeView
+// glyphs, softened at rest, full strength on the hovered row (E85, E87).
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { assemblePdf, runStandalone, SETTINGS_FILE, tmpPath } from "./util.ts";
@@ -27,7 +26,6 @@ const kSetDpi = 9;
 const kSelectRow = 14;
 const kDpis = [96, 144, 192];
 const kThemes = ["Light", "Dark"];
-// a channel this far from the row background is glyph ink
 const kInkDelta = 40;
 const kCollapsedRow = 1;
 const kExpandedRow = 2;
@@ -131,7 +129,7 @@ async function checkTheme(theme: string, pdf: string, errors: string[]): Promise
     }
     if (!tree) throw new Error("virtual TOC host unavailable");
     const state = (field: number, value = 0) => Number(sendMessage(tree, TEST_STATE, field, value));
-    // expand "Open" from the keyboard; it stays selected, so the selected row is checked too
+    // it stays selected, so the selected row is checked too
     state(kSelectRow, kExpandedRow);
     sendMessage(tree, WM_KEYDOWN, VK_RIGHT, 0);
     await sleep(100);
@@ -151,7 +149,6 @@ async function checkTheme(theme: string, pdf: string, errors: string[]): Promise
       checkPlacement(label, "collapsed", collapsed, rowDy, dpi, errors);
       checkPlacement(label, "expanded", expanded, rowDy, dpi, errors);
 
-      // the hovered row's chevron is drawn at full strength, the others softened
       await hover(tree, kCollapsedRow * rowDy + Math.floor(rowDy / 2), client);
       const hot = cellInk(tree, kCollapsedRow, rowDy, dpi);
       await hover(tree, -1, client);

@@ -75,7 +75,6 @@ export async function testit(): Promise<void> {
     const pageBox = getFocusedHwnd(frame);
     assert.equal(getClassName(pageBox), "Edit", "Shift+Tab did not move from bookmarks to the page box");
 
-    // Favorites replaces the bookmarks and takes the focus
     sendCommandSync(frame, cmdId("CmdFavoriteToggle"));
     await pollUntil(() => isWindowVisible(favorites) && !isWindowVisible(toc), Boolean, {
       error: "favorites did not replace the bookmarks",

@@ -1,6 +1,5 @@
-// A hovered caption close button must fill red to the window's top and outer edges, like
-// Windows 11. It stopped 1 px short of the top and 2 px short of the outer edge, and the
-// border pixels must return to the strip color once the hover ends.
+// A hovered caption close button fills red to the window's top and outer edges, like Windows 11,
+// and those edge pixels return to the strip color once the hover ends.
 import { cmdId, makeTextPdf, runStandalone, tmpPath, waitForDpiFrame, writeAppdata } from "./util.ts";
 import { writeFileSync } from "node:fs";
 import { ControlCommand } from "./control.ts";
@@ -19,7 +18,6 @@ type Rgb = [number, number, number];
 type Session = Awaited<ReturnType<typeof launchControlled>>;
 
 const kCloseRed: Rgb = [0xc4, 0x2b, 0x1c];
-// channels this close count as the same color
 const kTolerance = 6;
 const kHighDpi = 144;
 const kHoverPolls = 40;
@@ -40,7 +38,6 @@ async function closeRect(s: Session, rtl: boolean) {
   return (rtl ? sys[0] : sys[sys.length - 1])!.rect;
 }
 
-// Window-edge pixels next to the close button: top row above it and outer column beside it.
 // PrintWindow draws an RTL window mirrored, so the button is at the capture's right edge there too.
 function edgePixels(s: Session): { name: string; rgb: Rgb }[] {
   const c = captureWindowPixels(s.frame, "client");
@@ -71,7 +68,6 @@ async function check(s: Session, label: string, rtl: boolean, errors: string[]):
   const msgX = rtl ? cw - 1 - x : x;
   const p = clientToScreen(s.frame, msgX, y);
   await moveTestCursor(p.x, p.y, s.client);
-  // poll until the frame has repainted the button's inside (the last pixel) hovered
   sendMessage(s.frame, WM_MOUSEMOVE, 0, packCoords(msgX, y));
   let hot = before;
   let attempt = 0;

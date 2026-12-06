@@ -46,7 +46,6 @@ function rewrittenFixture(header?: string): string {
   );
 }
 
-// A LaTeX-style producer must be able to overwrite the open PDF, which then reloads.
 // A big file is read on demand, so the engine keeps its handle open meanwhile.
 async function expectOverwriteReload(size: "small" | "big"): Promise<void> {
   const header = size === "big" ? kBigFileHeader : undefined;
@@ -72,7 +71,6 @@ async function expectOverwriteReload(size: "small" | "big"): Promise<void> {
   rmSync(path, { force: true });
 }
 
-// pages labeled i, ii, 1, 2, 3; "-named-dest 2" falls back to the page labeled "2" (page 4)
 async function expectPageLabels(): Promise<void> {
   const page = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] >>";
   const path = tmpPath("pdfium/labels.pdf");
@@ -104,8 +102,7 @@ async function expectPageLabels(): Promise<void> {
   );
 }
 
-// plain-text URL, wrapped URL (joined into one link per line, like MuPDF since #2239), DOI, and a URL covered
-// by a link annotation
+// a wrapped URL becomes one link per line, as in MuPDF since #2239
 function autoLinksFixture(): string {
   // one text block with y steps, as in a typeset paragraph
   const lines: [number, string][] = [
@@ -139,7 +136,6 @@ const expectedAutoLinks = [
   "https://example.com/wrapped/tail-part",
 ];
 
-// with DisableAutoLinks only the annotation link remains
 async function expectAutoLinksDisabled(path: string): Promise<void> {
   const settings = tmpPath("pdfium/noauto");
   mkdirSync(settings, { recursive: true });
@@ -170,7 +166,6 @@ const destViews = [
   "/FitBV 60",
 ];
 
-// one outline entry and one link per view to a cropped page, plus a link tooltip, GoToR and Launch
 function destsFixture(): string {
   const n = destViews.length;
   const outlines = destViews.map((v, i) => {
@@ -202,7 +197,6 @@ function destsFixture(): string {
   ]);
 }
 
-// link and outline destinations as one engine reports them, numbers rounded and lines sorted
 async function destsReport(path: string, engine: string): Promise<string> {
   return await withControlledSumatra(
     EXE,
@@ -224,7 +218,6 @@ async function destsReport(path: string, engine: string): Promise<string> {
   );
 }
 
-// PDFium destinations, tooltips and file links match MuPDF's
 async function expectDestsMatchMupdf(): Promise<void> {
   const path = tmpPath("pdfium/dests.pdf");
   writeFileSync(path, destsFixture(), "latin1");
@@ -274,8 +267,6 @@ async function expectNamedLinkRects(): Promise<void> {
   );
 }
 
-// Form field widgets show their appearance on screen and in print, as with MuPDF: a filled text
-// field and a checked box, each a black square, about 9600 pixels at 72 DPI.
 async function expectFormWidgets(): Promise<void> {
   const stream = (bbox: string, s: string) =>
     `<< /Type /XObject /Subtype /Form /BBox ${bbox} /Length ${s.length} >>\nstream\n${s}\nendstream`;
@@ -315,7 +306,6 @@ async function expectFormWidgets(): Promise<void> {
   console.log(`PDFium form widgets render like MuPDF: ${JSON.stringify(pdfium)} vs ${JSON.stringify(mupdf)}`);
 }
 
-// Following a GoToR link with a named /D opens the target file at that destination, as with MuPDF.
 async function expectRemoteNamedDest(engine: string): Promise<void> {
   const dir = tmpPath(`pdfium/remote-${engine}`);
   rmSync(dir, { recursive: true, force: true });
@@ -374,7 +364,6 @@ async function expectRemoteNamedDest(engine: string): Promise<void> {
   );
 }
 
-// a first open honors /OpenAction, in its array and GoTo action forms
 async function expectOpenAction(): Promise<void> {
   const page = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] >>";
   for (const [name, action] of [
@@ -405,7 +394,6 @@ async function expectOpenAction(): Promise<void> {
   console.log("PDFium honors /OpenAction");
 }
 
-// encrypted PDFs open in PDFium with the right password; a wrong one doesn't fall back to MuPDF
 async function expectPassword(source: string): Promise<void> {
   const password = "solok-pässword";
   const path = tmpPath("pdfium/encrypted.pdf");
@@ -474,7 +462,6 @@ function fontCacheFixture(): string {
   return assemblePdf(objects);
 }
 
-// render page 1 to an image; returns its hash and what the font cache logged
 async function renderWithFontCache(path: string, name: string, appdata: string, cache: string) {
   mkdirSync(appdata, { recursive: true });
   const log = tmpPath(`pdfium/fontcache-${name}.log`);
@@ -493,7 +480,6 @@ async function renderWithFontCache(path: string, name: string, appdata: string, 
   return { hash, mode: cacheLog?.[1] ?? "off", fonts: Number(cacheLog?.[2] ?? 0) };
 }
 
-// the system font cache changes no pixels: uncached, recording and replaying render alike
 async function expectFontCacheSamePixels(): Promise<void> {
   const path = tmpPath("pdfium/fontcache.pdf");
   writeFileSync(path, fontCacheFixture(), "latin1");

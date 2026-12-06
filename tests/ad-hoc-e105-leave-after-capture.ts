@@ -1,7 +1,5 @@
-// E105: the app input layer re-arms leave tracking when a window's mouse
-// capture ends; the window has no code for it. The Automatically Scroll bar's
-// Pause button captures the mouse on a click. After the click, the mouse
-// leaving the bar must clear the button's hover.
+// E105: the app input layer re-arms leave tracking when a window's mouse capture ends: after a
+// click on the Automatically Scroll bar's Pause button, leaving the bar clears its hover.
 //
 // Run: bun tests/ad-hoc-e105-leave-after-capture.ts [--no-build]
 
@@ -53,18 +51,15 @@ export async function testit(): Promise<void> {
     const b0 = await waitBar(client, () => true, "no Automatically Scroll bar");
     const { hwnd, pause } = b0;
 
-    // hover Pause through the test cursor
     const onPause = clientToScreen(hwnd, pause.x, pause.y);
     await moveTestCursor(onPause.x, onPause.y, client);
     sendMessage(hwnd, WM_MOUSEMOVE, 0, packCoords(pause.x, pause.y));
     await waitBar(client, (b) => b.hover === "pause", "Pause not hovered");
 
-    // a click takes and releases the capture
     sendMessage(hwnd, WM_LBUTTONDOWN, MK_LBUTTON, packCoords(pause.x, pause.y));
     sendMessage(hwnd, WM_LBUTTONUP, 0, packCoords(pause.x, pause.y));
     await waitBar(client, (b) => b.paused !== b0.paused, "the click did not toggle Pause");
 
-    // leave the bar for the middle of the canvas
     const canvas = findCanvas(frame);
     const cr = getClientRect(canvas);
     const away = clientToScreen(canvas, Math.floor(cr.right / 2), Math.floor(cr.bottom / 2));

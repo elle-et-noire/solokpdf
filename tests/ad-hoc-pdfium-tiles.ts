@@ -8,7 +8,6 @@ import { captureWindowToPng, setProcessDpiAware } from "./winapi.ts";
 
 // fractional, and high enough that a letter page is split into tiles
 const kZooms = ["237.3", "313.7", "451.9", "666.6", "1234.5"];
-// pixels darker than this belong to a line
 const kInk = 200;
 const kPatternInk = 240;
 const kMaxPatternSpread = 1.25;
@@ -18,7 +17,7 @@ const kMaxStepError = 0.5;
 // the canvas edge holds scrollbars and the page border; scan the middle only
 const kMargin = 0.1;
 
-// 45-degree hairlines (one device pixel wide at any zoom, so a shift shows on a single row) every 12 pt
+// hairlines one device pixel wide at any zoom, so a shift shows on a single row
 function diagonalPdf(): string {
   const patterns = process.env.SOLOKPDF_TEST_PATTERN_STROKES === "1";
   const ops = [patterns ? "/PCS CS .3 /P SCN 0 w" : "0 w"];
@@ -34,7 +33,7 @@ function diagonalPdf(): string {
   ]);
 }
 
-// history entry that opens the page at `zoom`, scrolled so its center (a tile corner) is in view
+// scrolled so the page center, a tile corner, is in view
 function seedSettings(path: string, pdf: string, zoom: string): void {
   writeFileSync(
     path,
@@ -61,7 +60,6 @@ FileStates [
   );
 }
 
-// ink-weighted centers of the lines crossing row y, skipping runs cut by the scan edges
 function lineCenters(img: PngImage, y: number, x0: number, x1: number): number[] {
   const ink = process.env.SOLOKPDF_TEST_PATTERN_STROKES
     ? kPatternInk
@@ -88,7 +86,6 @@ function lineCenters(img: PngImage, y: number, x0: number, x1: number): number[]
   return centers;
 }
 
-// Rows where a line's center doesn't move by the step every other row shows.
 function findBreaks(png: string): { rows: number; breaks: number[] } {
   const img = loadPng(png);
   const x0 = Math.floor(img.w * kMargin);

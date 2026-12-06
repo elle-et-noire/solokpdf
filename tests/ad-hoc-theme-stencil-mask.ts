@@ -40,8 +40,7 @@ function photoObject(): string {
   return `<< /Type /XObject /Subtype /Image /Width 32 /Height 32 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Length ${pixels.length} >>\nstream\n${pixels}\nendstream`;
 }
 
-// black rules as dvips + Ghostscript write them: a 1x1 stencil mask (sample 0 paints) scaled to the bar,
-// as an XObject and inline, thin and thick, next to a photo; all in the top part a Home thumbnail shows
+// all in the top part a Home thumbnail shows
 function stencilPdf(): string {
   const page = [
     "0 g",

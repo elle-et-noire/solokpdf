@@ -1,14 +1,6 @@
-// E120: a hover over a link shows its tip, and over an internal link the
-// citation popup, even when a render held the page's lock as the cursor got
-// there. The lookup then can't tell, so the hover looks again once the lock is
-// free, without another mouse move and without the UI thread waiting.
-// E122: the same for the I-beam over text, a form field's cursor, a plain-text
-// citation's popup and an annotation's hover.
-//
-// A test hook holds the lock (PDFium's global lock, or MuPDF's document lock)
-// on another thread, as a render does, on both engines.
-//
-// Run: bun tools/solokpdf/run-hidden.ts -- bun tests/ad-hoc-e120-busy-hover.ts --no-build
+// E120, E122: a hover's tip, popup or cursor shows even when a render held the page's
+// lock as the cursor got there: the hover looks again once the lock is free, without
+// another mouse move and without the UI thread waiting.
 
 import { strict as assert } from "node:assert";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -88,7 +80,7 @@ async function holdLock(client: ControlClient, engine: Engine, mupdfLock = "hold
   return Date.now();
 }
 
-// the cursor arrives at canvas point (x, y): Windows sends WM_SETCURSOR, then WM_MOUSEMOVE
+// Windows sends WM_SETCURSOR, then WM_MOUSEMOVE
 async function hoverAt(client: ControlClient, canvas: number, x: number, y: number, what: string): Promise<number> {
   const s = clientToScreen(canvas, x, y);
   await moveTestCursor(s.x, s.y, client);
@@ -125,7 +117,6 @@ async function check(engine: Engine): Promise<void> {
     const cr = getClientRect(canvas);
     const x = Math.floor(cr.right / 2);
 
-    // the web link's tip
     let start = await holdLock(client, engine);
     await hoverAt(client, canvas, x, Math.floor(cr.bottom / 3), `${engine} link tip`);
     if (Date.now() - start >= HOLD_MS) throw new Error(`${engine} link tip: the lock was released too early`);
@@ -156,7 +147,6 @@ async function check(engine: Engine): Promise<void> {
     await hoverAt(client, canvas, 1, 1, `${engine} move away from citation`);
     await waitPopup(client, `${engine}: popup stayed after moving away`, (p) => !p.visible);
 
-    // the internal link's citation popup
     start = await holdLock(client, engine);
     await hoverAt(client, canvas, x, citationY, `${engine} citation`);
     if (Date.now() - start >= HOLD_MS) throw new Error(`${engine} citation: the lock was released too early`);
@@ -187,10 +177,8 @@ async function check(engine: Engine): Promise<void> {
   }
 }
 
-// E122 fixture. Page 1, in PDF points: a plain-text citation "[7]", lines of
-// text, a square annotation with a comment and a text field. The reference
-// "[7]" is on page 2 and the pages after it are dense text: the lookup walks
-// from the last page back, so finding it means extracting all of them.
+// The reference "[7]" is on page 2 and the pages after it are dense text: the lookup
+// walks from the last page back, so finding it means extracting all of them.
 const FILLER = "Lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore";
 const DENSE = `${FILLER} et dolore magna aliqua ut enim ad minim veniam quis nostrud exercitation ullamco laboris nisi`;
 const PAGES = 50;
@@ -314,7 +302,6 @@ async function checkE122(engine: Engine, failures: string[]): Promise<void> {
       await waitCursor(client, "ibeam", "I-beam while locked");
     });
 
-    // the first hover over a page whose text isn't extracted yet
     await step("I-beam before extraction", async () => {
       await arrowAt("I-beam before extraction");
       await goToPage(client, COLD_TEXT_PAGE);
@@ -355,7 +342,6 @@ async function checkE122(engine: Engine, failures: string[]): Promise<void> {
       await hoverAt(client, canvas, cite.x, cite.y, "plain-text citation");
       checkHeld(start, "plain-text citation");
       if ((await popupState(client)).visible) throw new Error("shown while the lock was held");
-      // the popup comes once the pages' text is read; the UI thread never waits for it
       let maxMs = 0;
       let readyAt = 0;
       await pollUntil(

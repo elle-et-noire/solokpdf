@@ -1,10 +1,5 @@
-// E88: opening Home leaves the keyboard focus out of its search box. E93: a
-// hovered history entry gets a fill of its own, also while the search box has
-// the focus, and the selection outline stays where the keys put it (list and
-// thumbnails, Light and Dark). E90: plain keys on Home run their shortcuts;
-// Ctrl+F, or / with Vim keys, starts a search. E94: the selected entry takes
-// the selection color with a same-hue outline at 3:1; hover is a gray step of
-// the background (ADR-026: the accent marks only the selection).
+// Home focus, keys, hover and selection look (E88, E90, E93, E94; ADR-026: the accent
+// marks only the selection).
 import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlCommand, type ControlClient, type HomeSelection, waitForHome } from "./control.ts";
@@ -87,7 +82,6 @@ function pixel(canvas: number, x: number, y: number): number {
 const hex = (c: number) => c.toString(16).padStart(6, "0");
 
 // the selected view button's fill, the selection color on Home's background:
-// its most common pixel other than the background
 function selectedButtonFill(canvas: number, h: HomeSelection, bg: number): number {
   const [lx, y, dx, dy] = h.listIcon;
   const x = h.listView ? lx! : h.views[0]!;
@@ -102,7 +96,6 @@ function selectedButtonFill(canvas: number, h: HomeSelection, bg: number): numbe
   return best![0];
 }
 
-// the pixel at x, y once it satisfies ok, or after a repaint's time
 async function settledPixel(canvas: number, x: number, y: number, ok: (c: number) => boolean): Promise<number> {
   const deadline = Date.now() + 1000;
   let c = pixel(canvas, x, y);
@@ -113,7 +106,6 @@ async function settledPixel(canvas: number, x: number, y: number, ok: (c: number
   return c;
 }
 
-// the selection look of the entry whose outline rect is r (E94)
 async function checkSelected(
   canvas: number,
   r: number[],
@@ -148,11 +140,6 @@ function fillPoint(r: number[], mode: "list" | "thumbnails"): [number, number] {
   return [mode === "list" ? r[0]! + 4 : r[0]! - 2, y];
 }
 
-// Arrow keys select entry A, the mouse moves onto entry B: the selection stays
-// on A, B is hovered and filled with a gray step, not over its
-// thumbnail image. Hovering A keeps its selection look. Then the search box
-// takes the focus: the selection hides (Enter there opens nothing) and B keeps
-// its fill.
 async function checkHover(
   client: ControlClient,
   frame: number,
@@ -204,7 +191,6 @@ async function checkHover(
     check(pixel(canvas, cx, cy) === pageBefore, `${what}: hover tinted the thumbnail image`);
   }
 
-  // selected and hovered: the selection look, unchanged
   const acx = ra[0]! + Math.floor(ra[2]! / 2);
   const acy = ra[1]! + Math.floor(ra[3]! / 2);
   const sa = clientToScreen(canvas, acx, acy);
@@ -279,7 +265,6 @@ export async function testit(): Promise<void> {
     postMessage(canvas, WM_KEYDOWN, VK_SLASH, 1 | (SCAN_SLASH << 16));
     await expectNoSearchFocus(client, "after / without Vim keys");
 
-    // Ctrl+F focuses the box, and typing there filters the list
     const found = await client.request(ControlCommand.TestShortcutsDialog, ["press", "", "Ctrl+F"]);
     check(found[1] === "CmdFindFirst", `Ctrl+F ran ${found[1]}`);
     await waitForHome(client, (s) => s.searchFocus, "Ctrl+F did not focus the search box");
@@ -296,7 +281,6 @@ export async function testit(): Promise<void> {
   await checkVimSlash();
 }
 
-// with Vim keys on, / on Home focuses the search box (CmdFindFirst)
 async function checkVimSlash(): Promise<void> {
   const { proc, client, frame } = await launchControlled([
     "-appdata",

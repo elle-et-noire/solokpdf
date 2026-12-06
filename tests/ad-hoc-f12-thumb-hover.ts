@@ -1,8 +1,5 @@
-// F12 page thumbnails: the page under the mouse gets an outline where the
-// selection's goes, a gray step of the sidebar at about half its strength and
-// with no fill (E95, ADR-026: hover stays neutral, the accent marks the
-// selection); the current page keeps its selection look, and leaving the sidebar or
-// scrolling another page under the mouse moves the hover (E92).
+// F12 thumbnail hover: a neutral outline with no fill (E95, ADR-026: the accent marks only the
+// selection); leaving the sidebar or scrolling moves it (E92).
 //
 // Run: bun tests/ad-hoc-f12-thumb-hover.ts [--no-build]
 
@@ -50,7 +47,6 @@ function pageRect(t: Thumbs, pageNo: number): Rc {
   return r!;
 }
 
-// rgb column above the page's middle, from `above` px over it down to its top
 type Cap = { w: number; data: Uint8Array };
 function columnAbove(cap: Cap, r: Rc, above: number): number[][] {
   const x = r.x + Math.floor(r.dx / 2);
@@ -62,7 +58,6 @@ function columnAbove(cap: Cap, r: Rc, above: number): number[][] {
   return out;
 }
 
-// one capture: the columns above page 1 (current) and page 2
 type Look = { cur: number[][]; p2: number[][] };
 function look(hwnd: number, p1: Rc, p2: Rc): Look {
   const cap = captureWindowPixels(hwnd);
@@ -78,7 +73,6 @@ async function hoverAt(client: ControlClient, hwnd: number, r: Rc): Promise<void
   sendMessage(hwnd, WM_MOUSEMOVE, 0, packCoords(x, y));
 }
 
-// the current page: selection fill, its same-hue outline at 3:1
 function currentPageError(col: number[][]): string {
   const bg = col[0]!;
   const fill = col[col.length - 1]!;
@@ -89,7 +83,6 @@ function currentPageError(col: number[][]): string {
   return selectionLookError(bg, fill, edge);
 }
 
-// the most contrasting pixel of a column against its first (the sidebar)
 function strongest(col: number[][]): number {
   let best = 0;
   for (let i = 1; i < col.length; i++) {
@@ -98,9 +91,6 @@ function strongest(col: number[][]): number {
   return best;
 }
 
-// what is wrong with page 2's hover ring, "" when right: a gray outline (Light
-// and Dark are gray), fainter than the selection outline but at least ~1.5:1,
-// and no fill between it and the page (E95)
 function hoverError(col: number[][], selCol: number[][]): string {
   const bg = col[0]!;
   const ringAt = strongest(col);
@@ -112,11 +102,9 @@ function hoverError(col: number[][], selCol: number[][]): string {
   if (ringK < 1.5) return `no hover ring above page 2: ${what}`;
   if (ringK >= selK - 0.3) return `hover ring not fainter than the selection outline: ${what}`;
 
-  // neutral: every channel moves from the sidebar by the same step
   const d = ring.map((v, i) => v - bg[i]!);
   if (Math.max(...d) - Math.min(...d) > 3) return `hover ring not a gray step: ${what}`;
 
-  // the band inside the ring, up to the page frame, stays the sidebar color
   let i = ringAt + 1;
   while (i < col.length && contrastRatio(col[i]!, bg) > 1.3) i++;
   for (; i < col.length; i++) {
@@ -125,7 +113,6 @@ function hoverError(col: number[][], selCol: number[][]): string {
   return "";
 }
 
-// polls a capture until it holds or 2 s pass; returns the last error
 async function settleLook(hwnd: number, p1: Rc, p2: Rc, err: (l: Look) => string): Promise<string> {
   const deadline = Date.now() + 2000;
   for (;;) {
@@ -136,8 +123,7 @@ async function settleLook(hwnd: number, p1: Rc, p2: Rc, err: (l: Look) => string
 }
 
 async function checkTheme(client: ControlClient, theme: string): Promise<void> {
-  // a settled layout and frame to compare against: the sidebar can still be
-  // laying out right after it shows
+  // the sidebar can still be laying out right after it shows
   let t = await thumbs(client);
   let prev = "";
   let base: Look | null = null;
@@ -157,7 +143,6 @@ async function checkTheme(client: ControlClient, theme: string): Promise<void> {
   const before = base!.p2;
   const unhovered = (l: Look) => (l.p2.join() === before.join() ? "" : `page 2 still hovered: ${l.p2[8]}`);
 
-  // a non-current page: the hover ring around it, no fill; page 1 unchanged
   await hoverAt(client, hwnd, p2);
   await waitFor(`${theme}: hover not reported on page 2`, async () => (await thumbs(client)).hover === 2);
   let hov: Look = base!;
@@ -171,13 +156,11 @@ async function checkTheme(client: ControlClient, theme: string): Promise<void> {
   const selK = contrastRatio(hov.cur[strongest(hov.cur)]!, hov.cur[0]!);
   console.log(`${theme}: hover ring ${ringK.toFixed(2)}:1, selection outline ${selK.toFixed(2)}:1`);
 
-  // the current page hovered keeps the selection look
   await hoverAt(client, hwnd, p1);
   await waitFor(`${theme}: hover not reported on page 1`, async () => (await thumbs(client)).hover === 1);
   err = await settleLook(hwnd, p1, p2, (l) => unhovered(l) || currentPageError(l.cur));
   check(err === "", `${theme}: hovered current page: ${err}`);
 
-  // leaving the sidebar clears it
   await hoverAt(client, hwnd, p2);
   await waitFor(`${theme}: hover not back on page 2`, async () => (await thumbs(client)).hover === 2);
   await moveTestCursor(-10000, -10000, client);
@@ -186,7 +169,6 @@ async function checkTheme(client: ControlClient, theme: string): Promise<void> {
   err = await settleLook(hwnd, p1, p2, unhovered);
   check(err === "", `${theme}: after leave: ${err}`);
 
-  // a scroll that brings another page under the mouse moves the hover
   await hoverAt(client, hwnd, p2);
   await waitFor(`${theme}: hover not on page 2 before scrolling`, async () => (await thumbs(client)).hover === 2);
   const x = p2.x + Math.floor(p2.dx / 2);
@@ -199,7 +181,6 @@ async function checkTheme(client: ControlClient, theme: string): Promise<void> {
   });
   check(t.hover > 2, `${theme}: scrolled hover should be a later page: ${t.raw}`);
 
-  // back to the top, the mouse away, for the next theme
   sendMessage(hwnd, WM_MOUSEWHEEL, BigInt((WHEEL_DELTA * 10) << 16), packCoords(pt.x, pt.y));
   await moveTestCursor(-10000, -10000, client);
   sendMessage(hwnd, WM_MOUSELEAVE, 0, 0);

@@ -1,10 +1,5 @@
-// Query fields must read as fields in every theme (E77-2, E77-3):
-// - the find bar's editable combobox is one color: in Light the native ring and drop-down button
-//   stayed white around an f2 edit
-// - the filter fields of Advanced Settings, Keyboard Shortcuts, Zoom and the command palette have
-//   a visible border: they had the dialog's color and no border, so an empty focused one vanished
-// - the floating Find window keeps a one-color box after a theme switch (E83): its UpdateTheme
-//   recolored the combobox's edit even where the native ring stays white
+// Query fields read as fields in every theme (E77-2, E77-3, E83): the find box is one color and
+// dialog filter fields have a visible border.
 import { writeFileSync } from "node:fs";
 import { ControlCommand } from "./control.ts";
 import { cmdId, makeTextPdf, runStandalone, tmpPath, writeAppdata } from "./util.ts";
@@ -35,9 +30,7 @@ const kThemeSwitches = [
   ["Dark", "Light"],
 ];
 const kDialogs = ["CmdAdvancedSettings", "CmdCustomizeShortcuts", "CmdZoomCustom", "CmdCommandPalette"];
-// the border must differ this much (gray levels) from the field inside it
 const kMinBorderContrast = 16;
-// a second color covering this share of the combobox is a second tone
 const kMaxSecondTone = 0.05;
 const IDCANCEL = 2;
 
@@ -66,8 +59,7 @@ function visibleChildren(parent: number, cls: string): number[] {
   return out;
 }
 
-// share of the second most common color inside the combobox's 1px border
-// inside the frame: a focused field's accent ring (ADR-026, 2 DIP) isn't a second fill
+// a focused field's accent ring (ADR-026, 2 DIP) isn't a second fill
 function secondToneShare(owner: number, combo: number, dpi = 100): { share: number; colors: string } {
   const c = captureWindowPixels(owner, "window");
   if (!c) throw new Error("capture failed");
@@ -92,8 +84,7 @@ function secondToneShare(owner: number, combo: number, dpi = 100): { share: numb
   return { share: (top[1]?.[1] ?? 0) / n, colors };
 }
 
-// gray of the edit's outer pixel row against the field inside its frame: a
-// focused field's ring is 2 DIP (ADR-026)
+// a focused field's ring is 2 DIP (ADR-026)
 function borderContrast(dlg: number, edit: number, dpi = 100): { contrast: number; desc: string } {
   const c = captureWindowPixels(dlg, "window");
   if (!c) throw new Error("capture failed");
@@ -108,7 +99,6 @@ function borderContrast(dlg: number, edit: number, dpi = 100): { contrast: numbe
   return { contrast, desc: `edge ${top}/${bottom}, field ${inside}` };
 }
 
-// the topmost visible edit of a window that is not a combobox's own edit
 function filterEdit(dlg: number): number {
   const combos = visibleChildren(dlg, "ComboBox");
   const edits = visibleChildren(dlg, "Edit").filter((h) => !combos.includes(getParentWindow(h)));
@@ -181,7 +171,6 @@ async function checkCase(theme: string, dpi: number, pdf: string, errors: string
   }
 }
 
-// interior gray of an edit against its window's background just left of it
 function fieldVsWindow(owner: number, edit: number): { diff: number; desc: string } {
   const c = captureWindowPixels(owner, "window");
   if (!c) throw new Error("capture failed");
@@ -193,8 +182,6 @@ function fieldVsWindow(owner: number, edit: number): { diff: number; desc: strin
   return { diff: Math.abs(field - bg), desc: `pages ${field}, window ${bg}` };
 }
 
-// switch themes with the floating Find window up, starting in themes[0]: the find box stays one
-// color and the pages field follows the theme
 async function checkFindWindowThemeSwitch(pdf: string, themes: string[], errors: string[]): Promise<void> {
   const settings = `Theme = ${themes[0]}\nSearchUIFloating = true\n`;
   const dir = writeAppdata(`field-visibility-find-window-${themes[0]}`, settings);
@@ -245,7 +232,7 @@ export async function testit(): Promise<void> {
   await run(kCases);
 }
 
-// Light and Dark at 100%, for the CI suite
+// for the CI suite
 export async function testQuick(): Promise<void> {
   await run(kCases.slice(0, 2));
 }

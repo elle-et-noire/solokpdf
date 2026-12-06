@@ -1,16 +1,7 @@
 // E128: a user action during a real render waits only until the render's next
-// cancellation check, and every tile canceled for it renders again with no input.
-//
-// A test hook parks a real render of the page at its cancellation check, still
-// holding its locks (PDFium's process-wide lock, MuPDF's renderLock, or the
-// editor's locks while it draws annotations over a PDFium tile). The park lasts
-// PARK_MS unless the render is canceled, so an action that doesn't cancel it
-// waits that long and the park reports "expired".
-//
-// Also: a press on a PDFium page whose text needs the unloaded editor, with no
-// render running, doesn't cancel renders it doesn't wait for.
-//
-// Run: bun tools/solokpdf/run-hidden.ts -- bun tests/ad-hoc-e128-busy-render.ts --no-build
+// cancellation check. A test hook parks a real render there, holding its locks, for
+// PARK_MS unless canceled, so an action that doesn't cancel it waits that long and the
+// park reports "expired".
 
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -76,7 +67,6 @@ import {
   prepareAnnotEditing,
 } from "./win-automation.ts";
 
-// a parked render that isn't canceled holds the page this long
 const PARK_MS = 30000 * SLOW_BUILD_FACTOR;
 // an action that cancels it is done long before: the park checks every millisecond
 const BOUND_MS = 5000 * SLOW_BUILD_FACTOR;
@@ -99,7 +89,6 @@ function field(state: string, name: string): number {
   return Number(m[1]);
 }
 
-// renders the current page again and waits until the render is parked holding its locks
 async function parkRender(
   client: ControlClient,
   stage: Stage = "contents",
@@ -114,8 +103,7 @@ async function parkRender(
   );
 }
 
-// the action took less than the bound, canceled the parked render, and the tiles of the
-// window it rendered for then render again with no input (park-state doesn't paint)
+// park-state doesn't paint: the tiles render again with no input
 async function checkCanceled(client: ControlClient, elapsed: number, window = 0): Promise<string | null> {
   const state = await testPdf(client, ["park-state"]);
   console.log(`  action took ${elapsed} ms`);

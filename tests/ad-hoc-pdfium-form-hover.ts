@@ -23,8 +23,7 @@ const widgets = [
   `<< ${kWidget} /FT /Btn /Ff 49152 /T (radio) ${kCheckAp.replace("/Yes", "/A")} /Rect [50 450 70 470] >>`,
 ];
 
-// probes in page space (y down): name, read-only, hidden, checkbox, combo, push, signature,
-// inner checkbox over a text field, the text field around it, radio, empty page
+// probes in page space (y down)
 const probes: [string, number, number][] = [
   ["name", 150, 85],
   ["ro", 400, 85],
@@ -118,7 +117,6 @@ async function run(engine: string): Promise<Map<string, string>> {
       if ((await hit("name")) !== "widget=yes") throw new Error(`${engine}: click on a text field missed it`);
       await expectEditor(client, engine, "editor=loaded", "clicking a field");
 
-      // editing works through the loaded editor: a toggled checkbox stops being highlighted as empty
       const before = await query(client, ["form-highlights", 1]);
       const toggled = await client.toggleFormButton(1, 0);
       const after = await query(client, ["form-highlights", 1]);

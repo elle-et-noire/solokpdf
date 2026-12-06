@@ -1,36 +1,9 @@
-// E144: a focus move the app makes on its own behalf, not on the user's input, takes the
-// focus only from a window its mover owns (HwndMoveFocus). One that finds it elsewhere
-// leaves it there:
-//
-//   find bar hidden by its owner           another app has the focus -> it keeps it
-//   contents edit, Advanced Settings edit  another app takes the focus -> no refocus;
-//                                          the on-screen keyboard does -> refocused
-//   free text box, Advanced Settings edit, a click on another window's caption ends
-//   Navigate Files path edit               the edit there -> that window keeps the focus
-//
-// The owned popups layer: a restored popup hidden by its owner before the frame is active
-// doesn't get the focus back, so its owner gets the loss it was held from: the find box's
-// caret goes. A click on the canvas activating the frame refocuses the contents edit, then
-// takes the focus from it: committed, as for a click away.
-//
-// E146: the rest of the deferred moves: Advanced Settings' drop-down closed by the loss,
-// a Change Theme preview, a tab shown, a web page navigating, the command palette
-// closed. The contents and Advanced Settings edits get the focus another app took back
-// once their window is active again, as after a minimize.
-//
-// E149: the click that reactivates a window decides the focus: a held refocus runs as the
-// activation ends, before the click, not after it. Holds of the app's deactivation outlast
-// another of its windows' activation. A document loaded with no focus focuses its frame,
-// as does a Markdown page navigated to.
-//
-// E147: a click on the page box keeps its focus and caret; a CHM page navigated to
-// focuses the frame as a Markdown one does.
-//
+// A focus move the app makes on its own behalf takes the focus only from a window its
+// mover owns (HwndMoveFocus; E144-E149, docs/solokpdf/architecture.md).
+
 // `away` activates a window standing for another app; `click-frame` / `click-last` /
 // `click-hwnd` activate a window as a click on its caption does, with no SetFocus() after;
 // `activating-click`, as a click in it does: activation, the click, then posted messages.
-//
-// Run: bun tools/solokpdf/run-hidden.ts -- bun tests/ad-hoc-e144-focus-restores.ts --no-build
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -113,7 +86,6 @@ async function settled(client: ControlClient): Promise<string> {
   return await focusState(client, "detail");
 }
 
-// another app has the focus after `what`
 function checkAway(res: string, what: string): void {
   check(/^focus=(none|away) active=away\b/.test(res), `${what}: the focus left the other app: ${res}`);
 }
@@ -161,7 +133,6 @@ async function editing(client: ControlClient): Promise<boolean> {
   return / editing=1\b/.test(await annotToolbarDump(client));
 }
 
-// activated as a click on its caption does
 async function clickTop(client: ControlClient, hwnd: number): Promise<void> {
   await client.request(ControlCommand.TestFocusState, ["click-hwnd", hwnd]);
 }
@@ -185,7 +156,6 @@ async function openInTab(client: ControlClient, frame: number, path: string, pag
   );
 }
 
-// A click at (x, y) with native mouse activation before the button messages.
 async function activatingClick(client: ControlClient, hwnd: number, x: number, y: number): Promise<void> {
   const [code, result] = await client.request(ControlCommand.TestFocusState, [
     "activating-click",
@@ -232,7 +202,6 @@ export async function testit(): Promise<void> {
     check(canvas !== 0, "canvas not found");
     await activateFrame(client);
 
-    // the find bar open, its box focused
     const openFind = async () => {
       if (!findBar()) sendCommandSync(frame, cmdId("CmdFindFirst"));
       await waitShown(findBar, "find bar");
@@ -265,7 +234,6 @@ export async function testit(): Promise<void> {
       });
     }
 
-    // E149: the click's focus stays; the find box doesn't get it back after the click
     await step("find bar: a click on the canvas activates the restored frame", async () => {
       await openFind();
       try {
@@ -282,7 +250,6 @@ export async function testit(): Promise<void> {
     });
     if (findBar()) await hideByOwner(client, "find");
 
-    // E147: an edit the click focuses itself, which shows its caret
     await step("find bar: a click on the page box activates the restored frame", async () => {
       await openFind();
       try {
@@ -354,7 +321,6 @@ export async function testit(): Promise<void> {
       check(await editing(client), "the contents edit closed");
     });
 
-    // the click took the focus from the contents edit: committed, as for a click away
     const clickCommits = async (text: string) => {
       await pollUntil(
         () => editing(client),
@@ -382,7 +348,6 @@ export async function testit(): Promise<void> {
       await clickCommits(text);
     });
 
-    // E149: the frame activated by a click on the canvas after another app took the focus
     await step("contents edit: a click on the canvas reactivates the frame", async () => {
       const text = "reactivated";
       await openEdit(text);
@@ -448,8 +413,8 @@ export async function testit(): Promise<void> {
       check((await advSettings(client, "state")).includes("editing=1"), "the value edit closed on the way back");
     });
 
-    // E149: a click on the edited row's name, in the list, a virtual control: the dialog
-    // window takes the focus after the refocus, the edit stays open
+    // a click on the edited row's name, a virtual control: the dialog takes the focus
+    // after the refocus, the edit stays open
     await step("Advanced Settings edit: a click on the list reactivates the dialog", async () => {
       check((await advSettings(client, "edit")).includes("editing=1"), "the value edit did not open");
       await focusState(client, "away");
@@ -546,7 +511,6 @@ export async function testit(): Promise<void> {
     });
     await activateFrame(client);
 
-    // E149: a document another app asks for, the frame active with no focus
     await step("document loaded: the frame active, no focus", async () => {
       await focusState(client, "none");
       await openInTab(client, frame, pdf3, 1);
@@ -577,9 +541,8 @@ export async function testit(): Promise<void> {
       await activateFrame(client);
     }
 
-    // E149: a Markdown document's real navigation, E147: a CHM document's. The page counts
-    // as current at once; its url served by the app shows the web view navigated
-    // (OnBeforeNavigate ran)
+    // The page counts as current at once; its url served by the app shows the web view
+    // navigated (OnBeforeNavigate ran)
     const mdDir = join(dir, "md");
     mkdirSync(mdDir, { recursive: true });
     for (const name of ["a", "b", "c"]) writeFileSync(join(mdDir, `${name}.md`), `# ${name}\n`);

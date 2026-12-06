@@ -1,9 +1,5 @@
-// Contact sheet of the control states in every built-in theme (ADR-026), for
-// a person to look at: one app run steps through the themes and, per theme,
-// captures Change Theme (focused selected row, primary and secondary buttons,
-// a closed drop-down), its drop-down open (current and hovered rows), Save Tab
-// Group (focused field, then a focused checked box) and the command palette
-// (raised surface). Writes tests/tmp/theme-all/<nn>-<theme>.png.
+// Contact sheet of the control states in every built-in theme (ADR-026), for a person to look
+// at. Writes tests/tmp/theme-all/<nn>-<theme>.png.
 import { readFileSync, rmSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { deflateSync } from "node:zlib";
@@ -44,12 +40,10 @@ const WM_KEYDOWN = 0x0100;
 const VK_TAB = 0x09;
 const VK_DOWN = 0x28;
 const WM_MOUSEMOVE = 0x0200;
-// the gap between shots and the label band above them
 const kGap = 8;
 
 type Shot = { w: number; h: number; data: Uint8Array };
 
-// the built-in theme names, in menu order
 function themeNames(): string[] {
   const src = readFileSync(resolve(import.meta.dir, "../src/shared/Theme.cpp"), "utf8");
   const txt = src.slice(src.indexOf("themesTxt"), src.indexOf(')");'));
@@ -82,7 +76,7 @@ function capture(hwnd: number, what: string): Shot {
   return shot;
 }
 
-// shots side by side on a gray band, BGRA in, RGB PNG out
+// BGRA in, RGB PNG out
 function writeRow(path: string, shots: Shot[]): void {
   const w = shots.reduce((n, s) => n + s.w + kGap, kGap);
   const h = Math.max(...shots.map((s) => s.h)) + 2 * kGap;
@@ -133,7 +127,6 @@ async function closeDialog(pid: number, dlg: number): Promise<void> {
   );
 }
 
-// Change Theme as it opens, then with Tab on its buttons, then its drop-down open
 async function changeTheme(pid: number, frame: number): Promise<Shot[]> {
   sendCommand(frame, cmdId("CmdChangeTheme"));
   const dlg = await waitDialog(pid, "Change Theme");
@@ -147,7 +140,6 @@ async function changeTheme(pid: number, frame: number): Promise<Shot[]> {
     (h) => h !== 0,
     { error: "theme-all: the drop-down did not open" },
   );
-  // the mouse over the row after the current one makes it the hot row
   const count = Number(sendMessage(list, LB_GETCOUNT, 0, 0));
   const cur = Number(sendMessage(list, LB_GETCURSEL, 0, 0));
   const rc = getClientRect(list);
@@ -164,7 +156,6 @@ async function changeTheme(pid: number, frame: number): Promise<Shot[]> {
   await clearTestCursor();
   await sleep(100);
 
-  // Tab to the buttons: the focused one shows the ring, Cancel then Change
   for (const which of ["Cancel", "Change"]) {
     postMessage(dlg, WM_KEYDOWN, VK_TAB, 0);
     if (which === "Cancel") postMessage(dlg, WM_KEYDOWN, VK_TAB, 0);
@@ -175,7 +166,6 @@ async function changeTheme(pid: number, frame: number): Promise<Shot[]> {
   return shots;
 }
 
-// Save Tab Group: the name field has the focus; then its check box, clicked
 async function saveTabGroup(pid: number, frame: number): Promise<Shot[]> {
   sendCommand(frame, cmdId("CmdTabGroupSave"));
   const dlg = await waitDialog(pid, "Save Tab Group");
@@ -215,7 +205,6 @@ export async function testit(): Promise<void> {
 
       sendCommand(frame, cmdId("CmdCommandPalette"));
       const palette = await waitForPalette(client, frame);
-      // Down selects a row, the mouse hovers one further down
       postMessage(palette.edit, WM_KEYDOWN, VK_DOWN, 0);
       const hover = clientToScreen(palette.palette, 200, 300);
       await moveTestCursor(hover.x, hover.y);

@@ -27,7 +27,6 @@ import {
   sleep,
 } from "./winapi.ts";
 
-// how far a pixel may be from a photo's color and still count as untouched
 const kTolerance = 8;
 // a photo is 150x150 pt; at fit-page zoom it covers far more pixels than this
 const kMinPhotoPixels = 5000;
@@ -46,7 +45,6 @@ const kMinSmallImagePixels = 50;
 const kMaxKeptMaskPixels = 5;
 const kDarkShadeMidpoint = [65, 95, 102];
 
-// 8x8 solid RGB image
 function imageObject(rgb: number[]): string {
   const data = String.fromCharCode(...rgb).repeat(64);
   return `<< /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Length ${data.length} >>\nstream\n${data}\nendstream`;
@@ -64,7 +62,6 @@ function figureObject(): string {
   return `<< /Type /XObject /Subtype /Image /Width 16 /Height 16 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Length ${data.length} >>\nstream\n${data}\nendstream`;
 }
 
-// text, a red photo on the page, a green one inside a form XObject and a figure
 function themePdf(): string {
   const softMask = "1 g 50 20 40 80 re f 0.5 g 90 20 40 80 re f";
   const annotation = "0 g BT /F1 24 Tf 4 4 Td (Annotation) Tj ET";

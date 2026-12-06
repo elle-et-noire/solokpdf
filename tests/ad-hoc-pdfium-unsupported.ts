@@ -40,7 +40,6 @@ function featuresPdf(xfa: boolean): string {
   ]);
 }
 
-// unsupported features and Sign Document's menu visibility, once the document has loaded
 async function inspect(
   name: string,
   pdf: string,

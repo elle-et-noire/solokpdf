@@ -88,7 +88,6 @@ function readDump(path: string): Dump {
   return res;
 }
 
-// "Minidump: <path>" from the report the crash handler writes to stderr
 function dumpPathsIn(stderr: string): string[] {
   return [...stderr.matchAll(/^Minidump: (.+?)\r?$/gm)].map((m) => m[1]!);
 }
@@ -251,7 +250,6 @@ async function endCrashedEngineThread(): Promise<void> {
 }
 
 export async function testit(): Promise<void> {
-  // ASan builds install no crash handler
   if (IS_ASAN) {
     console.log("crash-dump-helper: skipped, ASan builds have no crash handler");
     return;

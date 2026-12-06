@@ -1,6 +1,5 @@
-// Opt-in check: themes change from the keyboard alone. The command palette finds a theme by name
-// ("solarized dark", Enter), the Change Theme dialog previews with Down and applies with Enter,
-// and T / Shift+T step through the list, wrapping at both ends.
+// Opt-in check: themes change from the keyboard alone: the command palette, the Change Theme
+// dialog, and T / Shift+T, wrapping at both ends.
 // Uses SolokPDF's settings file; build with solok-build.ts, then use --no-build.
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -54,7 +53,6 @@ function plainPdf(form = ""): string {
   ]);
 }
 
-// color of the canvas's bottom-left corner, outside the page
 async function canvasCorner(frame: number, dir: string, name: string): Promise<number[]> {
   const png = join(dir, `${name}.png`);
   if (!captureWindowToPng(findCanvas(frame), png)) throw new Error(`${name}: capture failed`);
@@ -63,7 +61,7 @@ async function canvasCorner(frame: number, dir: string, name: string): Promise<n
   return [img.data[p]!, img.data[p + 1]!, img.data[p + 2]!];
 }
 
-// polls until the corner turns `want` (theme changes rebuild the window asynchronously)
+// theme changes rebuild the window asynchronously
 async function expectCorner(frame: number, dir: string, name: string, want: number[]): Promise<string> {
   let got: number[] = [];
   for (let i = 0; i < 40; i++) {
@@ -223,7 +221,6 @@ async function checkPaletteAndDialog(dir: string, pdf: string): Promise<string[]
     await client.setNotificationsEnabled(false);
     await client.waitForRenderIdle(30000);
 
-    // palette: type the theme's name, Enter runs the first match
     sendCommand(frame, cmdId("CmdCommandPalette"));
     const handles = await waitForPalette(client, frame);
     if (!handles.edit) throw new Error("palette did not open");
@@ -243,7 +240,6 @@ async function checkPaletteAndDialog(dir: string, pdf: string): Promise<string[]
       if (f) failures.push(f);
     }
 
-    // dialog: the theme list has the focus; Down previews the next theme, Enter keeps it
     sendCommand(frame, cmdId("CmdChangeTheme"));
     let dlg = 0;
     for (let i = 0; i < 50 && !dlg; i++) {
@@ -260,7 +256,6 @@ async function checkPaletteAndDialog(dir: string, pdf: string): Promise<string[]
     f = await expectCorner(frame, dir, "dialog-applied", kDraculaBg);
     if (f) failures.push(f);
 
-    // T steps forward, Shift+T back
     pressT(frame);
     f = await expectCorner(frame, dir, "key-next", kNebulaBg);
     if (f) failures.push(f);

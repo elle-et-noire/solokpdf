@@ -28,7 +28,6 @@ type PageLook = {
   column: number[][];
 };
 
-// the sidebar column above the first (current) page's middle, from 12 px above it
 async function currentPageLook(client: ControlClient): Promise<PageLook> {
   let raw = "";
   let match: RegExpExecArray | null = null;
@@ -53,9 +52,7 @@ async function currentPageLook(client: ControlClient): Promise<PageLook> {
   return { raw, pageX: pageX!, pageY: pageY!, pageDx: pageDx!, w: cap!.w, bg: column[0]!, column };
 }
 
-// The current page has room for its outline at the sidebar's edge and, from
-// its frame up, the selection fill, a same-hue outline at 3:1 and the
-// sidebar (E94).
+// E94: the current page has room for its outline at the sidebar's edge
 async function checkCurrentPage(client: ControlClient, theme: string): Promise<void> {
   const look = await currentPageLook(client);
   check(

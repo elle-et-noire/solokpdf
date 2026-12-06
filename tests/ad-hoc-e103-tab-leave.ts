@@ -31,7 +31,6 @@ async function strip(client: ControlClient): Promise<Strip> {
   return { dxs, hover: +st[1]!, frozen: st[2] === "1" };
 }
 
-// moves the test cursor onto client point (x,y) of hwnd and sends the move
 async function hover(hwnd: number, x: number, y: number): Promise<void> {
   const s = clientToScreen(hwnd, x, y);
   await moveTestCursor(s.x, s.y);
@@ -64,10 +63,8 @@ export async function testit(): Promise<void> {
     const s0 = await strip(client);
     if (s0.dxs.length < 3) throw new Error(`e103: expected 3 tabs: ${JSON.stringify(s0)}`);
     const tab0X = Math.floor(s0.dxs[0]! / 3);
-    // a point on the canvas, below the strip
     const away = clientToScreen(tabs, tab0X, cr.bottom + 100);
 
-    // a click takes and releases capture on the strip
     await hover(tabs, tab0X, y);
     sendMessage(tabs, WM_LBUTTONDOWN, MK_LBUTTON, packCoords(tab0X, y));
     sendMessage(tabs, WM_LBUTTONUP, 0, packCoords(tab0X, y));

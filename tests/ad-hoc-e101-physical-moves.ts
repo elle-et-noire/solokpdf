@@ -1,9 +1,5 @@
-// E101: while a test drives the app's test cursor, a WM_MOUSEMOVE that Windows
-// posts at the physical pointer must not move any window's hover. The app
-// input layer drops it once for all windows; none of the windows checked here
-// has test code of its own. Each check hovers A through the test cursor, posts
-// a move at B (off the test cursor) and expects the hover unchanged, then
-// moves the test cursor to B and expects the hover to follow.
+// E101: while a test drives the app's test cursor, a WM_MOUSEMOVE that Windows posts at the
+// physical pointer must not move any window's hover; the app input layer drops it for all windows.
 //
 // Run: bun tests/ad-hoc-e101-physical-moves.ts [--no-build]
 
@@ -46,7 +42,6 @@ function makePdf(): string {
   ]);
 }
 
-// pixels read off a window's DC, once two reads agree
 async function pixels(hwnd: number, pts: Pt[]): Promise<string> {
   let prev = "";
   const deadline = Date.now() + SETTLE_MS;
@@ -70,7 +65,6 @@ async function waitState(state: State, ok: (s: string) => boolean): Promise<stri
 
 const errors: string[] = [];
 
-// hover a, post a physical-looking move at b, then really move to b
 async function checkWindow(client: ControlClient, name: string, hwnd: number, a: Pt, b: Pt, state: State) {
   const sa = clientToScreen(hwnd, a.x, a.y);
   await moveTestCursor(sa.x, sa.y, client);
@@ -130,7 +124,6 @@ export async function testit(): Promise<void> {
     await client.waitForRenderIdle();
     await client.setNotificationsEnabled(false);
 
-    // document canvas: the highlight's hover
     const canvas = findCanvas(frame);
     const raw = String((await client.request(ControlCommand.TestMarkupAnnots, []))[1]);
     const r = /screen=(-?\d+),(-?\d+),(\d+),(\d+)/.exec(raw);
@@ -139,7 +132,6 @@ export async function testit(): Promise<void> {
     const offAnnot = { x: onAnnot.x, y: +r![2]! + +r![4]! + 80 };
     await checkWindow(client, "canvas", canvas, onAnnot, offAnnot, () => markupHover(client));
 
-    // bookmarks tree: the hovered row's fill
     const tree = findSidebarTree(frame);
     check(!!tree?.virtual, "no virtual bookmarks tree");
     const rowDy = sidebarItemHeight(tree!);
@@ -147,8 +139,7 @@ export async function testit(): Promise<void> {
     const rowEdges = [0, 1, 2].map((i) => ({ x: 2, y: row(i).y }));
     await checkWindow(client, "bookmarks tree", tree!.hwnd, row(1), row(5), () => pixels(tree!.hwnd, rowEdges));
 
-    // toolbar: the hovered button's face. Zoom Out and Zoom In are plain
-    // buttons in every layout; a toggled one (the open sidebar's) keeps its face
+    // Zoom Out and Zoom In are plain buttons in every layout; a toggled one keeps its face
     const toolbar = findChildWindow(frame, "SUMATRA_VIRT_TOOLBAR");
     check(!!toolbar, "no toolbar");
     const tbRaw = String((await client.request(ControlCommand.TestToolbarButtons, []))[1] ?? "");
@@ -160,14 +151,12 @@ export async function testit(): Promise<void> {
     };
     const zoomOut = button("CmdZoomOut");
     const zoomIn = button("CmdZoomIn");
-    // a row across both faces, their icons included
     const faceRow: Pt[] = [];
     for (let x = Math.min(zoomOut.x, zoomIn.x); x < Math.max(zoomOut.right, zoomIn.right); x += 2) {
       faceRow.push({ x, y: zoomOut.center.y });
     }
     await checkWindow(client, "toolbar", toolbar, zoomOut.center, zoomIn.center, () => pixels(toolbar, faceRow));
 
-    // page thumbnails: the hovered page
     sendCommandSync(frame, cmdId("CmdToggleThumbnails"));
     let t = await thumbs(client);
     const deadline = Date.now() + SETTLE_MS;
@@ -180,7 +169,6 @@ export async function testit(): Promise<void> {
       String((await thumbs(client)).hover),
     );
 
-    // Home: the hovered history entry
     sendCommandSync(frame, cmdId("CmdClose"));
     const home = await waitForHome(client, (h) => h.entries >= 1, "Home did not show the closed document");
     sendMessage(canvas, 0x0100 /* WM_KEYDOWN */, 0x28 /* VK_DOWN */, 0);

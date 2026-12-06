@@ -9,7 +9,6 @@ import { ControlCommand, type ControlClient } from "./control.ts";
 import { assemblePdf, ROOT, runStandalone, tmpPath } from "./util.ts";
 import { killAndWait, launchControlled } from "./win-automation.ts";
 
-// a request taking longer than this is a hang
 const kRequestTimeoutMs = 20000;
 const kCorpus = [".work/corpus/attention-1706.03762v7.pdf", ".work/corpus/independent/bert-1810.04805.pdf"];
 
@@ -60,7 +59,6 @@ const kNames = [
   "/Pages",
 ];
 
-// xorshift32: the same seed gives the same inputs
 class Rng {
   constructor(private state: number) {
     if (this.state === 0) this.state = 1;
@@ -81,9 +79,7 @@ class Rng {
   }
 }
 
-// Three pages exercising what EnginePdfium wraps: links of every action kind, a nested
-// outline with each destination view, named destinations, page labels, an open action,
-// page boxes and rotation, rotated text, plain-text URLs and a form field without an appearance.
+// exercises what EnginePdfium wraps
 function richSeed(): string {
   const stream = (s: string) => `<< /Length ${s.length} >>\nstream\n${s}\nendstream`;
   const text1 =

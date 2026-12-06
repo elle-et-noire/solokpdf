@@ -1,9 +1,6 @@
-// Apply Redactions keeps the document open and undoable in both engines (B17).
-// A PDFium tab draws and reads a redacted page from the MuPDF editor until it is
-// saved: the black box shows, the text is gone, the file is untouched, and one
-// undo brings the original page back. Print renders a copy of the document; until Save
-// it must be the redacted one (B52). Search follows apply and undo, and a PDFium page that
-// isn't redacted never waits for the editor's lock (B53).
+// Apply Redactions keeps the document open and undoable in both engines (B17). A PDFium tab
+// draws and reads a redacted page from the MuPDF editor until saved; print uses that copy (B52);
+// a PDFium page that isn't redacted never waits for the editor's lock (B53).
 
 import { readFileSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -52,7 +49,6 @@ function waitState(client: ControlClient, ok: (s: State) => boolean, what: strin
   return pollUntil(() => state(client), ok, { error: (s) => `${kTag}: ${what}\n${s.raw}` });
 }
 
-// page 1 of the copy print renders: its ink and text
 async function printed(
   client: ControlClient,
   source: "clone-page" | "print-page" = "clone-page",
@@ -67,7 +63,6 @@ async function printed(
   return { ink: +m[1]!, text: m[2]!, raw };
 }
 
-// whether search finds SECRET on page 1
 async function found(client: ControlClient): Promise<boolean> {
   const res = await client.request(ControlCommand.TestCurrentPdf, [SECRET]);
   const m = / found=(\d) /.exec(String(res[1] ?? ""));
@@ -115,7 +110,6 @@ async function readWhileEditorBusy(client: ControlClient, pageNo: number): Promi
   return ms;
 }
 
-// near-black pixels of the canvas: text, or the black box redaction burns in
 function darkPixels(canvas: number): number {
   const img = captureWindowPixels(canvas);
   if (!img) {

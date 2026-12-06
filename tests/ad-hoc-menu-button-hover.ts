@@ -1,6 +1,4 @@
-// The ≡ menu button's hover must use the same theme hover color as the caption buttons beside
-// it. It used a black/white alpha overlay that went lighter in Light while every other hovered
-// control on the strip went darker.
+// The ≡ menu button's hover uses the same theme hover color as the caption buttons beside it.
 import { makeTextPdf, runStandalone, tmpPath, writeAppdata } from "./util.ts";
 import { writeFileSync } from "node:fs";
 import { ControlCommand } from "./control.ts";
@@ -8,7 +6,6 @@ import { killAndWait, launchControlled, moveTestCursor } from "./win-automation.
 import { captureWindowPixels, clientToScreen, packCoords, sendMessage, WM_MOUSELEAVE, WM_MOUSEMOVE } from "./winapi.ts";
 
 const kThemes = ["Light", "Dark"];
-// channels this close count as the same color
 const kTolerance = 6;
 
 type Rgb = [number, number, number];
