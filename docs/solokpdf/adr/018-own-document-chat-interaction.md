@@ -58,6 +58,7 @@ PDF の文脈、下書き、会話の継続と中断の規則は AI Chat に共�
 - テーマ変更は表示中の会話に適用し、スクロール位置と開いているツール詳細を保つ。
 - WebView2 がチャット本文のレイアウト、選択、スクロールを担当し、SolokPDF がテーマとスクロールバーの表示設定を適用する。数式の横スクロールバーにも同じ設定を反映する。表示設定は会話を再読み込みせずに反映する。
 - 質問と回答は吹き出し単位でコピーできる。コピーはメッセージの Markdown 原文をプレーンテキストで写し、PDF の引用も原文の記法のまま残す。所有者が 2026-12-05 に、描画結果より原文を選んだ。
+- 本文の選択範囲を `Ctrl+C` や右クリックの `Copy` でコピーしても、選択した部分の Markdown 原文を写す。所有者が 2026-12-07 に指示した。ブロック全体を選んだ場合は原文の行を、一部を選んだ場合は強調、コード、リンク、リスト、見出し、引用、表を Markdown の記法に戻して写す。数式と PDF の引用は一部でも選べば原文全体を写し、描画した数式の文字は写さない。選択が一つの段落や見出しの中に収まる場合は、見出しや引用の記号を付けない。複数のメッセージにまたがる選択は空行で区切る。描画結果の HTML は写さない。
 - 使用量は会話ごとにプロバイダーが報告した最新値を会話の詳細に表示する。コンテキスト量と上限がそろえば使用率を表示し、入力トークン数だけが分かる場合は直近の入力として表示する。
 - チャットの末尾を表示しているときは新着に追従し、上にスクロールしている間は応答、ツールの状態、エラーが追加されても読んでいる位置を保つ。
 - 応答待ちとツール実行中は入力欄のそばに `Stop` を表示する。中断は `Stop` で行う。`Ctrl+C` は選択範囲のコピーに使う。
@@ -114,7 +115,7 @@ PDF の文脈、下書き、会話の継続と中断の規則は AI Chat に共�
 - 応答の途中で上にスクロールすると、本文、ツールの状態、エラーを追加しても位置を保持する。末尾に戻ると新着に追従する。
 - チャットを開いたままスクロールバーの表示を切り替えると、同じページのまま配色、幅、表示の有無が切り替わる。
 - テーマを切り替えても会話の再読み込みが発生しない。応答中にプロバイダーを切り替え、戻ったときに応答と下書きを確認できる。
-- 模擬 CLI で本文のみ、画像のみ、本文と画像、添付なしを確認する。吹き出しのコピーでは、回答の Markdown 原文が写り、HTML が写らないことを確認する。使用量は模擬 Codex の最新コンテキストと、模擬 Claude Code・Custom AI の直近の入力を確認する。
+- 模擬 CLI で本文のみ、画像のみ、本文と画像、添付なしを確認する。吹き出しのコピーでは、回答の Markdown 原文が写り、HTML が写らないことを確認する。回答全体、インライン数式を含む段落の一部、二つのリスト項目、質問と回答にまたがる選択のコピーでは、それぞれの Markdown 原文が写ることを確認する。使用量は模擬 Codex の最新コンテキストと、模擬 Claude Code・Custom AI の直近の入力を確認する。
 - 20 ページを超える範囲では、容量内の本文が選択範囲から送られ、画像の対象範囲を送信前に確認できる。省いた画像の範囲を応答欄に表示する。
 - 添付と実行設定が入力欄の上下に分かれ、狭いパネルでも実効権限と送信・停止を操作できる。使用量は会話の詳細で確認できる。
 
@@ -136,6 +137,7 @@ PDF の文脈、下書き、会話の継続と中断の規則は AI Chat に共�
 - 画像入力。 [Codex の画像引数](https://github.com/openai/codex/blob/main/codex-rs/exec/src/cli.rs) · [Claude Code のストリーミング入力](https://code.claude.com/docs/en/agent-sdk/streaming-vs-single-mode#send-a-follow-up-with-an-image)
 - 使用量の通知と応答の形式。 [Codex App Server のスキーマ](https://github.com/openai/codex/blob/main/codex-rs/app-server-protocol/schema/json/v2/ThreadTokenUsageUpdatedNotification.json) · [Claude Code の使用量](https://code.claude.com/docs/en/agent-sdk/typescript#sdkcontextusage)
 - 添付の切り替え、吹き出しのコピー、使用量、チャットを開くキー割り当て。 [模擬 CLI の回帰試験](../../../tests/codex-provider.ts) · [Custom AI の回帰試験](../../../tests/custom-ai-ui.ts)
+- 2026-12-07 に、選択範囲のコピーを担う `selectionMarkdown`、`markdownBlocks`、`copyContextSelection` を照合した。 [会話の描画](../../../src/shared/AIChatCommon.cpp) · [WebView の右クリックメニュー](../../../src/gui/win/WebView.cpp) · [選択範囲のコピーの回帰試験](../../../tests/codex-provider.ts)
 - 中断とパスを参照できない場合の処理。`StopAIChat`、`OriginalChatPath`、`RunCodexChat`、`ClaudeInterruptTemp`。 [AIChatPanel.cpp](../../../src/AIChatPanel.cpp) · [AICodexBuild.cpp](../../../src/shared/AICodexBuild.cpp) · [AIClaudeCode.cpp](../../../src/shared/AIClaudeCode.cpp)
 - ページ添付、引用の再表示、スクロール位置。 [模擬 CLI の回帰試験](../../../tests/codex-provider.ts)
 - 2026-12-01 に `UpdateAIChatScrollbar` と `checkChatScrollbars` を照合した。 [スクロールバー設定の適用](../../../src/AIChatPanel.cpp) · [表示切り替えの回帰試験](../../../tests/codex-provider.ts)

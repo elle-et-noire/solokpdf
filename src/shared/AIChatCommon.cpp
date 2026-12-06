@@ -947,15 +947,25 @@ var pdfSources = new Map();
 var md = typeof markdownit === 'function' ? markdownit({ linkify: true, breaks: true }) : null;
 var extensions = globalThis.chatMarkdown;
 if (md && extensions) {
-  md.use(extensions.cjk).use(extensions.tex, {
-    delimiters: 'all',
-    render(content, displayMode, env) {
-      var index = env.math.push({content, displayMode}) - 1;
-      return '<span data-math="' + index + '"></span>';
-    }
-  });
+  var mathSpan = (tokens, i, options, env) => {
+    var token = tokens[i];
+    var closers = { '$': '$', '$$': '$$', '\\(': '\\)', '\\[': '\\]' };
+    var source = token.markup + token.content + (closers[token.markup] || '');
+    var index = env.math.push({content: token.content, displayMode: token.block, source, map: token.map}) - 1;
+    return '<span data-math="' + index + '"></span>';
+  };
+  // the rules see the token, so a copy can quote the formula's source
+  md.use(extensions.cjk).use(extensions.tex, { delimiters: 'all', render: () => '' });
+  md.renderer.rules.math_inline = mathSpan;
+  md.renderer.rules.math_block = mathSpan;
 }
 if (md) {
+  // source lines of each block, for copying the Markdown of a selection
+  md.core.ruler.push('source_lines', (state) => {
+    for (var token of state.tokens) {
+      if (token.map && token.nesting >= 0 && token.type !== 'inline') token.attrSet('data-src', token.map.join(','));
+    }
+  });
   // Parse before Markdown escapes paths or creates links. Code spans and fences stay literal.
   md.inline.ruler.before('text', 'codex_citation', (state, silent) => {
     var prefix = ':codex-file-citation';
@@ -966,12 +976,13 @@ if (md) {
     if (!silent) {
       var token = state.push('codex_citation', 'span', 0);
       token.content = match[1];
+      token.meta = state.src.slice(state.pos, state.pos + prefix.length + match[0].length);
     }
     state.pos += prefix.length + match[0].length;
     return true;
   });
   md.renderer.rules.codex_citation = (tokens, i, options, env) => {
-    var index = env.citations.push(tokens[i].content) - 1;
+    var index = env.citations.push({attributes: tokens[i].content, source: tokens[i].meta}) - 1;
     return '<span data-citation="' + index + '"></span>';
   };
   // let file: links reach the sanitizer, which keeps only local PDFs
@@ -1034,7 +1045,12 @@ function linkButton(className, method, target, page, dest) {
   button.addEventListener('click', () => window.__sumatra__.notify(method, viewId, target, page, dest));
   return button;
 }
-function citationNode(attributes) {
+function citationNode(citation) {
+  var node = citationTarget(citation.attributes);
+  node.dataset.md = citation.source;
+  return node;
+}
+function citationTarget(attributes) {
   var fields = Object.create(null);
   for (var field of attributes.matchAll(/(?:^|\s)(\w+)=(?:"((?:[^"\\]|\\.)*)"|([^\s"]+))/g)) {
     fields[field[1]] = field[2] === undefined ? field[3] : field[2].replace(/\\"/g, '"');
@@ -1056,7 +1072,9 @@ function citationNode(attributes) {
   } else if (local) {
     button = linkButton('citation', 'openChatLink', local.path, page, '');
   } else {
-    return document.createTextNode(label);
+    var text = document.createElement('span');
+    text.textContent = label;
+    return text;
   }
   button.textContent = label;
   return button;
@@ -1065,6 +1083,7 @@ function citationNode(attributes) {
 function pdfLinkNode(link, local) {
   var button = linkButton('pdf-link', 'openChatLink', local.path, local.page, local.dest);
   button.title = local.path;
+  button.dataset.href = link.getAttribute('href');
   button.append(...link.childNodes);
   return button;
 }
@@ -1093,6 +1112,198 @@ function addCopyButton(message, body) {
     }, 1500);
   });
   message.appendChild(button);
+}
+// Copying a selection gives the Markdown source of what is selected (ADR-018).
+// Whole blocks copy their source lines; a partial block is serialized back.
+function sendChatCopy(text) {
+  window.__sumatra__.call('copyChatMessage', text).catch(() => {});
+}
+function copyChatSelection() {
+  var text = selectionMarkdown();
+  sendChatCopy(text === null ? getSelection().toString() : text);
+}
+document.addEventListener('copy', (event) => {
+  if (!document.documentElement.classList.contains('chat-copy-enabled')) return;
+  var text = selectionMarkdown();
+  if (text === null) return;
+  event.preventDefault();
+  sendChatCopy(text);
+});
+function selectionMarkdown() {
+  var selection = getSelection();
+  if (!selection.rangeCount || selection.isCollapsed) return null;
+  var range = selection.getRangeAt(0);
+  var parts = [];
+  for (var item of chatDiv.children) {
+    if (!touches(item, range)) continue;
+    var body = item.querySelector(':scope > .message-body');
+    var text = body ? messageMarkdown(body, range) : clipText(item, range);
+    if (text.trim()) parts.push(text);
+  }
+  return parts.length ? parts.join('\n\n') : null;
+}
+function messageMarkdown(body, range) {
+  if (fullySelected(body, range)) return body.markdown;
+  if (body.classList.contains('plain-text')) return clipText(body, range);
+  return markdownBlocks(body, range).join('\n\n');
+}
+// the selected text of a text node
+function clip(node, range) {
+  var start = node === range.startContainer ? range.startOffset : 0;
+  var end = node === range.endContainer ? range.endOffset : node.length;
+  return node.data.slice(start, end);
+}
+function clipText(node, range) {
+  var part = document.createRange();
+  part.selectNodeContents(node);
+  if (range.compareBoundaryPoints(Range.START_TO_START, part) > 0) part.setStart(range.startContainer, range.startOffset);
+  if (range.compareBoundaryPoints(Range.END_TO_END, part) < 0) part.setEnd(range.endContainer, range.endOffset);
+  return part.toString();
+}
+// a node with selected text; an element without text (hr, br) only has to be inside
+function touches(node, range) {
+  if (!range.intersectsNode(node)) return false;
+  if (node.nodeType === Node.TEXT_NODE) return clip(node, range).trim() !== '';
+  if (node.nodeType !== Node.ELEMENT_NODE) return false;
+  if (!node.textContent.trim()) return true;
+  return Array.from(node.childNodes).some((child) => touches(child, range));
+}
+// math and citations copy whole once any of their text is selected
+function isAtomic(node) {
+  return node.nodeType === Node.ELEMENT_NODE && (node.hasAttribute('data-md') || node.classList.contains('math-display'));
+}
+function fullySelected(el, range) {
+  for (var child of el.childNodes) {
+    if (child.nodeType === Node.TEXT_NODE) {
+      var start = child.data.search(/\S/);
+      if (start < 0) continue;
+      var end = child.data.trimEnd().length;
+      if (range.comparePoint(child, start) !== 0 || range.comparePoint(child, end) !== 0) return false;
+    } else if (isAtomic(child)) {
+      if (!touches(child, range)) return false;
+    } else if (child.nodeType === Node.ELEMENT_NODE && !fullySelected(child, range)) {
+      return false;
+    }
+  }
+  return true;
+}
+// the block's source lines without the quote markers and indentation around it
+function sourceText(el) {
+  var body = el.closest('.message-body');
+  var [start, end] = el.dataset.src.split(',').map(Number);
+  var lines = body.markdown.split(/\r\n?|\n/).slice(start, end);
+  for (var p = el.parentElement; p && p !== body; p = p.parentElement) {
+    if (p.tagName === 'BLOCKQUOTE') lines = lines.map((line) => line.replace(/^ {0,3}> ?/, ''));
+  }
+  var indent = Math.min(...lines.filter((line) => line.trim()).map((line) => line.match(/^ */)[0].length));
+  return lines.map((line) => line.slice(indent)).join('\n').trimEnd();
+}
+function isBlock(node) {
+  return node.nodeType === Node.ELEMENT_NODE &&
+    (/^(P|H[1-6]|UL|OL|LI|BLOCKQUOTE|PRE|TABLE|HR)$/.test(node.tagName) || node.classList.contains('math-display'));
+}
+// Markdown of el's selected children. A block keeps its markers (#, >, a fence)
+// only when the selection goes past it: part of one paragraph or heading copies as text.
+function markdownBlocks(el, range) {
+  var groups = [];
+  for (var node of el.childNodes) {
+    if (!touches(node, range)) continue;
+    var last = groups[groups.length - 1];
+    if (isBlock(node)) groups.push(node);
+    else if (Array.isArray(last)) last.push(node);
+    else groups.push([node]);
+  }
+  var alone = groups.length === 1;
+  return groups.map((group) => Array.isArray(group) ? markdownInline(group, range) : markdownBlock(group, range, alone))
+    .filter((text) => text.trim());
+}
+function markdownBlock(el, range, alone) {
+  // a fence's source lines are on its <code>, an indented block's on the <pre>
+  var source = !el.dataset.src && el.tagName === 'PRE' && el.firstElementChild ? el.firstElementChild : el;
+  if (el.classList.contains('math-display') || (source.dataset.src && fullySelected(el, range))) return sourceText(source);
+  var tag = el.tagName;
+  var text;
+  if (tag === 'UL' || tag === 'OL') return markdownList(el, range, alone);
+  if (tag === 'TABLE') return markdownTable(el, range, alone);
+  if (tag === 'HR') return '---';
+  if (tag === 'PRE') {
+    text = clipText(el, range).replace(/\n$/, '');
+    return alone ? text : '```\n' + text + '\n```';
+  }
+  if (tag === 'BLOCKQUOTE') {
+    text = markdownBlocks(el, range).join('\n\n');
+    return alone ? text : text.replace(/^/gm, '> ');
+  }
+  text = markdownInline(el.childNodes, range);
+  var heading = /^H([1-6])$/.exec(tag);
+  return heading && !alone ? '#'.repeat(Number(heading[1])) + ' ' + text : text;
+}
+function markdownList(el, range, alone) {
+  var items = Array.from(el.children).filter((li) => touches(li, range));
+  return items.map((li, i) => {
+    if (li.dataset.src && fullySelected(li, range)) return sourceText(li);
+    var text = markdownBlocks(li, range).join('\n');
+    if (alone && items.length === 1) return text;
+    var source = li.dataset.src ? sourceText(li) : '';
+    var marker = (/^([-*+]|\d{1,9}[.)])[ \t]/.exec(source) || [el.tagName === 'OL' ? i + 1 + '. ' : '- '])[0];
+    return marker + text.replace(/\n/g, '\n' + ' '.repeat(marker.length));
+  }).join('\n');
+}
+function markdownTable(el, range, alone) {
+  var cells = Array.from(el.querySelectorAll('th, td')).filter((cell) => touches(cell, range));
+  if (alone && cells.length === 1) return markdownInline(cells[0].childNodes, range);
+  var rows = [];
+  for (var row of el.querySelectorAll('tr')) {
+    if (!touches(row, range)) continue;
+    var texts = Array.from(row.children).map((cell) => markdownInline(cell.childNodes, range).replace(/\|/g, '\\|'));
+    rows.push('| ' + texts.join(' | ') + ' |');
+    if (row.parentElement.tagName === 'THEAD') rows.push('|' + texts.map(() => ' --- ').join('|') + '|');
+  }
+  return rows.join('\n');
+}
+function markdownInline(nodes, range) {
+  var out = '';
+  for (var node of nodes) {
+    if (!touches(node, range)) continue;
+    if (node.nodeType === Node.TEXT_NODE) {
+      // a soft break renders as <br> and a newline that only formats the HTML
+      out += clip(node, range).replace(/\n/g, '');
+      continue;
+    }
+    if (node.hasAttribute('data-md')) {
+      out += node.dataset.md;
+      continue;
+    }
+    var text = markdownInline(node.childNodes, range);
+    var tag = node.tagName;
+    if (tag === 'STRONG') out += emphasis('**', text);
+    else if (tag === 'EM') out += emphasis('*', text);
+    else if (tag === 'S' || tag === 'DEL') out += emphasis('~~', text);
+    else if (tag === 'CODE') out += codeSpan(text);
+    else if (tag === 'BR') out += '\n';
+    else if (tag === 'A' || tag === 'BUTTON') out += markdownLink(text, node.getAttribute('href') || node.dataset.href);
+    else out += text;
+  }
+  return out;
+}
+function emphasis(marker, text) {
+  var core = text.trim();
+  if (!core) return text;
+  var start = text.indexOf(core);
+  return text.slice(0, start) + marker + core + marker + text.slice(start + core.length);
+}
+function codeSpan(text) {
+  var longest = Math.max(0, ...(text.match(/`+/g) || []).map((run) => run.length));
+  var fence = '`'.repeat(longest + 1);
+  var pad = /^`|`$/.test(text) ? ' ' : '';
+  return fence + pad + text + pad + fence;
+}
+function markdownLink(text, href) {
+  if (!href) return text;
+  href = md.normalizeLinkText(href);
+  // a bare URL stays bare
+  if ([text, 'http://' + text, 'mailto:' + text].includes(href)) return text;
+  return '[' + text + '](' + (/[\s()<>]/.test(href) ? '<' + href + '>' : href) + ')';
 }
 function addUser(text) {
   var position = chatScrollPosition();
@@ -1135,9 +1346,14 @@ function addError(text) {
   chatDiv.appendChild(d);
   restoreChatScroll(position);
 }
-function mathNode({content, displayMode}) {
+function mathNode({content, displayMode, source, map}) {
   var node = document.createElement('span');
-  if (displayMode) node.className = 'math-display';
+  if (displayMode) {
+    node.className = 'math-display';
+    node.dataset.src = map.join(',');
+  } else {
+    node.dataset.md = source;
+  }
   try {
     if (content.length <= 4096) {
       extensions.katex.render(content, node, {displayMode, trust: false, maxExpand: 500, maxSize: 20, strict: 'ignore'});
@@ -1170,7 +1386,7 @@ function sanitizedMarkdown(markdown, readCitations) {
       continue;
     }
     for (var attr of Array.from(el.attributes)) {
-      var keep = el.tagName === 'A' && (attr.name === 'href' || attr.name === 'title');
+      var keep = (el.tagName === 'A' && (attr.name === 'href' || attr.name === 'title')) || attr.name === 'data-src';
       if (!keep) {
         el.removeAttribute(attr.name);
       }

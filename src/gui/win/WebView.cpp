@@ -79,6 +79,10 @@ static void ShowWebContextMenu(HWND hwnd) {
         return;
     }
     if ((cmd == kWebCopy || cmd == kWebCopyLink) && wnd->events.canCopyContext()) {
+        if (cmd == kWebCopy && wnd->events.copyContextSelection) {
+            wnd->events.copyContextSelection(wnd->events.ctx);
+            return;
+        }
         CopyTextToClipboard(cmd == kWebCopy ? selection : url);
     }
 }

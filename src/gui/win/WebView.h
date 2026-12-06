@@ -56,6 +56,8 @@ struct WebViewEvents {
     // it's the right channel for high-frequency events like scrolling
     void (*jsNotify)(void* ctx, Str method, Str paramsJson) = nullptr;
     bool (*canCopyContext)() = nullptr;
+    // replaces Copy's plain selection text, e.g. with the page's own serialization
+    void (*copyContextSelection)(void* ctx) = nullptr;
     bool (*canOpenContextLink)(Str url) = nullptr;
     void (*openContextLink)(Str url) = nullptr;
 };

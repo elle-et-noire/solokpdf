@@ -3429,6 +3429,13 @@ static void EnsureWebViewReady(MainWindow* win) {
 #if defined(SOLOKPDF_PDFIUM)
     SetupWebContextMenu(webView);
     webView->events.openContextLink = [](Str url) { SumatraLaunchBrowser(url); };
+    // Copy gives the selection's Markdown, like Ctrl+C
+    webView->events.copyContextSelection = [](void* ctx) {
+        auto* win = (MainWindow*)ctx;
+        if (IsMainWindowValidAndNotClosing(win) && win->aiChatWebView) {
+            win->aiChatWebView->Eval(StrL("copyChatSelection()"));
+        }
+    };
 #endif
     webView->events.navigationStarting = [](void*, Str url, bool newWindow) {
         if (!newWindow && AIChatPathIs(url, kChatPage)) return true;

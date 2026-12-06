@@ -85,6 +85,9 @@ Debug and prerelease builds also show Debug.
   to `C:\…\x.pdf`, `#nameddest=…`) or citation of one not attached opens it in
   SolokPDF, switching to its tab if open, at that page. Other local files and
   network paths stay text; nothing is run. A missing PDF shows an error.
+- A message's copy button, and Ctrl+C or Copy on selected chat text, copy
+  Markdown source: formulas and citations as written, not their rendering.
+  Part of one paragraph copies without heading or quote markers.
 - Send (arrow) and Stop (square) sit inside the input at its bottom-right.
   The text wraps before the button.
 - `CustomAI.IncludeCurrentPage` selects **Text** by default when adding a PDF

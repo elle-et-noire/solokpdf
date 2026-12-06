@@ -93,6 +93,76 @@ async function checkMessageCopy(chat: ControlClient): Promise<void> {
   if (Buffer.from(String(hex), "hex").toString("utf8").includes("<h2>")) {
     throw new Error("Copy put the rendered answer on the clipboard");
   }
+  await checkSelectionCopy(chat);
+}
+
+// Ctrl+C on a selection copies the Markdown source of what is selected
+async function checkSelectionCopy(chat: ControlClient): Promise<void> {
+  const question = "Why **this** $y$?";
+  const reply = [
+    "Intro with **bold** and $x^2$ inline.",
+    "",
+    "$$",
+    "E = mc^2",
+    "$$",
+    "",
+    "- first item",
+    "- second [link](https://example.com/a)",
+    "",
+    'See :codex-file-citation{path="docs/a.pdf" page_number="3"}.',
+  ].join("\n");
+  await evalChat(
+    chat,
+    `(() => {
+      flushBlock();
+      addUser(${JSON.stringify(question)});
+      appendText(${JSON.stringify(reply)});
+      flushBlock();
+      const bodies = document.querySelectorAll('.message-body');
+      window.copyTest = { question: bodies[bodies.length - 2], reply: bodies[bodies.length - 1] };
+      window.selectForCopy = (start, startOffset, end, endOffset) => {
+        const range = document.createRange();
+        range.setStart(start, startOffset);
+        range.setEnd(end, endOffset);
+        getSelection().removeAllRanges();
+        getSelection().addRange(range);
+        document.dispatchEvent(new ClipboardEvent('copy', { bubbles: true, cancelable: true, clipboardData: new DataTransfer() }));
+      };
+      return true;
+    })()`,
+  );
+  const cases: [string, string, string][] = [
+    ["whole reply", "selectForCopy(copyTest.reply, 0, copyTest.reply, copyTest.reply.childNodes.length)", reply],
+    [
+      "part of a paragraph with inline math",
+      `(() => { const p = copyTest.reply.querySelector('p'); selectForCopy(p.firstChild, 6, p.lastChild, 7); })()`,
+      "with **bold** and $x^2$ inline",
+    ],
+    [
+      "two list items",
+      `(() => { const li = copyTest.reply.querySelectorAll('li'); const link = li[1].querySelector('a').firstChild;
+        selectForCopy(li[0].firstChild, 0, link, link.length); })()`,
+      "- first item\n- second [link](https://example.com/a)",
+    ],
+    [
+      "a question and the reply's first paragraph",
+      `(() => { const p = copyTest.reply.querySelector('p'); selectForCopy(copyTest.question, 0, p.lastChild, p.lastChild.length); })()`,
+      question + "\n\nIntro with **bold** and $x^2$ inline.",
+    ],
+  ];
+  for (const [name, select, expected] of cases) {
+    await clearTestClipboard(chat);
+    await evalChat(chat, `(${select}, true)`);
+    await pollUntil(
+      async () => String((await chat.request(ControlCommand.TestClipboardText, ["get"]))[1]).replaceAll("\r\n", "\n"),
+      (text) => text === expected,
+      { error: (text) => `Copying ${name} gave ${JSON.stringify(text)}, not ${JSON.stringify(expected)}` },
+    );
+  }
+  await evalChat(
+    chat,
+    "(getSelection().removeAllRanges(), copyTest.question.parentElement.remove(), copyTest.reply.parentElement.remove(), true)",
+  );
 }
 
 async function waitPageScope(client: ControlClient, panel: number, label: string): Promise<void> {
