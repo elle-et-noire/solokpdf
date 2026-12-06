@@ -550,8 +550,6 @@ bool DisplayModel::CurrentColumn(int* pageNo, int* col) {
     return true;
 }
 
-// The room for a column: the viewport less the strip overlay scrollbars take
-// on the right. Its middle is the page area's; equal margins give the viewport.
 Rect DisplayModel::ColumnArea() const {
     int extra = windowMargin.right - windowMargin.left;
     return {std::max(0, -extra), 0, viewPort.dx - std::abs(extra), viewPort.dy};
@@ -2832,8 +2830,7 @@ static auto ForAction(DisplayModel* dm, Lookup lookup) {
     return lookup(EngineWait::Wait).value;
 }
 
-// The element a user action at canvas point pt finds, as with no render running
-// (a link click, a context menu). Don't delete the result.
+// Don't delete the result.
 IPageElement* DisplayModel::GetElementAtPos(Point pt, int* pageNoOut) {
     int pageNo = VisiblePageAt(this, pt);
     if (!ValidPageNo(pageNo)) {
@@ -2845,7 +2842,6 @@ IPageElement* DisplayModel::GetElementAtPos(Point pt, int* pageNoOut) {
     return GetElementOnPage(pageNo, CvtFromScreen(pt, pageNo));
 }
 
-// GetElementAtPos for a page point
 IPageElement* DisplayModel::GetElementOnPage(int pageNo, PointF pos) {
     return ForAction(this, [&](EngineWait wait) { return engine->ElementAtPos(pageNo, pos, wait); });
 }
@@ -2871,9 +2867,8 @@ HoverResult<IPageElement*> DisplayModel::TryElementAtPos(Point pt, int* pageNoOu
     return HoverResult(engine->ElementAtPos(pageNo, pos, EngineWait::NoWait));
 }
 
-// The page point an annotation hit test at canvas point pt looks at, and the padding
-// that makes it hit the drawn mark, not just the bounds: thin lines are sub-pixel
-// when zoomed out. False: annotations are off or no page is there.
+// The padding makes the hit test find the drawn mark, not just the bounds: thin
+// lines are sub-pixel when zoomed out. False: annotations are off or no page is there.
 static bool AnnotHitPoint(DisplayModel* dm, Point pt, int& pageNo, PointF& pos, float& padding) {
     if (AnnotationsAreDisabled()) {
         return false;
@@ -2946,7 +2941,6 @@ Annotation* DisplayModel::GetWidgetAtPos(Point pt) {
     return ForAction(this, [&](EngineWait wait) { return EngineWidgetAtPos(engine, pageNo, pos, wait); });
 }
 
-// The form field after (Next, Tab) or before (Prev, Shift+Tab) cur that Tab edits
 Annotation* DisplayModel::GetAdjacentWidget(Annotation* cur, FieldStep step) {
     return ForAction(this, [&](EngineWait wait) { return EngineAdjacentWidget(engine, cur, step, wait); });
 }
@@ -2972,7 +2966,6 @@ HoverResult<WidgetCursorKind> DisplayModel::TryWidgetCursorAt(Point pt) {
     return HoverResult(PageHit<WidgetCursorKind>{GetWidgetCursorKind(at.value), at.busy});
 }
 
-// A user action's IsOverText (press, double-click, read aloud at the cursor)
 bool DisplayModel::IsOverText(Point pt) {
 #if defined(SUMATRA_NG)
     // ng's hover cursor asks here too, so it keeps hover's lookup

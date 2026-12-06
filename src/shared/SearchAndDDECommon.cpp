@@ -1282,7 +1282,6 @@ void ShowMatchCount(MainWindow* win) {
     logf("ShowMatchCount: %s (page %d)\n", s, dm && dm->textSearch ? dm->textSearch->startPage : 0);
 }
 
-// Engines whose PDF page coordinates SyncTeX maps to
 bool IsSyncTexEngine(Kind kind) {
     return IsPdfPageEngine(kind);
 }

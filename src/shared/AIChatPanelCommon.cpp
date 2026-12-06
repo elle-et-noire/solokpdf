@@ -376,7 +376,6 @@ static void FreeAIChatUpdateData(AIChatUpdateData* data) {
     delete data;
 }
 
-// Update the visible conversation and keep background turns in their logs.
 static void ApplyAIChatUpdate(MainWindow* win, AIChatProvider* p, AIChatUpdateData* data, AIChatTabState* st,
                               bool isActiveTab) {
 #if !defined(SUMATRA_NG)
@@ -554,7 +553,6 @@ void AIChatPostUpdate(AIChatStreamCtx* ctx, AIChatUpdateType type, Str text, Str
 
 #if !defined(SUMATRA_NG)
 i64 AIChatTokenCount(Str value) {
-    // Bound the decimal input from providers before converting it.
     if (len(value) == 0 || len(value) > 15) return -1;
     for (int i = 0; i < len(value); i++) {
         if (!str::IsDigit(value.s[i])) return -1;

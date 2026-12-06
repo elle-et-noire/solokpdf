@@ -459,7 +459,6 @@ void PopulateTabCloseFlags(AppCommandCtx& ctx) {
     SetTabCloseFlags(ctx);
 }
 
-// What a user action at the cursor finds there, as with no render running.
 static void FillUnderCursor(AppCommandCtx& ctx, MainWindow* win, DisplayModel* dm) {
     ctx.annotationUnderCursor = AnnotationUnderCursor(win, dm, ctx.cursorPos);
     IPageElement* pageEl = dm->GetElementAtPos(ctx.cursorPos, nullptr);

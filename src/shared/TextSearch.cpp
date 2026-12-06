@@ -679,7 +679,6 @@ Vec<TextSel>* TextSearch::FindNext() {
     return nullptr;
 }
 
-// Revisit skipped pages and borrowed text after document edits.
 bool TextSearch::SyncTextGeneration() {
     int generation = engine->TextGeneration();
     if (textGeneration == generation) {

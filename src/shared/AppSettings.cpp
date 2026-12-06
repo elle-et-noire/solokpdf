@@ -765,7 +765,6 @@ void SaveSettingsNow() {
     SaveSettings();
 }
 
-// Normalize current values and rebuild the state derived from them.
 static bool ApplyCurrentSettings() {
     Settings* gprefs = gSettings;
     EngineMupdfSetDisableJavaScript(gSettings->disableJavaScript);

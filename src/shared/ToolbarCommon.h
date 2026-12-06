@@ -18,12 +18,11 @@ constexpr int kMaxLayoutButtons = 64;
 // covered by other HWNDs. They need the right size
 constexpr int PageInfoId = (int)CmdLast + 16;
 constexpr int WarningMsgId = (int)CmdLast + 17;
-// the button that opens the page view drop-down
 constexpr int PageViewMenuId = (int)CmdLast + 19;
 // in SolokPDF's default layout: where one group of buttons ends and the next,
 // pushed apart by the free width, begins (ADR-029)
 constexpr int ToolbarGroupId = (int)CmdLast + 20;
-// the Edit PDF tools' color button: the color of the tool in use (ADR-029)
+// the annotation tools' color button: the color of the tool in use (ADR-029)
 constexpr int AnnotColorMenuId = (int)CmdLast + 21;
 
 extern int gLayoutButtonsCount;

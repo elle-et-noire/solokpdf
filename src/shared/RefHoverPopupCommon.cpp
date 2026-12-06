@@ -36,7 +36,6 @@ static bool PopupClientToPagePt(RefHoverState* s, int clientX, int clientY, Poin
     return true;
 }
 
-// The element at pagePt: hover's lookup, or a click's, as with no render running.
 static IPageElement* PopupElementAt(RefHoverState* s, PointF pagePt, PopupHit hit) {
     int pageNo = s->displayed.destPage;
     if (hit == PopupHit::Hover) {

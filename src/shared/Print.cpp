@@ -167,7 +167,7 @@ EngineBase* CreatePrintEngine(EngineBase* engine) {
         copy = CreateEngineFromFile(engine->FilePath(), nullptr, false);
     }
     if (!copy) {
-        // The file may have moved or been deleted. Keep the loaded engine for printing.
+        // The file may have moved or been deleted.
         logf("Print: clone/reload failed, printing from the original in-memory engine\n");
         engine->AddRef();
         copy = engine;

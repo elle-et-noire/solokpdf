@@ -47,7 +47,6 @@ SaveAsSource DocController::GetSaveAsSource(EngineBase* engine, Str displayName,
     return source;
 }
 
-// Copy the original input or the engine's converted PDF for a .pdf target.
 TempStr SaveAsSource::SaveCopyAs(Str dstPath, TempStr& error) const {
     bool convertedAsPdf =
         engine && str::EndsWithI(dstPath, StrL(".pdf")) &&

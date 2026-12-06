@@ -603,7 +603,6 @@ WidgetCursorKind GetWidgetCursorKind(Annotation* annot) {
     });
 }
 
-// Toggle a checkbox or radio button and report committed changes separately.
 FormEditResult ToggleFormButton(Annotation* annot) {
     if (!AnnotationIsLive(annot) || annot->type != AnnotationType::Widget) {
         return {};

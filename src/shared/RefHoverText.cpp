@@ -77,9 +77,8 @@ PageHit<Str> RefHoverTextAt(EngineBase* engine, int pageNo, EngineWait wait, int
     return engine->CachedTextForPage(pageNo, lenOut, coordsOut);
 }
 
-// Walk pages from pageCount (or where a busy walk stopped) → srcPage looking for
-// a bibliography entry that matches the surname + year. Busy at the first page
-// whose text isn't ready; the next pages' extraction starts too.
+// Walks back from pageCount (or where a busy walk stopped) to srcPage. Busy at
+// the first page whose text isn't ready; the next pages' extraction starts too.
 static PageHit<bool> FindReferenceLocation(EngineBase* engine, Str surname, CitationKind kind, EngineWait wait,
                                            CitationCacheEntry* entry) {
     int srcPage = entry->srcPage;

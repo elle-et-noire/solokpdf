@@ -670,7 +670,6 @@ bool IsCurrentThemeDefault() {
     return gCurrThemeIndex == 0;
 }
 
-// Windows high contrast mode uses the system palette.
 static bool gIsHighContrast = false;
 
 // true when the UI colors have to come from the system palette instead of the
@@ -977,8 +976,6 @@ void ToggleLightDarkTheme() {
     SetThemeByIndex(idx);
 }
 
-// step through the themes in menu order, wrapping around (CmdNextTheme, CmdPrevTheme);
-// returns the new theme's name
 Str CycleTheme(int step) {
     int idx = (gCurrThemeIndex + step + gThemeCount) % gThemeCount;
     SetThemeByIndex(idx);
@@ -1234,7 +1231,6 @@ static Color WithMinContrastOn(Color col, Color bg, float minRatio) {
     return EnsureContrastRatio(col, bg, std::min(minRatio, textRatio));
 }
 
-// the same against the dialog background, the raised surface and the chrome
 static Color WithMinContrast(Color col, float minRatio) {
     for (Color bg : {ThemeWindowControlBackgroundColor(), ThemeRaisedColor(), ThemeChromeColor()}) {
         col = WithMinContrastOn(col, bg, minRatio);
@@ -1263,8 +1259,7 @@ Color ThemeWindowDarkerTextColor() {
     return WithMinContrastOn(col, ThemeTabStripColor(), kMinSecondaryTextContrast);
 }
 
-// secondary text beside primary text on `bg` (a bookmark's page number):
-// the muted color, kept at 4.5 there or the text's own contrast if lower
+// secondary text beside primary text on `bg` (a bookmark's page number)
 Color ThemeMutedTextOn(Color bg) {
     float minRatio = std::min(kMinSecondaryTextContrast, ContrastRatio(ThemeWindowTextColor(), bg));
     return EnsureContrastRatio(ThemeWindowDarkerTextColor(), bg, minRatio);
@@ -1327,8 +1322,7 @@ struct PalettePickArgs {
     float minContrast = 1.0f;
 };
 
-// The theme color nearest to a.bg on a.side of it, at least a.minContrast from
-// it; kColorUnset if none. BackgroundColor isn't a candidate: themed pages take it.
+// kColorUnset if none. BackgroundColor isn't a candidate: themed pages take it.
 static Color PickPaletteColor(const PalettePickArgs& a) {
     float bgLum = RelLuminance(a.bg);
     Color candidates[] = {
@@ -1358,7 +1352,6 @@ constexpr float kSelectedContrast = 1.35f;
 // how far a selection moves toward the text color per step
 constexpr float kSelectionMixStep = 0.01f;
 
-// t of the way from a to b
 static Color MixColors(Color a, Color b, float t) {
     auto mix = [t](u8 x, u8 y) { return (u8)lroundf((float)x + (((float)y - (float)x) * t)); };
     return MkRgb(mix(GetRed(a), GetRed(b)), mix(GetGreen(a), GetGreen(b)), mix(GetBlue(a), GetBlue(b)));
@@ -1378,8 +1371,7 @@ Color ThemeStateAccentColor() {
     return IsLightColor(ThemeCanvasColor()) ? MkRgb(0x0f, 0x6c, 0xbd) : MkRgb(0x4c, 0x9e, 0xe8);
 }
 
-// A neutral step on surface bg: bg mixed toward the text color until it stands
-// out by kSelectedContrast. A pressed button takes it, a hovered one half of it.
+// A pressed button takes it, a hovered one half of it.
 Color ThemePressedColorOn(Color bg) {
     if (gUseHighContrast) {
         return AccentColor(bg, 28);
@@ -1397,10 +1389,9 @@ Color ThemePressedColorOn(Color bg) {
 // how far a selection goes toward the accent before it turns toward the text
 constexpr float kMaxAccentTint = 0.5f;
 
-// A selection on surface bg: bg mixed toward the accent until it stands out by
-// kSelectedContrast, so every theme shows it equally strong in the accent's hue.
-// An accent as light as bg stops at kMaxAccentTint and goes on toward the text
-// rather than filling the row with the accent itself.
+// Every theme shows a selection equally strong in the accent's hue. An accent as
+// light as bg stops at kMaxAccentTint and goes on toward the text rather than
+// filling the row with the accent itself.
 Color ThemeSelectedColorOn(Color bg) {
     if (gUseHighContrast) {
         return AccentColor(bg, 28);
@@ -1513,9 +1504,7 @@ Color ThemeCurrentSearchOverlay(u8& alpha) {
 // non-text UI against its background (WCAG 1.4.11)
 constexpr float kMinInkContrast = 3.0f;
 
-// A mark drawn on a surface outside the app (the taskbar icon on the
-// taskbar): the text color, else the canvas color, as long as it shows by
-// kMinInkContrast; else the better one pushed toward white or black.
+// A mark drawn on a surface outside the app (the taskbar icon on the taskbar)
 Color ThemeInkOn(Color bg) {
     Color text = ThemeWindowTextColor();
     if (ContrastRatio(text, bg) >= kMinInkContrast) {
@@ -1536,7 +1525,6 @@ Color ThemeInkOn(Color bg) {
     return away;
 }
 
-// the first color from `from` toward `to` that shows on bg by kMinInkContrast
 static Color InkToward(Color from, Color to, Color bg) {
     for (float t = kSelectionMixStep; t < 1.0f; t += kSelectionMixStep) {
         Color c = MixColors(from, to, t);
@@ -1567,7 +1555,6 @@ Color ThemeSelectionEdgeOn(Color bg) {
     return c == kColorUnset ? EnsureContrastRatio(fill, bg, kMinInkContrast) : c;
 }
 
-// the keyboard focus ring on surface bg: the selection outline's accent
 Color ThemeFocusColorOn(Color bg) {
     return ThemeSelectionEdgeOn(bg);
 }
@@ -1622,8 +1609,6 @@ Color ThemeChromeColor() {
     return ThemeCanvasColor();
 }
 
-// a field on the chrome (a search box, the page number): the theme's
-// ControlBackgroundColor, else the chrome itself
 Color ThemeChromeFieldColor() {
     if (gUseHighContrast) {
         return SysWindowBgColor();
@@ -1635,8 +1620,6 @@ Color ThemeChromeFieldColor() {
 // a control's outline against its surface
 constexpr float kMinChromeEdgeContrast = 1.5f;
 
-// EdgeColor, mixed toward the text color until it shows on bg by
-// kMinChromeEdgeContrast: the outline of a control on that surface
 Color ThemeCtrlEdgeOn(Color bg) {
     Color edge = ThemeEdgeColor();
     if (gUseHighContrast || ContrastRatio(edge, bg) >= kMinChromeEdgeContrast) {
@@ -1652,7 +1635,6 @@ Color ThemeCtrlEdgeOn(Color bg) {
     return text;
 }
 
-// control outlines on the chrome and the floating sidebar's edge
 Color ThemeChromeEdgeColor() {
     return ThemeCtrlEdgeOn(ThemeChromeColor());
 }
@@ -1666,8 +1648,7 @@ Color ThemeActiveTabColorOn(Color below) {
 // how far a hovered button's fill goes from its surface to the pressed step
 constexpr float kHoverTowardPressed = 0.5f;
 
-// A hovered button or row on surface bg: halfway to the pressed step, a
-// neutral shade of the surface; the selection takes the accent (ADR-026).
+// Neutral, unlike the selection, which takes the accent (ADR-026).
 Color ThemeHoverColorOn(Color bg) {
     if (gUseHighContrast) {
         return ThemeHotBackgroundColor();
@@ -1788,8 +1769,6 @@ bool ThemeTintsScrollbars() {
     return HasCurrentTheme() && !gUseHighContrast;
 }
 
-// A bar's track: the theme's ScrollbarColor, else the surface the bar scrolls
-// (the canvas, or a list's own background)
 Color ThemeScrollbarColorOn(Color surface) {
     return GetThemeCol(gCurrentTheme->scrollbarColor, IsSpecialColor(surface) ? ThemeCanvasColor() : surface);
 }

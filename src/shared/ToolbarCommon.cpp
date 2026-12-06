@@ -457,7 +457,7 @@ static ToolbarButtonInfo gToolbarButtons[] = {
 constexpr int kButtonsCount = dimof(gToolbarButtons);
 
 #if defined(SOLOKPDF_PDFIUM)
-// SolokPDF's default: Edge's PDF viewer, a left, a centered and a right group
+// SolokPDF's default, as Zotero's reader: a left, a centered and a right group
 // (ADR-029). The annotation tools are the center group (ADR-031).
 static ToolbarButtonInfo gSolokToolbarButtons[] = {
     {gIconSidebar, CmdToggleSidebar, TrN("Sidebar")},

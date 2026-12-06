@@ -139,7 +139,6 @@ static void SampleImageBorder(const ImageSampler& pix, ImageStats* stats) {
     stats->borderUniformity = limitValue(1.f - (var / 0.12f), 0.f, 1.f);
 }
 
-// Color spread, luminance and border of a 32x32 grid of the image's pixels.
 static ImageStats ComputeImageStats(const ImageSampler& pix) {
     ImageStats stats;
     int buckets[4096] = {};

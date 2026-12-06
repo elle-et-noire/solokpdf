@@ -5120,7 +5120,6 @@ static PageLayout GetPreferredLayout(fz_context* ctx, fz_document* doc) {
     return layout;
 }
 
-// Read the four optional print defaults without loading page content.
 static bool ReadViewerPrintPrefs(fz_context* ctx, pdf_document* pdfdoc, PdfViewerPrintPrefs& prefs) {
     pdf_obj* vprefs = nullptr;
     fz_var(vprefs);

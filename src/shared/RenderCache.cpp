@@ -1946,7 +1946,6 @@ extern RenderCache* gRenderCache;
 
 #if !defined(SUMATRA_NG)
 
-// the read-only field's distance from the window's edges
 constexpr int kDebugTextPadDip = 8;
 
 struct DebugTextWnd : WindowBase {

@@ -1014,7 +1014,6 @@ function addCopyButton(message, body) {
   var timer;
   button.addEventListener('click', async () => {
     try {
-      // the message's Markdown source, not its rendering
       await window.__sumatra__.call('copyChatMessage', body.markdown);
       button.dataset.state = 'copied';
       button.title = 'Copied';
@@ -1242,14 +1241,13 @@ static bool AIChatFollowsTheme(Str bgColor, Color* customBg) {
     return !ParseColor(customBg, bgColor) || *customBg == MkGray(255);
 }
 
-// the transcript's background
 Color AIChatBgColor(Str bgColor) {
     Color customBg;
     return AIChatFollowsTheme(bgColor, &customBg) ? ThemeChromeColor() : customBg;
 }
 
-// The page's theme rules. An explicitly different bgColor keeps the classic
-// light chat colors on top of that background.
+// An explicitly different bgColor keeps the classic light chat colors on
+// top of that background.
 TempStr AIChatThemeCssTemp(Str bgColor) {
     Color customBg;
     bool followTheme = AIChatFollowsTheme(bgColor, &customBg);

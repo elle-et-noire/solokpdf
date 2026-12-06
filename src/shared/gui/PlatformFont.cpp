@@ -181,7 +181,6 @@ PlatformFont* GetDefaultGuiFont(bool bold, bool italic) {
     return CreateGuiFont(ncm.lfMessageFont, Str(), size, flags);
 }
 
-// the font with its height times mul / div
 static PlatformFont* MulDivPlatformFont(PlatformFont* font, int mul, int div) {
     HFONT hfont = font->GetHFont();
     LOGFONTW lf{};
@@ -209,7 +208,6 @@ PlatformFont* GetScaledPlatformFont(PlatformFont* font, int percent) {
     return MulDivPlatformFont(font, percent, 100);
 }
 
-// the font a window made for fromDpi uses at toDpi
 PlatformFont* GetDpiScaledPlatformFont(PlatformFont* font, int fromDpi, int toDpi) {
     if (!font || fromDpi <= 0 || toDpi <= 0 || fromDpi == toDpi) {
         return font;

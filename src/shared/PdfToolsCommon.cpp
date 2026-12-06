@@ -668,8 +668,7 @@ static bool SavePagePixmap(Pixmap* px, Str dest, PdfToolReplace replace = PdfToo
     return output.path && EncodePixmapToFile(px, output.path, dest) && output.Publish(dest, replace);
 }
 
-// Render each page at dpi and write it to templatePath with <N> replaced by
-// the 1-based page number. Returns how many were written.
+// templatePath's <N> is the 1-based page number. Returns how many were written.
 int ConvertPagesToImages(EngineBase* engine, int rotation, Str templatePath, const Vec<int>& pages, int dpi,
                          Str* firstPathOwnedOut, Vec<int>* failedPagesOut, AtomicBool* canceled,
                          const Vec<PdfToolReplace>* preview) {

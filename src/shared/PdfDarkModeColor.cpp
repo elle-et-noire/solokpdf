@@ -38,7 +38,6 @@ bool DocumentColorsFollowThemeEnabled() {
     return GetDocumentColorsFollowTheme() != DocumentColorsFollowTheme::Off;
 }
 
-// Resolve the effective mode once for both theme colors and profile decisions.
 PageColorInput CapturePageColors() {
     PageColorInput colors;
     colors.mode = GetDocumentColorsFollowTheme();

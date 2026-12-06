@@ -38,8 +38,6 @@ extern "C" {
 #include "AnnotEditToolbar.h"
 #include "AnnotEditToolbarCommon.h"
 
-// the floating bar takes the selection toolbar's colors: a raised surface,
-// as the command palette, with an EdgeColor border
 Color BarBg() {
     return ThemeRaisedColor();
 }
@@ -281,7 +279,6 @@ void AnnotChanged(WindowTab* tab) {
     UpdateAnnotFilterToolbar(tab->win);
 }
 
-// Edit the free text annotation under `pt`, if there is one (ng: in Edit PDF mode).
 bool StartFreeTextInPlaceEditAt(MainWindow* win, Point pt) {
     if (!win) {
         return false;
@@ -808,8 +805,7 @@ void CollectPriorityAnnotPages(WindowTab* tab, Annotation* extra, Vec<int>& page
     }
 }
 
-// Load the priority pages' annotations now, the rest in the background. A file without
-// annotations has none to list, so it doesn't load a hidden editor for them.
+// A file without annotations doesn't load a hidden editor to list them.
 void StartLoadingAnnotationsForUi(WindowTab* tab) {
     DisplayModel* dm = tab ? tab->AsFixed() : nullptr;
     if (!dm) {

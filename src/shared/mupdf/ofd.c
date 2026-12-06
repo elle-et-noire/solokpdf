@@ -1193,7 +1193,6 @@ static void ofd_draw_nodes(fz_context* ctx, ofd_document* doc, fz_xml* node, fz_
     ofd_draw_tree(ctx, doc, node, dev, ctm, depth, paint);
 }
 
-// Notes a skipped optional part (template, annotation, seal) whose error didn't fail the page.
 static void ofd_skip(fz_context* ctx, const char* what) {
     fz_warn(ctx, "Skipping OFD %s", what);
 }

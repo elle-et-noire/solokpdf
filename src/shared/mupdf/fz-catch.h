@@ -37,7 +37,6 @@ static inline int fz_consume_caught(fz_context* ctx, int how) {
     return code;
 }
 
-/* re-arms a code taken by fz_catch_code so MuPDF logs it */
 static inline void fz_report_caught(fz_context* ctx, int code) {
     if (fz_is_cancel_error(code)) {
         return;
@@ -46,7 +45,6 @@ static inline void fz_report_caught(fz_context* ctx, int code) {
     fz_report_error(ctx);
 }
 
-/* re-arms a code taken by fz_catch_code and propagates it */
 static inline FZ_NORETURN void fz_rethrow_caught(fz_context* ctx, int code) {
     ctx->error.errcode = code;
     fz_rethrow(ctx);

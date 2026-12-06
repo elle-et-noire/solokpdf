@@ -41,8 +41,6 @@ bool IsEditingFreeTextInPlace(MainWindow*);
 void EndFreeTextInPlaceEdit(bool accept);
 gpui::El* FreeTextInPlaceEditBuild(MainWindow*, gpui::Ctx*);
 
-// ng's card with the properties of the annotation under the cursor, in Edit PDF;
-// `mousePos` is the cursor on the canvas
 void UpdateAnnotationHoverOverlay(MainWindow*, Point mousePos);
 void HideAnnotationHoverOverlay(MainWindow*);
 void RefreshAnnotationHoverOverlay(MainWindow*);
