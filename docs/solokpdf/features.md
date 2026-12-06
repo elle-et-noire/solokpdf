@@ -82,6 +82,13 @@ Debug and prerelease builds also show Debug.
   it. Chat keeps the draft. Clicking a citation takes you to the cited PDF and
   page when that version is available. A PDF sent by path is told to cite
   pages by path and page number, so those citations work too.
+- **Text** goes to Codex and Claude Code as a file: each PDF's selected pages,
+  every page after a `--- page 12 ---` line, saved in the conversation's
+  folder; the chat says, e.g., "Text of pages 1–43 saved for the AI
+  (gk-handwave.txt)." Only a 50 MB safety cap applies. Custom AI gets the text
+  in the message, up to 128 KiB; Grok and Antigravity up to 32,000 bytes,
+  since their question travels on a command line. The chat names pages left
+  out.
 - A reply's link to a local PDF (`file:///C:/…/x.pdf#page=3`, a Markdown link
   to `C:\…\x.pdf`, `#nameddest=…`) or citation of one not attached opens it in
   SolokPDF, switching to its tab if open, at that page. Other local files and

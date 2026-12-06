@@ -717,7 +717,7 @@ export async function waitForChatIdle(chat: ControlClient): Promise<void> {
 }
 
 type PdfContext = {
-  documents: { id: string; path?: string; pages?: number[] }[];
+  documents: { id: string; path?: string; pages?: number[]; textFile?: string }[];
   pages: { document: string; source: string; page?: number; text?: string; image?: number }[];
 };
 
@@ -828,7 +828,8 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
       input?.[1]?.type !== "localImage" ||
       context.documents[1]?.path ||
       context.pages[1]?.page !== 2 ||
-      !context.pages[1]?.text?.includes("page 2 top")
+      context.pages[1]?.text ||
+      !readFileSync(context.documents[1]?.textFile ?? "", "utf8").includes("page 2 top")
     ) {
       throw new Error("Codex received fields that differ from the two PDF selections");
     }

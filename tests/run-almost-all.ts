@@ -424,6 +424,7 @@ import { testit as settingsLiveApply } from "./settings-live-apply.ts";
 import { testit as aiChatNarrowWrap } from "./ai-chat-narrow-wrap.ts";
 import { testit as aiChatTabFocus } from "./ai-chat-tab-focus.ts";
 import { testit as aiChatCodexAccess } from "./ai-chat-codex-access.ts";
+import { testit as aiChatPageText } from "./ai-chat-page-text.ts";
 import { testit as chatInputScrollMark } from "./chat-input-scroll-mark.ts";
 import { testit as chatTranscriptFirstPaint } from "./chat-transcript-first-paint.ts";
 import { testit as labelDrawnWidth } from "./label-drawn-width.ts";
@@ -1092,6 +1093,7 @@ export const tests: NamedTest[] = [
   ["ai-chat-narrow-wrap", aiChatNarrowWrap],
   ["ai-chat-tab-focus", aiChatTabFocus],
   ["ai-chat-codex-access", aiChatCodexAccess],
+  ["ai-chat-page-text", aiChatPageText],
   ["chat-input-scroll-mark", chatInputScrollMark],
   ["chat-transcript-first-paint", chatTranscriptFirstPaint],
   ["label-drawn-width", labelDrawnWidth],
