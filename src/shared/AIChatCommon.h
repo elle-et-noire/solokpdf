@@ -144,6 +144,7 @@ struct AIChatPermissions {
     AIChatApproval approval = AIChatApproval::Settings;
     Str sandbox;
     Str approvalPolicy; // Codex's approval_policy
+    Str windowsSandbox; // Codex's windows.sandbox; empty follows config.toml
 };
 
 // everything needed to build a provider's command line
@@ -178,6 +179,7 @@ enum class CodexApproval {
 CodexApproval GetCodexApproval();
 void SetCodexApproval(CodexApproval);
 Str CodexApprovalPolicy(CodexApproval);
+TempStr CodexConfigArgsTemp(const AIChatPermissions&);
 // exec runs without a client to ask, so it never asks
 constexpr Str kCodexExecApprovalPolicy = StrL("never");
 

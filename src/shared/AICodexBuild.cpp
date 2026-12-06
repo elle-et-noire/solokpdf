@@ -371,8 +371,14 @@ static Str ReadCodexReply(CodexChatPipe& pipe, CodexRequest id) {
     return {};
 }
 
+// " -c windows.sandbox=..." when the user chose a mode; app-server and exec both take it
+TempStr CodexConfigArgsTemp(const AIChatPermissions& permissions) {
+    if (len(permissions.windowsSandbox) == 0) return str::DupTemp(StrL(""));
+    return fmt(" -c %s", QuoteCmdLineArgTemp(fmt("windows.sandbox=\"%s\"", permissions.windowsSandbox)));
+}
+
 TempStr CodexChatCommandTemp(const AIChatCmdArgs& args) {
-    return fmt("%s app-server", QuoteCmdLineArgTemp(args.exePath));
+    return fmt("%s app-server%s", QuoteCmdLineArgTemp(args.exePath), CodexConfigArgsTemp(args.permissions));
 }
 
 static bool InitCodexChat(CodexChatPipe& pipe) {
@@ -1160,7 +1166,8 @@ struct CodexBuildProvider : AIChatProvider {
         TempStr command = QuoteCmdLineArgTemp(args.exePath);
 #if !defined(SUMATRA_NG)
         command =
-            fmt("%s -c %s", command, QuoteCmdLineArgTemp(fmt("approval_policy=\"%s\"", kCodexExecApprovalPolicy)));
+            fmt("%s -c %s%s", command, QuoteCmdLineArgTemp(fmt("approval_policy=\"%s\"", kCodexExecApprovalPolicy)),
+                CodexConfigArgsTemp(args.permissions));
 #else
         Str sandboxes[] = {StrL("read-only"), StrL("workspace-write"), StrL("danger-full-access")};
         Str skipFlag = args.skipSandbox ? StrL("--dangerously-bypass-approvals-and-sandbox") : Str{};

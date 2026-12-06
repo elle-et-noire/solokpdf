@@ -47,6 +47,13 @@ static int app_server(void) {
         char forceExec[MAX_PATH + 8];
         snprintf(forceExec, sizeof(forceExec), "%s.exec", trace);
         native = GetFileAttributesA(forceExec) == INVALID_FILE_ATTRIBUTES;
+        char cmdTrace[MAX_PATH + 8];
+        snprintf(cmdTrace, sizeof(cmdTrace), "%s.cmd", trace);
+        FILE* cmd = fopen(cmdTrace, "wb");
+        if (cmd) {
+            fputs(GetCommandLineA(), cmd);
+            fclose(cmd);
+        }
     }
     static char line[256 * 1024];
     while (fgets(line, sizeof(line), stdin)) {
@@ -138,6 +145,16 @@ int main(int argc, char** argv) {
         return 0;
     }
     if (argc > 1 && strcmp(argv[1], "app-server") == 0) return app_server();
+    char cmdTrace[MAX_PATH];
+    DWORD cmdTraceLen = GetEnvironmentVariableA("SOLOKPDF_NATIVE_CHAT_TRACE", cmdTrace, MAX_PATH - 8);
+    if (cmdTraceLen > 0 && cmdTraceLen < MAX_PATH - 8) {
+        strcat(cmdTrace, ".cmd");
+        FILE* cmd = fopen(cmdTrace, "wb");
+        if (cmd) {
+            fputs(GetCommandLineA(), cmd);
+            fclose(cmd);
+        }
+    }
     char pathTrace[MAX_PATH];
     DWORD pathTraceLen = GetEnvironmentVariableA("SOLOKPDF_PATH_TRACE", pathTrace, sizeof(pathTrace));
     if (pathTraceLen > 0 && pathTraceLen < sizeof(pathTrace)) {

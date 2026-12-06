@@ -2386,6 +2386,8 @@ static Str ChatScopeTemp(MainWindow* win, AIChatTabState* chat) {
     if (permissions.sandbox) result.Append(fmt("Sandbox: %s\n", ChatSandboxLabel(permissions.sandbox)));
     if (p->backend == AIChatBackend::Codex) {
         result.Append(fmt("Approval policy: %s\n", permissions.approvalPolicy));
+        Str mode = permissions.windowsSandbox ? permissions.windowsSandbox : StrL("Codex config.toml");
+        result.Append(fmt("Windows sandbox: %s\n", mode));
     } else if (HasChatApproval(p)) {
         result.Append(fmt("Permissions: %s\n", ChatApprovalLabel(p, permissions.approval)));
     }

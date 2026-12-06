@@ -320,6 +320,7 @@ static const StructInfo gGrokBuildInfo = {
 static_assert(dimof(gGrokBuildFields) == 5);
 
 static const char* gEnumCodexBuildApproval[] = {"never", "on-request", nullptr};
+static const char* gEnumCodexBuildWindowsSandbox[] = {"", "elevated", "unelevated", "mxc", nullptr};
 static const FieldInfo gCodexBuildFields[] = {
     {offsetof(CodexBuild, model), SettingType::String, (intptr_t)"gpt-5.5"},
     {offsetof(CodexBuild, effort), SettingType::String, (intptr_t)""},
@@ -328,20 +329,22 @@ static const FieldInfo gCodexBuildFields[] = {
     {offsetof(CodexBuild, skipSandbox), SettingType::Bool, false},
     {offsetof(CodexBuild, approval), SettingType::String, (intptr_t)"never", false, false, gEnumCodexBuildApproval,
      nullptr},
+    {offsetof(CodexBuild, windowsSandbox), SettingType::String, (intptr_t)"", false, false,
+     gEnumCodexBuildWindowsSandbox, "Codex's config.toml"},
     {offsetof(CodexBuild, bgColor), SettingType::Color, (intptr_t)"#ffffff"},
 };
 static const StructInfo gCodexBuildInfo = {
     sizeof(CodexBuild),
     (u16)dimof(gCodexBuildFields),
     gCodexBuildFields,
-    "Model\0Effort\0Models\0Sandbox\0SkipSandbox\0Approval\0BgColor",
+    "Model\0Effort\0Models\0Sandbox\0SkipSandbox\0Approval\0WindowsSandbox\0BgColor",
     "Codex model ID for -m (e.g. gpt-5.5, gpt-5.4, o3)\0Codex reasoning effort for the selected model; empty follows "
     "Codex configuration\0extra Codex model IDs for the dropdown, comma-separated; used in addition to models reported "
     "by Codex\0Codex sandbox mode: 0=read-only, 1=workspace-write, 2=danger-full-access\0if true, pass "
-    "--dangerously-bypass-approvals-and-sandbox to Codex\0Codex approval policy: never or on-request\0background color "
-    "of the OpenAI Codex chat panel",
+    "--dangerously-bypass-approvals-and-sandbox to Codex\0Codex approval policy: never or on-request\0Codex "
+    "windows.sandbox mode\0background color of the OpenAI Codex chat panel",
     false};
-static_assert(dimof(gCodexBuildFields) == 7);
+static_assert(dimof(gCodexBuildFields) == 8);
 
 static const FieldInfo gAntiGravityFields[] = {
     {offsetof(AntiGravity, model), SettingType::String, (intptr_t)"gemini-3.8-flash-medium"},

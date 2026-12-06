@@ -98,9 +98,13 @@ Debug and prerelease builds also show Debug.
 - Codex has an approval drop-down beside its Sandbox (ADR-040): **Never ask**
   (default) or **Ask on request**. With Ask on request, when Codex wants to run
   something outside its sandbox, such as reading a PDF under
-  `\wsl.localhost`, the chat shows the request with **Allow once** and
+  `\\wsl.localhost`, the chat shows the request with **Allow once** and
   **Deny**; the reply waits. Esc denies; Stop cancels. Without the app-server
   (exec fallback) Codex can't ask and the chat says so.
+- `CodexBuild.WindowsSandbox` picks how Codex sandboxes commands on Windows:
+  `elevated`, `unelevated` or `mxc`; empty follows Codex's `config.toml`.
+  Details… shows the mode. No mode lets the sandbox read `\\wsl.localhost`;
+  use Ask on request for that.
 - Claude Code runs without the `PATH` folders that hold `pdftoppm`: with it,
   Claude's Read reports unencrypted PDFs as password-protected. Other tools in
   those folders, such as TeX Live's, are unavailable to Claude.

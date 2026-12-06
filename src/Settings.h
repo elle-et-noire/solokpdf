@@ -569,6 +569,8 @@ struct CodexBuild {
     bool skipSandbox;
     // Whether Codex may ask before acting outside its sandbox.
     Str approval;
+    // How Codex sandboxes commands on Windows.
+    Str windowsSandbox;
     // Background color of the OpenAI Codex chat.
     ParsedColor bgColor;
 };

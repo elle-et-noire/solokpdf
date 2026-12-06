@@ -1,5 +1,5 @@
-// Codex's Sandbox and approval policy reach the app-server, and an approval
-// request waits in the chat for Allow once, Deny (Esc) or Stop.
+// Codex's Sandbox, approval policy and Windows sandbox mode reach the CLI, and
+// an approval request waits in the chat for Allow once, Deny (Esc) or Stop.
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -19,7 +19,7 @@ import { sendMessage, sendText, VK_ESCAPE, VK_RETURN, WM_KEYDOWN } from "./winap
 type Rpc = { id?: number | string; method?: string; params?: Record<string, unknown>; result?: unknown };
 
 const settings =
-  "RestoreSession = false\nAIChatSidebarDx = 500\nCodexBuild [\n Sandbox = 0\n Approval = on-request\n]\n";
+  "RestoreSession = false\nAIChatSidebarDx = 500\nCodexBuild [\n Sandbox = 0\n Approval = on-request\n WindowsSandbox = unelevated\n]\n";
 
 export async function testit(): Promise<void> {
   if (process.platform !== "win32" || USE_NG) return;
@@ -100,6 +100,18 @@ export async function testit(): Promise<void> {
       "[...document.querySelectorAll('.approval .approval-actions')].map((e) => e.textContent)",
     );
     if (outcomes.join("|") !== "Allowed once|Denied|Cancelled") throw new Error("Card outcomes: " + outcomes);
+    const sandboxMode = 'windows.sandbox=\\"unelevated\\"';
+    if (!readFileSync(trace + ".cmd", "utf8").includes(sandboxMode)) throw new Error("app-server lacks " + sandboxMode);
+
+    // exec can't ask: it runs with approval_policy=never and says so
+    writeFileSync(trace + ".exec", "");
+    send("check exec flags");
+    await waitForAnswer(chat, "effort=");
+    await waitForAnswer(chat, "Codex exec can't ask for approval");
+    await waitForChatIdle(chat);
+    const exec = readFileSync(trace + ".cmd", "utf8");
+    if (!exec.includes(" exec ") || !exec.includes('approval_policy=\\"never\\"') || !exec.includes(sandboxMode))
+      throw new Error("exec command line: " + exec);
   } finally {
     try {
       await run.client.quit();

@@ -598,6 +598,8 @@ struct CodexBuild {
     bool skipSandbox;
     // Codex approval policy: never or on-request
     Str approval;
+    // Codex windows.sandbox mode
+    Str windowsSandbox;
     // background color of the OpenAI Codex chat panel
     ParsedColor bgColor;
 };

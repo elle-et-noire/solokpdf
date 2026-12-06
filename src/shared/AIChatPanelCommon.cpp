@@ -91,6 +91,7 @@ AIChatPermissions ResolveAIChatPermissions(AIChatProvider* p, int option) {
     if (p->backend == AIChatBackend::Codex) {
         permissions.sandbox = CodexSandboxName(option);
         permissions.approvalPolicy = CodexApprovalPolicy(GetCodexApproval());
+        permissions.windowsSandbox = gSettings->codexBuild.windowsSandbox;
     }
 #endif
     return permissions;
