@@ -1,6 +1,5 @@
-// The home page's "Open..." link must be drawn the same at startup as after a
-// full relayout (switching the view mode). The cached-layout path used a larger
-// font than LayoutHomePage(), so the link showed oversized until a view switch.
+// The home page's "Open..." link is drawn the same through the cached layout at
+// startup as after a full relayout (view mode switch).
 //
 // Run: bun tools/solokpdf/run-hidden.ts -- bun tests/home-open-font.ts [--no-build]
 import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -21,7 +20,6 @@ HomePageViewMode = thumbnails
 
 type Box = { x: number; y: number; dx: number; dy: number };
 
-// bounding box of pixels that differ from the region's top-left (background) pixel
 function inkBox(img: PngImage, r: number[]): Box {
   const [rx, ry, rdx, rdy] = r as [number, number, number, number];
   const at = (x: number, y: number) => (y * img.w + x) * img.nComp;

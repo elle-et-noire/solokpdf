@@ -83,7 +83,6 @@ function send(input: number, message: string): void {
 
 type Session = (client: ControlClient, proc: Bun.Subprocess) => Promise<void>;
 
-// A failure names its line and what the chat shows.
 function reportChat(body: Session): Session {
   return async (client, proc) => {
     try {

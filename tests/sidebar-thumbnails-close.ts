@@ -53,11 +53,9 @@ export async function testit(): Promise<void> {
     const want = (layout: string) => waitFor(`want ${layout}`, async () => (await panels(client)) === layout);
 
     if (USE_NG) {
-      // the top panel shows the thumbnails, then switches to the bookmarks
       await want("bookmarks/-");
       sendCommand(frame, cmdId("CmdFavoriteToggle"));
       await want("bookmarks/favorites");
-      // the thumbnails open in the middle panel and move to the top one
       sendCommand(frame, cmdId("CmdToggleThumbnails"));
       await want("bookmarks/thumbnails/favorites");
       sendCommand(frame, cmdId("CmdToggleBookmarks"));
@@ -67,7 +65,6 @@ export async function testit(): Promise<void> {
       sendCommand(frame, cmdId("CmdToggleBookmarks"));
       await want("bookmarks/favorites");
     } else {
-      // the panel shows the thumbnails, then other views
       await want("bookmarks");
       sendCommand(frame, cmdId("CmdToggleThumbnails"));
       await want("thumbnails");

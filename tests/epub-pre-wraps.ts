@@ -80,7 +80,6 @@ export async function testit(): Promise<void> {
         throw new Error(`${name}: newlines in pre don't break lines: ${lines.raw}`);
       }
 
-      // an explicit nowrap is kept
       const nowrap = await renderChapter(client, epub, 3);
       if (nowrap.right < nowrap.dx) {
         throw new Error(`${name}: white-space:nowrap wrapped: ${nowrap.raw}`);

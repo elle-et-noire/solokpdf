@@ -71,7 +71,6 @@ export async function testit(): Promise<void> {
   writeFileSync(pdf, makePdf(), "latin1");
   writeFileSync(join(dir, SETTINGS_FILE), "RestoreSession = false\nShowToc = false\n");
 
-  // single page, fit page: the whole page in view
   const { proc, client, frame } = await launchControlled([
     "-appdata",
     dir,

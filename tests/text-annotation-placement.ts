@@ -204,7 +204,6 @@ export async function testit(): Promise<void> {
     }
 
     if (!USE_NG) {
-      // clicking the selected tool ends its placement, as Esc does
       const toolbar = findChildByClass(frame, "SUMATRA_VIRT_TOOLBAR");
       await clickAt(toolbar, bx, by, 0);
       await waitForPlacement(client, true);

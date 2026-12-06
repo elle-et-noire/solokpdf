@@ -17,7 +17,6 @@ RestoreSession = false
 RememberOpenedFiles = false
 `;
 
-// modeless dialogs: all open at once
 const kModeless = ["CmdNavigateFilesInFolder", "CmdPdfCompress", "CmdMergePDF", "CmdAdjustBrightness", "CmdHelpAbout"];
 
 type Win = { hwnd: number; title: string; bg: string; want: string; texts: { col: string; s: string }[] };
@@ -57,7 +56,6 @@ async function waitForWins(client: ControlClient, n: number, what: string): Prom
   );
 }
 
-// every window on its surface's color, no text in a color only the old theme had
 function staleIn(before: Dump, after: Dump): string[] {
   const oldOnly = before.colors.filter((c) => !after.colors.includes(c));
   const errs: string[] = [];

@@ -106,7 +106,6 @@ export async function testit(): Promise<void> {
       if (!panelHwnd) {
         throw new Error("issue-6017: could not find AI chat panel HWND");
       }
-      // the page options show for an attached PDF
       await addChatPdf(client, frame, panelHwnd, pdf);
       const pageText = await pollUntil(
         () => {

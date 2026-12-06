@@ -104,7 +104,6 @@ export async function testit(): Promise<void> {
     sendCommandSync(frame, cmdId("CmdToggleFullscreen"));
     await client.waitForRenderIdle();
 
-    // plain `a` behaves as in a window: the highlight isn't selected (issue #6196)
     await selectLineWithKeyboard(client, frame);
     sendCommandSync(frame, cmdId("CmdCreateAnnotHighlight"));
     await client.waitForRenderIdle();

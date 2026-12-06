@@ -1,4 +1,5 @@
-// Crash 2026-09-09-15-43-0ee0: the home page layout was cached in one global, // but every window has its own home chrome laid out and painted from it.
+// Crash 2026-09-09-15-43-0ee0: the home page layout was cached in one global,
+// but every window has its own home chrome laid out and painted from it.
 // Opening a second window rebuilt the cache for that window, and the first one
 // then painted with the second window's geometry (and pointers into the
 // rebuilt, freed thumbs vector).

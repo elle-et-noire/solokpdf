@@ -104,7 +104,6 @@ const kChosenDx = 300;
 const kWideDx = 1200;
 const kNarrowDx = 430;
 
-// the window narrowed to its minimum and grown back
 async function testNarrowWindow(): Promise<void> {
   const dir = tmpPath("issue-1139-narrow-window");
   rmSync(dir, { recursive: true, force: true });
@@ -147,7 +146,6 @@ async function testNarrowWindow(): Promise<void> {
       throw new Error(`issue-1139: the sidebar came back ${grown.sidebar}px, want the chosen ${kChosenDx}`);
     }
 
-    // quit narrow: the chosen width is the one saved
     await resize(kNarrowDx);
     await s.client.request(ControlCommand.Quit, []).catch(() => {});
     await Promise.race([s.proc.exited, sleep(15000)]);

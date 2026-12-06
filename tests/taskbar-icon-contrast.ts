@@ -1,9 +1,6 @@
-// The taskbar icon (the window's big icon) stands out from the taskbar. It
-// took the theme's text color, which can match the taskbar: a light theme's
-// dark ink on a dark taskbar. The test picks the theme whose text color is
-// closest to this machine's taskbar, so it fails without the fix.
-//
-// Run: bun tests/taskbar-icon-contrast.ts [--no-build]
+// The taskbar icon stands out from the taskbar. The test picks the theme whose
+// text color (the old icon ink) is closest to this machine's taskbar, so it
+// fails without the fix.
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -22,7 +19,6 @@ import {
 
 // non-text UI against its background (WCAG 1.4.11)
 const MIN_CONTRAST = 3.0;
-// candidate themes and their TextColor (the old ink)
 const THEMES: [string, number[]][] = [
   ["Light", [0x00, 0x00, 0x00]],
   ["Solarized Light", [0x21, 0x23, 0x23]],
@@ -32,7 +28,6 @@ const THEMES: [string, number[]][] = [
 
 const hex = (c: number[]) => "#" + c.map((v) => v.toString(16).padStart(2, "0")).join("");
 
-// the taskbar's most common color along a row near its top edge; null without one
 function taskbarColor(): number[] | null {
   let tray = 0;
   enumWindows((h: number) => {
@@ -62,7 +57,6 @@ function taskbarColor(): number[] | null {
     .map(Number);
 }
 
-// the icon's most common nearly opaque color: its ink
 function iconInk(frame: number): number[] {
   const icon = getWindowIconPixels(frame, ICON_BIG);
   if (!icon) {

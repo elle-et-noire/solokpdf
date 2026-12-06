@@ -368,7 +368,6 @@ export async function testit(): Promise<void> {
     sendMessage(floatWnd, WM_LBUTTONDBLCLK, MK_LBUTTON, lp);
     await waitPageSelected(client, "double-click did not select the annotation");
 
-    // Ctrl+click adds to the selection.
     st = await waitFilter(client, (s) => s.nSel >= 1 && s.deleteEnabled);
     await clickAt(floatWnd, 24, st.listY + st.itemDy + Math.floor(st.itemDy / 2), 200, MK_CONTROL);
     st = await waitFilter(client, (s) => s.nSel >= 2);

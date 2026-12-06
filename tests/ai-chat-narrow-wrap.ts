@@ -12,7 +12,6 @@ const kDpi = 200;
 // px: narrower than "Add PDF…" at kDpi
 const kChatDx = 150;
 
-// the visible items of the panel's layout that reach past its right edge
 function overflowing(raw: string): { panelDx: number; over: string[] } {
   const root = /^layout path=aiChat kind=\w+ visibility=0 rect=-?\d+,-?\d+,(\d+),/m.exec(raw);
   const panelDx = root ? +root[1]! : 0;

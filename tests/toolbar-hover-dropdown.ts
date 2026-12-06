@@ -324,7 +324,6 @@ async function clickMenuItem(
   }
 }
 
-// Rest the test cursor on a toolbar button and send a move to start its hover.
 async function hoverToolbar(client: ControlClient, toolbar: number, x: number, y: number): Promise<void> {
   if (USE_NG) {
     await ngInput(client, ["move", x, y, 0, 0]);
@@ -367,7 +366,6 @@ async function checkOpenButton(client: ControlClient, toolbar: number): Promise<
   await client.request(ControlCommand.TestNavFiles, ["close"]);
 }
 
-// Keep the test cursor on a button until its drop-down is up.
 async function hoverUntilMenu(
   client: ControlClient,
   toolbar: number,

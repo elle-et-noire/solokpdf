@@ -1,6 +1,5 @@
-// The sidebar and its Thumbnails view: a command or a view icon switching the
-// one panel's view (ADR-027; ng still stacks panels), a click going to a page
-// and a drag not moving pages (that is Merge PDF's job). Each page of the
+// Sidebar Thumbnails view (ADR-027: one panel; ng stacks panels): view
+// switching, a click going to a page, a drag not moving pages. Each page of the
 // test PDF has a unique width (601, 602, ...) so the page order can be read back.
 //
 // Run: bun tests/sidebar-thumbnails.ts [--no-build]
@@ -116,9 +115,7 @@ async function sidebar(client: ControlClient): Promise<Sidebar> {
   };
 }
 
-// what the panels show, e.g. "thumbnails" or "-" for orig's one panel; ng's
-// "thumbnails/-": top shows thumbnails, bottom is hidden; a visible middle
-// panel goes between them: "bookmarks/favorites/thumbnails"
+// e.g. "thumbnails"; ng: "bookmarks/favorites/thumbnails" ("-" = hidden)
 function panels(s: Sidebar): string {
   const one = (p: Panel) => (p.visible ? p.view : "-");
   if (!s.bottom) {
@@ -130,7 +127,6 @@ function panels(s: Sidebar): string {
   return `${one(s.top)}/${one(s.bottom)}`;
 }
 
-// sidebar windows the layout shows; orig has had one since ADR-027
 async function visibleSidebarPanels(client: ControlClient): Promise<string[]> {
   const layout = await client.layout();
   const names = ["sidebar", "sidebarTop", "sidebarMiddle", "sidebarBottom"];
@@ -239,16 +235,11 @@ async function clickIcon(panel: () => Promise<Panel>, view: View) {
   await clickPt(p.hwnd, { x: r.x + Math.floor(r.dx / 2), y: r.y + Math.floor(r.dy / 2) });
 }
 
-// ng's stacked panels: a command opens its view in the first free panel, a
-// view icon swaps the panels' views
 async function ngStackedPanels(
   client: ControlClient,
   frame: number,
   want: (what: string, layout: string) => Promise<void>,
 ): Promise<void> {
-  // a command opens its view in the first free panel: the top one, the
-  // bottom one, then the middle one. The document has bookmarks, so they
-  // show on opening
   await want("the bookmarks didn't show on opening", "bookmarks/-");
   sendCommand(frame, cmdId("CmdToggleThumbnails"));
   await want("Thumbnails didn't show in the bottom panel", "bookmarks/thumbnails");
@@ -266,12 +257,10 @@ async function ngStackedPanels(
   if (s.middle!.selected !== `001${NO_SIG}`) {
     throw new Error(`sidebar-thumbnails: want Favorites selected in the middle panel: ${s.raw}`);
   }
-  // the middle panel's icons swap views like the others
   await clickIcon(async () => (await sidebar(client)).middle!, "thumbnails");
   await want("clicking Thumbnails in the middle panel didn't swap", "bookmarks/thumbnails/favorites");
   await clickIcon(async () => (await sidebar(client)).middle!, "favorites");
   await want("clicking Favorites in the middle panel didn't swap back", "bookmarks/favorites/thumbnails");
-  // closing the top panel moves the middle one's view up
   sendCommand(frame, cmdId("CmdToggleBookmarks"));
   await want("hiding Bookmarks didn't move Favorites to the top", "favorites/thumbnails");
   sendCommand(frame, cmdId("CmdToggleBookmarks"));
@@ -279,7 +268,6 @@ async function ngStackedPanels(
   sendCommand(frame, cmdId("CmdToggleBookmarks"));
   await want("Bookmarks didn't hide the middle panel", "favorites/thumbnails");
 
-  // clicking an icon switches the panel's view; the other panel's view swaps
   await clickIcon(async () => (await sidebar(client)).top, "bookmarks");
   await want("clicking Bookmarks didn't show Bookmarks", "bookmarks/thumbnails");
   await clickIcon(async () => (await sidebar(client)).top, "thumbnails");
@@ -328,9 +316,6 @@ export async function testit(): Promise<void> {
     if (USE_NG) {
       await ngStackedPanels(client, frame, want);
     } else {
-      // one panel (ADR-027): a command or an icon switches its view, the
-      // command of the view it shows closes it. The document has bookmarks, so
-      // they show on opening
       await waitFor("the bookmarks didn't show on opening", async () => {
         const top = (await sidebar(client)).top;
         return top.visible && top.view === "bookmarks";
@@ -362,7 +347,6 @@ export async function testit(): Promise<void> {
         throw new Error(`sidebar-thumbnails: want Favorites selected: ${s.raw}`);
       }
 
-      // clicking an icon switches the view
       await clickIcon(async () => (await sidebar(client)).top, "thumbnails");
       await want("clicking Thumbnails didn't show Thumbnails", "thumbnails");
       if (IS_MAC) {
@@ -423,7 +407,6 @@ export async function testit(): Promise<void> {
       return false;
     });
 
-    // Bring page 3 into view, then click it from page 2.
     sendCommandSync(frame, cmdId("CmdGoToNextPage"));
     await waitFor("page 3 did not enter the thumbnails viewport", async () => (await sidebar(client)).current === 3);
     sendCommandSync(frame, cmdId("CmdGoToPrevPage"));
@@ -433,7 +416,6 @@ export async function testit(): Promise<void> {
     s = await sidebar(client);
     await click(s, 3);
     await waitFor("a click on page 3 didn't go there", async () => (await sidebar(client)).current === 3);
-    // the clicked page keeps its thin frame and gets a spaced selection ring
     if (IS_MAC) {
       console.log("SKIP sidebar-thumbnails selection border: macOS has no window DC");
     } else {

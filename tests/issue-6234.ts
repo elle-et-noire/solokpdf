@@ -1,4 +1,5 @@
-// #6234: with the home page's thumbnail band scrolled to the very bottom (End), // the captions of the last row must not be cut off by the band's bottom edge.
+// #6234: with the home page's thumbnail band scrolled to the very bottom (End),
+// the captions of the last row must not be cut off by the band's bottom edge.
 import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { SETTINGS_FILE, ROOT, cmdId, runStandalone, tmpPath } from "./util";

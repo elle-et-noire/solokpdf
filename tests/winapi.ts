@@ -1024,7 +1024,7 @@ export function treeGetRoot(tree: number): bigint {
   return treeGetNextItem(tree, TVGN_ROOT, 0n);
 }
 
-// makes item the row under the mouse (0n: none), as hovering it would
+// 0n clears the hot item
 export function treeSetHot(tree: number, item: bigint): void {
   sendMessage(tree, TVM_SETHOT, 0, item);
 }
@@ -1095,7 +1095,6 @@ export function repaintWindow(hwnd: number): void {
   user32.symbols.UpdateWindow(hwnd);
 }
 
-// repaint hwnd and its children now, their frames (non-client areas) included
 export function repaintTreeWithFrames(hwnd: number): void {
   const RDW_INVALIDATE = 0x1;
   const RDW_ERASE = 0x4;
@@ -1138,7 +1137,6 @@ export function getWindowLong(hwnd: number, index: number): number {
 const GCL_STYLE = -26;
 export const CS_DROPSHADOW = 0x00020000;
 
-// the window class style (CS_*) of hwnd's class
 export function getClassStyle(hwnd: number): number {
   return user32.symbols.GetClassLongW(hwnd, GCL_STYLE);
 }
@@ -1167,8 +1165,8 @@ export function setWindowPos(
   return user32.symbols.SetWindowPos(hwnd, 0, x, y, w, h, flags);
 }
 
-// Keep a window above all non-topmost ones (or stop), without activating it:
-// lets a test read its pixels off the screen while another app has the focus.
+// Without activating: lets a test read its pixels off the screen while
+// another app has the focus.
 export function setTopmost(hwnd: number, on: boolean): boolean {
   const insertAfter = on ? -1 : -2; // HWND_TOPMOST / HWND_NOTOPMOST
   const flags = 0x0001 | 0x0002 | SWP_NOACTIVATE; // SWP_NOSIZE | SWP_NOMOVE
@@ -1446,7 +1444,6 @@ export function tryDeleteFile(path: string): { ok: boolean; error: number } {
   return { ok: false, error: kernel32.symbols.GetLastError() };
 }
 
-// Keep the file delete-pending until the last open handle closes.
 export function markDeletePending(path: string): void {
   const DELETE = 0x10000;
   const FileDispositionInfo = 4;
@@ -3039,7 +3036,6 @@ export function systemMemory(): { loadPercent: number; totalPhysicalBytes: numbe
   };
 }
 
-// Names and pids of processes holding path open, from the Restart Manager.
 // Diagnoses EBUSY on a file a test wants to rename or delete.
 export function processesUsingFile(path: string): string[] {
   if (!IS_WIN) return [];
@@ -3087,8 +3083,8 @@ export function processesUsingFile(path: string): string[] {
   }
 }
 
-// A window's icon (WM_GETICON) as top-down BGRA pixels; null if it has none or
-// it isn't 32 bpp. Icons are shared USER objects, so this works across processes.
+// Top-down BGRA; null if none or not 32 bpp. Icons are shared USER objects,
+// so this works across processes.
 export function getWindowIconPixels(hwnd: number, which: number): { dx: number; dy: number; bgra: Uint8Array } | null {
   const hicon = BigInt(sendMessage(hwnd, WM_GETICON, which, 0));
   if (hicon === 0n) {

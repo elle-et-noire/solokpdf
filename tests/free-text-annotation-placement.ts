@@ -1,5 +1,6 @@
 // Free text annotations from the PDF toolbar or Command Palette enter a
-// placement mode: a preview box the size of the annotation follows the cursor, // canvas-margin clicks do nothing, a page click creates it exactly where the
+// placement mode: a preview box the size of the annotation follows the cursor,
+// canvas-margin clicks do nothing, a page click creates it exactly where the
 // preview was, and Esc cancels.
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";

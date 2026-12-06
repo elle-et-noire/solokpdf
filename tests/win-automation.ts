@@ -8,8 +8,6 @@
 // cross-process works (see the project memory env-gui-automation). Capturing via
 // PrintWindow (captureWindowToPng) also works for occluded/background windows,
 // which a screen grab does not.
-//
-// Keep reusable actions here rather than declaring them in each test.
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -203,7 +201,6 @@ export let FRAME_CLASS = USE_NG
     : "SUMATRA_PDF_FRAME";
 export const CANVAS_CLASS = "SUMATRA_PDF_CANVAS";
 
-// -window-pos for the selected work-area layout (see testWindowPos)
 export function windowPosArgs(): string[] {
   const p = testWindowPos();
   return ["-window-pos", `${p.dx}x${p.dy}@${p.x}x${p.y}`];
@@ -417,8 +414,7 @@ export function findCanvas(frame: number): number {
 
 export const OVERLAY_SCROLLBAR_CLASS = "SUMATRA_OVERLAY_SCROLLBAR";
 
-// All overlay scrollbar windows of a process: children of the window they
-// scroll (E97), or top-level popups in older builds.
+// Children of the window they scroll (E97); older builds made top-level popups.
 export function overlayScrollbarWindows(pid: number): number[] {
   const res: number[] = [];
   const visit = (hwnd: number): boolean => {
@@ -434,8 +430,7 @@ export function overlayScrollbarWindows(pid: number): number[] {
   return res;
 }
 
-// The canvas's overlay scrollbars: those over the canvas. Sidebar trees have
-// their own (SUMATRA_OVERLAY_SCROLLBAR too), over the sidebar or not yet placed.
+// Sidebar trees have overlay scrollbars of the same class: keep those over the canvas.
 export function canvasOverlayScrollbars(pid: number, canvas: number): number[] {
   const c = getWindowRect(canvas);
   return overlayScrollbarWindows(pid).filter((hwnd) => {
@@ -558,8 +553,7 @@ export const pressEnter = (hwnd: number) => pressKey(hwnd, VK_RETURN, 400);
 export const pressTab = (hwnd: number) => pressKey(hwnd, VK_TAB, 300);
 export const pressEscape = (hwnd: number) => pressKey(hwnd, VK_ESCAPE, 250);
 
-// Annotating has no mode (ADR-031). Loads the current document's annotations,
-// as picking a tool does, so hover and the lists find them from now on.
+// Loads annotations as picking a tool does (no edit mode, ADR-031).
 export async function prepareAnnotEditing(client: ControlClient): Promise<void> {
   await client.request(ControlCommand.TestMarkupAnnots, ["", 0, 0]);
 }

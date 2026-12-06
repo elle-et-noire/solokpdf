@@ -5,10 +5,9 @@
 // freed. Each such task used to re-check validity itself, and the ones that
 // forgot (or wrote to the tab before checking) were use-after-frees.
 //
-// Also: a posted task or timer handler, and the functions of its file it calls (3 deep),
-// moves the focus or activation only after HwndMoveFocus / HwndRefocusWhenActive, which
-// take it only from the mover's windows (E144, E146). It runs after the input, when the
-// focus may be in another app or window. A raw move after one stays where it went, e.g.
+// Also: a posted task or timer handler (and same-file callees, 3 deep) moves the focus
+// only after HwndMoveFocus / HwndRefocusWhenActive (E144, E146): it runs after the input,
+// when the focus may be in another app. A raw move after one is fine, e.g.
 // `if (HwndMoveFocus(hwnd, hwnd)) SetFocusTo(listBox)`. Calls into other files, COM
 // callbacks and window messages posted by hand aren't followed.
 //
@@ -22,7 +21,6 @@ const INLINE_POST = /uitask::Post\(\s*MkFunc0(<\s*(MainWindow|WindowTab)\s*>)?\(
 // auto fn = MkFunc0<WindowTab>(Fn, tab); ... uitask::Post(fn, ...)
 const TYPED_FUNC = /\b(\w+)\s*=\s*MkFunc0<\s*(MainWindow|WindowTab)\s*>/;
 
-// raw focus or activation moves
 const RAW_FOCUS =
   /(?:^|[^\w>.:])(?:::)?(?:HwndSetFocus|SetFocus|SetFocusTo|EditSetFocus|SetActiveWindow|SetForegroundWindow|HwndToForeground|HwndSetFocusForce|BringWindowToTop|RaiseAppWindow)\s*\(|(?:->|\.)(?:SetFocus|SetFocusTo)\s*\(/; // desktop-input: focus-names
 const SOURCED = /\b(?:HwndMoveFocus|HwndRefocusWhenActive)\s*\(/;
@@ -35,7 +33,6 @@ const DEFERRED = [
 ];
 const TIMER = /onTimer\s*=\s*MkMethod1<[^;]*&\w+::(\w+)\s*>/;
 const DEPTH = 3;
-// moves made on purpose, with the reason
 const ALLOWED: Record<string, string> = {
   "SumatraControl.cpp:ExecuteControlRequest": "test hooks: the test's request stands for input",
   "ExplorerQuickLook.cpp:ShowExplorerQuickLook": "Explorer asked to show the document and hands the foreground over",
@@ -44,7 +41,6 @@ const ALLOWED: Record<string, string> = {
   "Notifications.cpp:OnTimer": "a notification is a child window: on top of its siblings, not activated",
 };
 
-// a function's body in the file's text, by its name
 function bodyOf(text: string, name: string): string | null {
   const re = new RegExp(String.raw`^\w[^;{}\n]*?\b(?:\w+::)?${name}\s*\([^;{]*\)\s*(?:const\s*)?\{`, "m");
   const m = re.exec(text);
@@ -62,7 +58,6 @@ function stripComment(line: string): string {
   return line.replace(/\/\/.*$/, "");
 }
 
-// raw focus moves reached from the file's posted tasks and timer handlers before a sourced move
 function deferredFocusMoves(file: string): string[] {
   const text = readFileSync(file, "utf-8");
   const lines = text.split("\n");

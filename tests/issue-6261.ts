@@ -2,9 +2,8 @@
 // window when dragged, like in 3.2 - 3.6.1: a steady, big enough target for
 // touch. A click without a drag still opens the system menu.
 //
-// SolokPDF has no icon in the title bar (ADR-024): the tabs start at the
-// caption's edge, and a right-click on the title bar or Alt+Space opens the
-// system menu.
+// SolokPDF has no title bar icon (ADR-024): a right-click on the title bar or
+// Alt+Space opens the system menu.
 //
 // Run: bun tests/issue-6261.ts [--no-build]
 
@@ -52,7 +51,6 @@ async function mouse(frame: number, msg: number, mk: number, pt: { x: number; y:
   postMessage(frame, msg, mk, packCoords(pt.x, pt.y));
 }
 
-// waits for the system menu (it has Close), then closes it
 async function expectSystemMenu(how: string): Promise<void> {
   const menu = await waitForContextMenu(3000);
   if (!menu) {
@@ -77,7 +75,6 @@ async function testNoIcon(client: ControlClient, frame: number): Promise<void> {
   if (icon.visible && icon.rect.dx > 0) {
     throw new Error(`issue-6261: the title bar shows the app icon: ${JSON.stringify(icon)}`);
   }
-  // the first shown part of the row starts at its edge: no gap where the icon was
   const shown = info.nodes.filter((n) => /^caption\/0\/\d+$/.test(n.path) && n.visible && n.rect.dx > 0);
   const first = Math.min(...shown.map((n) => n.rect.x));
   if (first !== row.rect.x) {

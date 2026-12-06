@@ -1,6 +1,5 @@
-// An F12 thumbnail of a page with only gray pixels must show its text. The
-// PDFium engine returns such a page as an 8-bit gray DIB, which the GDI+
-// painter skipped, leaving a blank page (e.g. black text in the Light theme).
+// An F12 thumbnail of an all-gray page shows its text: PDFium returns such a
+// page as an 8-bit gray DIB, which the GDI+ painter skipped.
 //
 // Run: bun tools/solokpdf/run-hidden.ts -- bun tests/f12-gray-thumbnail.ts [--no-build]
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";

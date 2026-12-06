@@ -26,7 +26,6 @@ function parseToolbarRect(layoutOutput: string): { x: number; y: number; dx: num
   throw new Error(`toolbar item not found in layout:\n${layoutOutput}`);
 }
 
-// shown buttons that are disabled, and whether cmd is shown
 function homeButtons(raw: string): { disabled: string[]; shown: (cmd: number) => boolean } {
   const enabled = new Map<string, boolean>();
   for (const m of raw.matchAll(/^button-enabled idx=(\d+) enabled=(\d)/gm)) enabled.set(m[1]!, m[2] === "1");

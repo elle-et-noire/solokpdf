@@ -1,7 +1,5 @@
 // AI Chat's input shows its scroll position as a mark in its frame (ADR-024);
 // dragging the mark scrolls the lines.
-//
-// Run: bun tests/chat-input-scroll-mark.ts [--no-build]
 
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -44,8 +42,6 @@ function chatInput(frame: number): number {
   return input;
 }
 
-// the mark in the frame's right strip: its column and rows, found as the
-// strip column whose few differing pixels stand out from the track
 function findMark(input: number): { x: number; top: number; bottom: number } | null {
   const cap = captureWindowPixels(input, "window");
   if (!cap) return null;
@@ -102,7 +98,6 @@ export async function testit(): Promise<void> {
     const hit = Number(sendMessage(input, WM_NCHITTEST, 0, packCoords(wr.left + x, wr.top + y)));
     if (hit !== HTVSCROLL) throw new Error(`the scroll mark isn't a scroll bar to the mouse: hit test ${hit}`);
 
-    // drag it half the field down
     const dragDy = Math.floor((wr.bottom - wr.top) / 2);
     postMessage(input, WM_NCLBUTTONDOWN, HTVSCROLL, packCoords(wr.left + x, wr.top + y));
     const origin = clientToScreen(input, 0, 0);

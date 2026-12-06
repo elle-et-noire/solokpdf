@@ -1,12 +1,7 @@
-// Lint: raw mouse / foreground Win32 calls in src/ stay in the app input layer.
-//
-// src/base/Win.cpp's `//--- app input` section owns what the app sees of the
-// mouse and the foreground (E101): it substitutes the test cursor and the
-// hidden desktop's active window. A raw call elsewhere bypasses that and
-// reintroduces e008e77f5 (physical input reaching a test). Read input through
-// the layer (GetCursorPosition, GetMessageCursorPosition, HwndWindowFromPoint,
-// HwndGetForeground, ArmMouseLeave / TrackMouseLeave). Calls that are not
-// about input go in `allowed`, keyed by file and enclosing function.
+// Lint: raw mouse / foreground Win32 calls in src/ stay in the app input layer
+// (base/Win.cpp `//--- app input`, E101), which substitutes the test cursor and
+// the hidden desktop's active window; a raw call lets physical input reach a
+// test (e008e77f5). Non-input calls go in `allowed`.
 //
 // Run standalone: bun tests/lint-app-input.ts
 
@@ -95,7 +90,6 @@ export async function testit(): Promise<void> {
 }
 
 if (import.meta.main) {
-  // pure static lint - no app build needed
   try {
     await testit();
   } catch (e) {

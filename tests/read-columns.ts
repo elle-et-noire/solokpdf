@@ -83,8 +83,8 @@ function only(c: { red: number; blue: number }): Color | null {
 
 type ColumnPlace = { col: number; gapL: number; gapR: number };
 
-// where the current column sits in the page area: the viewport less
-// windowMargin, which overlay scrollbars widen on the right
+// the page area is the viewport less windowMargin, which overlay scrollbars
+// widen on the right
 async function columnPlace(client: ControlClient): Promise<ColumnPlace> {
   const raw = (await client.layout()).raw;
   const vp = /^viewport dx=(\d+) dy=\d+ margin=(-?\d+),-?\d+,(-?\d+),-?\d+$/m.exec(raw);
@@ -97,7 +97,6 @@ async function columnPlace(client: ControlClient): Promise<ColumnPlace> {
   return { col, gapL: x - left, gapR: dx - right - (x + w) };
 }
 
-// a column as wide as the page area (after Fit Column to Window) is centered on it
 async function expectCentered(client: ControlClient, what: string): Promise<ColumnPlace> {
   const p = await columnPlace(client);
   if (p.gapR < 0 || Math.abs(p.gapL - p.gapR) > 2) {

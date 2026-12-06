@@ -1,7 +1,5 @@
 // A hovered bookmark fills its whole row with the theme's hover color, and a
-// hovered selected one keeps the selection color. The Explorer theme painted
-// its own hot face instead: outside the palette, and on a selected row a gray
-// block left of the title.
+// hovered selected one keeps the selection color.
 //
 // Run: bun tests/toc-hover-colors.ts [--no-build]
 
@@ -66,7 +64,6 @@ async function hoverRow(tree: SidebarTree, row: number, client: ControlClient): 
   sendMessage(tree.hwnd, row < 0 ? WM_MOUSELEAVE : WM_MOUSEMOVE, 0, packCoords(10, y));
 }
 
-// polls until the row is filled in one color other than `not`; returns it
 async function uniformFill(tree: SidebarTree, row: number, not: number, what: string): Promise<number> {
   let ends: [number, number] = [0, 0];
   for (let i = 0; i < 50; i++) {

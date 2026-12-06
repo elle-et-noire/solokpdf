@@ -1,6 +1,5 @@
 // #6166: after highlighting text, a drag on that highlight must start a text
-// selection so the marked words can be copied. A selected annotation used to
-// eat the click.
+// selection so the marked words can be copied.
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

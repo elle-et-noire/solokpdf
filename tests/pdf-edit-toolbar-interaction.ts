@@ -1,8 +1,5 @@
-// Annotations are directly interactive without a mode (ADR-031): hover
-// outlines them, a click selects one and shows a compact property row, and
-// an empty-page click deselects. With one selected, another one is still
-// outlined on hover and one click selects it. Text markup (highlight and friends)
-// still lets a drag on the marked text start a selection (issue #6166).
+// Annotations are interactive without a mode (ADR-031). Text markup still lets
+// a drag on the marked text start a selection (issue #6166).
 
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -149,7 +146,6 @@ export async function testit(): Promise<void> {
       throw new Error(`pdf-edit-toolbar-interaction: hover showed a Ctrl+click hint\n${state.raw}`);
     }
 
-    // a click on the stamp selects it; an empty-page click deselects
     const stampDeadline = Date.now() + 5_000;
     let stamp: { x: number; y: number; dx: number; dy: number } | undefined;
     while (Date.now() < stampDeadline) {
@@ -176,7 +172,6 @@ export async function testit(): Promise<void> {
       throw new Error(`pdf-edit-toolbar-interaction: an empty-page click did not deselect\n${state.raw}`);
     }
 
-    // a hovered annotation gets an outline
     await client.setNotificationsEnabled(false);
     await moveAndWaitForHover(client, canvas, Math.max(5, cr.right - 10), Math.max(5, cr.bottom - 10), false);
     if (IS_MAC) {
@@ -205,8 +200,6 @@ export async function testit(): Promise<void> {
       throw new Error(`pdf-edit-toolbar-interaction: compact property row did not appear\n${state.raw}`);
     }
 
-    // while an annotation is selected, another one is outlined on hover and
-    // one click selects it, as in Zotero and Edge
     const bottomAnnot = state.screens[1];
     if (!bottomAnnot) {
       throw new Error(`pdf-edit-toolbar-interaction: bottom annotation was not loaded\n${state.raw}`);

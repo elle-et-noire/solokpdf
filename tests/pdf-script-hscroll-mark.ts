@@ -1,10 +1,6 @@
-// PDF Script's panes don't wrap: one whose lines are wider than it shows has a
-// sideways scroll mark in its frame's bottom, like the vertical one (ADR-024).
-// Dragging the mark scrolls the text, a press beside it pages; a pane whose
-// lines fit has no mark. In an RTL UI the vertical mark sits on the left, where
-// Windows puts an RTL field's scroll bar.
-//
-// Run: bun tests/pdf-script-hscroll-mark.ts [--no-build]
+// PDF Script's no-wrap panes get a sideways scroll mark (ADR-024). In an RTL
+// UI the vertical mark sits on the left, where Windows puts an RTL field's
+// scroll bar.
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -43,7 +39,6 @@ const ES_AUTOHSCROLL = 0x0080;
 const ES_READONLY = 0x0800;
 const EM_POSFROMCHAR = 0x00d6;
 
-// the script pane: PDF Script's editable no-wrap field
 function scriptPane(dialog: number): number {
   let pane = 0;
   enumChildWindows(dialog, (hwnd) => {
@@ -55,14 +50,12 @@ function scriptPane(dialog: number): number {
   return pane;
 }
 
-// the first char's x in the client: smaller once the text scrolled sideways
 function textX(pane: number): number {
   const pos = Number(sendMessage(pane, EM_POSFROMCHAR, 0, 0));
   return (pos << 16) >> 16;
 }
 
-// the mark in the frame's bottom strip: the row whose run of pixels differs from
-// the frame's fill at the strip's left end, before the track starts
+// the row whose pixels differ from the frame's fill at the bottom strip's left end
 function findMark(pane: number): { y: number; left: number; right: number } | null {
   const cap = captureWindowPixels(pane, "window");
   if (!cap) return null;
@@ -88,8 +81,7 @@ function findMark(pane: number): { y: number; left: number; right: number } | nu
   return best;
 }
 
-// PDF Script's dialog: created hidden and shown once every control exists, as
-// tests/pdf-script.ts waits for it
+// created hidden, shown once every control exists
 async function openScript(pid: number, frame: number): Promise<number> {
   sendCommand(frame, cmdId("CmdRunPDFScript"));
   return await pollUntil(
@@ -107,8 +99,6 @@ async function openScript(pid: number, frame: number): Promise<number> {
   );
 }
 
-// RTL UI: the vertical mark on the left edge, the sideways one still paging
-// toward the side pressed
 async function checkRtl(pid: number, frame: number): Promise<void> {
   sendCommandSync(frame, cmdId("CmdDebugToggleRtl"));
   const dialog = await openScript(pid, frame);
@@ -161,7 +151,6 @@ export async function testit(): Promise<void> {
     const dialog = await openScript(proc.pid!, frame);
     const pane = await pollUntil(() => scriptPane(dialog), Boolean, { error: "PDF Script's script pane missing" });
 
-    // lines that fit: no mark
     sendText(pane, "x = 1");
     await sleep(300);
     const wr = getWindowRect(pane);
@@ -169,7 +158,6 @@ export async function testit(): Promise<void> {
     if (findMark(pane)) throw new Error("a pane whose lines fit shows a sideways mark");
     if (hitTest(pane, w >> 1, h - 3) === HTHSCROLL) throw new Error("a pane whose lines fit hit-tests as a scroll bar");
 
-    // a line 4x as wide as the pane
     sendText(pane, "let s = " + "abcdefghij ".repeat(Math.ceil(w / 20)) + ";");
     await sleep(300);
     const mark = await pollUntil(
@@ -184,7 +172,6 @@ export async function testit(): Promise<void> {
     const hit = hitTest(pane, x, mark!.y);
     if (hit !== HTHSCROLL) throw new Error(`the sideways mark isn't a scroll bar to the mouse: hit test ${hit}`);
 
-    // drag it a third of the pane to the right
     const x0 = textX(pane);
     postMessage(pane, WM_NCLBUTTONDOWN, HTHSCROLL, packCoords(wr.left + x, wr.top + mark!.y));
     const origin = clientToScreen(pane, 0, 0);
@@ -197,7 +184,6 @@ export async function testit(): Promise<void> {
     const moved = findMark(pane);
     if (!moved || moved.left <= mark!.left) throw new Error(`the mark did not follow: ${JSON.stringify(moved)}`);
 
-    // a press left of the mark pages back
     postMessage(pane, WM_NCLBUTTONDOWN, HTHSCROLL, packCoords(wr.left + moved.left - 4, wr.top + moved.y));
     await sleep(300);
     const x2 = textX(pane);

@@ -3,8 +3,6 @@
 // `const x = findChildWindow(...); if (!x) throw` passes on a fast machine and
 // fails on a slow CI runner, where the control appears a moment later. Wrap
 // the lookup in pollUntil(...) instead.
-//
-// Run standalone: bun tests/lint-single-lookups.ts
 
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";

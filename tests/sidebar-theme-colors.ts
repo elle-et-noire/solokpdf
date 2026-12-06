@@ -1,10 +1,5 @@
-// The sidebar keeps the canvas color after a theme switch (T). darkmodelib
-// recolored the tree with its own colors after we had set ours. ADR-028: the
-// toolbar, both trees, the sidebar's splitter, the selected tab and the
-// bookmarks tree's scrollbar track take the canvas color, and no line sets
-// the toolbar or the signature bar off from the document. With the toolbar
-// hidden the selected tab takes the signature bar's warning color.
-// Bookmark page numbers take the muted text color, not the titles' (ADR-024).
+// Sidebar, toolbar, splitter, selected tab and tree scrollbar keep the canvas color
+// across theme switches (ADR-028); page numbers use muted text (ADR-024).
 //
 // Run: bun tests/sidebar-theme-colors.ts [--no-build]
 
@@ -57,7 +52,6 @@ function makePdf(): string {
 const hex = (c: number) =>
   "#" + [c & 0xff, (c >> 8) & 0xff, (c >> 16) & 0xff].map((v) => v.toString(16).padStart(2, "0")).join("");
 
-// the empty tree below its rows and the canvas below the page
 function sample(tree: number, canvas: number): [number, number] {
   const tr = getClientRect(tree);
   const cr = getClientRect(canvas);
@@ -72,7 +66,6 @@ function sample(tree: number, canvas: number): [number, number] {
   return [t, c];
 }
 
-// polls until both match; returns the last sample
 async function waitSame(tree: number, other: number): Promise<[number, number]> {
   let s = sample(tree, other);
   for (let i = 0; i < 50 && s[0] !== s[1]; i++) {
@@ -82,7 +75,6 @@ async function waitSame(tree: number, other: number): Promise<[number, number]> 
   return s;
 }
 
-// the toolbar's empty right end, and its bottom row next to the document
 function sampleToolbar(toolbar: number): { bg: number; edge: number } {
   const r = getClientRect(toolbar);
   const [bg] = readWindowDCRow(toolbar, r.right - 5, 2, 1);
@@ -91,8 +83,6 @@ function sampleToolbar(toolbar: number): { bg: number; edge: number } {
   return { bg, edge };
 }
 
-// how many pixels of the tree's vertical overlay bar are the canvas color;
-// null while the bar isn't shown
 function barColors(pid: number, tree: number, canvas: number) {
   const bar = overlayScrollbarWindows(pid).find((h) => {
     if (!isWindowVisible(h) || getParentWindow(h) !== tree) return false;
@@ -109,7 +99,6 @@ function barColors(pid: number, tree: number, canvas: number) {
   return { onCanvas, total: cap.w * cap.h };
 }
 
-// polls until the bar shows mostly the canvas
 async function waitBarColors(pid: number, tree: number, canvas: number) {
   let res = barColors(pid, tree, canvas);
   for (let i = 0; i < 50 && (!res || res.onCanvas * 2 < res.total); i++) {
@@ -119,8 +108,6 @@ async function waitBarColors(pid: number, tree: number, canvas: number) {
   return res;
 }
 
-// the frame's pixels between the tree and the canvas, across the sidebar's
-// splitter, that differ from the canvas color
 function splitterOffCanvas(frame: number, tree: number, canvasWnd: number, canvas: number): number[] {
   const fr = getWindowRect(frame);
   const tr = getWindowRect(tree);
@@ -131,13 +118,11 @@ function splitterOffCanvas(frame: number, tree: number, canvasWnd: number, canva
   return readWindowDCRow(frame, tr.right - fr.left, y, n).filter((p) => p !== canvas);
 }
 
-// pixels of the tab strip's bottom row in color c: the selected tab reaches it
 function tabPixels(tabs: number, c: number): number {
   const r = getClientRect(tabs);
   return readWindowDCRow(tabs, 0, r.bottom - 1, r.right).filter((p) => p === c).length;
 }
 
-// polls until ok holds for the sample; returns the last one
 async function waitFor<T>(read: () => T, ok: (v: T) => boolean): Promise<T> {
   let v = read();
   for (let i = 0; i < 75 && !ok(v); i++) {
@@ -163,7 +148,6 @@ async function waitSigBar(frame: number): Promise<number> {
 
 const toggleToolbar = (frame: number) => sendMessage(frame, WM_COMMAND, cmdId("CmdToggleToolbar"), 0);
 
-// the toolbar over the signature bar: no line below either
 async function testSigBar(): Promise<void> {
   const pdf = tmpPath("sidebar-theme-colors-signed.pdf");
   writeSignedPdf(pdf, { signer: makeCert({ name: "Chrome edge" }), rect: [50, 50, 200, 100] });
@@ -227,7 +211,6 @@ const TEST_STATE = 0x8000 + 102;
 const TEST_ROW_HEIGHT = 3;
 const TEST_LABEL_COLOR = 23;
 
-// the pixel in x0..x1 over rows y0..y1 farthest from bg (a gray level)
 function farthestGray(c: { w: number; data: Uint8Array }, bg: number, x0: number, x1: number, y0: number, y1: number) {
   let best = bg;
   for (let y = y0; y < y1; y++) {
@@ -240,9 +223,7 @@ function farthestGray(c: { w: number; data: Uint8Array }, bg: number, x0: number
   return best;
 }
 
-// The page numbers' ink is weaker than the titles' on unselected rows, as
-// the tree says it paints them. Scrollbars are hidden to keep them off the
-// labels' column.
+// Scrollbars are hidden to keep them off the labels' column.
 async function testPageNumbers(theme: string): Promise<void> {
   const pdf = tmpPath("sidebar-theme-colors.pdf");
   writeFileSync(pdf, makePdf(), "latin1");

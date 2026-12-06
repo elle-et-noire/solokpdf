@@ -1,12 +1,6 @@
-// A monitor scale change restyles a window's chrome buttons and fields: at
-// 150% they are 1.5x their 100% size, padding included. Save Image, Translate
-// and the manual have their own WM_DPICHANGED handlers; Zoom, Page Grid,
-// Restricted Use, Measure and Merge use the one every dialog shares; Merge's
-// cells and thumbnails grow too. The change is delivered with
-// TestDpi "window", as Windows sends it. After each change every field's frame
-// spans its whole width and an unfocused editable drop-down shows no selection.
-//
-// Run: bun tests/dialog-dpi-restyle.ts [--no-build]
+// At 150% a window's chrome buttons and fields are 1.5x their 100% size.
+// Save Image, Translate and the manual have their own WM_DPICHANGED handlers;
+// the other dialogs share one.
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -54,11 +48,10 @@ type Sizes = {
   buttons: Map<string, { dx: number; dy: number }>;
   fields: number[];
   rects: Rect[];
-  // the first drawn control of each kind asked for: its height
   kinds: Map<string, number>;
 };
 
-// the change, then the controls whose frame wasn't repainted for their new size
+// returns the controls whose frame wasn't repainted for their new size
 async function deliverDpi(client: ControlClient, hwnd: number, dpi: number): Promise<string[]> {
   const [code, raw] = await client.request(ControlCommand.TestDpi, ["window", hwnd, dpi]);
   if (code !== 0) throw new Error(`TestDpi window ${hwnd} ${dpi} failed: ${String(raw).trim()}`);
@@ -67,8 +60,6 @@ async function deliverDpi(client: ControlClient, hwnd: number, dpi: number): Pro
     .filter((l) => l.startsWith("stale "));
 }
 
-// the window's drawn buttons by label, its fields' and drop-downs' heights,
-// and the heights of the drawn controls of `kinds`
 async function measure(client: ControlClient, hwnd: number, kinds: string[]): Promise<Sizes> {
   const buttons = new Map<string, { dx: number; dy: number }>();
   const kindDy = new Map<string, number>();
@@ -93,9 +84,8 @@ async function measure(client: ControlClient, hwnd: number, kinds: string[]): Pr
   return { buttons, fields, rects, kinds: kindDy };
 }
 
-// The first column where a field's top or bottom edge differs from its middle
-// column, or -1: a frame left at an old size stops short of the field's width.
-// Only on the screen: a window DC is clipped off it, until moved there
+// A frame left at an old size stops short of the field's width. Reads the
+// screen: a window DC is clipped off it.
 function frameGapAt(pix: { w: number; data: Uint8Array }, win: Rect, f: Rect, dpi: number): number {
   const left = f.left - win.left;
   const top = f.top - win.top;
@@ -118,7 +108,6 @@ function frameGapAt(pix: { w: number; data: Uint8Array }, win: Rect, f: Rect, dp
   return -1;
 }
 
-// every field's frame drawn along its full width, once the window has painted
 async function checkFrames(hwnd: number, what: string, dpi: number, rects: Rect[], failures: string[]): Promise<void> {
   let gaps: string[] = [];
   const deadline = Date.now() + kPaintWaitMs;
@@ -151,9 +140,7 @@ function checkComboSelection(hwnd: number, what: string, failures: string[]): vo
   });
 }
 
-// What a DPI change must leave: frames painted for the fields' new sizes as
-// soon as the window has painted (`stale`: the app checks before a later
-// repaint can hide one), drawn along their full width, and no stray selection
+// `stale`: the app checks before a later repaint can hide a stale frame
 async function checkAfterChange(
   hwnd: number,
   what: string,
@@ -167,15 +154,12 @@ async function checkAfterChange(
   checkComboSelection(hwnd, what, failures);
 }
 
-// what didn't grow by the ratio, less `slack` of it, one line each
 function grew(what: string, low: number, high: number, failures: string[], slack = 0): void {
   const scaled = (low * kHighDpi) / kLowDpi;
   const want = Math.round(scaled - scaled * slack) - kSlackPx;
   if (high < want) failures.push(`${what}: ${low} at 100% -> ${high} at 150%, want >= ${want}`);
 }
 
-// 100% then 150%: every button and field, and the first control of each of
-// `kinds`, grows by the ratio
 async function checkRestyle(
   client: ControlClient,
   hwnd: number,
@@ -212,7 +196,6 @@ async function checkRestyle(
   console.log(`dialog-dpi-restyle: ${name} ${ok} (${low.buttons.size} buttons, ${low.fields.length} fields)`);
 }
 
-// PDF Script's argument fields, one per row
 function scriptArgFields(hwnd: number): number[] {
   const heights: number[] = [];
   enumChildWindows(hwnd, (h) => {
@@ -226,8 +209,7 @@ function scriptArgFields(hwnd: number): number[] {
   return heights;
 }
 
-// PDF Script adds an argument row after each change: it is as tall as the
-// rows the change rescaled, its font being the dialog's kept one
+// a row added after a change uses the dialog's kept font
 async function checkScriptRows(client: ControlClient, hwnd: number, dir: string, failures: string[]): Promise<void> {
   const addRow = async () => {
     const [code, raw] = await client.request(ControlCommand.TestPdfScript, ["add", -1]);
@@ -251,7 +233,7 @@ async function checkScriptRows(client: ControlClient, hwnd: number, dir: string,
 
 type MergeState = { hwnd: number; cell: { dx: number; dy: number }; thumb: { dx: number; dy: number } };
 
-// Merge's window, its first cell and the first page's rendered thumbnail (0x0 until it is)
+// thumb is 0x0 until rendered
 async function mergeState(client: ControlClient, action = ""): Promise<MergeState> {
   const [code, raw] = await client.request(ControlCommand.TestMergePdf, [action, "", 0]);
   const s = String(raw);
@@ -260,12 +242,10 @@ async function mergeState(client: ControlClient, action = ""): Promise<MergeStat
   return { hwnd: +m[1]!, cell: { dx: +m[2]!, dy: +m[3]! }, thumb: { dx: +m[4]!, dy: +m[5]! } };
 }
 
-// Merge's cells grow by the ratio, and its thumbnails are rendered again for them
 async function checkMergeGrid(client: ControlClient, hwnd: number, dir: string, failures: string[]): Promise<void> {
   const settle = async (dpi: number): Promise<MergeState> => {
     for (const line of await deliverDpi(client, hwnd, dpi)) failures.push(`merge ${dpi}: ${line}`);
     const cellDx = (await mergeState(client)).cell.dx;
-    // a thumbnail as wide as the cell, or (a tall page) as tall
     return await pollUntil(
       () => mergeState(client),
       (st) => st.thumb.dx >= cellDx - kSlackPx || st.thumb.dy >= st.cell.dy - kSlackPx,
@@ -283,7 +263,6 @@ async function checkMergeGrid(client: ControlClient, hwnd: number, dir: string, 
   console.log(`dialog-dpi-restyle: merge ${c(low)} at 100%, ${c(high)} at 150%`);
 }
 
-// the visible window the command opened: a tool window, or Save Image's own class
 async function openTool(pid: number, frame: number, cmd: string): Promise<number> {
   const before = new Set<number>();
   enumWindows((h) => (before.add(h), true));
@@ -328,7 +307,6 @@ export async function testit(): Promise<void> {
     await checkRestyle(client, save, "save-image", dir, failures);
     postMessage(save, WM_CLOSE, 0, 0);
 
-    // Translate: a selection on the PDF tab
     await client.selectTab(0);
     await client.waitForRenderIdle();
     sendMessage(frame, WM_COMMAND, BigInt(cmdId("CmdSelectTextViaKeyboard")), 0n);
@@ -337,9 +315,8 @@ export async function testit(): Promise<void> {
     await checkRestyle(client, translate, "translate", dir, failures);
     postMessage(translate, WM_CLOSE, 0, 0);
 
-    // the dialogs sharing the layout's DPI handler. Restricted Use's and
-    // Measure's buttons aren't NewDlgButton's; Restricted Use's list and note
-    // keep fonts of their own
+    // Restricted Use's and Measure's buttons aren't NewDlgButton's;
+    // Restricted Use's list and note keep fonts of their own
     for (const [cmd, name, kinds] of [
       ["CmdZoomCustom", "zoom", []],
       ["CmdConfigurePageGrid", "page-grid", []],
@@ -354,13 +331,12 @@ export async function testit(): Promise<void> {
 
     await checkScriptRows(client, await openTool(pid, frame, "CmdRunPDFScript"), dir, failures);
 
-    // Merge: its buttons, then its grid of the PDF tab's pages
     const merge = (await mergeState(client, "open")).hwnd;
     await checkRestyle(client, merge, "merge", dir, failures);
     await checkMergeGrid(client, merge, dir, failures);
     await mergeState(client, "close").catch(() => undefined);
 
-    // the manual's window: the manual needs the website's docs, so on a blank page
+    // the manual needs the website's docs, so on a blank page
     const [code, raw] = await client.request(ControlCommand.TestDpi, ["browser"]);
     const manual = Number(/hwnd=(-?\d+)/.exec(String(raw))?.[1] ?? 0);
     if (code !== 0 || !manual) {

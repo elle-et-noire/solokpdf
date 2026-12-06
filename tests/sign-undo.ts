@@ -78,7 +78,6 @@ export async function testit(): Promise<void> {
         if (!text.includes("(AFTER)")) throw new Error(`${name}: edit not saved`);
         if (/\/ByteRange/.test(text)) throw new Error(`${name}: undone signature saved`);
 
-        // signing again still works
         const again = await query(client, "sign", certPath, password, "", field, 0);
         if (!again.startsWith("ok=1")) throw new Error(`${name}: sign again: ${again}`);
         const signedPath = join(dir, `${name}-signed.pdf`);

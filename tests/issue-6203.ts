@@ -1,7 +1,5 @@
-// #6203: with the sidebar on the right, the panes kept the x they were created
-// at when the frame was resized, so they sat left of their slot, under the
-// canvas, and ran short of the right edge. Orig's sidebar has one panel since
-// ADR-027; ng still stacks Bookmarks over Favorites. The shrink half of the bug is covered by Splitter_ShrinkTest.
+// #6203: with the sidebar on the right, the panes follow their slot when the
+// frame is resized. The shrink half is covered by Splitter_ShrinkTest.
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

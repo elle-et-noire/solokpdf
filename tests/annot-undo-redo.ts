@@ -4,10 +4,8 @@
 // annotation plus a handful of properties, a resize drag rewrites it on every
 // mouse move, and both must come back with a single Undo.
 //
-// Also covers the button this state drives at the end of the annotation
-// tools: Save (Save to a new PDF and Discard live in its hover drop-down).
-// It is only enabled when there is something to save. Undo and Redo are in
-// the Edit menu, not on the toolbar (ADR-029).
+// Also covers the toolbar's Save, enabled only with something to save. Undo
+// and Redo are in the Edit menu, not on the toolbar (ADR-029).
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -176,7 +174,6 @@ async function redo(client: ControlClient, frame: number): Promise<State> {
 
 type Button = { idx: number; enabled: boolean; tip: string };
 
-// the annotation toolbar buttons, by command name
 async function toolbarButtons(client: ControlClient): Promise<Map<string, Button>> {
   const raw = String((await client.request(ControlCommand.TestToolbarButtons, []))[1] ?? "");
   const res = new Map<string, Button>();
@@ -245,7 +242,6 @@ export async function testit(): Promise<void> {
     want(s, "expected one square on the page", s.squares.length === 1);
     want(s, "nothing was edited yet, so there is nothing to undo or redo", !s.canUndo && !s.canRedo);
 
-    // Save, inert on an unedited document; Undo and Redo are menu-only
     let btns = await toolbarButtons(client);
     const saveBtn = wantButton(btns, "CmdSaveAnnotations", false);
     if (btns.has("CmdUndo") || btns.has("CmdRedo")) {

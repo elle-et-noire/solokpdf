@@ -109,7 +109,6 @@ async function checkPatternMask(engine: string, maskFirst: boolean): Promise<voi
   const { proc, client, frame } = await launchControlled(["-appdata", dir, pdf], { env: { SOLOKPDF_ENGINE: engine } });
   try {
     await client.setNotificationsEnabled(false);
-    // the stencil mask paints the pattern themed like the shape's (B76)
     const checkCurrent = async (expected: number[], tag: string) => {
       await client.waitForRenderIdle();
       const path = join(dir, `${tag}.png`);

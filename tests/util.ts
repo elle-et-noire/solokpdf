@@ -90,7 +90,6 @@ function appNameFor(exe: string): string {
   return /^solokpdf$/i.test(product) ? "SolokPDF" : "SumatraPDF";
 }
 
-// name of the settings file the exe under test reads from its -appdata dir
 export const APP_NAME = appNameFor(SOURCE_EXE);
 export const SETTINGS_FILE = `${APP_NAME}-settings.txt`;
 

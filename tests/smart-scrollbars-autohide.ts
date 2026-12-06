@@ -1,13 +1,8 @@
-// Scrollbars = smart: both overlay bars show when a document opens and hide a
-// few seconds later. When the second one hid, the first one, already hidden,
-// was painted again (the themed bars repaint each other for their shared
-// corner) and stayed on screen for good.
+// Scrollbars = smart: both overlay bars must stay hidden after auto-hide. The
+// themed bars repaint each other for their shared corner.
 //
 // The bars are layered children of the canvas, which a PrintWindow of the
-// canvas includes (E97): it is compared with one taken with the bars' windows
-// hidden for the moment.
-//
-// Run: bun tests/smart-scrollbars-autohide.ts [--no-build]
+// canvas includes (E97).
 
 import { join } from "node:path";
 import { EXE, ROOT, runStandalone, USE_NG, writeAppdata } from "./util.ts";
@@ -34,7 +29,6 @@ const SWP_NOMOVE = 0x0002;
 const SWP_SHOWWINDOW = 0x0040;
 const SWP_HIDEWINDOW = 0x0080;
 
-// the canvas with its bars hidden for the moment: the page alone
 function canvasWithoutBars(canvas: number, bars: number[]) {
   const flags = SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE;
   const shown = bars.filter((b) => isWindowVisible(b));
@@ -44,8 +38,6 @@ function canvasWithoutBars(canvas: number, bars: number[]) {
   return px;
 }
 
-// Pixels of the bar's rectangle that differ from the canvas painted without
-// the bars: 0 when the bar draws nothing.
 function barPixelsShown(canvas: number, bars: number[], bar: number): number {
   const r: Rect = getWindowRect(bar);
   const c = getWindowRect(canvas);
@@ -96,8 +88,8 @@ export async function testit(): Promise<void> {
       if (bars.length !== 2) {
         throw new Error(`smart-scrollbars-autohide: want 2 overlay scrollbars, got ${bars.length}`);
       }
-      // the capture has to see a shown bar, or a pass below proves nothing. Only
-      // one: in a window that didn't get the focus smart bars hide right away
+      // Only one bar need show: in a window without the focus smart bars hide
+      // right away
       const shown = bars.map((b) => barPixelsShown(canvas, bars, b));
       if (shown.every((n) => n <= strayPixels)) {
         throw new Error(`smart-scrollbars-autohide: bars not visible after opening (${shown})`);
@@ -109,9 +101,8 @@ export async function testit(): Promise<void> {
         throw new Error(`smart-scrollbars-autohide: a bar still shows after auto-hide (differing pixels: ${after})`);
       }
 
-      // the horizontal bar stops short of the vertical one while both are
-      // needed, hidden or not: stretching it as the vertical one hid made it
-      // visibly grow just before it faded out too
+      // stretching the horizontal bar as the vertical one hid made it visibly
+      // grow just before it faded out too
       const rects = bars.map((b) => getWindowRect(b));
       const vert = rects[0].bottom - rects[0].top > rects[0].right - rects[0].left ? rects[0] : rects[1];
       const horz = vert === rects[0] ? rects[1] : rects[0];

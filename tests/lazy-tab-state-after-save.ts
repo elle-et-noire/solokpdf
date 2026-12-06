@@ -85,7 +85,6 @@ export async function testit(): Promise<void> {
     await client.waitForSessionRestored(30000);
     await client.waitForRenderIdle(30000);
 
-    // the settings watcher reloads the file with opened-file memory off
     const before = loadCount();
     writeFileSync(SETTINGS_PATH, settingsText(false), "utf8");
     await waitForLoads(before + 1);

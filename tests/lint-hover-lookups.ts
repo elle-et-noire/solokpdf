@@ -1,14 +1,7 @@
-// Lint: hover's page lookups stay in hover code (E127).
-//
-// A lookup under the pointer has two kinds. A user action (click, press,
-// double-click, key) calls DisplayModel's Get* / IsOverText, which answer as
-// with no render running: a busy try frees the page and waits. Hover calls the
-// Try* lookups and the cached text, which answer busy instead of waiting, and
-// looks again later. An action that took a hover lookup's value would drop
-// itself while a render runs, the bug E123 and E127 fixed. The lookups
-// themselves live in DisplayModel, TextSelection and the engines; a caller
-// elsewhere goes in `allowed`, keyed by file and enclosing function, only when
-// it is hover (or a test hook that reports hover's view).
+// Lint: hover's page lookups stay in hover code (E127). An action calls the
+// waiting Get* lookups; hover's Try* / cached-text lookups answer busy during a
+// render, so an action using them would drop itself (E123, E127). A caller
+// outside the lookup layer goes in `allowed` only when it is hover.
 //
 // Run standalone: bun tests/lint-hover-lookups.ts
 
@@ -31,7 +24,6 @@ const allowed: Record<string, string> = {
   "shared/LinkFollow.cpp:RecomputeLinkHints": "keyboard link hints: the scroll branch retries on busy",
 };
 
-// the files that define the lookups (the one place the action / hover rule lives)
 const lookupLayer = new Set([
   "shared/DisplayModel.cpp",
   "shared/TextSelection.cpp",
@@ -95,7 +87,6 @@ export async function testit(): Promise<void> {
 }
 
 if (import.meta.main) {
-  // pure static lint - no app build needed
   try {
     await testit();
   } catch (e) {

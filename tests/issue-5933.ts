@@ -153,7 +153,6 @@ export async function testit(): Promise<void> {
   try {
     await client.waitForRenderIdle();
     await client.setNotificationsEnabled(false);
-    // a new annotation is selected (ADR-031)
     await prepareAnnotEditing(client);
     await client.waitForRenderIdle();
     const canvas = findCanvas(frame);

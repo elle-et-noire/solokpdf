@@ -2,8 +2,6 @@
 // shared drop shadow, the window class's CS_DROPSHADOW (kFloatingClassStyle).
 // On Light's white canvas a raised card is white too; without the shadow only
 // its 1 px outline set it apart.
-//
-// Run: bun tests/floating-shadow.ts [--no-build]
 
 import { writeFileSync } from "node:fs";
 import { ControlCommand } from "./control.ts";
@@ -68,7 +66,6 @@ export async function testit(): Promise<void> {
     checkShadow("find bar", await shownTop(pid, "SumatraFindBar", "find bar"));
     sendCommand(frame, cmdId("CmdFindFirst"));
 
-    // right-clicking Zoom In opens its drop-down at once
     const raw = String((await client.request(ControlCommand.TestToolbarButtons, []))[1]);
     const m = new RegExp(`^idx=\\d+ cmd=${cmdId("CmdZoomIn")} hidden=0 rect=(\\d+),(\\d+),(\\d+),(\\d+)`, "m").exec(
       raw,

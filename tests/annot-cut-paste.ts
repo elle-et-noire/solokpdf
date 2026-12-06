@@ -236,7 +236,6 @@ function findMenuItem(items: MenuItem[], text: string): MenuItem | null {
   return null;
 }
 
-// The year of the square at x,y, from the date the comment card shows
 async function annotYear(client: ControlClient, x: number, y: number): Promise<string> {
   const raw = String((await client.request(ControlCommand.TestMarkupAnnots, []))[1] ?? "");
   for (const m of raw.matchAll(/type=Square[^\n]*screen=(-?\d+),(-?\d+),(\d+),(\d+)\nannotDate=(\d{4})/g)) {

@@ -1,9 +1,6 @@
-// The floating selection toolbar is a raised surface, as the command palette:
-// lighter than the canvas, which themed pages take, and set apart from the page
-// by a drop shadow and its border (E91). The shadow is painted on the canvas,
-// so it has to go when the toolbar does.
-//
-// Run: bun tests/selection-toolbar-contrast.ts [--no-build]
+// The selection toolbar is lighter than the canvas and set apart by a drop
+// shadow and its border (E91). The shadow is painted on the canvas, so it has
+// to go when the toolbar does.
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -51,8 +48,6 @@ async function waitFor(what: string, check: () => Promise<boolean>): Promise<voi
   throw new Error(`selection-toolbar-contrast: ${what}`);
 }
 
-// selects the line with the keyboard (v, End), waits for the toolbar and
-// returns the card color the app chose
 async function selectLine(client: ControlClient, frame: number): Promise<number[]> {
   sendCommandSync(frame, cmdId("CmdSelectTextViaKeyboard"));
   const dump = async () => String((await client.request(ControlCommand.TestSelectTextKeyboard, []))[1] ?? "");
@@ -82,8 +77,7 @@ function findToolbar(pid: number): number {
   return res;
 }
 
-// the frame, PrintWindow as for the card: another window may cover it.
-// Returns its pixel at a screen point
+// PrintWindow: another window may cover the frame
 function shootFrame(frame: number): (x: number, y: number) => number[] {
   const shot = tmpPath("selection-toolbar-contrast-frame.png");
   if (!captureWindowToPng(frame, shot)) {
@@ -113,8 +107,7 @@ async function checkTheme(theme: string, pdf: string): Promise<void> {
     if (!toolbar) {
       throw new Error("selection-toolbar-contrast: no toolbar window");
     }
-    // left edge, past the 1px border, halfway down: card background, no
-    // button. Polled: right after it shows, it may not be painted yet
+    // past the 1px border; polled: it may not be painted right after it shows
     const tr = getClientRect(toolbar);
     const shot = tmpPath("selection-toolbar-contrast.png");
     await waitFor(`${theme}: card isn't painted in ${hex(want)}`, async () => {
@@ -124,8 +117,6 @@ async function checkTheme(theme: string, pdf: string): Promise<void> {
       return hex(pngPixel(loadPng(shot), 3, Math.floor(tr.bottom / 2))) === hex(want);
     });
 
-    // just below the card's middle: darker than the page there while the
-    // toolbar shows, the page again once it hides
     const tw = getWindowRect(toolbar);
     const x = Math.floor((tw.left + tw.right) / 2);
     const y = tw.bottom + 1;

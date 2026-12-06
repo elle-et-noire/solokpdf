@@ -13,7 +13,6 @@ import { captureWindowPixels, enumChildWindows, getClassName, getParentWindow, i
 const kSettleMs = 1000;
 const kTimeoutMs = 20000;
 
-// the WebView host and whether WebView2's own windows show yet
 function chatWebView(frame: number): { host: number; shown: boolean } {
   let host = 0;
   let shown = false;
@@ -30,7 +29,6 @@ function hex(data: Uint8Array, i: number): string {
   return [data[i + 2]!, data[i + 1]!, data[i]!].map((v) => v.toString(16).padStart(2, "0")).join("");
 }
 
-// the colors at the transcript's center and its bottom-left corner
 function transcriptColors(host: number): string[] | null {
   const cap = captureWindowPixels(host, "window");
   if (!cap) return null;
@@ -55,7 +53,6 @@ async function checkTheme(theme: string): Promise<void> {
     });
     const bg = String((await client.request(ControlCommand.TestAIChat, ["background"]))[1] ?? "");
 
-    // sample until WebView2 has shown the page for a while
     const start = performance.now();
     let shownAt = 0;
     let samples = 0;

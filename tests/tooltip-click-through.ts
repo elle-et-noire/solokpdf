@@ -1,7 +1,6 @@
 // A tooltip never covers the cursor, and a click on it reaches the control
-// below. AI Chat's send button sits at the bottom right of a window that fills
-// the work area, where a tip below the cursor doesn't fit: clamped into the
-// work area it landed on the cursor and took the click meant for the button.
+// below. AI Chat's send button, at the work area's bottom right, leaves no room
+// for a tip below the cursor.
 //
 // Run: bun tests/tooltip-click-through.ts [--no-build]
 
@@ -93,7 +92,6 @@ export async function testit(): Promise<void> {
     if (r.left < wa.left || r.top < wa.top || r.right > wa.right || r.bottom > wa.bottom) {
       throw new Error(`tooltip-click-through: the tip leaves the work area: ${tipRect}`);
     }
-    // a click anywhere on it goes to the window below
     const hit = sendMessage(tip, WM_NCHITTEST, 0, packCoords((r.left + r.right) >> 1, (r.top + r.bottom) >> 1));
     if (Number(BigInt.asIntN(32, BigInt(hit))) !== HTTRANSPARENT) {
       throw new Error(`tooltip-click-through: the tip takes mouse input (hit test ${hit})`);

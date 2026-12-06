@@ -1,8 +1,6 @@
 // Tab and Shift+Tab in AI Chat's input move the focus to the next and previous
 // control instead of typing a tab (ADR-024 follow-up); the panel's controls
 // are part of the frame's Tab ring.
-//
-// Run: bun tests/ai-chat-tab-focus.ts [--no-build]
 
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";

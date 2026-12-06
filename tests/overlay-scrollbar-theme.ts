@@ -1,11 +1,6 @@
-// Scrollbars = overlay: switching the theme repaints the bars in the new
-// theme's colors. They are layered windows, which the frame's redraw doesn't
-// reach, so they kept the previous theme's colors until a scroll. As children
-// of the canvas (E97), a PrintWindow of the canvas shows them.
-//
-// Light Gray -> next theme (Dark from 3.5): the bar must go dark.
-//
-// Run: bun tests/overlay-scrollbar-theme.ts [--no-build]
+// Scrollbars = overlay: a theme switch repaints the bars. They are layered
+// windows, which the frame's redraw doesn't reach. As children of the canvas
+// (E97), a PrintWindow of the canvas shows them.
 
 import { join } from "node:path";
 import { cmdId, EXE, ROOT, runStandalone, USE_NG, writeAppdata } from "./util.ts";
@@ -13,10 +8,8 @@ import { captureWindowPixels, getWindowRect, setProcessDpiAware, sleep } from ".
 import { withControlledSumatra } from "./control.ts";
 import { canvasOverlayScrollbars, findCanvas, sendCommandSync, waitForFrame } from "./win-automation.ts";
 
-// a light bar averages well above this, a dark one well below
 const lumaSplit = 128;
 
-// average brightness of the vertical bar as drawn over the canvas
 function verticalBarLuma(frame: number, pid: number): number {
   const canvas = findCanvas(frame);
   const bars = canvasOverlayScrollbars(pid, canvas);

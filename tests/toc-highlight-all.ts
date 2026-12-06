@@ -1,7 +1,6 @@
-// TocHighlightAllMatches: on page 1, Chapter three shares the page with the
-// selected Chapter one. With the setting on it gets the current-position bar at
-// its leading edge, never the selection fill (ADR-026). A theme without
-// SelectionBackgroundColor fills the selection in its AccentColor's hue.
+// TocHighlightAllMatches: Chapter three, sharing page 1 with the selected
+// Chapter one, gets the position bar, never the selection fill (ADR-026); a theme
+// without SelectionBackgroundColor fills the selection in AccentColor's hue.
 //
 // Run: bun tests/toc-highlight-all.ts [--no-build]
 
@@ -26,7 +25,6 @@ const kAccentTheme =
   " TextColor = #ffffff\n BackgroundColor = #303030\n ControlBackgroundColor = #303030\n" +
   " LinkColor = #ffffff\n AccentColor = #3080ff\n";
 
-// Chapter one and three on page 1, Chapter two on page 2
 function makePdf(): string {
   return assemblePdf([
     "<< /Type /Catalog /Pages 2 0 R /Outlines 5 0 R >>",
@@ -102,7 +100,6 @@ function describe(r: Rows): string {
   return `background ${hex(r.background)}, selected ${hex(r.selected)}, Chapter three fill ${hex(r.threeFill)} mark ${hex(r.threeMark)}`;
 }
 
-// Chapter three carries the bar and no fill; the bar isn't the selection fill
 function checkMarked(r: Rows): void {
   if (r.threeFill !== r.background) {
     throw new Error(`toc-highlight-all: same-page bookmark filled, want only the bar: ${describe(r)}`);
@@ -136,7 +133,6 @@ export async function testit(): Promise<void> {
     );
   }
 
-  // the selection takes the accent's hue on a gray surface, not a gray shade
   const accent = await readRows(pdf, "accent", kAccentTheme, true);
   if (blue(accent.selected) < red(accent.selected) + 16) {
     throw new Error(`toc-highlight-all: selection not in the AccentColor's hue: ${describe(accent)}`);

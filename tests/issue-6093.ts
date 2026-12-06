@@ -49,7 +49,6 @@ export async function testit(): Promise<void> {
       if (bars.length === 0) {
         throw new Error("issue-6093: no visible overlay scrollbar after scrolling");
       }
-      // a child of the canvas, above its other children: drawn over the page (E97)
       const canvas = findCanvas(frame);
       const allBars = overlayScrollbarWindows(proc.pid!);
       const above: number[] = [];

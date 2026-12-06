@@ -1,12 +1,9 @@
 // Lint: every MuPDF catch in src/ (outside the frozen src/ng) consumes its error through src/shared/mupdf/fz-catch.h.
 //
 // A fz_catch() that leaves the error pending makes the next throw or fz_drop_context()
-// on that context print "UNHANDLED EXCEPTION!" (E111: a canceled themed render). The
-// fz_catch_* macros consume it before the body runs (fz_catch_rethrow propagates it
-// after), so src/ may not use raw fz_catch() or MuPDF's own consume/rethrow calls,
-// which would act on an error that is already gone.
-//
-// Run standalone: bun tests/lint-fz-catch.ts
+// on that context print "UNHANDLED EXCEPTION!" (E111). The fz_catch_* macros consume it
+// before the body runs, so MuPDF's own consume/rethrow calls would act on an error
+// that is already gone.
 
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -116,7 +113,6 @@ export async function testit(): Promise<void> {
 }
 
 if (import.meta.main) {
-  // pure static lint - no app build needed
   try {
     await testit();
   } catch (e) {

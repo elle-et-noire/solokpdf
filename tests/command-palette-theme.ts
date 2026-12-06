@@ -96,7 +96,6 @@ async function waitForLook(hwnd: number, what: string, pred: (l: Look) => boolea
   throw new Error(`command-palette-theme: ${what}; palette look is ${JSON.stringify(last)}`);
 }
 
-// the palette window and the query edit paint in the raised color
 async function expectRaised(client: ControlClient, after: string): Promise<void> {
   const deadline = Date.now() + 8_000;
   let out = "";

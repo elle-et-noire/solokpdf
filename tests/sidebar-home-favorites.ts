@@ -1,8 +1,6 @@
 // Home without a document shows the sidebar's Favorites view (ADR-027): the
 // command opens and closes it without a tab, and Favorites shown with the last
 // document stay shown when that document closes.
-//
-// Run: bun tests/sidebar-home-favorites.ts [--no-build]
 
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -12,7 +10,6 @@ import { killAndWait, launchControlled, sendCommandSync } from "./win-automation
 
 const SETTINGS = "CheckForUpdates = false\nRestoreSession = false\nNoHomeTab = true\n";
 
-// "favorites" when the sidebar shows Favorites, "-" when it's hidden
 async function shown(client: ControlClient): Promise<string> {
   const layout = await client.layout();
   if (!layout.items["sidebar"]?.visible) {

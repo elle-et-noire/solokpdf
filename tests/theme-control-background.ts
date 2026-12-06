@@ -112,7 +112,6 @@ function contrast(a: Rgb, b: Rgb): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-// Background of an edit, its strongest text contrast, and with a selection the text contrast on the highlight.
 // Only the client area counts: the frame shows focus in the accent color.
 function editColors(hwnd: number, path: string): { bg: string; text: number; selection: number } {
   if (!captureWindowToPng(hwnd, path)) throw new Error(`capture failed: ${path}`);
@@ -158,7 +157,6 @@ function editColors(hwnd: number, path: string): { bg: string; text: number; sel
   return { bg: bg!.k, text, selection: sel ? selection : 0 };
 }
 
-// The chapter box keeps the control background while focused, selected or disabled.
 async function checkChapterEdit(): Promise<void> {
   const dir = tmpPath("theme-control-background-chapter");
   mkdirSync(dir, { recursive: true });
@@ -233,9 +231,7 @@ Themes [
   }
 }
 
-// ADR-024: the AI Chat panel's drop-downs sit on the chrome like the page box,
-// not in the canvas or the OS's white; the find bar's field on the raised
-// flyout it is in (ADR-029)
+// ADR-024 (chat drop-downs on the chrome), ADR-029 (find field on its flyout)
 async function checkChromeControls(dir: string, pdf: string): Promise<void> {
   const { proc, client, frame } = await launchControlled(["-appdata", dir, pdf]);
   try {
@@ -294,7 +290,6 @@ async function checkChromeControls(dir: string, pdf: string): Promise<void> {
           throw new Error(`${theme}: AI Chat drop-down ${i}=${bg}, expected chrome=${chrome} (canvas=${canvas})`);
         }
       }
-      // a repaint that shows the same reuses the frames painted before
       const framePaints = async () =>
         Number((await client.request(ControlCommand.TestThemeWindows, ["frame-paints"]))[1]);
       repaintTreeWithFrames(frame);
@@ -305,7 +300,6 @@ async function checkChromeControls(dir: string, pdf: string): Promise<void> {
       const repainted = (await framePaints()) - before;
       if (repainted !== 0) throw new Error(`${theme}: an unchanged repaint painted ${repainted} chrome frames again`);
 
-      // the transcript shows the chrome until its page paints
       const transcript = await pollUntil(
         async () => String((await client.request(ControlCommand.TestAIChat, ["background"]))[1] ?? ""),
         (bg) => bg !== "no chat WebView",
@@ -324,8 +318,6 @@ async function checkChromeControls(dir: string, pdf: string): Promise<void> {
   }
 }
 
-// dialogs whose fields, drop-downs, check boxes and radio buttons, or read-only
-// text field and multi-line panes take the chrome look on the dialog's surface
 const kDialogFields: [string, string[]][] = [
   ["CmdChangeTheme", ["ComboBox"]],
   ["CmdConfigurePageGrid", ["ComboBox", "Button", "Edit"]],
@@ -337,14 +329,7 @@ const kDialogFields: [string, string[]][] = [
 ];
 const BM_GETCHECK = 0xf0;
 
-// A dialog's drop-downs and text viewer's field are chrome ones on its
-// surface: rounded, so the corner shows the dialog's color, with an outline
-// and the dialog's fill inside (native: a square border in the corner). An
-// editable drop-down's edit sits padX inside the frame, past the focus ring.
-// An unchecked box or radio button has the dialog's fill inside its outline
-// (native in Light: white). A field is as tall as the drop-downs beside it (a
-// bare field over a hairline: no outline, and shorter). The first drop-down's
-// list opens in the same colors (checkOpenList).
+// Native controls differ: a square border in the corner, white unchecked boxes in Light.
 async function checkDialogFields(dir: string, pdf: string): Promise<void> {
   const { proc, client, frame } = await launchControlled(["-appdata", dir, pdf]);
   try {
@@ -419,8 +404,6 @@ async function checkDialogFields(dir: string, pdf: string): Promise<void> {
         if (classes.includes("Edit") && new Set([...combos, ...fields]).size > 1) {
           throw new Error(`${theme}: ${cmd} heights differ: drop-downs ${combos}, fields ${fields}`);
         }
-        // the buttons are the chrome's: outlined, the quiet ones too, and as tall as
-        // Page Grid's fields and drop-downs
         const buttons = (await client.virtTree(getClassName(dialog))).filter(
           (c) => c.hwnd === dialog && c.kind === "virtCtrlButton" && c.rect.dx > 0,
         );
@@ -449,8 +432,6 @@ async function checkDialogFields(dir: string, pdf: string): Promise<void> {
 
 const CB_SHOWDROPDOWN = 0x14f;
 
-// A chrome drop-down's open list has the dialog's fill inside a border in the
-// drop-down's outline color (native: white in Light, a black or gray border)
 async function checkOpenList(combo: number, pid: number, dir: string, fill: string, edge: string, what: string) {
   postMessage(combo, CB_SHOWDROPDOWN, 1, 0);
   const list = await pollUntil(
@@ -493,13 +474,6 @@ const WS_VSCROLL = 0x200000;
 const ES_MULTILINE = 0x4;
 const WM_MOUSEWHEEL = 0x20a;
 
-// A chrome drop-down's open list scrolls with a bar of its own over the rows'
-// far edge, as an overlay bar (native: a classic scroll bar whose arrows did
-// nothing once only its thumb was painted): a press above or below the thumb
-// pages and keeps the list open, dragging the thumb scrolls to the end, the
-// wheel scrolls. eBook Settings' font list is long enough to scroll.
-// Throws unless ctrl has a chrome field's frame: the dialog's color in its
-// rounded corner and inside the outline, unlike a bare field
 function expectChromeFrame(dialog: number, ctrl: number, path: string, what: string): void {
   if (!captureDialog(dialog, path)) throw new Error(`capture failed: ${path}`);
   const img = loadPng(path);
@@ -531,7 +505,6 @@ async function checkOpenListScroll(dir: string): Promise<void> {
       error: "eBook Settings' font list missing",
     });
     await sleep(300);
-    // the custom CSS pane, the dialog's one multi-line field
     let css = 0;
     enumChildWindows(dialog, (h) => {
       if (getClassName(h) === "Edit" && getWindowLong(h, GWL_STYLE) & ES_MULTILINE) css = h;
@@ -574,12 +547,10 @@ async function checkOpenListScroll(dir: string): Promise<void> {
       if (!isWindowVisible(list)) throw new Error(`open list closed on ${what}`);
       if (sendMessage(combo, CB_GETCURSEL, 0, 0) !== selected) throw new Error(`open list ${what} picked a row`);
     };
-    // the old arrow areas: the ends of the bar
     await press(rc.bottom - 2);
     expectTop(shown, "page down");
     await press(1);
     expectTop(0, "page up");
-    // the thumb is at the top: drag it to the bottom
     const thumbY = 8;
     await press(thumbY, rc.bottom * 4);
     expectTop(range, "thumb drag");
@@ -595,7 +566,6 @@ async function checkOpenListScroll(dir: string): Promise<void> {
   }
 }
 
-// an editable drop-down's own edit is not one of the dialog's fields
 const notInCombo = (hwnd: number): boolean => getClassName(getParentWindow(hwnd)) !== "ComboBox";
 
 function rectDy(hwnd: number): number {
@@ -647,11 +617,10 @@ export async function testit(): Promise<void> {
   const { proc, client, frame } = await launchControlled(["-appdata", dir, pdf]);
   try {
     await client.waitForRenderIdle();
-    // the fields' color, which the search cues are measured against
     let field = "";
     const check = (theme: string, expected?: string): string => {
       const canvas = pixel(findCanvas(frame), join(dir, "canvas.png"));
-      // ADR-028: the toolbar takes the canvas color; the fields sit on it
+      // ADR-028
       const chrome = pixel(findChildWindow(frame, "SUMATRA_VIRT_TOOLBAR"), join(dir, "toolbar.png"));
       if (chrome !== canvas) throw new Error(`${theme}: toolbar=${chrome}, expected canvas=${canvas}`);
       const want = expected ?? chrome;

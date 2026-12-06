@@ -6,7 +6,6 @@ const BLOCK_SIZE = 0x800;
 const ITSF_SIZE = 0x60;
 const ITSP_SIZE = 0x54;
 const PMGL_HEADER_SIZE = 0x14;
-// #SYSTEM record types
 const SYSTEM_TOC = 0;
 const SYSTEM_HOME = 2;
 const SYSTEM_TITLE = 3;

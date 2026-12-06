@@ -17,7 +17,6 @@ const LEGACY_SETTINGS =
   "ShowToc = true\nShowFavorites = true\nSidebarBottomView = thumbnails\nShowSidebarMiddle = true\n" +
   "TocDy = 150\nSidebarMiddleDy = 120\n";
 
-// the visible sidebar windows and the view the panel shows
 async function sidebar(client: ControlClient): Promise<{ panels: string[]; view: string; raw: string }> {
   const layout = await client.layout();
   const panels = ["sidebar", "sidebarTop", "sidebarMiddle", "sidebarBottom"].filter((n) => layout.items[n]?.visible);

@@ -1,4 +1,5 @@
-// #6247: removing a home page entry of a file with favorites (it is only hidden, // not removed from history) left the entry on screen until the next relayout.
+// #6247: removing a home page entry of a file with favorites (it is only hidden,
+// not removed from history) left the entry on screen until the next relayout.
 import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { SETTINGS_FILE, ROOT, runStandalone, tmpPath } from "./util";
