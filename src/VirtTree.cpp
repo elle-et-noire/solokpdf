@@ -123,12 +123,10 @@ Color VirtTree::PaintedBg() const {
     return IsSpecialColor(bgColor) ? GetSysColor(COLOR_WINDOW) : bgColor;
 }
 
-// the bars' tracks take the tree's background
 void VirtTree::GetBarSurface(Color* col) {
     *col = PaintedBg();
 }
 
-// Direction changes also rebuild the bars on the matching side.
 void VirtTree::SetDirection(TreeDirection direction) {
     Guard guard(this);
     rtl = direction == TreeDirection::RightToLeft;
@@ -136,7 +134,6 @@ void VirtTree::SetDirection(TreeDirection direction) {
     if (guard.SameWindow()) SetMode(mode);
 }
 
-// Keep the name notifications and their reentrant lifetime checks together.
 void VirtTree::SetAccessibleName(Str value) {
     if (str::Eq(name, value)) return;
     Guard guard(this);
@@ -173,7 +170,6 @@ void VirtTree::SetBounds(Rect bounds) {
     UpdateBars();
 }
 
-// Keep font, padding and scroll ranges in step across DPI changes.
 void VirtTree::SetFont(PlatformFont* newFont, int dpi, int bottomPaddingDip) {
     font = newFont;
     if (dpi <= 0) dpi = DpiGetForHwnd(host->native);
@@ -550,18 +546,15 @@ int VirtTree::TextWidth(int node, int viewport) const {
     return (int)std::max(room, (i64)1);
 }
 
-// the chrome's gap between controls (ADR-024), between a title and its label
 int VirtTree::TitleGap() const {
     return DpiScaleByDpi(measureDpi, kCtrlGapDip);
 }
 
-// the widest label and LabelPad() after it, at most a third of the viewport
 int VirtTree::LabelColumn(int viewport) const {
     if (!metrics.labelWidth) return 0;
     return (int)std::min((i64)metrics.labelWidth + LabelPad(), (i64)viewport / 3);
 }
 
-// between a label and the viewport's edge
 int VirtTree::LabelPad() const {
     return state.rowDy / 4;
 }
@@ -975,8 +968,6 @@ VirtTreeTestRow VirtTree::TestRow(int row) const {
     info.layoutBold = metrics.layoutBold[node];
     if (!wrapText) return info;
 
-    // the title's right edge to the label column, and how far the wrapped
-    // title, measured the way Paint draws it, runs past its row
     int width = TextWidth(node, scrollX.viewport);
     int indent = (state.nodes[node].depth + 1) * state.rowDy;
     int column = LabelColumn(scrollX.viewport);
@@ -1003,7 +994,7 @@ Color VirtTree::TestTextColor(TreeItem item) {
     return style.textColor;
 }
 
-// the trailing label's color as Paint draws it, for an unselected row at rest
+// as Paint draws it, for an unselected row at rest
 Color VirtTree::TestLabelColor(TreeItem item) {
     VirtTreeStyle style;
     style.item = item;

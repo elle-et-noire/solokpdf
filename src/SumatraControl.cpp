@@ -388,7 +388,6 @@ static u32* DibBits(HBITMAP bmp) {
     return (u32*)ds.dsBm.bmBits;
 }
 
-// What a window shows on screen, frame included, as a DIB
 static HBITMAP CaptureWindowShown(HWND hwnd, Size size) {
     HDC wdc = GetWindowDC(hwnd);
     HDC mem = CreateCompatibleDC(wdc);
@@ -1051,7 +1050,6 @@ static void ShowDialogForTest(HWND owner) {
     SetFocus(gDialogWnd);
 }
 
-// the first shown window the frame owns, if any
 static HWND ShownOwnedForTest(HWND frame) {
     ShownOwnedPopups shown;
     shown.owner = frame;
@@ -1059,7 +1057,6 @@ static HWND ShownOwnedForTest(HWND frame) {
     return len(shown.hwnds) > 0 ? shown.hwnds[0] : nullptr;
 }
 
-// the shown window the frame owns gets the focus, unless it has it
 static void FocusOwnedForTest(HWND frame) {
     HWND hwnd = ShownOwnedForTest(frame);
     HWND focus = GetFocus();
@@ -1170,7 +1167,6 @@ static int MinimizeFrameForTest(HWND frame, Str order, MinimizeFocus focus) {
 }
 
 // What the owner of the popup does to hide it, as the user's actions reach it.
-// Returns false for an unknown popup.
 static bool HidePopupForTest(MainWindow* win, Str popup) {
     if (str::Eq(popup, StrL("find"))) {
         HideFindBar(win);
@@ -1478,7 +1474,6 @@ static Str FocusWindowName(HWND hwnd, MainWindow* win) {
     if (win && win->pageEdit && hwnd == win->pageEdit->hwnd) {
         return StrL("page-box");
     }
-    // in another of the app's windows
     HWND root = HwndRootOwner(hwnd);
     if (win && root != win->hwndFrame && FindMainWindowByHwnd(root)) {
         return StrL("other-window");
@@ -1497,27 +1492,22 @@ static Str FocusWindowName(HWND hwnd, MainWindow* win) {
     if (str::Eq(Str(cls), StrL("SUMATRA_ABOUT_HOVER"))) {
         return StrL("about");
     }
-    // the comment card or its text
     GetClassNameA(GetAncestor(hwnd, GA_ROOT), cls, dimofi(cls));
     if (str::Eq(Str(cls), StrL("SumatraAnnotTextPopup"))) {
         return StrL("card");
     }
-    // the annotation toolbar or its contents edit
     if (str::Eq(Str(cls), StrL("SumatraAnnotEditToolbar"))) {
         return StrL("annot-toolbar");
     }
     if (str::Eq(Str(cls), StrL("SUMATRA_ANNOT_FILTER_WND"))) {
         return StrL("annot-filter");
     }
-    // the floating find window's search field
     if (win && IsFindWindowVisible(win) && win->findEdit && IsChild(win->findEdit->hwnd, hwnd)) {
         return StrL("find-window");
     }
-    // another window the frame owns: keyboard help, Merge PDF, a PDF tool dialog
     if (win && GetWindow(GetAncestor(hwnd, GA_ROOT), GW_OWNER) == win->hwndFrame) {
         return StrL("owned");
     }
-    // an edit in an unowned window: the Advanced Settings value
     if (str::Eq(HwndGetClassName(hwnd), StrL("Edit"))) {
         return StrL("other-edit");
     }
@@ -1587,7 +1577,6 @@ static LRESULT CALLBACK CloseOnEditDestroyProc(HWND hwnd, UINT msg, WPARAM wp, L
     return DefSubclassProc(hwnd, msg, wp, lp);
 }
 
-// the caret, by where it is: "focus" when the focus has it
 static Str CaretName(MainWindow* win) {
     GUITHREADINFO gti{};
     gti.cbSize = sizeof(gti);
@@ -1599,7 +1588,6 @@ static Str CaretName(MainWindow* win) {
 }
 
 enum class TestActivation {
-    // then focuses the window
     Focus,
     // the focus is where the activation left it, for the click that activated it
     NoFocus,
@@ -2806,7 +2794,6 @@ static void ExecuteControlRequest(ControlRequest* req) {
                 TabsSelect(win, idx);
             }
             int curr = win->tabsCtrl ? win->tabsCtrl->GetSelected() : -1;
-            // one "tab=<i> path=<path>" line per tab, so tests can find a document's tab
             str::Builder out;
             Vec<WindowTab*> tabs = win->Tabs();
             out.Append(fmt("idx=%d count=%d", curr, len(tabs)));
@@ -3334,7 +3321,6 @@ static void ExecuteControlRequest(ControlRequest* req) {
                 break;
             }
             if (str::Eq(query, StrL("cursor-shape"))) {
-                // the cursor the UI thread set last (hover's I-beam, hand or arrow)
                 HCURSOR cur = GetCursor();
                 Str shape = cur == GetCachedCursor(IDC_IBEAM)   ? StrL("ibeam")
                             : cur == GetCachedCursor(IDC_HAND)  ? StrL("hand")
@@ -3352,7 +3338,6 @@ static void ExecuteControlRequest(ControlRequest* req) {
                 break;
             }
             if (str::Eq(StringArg(req, 0), StrL("press"))) {
-                // what the last button-down found under the pointer
                 MainWindow* w = gWindows[0];
                 AppendTestResult(
                     req, 0,
@@ -4256,7 +4241,6 @@ static void ExecuteControlRequest(ControlRequest* req) {
             if (win && win->cbHandler && str::Eq(action, StrL("page-navigating"))) {
                 win->cbHandler->FocusFrame(false);
             }
-            // a click on the caption of the app's window given as the second argument
             i32 clicked = 0;
             if (str::Eq(action, StrL("click-hwnd")) && IntArg(req, 1, clicked)) {
                 SetActiveWindow((HWND)(intptr_t)clicked);

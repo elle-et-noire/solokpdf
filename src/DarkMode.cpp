@@ -124,8 +124,6 @@ void ThemeStartPlatformColors() {
 // a check mark against the accent fill (WCAG non-text contrast)
 constexpr float kMinMarkContrast = 3.0f;
 
-// the controls on a surface (ADR-024): neutral hover and pressed steps of the
-// field, the accent's focus ring (ADR-026)
 static void SetCtrlPalette(Color* cols, Color surface, Color fill, Color edge) {
     cols[kColCtrlText] = ThemeWindowTextColor();
     cols[kColCtrlTextDisabled] = ThemeWindowTextDisabledColor();
@@ -160,9 +158,7 @@ void ThemeApplyPlatformColors() {
     gColsText[kColText] = text;
     gColsLink[kColText] = link;
 
-    // buttons in the hover / pressed steps: a button rests at the hover color
-    // and lights up to the pressed step; the default one a step further. Both
-    // neutral: the accent marks selections (ADR-026)
+    // both neutral: the accent marks selections (ADR-026)
     Color btnPressed = ThemePressedColorOn(ctlBg);
     gColsBtn[kColBtnText] = text;
     gColsBtn[kColBtnBg] = ThemeHoverColorOn(ctlBg);
@@ -183,7 +179,6 @@ void ThemeApplyPlatformColors() {
 
     gColsListBox[kColListText] = text;
     gColsListBox[kColListBg] = ctlBg;
-    // the selection on the list's background, focused or not
     gColsListBox[kColListSel] = ThemeSelectionBg(ctlBg);
     gColsListBox[kColListSelFocused] = ThemeSelectionBg(ctlBg);
     gColsListBox[kColListSelText] = ThemeSelectionText(gColsListBox[kColListSel], text);
@@ -208,8 +203,6 @@ void ThemeApplyPlatformColors() {
     gColsTab[kColTabInactiveBg] = ThemeTabStripColor();
     gColsTab[kColTabInactiveText] = text;
 #if defined(SOLOKPDF_PDFIUM)
-    // a ✕ is muted at rest and takes the text color over a soft hover fill,
-    // as the toolbar's icons (ADR-029)
     gColsCloseBtn[kColCloseX] = ThemeMutedTextOn(ThemeChromeColor());
     gColsCloseBtn[kColCloseXHover] = text;
     gColsCloseBtn[kColCloseCircleHover] = ThemeHoverColorOn(ThemeChromeColor());
@@ -235,7 +228,6 @@ void ThemeApplyPlatformColors() {
     SetCtrlPalette(gColsCtrlChrome, ThemeChromeColor(), ThemeChromeFieldColor(), ThemeChromeEdgeColor());
     Color raised = ThemeRaisedColor();
     SetCtrlPalette(gColsCtrlRaised, raised, raised, ThemeCtrlEdgeOn(raised));
-    // a dialog's fields have its color and its edge (ADR-019)
     SetCtrlPalette(gColsCtrlDialog, ctlBg, ctlBg, ThemeCtrlEdgeOn(ctlBg));
     GuiDeriveRolePalettes();
 }

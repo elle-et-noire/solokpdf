@@ -62,7 +62,7 @@ struct OverlayScrollbar {
     // themed hover cross-fade: when it started and how long it runs (0: none)
     u64 hoverAnimStart = 0;
     int hoverAnimMs = 0;
-    u64 fadeOutStart = 0; // auto-hide fade-out
+    u64 fadeOutStart = 0;
 
     // auto-hide timing (milliseconds)
     int showAfterScrollMs = 1500;    // how long to show thin bar after scroll info update

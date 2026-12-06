@@ -279,7 +279,6 @@ PageThumbnailsCtrl::PageThumbnailsCtrl(MainWindow* win, PlatformFont* font, int 
     if (host == ThumbnailsHost::Palette) {
         colorDefaults = gColsListBoxRaised;
     } else {
-        // Use the sidebar palette for thumbnails in the frame.
         SetColor(kColListText, ThemeWindowTextColor());
         SetColor(kColListBg, ThemeChromeColor());
     }
@@ -329,7 +328,6 @@ Rect PageThumbnailsCtrl::ScrollbarRectLocal() {
     return {bounds.dx - dx, 0, dx, bounds.dy};
 }
 
-// a square arrow at each end, like a native bar
 Rect PageThumbnailsCtrl::TrackRectLocal() {
     Rect sb = ScrollbarRectLocal();
     if (sb.IsEmpty()) {
@@ -380,8 +378,6 @@ void PageThumbnailsCtrl::StopScrollbarAnim() {
     }
 }
 
-// The mouse over the strip widens the bar, cross-fading over the theme's time;
-// the thumb under it turns hot
 void PageThumbnailsCtrl::UpdateScrollbarHover(Point pt, bool inside) {
     Rect sb = ScrollbarRectLocal();
     bool hover = inside && sb.Contains(pt);
@@ -566,7 +562,6 @@ void PageThumbnailsCtrl::DrawRow(DrawItemEvent* ev) {
         outline.Inflate(DpiScaleByDpi(dpi, kThumbnailSelectionGap), DpiScaleByDpi(dpi, kThumbnailSelectionGap));
         int ringDx = DpiScaleByDpi(dpi, kThumbnailSelectionWidth);
         if (isCurrent) {
-            // the selection color around the page, inside its outline
             ev->gfx->FillRoundedRect(outline, ringDx, ThemeSelectionBg(listBg));
         }
         Color pageBg;

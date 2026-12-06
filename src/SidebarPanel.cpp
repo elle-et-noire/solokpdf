@@ -38,7 +38,6 @@
 
 constexpr int kViewIconDx = 16;
 #if defined(SOLOKPDF_PDFIUM)
-// icon tabs with room around the icon and soft corners, as Obsidian's (ADR-029)
 constexpr int kViewIconPad = 6;
 // the highlight's corners: a diameter, as FillRoundedRect takes it
 constexpr int kViewIconRound = 8;
@@ -139,7 +138,6 @@ bool IsSidebarViewAvailable(MainWindow* win, SidebarView v) {
     }
 }
 
-// the sidebar panel, if it is to show v
 SidebarPanel* SidebarPanelShowing(MainWindow* win, SidebarView v) {
     SidebarPanel* p = win->sidebarPanel;
     bool shown = win->uiState.sidebarVisible && SidePanelGivingWay(win) != SidePanel::Sidebar;
@@ -194,13 +192,11 @@ static bool RequestedVisible(MainWindow* win) {
     return win->windowMode == WindowMode::Presentation ? tab->showTocPresentation : tab->showToc;
 }
 
-// shows the panel again as it is to be for the current tab
 void ApplySidebarPanels(MainWindow* win) {
     SetTocVisibility(win, RequestedVisible(win));
 }
 
-// the panel shows v instead of its view, or shows v if it was closed. Home
-// without a tab shows only Favorites
+// Home without a tab shows only Favorites
 void ShowSidebarView(MainWindow* win, SidebarView v) {
     WindowTab* tab = win->CurrentTab();
     bool homeView = tab || v == SidebarView::Favorites;
@@ -230,8 +226,6 @@ bool IsSidebarShown(MainWindow* win) {
     return win->uiState.sidebarVisible && SidePanelGivingWay(win) != SidePanel::Sidebar;
 }
 
-// Toggle Sidebar: hides the panel, or shows it with the view it had, else the
-// first one the document has
 void ToggleSidebar(MainWindow* win) {
     if (IsSidebarShown(win)) {
         SetTocVisibility(win, false, SidebarResizeFrame::Adjust);
@@ -281,7 +275,6 @@ static void OnLayersClick(SidebarPanel* p, VirtMouseEvent*) {
     OnViewClick(p, SidebarView::Layers);
 }
 
-// ✕: hides the sidebar; on the Favorites tab, closes the tab
 static void OnCloseClick(SidebarPanel* p, VirtMouseEvent*) {
     MainWindow* win = p->win;
     if (p->kind == SidebarPanelKind::FavoritesTab) {
@@ -594,7 +587,6 @@ static void UpdateViewIcons(SidebarPanel* p, int dpi) {
         Str svg = Str(ViewIcon(v));
         b->pixmap = GetCachedPixmapForSvg(svg, sz, sz);
 #if defined(SOLOKPDF_PDFIUM)
-        // muted at rest, in the text color when hovered (ADR-029)
         b->pixmap = GetCachedPixmapForSvg(svg, sz, sz, ThemeMutedTextOn(ThemeChromeColor()));
         b->pixmapHover = GetCachedPixmapForSvg(svg, sz, sz, ThemeWindowTextColor());
         b->highlightRadius = DpiScaleByDpi(dpi, kViewIconRound);
@@ -701,8 +693,6 @@ static void PlaceViewControls(MainWindow* win, SidebarView v, SidebarPanel* host
     }
 }
 
-// Puts each view in the panel that shows it: the sidebar, or the Favorites
-// tab's while that's the current tab. The others are hidden
 void AttachSidebarViews(MainWindow* win) {
     SidebarPanel* side = win->sidebarPanel;
     SidebarPanel* favTab = win->favoritesTabPanel;

@@ -28,7 +28,6 @@ static bool gThickArrows = true;
 
 // repaint interval of the hover cross-fade, about the display's refresh
 static constexpr UINT kHoverAnimFrameMs = 16;
-// how long an auto-hiding smart bar takes to fade out
 static constexpr int kAutoHideFadeMs = 500;
 
 // all live overlay scrollbars, for global mouse tracking
@@ -373,7 +372,6 @@ static void DrawLookParts(HTHEME theme, const ScrollbarTint& tint, HDC hdc, DWOR
     DrawThemePart(theme, hdc, vert ? SBP_THUMBBTNVERT : SBP_THUMBBTNHORZ, thumbState, look.thumb);
 }
 
-// the drawn look in the theme's colors, opaque like a native bar
 static void FinishLook(const ScrollbarTint& tint, DWORD* pixels, int n) {
     GdiFlush();
     if (tint.on) {
@@ -385,7 +383,6 @@ static void FinishLook(const ScrollbarTint& tint, DWORD* pixels, int n) {
     }
 }
 
-// one look of the bar: hovered (on Windows 11 wide, with arrows) or not
 static void DrawThemedLook(OverlayScrollbar* sb, HTHEME theme, const ScrollbarTint& tint, HDC hdc, DWORD* pixels, int w,
                            int h, bool hover) {
     bool overPage = !IsAlwaysThickMode(sb);
@@ -448,7 +445,6 @@ static int HoverAnimProgress(OverlayScrollbar* sb) {
     return EaseOutProgress(sb->hoverAnimStart, sb->hoverAnimMs);
 }
 
-// the theme's time for the cross-fade into (`hover`) or out of the hovered look
 static int HoverTransitionMs(HTHEME theme, bool vert, bool hover) {
     int part = vert ? SBP_THUMBBTNVERT : SBP_THUMBBTNHORZ;
     int from = hover ? SCRBS_NORMAL : SCRBS_HOVER;
@@ -460,8 +456,6 @@ static int HoverTransitionMs(HTHEME theme, bool vert, bool hover) {
     return (int)ms;
 }
 
-// Native bars cross-fade between their looks over the theme's transition time.
-// Start that when the mouse enters or leaves the bar.
 static void StartHoverAnim(OverlayScrollbar* sb, bool hover) {
     sb->hoverAnimMs = 0;
     HTHEME theme = OpenScrollBarTheme(sb);
@@ -576,7 +570,6 @@ Pixmap* PaintThemedBar(Size size, const ThemedBarLook& look, int progress, Color
     return px;
 }
 
-// Our own look: a thin bar, thick with arrows while the mouse is over it
 static void PaintCustomScrollbar(OverlayScrollbar* sb, HDC hdcMem, void* bits, int w, int h) {
     bool thick = IsThick(sb);
     u8 alpha = kAlphaThin;
@@ -1233,7 +1226,6 @@ static LRESULT CALLBACK WndProcOverlayScrollbar(HWND hwnd, UINT msg, WPARAM wp, 
             break;
 
         case WM_NCHITTEST: {
-            // hidden: clicks go to the owner
             if (!IsVisible(sb)) {
                 return HTTRANSPARENT;
             }
@@ -1402,8 +1394,8 @@ void OverlayScrollbarGetInfo(OverlayScrollbar* sb, SCROLLINFO* si) {
     }
 }
 
-// Place the bar along its owner's edge, in the owner's client coordinates.
-// Runs on the owner's resize; its moves need nothing
+// In the owner's client coordinates. Runs on the owner's resize; its moves
+// need nothing
 void OverlayScrollbarUpdatePos(OverlayScrollbar* sb) {
     if (!sb || !sb->hwnd || !sb->hwndOwner) {
         return;

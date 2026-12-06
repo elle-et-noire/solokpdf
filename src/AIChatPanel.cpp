@@ -521,7 +521,6 @@ struct ChatIconButton : VirtIconButton {
             VirtIconButton::Paint(ctx);
             return;
         }
-        // the chrome's focus ring (ADR-024) around the icon
         CtrlLook look;
         look.focused = true;
         look.hover = IsEnabled() && HasFlag(vwfHovered);
@@ -566,7 +565,6 @@ static void StyleChatButton(VirtIconButton* button, const char* icon) {
     button->pixmap = GetCachedPixmapForSvg(Str(icon), size, size, ThemeWindowTextColor(), bg);
     button->pixmapDisabled = GetCachedPixmapForSvg(Str(icon), size, size, ThemeWindowTextDisabledColor(), bg);
 #if defined(SOLOKPDF_PDFIUM)
-    // muted at rest, in the text color when hovered (ADR-029)
     button->pixmapHover = button->pixmap;
     button->pixmap = GetCachedPixmapForSvg(Str(icon), size, size, ThemeMutedTextOn(bg), bg);
 #endif
@@ -585,7 +583,6 @@ static void StyleChatTab(VirtIconButton* tab) {
     tab->SetColor(kColIconBtnBgSelected, selBg);
 }
 
-// focuses the chat, as a sidebar view tab focuses its view
 static void OnChatTabClick(MainWindow* win, VirtMouseEvent*) {
     HWND input = win->aiChatInput ? win->aiChatInput->hwnd : nullptr;
     HwndSetFocus(input && IsWindowEnabled(input) ? input : win->hwndAiChatBox);
@@ -1063,7 +1060,6 @@ static TempStr FormatChatFileStampTemp(const ChatFileStamp& stamp) {
     return fmt("%08x-%016llx-%016llx-%016llx", stamp.volume, stamp.id, (u64)stamp.writeTime, stamp.size);
 }
 
-// The file a document is loaded from: its identity, size and write time.
 TempStr ChatFileStampTemp(Str path) {
     ChatFileStamp stamp;
     return ReadChatFileStamp(path, stamp) ? FormatChatFileStampTemp(stamp) : TempStr{};
@@ -2724,7 +2720,6 @@ static LRESULT CALLBACK WndProcAIChatInput(HWND hwnd, UINT msg, WPARAM wp, LPARA
     return DefSubclassProc(hwnd, msg, wp, lp);
 }
 
-// the panel's stops in the frame's Tab ring, in layout order
 void CollectAIChatTabStops(MainWindow* win, Vec<TabStop>& out) {
     if (!win->hwndAiChatBox || !HwndIsVisible(win->hwndAiChatBox) || !win->aiChatLayout) return;
     CollectTabStops(win->aiChatLayout, out);
@@ -2735,7 +2730,7 @@ VirtCtrl* AIChatVirtFocus(MainWindow* win) {
     return win->aiChatRoot->focused;
 }
 
-// focuses a virtual control of the panel; nullptr takes the virtual focus away
+// nullptr takes the virtual focus away
 void FocusAIChatVirt(MainWindow* win, VirtCtrl* w) {
     if (!win->aiChatRoot) return;
     win->aiChatRoot->SetFocus(w);
@@ -2877,14 +2872,12 @@ void RelayoutAIChatPanel(MainWindow* win) {
 
 // --- Lazy WebView2 init ---
 
-// the transcript's background: the chrome, unless the provider sets its own
 static Color ChatPageBgColor(MainWindow* win) {
     AIChatProvider* p = CurrentProvider(win);
     return AIChatBgColor(p ? BgColorForProvider(p) : Str());
 }
 
-// the page's colors and its scrollbar's, which takes the page's background;
-// the WebView shows that background until the page paints
+// the WebView shows the page's background until the page paints
 static void UpdateChatPageTheme(MainWindow* win) {
     if (win->aiChatWebView) win->aiChatWebView->SetBackgroundColor(ChatPageBgColor(win));
     if (win->aiChatWebViewReady) WebViewEval(win, AIChatThemeJsTemp(BgColorForProvider(CurrentProvider(win))), false);
@@ -3125,8 +3118,6 @@ static void SetPanelProvider(MainWindow* win, int providerId) {
 
 // --- Theme ---
 
-// The panel's fields, drop-downs and buttons have the chrome's look (ADR-024)
-// and spacing, in the panel's current DPI
 static void StyleChatControls(MainWindow* win) {
     int dpi = DpiGetForHwnd(win->hwndAiChatBox);
     ControlBase* ctrls[] = {
@@ -3155,7 +3146,6 @@ void UpdateAIChatTheme(MainWindow* win) {
     Color panelCol = ThemeChromeColor();
     Color txtCol = ThemeWindowTextColor();
 #if defined(SOLOKPDF_PDFIUM)
-    // a muted section header, as Obsidian's (ADR-029)
     if (win->aiChatLabel) win->aiChatLabel->SetColor(kColText, ThemeMutedTextOn(panelCol));
 #endif
     if (win->aiChatAttachPage) win->aiChatAttachPage->SetColors(txtCol, panelCol);
@@ -3199,7 +3189,6 @@ void CreateAIChatPanel(MainWindow* win) {
     win->aiChatLabel = header.label;
     win->aiChatHeader = header.box;
 #if defined(SOLOKPDF_PDFIUM)
-    // the panel's one icon tab, as the sidebar's views have (ADR-029)
     {
         auto* tab = new VirtIconButton();
         tab->isSelected = true;
