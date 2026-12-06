@@ -88,10 +88,8 @@ async function captureLogoBand(hwnd: number): Promise<{ w: number; h: number; da
 }
 
 async function runAtDpi(dpiPercent: number, installDir: string, legacy = false): Promise<number> {
-  const env = { ...process.env };
-  if (dpiPercent !== 100) {
-    env.SUMATRA_DPI_OVERRIDE = legacy ? `legacy:${dpiPercent}` : String(dpiPercent);
-  }
+  // 100% is overridden too: the legacy width is compared to it, not to the machine's scale
+  const env = { ...process.env, SUMATRA_DPI_OVERRIDE: legacy ? `legacy:${dpiPercent}` : String(dpiPercent) };
   const proc = Bun.spawn([EXE, "-for-testing", "-lang", "en", "-install", "-d", installDir], {
     stdout: "ignore",
     stderr: "ignore",
