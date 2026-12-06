@@ -10491,6 +10491,33 @@ static void DiscardManualBrowserWindowIfClosed() {
     }
 }
 
+#if IS_DEBUG
+// The manual's window on a page themed like the manual: builds don't always embed the manual
+WebviewWnd* OpenTestManual() {
+    DiscardManualBrowserWindowIfClosed();
+    if (IsManualBrowserWindowOpen() || !HasWebView()) {
+        return ManualWebViewForTest();
+    }
+    SimpleBrowserCreateArgs args;
+    args.title = StrL("SumatraPDF Documentation");
+    args.url = StrL("about:blank");
+    gManualBrowserWindow = SimpleBrowserWindowCreate(args);
+    if (!gManualBrowserWindow) {
+        return nullptr;
+    }
+    gManualBrowserWindow->onClose = MkFunc1Void<WindowBase::CloseEvent*>(OnCloseManualBrowserWindow);
+    gManualBrowserWindow->onDestroy = MkFunc1Void<WindowBase::DestroyEvent*>(OnDestroyManualBrowserWindow);
+    Str html = ManualInjectThemeCss(StrL("<html><head></head><body>manual</body></html>"));
+    gManualBrowserWindow->webView->SetHtml(html);
+    str::Free(html);
+    return gManualBrowserWindow->webView;
+}
+
+WebviewWnd* ManualWebViewForTest() {
+    return IsManualBrowserWindowOpen() ? gManualBrowserWindow->webView : nullptr;
+}
+#endif
+
 static void DeleteManualBrowserWindow() {
     SaveManualBrowserPos();
     delete gManualBrowserWindow;

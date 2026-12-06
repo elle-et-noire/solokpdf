@@ -2053,6 +2053,29 @@ TempStr AdvSettingsRowsResultTemp(Str action, int arg, int* exitCodeOut) {
                        wnd->editValue ? 1 : 0, wnd->errorItemIdx == idx ? wnd->error : Str()));
         return finish(0);
     }
+    // picks a list's choice by its stored value: "choose=Name=value"
+    if (ActionArg(action, StrL("choose"), &param)) {
+        int eq = str::IndexOfChar(param, '=');
+        if (eq < 0) return finish(1);
+        Str name(param.s, eq);
+        Str value(param.s + eq + 1, len(param) - eq - 1);
+        int idx = FindItemByName(wnd, name);
+        if (idx < 0 || ShowItemRow(wnd, idx, SettingCategoryOf(name)) < 0) return finish(1);
+        wnd->BeginEditEnum(idx);
+        if (!wnd->dropDownValue) return finish(1);
+        int sel = -1;
+        for (int i = 0; i < len(wnd->choices.values) && sel < 0; i++) {
+            sel = str::EqI(wnd->choices.values[i], value) ? i : -1;
+        }
+        if (sel < 0) {
+            wnd->CloseEnumEdit(false);
+            return finish(1);
+        }
+        CbSetCurrentSelection(wnd->dropDownValue, sel);
+        wnd->CloseEnumEdit(true);
+        out.Append(fmt("%s=%s\n", name, FormatSettingValueTemp(wnd->items[idx])));
+        return finish(0);
+    }
     if (str::Eq(action, StrL("common"))) {
         out.Append(fmt("section=%s\n", SettingCategoryName(kCatCommon)));
         Vec<PageRow> rows;

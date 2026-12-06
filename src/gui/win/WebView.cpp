@@ -38,6 +38,33 @@ enum WebViewMenuCmd {
     kWebOpenLink
 };
 
+// what a pick in the context menu does
+static void RunWebContextCmd(WebviewWnd* wnd, int cmd, Str selection, Str url) {
+    if (cmd == kWebOpenLink && wnd->events.canOpenContextLink(url)) {
+        if (wnd->events.openContextLink)
+            wnd->events.openContextLink(url);
+        else
+            wnd->Navigate(url);
+        return;
+    }
+    if ((cmd == kWebCopy || cmd == kWebCopyLink) && wnd->events.canCopyContext()) {
+        if (cmd == kWebCopy && wnd->events.copyContextSelection) {
+            wnd->events.copyContextSelection(wnd->events.ctx);
+            return;
+        }
+        CopyTextToClipboard(cmd == kWebCopy ? selection : url);
+    }
+}
+
+#if IS_DEBUG
+// the context menu's Copy, on what the page has selected
+void WebViewContextCopyForTest(WebviewWnd* wnd, Str selection) {
+    if (wnd && wnd->events.canCopyContext) {
+        RunWebContextCmd(wnd, kWebCopy, selection, {});
+    }
+}
+#endif
+
 static void ShowWebContextMenu(HWND hwnd) {
     auto* wnd = GetWebViewWnd(hwnd);
     if (!wnd) return;
@@ -71,20 +98,7 @@ static void ShowWebContextMenu(HWND hwnd) {
     wnd = GetWebViewWnd(hwnd);
     if (!wnd || !wnd->webview || wnd->contextMenuId != id || !IsWindowVisible(hwnd)) return;
 
-    if (cmd == kWebOpenLink && wnd->events.canOpenContextLink(url)) {
-        if (wnd->events.openContextLink)
-            wnd->events.openContextLink(url);
-        else
-            wnd->Navigate(url);
-        return;
-    }
-    if ((cmd == kWebCopy || cmd == kWebCopyLink) && wnd->events.canCopyContext()) {
-        if (cmd == kWebCopy && wnd->events.copyContextSelection) {
-            wnd->events.copyContextSelection(wnd->events.ctx);
-            return;
-        }
-        CopyTextToClipboard(cmd == kWebCopy ? selection : url);
-    }
+    RunWebContextCmd(wnd, cmd, selection, url);
 }
 
 static bool RegisterWebContextMenu(WebviewWnd* wnd) {

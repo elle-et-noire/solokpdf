@@ -190,6 +190,8 @@ export enum ControlCommand {
   TestThemeWindows = 178,
   TestMinimizeFrame = 179,
   TestCrashHandler = 180,
+  // "open": the manual's window on a test page; "eval", js: the script's result there
+  TestManual = 181,
 }
 
 export type ControlArg = number | string | Uint8Array | ControlArg[];

@@ -1,16 +1,31 @@
 // Settings changed in the Settings window apply to every open tab at once
 // (ADR-033): FullPathInTitle renames the frame and every tab, the one in the
 // background too; ReloadModifiedDocuments stops and starts watching open files;
-// TabWidth resizes the tabs; SearchUIFloating swaps an open find bar for the window.
+// TabWidth resizes the tabs; SearchUIFloating swaps an open find bar for the window;
+// NoHomeTab adds and closes Home; CustomScreenDPI rescales a page; HelpTheme
+// re-themes an open manual; Fullscreen.ShowMenubar shows the menu bar in full screen.
+// On PDFium and MuPDF tabs: AutoGenerateTOC builds an outline, ShowAnnotationAuthorInTooltip
+// rebuilds comment tips, DisableJavaScript stops form scripts; on MuPDF,
+// EngineeringDrawingEnhance = auto runs the CAD detection.
 //
 // Run: bun tests/settings-live-apply.ts [--no-build]
 
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type ControlClient, ControlCommand } from "./control.ts";
-import { cmdId, makeTopBottomPdf, pollUntil, runStandalone, USE_NG, writeAppdata } from "./util.ts";
-import { killAndWait, launchControlled, sendCommand, waitToolWindow } from "./win-automation.ts";
-import { getWindowText } from "./winapi.ts";
+import { makePdf as makeHeadingsPdf } from "./issue-5724.ts";
+import {
+  assemblePdf,
+  cmdId,
+  makeOnePagePdf,
+  makeTopBottomPdf,
+  pollUntil,
+  runStandalone,
+  USE_NG,
+  writeAppdata,
+} from "./util.ts";
+import { killAndWait, launchControlled, sendCommand, sendCommandSync, waitToolWindow } from "./win-automation.ts";
+import { findVisibleChildWindow, getWindowText } from "./winapi.ts";
 
 const kTag = "settings-live-apply";
 // a reload takes two 500 ms auto-reload ticks after the change notification
@@ -40,11 +55,151 @@ async function findUi(client: ControlClient, action = "state"): Promise<string> 
   return String((await client.request(ControlCommand.TestFindUiState, [action]))[1]);
 }
 
+async function currentPdf(client: ControlClient, args: (string | number)[]): Promise<string> {
+  const res = await client.request(ControlCommand.TestCurrentPdf, args);
+  return res[0] === 0 ? String(res[1]) : "";
+}
+
+async function zoomReal(client: ControlClient): Promise<number> {
+  return Number(/zoom=([\d.]+)/.exec(await currentPdf(client, ["zoom-real"]))?.[1] ?? 0);
+}
+
+async function manualTheme(client: ControlClient): Promise<string> {
+  const res = await client.request(ControlCommand.TestManual, ["eval", "window.SumatraManualTheme"]);
+  return res[0] === 0 ? String(res[1]) : "";
+}
+
+async function selectTab(client: ControlClient, idx: number): Promise<void> {
+  await client.request(ControlCommand.TestSelectTab, [idx]);
+  await client.waitForRenderIdle();
+}
+
+async function hasToc(client: ControlClient): Promise<boolean> {
+  return (await client.request(ControlCommand.TestTocNavigate, [1]))[0] === 0;
+}
+
+async function formValue(client: ControlClient, value: string): Promise<string> {
+  const res = await client.setFormField(1, 0, value);
+  return /after='([^']*)'/.exec(String(res[1]))?.[1] ?? String(res[1]);
+}
+
+// a comment with an author, a text field whose keystroke script marks what it commits,
+// and for MuPDF a raster drawing the CAD detection takes for one
+function documentFiles(dir: string, engine: string): string[] {
+  const files = [join(dir, "headings.pdf"), join(dir, "comment.pdf"), join(dir, "form.pdf")];
+  writeFileSync(files[0]!, makeHeadingsPdf({ outlines: false }));
+  writeFileSync(
+    files[1]!,
+    makeOnePagePdf({
+      annots: ["<< /Type /Annot /Subtype /Text /Rect [100 600 120 620] /Contents (Note) /T (Tester) >>"],
+    }),
+    "latin1",
+  );
+  writeFileSync(
+    files[2]!,
+    assemblePdf([
+      "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [4 0 R] /DR << /Font << /Helv 5 0 R >> >> >> >>",
+      "<< /Type /Pages /Count 1 /Kids [3 0 R] >>",
+      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 700] /Annots [4 0 R] >>",
+      "<< /Type /Annot /Subtype /Widget /FT /Tx /T (name) /Rect [100 300 500 350] /P 3 0 R /F 4 /DA (/Helv 18 Tf 0 g) /AA << /K 6 0 R >> >>",
+      "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+      '<< /S /JavaScript /JS (if \\(event.willCommit\\) event.value = "js:" + event.value;) >>',
+    ]),
+    "latin1",
+  );
+  if (engine !== "mupdf") return files;
+
+  const img = 64;
+  let hex = "";
+  for (let y = 0; y < img; y++) {
+    for (let x = 0; x < img; x++) hex += x % 16 === 0 || y % 16 === 0 ? "000000" : "ffffff";
+  }
+  const content = "q 800 0 0 800 0 0 cm /Im0 Do Q";
+  files.push(join(dir, "drawing.pdf"));
+  writeFileSync(
+    files[3]!,
+    assemblePdf([
+      "<< /Type /Catalog /Pages 2 0 R >>",
+      "<< /Type /Pages /Count 1 /Kids [3 0 R] >>",
+      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 800 800] /Resources << /XObject << /Im0 5 0 R >> >> /Contents 4 0 R >>",
+      `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
+      `<< /Type /XObject /Subtype /Image /Width ${img} /Height ${img} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /ASCIIHexDecode /Length ${hex.length + 1} >>\nstream\n${hex}>\nendstream`,
+    ]),
+    "latin1",
+  );
+  return files;
+}
+
+// settings read by a document's engine, changed while it is open
+async function documentSettings(engine: string): Promise<void> {
+  const tag = `${kTag} (${engine})`;
+  const dir = writeAppdata(`${kTag}-${engine}`, "UiLanguage = en\nUseTabs = true\nRestoreSession = false\n");
+  const { proc, client, frame } = await launchControlled(["-appdata", dir, ...documentFiles(dir, engine)], {
+    env: { SOLOKPDF_ENGINE: engine },
+  });
+  try {
+    await client.waitForRenderIdle();
+    sendCommand(frame, cmdId("CmdAdvancedSettings"));
+    await waitToolWindow(client, proc.pid!, "advanced-settings", { title: "Settings" });
+
+    await selectTab(client, 0);
+    if (await hasToc(client)) throw new Error(`${tag}: an outline without AutoGenerateTOC`);
+    await adv(client, "activate=AutoGenerateTOC");
+    await pollUntil(
+      () => hasToc(client),
+      (ok) => ok,
+      { error: `${tag}: AutoGenerateTOC built no outline for the open document` },
+    );
+
+    await selectTab(client, 1);
+    const tips = await pollUntil(
+      () => currentPdf(client, ["comments", 1]),
+      (t) => t.includes("Note"),
+      { error: (t) => `${tag}: comment tips: ${t}` },
+    );
+    if (tips.includes("Tester")) throw new Error(`${tag}: author shown by default: ${tips}`);
+    await adv(client, "activate=ShowAnnotationAuthorInTooltip");
+    await pollUntil(
+      () => currentPdf(client, ["comments", 1]),
+      (t) => t.includes("Tester"),
+      { error: (t) => `${tag}: ShowAnnotationAuthorInTooltip left the tips as ${t}` },
+    );
+
+    await selectTab(client, 2);
+    const scripted = await formValue(client, "one");
+    if (scripted !== "js:one") throw new Error(`${tag}: the keystroke script did not run: ${scripted}`);
+    await adv(client, "activate=DisableJavaScript");
+    const plain = await formValue(client, "two");
+    if (plain !== "two") throw new Error(`${tag}: a script ran after DisableJavaScript: ${plain}`);
+
+    if (engine === "mupdf") {
+      await selectTab(client, 3);
+      if ((await currentPdf(client, ["cad"])) !== "active=0") throw new Error(`${tag}: CAD enhanced while off`);
+      await adv(client, "choose=EngineeringDrawingEnhance=auto");
+      await pollUntil(
+        () => currentPdf(client, ["cad"]),
+        (s) => s === "active=1",
+        { error: (s) => `${tag}: EngineeringDrawingEnhance = auto left CAD ${s}` },
+      );
+    }
+    console.log(`${tag}: OK`);
+  } finally {
+    await client.quit().catch(() => {});
+    client.close();
+    await killAndWait(proc);
+  }
+}
+
 export async function testit(): Promise<void> {
   if (USE_NG) {
     console.log(`SKIP ${kTag}: ng has no settings window`);
     return;
   }
+  await windowSettings();
+  for (const engine of ["pdfium", "mupdf"]) await documentSettings(engine);
+}
+
+async function windowSettings(): Promise<void> {
   const dir = writeAppdata(kTag, "UiLanguage = en\nUseTabs = true\nFullPathInTitle = false\nRestoreSession = false\n");
   const a = join(dir, "alpha.pdf");
   const b = join(dir, "beta.pdf");
@@ -99,6 +254,62 @@ export async function testit(): Promise<void> {
       () => findUi(client),
       (state) => / compact=0 floating=1 /.test(state),
       { error: (state) => `${kTag}: SearchUIFloating left the find UI as ${state}` },
+    );
+
+    const nTabs = (await tabTexts(client)).length;
+    await adv(client, "activate=NoHomeTab");
+    await pollUntil(
+      () => tabTexts(client),
+      (t) => t.length === nTabs + 1,
+      { error: (t) => `${kTag}: NoHomeTab off left ${t.length} tabs` },
+    );
+    await adv(client, "activate=NoHomeTab");
+    await pollUntil(
+      () => tabTexts(client),
+      (t) => t.length === nTabs,
+      { error: (t) => `${kTag}: NoHomeTab on left ${t.length} tabs` },
+    );
+
+    // more dots per inch at the same zoom draw the page larger; a fit zoom would not
+    sendCommandSync(frame, cmdId("CmdZoomActualSize"));
+    await client.waitForRenderIdle();
+    const zoom = await zoomReal(client);
+    await adv(client, "set=CustomScreenDPI=300");
+    await pollUntil(
+      () => zoomReal(client),
+      (z) => z > zoom * 1.5,
+      { error: (z) => `${kTag}: CustomScreenDPI left the page at ${z} (was ${zoom})` },
+    );
+
+    if ((await client.request(ControlCommand.TestManual, ["open"]))[0] !== 0) {
+      console.log(`SKIP ${kTag} HelpTheme: no WebView2`);
+    } else {
+      await pollUntil(
+        () => manualTheme(client),
+        (t) => t === '"system"',
+        { error: (t) => `${kTag}: the manual's theme is ${t}` },
+      );
+      await adv(client, "choose=HelpTheme=dark");
+      await pollUntil(
+        () => manualTheme(client),
+        (t) => t === '"dark"',
+        { error: (t) => `${kTag}: HelpTheme left the open manual ${t}` },
+      );
+    }
+
+    // full screen keeps its menu bar in a rebar
+    sendCommand(frame, cmdId("CmdToggleFullscreen"));
+    await pollUntil(
+      async () => String((await client.request(ControlCommand.TestDisplayMode, ["get"]))[1]),
+      (mode) => / fullscreen=1 /.test(mode),
+      { error: (mode) => `${kTag}: not in full screen: ${mode}` },
+    );
+    if (findVisibleChildWindow(frame, "ReBarWindow32")) throw new Error(`${kTag}: a menu bar in full screen`);
+    await adv(client, "activate=Fullscreen.ShowMenubar");
+    await pollUntil(
+      async () => findVisibleChildWindow(frame, "ReBarWindow32"),
+      (hwnd) => hwnd !== 0,
+      { error: `${kTag}: Fullscreen.ShowMenubar showed no menu bar in full screen` },
     );
     console.log(`${kTag}: OK`);
   } finally {

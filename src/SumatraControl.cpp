@@ -1379,6 +1379,8 @@ enum class ControlCmd : u16 {
     // "hide <popup>" has the popup's owner hide it (HidePopupForTest)
     TestMinimizeFrame = 179,
     TestCrashHandler = 180,
+    // "open": the manual's window on a test page; "eval <js>": a script's result there
+    TestManual = 181,
 };
 
 static_assert((u16)ControlCmd::Quit == (u16)ControlFrameCmd::Quit);
@@ -2962,6 +2964,32 @@ static void ExecuteControlRequest(ControlRequest* req) {
                 AppendTestResult(req, 0, fmt("zoom=%g", dm->GetZoomVirtual()));
                 break;
             }
+            // the scale a page is drawn at, which CustomScreenDPI changes at the same zoom
+            if (str::Eq(signAction, StrL("zoom-real"))) {
+                AppendTestResult(req, 0, fmt("zoom=%g", dm->GetZoomReal(dm->CurrentPageNo())));
+                break;
+            }
+            if (str::Eq(signAction, StrL("cad"))) {
+                AppendTestResult(req, 0, fmt("active=%d", (int)EngineMupdfCadEnhanceActive(engine)));
+                break;
+            }
+            // the open engine's comment tooltips on a page, newlines as "|"
+            if (str::Eq(signAction, StrL("comments"))) {
+                i32 pageNo = 0;
+                IntArg(req, 1, pageNo);
+                if (pageNo < 1 || pageNo > engine->PageCount()) {
+                    AppendTestResult(req, 1, StrL("invalid page"));
+                    break;
+                }
+                str::Builder out;
+                for (IPageElement* el : engine->GetElements(pageNo)) {
+                    if (el && el->Is(kindPageElementComment)) {
+                        out.Append(fmt("comment=%s\n", str::ReplaceTemp(el->GetValue(), StrL("\n"), StrL("|"))));
+                    }
+                }
+                AppendTestResult(req, 0, ToStrTemp(out));
+                break;
+            }
             if (str::Eq(StringArg(req, 0), StrL("text-page"))) {
                 i32 pageNo = 0;
                 IntArg(req, 1, pageNo);
@@ -3877,6 +3905,28 @@ static void ExecuteControlRequest(ControlRequest* req) {
             break;
         }
 
+        case ControlCmd::TestManual: {
+#if IS_DEBUG
+            if (!gForTesting) {
+                AppendError(req, StrL("requires -for-testing"));
+                break;
+            }
+            Str action = StringArg(req, 0);
+            WebviewWnd* view = str::Eq(action, StrL("open")) ? OpenTestManual() : ManualWebViewForTest();
+            if (str::Eq(action, StrL("eval"))) {
+                Str script = StringArg(req, 1);
+                if (script && view && view->EvalForTest(script, MkFunc1(CompleteChatEval, req))) {
+                    return;
+                }
+                view = nullptr;
+            }
+            AppendTestResult(req, view ? 0 : 2, view ? StrL("OK") : StrL("NOTREADY no-manual"));
+#else
+            AppendTestResult(req, 0, StrL("unsupported"));
+#endif
+            break;
+        }
+
         case ControlCmd::TestAIChat: {
 #if IS_DEBUG
             if (str::Eq(StringArg(req, 0), StrL("eval"))) {
@@ -3893,6 +3943,20 @@ static void ExecuteControlRequest(ControlRequest* req) {
                 AppendTestResult(req, 2, StrL("Chat WebView2 is not ready"));
                 break;
             }
+#if defined(SOLOKPDF_PDFIUM)
+            // the transcript's context menu Copy, given the selection's plain text
+            if (str::Eq(StringArg(req, 0), StrL("context-copy"))) {
+                MainWindow* win = len(gWindows) > 0 ? gWindows[0] : nullptr;
+                WebviewWnd* view = win ? win->aiChatWebView : nullptr;
+                if (!view) {
+                    AppendTestResult(req, 2, StrL("no chat WebView"));
+                    break;
+                }
+                WebViewContextCopyForTest(view, StringArg(req, 1));
+                AppendTestResult(req, 0, StrL("OK"));
+                break;
+            }
+#endif
             if (str::Eq(StringArg(req, 0), StrL("eval-count"))) {
                 MainWindow* win = len(gWindows) > 0 ? gWindows[0] : nullptr;
                 WebviewWnd* view = win ? win->aiChatWebView : nullptr;

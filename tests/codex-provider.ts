@@ -159,6 +159,20 @@ async function checkSelectionCopy(chat: ControlClient): Promise<void> {
       { error: (text) => `Copying ${name} gave ${JSON.stringify(text)}, not ${JSON.stringify(expected)}` },
     );
   }
+  // the context menu's Copy, given the plain text WebView2 reports
+  await clearTestClipboard(chat);
+  const selected = await evalChat<string>(
+    chat,
+    `(() => { const p = copyTest.reply.querySelector('p'); const range = document.createRange();
+      range.setStart(p.firstChild, 6); range.setEnd(p.lastChild, 7);
+      getSelection().removeAllRanges(); getSelection().addRange(range); return getSelection().toString(); })()`,
+  );
+  await chat.request(ControlCommand.TestAIChat, ["context-copy", selected]);
+  await pollUntil(
+    async () => String((await chat.request(ControlCommand.TestClipboardText, ["get"]))[1]).replaceAll("\r\n", "\n"),
+    (text) => text === "with **bold** and $x^2$ inline",
+    { error: (text) => `The context menu's Copy gave ${JSON.stringify(text)}` },
+  );
   await evalChat(
     chat,
     "(getSelection().removeAllRanges(), copyTest.question.parentElement.remove(), copyTest.reply.parentElement.remove(), true)",

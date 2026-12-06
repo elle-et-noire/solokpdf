@@ -374,6 +374,8 @@ void EditImageExternally(MainWindow* win, IPageElement* imageEl);
 TempStr TestImageReplace(MainWindow* win, Str action, int pageNo, int imageIdx, Str path);
 #if IS_DEBUG
 TempStr TestPrintClose(MainWindow*, Str signal);
+WebviewWnd* OpenTestManual();
+WebviewWnd* ManualWebViewForTest();
 #endif
 void RerenderTabPage(WindowTab*, int pageNo);
 void GetFrameNcStrips(MainWindow*, Vec<Rect>& out);

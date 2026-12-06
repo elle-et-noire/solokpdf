@@ -215,3 +215,7 @@ struct WebviewWnd : WindowBase {
     Vec<Str> boundNames;
     int bindScriptToken = 0;
 };
+
+#if IS_DEBUG && defined(SOLOKPDF_PDFIUM)
+void WebViewContextCopyForTest(WebviewWnd* wnd, Str selection);
+#endif
