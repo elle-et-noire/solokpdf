@@ -131,6 +131,8 @@ enum {
     kColTabBg,
     // the inactive tab; its hovered shade is derived from it
     kColTabInactiveBg,
+    // an inactive tab's title and the + glyph
+    kColTabInactiveText,
     kColTabCount,
 };
 extern Color gColsTab[kColTabCount];

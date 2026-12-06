@@ -133,6 +133,7 @@ void GuiSetDefaultColorsFromSystem() {
 
     gColsTab[kColTabText] = winText;
     gColsTab[kColTabBg] = ctlBg;
+    gColsTab[kColTabInactiveText] = winText;
 
     // a custom top-level window's own surface, like the OS paints a window's
     gColsWin[kColWinText] = winText;

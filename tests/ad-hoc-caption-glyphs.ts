@@ -1,5 +1,5 @@
 // The title bar's menu and window buttons and the tab bar's "+" are toolbar icons (ADR-024):
-// 24-unit SVGs at the toolbar's icon size, stroke 1 unit (SolokPDF: Fluent's 1.2, ADR-029), drawn
+// 24-unit SVGs at the toolbar's icon size, stroke 1 unit (SolokPDF: Lucide's 1.75, ADR-029), drawn
 // the way the toolbar draws its icons. Each glyph's ink, summed over its button, must match what the toolbar's next-page
 // arrow shows per unit of stroke, at 100/150/200%. Upstream's hamburger was rect.dy / 8 px
 // thick, and the earlier crisp minimize line and "+" were solid 1-2 px bars.
@@ -29,8 +29,8 @@ function iconPx(pct: number): number {
   return Math.ceil(scaled / 4) * 4;
 }
 
-// SolokPDF draws the glyphs at Fluent's stroke weight (ADR-029)
-const kGlyphStroke = APP_NAME === "SolokPDF" ? 1.2 : 1;
+// SolokPDF draws the glyphs at Lucide's stroke weight (ADR-029)
+const kGlyphStroke = APP_NAME === "SolokPDF" ? 1.75 : 1;
 
 // area of round-capped lines of these lengths (24-unit box) at this stroke, in pixels
 function strokeArea(px: number, lengths: number[], overlaps = 0, stroke = kGlyphStroke): number {
@@ -52,10 +52,6 @@ function measuredInk(c: Cap, b: Box): number {
   return sum;
 }
 
-// SolokPDF's next-page icon is Fluent's chevron_down_20_regular (ADR-029): its
-// filled area in the icon's 20-unit box
-const kFluentChevronArea = 16.3;
-
 // ink per pixel of stroke area of the toolbar's next-page icon (gIconPageNext)
 async function toolbarWeight(s: Awaited<ReturnType<typeof launchControlled>>, px: number): Promise<number> {
   const raw = String((await s.client.request(ControlCommand.TestToolbarButtons, []))[1]);
@@ -66,8 +62,9 @@ async function toolbarWeight(s: Awaited<ReturnType<typeof launchControlled>>, px
   if (!m || !cap) throw new Error(`no next-page button: ${raw}`);
   const [x0, y0, x1, y1] = m.slice(1).map(Number) as [number, number, number, number];
   const diagonal = 6 * Math.SQRT2;
+  // SolokPDF: Lucide's chevron-down, two strokes; else an arrow with a shaft
   const area =
-    APP_NAME === "SolokPDF" ? kFluentChevronArea * (px / 20) ** 2 : strokeArea(px, [14, diagonal, diagonal], 1, 1);
+    APP_NAME === "SolokPDF" ? strokeArea(px, [diagonal, diagonal], 1) : strokeArea(px, [14, diagonal, diagonal], 1, 1);
   return measuredInk(cap, { x: x0, y: y0, dx: x1 - x0, dy: y1 - y0 }) / area;
 }
 

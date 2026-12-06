@@ -238,7 +238,27 @@ void TabCtrl::Paint(VirtPaintCtx& ctx) {
         textColor = IsLightColor(tabBgCol) ? MkRgb(0xC4, 0x1E, 0x1E) : MkRgb(0xFF, 0x6A, 0x6A);
     }
 
+#if defined(SOLOKPDF_PDFIUM)
+    // Obsidian's tabs (ADR-029): the active one rises from the strip with
+    // rounded top corners, a hovered one gets a soft rounded fill, the others
+    // sit on the strip with a muted title
+    Color stripCol = tabsCtrl->GetColor(kColTabInactiveBg);
+    int round = DpiScale(12);
+    gfx->FillRect(r, stripCol);
+    if (IsSelected() || !IsSpecialColor(ti->tabColor)) {
+        gfx->PushClip(r);
+        gfx->FillRoundedRect({r.x, r.y, r.dx, r.dy + round}, round, tabBgCol);
+        gfx->PopClip();
+    } else if (tabBgCol != stripCol) {
+        int in = DpiScale(4);
+        gfx->FillRoundedRect({r.x + (in / 2), r.y + in, r.dx - in, r.dy - (2 * in)}, DpiScale(8), tabBgCol);
+    }
+    if (!IsSelected() && !ti->isError) {
+        textColor = TabTextColorForBackground(tabsCtrl->GetColor(kColTabInactiveText), tabBgCol);
+    }
+#else
     gfx->FillRect(r, tabBgCol);
+#endif
 
     bool isRtl = IsTabsRtl(hwnd);
     PlatformFont* font = tabsCtrl->GetFont();
@@ -327,6 +347,11 @@ void TabCtrl::Paint(VirtPaintCtx& ctx) {
     Color x = closeBtn->GetColor(kColCloseX);
     float step = IsLightColor(tabBgCol) ? -kCloseHoverStep : kCloseHoverStep;
     closeBtn->SetColor(kColCloseXHover, AdjustLightness2(x, step));
+#if defined(SOLOKPDF_PDFIUM)
+    // hovered, the muted ✕ takes the title's color over a soft fill (ADR-029)
+    closeBtn->SetColor(kColCloseCircleHover, AccentColor(tabBgCol, 10));
+    closeBtn->SetColor(kColCloseXHover, TabTextColorForBackground(tabsCtrl->GetColor(kColTabText), tabBgCol));
+#endif
 }
 
 void TabCtrl::OnMouseDown(VirtMouseEvent* ev) {
@@ -385,11 +410,23 @@ void TabsPlusBtn::Paint(VirtPaintCtx& ctx) {
     Gfx* gfx = ctx.gfx;
     Rect r = ctx.bounds;
     Color bgCol = tabsCtrl->GetColor(kColTabBg);
+#if defined(SOLOKPDF_PDFIUM)
+    // muted on the strip; hovered, the text color over a soft rounded fill (ADR-029)
+    bgCol = tabsCtrl->GetColor(kColTabInactiveBg);
+    Color col = TabTextColorForBackground(tabsCtrl->GetColor(kColTabInactiveText), bgCol);
+    if (HasFlag(vwfHovered)) {
+        bgCol = AccentColor(bgCol, 10);
+        int in = DpiScale(4);
+        gfx->FillRoundedRect({r.x + in, r.y + in, r.dx - (2 * in), r.dy - (2 * in)}, DpiScale(8), bgCol);
+        col = TabTextColorForBackground(tabsCtrl->GetColor(kColTabText), bgCol);
+    }
+#else
     if (HasFlag(vwfHovered)) {
         bgCol = AccentColor(tabsCtrl->GetColor(kColTabInactiveBg), 10);
         gfx->FillRect(r, bgCol);
     }
     Color col = TabTextColorForBackground(tabsCtrl->GetColor(kColTabText), bgCol);
+#endif
     // the toolbar's + icon (ADR-024)
     int px = std::min({ChromeIconPx(DpiGetForHwnd(GetHwnd())), r.dx, r.dy});
     if (Pixmap* icon = px > 0 ? ChromeIconPixmap(ChromeIcon::Plus, px, col) : nullptr) {

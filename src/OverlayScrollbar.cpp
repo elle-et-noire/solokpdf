@@ -309,11 +309,44 @@ static void LiftOffTrack(const ScrollbarTint& tint, DWORD* pixels, int n, DWORD 
     }
 }
 
+#if defined(SOLOKPDF_PDFIUM)
+// At rest the thumb is a rounded pill in the middle of the bar, as Obsidian
+// draws it: Windows 11's line at the bar's edge read as a stray divider next
+// to a panel (ADR-029). Antialiased by coverage between track and thumb.
+static void DrawRestingThumb(const ScrollbarTint& tint, DWORD* pixels, int w, int h, Rect thumb, bool vert) {
+    int band = vert ? w : h;
+    float half = (float)std::min(DpiScale(6), band) / 2.0f;
+    float mid = (float)band / 2.0f;
+    float from = (float)(vert ? thumb.y : thumb.x) + half;
+    float to = std::max(from, (float)(vert ? thumb.y + thumb.dy : thumb.x + thumb.dx) - half);
+    for (int y = 0; y < h; y++) {
+        for (int x = 0; x < w; x++) {
+            float across = (vert ? (float)x : (float)y) + 0.5f - mid;
+            float along = (vert ? (float)y : (float)x) + 0.5f;
+            float past = along < from ? from - along : (along > to ? along - to : 0.0f);
+            float dist = sqrtf((across * across) + (past * past));
+            float cover = std::clamp(half - dist + 0.5f, 0.0f, 1.0f);
+            if (cover <= 0.0f) {
+                continue;
+            }
+            DWORD res = 0xff000000;
+            for (int shift = 0; shift < 24; shift += 8) {
+                float t = (float)((tint.nativeTrack >> shift) & 0xff);
+                float c = (float)((tint.nativeThumb >> shift) & 0xff);
+                res |= (DWORD)(t + (cover * (c - t)) + 0.5f) << shift;
+            }
+            pixels[(y * w) + x] = res;
+        }
+    }
+}
+#endif
+
 // track, arrows and thumb of one look: hovered (on Windows 11 wide, with
 // arrows) or not, over the track's own color, so whatever no part covers is
 // track too
-static void DrawLookParts(HTHEME theme, const ScrollbarTint& tint, HDC hdc, DWORD* pixels, int n,
+static void DrawLookParts(HTHEME theme, const ScrollbarTint& tint, HDC hdc, DWORD* pixels, int w, int h,
                           const ThemedBarLook& look, bool vert, bool hover) {
+    int n = w * h;
     for (int i = 0; i < n; i++) {
         pixels[i] = tint.nativeTrack | 0xff000000;
     }
@@ -330,6 +363,13 @@ static void DrawLookParts(HTHEME theme, const ScrollbarTint& tint, HDC hdc, DWOR
     DrawThemePart(theme, hdc, vert ? SBP_UPPERTRACKVERT : SBP_UPPERTRACKHORZ, barState, look.track);
     DrawThemePart(theme, hdc, SBP_ARROWBTN, arrowStart, look.arrowStart);
     DrawThemePart(theme, hdc, SBP_ARROWBTN, arrowEnd, look.arrowEnd);
+#if defined(SOLOKPDF_PDFIUM)
+    if (!hover && !look.pressed) {
+        GdiFlush();
+        DrawRestingThumb(tint, pixels, w, h, look.thumb, vert);
+        return;
+    }
+#endif
     DrawThemePart(theme, hdc, vert ? SBP_THUMBBTNVERT : SBP_THUMBBTNHORZ, thumbState, look.thumb);
 }
 
@@ -356,7 +396,7 @@ static void DrawThemedLook(OverlayScrollbar* sb, HTHEME theme, const ScrollbarTi
     look.thumb = GetThumbRect(sb);
     look.thumbHot = sb->mouseOverThumb;
     look.pressed = sb->isDragging;
-    DrawLookParts(theme, tint, hdc, pixels, w * h, look, IsVert(sb), hover);
+    DrawLookParts(theme, tint, hdc, pixels, w, h, look, IsVert(sb), hover);
     int barState = hover ? SCRBS_HOVER : SCRBS_NORMAL;
     if (sb->cornerDy > 0 && !overPage) {
         // the theme's corner background has a 1px frame a native corner doesn't
@@ -518,14 +558,14 @@ Pixmap* PaintThemedBar(Size size, const ThemedBarLook& look, int progress, Color
     HGDIOBJ prev = SelectObject(hdc, px->hbmp);
     DWORD* pixels = (DWORD*)px->data;
     ScrollbarTint tint = GetScrollbarTint(true, theme, hdc, w, surface);
-    DrawLookParts(theme, tint, hdc, pixels, w * h, look, true, look.hover);
+    DrawLookParts(theme, tint, hdc, pixels, w, h, look, true, look.hover);
     FinishLook(tint, pixels, w * h);
 
     DWORD* from = nullptr;
     HBITMAP bmpFrom = nullptr;
     HDC hdcFrom = progress < 255 ? CreateDibDC(hdc, w, h, &from, &bmpFrom) : nullptr;
     if (hdcFrom) {
-        DrawLookParts(theme, tint, hdcFrom, from, w * h, look, true, !look.hover);
+        DrawLookParts(theme, tint, hdcFrom, from, w, h, look, true, !look.hover);
         FinishLook(tint, from, w * h);
         CrossFade(pixels, from, w * h, progress);
         FreeDibDC(hdcFrom, bmpFrom);

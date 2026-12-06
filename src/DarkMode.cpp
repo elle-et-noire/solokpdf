@@ -204,6 +204,15 @@ void ThemeApplyPlatformColors() {
     gColsTab[kColTabText] = text;
     gColsTab[kColTabBg] = ThemeActiveTabBackgroundColor();
     gColsTab[kColTabInactiveBg] = ThemeTabStripColor();
+    gColsTab[kColTabInactiveText] = text;
+#if defined(SOLOKPDF_PDFIUM)
+    // a ✕ is muted at rest and takes the text color over a soft hover fill,
+    // as the toolbar's icons (ADR-029)
+    gColsCloseBtn[kColCloseX] = ThemeMutedTextOn(ThemeChromeColor());
+    gColsCloseBtn[kColCloseXHover] = text;
+    gColsCloseBtn[kColCloseCircleHover] = ThemeHoverColorOn(ThemeChromeColor());
+    gColsTab[kColTabInactiveText] = ThemeMutedTextOn(ThemeTabStripColor());
+#endif
 
     gColsWin[kColWinText] = text;
     gColsWin[kColWinBg] = ctlBg;
