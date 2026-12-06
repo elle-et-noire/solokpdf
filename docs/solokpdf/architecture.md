@@ -287,10 +287,10 @@ ng も共有の基底実装とフォーム結果の呼び出し側を使う。�
 ## UI と入力
 
 - 操作の配置と製品機能の表示方針は ADR-013 と ADR-014 に従う。 [配置の決定](adr/013-group-controls-by-task.md#決定) · [設定とヘルプの決定](adr/014-show-solokpdf-capabilities.md#決定)
-- アプリ全体の設定は Settings… から開く。テーマのプレビューは表示にだけ適用し、Save まで `Theme` と直近の明・暗テーマを更新しない。設定ファイルと Restricted Use には設定画面から入る。 [ADR-015 の決定](adr/015-centralize-app-settings.md#決定)
+- アプリ全体の設定は Settings… から開く。設定画面は分類と設定の行で示し、変更は操作したときに適用して保存する。配列は設定ファイルで編集する。設定ファイルと Restricted Use には設定画面から入る。 [ADR-033 の決定](adr/033-apply-settings-at-once.md#決定)
 - File メニューの構成は履歴件数に依存しない。履歴を探して開く画面は Home とし、閉じた文書の再オープンには Ctrl+Shift+T を使う。 [ADR-016 の決定](adr/016-browse-file-history-on-home.md#決定)
 - アプリ UI の言語は英語とする。既存の `UiLanguage` は設定ファイルの値として扱い、表示言語の選択には使わない。 [ADR-017 の決定](adr/017-use-english-ui.md#決定)
-- Keyboard Shortcuts と Advanced Settings は、`SumatraDialogs` の入力欄、一覧の行、ボタンとフッターのスタイルを共有する。設定値の編集とキー割り当ては各画面が管理する。 [ADR-019 の決定](adr/019-share-settings-dialog-controls.md#決定) · [SumatraDialogs.cpp](../../src/SumatraDialogs.cpp)
+- Keyboard Shortcuts と Advanced Settings は、`SumatraDialogs` の入力欄、一覧の行、ボタンとフッターのスタイルを共有する。Advanced Settings の設定の行は説明に合わせた高さで描く（ADR-033）。設定値の編集とキー割り当ては各画面が管理する。 [ADR-019 の決定](adr/019-share-settings-dialog-controls.md#決定) · [SumatraDialogs.cpp](../../src/SumatraDialogs.cpp)
 - 未確定入力の種類と確定順は `kTabInputs` に登録する。自動再読み込みは同じ一覧で入力を検出し、
   保存・閉じる・PDF ツールは `CommitTabInput` で順に確定する。各確定後にタブと文書を再検証する。
 - 通知は `ShowNotification()` で作成し、`groupId` が上書きの単位を決める。フレームの Esc 処理も

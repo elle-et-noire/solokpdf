@@ -726,12 +726,15 @@ with 150% scaling.
 
 ### Settings, Home history and English UI
 
-Run these tests on the hidden desktop for changes to ADR-015–017.
+Run these tests on the hidden desktop for changes to ADR-016, ADR-017 and ADR-033.
 
-- `ad-hoc-b70-settings` covers the theme choices, live preview, Cancel and Save,
-  the file picker and Vim defaults, and both Settings footer actions. It also
-  checks that a legacy language shortcut does not open a dialog and that Save
-  preserves the old `UiLanguage` value.
+- `ad-hoc-settings-obsidian` covers the categories, search, keys, switches,
+  text entry with a refused value and a theme pick. It saves Light and Dark
+  screenshots under `settings-obsidian` in the test scratch directory.
+- `ad-hoc-b70-settings` covers the theme choices applied at once, the file
+  picker and Vim defaults, and both Settings entry buttons. It also checks that
+  a legacy language shortcut does not open a dialog and that saving preserves
+  the legacy update preference.
 - `ad-hoc-theme-keyboard` checks palette theme commands and T / Shift+T.
 - `recent-files-menu` checks that File omits history, Ctrl+Shift+T reopens a
   closed tab, and Home search opens the matching file from the keyboard.

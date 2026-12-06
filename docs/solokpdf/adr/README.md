@@ -21,7 +21,7 @@ SolokPDF Win32 版のエンジンの役割分担、文書の所有権、互換�
 | [ADR-012 プリンターの詳細設定を Windows に任せる](012-use-system-print-dialog.md)              | Accepted   |
 | [ADR-013 操作の対象を配置で示す](013-group-controls-by-task.md)                                | Accepted   |
 | [ADR-014 設定とヘルプは SolokPDF の機能を示す](014-show-solokpdf-capabilities.md)              | Accepted   |
-| [ADR-015 アプリの設定は Settings に集約する](015-centralize-app-settings.md)                   | Accepted   |
+| [ADR-015 アプリの設定は Settings に集約する](015-centralize-app-settings.md)                   | Superseded |
 | [ADR-016 ファイル履歴は Home から探して開く](016-browse-file-history-on-home.md)               | Accepted   |
 | [ADR-017 SolokPDF の UI は英語で提供する](017-use-english-ui.md)                               | Accepted   |
 | [ADR-018 文書 AI Chat のやりとりを SolokPDF が管理する](018-own-document-chat-interaction.md)  | Accepted   |
@@ -39,6 +39,7 @@ SolokPDF Win32 版のエンジンの役割分担、文書の所有権、互換�
 | [ADR-030 注釈ツールを常に示し、操作の領域を増やさない](030-show-annotation-tools.md)           | Superseded |
 | [ADR-031 注釈の追加と編集にモードを設けない](031-annotate-without-mode.md)                     | Accepted   |
 | [ADR-032 サイドバーの目次検索は求めたときだけ表示する](032-show-outline-search-on-request.md)  | Accepted   |
+| [ADR-033 設定画面を分類と行で示し、変更をその場で適用する](033-apply-settings-at-once.md)      | Accepted   |
 
 既存判断の根拠、見送り理由、検証結果と残件は[設計判断の棚卸し](inventory.md)を参照してください。
 

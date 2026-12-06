@@ -1,10 +1,12 @@
 ---
 id: "015"
-status: Accepted
+status: Superseded
 date: "2026-11-29"
 ---
 
 # ADR-015 アプリの設定は Settings に集約する
+
+2026-12-06 に [ADR-033](033-apply-settings-at-once.md) が置き換えた。変更をその場で適用して保存し、Save と Cancel、テーマのプレビューをなくした。テーマの選択肢と設定ファイルへの入口は ADR-033 が引き継いだ。
 
 ## 背景
 
@@ -29,6 +31,7 @@ SolokPDF Win32 の Settings メニューでは、設定画面、テーマ一覧�
 
 ## 関連 ADR
 
+- この記録を置き換えた判断。 [ADR-033 の決定](033-apply-settings-at-once.md#決定)
 - 操作の対象に応じた配置と、既存のキー割当との互換性。 [ADR-013 の決定](013-group-controls-by-task.md#決定) · [ADR-013 の影響](013-group-controls-by-task.md#影響)
 
 ## 参照

@@ -959,20 +959,34 @@ input. See [form text tests](testing.md#form-text-and-search-e29).
 
 ## Settings
 
-**Settings → Settings…** and Ctrl+, open the settings screen. The filter finds
-settings by their labels and raw names. **Commonly used** includes the theme,
-default file picker and Vim key mode. The file picker choices are **Windows
-file picker** and **Built-in file picker**.
+**Settings → Settings…** and Ctrl+, open the settings screen (ADR-033). The
+left pane lists categories: **Commonly used**, Appearance, Windows and tabs,
+Toolbar and sidebar, Reading and navigation, Keyboard, Files and history,
+Document types, Annotations, Printing, LaTeX, AI chat and Advanced. The search
+box above them finds settings by label, raw name and description, from every
+category, grouped under category headings.
 
-The theme picker lists built-in themes, custom themes from the settings file
-and **Follow Windows**. Selecting a theme previews it. **Save** applies the
-choice. **Cancel** or closing the screen restores the saved theme and its
-Windows-following behavior. Theme commands and keyboard shortcuts remain
-available.
+Each setting is a row: its name, a muted description and a control. Bools use
+a switch; values with choices, the theme and the file picker use a drop-down;
+strings and numbers use a text box; colors show a swatch with the text. Arrays
+show a count and **Edit in settings file**. The row's context menu restores
+the default.
+
+Changes apply and save at once; there is no Save or Cancel. Text applies on
+Enter or when the box loses focus, and Esc reverts it. Refused text keeps the
+old value and shows the reason under the row. Esc closes the screen when no
+editor is open. Tab moves through categories, search, rows and buttons; arrow
+keys change the category and Space flips a switch.
+
+**Commonly used** includes the theme, default file picker and Vim key mode.
+The file picker choices are **Windows file picker** and **Built-in file
+picker**. The theme picker lists built-in themes, custom themes from the
+settings file and **Follow Windows**; a pick applies at once. Theme commands
+and keyboard shortcuts remain available.
 
 **Open Settings File** opens the settings file for editing custom themes,
 external viewers and other entries. **Configure Restricted Use…** opens its
-own profile dialog. Both buttons are at the bottom of the settings screen.
+own profile dialog. Both buttons are in the left pane, below the categories.
 
 The app UI uses English. SolokPDF continues to read settings files with
 `UiLanguage`. Windows controls the language of its common dialogs.

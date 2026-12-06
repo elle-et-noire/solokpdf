@@ -28,7 +28,7 @@ Keyboard Shortcuts と Advanced Settings は、Advanced Settings を基準に、
 ## 関連 ADR
 
 - 操作のまとまりと空間の使い方。 [ADR-013 の決定](013-group-controls-by-task.md#決定)
-- アプリ全体の設定への入口。 [ADR-015 の決定](015-centralize-app-settings.md#決定)
+- アプリ全体の設定への入口。 [ADR-015 の決定](015-centralize-app-settings.md#決定)（ADR-033 が置き換え）
 
 ## 参照
 
