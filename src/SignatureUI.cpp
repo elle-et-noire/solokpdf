@@ -342,16 +342,6 @@ int SigBarDy(MainWindow* win) {
     return DpiScaleByDpi(DpiGetForHwnd(win->hwndFrame), kSigBarDy);
 }
 
-// the bar is chrome (ADR-025): the line toward the document
-static void PaintSigBarEdge(MainWindow* win, VirtHostPaintEvent* ev) {
-    if (!DrawsChromeEdge(win, win->sigBarSlot)) {
-        return;
-    }
-    Rect rc = ev->clientRect;
-    int dy = DpiScaleByDpi(DpiGetForHwnd(win->hwndFrame), 1);
-    ev->gfx->FillRect({rc.x, rc.Bottom() - dy, rc.dx, dy}, ThemeChromeEdgeColor());
-}
-
 // the chrome, or a warning color while a signature is invalid or has problems
 static void SigBarColors(SigVerdict verdict, Color& bg, Color& txt) {
     bg = ThemeChromeColor();
@@ -389,7 +379,6 @@ HWND SigBarEnsure(MainWindow* win) {
     if (!host) {
         return nullptr;
     }
-    host->onPaint = MkFunc1(PaintSigBarEdge, win);
     win->sigBar = new SigBar();
     win->sigBar->host = host;
     SigBarUpdate(win);

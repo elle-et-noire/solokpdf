@@ -652,7 +652,6 @@ static const FieldInfo gThemeFields[] = {
     {offsetof(Theme, controlBackgroundColor), SettingType::Color, (intptr_t)""},
     {offsetof(Theme, activeTabBackgroundColor), SettingType::Color, (intptr_t)""},
     {offsetof(Theme, inactiveTabBackgroundColor), SettingType::Color, (intptr_t)""},
-    {offsetof(Theme, chromeBackgroundColor), SettingType::Color, (intptr_t)""},
     {offsetof(Theme, linkColor), SettingType::Color, (intptr_t)""},
     {offsetof(Theme, selectionBackgroundColor), SettingType::Color, (intptr_t)""},
     {offsetof(Theme, selectionTextColor), SettingType::Color, (intptr_t)""},
@@ -680,37 +679,35 @@ static const StructInfo gThemeInfo = {
     sizeof(Theme),
     (u16)dimof(gThemeFields),
     gThemeFields,
-    "Name\0TextColor\0BackgroundColor\0ControlBackgroundColor\0ActiveTabBackgroundColor\0InactiveTabBackgroundColor\0Ch"
-    "romeBackgroundColor\0LinkColor\0SelectionBackgroundColor\0SelectionTextColor\0AccentColor\0TextSelectionColor\0Sea"
-    "rchMatchColor\0CurrentSearchMatchColor\0DisabledTextColor\0DarkerTextColor\0HotBackgroundColor\0EdgeColor\0HotEdge"
-    "Color\0DisabledEdgeColor\0ErrorBackgroundColor\0NotificationBackgroundColor\0NotificationHighlightColor\0Notificat"
-    "ionHighlightTextColor\0HoverPreviewBackgroundColor\0HoverPreviewEdgeColor\0ScrollbarColor\0ScrollbarThumbColor\0Co"
-    "lorizeControls",
+    "Name\0TextColor\0BackgroundColor\0ControlBackgroundColor\0ActiveTabBackgroundColor\0InactiveTabBackgroundColor\0Li"
+    "nkColor\0SelectionBackgroundColor\0SelectionTextColor\0AccentColor\0TextSelectionColor\0SearchMatchColor\0CurrentS"
+    "earchMatchColor\0DisabledTextColor\0DarkerTextColor\0HotBackgroundColor\0EdgeColor\0HotEdgeColor\0DisabledEdgeColo"
+    "r\0ErrorBackgroundColor\0NotificationBackgroundColor\0NotificationHighlightColor\0NotificationHighlightTextColor\0"
+    "HoverPreviewBackgroundColor\0HoverPreviewEdgeColor\0ScrollbarColor\0ScrollbarThumbColor\0ColorizeControls",
     "name shown in the theme picker\0color of text in menus, toolbar, tabs and sidebars\0background color of the "
-    "window around the document and the scrollbars\0background color of dialogs and search fields\0background color of "
-    "the active tab; if empty, the color of the toolbar below it, or the color around the document when the toolbar is "
-    "hidden\0background color of inactive tabs and the title bar; if empty, derived from "
-    "ControlBackgroundColor\0background color of the toolbar, the sidebar and the AI chat panel; if empty, derived "
-    "from BackgroundColor, InactiveTabBackgroundColor and TextColor\0color of clickable links in the UI\0background "
-    "color of selected items; empty derives from the theme\0text color of selected items; empty derives from the "
-    "theme\0color that marks selected items, toggled-on buttons and keyboard focus; if empty, a blue for a light or "
-    "dark theme\0document text selection overlay, #aarrggbb; empty uses the default\0search result overlay, #aarrggbb; "
-    "empty uses the default\0current search result overlay, #aarrggbb; empty uses the default\0color of disabled "
-    "(grayed out) text; if empty, derived from the colors above\0color of secondary / muted text like the page label; "
-    "if empty, derived from the colors above\0background color of a control the mouse is over; if empty, derived from "
-    "the colors above\0color of control borders and separators; if empty, derived from the colors above\0border color "
-    "of a control the mouse is over; if empty, derived from the colors above\0border color of a disabled control; if "
-    "empty, derived from the colors above\0background color of error messages; if empty, derived from the colors "
-    "above\0background color of notification tips; if empty, derived from the colors above\0background color of a "
-    "highlighted notification tip; if empty, derived from the colors above\0text color of a highlighted notification "
-    "tip; if empty, derived from the colors above\0background of the citation hover preview's frame; if empty, pale "
-    "yellow in light themes, HotBackgroundColor in dark ones\0border color of the citation hover preview; if empty, "
-    "uses HotEdgeColor\0background of the overlay scrollbars (Scrollbars = smart or overlay); if empty, the surface "
-    "the bar scrolls: the color around the document, or the chrome in the side panels\0thumb and arrows of the overlay "
-    "scrollbars and lists; if empty, EdgeColor, or DisabledTextColor where EdgeColor is too close to "
-    "ScrollbarColor\0if true, apply the theme colors to Windows controls and window areas too",
+    "window around the document, the toolbar, the sidebar, the active tab and the scrollbars\0background color of "
+    "dialogs and search fields\0background color of the active tab; if empty, the color around the "
+    "document\0background color of inactive tabs and the title bar; if empty, derived from "
+    "ControlBackgroundColor\0color of clickable links in the UI\0background color of selected items; empty derives "
+    "from the theme\0text color of selected items; empty derives from the theme\0color that marks selected items, "
+    "toggled-on buttons and keyboard focus; if empty, a blue for a light or dark theme\0document text selection "
+    "overlay, #aarrggbb; empty uses the default\0search result overlay, #aarrggbb; empty uses the default\0current "
+    "search result overlay, #aarrggbb; empty uses the default\0color of disabled (grayed out) text; if empty, derived "
+    "from the colors above\0color of secondary / muted text like the page label; if empty, derived from the colors "
+    "above\0background color of a control the mouse is over; if empty, derived from the colors above\0color of control "
+    "borders and separators; if empty, derived from the colors above\0border color of a control the mouse is over; if "
+    "empty, derived from the colors above\0border color of a disabled control; if empty, derived from the colors "
+    "above\0background color of error messages; if empty, derived from the colors above\0background color of "
+    "notification tips; if empty, derived from the colors above\0background color of a highlighted notification tip; "
+    "if empty, derived from the colors above\0text color of a highlighted notification tip; if empty, derived from the "
+    "colors above\0background of the citation hover preview's frame; if empty, pale yellow in light themes, "
+    "HotBackgroundColor in dark ones\0border color of the citation hover preview; if empty, uses "
+    "HotEdgeColor\0background of the overlay scrollbars (Scrollbars = smart or overlay); if empty, the surface the bar "
+    "scrolls: the color around the document, or a list's own background\0thumb and arrows of the overlay scrollbars "
+    "and lists; if empty, EdgeColor, or DisabledTextColor where EdgeColor is too close to ScrollbarColor\0if true, "
+    "apply the theme colors to Windows controls and window areas too",
     false};
-static_assert(dimof(gThemeFields) == 29);
+static_assert(dimof(gThemeFields) == 28);
 
 static const FieldInfo gTabFileFields[] = {
     {offsetof(TabFile, path), SettingType::String, (intptr_t)""},
@@ -1534,7 +1531,6 @@ static const FieldInfo gTheme_1_Fields[] = {
     {offsetof(Theme, controlBackgroundColor), SettingType::Color, (intptr_t)""},
     {offsetof(Theme, activeTabBackgroundColor), SettingType::Color, (intptr_t)""},
     {offsetof(Theme, inactiveTabBackgroundColor), SettingType::Color, (intptr_t)""},
-    {offsetof(Theme, chromeBackgroundColor), SettingType::Color, (intptr_t)""},
     {offsetof(Theme, linkColor), SettingType::Color, (intptr_t)""},
     {offsetof(Theme, selectionBackgroundColor), SettingType::Color, (intptr_t)""},
     {offsetof(Theme, selectionTextColor), SettingType::Color, (intptr_t)""},
@@ -1562,37 +1558,35 @@ static const StructInfo gTheme_1_Info = {
     sizeof(Theme),
     (u16)dimof(gTheme_1_Fields),
     gTheme_1_Fields,
-    "Name\0TextColor\0BackgroundColor\0ControlBackgroundColor\0ActiveTabBackgroundColor\0InactiveTabBackgroundColor\0Ch"
-    "romeBackgroundColor\0LinkColor\0SelectionBackgroundColor\0SelectionTextColor\0AccentColor\0TextSelectionColor\0Sea"
-    "rchMatchColor\0CurrentSearchMatchColor\0DisabledTextColor\0DarkerTextColor\0HotBackgroundColor\0EdgeColor\0HotEdge"
-    "Color\0DisabledEdgeColor\0ErrorBackgroundColor\0NotificationBackgroundColor\0NotificationHighlightColor\0Notificat"
-    "ionHighlightTextColor\0HoverPreviewBackgroundColor\0HoverPreviewEdgeColor\0ScrollbarColor\0ScrollbarThumbColor\0Co"
-    "lorizeControls",
+    "Name\0TextColor\0BackgroundColor\0ControlBackgroundColor\0ActiveTabBackgroundColor\0InactiveTabBackgroundColor\0Li"
+    "nkColor\0SelectionBackgroundColor\0SelectionTextColor\0AccentColor\0TextSelectionColor\0SearchMatchColor\0CurrentS"
+    "earchMatchColor\0DisabledTextColor\0DarkerTextColor\0HotBackgroundColor\0EdgeColor\0HotEdgeColor\0DisabledEdgeColo"
+    "r\0ErrorBackgroundColor\0NotificationBackgroundColor\0NotificationHighlightColor\0NotificationHighlightTextColor\0"
+    "HoverPreviewBackgroundColor\0HoverPreviewEdgeColor\0ScrollbarColor\0ScrollbarThumbColor\0ColorizeControls",
     "name shown in the theme picker\0color of text in menus, toolbar, tabs and sidebars\0background color of the "
-    "window around the document and the scrollbars\0background color of dialogs and search fields\0background color of "
-    "the active tab; if empty, the color of the toolbar below it, or the color around the document when the toolbar is "
-    "hidden\0background color of inactive tabs and the title bar; if empty, derived from "
-    "ControlBackgroundColor\0background color of the toolbar, the sidebar and the AI chat panel; if empty, derived "
-    "from BackgroundColor, InactiveTabBackgroundColor and TextColor\0color of clickable links in the UI\0background "
-    "color of selected items; empty derives from the theme\0text color of selected items; empty derives from the "
-    "theme\0color that marks selected items, toggled-on buttons and keyboard focus; if empty, a blue for a light or "
-    "dark theme\0document text selection overlay, #aarrggbb; empty uses the default\0search result overlay, #aarrggbb; "
-    "empty uses the default\0current search result overlay, #aarrggbb; empty uses the default\0color of disabled "
-    "(grayed out) text; if empty, derived from the colors above\0color of secondary / muted text like the page label; "
-    "if empty, derived from the colors above\0background color of a control the mouse is over; if empty, derived from "
-    "the colors above\0color of control borders and separators; if empty, derived from the colors above\0border color "
-    "of a control the mouse is over; if empty, derived from the colors above\0border color of a disabled control; if "
-    "empty, derived from the colors above\0background color of error messages; if empty, derived from the colors "
-    "above\0background color of notification tips; if empty, derived from the colors above\0background color of a "
-    "highlighted notification tip; if empty, derived from the colors above\0text color of a highlighted notification "
-    "tip; if empty, derived from the colors above\0background of the citation hover preview's frame; if empty, pale "
-    "yellow in light themes, HotBackgroundColor in dark ones\0border color of the citation hover preview; if empty, "
-    "uses HotEdgeColor\0background of the overlay scrollbars (Scrollbars = smart or overlay); if empty, the surface "
-    "the bar scrolls: the color around the document, or the chrome in the side panels\0thumb and arrows of the overlay "
-    "scrollbars and lists; if empty, EdgeColor, or DisabledTextColor where EdgeColor is too close to "
-    "ScrollbarColor\0if true, apply the theme colors to Windows controls and window areas too",
+    "window around the document, the toolbar, the sidebar, the active tab and the scrollbars\0background color of "
+    "dialogs and search fields\0background color of the active tab; if empty, the color around the "
+    "document\0background color of inactive tabs and the title bar; if empty, derived from "
+    "ControlBackgroundColor\0color of clickable links in the UI\0background color of selected items; empty derives "
+    "from the theme\0text color of selected items; empty derives from the theme\0color that marks selected items, "
+    "toggled-on buttons and keyboard focus; if empty, a blue for a light or dark theme\0document text selection "
+    "overlay, #aarrggbb; empty uses the default\0search result overlay, #aarrggbb; empty uses the default\0current "
+    "search result overlay, #aarrggbb; empty uses the default\0color of disabled (grayed out) text; if empty, derived "
+    "from the colors above\0color of secondary / muted text like the page label; if empty, derived from the colors "
+    "above\0background color of a control the mouse is over; if empty, derived from the colors above\0color of control "
+    "borders and separators; if empty, derived from the colors above\0border color of a control the mouse is over; if "
+    "empty, derived from the colors above\0border color of a disabled control; if empty, derived from the colors "
+    "above\0background color of error messages; if empty, derived from the colors above\0background color of "
+    "notification tips; if empty, derived from the colors above\0background color of a highlighted notification tip; "
+    "if empty, derived from the colors above\0text color of a highlighted notification tip; if empty, derived from the "
+    "colors above\0background of the citation hover preview's frame; if empty, pale yellow in light themes, "
+    "HotBackgroundColor in dark ones\0border color of the citation hover preview; if empty, uses "
+    "HotEdgeColor\0background of the overlay scrollbars (Scrollbars = smart or overlay); if empty, the surface the bar "
+    "scrolls: the color around the document, or a list's own background\0thumb and arrows of the overlay scrollbars "
+    "and lists; if empty, EdgeColor, or DisabledTextColor where EdgeColor is too close to ScrollbarColor\0if true, "
+    "apply the theme colors to Windows controls and window areas too",
     false};
-static_assert(dimof(gTheme_1_Fields) == 29);
+static_assert(dimof(gTheme_1_Fields) == 28);
 
 static const FieldInfo gThemesFields[] = {
     {offsetof(Themes, themes), SettingType::Array, (intptr_t)&gTheme_1_Info},

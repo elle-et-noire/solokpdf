@@ -2895,18 +2895,15 @@ static void CreateFrameLayout(MainWindow* win) {
     FrameSyncSplitters(win);
 }
 
-// the side panels' splitters are chrome; the line on their document side
-// sets the panel off from the document
+// the side panels' splitters take the panels' color
 static void UpdateChromeSplitters(MainWindow* win) {
     Color bg = ThemeChromeColor();
     Color hover = ThemeHoverColorOn(bg);
-    Color edge = ThemeChromeEdgeColor();
     VirtSplitter* splitters[] = {win->sidebarSplitter, win->aiChatSplitter};
     for (VirtSplitter* splitter : splitters) {
         if (splitter) {
             splitter->SetColor(kColSplitterBg, bg);
             splitter->SetColor(kColSplitterBgHover, hover);
-            splitter->SetColor(kColSplitterEdge, edge);
         }
     }
 }
@@ -2916,59 +2913,14 @@ static bool IsShown(ILayout* slot) {
 }
 
 // The selected tab and a hot or open menu join the surface right below the
-// tab strip (ADR-025): the toolbar's chrome, the signature bar's color (a
-// warning one too), or the canvas.
+// tab strip: the signature bar's color (a warning one too) when it is right
+// below, else the canvas.
 Color StripSelectedColor(MainWindow* win) {
     Color below = ThemeCanvasColor();
-    if (IsShown(win->toolbarTopSlot)) {
-        below = ThemeChromeColor();
-    } else if (IsShown(win->sigBarSlot)) {
+    if (!IsShown(win->toolbarTopSlot) && IsShown(win->sigBarSlot)) {
         below = SigBarBgColor(win);
     }
     return ThemeActiveTabColorOn(below);
-}
-
-// the lowest shown strip of the chrome stacked above the document
-static ILayout* LowestChromeStrip(MainWindow* win) {
-    VBox* chrome = win->chromeLayout;
-    if (!chrome) {
-        return nullptr;
-    }
-    ILayout* lowest = nullptr;
-    int n = chrome->LayoutChildCount();
-    for (int i = 0; i < n; i++) {
-        ILayout* strip = chrome->LayoutChildAt(i);
-        if (strip == win->frameLayout) {
-            break;
-        }
-        if (!IsCollapsed(strip)) {
-            lowest = strip;
-        }
-    }
-    return lowest;
-}
-
-// Whether the strip in slot draws the line toward the document (ADR-025): in
-// the stack above the document only the lowest one does, so the stack shows
-// one line (the toolbar over the signature bar). A strip outside that stack
-// (bottom, overlay) always does.
-bool DrawsChromeEdge(MainWindow* win, ILayout* slot) {
-    if (!IsShown(slot)) {
-        return true;
-    }
-    return LowestChromeStrip(win) == slot;
-}
-
-// a strip that starts or stops being the lowest repaints its line
-static void UpdateChromeEdge(MainWindow* win) {
-    ILayout* lowest = LowestChromeStrip(win);
-    if (lowest == win->chromeEdgeStrip) {
-        return;
-    }
-    win->chromeEdgeStrip = lowest;
-    if (win->hwndToolbar) {
-        HwndInvalidate(win->hwndToolbar);
-    }
 }
 
 static void UpdateSelectedTabColor(MainWindow* win) {
@@ -7720,7 +7672,6 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
     SetVis(win->sigBarSlot, showSigBar);
     win->sigBarSlot->dy = sigBarDy;
     UpdateSelectedTabColor(win);
-    UpdateChromeEdge(win);
     // the page info bar: a row of its own, or over the bottom of the canvas
     bool infoBarRow = !favAsTab && PageInfoBarTakesRow(win);
     bool infoBarOverlay = !favAsTab && PageInfoBarOverlays(win);
@@ -7809,10 +7760,7 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
     win->sidebarSlot->dx = sidebarDxApplied;
     win->aiChatSlot->dx = aiChatDx;
     if (win->frameLayout) {
-        bool onRight = SidebarOnRightLayout();
-        win->frameLayout->rtl = onRight;
-        win->sidebarSplitter->edge = onRight ? SplitterEdge::Start : SplitterEdge::End;
-        win->aiChatSplitter->edge = onRight ? SplitterEdge::End : SplitterEdge::Start;
+        win->frameLayout->rtl = SidebarOnRightLayout();
     }
 
     // chrome HWNDs only move when updateToolbars (splitter drag skips them)

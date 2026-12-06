@@ -3175,17 +3175,6 @@ static void PaintToolbarBackground(MainWindow*, VirtHostPaintEvent* ev) {
     ev->gfx->FillRect(ev->clientRect, TbBgColor());
 }
 
-// the line between the toolbar and the document, on the document's side
-static void PaintToolbarEdge(MainWindow* win, VirtHostPaintEvent* ev) {
-    if (!DrawsChromeEdge(win, win->toolbarTopSlot)) {
-        return;
-    }
-    Rect rc = ev->clientRect;
-    int dy = DpiScale(1);
-    int y = ToolbarAtBottom() ? rc.y : (rc.Bottom() - dy);
-    ev->gfx->FillRect({rc.x, y, rc.dx, dy}, ThemeChromeEdgeColor());
-}
-
 static const WStr kToolbarHostClass = WStrL(L"SUMATRA_VIRT_TOOLBAR");
 
 void CreateToolbar(MainWindow* win) {
@@ -3215,7 +3204,6 @@ void CreateToolbar(MainWindow* win) {
         return;
     }
     host->onPaintBackground = MkFunc1(PaintToolbarBackground, win);
-    host->onPaint = MkFunc1(PaintToolbarEdge, win);
     host->onTimer = MkFunc1(OnToolbarTimer, win);
     host->onMouseMove = MkFunc1(OnToolbarMouseMove, win);
     host->onMouseLeave = MkFunc0(OnToolbarMouseLeave, win);

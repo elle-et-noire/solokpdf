@@ -144,22 +144,17 @@ struct Theme {
     Str name;
     // color of text in menus, toolbar, tabs and sidebars
     ParsedColor textColor;
-    // background color of the window around the document and the
-    // scrollbars
+    // background color of the window around the document, the toolbar, the
+    // sidebar, the active tab and the scrollbars
     ParsedColor backgroundColor;
     // background color of dialogs and search fields
     ParsedColor controlBackgroundColor;
-    // background color of the active tab; if empty, the color of the
-    // toolbar below it, or the color around the document when the toolbar
-    // is hidden
+    // background color of the active tab; if empty, the color around the
+    // document
     ParsedColor activeTabBackgroundColor;
     // background color of inactive tabs and the title bar; if empty,
     // derived from ControlBackgroundColor
     ParsedColor inactiveTabBackgroundColor;
-    // background color of the toolbar, the sidebar and the AI chat panel;
-    // if empty, derived from BackgroundColor, InactiveTabBackgroundColor
-    // and TextColor
-    ParsedColor chromeBackgroundColor;
     // color of clickable links in the UI
     ParsedColor linkColor;
     // background color of selected items; empty derives from the theme
@@ -213,7 +208,7 @@ struct Theme {
     ParsedColor hoverPreviewEdgeColor;
     // background of the overlay scrollbars (Scrollbars = smart or
     // overlay); if empty, the surface the bar scrolls: the color around
-    // the document, or the chrome in the side panels
+    // the document, or a list's own background
     ParsedColor scrollbarColor;
     // thumb and arrows of the overlay scrollbars and lists; if empty,
     // EdgeColor, or DisabledTextColor where EdgeColor is too close to

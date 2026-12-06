@@ -253,8 +253,8 @@ and only unselected tabs as boxes, so the unselected ones stood out. As in
 Chrome, the title bar, tab strip, caption buttons and window border now take
 `InactiveTabBackgroundColor` (`ThemeTabStripColor`); unselected tabs merge into
 it (a hovered one shows a faint box). The selected tab takes the surface below
-it: the toolbar's chrome, the signature bar's color (its warning yellow or
-red too), or with neither at the top the canvas, so the tab joins the document
+it: the canvas, or the signature bar's color (its warning yellow or red too)
+when that bar sits right below the strip, so the tab joins the document
 (upstream: `ControlBackgroundColor`).
 `ActiveTabBackgroundColor` now defaults to that; the built-in themes no longer
 set it. Greeny's and Light Warm's `InactiveTabBackgroundColor` now sit
@@ -278,9 +278,8 @@ as wide as the ✕ (12 units). The ✕ of notifications, Home thumbnails, Keyboa
 Shortcuts and the signature bar is the same icon.
 
 The menu bar beside the tabs takes the title bar color and `TextColor`; a
-hovered or open menu takes the selected tab's color (`StripSelectedColor`),
-so it is the canvas with the toolbar hidden. The native menu bar above the
-tabs (tabs not in the title bar) follows the same rule in every theme except
+hovered or open menu takes the selected tab's color (`StripSelectedColor`).
+The native menu bar above the tabs (tabs not in the title bar) follows the same rule in every theme except
 high contrast; in an inactive window its text is `DarkerTextColor`, as Windows
 mutes it, lifted to contrast 4.5 on the tab strip (or the text's own, if
 lower; before: 3.4 in Gruvbox Light). Upstream let darkmodelib
@@ -288,17 +287,13 @@ draw it as a box in `ControlBackgroundColor` with `DarkerTextColor`, and left
 the native one to Windows in the default theme.
 
 The toolbar, the sidebar (every view, splitters included) and the AI Chat
-panel are one chrome surface, a step off the canvas (ADR-025,
-`ThemeChromeColor`). `ChromeBackgroundColor` (new theme field) sets it; empty,
-it is the canvas mixed toward white on a dark canvas, toward black on a light
-one, by the first 1% step that stands out from the canvas and the tab strip by
-contrast 1.10 and from raised parts by 1.05. If text would drop below 4.5 (or
-the theme's own text-on-canvas contrast, if lower), it goes the other way
-(Solarized Dark and Greeny go darker). High contrast uses the window color.
-A 1 px line (`ThemeChromeEdgeColor`: `EdgeColor` mixed toward the text until
-contrast 1.5 with the chrome) parts the toolbar and the panels from the
-document. The page and its surroundings keep the canvas color, with no frame
-or shadow. The panels' search fields and AI Chat's inputs take
+panel, the chrome (`ThemeChromeColor`), take the canvas color, as the page and
+its surroundings do, with no line between them and the document and no frame
+or shadow around the page (ADR-028). From 2026-12-05 to 2026-12-06 (ADR-025)
+they were a separate surface a step off the canvas with a 1 px line toward the
+document; its `ChromeBackgroundColor` theme field is gone, and a custom theme
+that still sets it loads with the key ignored. The panels' search fields and
+AI Chat's inputs take
 `ControlBackgroundColor` when the theme sets it, else the chrome
 (`ThemeChromeFieldColor`); they and the Bookmarks and Favorites trees have a
 6×4 DIP margin (upstream: flush with the panel's edges). AI Chat's transcript
@@ -311,18 +306,17 @@ hovered bookmark or favorite fills its row with the hover color below
 take the chrome too (upstream: `ControlBackgroundColor`). A layer's check box or
 radio button is the chrome's own, dimmed when the layer is locked (before: a
 13 DIP outline in the text color). Muted texts are lifted to stay readable
-on the chrome as on dialogs. The signature bar below the toolbar is chrome,
-with the chrome line at its document side (upstream: `ControlBackgroundColor`,
-no line). Only the lowest strip above the document draws that line, so the
-toolbar over the signature bar shows one. The compact find bar is chrome while it sits on the toolbar row, and
-the raised color while the toolbar is hidden and it floats over the document
-(upstream: `ControlBackgroundColor`).
+on the chrome as on dialogs. The signature bar below the toolbar is chrome
+too (upstream: `ControlBackgroundColor`). The compact find bar is chrome while
+it sits on the toolbar row, and the raised color while the toolbar is hidden
+and it floats over the document (upstream: `ControlBackgroundColor`).
 
 The page and chapter boxes, the panels' search fields, the find bar's field and
 AI Chat's fields, drop-downs and buttons share one look (ADR-024,
 `ChromeCtrl.h`): a line of the UI font plus 4 DIP above and below, text 6 DIP
-from the edge (buttons 12), a 1 DIP outline in the chrome line color with 4 DIP
-corners. Under the mouse a field's outline turns the hover edge, a drop-down or
+from the edge (buttons 12), a 1 DIP outline (`ThemeCtrlEdgeOn`: `EdgeColor`
+mixed toward the text until contrast 1.5 with the surface) with 4 DIP corners.
+Under the mouse a field's outline turns the hover edge, a drop-down or
 button takes the hover gray step, pressed the pressed step; keyboard focus is a
 2 DIP ring in the accent; disabled takes the disabled outline and text. The
 redrawn dialogs' and Save Image's buttons are these buttons on the dialog
@@ -467,8 +461,7 @@ Toolbar buttons light up in a rounded box 2 DIP inside their neighbors and 4
 DIP inside the bar's top and bottom (upstream: the full button, edge to edge).
 
 Splitters (sidebar, AI chat) take the panel's color, without upstream's
-darker bar; it shows while hovered or dragged. The sidebar's and AI chat's draw
-the chrome line on the document side.
+darker bar; it shows while hovered or dragged.
 
 17 themes got a new strip color: one step darker than the toolbar (contrast at
 least 1.18, OKLCH lightness step at most 0.11), taken from the theme's own
@@ -604,42 +597,42 @@ The accent is not the app icon's yellow of reading progress and search matches
 (`ThemeAccentColor`); text selection on the page, search matches and
 annotation colors keep their own colors.
 
-| Theme                | `AccentColor` | Selection on chrome | On canvas / dialogs |
-| -------------------- | ------------- | ------------------- | ------------------- |
-| Light                | #0f6cbd       | #b5cadd             | #bed3e6             |
-| Dark                 | #4c9ee8       | #2c3b49             | #122638             |
-| Light Warm           | #0b62c4       | #aebfcc             | #bac9d5             |
-| Light Gray           | #1f5fbf       | #a4b3ca             | #bdcbe1             |
-| Dark from 3.5        | #5aa8d8       | #374f5d             | #304856             |
-| Charcoal             | #3794ff       | #3b516c             | #2f435b             |
-| Solarized Light      | #268bd2       | #b7cfd6             | #c3d9de             |
-| Solarized Dark       | #268bd2       | #083950             | #09415a             |
-| Dracula              | #bd93f9       | #554f6b             | #413c57             |
-| Nebula               | #91ddff       | #2b3349             | #232d44             |
-| Greeny               | #a2e53b       | #577131             | #5e7a34             |
-| Choco                | #6c6cf0       | #42314b             | #3c2a44             |
-| Choco Navy           | #5fa8d3       | #213a4d             | #193447             |
-| Purpy                | #c792ea       | #4d3756             | #462f50             |
-| Purpy Slate          | #c792ea       | #443d52             | #3c354b             |
-| One Dark             | #61afef       | #3f5061             | #324254             |
-| Monokai              | #ae81ff       | #564c64             | #41394c             |
-| Nord                 | #88c0d0       | #43515e             | #3c4956             |
-| GitHub Dark          | #388bfd       | #203553             | #172d4c             |
-| Catppuccin Mocha     | #89b4fa       | #373e55             | #2e354d             |
-| Tokyo Night          | #7aa2f7       | #3d455c             | #2b334c             |
-| Gruvbox              | #4a8fe0       | #374658             | #2f3f50             |
-| Night Owl            | #82aaff       | #304661             | #172f4c             |
-| Ayu                  | #59c2ff       | #223544             | #182d3c             |
-| Palenight            | #82aaff       | #45506c             | #38425f             |
-| Catppuccin Latte     | #1e66f5       | #b4c7ec             | #bfd1f5             |
-| Catppuccin Frappe    | #8caaee       | #47506a             | #404863             |
-| Catppuccin Macchiato | #8aadf4       | #3c445e             | #343c58             |
-| Gruvbox Light        | #076678       | #bdcaaf             | #c8d4b6             |
-| Everforest Light     | #3a94c5       | #b8cfd2             | #c4dada             |
-| Rose Pine Dawn       | #8a5cc4       | #d4c4d9             | #decee3             |
-| Sepia                | #0b62c4       | #b7c4cb             | #c3cfd4             |
+| Theme                | `AccentColor` | Selection on canvas |
+| -------------------- | ------------- | ------------------- |
+| Light                | #0f6cbd       | #bed3e6             |
+| Dark                 | #4c9ee8       | #122638             |
+| Light Warm           | #0b62c4       | #bac9d5             |
+| Light Gray           | #1f5fbf       | #bdcbe1             |
+| Dark from 3.5        | #5aa8d8       | #304856             |
+| Charcoal             | #3794ff       | #2f435b             |
+| Solarized Light      | #268bd2       | #c3d9de             |
+| Solarized Dark       | #268bd2       | #09415a             |
+| Dracula              | #bd93f9       | #413c57             |
+| Nebula               | #91ddff       | #232d44             |
+| Greeny               | #a2e53b       | #5e7a34             |
+| Choco                | #6c6cf0       | #3c2a44             |
+| Choco Navy           | #5fa8d3       | #193447             |
+| Purpy                | #c792ea       | #462f50             |
+| Purpy Slate          | #c792ea       | #3c354b             |
+| One Dark             | #61afef       | #324254             |
+| Monokai              | #ae81ff       | #41394c             |
+| Nord                 | #88c0d0       | #3c4956             |
+| GitHub Dark          | #388bfd       | #172d4c             |
+| Catppuccin Mocha     | #89b4fa       | #2e354d             |
+| Tokyo Night          | #7aa2f7       | #2b334c             |
+| Gruvbox              | #4a8fe0       | #2f3f50             |
+| Night Owl            | #82aaff       | #172f4c             |
+| Ayu                  | #59c2ff       | #182d3c             |
+| Palenight            | #82aaff       | #38425f             |
+| Catppuccin Latte     | #1e66f5       | #bfd1f5             |
+| Catppuccin Frappe    | #8caaee       | #404863             |
+| Catppuccin Macchiato | #8aadf4       | #343c58             |
+| Gruvbox Light        | #076678       | #c8d4b6             |
+| Everforest Light     | #3a94c5       | #c4dada             |
+| Rose Pine Dawn       | #8a5cc4       | #decee3             |
+| Sepia                | #0b62c4       | #c3cfd4             |
 
-On the chrome, the canvas and the raised surface of every built-in theme the
+On the canvas and the raised surface of every built-in theme the
 fill stands out by 1.35 to 1.39, its text by 4.69 or more and its outline by
 3.00 or more; the Debug unit tests check those floors. The accents come from
 each theme's palette where one fits (Solarized's blue, Dracula's purple,
@@ -688,9 +681,8 @@ keys go.
 
 Added 2026-10-27.
 
-Home and the area around PDF pages use the theme's `BackgroundColor`; the
-toolbar and side panels take the chrome color (see [Chrome-style
-tabs](#chrome-style-tabs)). With
+Home, the area around PDF pages, the toolbar and the side panels use the
+theme's `BackgroundColor` (see [Chrome-style tabs](#chrome-style-tabs)). With
 `DocumentColorsFollowTheme = off`, pages retain document colors. With `smart`,
 pages use theme text and background colors while embedded images retain their
 colors. With `legacy`, images are recolored too. Shift+I swaps page colors for
@@ -788,7 +780,7 @@ with a size grip that resizes the frame when it isn't maximized.
 - Every theme, Light and Dark included, tints the bars: `ScrollbarColor` and
   `ScrollbarThumbColor` (new theme fields), by default the color of the
   surface the bar scrolls: the canvas; a list's or tree's background (the
-  chrome in the sidebar views, the raised color in the command palette); the
+  canvas in the sidebar views, the raised color in the command palette); the
   transcript's background in AI Chat
   and a palette color: `EdgeColor`, or `DisabledTextColor` where `EdgeColor`'s
   contrast with the track is under 1.5 (custom themes only).

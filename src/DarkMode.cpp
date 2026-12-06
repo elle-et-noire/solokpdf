@@ -189,7 +189,6 @@ void ThemeApplyPlatformColors() {
 
     gColsSplitter[kColSplitterBg] = ctlBg;
     gColsSplitter[kColSplitterBgHover] = ThemeHoverColorOn(ctlBg);
-    gColsSplitter[kColSplitterEdge] = edge;
     gColsFill[kColFillBg] = ctlBg;
     gColsLine[kColLineFg] = edge;
 

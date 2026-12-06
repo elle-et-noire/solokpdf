@@ -683,7 +683,7 @@ static void PositionFindBar(FindBarWnd* bar) {
     SetWindowPos(bar->hwnd, AppWindowZOrder(bar->hwnd, HWND_TOP), r.x, r.y, r.dx, r.dy, SWP_NOACTIVATE);
 
     // on the toolbar's row the bar is chrome; without the toolbar it floats
-    // over the document as a raised surface (ADR-025)
+    // over the document as a raised surface
     WinSurface surface = btn.IsEmpty() ? WinSurface::Raised : WinSurface::Chrome;
     if (bar->surface != surface) {
         bar->surface = surface;

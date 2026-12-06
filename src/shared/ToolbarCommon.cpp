@@ -52,7 +52,7 @@ ToolbarButtonInfo gCustomButtons[kMaxCustomButtons + 1];
 
 static int gCustomButtonsCount = 0;
 
-// the chrome, as the selected tab above it (ADR-025)
+// the canvas, as the selected tab above it: one surface with the document
 Color TbBgColor() {
     return ThemeChromeColor();
 }

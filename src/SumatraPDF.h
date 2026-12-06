@@ -77,7 +77,6 @@ bool AreLoadThreadsActive();
 // with their panes)
 void FrameSyncSplitters(MainWindow*);
 Color StripSelectedColor(MainWindow*);
-bool DrawsChromeEdge(MainWindow*, ILayout* slot);
 void UpdateSidebarOverlay(MainWindow*, SidebarOverlayUpdate);
 void SetAnnotCreateArgs(AnnotCreateArgs&, CustomCommand*);
 void BeginPdfEditOperation(MainWindow*, const char* name);

@@ -2559,21 +2559,6 @@ void VirtSplitter::Paint(VirtPaintCtx& ctx) {
     // blends into the panel; shown only while hovered or dragged
     bool hot = isDragging || (flags & vwfHovered);
     ctx.gfx->FillRect(ctx.bounds, hot ? GetColor(kColSplitterBgHover) : bg);
-    if (edge == SplitterEdge::None) {
-        return;
-    }
-    Rect r = ctx.bounds;
-    int t = DpiScaleByDpi(DpiGetForHwnd(GetHwnd()), 1);
-    bool vert = type == SplitterType::Vert;
-    bool end = edge == SplitterEdge::End;
-    if (vert) {
-        r.x = end ? r.x + r.dx - t : r.x;
-        r.dx = t;
-    } else {
-        r.y = end ? r.y + r.dy - t : r.y;
-        r.dy = t;
-    }
-    ctx.gfx->FillRect(r, GetColor(kColSplitterEdge));
 }
 
 void VirtSplitter::OnMouseDown(VirtMouseEvent* ev) {

@@ -1143,9 +1143,6 @@ bool ThemeHighContrast_UnitTest() {
         SetInvertPageColors(false);
     }
     gUseHighContrast = false;
-    SetColorText(theme.chromeBackgroundColor, StrL("#123456"));
-    ok &= ThemeChromeColor() == MkRgb(0x12, 0x34, 0x56);
-    FreeColorText(theme.chromeBackgroundColor);
     SetColorText(theme.selectionBackgroundColor, StrL("#ffffff"));
     Color selectedBg = ThemeSelectionBg(kColBlack);
     ok &= selectedBg == kColWhite;
@@ -1620,54 +1617,9 @@ Color ThemeTabStripColor() {
     return res == kColorUnset ? strip : res;
 }
 
-// the chrome against the canvas and the tab strip: one step off each
-constexpr float kChromeStep = 1.10f;
-// the chrome against the raised surface: Fluent's light layer step
-constexpr float kMinChromeRaisedContrast = 1.05f;
-
-// The first color from the canvas toward `to` that stands apart from the
-// canvas, the tab strip and the raised surface; kColorUnset if the text drops
-// under minText on the way.
-static Color ChromeToward(Color to, Color text, float minText) {
-    Color canvas = ThemeCanvasColor();
-    Color strip = ThemeTabStripColor();
-    Color raised = ThemeRaisedColor();
-    for (float t = kSelectionMixStep; t < 1.0f; t += kSelectionMixStep) {
-        Color c = MixColors(canvas, to, t);
-        if (ContrastRatio(text, c) < minText) {
-            return kColorUnset;
-        }
-        bool apart = ContrastRatio(c, canvas) >= kChromeStep && ContrastRatio(c, strip) >= kChromeStep &&
-                     ContrastRatio(c, raised) >= kMinChromeRaisedContrast;
-        if (apart) {
-            return c;
-        }
-    }
-    return kColorUnset;
-}
-
-// The toolbar and the side panels (ADR-025): ChromeBackgroundColor, else the
-// canvas mixed toward white in a dark theme (black in a light one) until it
-// stands apart from its neighbors, while the text keeps 4.5:1 (or the
-// canvas's own ratio, Solarized Dark); the other way if that side has no room.
-// A black canvas (Dark) only has the lighter side.
+// The toolbar and the side panels share the canvas (ADR-028).
 Color ThemeChromeColor() {
-    if (gUseHighContrast) {
-        return SysWindowBgColor();
-    }
-    ParsedColor* own = GetParsedColor(gCurrentTheme->chromeBackgroundColor);
-    if (own->parsedOk) {
-        return own->col;
-    }
-    Color canvas = ThemeCanvasColor();
-    Color text = ThemeWindowTextColor();
-    float minText = std::min(kMinSecondaryTextContrast, ContrastRatio(text, canvas));
-    bool dark = !IsLightColor(canvas);
-    Color res = ChromeToward(dark ? kColWhite : kColBlack, text, minText);
-    if (res == kColorUnset) {
-        res = ChromeToward(dark ? kColBlack : kColWhite, text, minText);
-    }
-    return res == kColorUnset ? canvas : res;
+    return ThemeCanvasColor();
 }
 
 // a field on the chrome (a search box, the page number): the theme's
@@ -1680,7 +1632,7 @@ Color ThemeChromeFieldColor() {
     return own->parsedOk ? own->col : ThemeChromeColor();
 }
 
-// the line between the chrome and the document
+// a control's outline against its surface
 constexpr float kMinChromeEdgeContrast = 1.5f;
 
 // EdgeColor, mixed toward the text color until it shows on bg by
@@ -1700,12 +1652,13 @@ Color ThemeCtrlEdgeOn(Color bg) {
     return text;
 }
 
+// control outlines on the chrome and the floating sidebar's edge
 Color ThemeChromeEdgeColor() {
     return ThemeCtrlEdgeOn(ThemeChromeColor());
 }
 
-// The selected tab joins the surface right below it: the toolbar's chrome, or
-// the canvas with the toolbar hidden.
+// The selected tab joins the surface right below it: the canvas, or the
+// signature bar's warning color.
 Color ThemeActiveTabColorOn(Color below) {
     return gUseHighContrast ? SysWindowBgColor() : GetThemeCol(gCurrentTheme->activeTabBackgroundColor, below);
 }
@@ -1836,7 +1789,7 @@ bool ThemeTintsScrollbars() {
 }
 
 // A bar's track: the theme's ScrollbarColor, else the surface the bar scrolls
-// (the canvas, or the chrome in the side panels)
+// (the canvas, or a list's own background)
 Color ThemeScrollbarColorOn(Color surface) {
     return GetThemeCol(gCurrentTheme->scrollbarColor, IsSpecialColor(surface) ? ThemeCanvasColor() : surface);
 }
@@ -2065,11 +2018,8 @@ bool ThemeAllColors_UnitTest() {
         Color text = ThemeWindowTextColor();
         Color accent = ThemeStateAccentColor();
         AuditSurface surfaces[] = {
-            {"canvas", ThemeCanvasColor(), false, true},
-            {"chrome", ThemeChromeColor(), false, true},
-            {"field", ThemeChromeFieldColor(), false, true},
-            {"raised", ThemeRaisedColor(), false, true},
-            {"dialog", ThemeWindowControlBackgroundColor(), true, true},
+            {"canvas", ThemeCanvasColor(), false, true},   {"field", ThemeChromeFieldColor(), false, true},
+            {"raised", ThemeRaisedColor(), false, true},   {"dialog", ThemeWindowControlBackgroundColor(), true, true},
             {"strip", ThemeTabStripColor(), false, false},
         };
         for (const AuditSurface& s : surfaces) {

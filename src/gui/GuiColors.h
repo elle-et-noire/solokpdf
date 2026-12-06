@@ -86,8 +86,6 @@ extern Color gColsListBox[kColListCount];
 enum {
     kColSplitterBg,
     kColSplitterBgHover,
-    // the line on VirtSplitter::edge
-    kColSplitterEdge,
     kColSplitterCount,
 };
 extern Color gColsSplitter[kColSplitterCount];

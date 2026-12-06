@@ -577,13 +577,6 @@ enum class SplitterType {
     Vert,
 };
 
-// the side of a splitter that borders the document: left / top is Start
-enum class SplitterEdge {
-    None,
-    Start,
-    End,
-};
-
 // The drag handle between two panes, e.g. the sidebar and the document. While
 // dragging it captures the mouse; a non-live splitter shows a dotted popup
 // where the split would land and only moves the panes on release.
@@ -603,8 +596,6 @@ struct VirtSplitter : VirtCtrl {
     SplitterType type = SplitterType::Horiz;
     // false: the panes only move when the drag ends
     bool isLive = true;
-    // a side that borders the document gets a line in kColSplitterEdge
-    SplitterEdge edge = SplitterEdge::None;
     // colors: kColSplitterBg
     // how thick the bar is; the other axis is stretched by the layout.
     // 0 keeps whatever bounds it was given

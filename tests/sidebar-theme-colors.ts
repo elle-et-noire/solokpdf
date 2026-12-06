@@ -1,17 +1,15 @@
-// The sidebar keeps the chrome color after a theme switch (T). darkmodelib
-// recolored the tree with its own colors after we had set ours. ADR-025: the
-// toolbar, both trees and the selected tab share that color, which differs
-// from the canvas, and a line sets the toolbar off from the document. The
-// bookmarks tree's scrollbar track takes it too, not the canvas color. With
-// the signature bar below the toolbar the stack shows one line, the bar's;
-// with the toolbar hidden the selected tab takes the bar's warning color.
+// The sidebar keeps the canvas color after a theme switch (T). darkmodelib
+// recolored the tree with its own colors after we had set ours. ADR-028: the
+// toolbar, both trees, the sidebar's splitter, the selected tab and the
+// bookmarks tree's scrollbar track take the canvas color, and no line sets
+// the toolbar or the signature bar off from the document. With the toolbar
+// hidden the selected tab takes the signature bar's warning color.
 // Bookmark page numbers take the muted text color, not the titles' (ADR-024).
 //
 // Run: bun tests/sidebar-theme-colors.ts [--no-build]
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { ControlCommand } from "./control";
 import { makeCert, writeEutlCache, writeSignedPdf } from "./pki-chain";
 import { assemblePdf, cmdId, runStandalone, SETTINGS_FILE, tmpPath, USE_NG } from "./util";
 import { findSidebarTree } from "./sidebar-tree";
@@ -23,6 +21,7 @@ import {
   getClassName,
   getClientRect,
   getParentWindow,
+  getWindowRect,
   isWindowVisible,
   readWindowDCRow,
   sendMessage,
@@ -83,7 +82,7 @@ async function waitSame(tree: number, other: number): Promise<[number, number]> 
   return s;
 }
 
-// the toolbar's empty right end, and its bottom row: the line to the document
+// the toolbar's empty right end, and its bottom row next to the document
 function sampleToolbar(toolbar: number): { bg: number; edge: number } {
   const r = getClientRect(toolbar);
   const [bg] = readWindowDCRow(toolbar, r.right - 5, 2, 1);
@@ -92,9 +91,9 @@ function sampleToolbar(toolbar: number): { bg: number; edge: number } {
   return { bg, edge };
 }
 
-// how many pixels of the tree's vertical overlay bar are the chrome color and
-// how many the canvas's; null while the bar isn't shown
-function barColors(pid: number, tree: number, chrome: number, canvas: number) {
+// how many pixels of the tree's vertical overlay bar are the canvas color;
+// null while the bar isn't shown
+function barColors(pid: number, tree: number, canvas: number) {
   const bar = overlayScrollbarWindows(pid).find((h) => {
     if (!isWindowVisible(h) || getParentWindow(h) !== tree) return false;
     const r = getClientRect(h);
@@ -102,24 +101,34 @@ function barColors(pid: number, tree: number, chrome: number, canvas: number) {
   });
   const cap = bar ? captureWindowPixels(bar, "window") : null;
   if (!cap) return null;
-  let onChrome = 0;
   let onCanvas = 0;
   for (let i = 0; i < cap.data.length; i += 4) {
     const c = cap.data[i + 2]! | (cap.data[i + 1]! << 8) | (cap.data[i]! << 16);
-    if (c === chrome) onChrome++;
     if (c === canvas) onCanvas++;
   }
-  return { onChrome, onCanvas, total: cap.w * cap.h };
+  return { onCanvas, total: cap.w * cap.h };
 }
 
-// polls until the bar shows mostly the chrome
-async function waitBarColors(pid: number, tree: number, chrome: number, canvas: number) {
-  let res = barColors(pid, tree, chrome, canvas);
-  for (let i = 0; i < 50 && (!res || res.onChrome * 2 < res.total); i++) {
+// polls until the bar shows mostly the canvas
+async function waitBarColors(pid: number, tree: number, canvas: number) {
+  let res = barColors(pid, tree, canvas);
+  for (let i = 0; i < 50 && (!res || res.onCanvas * 2 < res.total); i++) {
     await sleep(40);
-    res = barColors(pid, tree, chrome, canvas);
+    res = barColors(pid, tree, canvas);
   }
   return res;
+}
+
+// the frame's pixels between the tree and the canvas, across the sidebar's
+// splitter, that differ from the canvas color
+function splitterOffCanvas(frame: number, tree: number, canvasWnd: number, canvas: number): number[] {
+  const fr = getWindowRect(frame);
+  const tr = getWindowRect(tree);
+  const cr = getWindowRect(canvasWnd);
+  const n = cr.left - tr.right;
+  if (n < 1) throw new Error(`sidebar-theme-colors: no gap between the tree and the canvas (${n})`);
+  const y = ((cr.top + cr.bottom) >> 1) - fr.top;
+  return readWindowDCRow(frame, tr.right - fr.left, y, n).filter((p) => p !== canvas);
 }
 
 // pixels of the tab strip's bottom row in color c: the selected tab reaches it
@@ -154,8 +163,7 @@ async function waitSigBar(frame: number): Promise<number> {
 
 const toggleToolbar = (frame: number) => sendMessage(frame, WM_COMMAND, cmdId("CmdToggleToolbar"), 0);
 
-// the toolbar over the signature bar: one line, the bar's; the toolbar
-// draws it again once the bar is closed
+// the toolbar over the signature bar: no line below either
 async function testSigBar(): Promise<void> {
   const pdf = tmpPath("sidebar-theme-colors-signed.pdf");
   writeSignedPdf(pdf, { signer: makeCert({ name: "Chrome edge" }), rect: [50, 50, 200, 100] });
@@ -173,7 +181,7 @@ async function testSigBar(): Promise<void> {
     const tabs = findChildWindow(frame, "SumatraTabsCtrlClass");
     if (!toolbar || !tabs) throw new Error("sidebar-theme-colors: toolbar or tabs unavailable");
     const sigBar = await waitSigBar(frame);
-    const barEdge = () => {
+    const barRows = () => {
       const r = getClientRect(sigBar);
       return {
         bg: readWindowDCRow(sigBar, r.right - 2, 1, 1)[0]!,
@@ -181,14 +189,12 @@ async function testSigBar(): Promise<void> {
       };
     };
 
-    const tb = await waitFor(
-      () => sampleToolbar(toolbar),
-      (v) => v.edge === v.bg,
-    );
-    const bar = barEdge();
+    const tb = sampleToolbar(toolbar);
+    const bar = await waitFor(barRows, (v) => v.bg !== tb.bg);
     const at = `toolbar ${hex(tb.bg)} / ${hex(tb.edge)}, signature bar ${hex(bar.bg)} / ${hex(bar.edge)}`;
-    if (tb.edge !== tb.bg) throw new Error(`sidebar-theme-colors: two lines above the signature bar: ${at}`);
-    if (bar.edge === bar.bg) throw new Error(`sidebar-theme-colors: no line below the signature bar: ${at}`);
+    if (bar.bg === tb.bg) throw new Error(`sidebar-theme-colors: signature bar not in its warning color: ${at}`);
+    if (tb.edge !== tb.bg) throw new Error(`sidebar-theme-colors: a line below the toolbar: ${at}`);
+    if (bar.edge !== bar.bg) throw new Error(`sidebar-theme-colors: a line below the signature bar: ${at}`);
 
     // the toggle goes shown, overlay, hidden, shown
     for (const mode of ["overlay", "hidden"]) {
@@ -200,16 +206,6 @@ async function testSigBar(): Promise<void> {
       if (onBar < 20) {
         throw new Error(`sidebar-theme-colors: selected tab not in the signature bar's color, toolbar ${mode}: ${at}`);
       }
-    }
-    toggleToolbar(frame);
-
-    await client.request(ControlCommand.TestSignatureStatus, ["close"]);
-    const after = await waitFor(
-      () => sampleToolbar(toolbar),
-      (v) => v.edge !== v.bg,
-    );
-    if (after.edge === after.bg) {
-      throw new Error(`sidebar-theme-colors: no line below the toolbar after closing the signature bar: ${at}`);
     }
   } finally {
     client.close();
@@ -275,11 +271,11 @@ RestoreSession = false
     const rowDy = Number(sendMessage(tree, TEST_STATE, TEST_ROW_HEIGHT, 0));
     const label = Number(sendMessage(tree, TEST_STATE, TEST_LABEL_COLOR, 3));
     await sleep(300);
-    const [chrome] = sample(tree, canvas);
+    const [treeBg] = sample(tree, canvas);
     const cap = captureWindowPixels(tree, "client");
     if (!cap || rowDy <= 0 || label < 0) throw new Error(`sidebar-theme-colors: ${theme}: no rows to read`);
     const toGray = (c: number) => ((c & 0xff) + ((c >> 8) & 0xff) + ((c >> 16) & 0xff)) / 3;
-    const bg = toGray(chrome);
+    const bg = toGray(treeBg);
     // the first row is selected; the rest are Section N, page 2
     const [y0, y1] = [3 * rowDy, cap.h - rowDy];
     const title = farthestGray(cap, bg, rowDy, Math.floor(cap.w * 0.45), y0, y1);
@@ -351,17 +347,18 @@ async function testThemes(): Promise<void> {
       const c = sample(tree, canvas)[1];
       const bar = sampleToolbar(toolbar);
       const at = `after ${i} switches sidebar ${hex(t)}, favorites ${hex(f)}, toolbar ${hex(bar.bg)}, canvas ${hex(c)}`;
-      if (t !== f || bar.bg !== t) throw new Error(`sidebar-theme-colors: chrome differs: ${at}`);
-      if (t === c) throw new Error(`sidebar-theme-colors: chrome took the canvas color: ${at}`);
-      if (bar.edge === bar.bg || bar.edge === c) {
-        throw new Error(`sidebar-theme-colors: no line below the toolbar (${hex(bar.edge)}): ${at}`);
+      if (t !== c || f !== c || bar.bg !== c) throw new Error(`sidebar-theme-colors: not the canvas color: ${at}`);
+      if (bar.edge !== c) throw new Error(`sidebar-theme-colors: a line below the toolbar (${hex(bar.edge)}): ${at}`);
+      const splitter = splitterOffCanvas(frame, tree, canvas, c);
+      if (splitter.length) {
+        throw new Error(`sidebar-theme-colors: a line at the splitter (${splitter.map(hex).join(",")}): ${at}`);
       }
-      if (tabPixels(tabs, t) < 20) throw new Error(`sidebar-theme-colors: selected tab not in the chrome: ${at}`);
-      const track = await waitBarColors(proc.pid!, tree, t, c);
+      if (tabPixels(tabs, c) < 20) throw new Error(`sidebar-theme-colors: selected tab not in the canvas color: ${at}`);
+      const track = await waitBarColors(proc.pid!, tree, c);
       if (!track) throw new Error(`sidebar-theme-colors: no bookmarks scrollbar: ${at}`);
-      if (track.onChrome * 2 < track.total || track.onCanvas * 10 > track.total) {
-        const got = `${track.onChrome} chrome, ${track.onCanvas} canvas of ${track.total}`;
-        throw new Error(`sidebar-theme-colors: scrollbar track not in the chrome (${got}): ${at}`);
+      if (track.onCanvas * 2 < track.total) {
+        const got = `${track.onCanvas} canvas of ${track.total}`;
+        throw new Error(`sidebar-theme-colors: scrollbar track not in the canvas color (${got}): ${at}`);
       }
       previous = c;
     }

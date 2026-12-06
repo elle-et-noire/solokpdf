@@ -281,7 +281,7 @@ async function checkChromeControls(dir: string, pdf: string): Promise<void> {
       await sleep(300);
       for (const [i, combo] of combos.entries()) {
         const bg = editColors(combo, join(dir, `chrome-chat-${i}.png`)).bg;
-        if (bg !== chrome || bg === canvas) {
+        if (bg !== chrome) {
           throw new Error(`${theme}: AI Chat drop-down ${i}=${bg}, expected chrome=${chrome} (canvas=${canvas})`);
         }
       }
@@ -642,8 +642,9 @@ export async function testit(): Promise<void> {
     let field = "";
     const check = (theme: string, expected?: string): string => {
       const canvas = pixel(findCanvas(frame), join(dir, "canvas.png"));
-      // ADR-025: the fields sit on the chrome, the toolbar's color
+      // ADR-028: the toolbar takes the canvas color; the fields sit on it
       const chrome = pixel(findChildWindow(frame, "SUMATRA_VIRT_TOOLBAR"), join(dir, "toolbar.png"));
+      if (chrome !== canvas) throw new Error(`${theme}: toolbar=${chrome}, expected canvas=${canvas}`);
       const want = expected ?? chrome;
       const boxes = edits(frame);
       const colors = boxes.map((h, i) => pixel(h, join(dir, `edit-${i}.png`)));
