@@ -162,6 +162,10 @@ static void RestoreChatEvent(AIChatTabState* chat, Str kind, Str text, Str detai
     }
 }
 
+static bool ChatHasQuestion(AIChatTabState* chat) {
+    return chat->prompts && !chat->prompts->IsEmpty();
+}
+
 static AIChatTabState* ReadConversation(Str path, Str id) {
     Str data = file::ReadFile(path);
     defer {
@@ -203,7 +207,8 @@ static AIChatTabState* ReadConversation(Str path, Str id) {
         RestoreChatEvent(chat, kind, message, value.value);
     }
     flushText();
-    if (!reader.Ok() || !GetAIChatProvider(chat->provider)) {
+    // a conversation without a question is not kept (ADR-023)
+    if (!reader.Ok() || !GetAIChatProvider(chat->provider) || !ChatHasQuestion(chat)) {
         delete chat;
         return nullptr;
     }
@@ -235,10 +240,15 @@ static AIChatTabState* NewConversation(int provider) {
     return chat;
 }
 
+static void DropUnsentChat(AIChatTabState* chat);
+
 void ShutdownAIChatForMainWindow(MainWindow* win) {
+    AIChatTabState* shown = win->aiChatConversation;
     win->aiChatConversation = nullptr;
     for (auto* other : gWindows) {
-        if (other != win && IsMainWindowValidAndNotClosing(other)) return;
+        if (other == win || !IsMainWindowValidAndNotClosing(other)) continue;
+        DropUnsentChat(shown);
+        return;
     }
     for (auto* chat : gChatConversations) {
         SaveConversation(chat);
@@ -407,6 +417,25 @@ static void SendAIChatMessage(MainWindow* win);
 
 static bool ChatIsWorking(AIChatTabState* st) {
     return st && st->turnId != 0;
+}
+
+// no question sent and none on its way: listed only while a panel shows it
+static bool IsUnsentChat(AIChatTabState* chat) {
+    return chat && !ChatIsWorking(chat) && !ChatHasQuestion(chat);
+}
+
+// An unsent conversation, its draft and PDFs included, ends when no panel
+// shows it, so empty conversations never pile up (ADR-023).
+static void DropUnsentChat(AIChatTabState* chat) {
+    if (!IsUnsentChat(chat)) return;
+    for (auto* win : gWindows) {
+        if (CurrentChat(win) == chat) return;
+    }
+    VecRemove(gChatConversations, chat);
+    chat->CloseProcess(AIChatTabState::ProcessClose::Terminate);
+    // a failed send may have made its folder
+    if (HasPermission(Perm::DiskAccess)) dir::RemoveAll(ChatDirectoryTemp(chat->conversationId));
+    delete chat;
 }
 
 static int ChatDraftIndex(AIChatTabState* st, Str id) {
@@ -841,6 +870,7 @@ static void PopulateSessionCombo(MainWindow* win) {
     int selected = 0;
     for (auto* chat : gChatConversations) {
         if (chat->provider != win->aiChatProvider) continue;
+        if (chat != CurrentChat(win) && IsUnsentChat(chat)) continue;
         VecAppend(win->aiChatSessions, chat);
         items.Append(chat->sessionTitle ? chat->sessionTitle : StrL("New conversation"));
         if (chat == CurrentChat(win)) selected = len(win->aiChatSessions);
@@ -851,8 +881,10 @@ static void PopulateSessionCombo(MainWindow* win) {
 }
 
 static void SelectConversation(MainWindow* win, AIChatTabState* chat) {
+    AIChatTabState* previous = CurrentChat(win);
     win->aiChatConversation = chat;
     win->aiChatRenaming = false;
+    if (previous != chat) DropUnsentChat(previous);
     ShowConversation(win);
 }
 
@@ -4041,7 +4073,11 @@ void RunAIChatCommand(MainWindow* win, int cmdId) {
             HwndSetFocus(input && IsWindowEnabled(input) ? input : win->hwndAiChatBox);
             break;
         case CmdAIChatNewConversation:
-            SelectConversation(win, NewConversation(win->aiChatProvider));
+            // an unsent conversation is already a new one
+            if (!IsUnsentChat(chat) || chat->provider != win->aiChatProvider) {
+                chat = NewConversation(win->aiChatProvider);
+            }
+            SelectConversation(win, chat);
             EditSetFocus(win->aiChatInput);
             break;
         case CmdAIChatAddPdf:

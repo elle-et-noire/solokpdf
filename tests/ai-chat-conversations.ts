@@ -6,7 +6,9 @@ import {
   chatPdfOption,
   chatPdfRange,
   chatPdfRows,
+  chatSessions,
   removeChatPdf,
+  selectChatSession,
   toggleChatPdfOption,
 } from "./ai-chat-ui.ts";
 import { type ControlClient, ControlCommand, withControlledSumatra } from "./control.ts";
@@ -146,12 +148,29 @@ export async function testit(): Promise<void> {
       async (client, proc) => {
         const frame = await waitForTopWindow(proc.pid!, FRAME_CLASS);
         const input = await openChat(client, frame);
+        const panel = getParentWindow(input);
+        const newChat = { items: ["New conversation"], selected: "New conversation" };
+        // an unsent conversation shows while current, and New reuses it
+        assert.deepEqual(chatSessions(panel), newChat);
+        sendText(input, "Unsent draft");
+        sendCommandSync(frame, cmdId("CmdAIChatNewConversation"));
+        assert.deepEqual(chatSessions(panel), newChat);
+        assert.equal(getControlText(input), "Unsent draft");
         send(input, "Without a PDF");
         await pollUntil(() => chatResult(client, "document.querySelector('.assistant')?.innerText"), Boolean);
         assert.equal(requests[0]?.at(-1)?.content, "Without a PDF");
         await pollUntil(() => chatResult(client, "document.querySelector('#chat-progress').hidden"), Boolean, {
           error: "First response did not finish",
         });
+        assert.deepEqual(chatSessions(panel), { items: ["Without a PDF"], selected: "Without a PDF" });
+        // leaving an unsent conversation drops it
+        sendCommandSync(frame, cmdId("CmdAIChatNewConversation"));
+        assert.deepEqual(chatSessions(panel), {
+          items: ["Without a PDF", "New conversation"],
+          selected: "New conversation",
+        });
+        selectChatSession(panel, "Without a PDF");
+        assert.deepEqual(chatSessions(panel), { items: ["Without a PDF"], selected: "Without a PDF" });
       },
       ["-appdata", appdata],
     );

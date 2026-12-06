@@ -67,6 +67,9 @@ Debug and prerelease builds also show Debug.
   run commands a key can run too: `CmdAIChatFocusInput`,
   `CmdAIChatNewConversation`, `CmdAIChatAddPdf` (the **+** menu, below the
   button), `CmdAIChatSend` and `CmdAIChatStop`. Each opens the panel first.
+- A conversation without a sent question shows in the drop-down only while
+  a panel shows it, as "New conversation", and is not saved. Leaving it
+  discards it with its draft and PDFs; **New conversation** on it keeps it.
 - **+** below the input adds an open PDF to the next question. Each PDF gets
   one row above the input: its name, then icon toggles for **Path** (link),
   **Page no.** (#), **Text** and **Image**, and **×** to remove it. A toggle
