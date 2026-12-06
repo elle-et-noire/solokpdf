@@ -581,7 +581,14 @@ static void StyleChatTab(VirtIconButton* tab) {
     tab->pixmapSelected =
         GetCachedPixmapForSvg(Str(gIconAIChat), size, size, ThemeSelectionText(selBg, ThemeWindowTextColor()), selBg);
     tab->pixmap = tab->pixmapSelected;
+    tab->SetColor(kColIconBtnBgHover, ThemeHoverColorOn(ThemeChromeColor()));
     tab->SetColor(kColIconBtnBgSelected, selBg);
+}
+
+// focuses the chat, as a sidebar view tab focuses its view
+static void OnChatTabClick(MainWindow* win, VirtMouseEvent*) {
+    HWND input = win->aiChatInput ? win->aiChatInput->hwnd : nullptr;
+    HwndSetFocus(input && IsWindowEnabled(input) ? input : win->hwndAiChatBox);
 }
 #endif
 
@@ -3196,7 +3203,8 @@ void CreateAIChatPanel(MainWindow* win) {
     {
         auto* tab = new VirtIconButton();
         tab->isSelected = true;
-        tab->SetFlag(vwfNoHitTest, true);
+        tab->SetTooltip(StrL("AI Chat"));
+        tab->onClick = MkFunc1(OnChatTabClick, win);
         HBox* box = header.box;
         box->AddChild(tab);
         boxElementInfo e = box->children[len(box->children) - 1];

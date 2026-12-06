@@ -519,7 +519,8 @@ document area's bottom, with 4 DIP padding below the last row.
 
 As in Obsidian (ADR-029), rows are 10 DIP taller than their text (upstream: 6) and a hovered or selected row is a rounded fill. The panel's view tabs
 are icons in rounded boxes, muted until hovered; the AI Chat panel has the
-same kind of tab and a muted title.
+same kind of tab and a muted title. Clicking a panel's shown tab focuses it,
+as Obsidian's tab headers do.
 `TocHighlightAllMatches = false` highlights only the current bookmark, as in 3.6
 (upstream: every bookmark on the current page and its parents, always). With
 it on, those bookmarks get a 3-DIP accent bar at the row's leading edge,

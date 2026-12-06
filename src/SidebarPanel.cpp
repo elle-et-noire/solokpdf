@@ -248,7 +248,12 @@ void ToggleSidebar(MainWindow* win) {
 static void OnViewClick(SidebarPanel* p, SidebarView v) {
     MainWindow* win = p->win;
     WindowTab* tab = win->CurrentTab();
-    if (!tab || p->view == v || !IsSidebarViewAvailable(win, v)) {
+    if (!tab || !IsSidebarViewAvailable(win, v)) {
+        return;
+    }
+    // the shown view's tab focuses it, as the other tabs do theirs
+    if (p->view == v) {
+        FocusSidebarPanel(p);
         return;
     }
     tab->sidebarView = v;
