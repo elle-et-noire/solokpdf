@@ -63,9 +63,17 @@ HCURSOR GetInkAnnotationPlacementCursor() {
         dy == gCursorInkAnnotationPlacementDy && color == gCursorInkAnnotationPlacementColor) {
         return gCursorInkAnnotationPlacement;
     }
+#if defined(SOLOKPDF_PDFIUM)
+    // the ink tool's pencil, its tip at (2.5, 21.5) of 24 units
+    const char* icon = gIconAnnotInk;
+    DWORD hotspotX = (DWORD)((5 * dx) / 48);
+    DWORD hotspotY = (DWORD)((43 * dy) / 48);
+#else
+    const char* icon = gIconEditAnnotations;
     DWORD hotspotX = (DWORD)((4 * dx) / 24);
     DWORD hotspotY = (DWORD)((20 * dy) / 24);
-    HCURSOR cursor = CreateSvgPlacementCursor(gIconEditAnnotations, dx, dy, color, hotspotX, hotspotY);
+#endif
+    HCURSOR cursor = CreateSvgPlacementCursor(icon, dx, dy, color, hotspotX, hotspotY);
     if (!cursor) {
         return gCursorInkAnnotationPlacement;
     }

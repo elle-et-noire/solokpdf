@@ -77,6 +77,7 @@ extern const char* gIconWinRestore;
 #if defined(SOLOKPDF_PDFIUM)
 extern const char* gIconSidebar;
 extern const char* gIconAIChatPanel;
+extern const char* gIconAIChat;
 extern const char* gIconPageView;
 extern const char* gIconZoomToggle;
 extern const char* gIconBookView;

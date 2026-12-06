@@ -20,42 +20,43 @@ extern "C" {
 #endif
 #include "SvgIcons.h"
 
-// SolokPDF draws these from Fluent UI System Icons (ADR-029); the other
-// builds keep the Tabler icons
+// SolokPDF draws these from Lucide (ADR-029); the other builds keep the
+// Tabler icons
 #if defined(SOLOKPDF_PDFIUM)
-#include "../../ext/fluentui-system-icons/FluentIcons.h"
-#define SOLOK_ICON(fluent, other) fluent
+#include "../../ext/lucide/LucideIcons.h"
+#define SOLOK_ICON(lucide, other) lucide
 
-// no Fluent squiggle: text_underline's U over a wave of its stroke width
-constexpr const char* kFluentSquiggly =
-    R"(<svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-<path d="M6 3.5C6 3.22386 5.77614 3 5.5 3C5.22386 3 5 3.22386 5 3.5V9.95455C5 12.7363 7.23385 15 10 15C12.7661 15 15 12.7363 15 9.95455V3.5C15 3.22386 14.7761 3 14.5 3C14.2239 3 14 3.22386 14 3.5V9.95455C14 12.1935 12.2044 14 10 14C7.79559 14 6 12.1935 6 9.95455V3.5Z" fill="currentColor"/>
-<path d="M5 16.5c0.75-0.75 1.5-0.75 2.25 0s1.5 0.75 2.25 0 1.5-0.75 2.25 0 1.5 0.75 2.25 0" stroke="currentColor" stroke-linecap="round"/>
+// no Lucide squiggle: underline's U over a wave
+constexpr const char* kLucideSquiggly =
+    R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M6 4v6a6 6 0 0 0 12 0V4" />
+  <path d="M4 20c1-1.33 3-1.33 4 0s3 1.33 4 0 3-1.33 4 0 3 1.33 4 0" />
 </svg>)";
 
-const char* gIconSidebar = kFluentPanelLeft;
-const char* gIconAIChatPanel = kFluentPanelRight;
-const char* gIconPageView = kFluentDocumentOnePage;
-const char* gIconZoomToggle = kFluentPageFit;
-const char* gIconBookView = kFluentBookOpen;
-// the title bar's and tabs' glyphs keep their shapes, at Fluent's stroke
-// weight: 1 unit of its 20-unit box is 1.2 of the 24-unit one
-#define CHROME_STROKE "1.2"
+const char* gIconSidebar = kLucidePanelLeft;
+const char* gIconAIChatPanel = kLucidePanelRight;
+const char* gIconAIChat = kLucideMessageSquare;
+const char* gIconPageView = kLucideFile;
+const char* gIconZoomToggle = kLucideScan;
+const char* gIconBookView = kLucideBookOpen;
+// the window buttons and the icons Lucide has no match for keep their
+// shapes, at Lucide's stroke weight
+#define CHROME_STROKE "1.75"
 #else
-#define SOLOK_ICON(fluent, other) other
+#define SOLOK_ICON(lucide, other) other
 #define CHROME_STROKE "1"
 #endif
 
 // https://github.com/tabler/tabler-icons/blob/main/icons/outline/folder.svg
 const char* gIconFileOpen = SOLOK_ICON(
-    kFluentFolderOpen,
+    kLucideFolderOpen,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2" />
 </svg>)");
 
 // https://github.com/tabler/tabler-icons/blob/main/icons/outline/printer.svg
 const char* gIconPrint = SOLOK_ICON(
-    kFluentPrint,
+    kLucidePrinter,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M17 17h2a2 2 0 0 0 2 -2v-4a2 2 0 0 0 -2 -2h-14a2 2 0 0 0 -2 2v4a2 2 0 0 0 2 2h2" />
   <path d="M17 9v-4a2 2 0 0 0 -2 -2h-6a2 2 0 0 0 -2 2v4" />
@@ -64,7 +65,7 @@ const char* gIconPrint = SOLOK_ICON(
 
 // https://github.com/tabler/tabler-icons/blob/main/icons/outline/arrow-left.svg
 const char* gIconPagePrev = SOLOK_ICON(
-    kFluentChevronUp,
+    kLucideChevronUp,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <line x1="5" y1="12" x2="19" y2="12" />
   <line x1="5" y1="12" x2="11" y2="18" />
@@ -73,7 +74,7 @@ const char* gIconPagePrev = SOLOK_ICON(
 
 // https://github.com/tabler/tabler-icons/blob/main/icons/outline/arrow-right.svg
 const char* gIconPageNext = SOLOK_ICON(
-    kFluentChevronDown,
+    kLucideChevronDown,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <line x1="5" y1="12" x2="19" y2="12" />
   <line x1="13" y1="18" x2="19" y2="12" />
@@ -82,7 +83,7 @@ const char* gIconPageNext = SOLOK_ICON(
 
 // https://github.com/tabler/tabler-icons/blob/main/icons/outline/arrow-bar-to-left.svg
 const char* gIconChapterPrev = SOLOK_ICON(
-    kFluentArrowPrevious,
+    kLucideArrowLeftToLine,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M10 12l10 0" />
   <path d="M10 12l4 4" />
@@ -92,7 +93,7 @@ const char* gIconChapterPrev = SOLOK_ICON(
 
 // https://github.com/tabler/tabler-icons/blob/main/icons/outline/arrow-bar-to-right.svg
 const char* gIconChapterNext = SOLOK_ICON(
-    kFluentArrowNext,
+    kLucideArrowRightToLine,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M14 12l-10 0" />
   <path d="M14 12l-4 4" />
@@ -102,7 +103,7 @@ const char* gIconChapterNext = SOLOK_ICON(
 
 // https://github.com/tabler/tabler-icons/blob/main/icons/outline/layout-rows.svg
 const char* gIconLayoutContinuous = SOLOK_ICON(
-    kFluentDocumentOnePageMultiple,
+    kLucideGalleryVertical,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <rect x="3" y="3" width="18" height="18" rx="2" />
   <line x1="3" y1="12" x2="21" y2="12" />
@@ -110,47 +111,51 @@ const char* gIconLayoutContinuous = SOLOK_ICON(
 
 // https://github.com/tabler/tabler-icons/blob/main/icons/outline/square.svg
 const char* gIconLayoutSinglePage = SOLOK_ICON(
-    kFluentDocumentOnePage,
+    kLucideFile,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <rect x="4" y="4" width="16" height="16" rx="2" />
 </svg>)");
 
 // https://github.com/tabler/tabler-icons/blob/main/icons/outline/chevron-left.svg
-const char* gIconSearchPrev =
+const char* gIconSearchPrev = SOLOK_ICON(
+    kLucideChevronLeft,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <polyline points="15 6 9 12 15 18" />
-</svg>)";
+</svg>)");
 
 // https://github.com/tabler/tabler-icons/blob/main/icons/outline/chevron-right.svg
-const char* gIconSearchNext =
+const char* gIconSearchNext = SOLOK_ICON(
+    kLucideChevronRight,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <polyline points="9 6 15 12 9 18" />
-</svg>)";
+</svg>)");
 
 // https://github.com/tabler/tabler-icons/blob/main/icons/outline/letter-case.svg
-const char* gIconMatchCase =
+const char* gIconMatchCase = SOLOK_ICON(
+    kLucideCaseSensitive,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <circle cx="18" cy="16" r="3" />
   <line x1="21" y1="13" x2="21" y2="19" />
   <path d="M3 19l5 -13l5 13" />
   <line x1="5" y1="14" x2="11" y2="14" />
-</svg>)";
+</svg>)");
 
 // "match whole word": lowercase "ab" over an underline bracketed at both ends,
 // suggesting a complete word delimited by word boundaries (like VS Code's
 // whole-word toggle). Custom icon drawn in the tabler stroke style.
-const char* gIconMatchWholeWord =
+const char* gIconMatchWholeWord = SOLOK_ICON(
+    kLucideWholeWord,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <circle cx="7" cy="11" r="2.5" />
   <line x1="9.5" y1="8.5" x2="9.5" y2="13.5" />
   <line x1="14.5" y1="6" x2="14.5" y2="13.5" />
   <circle cx="17" cy="11" r="2.5" />
   <path d="M3 16v3h18v-3" />
-</svg>)";
+</svg>)");
 
 // https://github.com/tabler/tabler-icons/blob/main/icons/outline/zoom-in.svg
 const char* gIconZoomIn = SOLOK_ICON(
-    kFluentZoomIn,
+    kLucideZoomIn,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <circle cx="10" cy="10" r="7" />
   <line x1="7" y1="10" x2="13" y2="10" />
@@ -160,7 +165,7 @@ const char* gIconZoomIn = SOLOK_ICON(
 
 // https://github.com/tabler/tabler-icons/blob/main/icons/outline/zoom-out.svg
 const char* gIconZoomOut = SOLOK_ICON(
-    kFluentZoomOut,
+    kLucideZoomOut,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <circle cx="10" cy="10" r="7" />
   <line x1="7" y1="10" x2="13" y2="10" />
@@ -169,7 +174,7 @@ const char* gIconZoomOut = SOLOK_ICON(
 
 // https://github.com/tabler/tabler-icons/blob/main/icons/outline/device-floppy.svg
 const char* gIconSave = SOLOK_ICON(
-    kFluentSave,
+    kLucideSave,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M18 20h-12a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2h9l5 5v9a2 2 0 0 1 -2 2" />
   <circle cx="12" cy="13" r="2" />
@@ -179,7 +184,7 @@ const char* gIconSave = SOLOK_ICON(
 // https://github.com/tabler/tabler-icons/blob/main/icons/outline/file-plus.svg
 // a document with a plus: saving the changes into a new PDF
 const char* gIconSaveToNewFile = SOLOK_ICON(
-    kFluentSaveCopy,
+    kLucideFilePlus,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M14 3v4a1 1 0 0 0 1 1h4" />
   <path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2z" />
@@ -189,7 +194,7 @@ const char* gIconSaveToNewFile = SOLOK_ICON(
 
 // https://github.com/tabler/tabler-icons/blob/main/icons/outline/rotate-2.svg - modified
 const char* gIconRotateLeft = SOLOK_ICON(
-    kFluentArrowRotateCounterclockwise,
+    kLucideRotateCcw,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M15 4.55a8 8 0 0 0 -6 14.9m0 -5.45v6h-6"/>
   <circle cx="18.37" cy="7.16" r="0.15"/>
@@ -201,7 +206,7 @@ const char* gIconRotateLeft = SOLOK_ICON(
 
 // https://github.com/tabler/tabler-icons/blob/main/icons/outline/rotate-clockwise-2.svg - modified
 const char* gIconRotateRight = SOLOK_ICON(
-    kFluentArrowRotateClockwise,
+    kLucideRotateCw,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M9 4.55a8 8 0 0 1 6 14.9m0 -5.45v6h6"/>
   <circle cx="5.63" cy="7.16" r="0.15"/>
@@ -212,24 +217,26 @@ const char* gIconRotateRight = SOLOK_ICON(
 </svg>)");
 
 // https://github.com/tabler/tabler-icons/blob/main/icons/outline/copy.svg
-const char* gIconCopy =
+const char* gIconCopy = SOLOK_ICON(
+    kLucideCopy,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M16 8v-2a2 2 0 0 0 -2 -2h-8a2 2 0 0 0 -2 2v8a2 2 0 0 0 2 2h2" />
   <rect x="8" y="8" width="12" height="12" rx="2" />
-</svg>)";
+</svg>)");
 
 // https://github.com/tabler/tabler-icons/blob/main/icons/outline/language.svg
-const char* gIconTranslate =
+const char* gIconTranslate = SOLOK_ICON(
+    kLucideLanguages,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M4 5h7" />
   <path d="M9 3v2c0 4.418 -2.239 8 -5 8" />
   <path d="M5 9c0 2.144 2.952 3.908 6.7 4" />
   <path d="M12 20l4 -9l4 9" />
   <path d="M19.1 18h-6.2" />
-</svg>)";
+</svg>)");
 
 const char* gIconSpeak = SOLOK_ICON(
-    kFluentReadAloud,
+    kLucideVolume2,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M15 8a5 5 0 0 1 0 8" />
   <path d="M17.7 5a9 9 0 0 1 0 14" />
@@ -238,7 +245,7 @@ const char* gIconSpeak = SOLOK_ICON(
 
 // tabler player-pause
 const char* gIconPauseSpeaking = SOLOK_ICON(
-    kFluentPause,
+    kLucidePause,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M6 5v14" />
   <path d="M18 5v14" />
@@ -246,7 +253,7 @@ const char* gIconPauseSpeaking = SOLOK_ICON(
 
 // https://github.com/tabler/tabler-icons/blob/main/icons/outline/arrow-back-up.svg
 const char* gIconNavigateBack = SOLOK_ICON(
-    kFluentArrowLeft,
+    kLucideArrowLeft,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M9 14l-4 -4l4 -4" />
   <path d="M5 10h11a4 4 0 1 1 0 8h-1" />
@@ -254,7 +261,7 @@ const char* gIconNavigateBack = SOLOK_ICON(
 
 // https://github.com/tabler/tabler-icons/blob/main/icons/outline/arrow-forward-up.svg
 const char* gIconNavigateForward = SOLOK_ICON(
-    kFluentArrowRight,
+    kLucideArrowRight,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M15 14l4 -4l-4 -4" />
   <path d="M19 10h-11a4 4 0 1 0 0 8h1" />
@@ -263,14 +270,14 @@ const char* gIconNavigateForward = SOLOK_ICON(
 // undo / redo: like tabler arrow-back-up / arrow-forward-up, but with a wider
 // loop and a longer tail so they don't read as the toolbar's Back / Forward
 const char* gIconUndo = SOLOK_ICON(
-    kFluentArrowUndo,
+    kLucideUndo2,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M9 13l-5 -4l5 -4" />
   <path d="M4 9h10a5 5 0 0 1 0 10h-6" />
 </svg>)");
 
 const char* gIconRedo = SOLOK_ICON(
-    kFluentArrowRedo,
+    kLucideRedo2,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M15 13l5 -4l-5 -4" />
   <path d="M20 9h-10a5 5 0 0 0 0 10h6" />
@@ -278,71 +285,77 @@ const char* gIconRedo = SOLOK_ICON(
 
 // https://github.com/tabler/tabler-icons/blob/main/icons/outline/search.svg
 const char* gIconSearch = SOLOK_ICON(
-    kFluentSearch,
+    kLucideSearch,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <circle cx="10" cy="10" r="7" />
   <line x1="21" y1="21" x2="15" y2="15" />
 </svg>)");
 
 // https://github.com/tabler/tabler-icons/blob/main/icons/outline/list-search.svg
-const char* gIconFindAnnotation =
+const char* gIconFindAnnotation = SOLOK_ICON(
+    kLucideTextSearch,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <circle cx="15" cy="14" r="4" />
   <line x1="18" y1="17" x2="21" y2="20" />
   <line x1="3" y1="6" x2="20" y2="6" />
   <line x1="3" y1="12" x2="8" y2="12" />
   <line x1="3" y1="18" x2="8" y2="18" />
-</svg>)";
+</svg>)");
 
 // https://github.com/tabler/tabler-icons/blob/main/icons/outline/command.svg
-const char* gIconCommandPalette =
+const char* gIconCommandPalette = SOLOK_ICON(
+    kLucideCommand,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M7 9a2 2 0 1 1 2 -2v10a2 2 0 1 1 -2 -2h10a2 2 0 1 1 -2 2v-10a2 2 0 1 1 2 2h-10" />
-</svg>)";
+</svg>)");
 
 // https://github.com/tabler/tabler-icons/blob/main/icons/outline/chevron-up.svg
 const char* gIconChevronUp = SOLOK_ICON(
-    kFluentChevronUp,
+    kLucideChevronUp,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <polyline points="6 15 12 9 18 15" />
 </svg>)");
 
 // https://github.com/tabler/tabler-icons/blob/main/icons/outline/chevron-down.svg
 const char* gIconChevronDown = SOLOK_ICON(
-    kFluentChevronDown,
+    kLucideChevronDown,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <polyline points="6 9 12 15 18 9" />
 </svg>)");
 
 // https://github.com/tabler/tabler-icons/blob/main/icons/outline/x.svg
-const char* gIconClose =
+const char* gIconClose = SOLOK_ICON(
+    kLucideX,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width=")" CHROME_STROKE
     R"(" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <line x1="18" y1="6" x2="6" y2="18" />
   <line x1="6" y1="6" x2="18" y2="18" />
-</svg>)";
+</svg>)");
 
 // https://github.com/tabler/tabler-icons/blob/main/icons/outline/pin.svg
 // tabler arrows-diagonal: expand the compact find bar into a floating window
-const char* gIconArrowsDiagonal =
+const char* gIconArrowsDiagonal = SOLOK_ICON(
+    kLucideMaximize2,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M16 4l4 0l0 4" />
   <path d="M14 10l6 -6" />
   <path d="M8 20l-4 0l0 -4" />
   <path d="M4 20l6 -6" />
-</svg>)";
+</svg>)");
 
 // tabler arrows-diagonal-minimize-2: dock the floating window back to the bar
-const char* gIconArrowsDiagonalMinimize =
+const char* gIconArrowsDiagonalMinimize = SOLOK_ICON(
+    kLucideMinimize2,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M18 10l-4 0l0 -4" />
   <path d="M20 4l-6 6" />
   <path d="M6 14l4 0l0 4" />
   <path d="M10 14l-6 6" />
-</svg>)";
+</svg>)");
 
 // https://github.com/tabler/tabler-icons/blob/main/icons/outline/list.svg
-const char* gIconHomeList =
+const char* gIconHomeList = SOLOK_ICON(
+    kLucideList,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <line x1="9" y1="6" x2="20" y2="6" />
   <line x1="9" y1="12" x2="20" y2="12" />
@@ -352,96 +365,107 @@ const char* gIconHomeList =
     <circle cx="5" cy="12" r="0.9" />
     <circle cx="5" cy="18" r="0.9" />
   </g>
-</svg>)";
+</svg>)");
 
 // https://github.com/tabler/tabler-icons/blob/main/icons/outline/bookmark.svg
-const char* gIconSidebarBookmarks =
+const char* gIconSidebarBookmarks = SOLOK_ICON(
+    kLucideBookmark,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M18 7v14l-6 -4l-6 4v-14a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4z" />
-</svg>)";
+</svg>)");
 
 // https://github.com/tabler/tabler-icons/blob/main/icons/outline/star.svg
-const char* gIconSidebarFavorites =
+const char* gIconSidebarFavorites = SOLOK_ICON(
+    kLucideStar,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M12 17.75l-6.172 3.245l1.179 -6.873l-5 -4.867l6.9 -1l3.086 -6.253l3.086 6.253l6.9 1l-5 4.867l1.179 6.873z" />
-</svg>)";
+</svg>)");
 
 // https://github.com/tabler/tabler-icons/blob/main/icons/outline/layout-grid.svg
-const char* gIconHomeThumbnails =
+const char* gIconHomeThumbnails = SOLOK_ICON(
+    kLucideLayoutGrid,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <rect x="4" y="4" width="6" height="6" rx="1" />
   <rect x="14" y="4" width="6" height="6" rx="1" />
   <rect x="4" y="14" width="6" height="6" rx="1" />
   <rect x="14" y="14" width="6" height="6" rx="1" />
-</svg>)";
+</svg>)");
 
 // https://github.com/tabler/tabler-icons/blob/main/icons/outline/pin.svg
-const char* gIconSigValid =
+const char* gIconSigValid = SOLOK_ICON(
+    kLucideCircleCheck,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0" />
   <path d="M9 12l2 2l4 -4" />
-</svg>)";
+</svg>)");
 
-const char* gIconSigProblem =
+const char* gIconSigProblem = SOLOK_ICON(
+    kLucideTriangleExclamationPoint,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M12 9v4" />
   <path d="M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0z" />
   <path d="M12 16h.01" />
-</svg>)";
+</svg>)");
 
-const char* gIconSigInvalid =
+const char* gIconSigInvalid = SOLOK_ICON(
+    kLucideCircleX,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0" />
   <path d="M10 10l4 4m0 -4l-4 4" />
-</svg>)";
+</svg>)");
 
-const char* gIconSidebarSignatures =
+const char* gIconSidebarSignatures = SOLOK_ICON(
+    kLucideSignature,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M3 17c3.333 -3.333 5 -6 5 -8c0 -3 -1 -3 -2 -3s-2.032 1.085 -2 3c.034 2.048 1.658 4.877 2.5 6c1.5 2 2.5 2.5 3.5 1l2 -3c.333 2.667 1.333 4 3 4c.53 0 2.639 -2 3 -2c.517 0 1.517 .667 3 2" />
-</svg>)";
+</svg>)");
 
 // https://github.com/tabler/tabler-icons/blob/main/icons/outline/stack-2.svg
-const char* gIconSidebarLayers =
+const char* gIconSidebarLayers = SOLOK_ICON(
+    kLucideLayers,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M12 4l-8 4l8 4l8 -4l-8 -4" />
   <path d="M4 12l8 4l8 -4" />
   <path d="M4 16l8 4l8 -4" />
-</svg>)";
+</svg>)");
 
-const char* gIconPin =
+const char* gIconPin = SOLOK_ICON(
+    kLucidePin,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M15 4.5l4.5 4.5" />
   <path d="M14.5 9.5l-5 5" />
   <path d="M9 15l-4 4" />
   <path d="M9.5 4l10.5 10.5l-5.5 0.5l-4 4l-1 -4.5l-4.5 -1l4 -4z" />
-</svg>)";
+</svg>)");
 
 // tabler "eye"
-const char* gIconEye =
+const char* gIconEye = SOLOK_ICON(
+    kLucideEye,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
   <path d="M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6" />
-</svg>)";
+</svg>)");
 
 // tabler "help-circle"
-const char* gIconHelpCircle =
+const char* gIconHelpCircle = SOLOK_ICON(
+    kLucideCircleQuestionMark,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0" />
   <path d="M12 17l0 .01" />
   <path d="M12 13.5a1.5 1.5 0 0 1 1 -1.5a2.6 2.6 0 1 0 -3 -4" />
-</svg>)";
+</svg>)");
 
 // PDF annotation tools, drawn in the same 24px stroke style as the toolbar's
 // Tabler icons.
 const char* gIconEditAnnotations = SOLOK_ICON(
-    kFluentEdit,
+    kLucideSquarePen,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M4 20h4l11 -11a2.8 2.8 0 0 0 -4 -4l-11 11v4" />
   <path d="M13.5 6.5l4 4" />
 </svg>)");
 
 const char* gIconAnnotHighlight = SOLOK_ICON(
-    kFluentTextColor,
+    kLucideBaseline,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M4 17l4 3l10 -12a2.8 2.8 0 0 0 -4 -4l-10 13" />
   <path d="M12.5 6l4 3.5" />
@@ -449,7 +473,7 @@ const char* gIconAnnotHighlight = SOLOK_ICON(
 </svg>)");
 
 const char* gIconAnnotHighlightBrush = SOLOK_ICON(
-    kFluentHighlight,
+    kLucideHighlighter,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M15 3l6 6l-9 9h-6l-3 -3z" />
   <path d="M12 6l6 6" />
@@ -457,21 +481,21 @@ const char* gIconAnnotHighlightBrush = SOLOK_ICON(
 </svg>)");
 
 const char* gIconAnnotUnderline = SOLOK_ICON(
-    kFluentTextUnderline,
+    kLucideUnderline,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M6 4v7a6 6 0 0 0 12 0v-7" />
   <path d="M4 21h16" />
 </svg>)");
 
 const char* gIconAnnotSquiggly = SOLOK_ICON(
-    kFluentSquiggly,
+    kLucideSquiggly,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M6 3v7a6 6 0 0 0 12 0v-7" />
   <path d="M3 20c1.5 -3 3 3 4.5 0s3 3 4.5 0s3 3 4.5 0s3 3 4.5 0" />
 </svg>)");
 
 const char* gIconAnnotStrikeOut = SOLOK_ICON(
-    kFluentTextStrikethrough,
+    kLucideStrikethrough,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M16 6.5a5 3 0 0 0 -4 -1.5c-2.2 0 -4 1.1 -4 2.7c0 1.2 .9 2 2.8 2.6" />
   <path d="M13 13.2c2 .5 3 1.3 3 2.7c0 1.8 -1.8 3.1 -4.2 3.1a6 4 0 0 1 -4.8 -2" />
@@ -479,7 +503,7 @@ const char* gIconAnnotStrikeOut = SOLOK_ICON(
 </svg>)");
 
 const char* gIconAnnotText = SOLOK_ICON(
-    kFluentNote,
+    kLucideStickyNote,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M5 4h14v12l-4 4h-10z" />
   <path d="M15 20v-4h4" />
@@ -488,7 +512,7 @@ const char* gIconAnnotText = SOLOK_ICON(
 </svg>)");
 
 const char* gIconAnnotFreeText = SOLOK_ICON(
-    kFluentTextT,
+    kLucideType,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M5 8v-3h14v3" />
   <path d="M5 16v3h14v-3" />
@@ -496,24 +520,28 @@ const char* gIconAnnotFreeText = SOLOK_ICON(
   <path d="M12 9v7" />
 </svg>)");
 
-const char* gIconAnnotLine =
+const char* gIconAnnotLine = SOLOK_ICON(
+    kLucideSlash,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M5 19l14 -14" />
   <circle cx="5" cy="19" r="1.5" />
   <circle cx="19" cy="5" r="1.5" />
-</svg>)";
+</svg>)");
 
-const char* gIconAnnotSquare =
+const char* gIconAnnotSquare = SOLOK_ICON(
+    kLucideSquare,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <rect x="4" y="4" width="16" height="16" rx="1" />
-</svg>)";
+</svg>)");
 
-const char* gIconAnnotCircle =
+const char* gIconAnnotCircle = SOLOK_ICON(
+    kLucideCircle,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <circle cx="12" cy="12" r="8" />
-</svg>)";
+</svg>)");
 
-const char* gIconAnnotPolygon =
+const char* gIconAnnotPolygon = SOLOK_ICON(
+    kLucidePentagon,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M12 3l8 6l-3 10h-10l-3 -10z" />
   <circle cx="12" cy="3" r="1" />
@@ -521,10 +549,11 @@ const char* gIconAnnotPolygon =
   <circle cx="17" cy="19" r="1" />
   <circle cx="7" cy="19" r="1" />
   <circle cx="4" cy="9" r="1" />
-</svg>)";
+</svg>)");
 
 const char* gIconAnnotPolyLine =
-    R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width=")" CHROME_STROKE
+    R"(" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M4 18l5 -11l5 9l6 -10" />
   <circle cx="4" cy="18" r="1.2" />
   <circle cx="9" cy="7" r="1.2" />
@@ -533,45 +562,50 @@ const char* gIconAnnotPolyLine =
 </svg>)";
 
 const char* gIconAnnotInk = SOLOK_ICON(
-    kFluentInkingTool,
+    kLucidePencilLine,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M4 17c4 -8 5 -11 7 -11c3 0 -2 10 0 10c1.5 0 3 -6 4.5 -6c2.5 0 -1 6 1 6c1 0 2 -2 3.5 -3" />
   <path d="M4 20h16" />
 </svg>)");
 
 const char* gIconAnnotRedact =
-    R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width=")" CHROME_STROKE
+    R"(" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <rect x="4" y="5" width="16" height="14" rx="1" />
   <rect x="7" y="9" width="10" height="6" fill="currentColor" stroke="none" />
 </svg>)";
 
 const char* gIconApplyRedactions =
-    R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width=")" CHROME_STROKE
+    R"(" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <rect x="4" y="5" width="16" height="14" rx="1" />
   <path d="M8 12l3 3l5 -6" />
 </svg>)";
 
-const char* gIconAnnotStamp =
+const char* gIconAnnotStamp = SOLOK_ICON(
+    kLucideStamp,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M8 14c1 -2 1.5 -3.5 1.5 -6a2.5 2.5 0 0 1 5 0c0 2.5 .5 4 1.5 6" />
   <path d="M6 14h12a2 2 0 0 1 2 2v2h-16v-2a2 2 0 0 1 2 -2" />
   <path d="M5 21h14" />
-</svg>)";
+</svg>)");
 
 const char* gIconAnnotCaret =
-    R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width=")" CHROME_STROKE
+    R"(" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M4 17l8 -10l8 10" />
   <path d="M8 17l4 -5l4 5" />
 </svg>)";
 
 // https://github.com/tabler/tabler-icons/blob/main/icons/outline/paperclip.svg
-const char* gIconAnnotFileAttachment =
+const char* gIconAnnotFileAttachment = SOLOK_ICON(
+    kLucidePaperclip,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M15 7l-6.5 6.5a1.5 1.5 0 0 0 3 3l6.5 -6.5a3 3 0 0 0 -6 -6l-6.5 6.5a4.5 4.5 0 0 0 9 9l6.5 -6.5" />
-</svg>)";
+</svg>)");
 
 const char* gIconTrash = SOLOK_ICON(
-    kFluentDelete,
+    kLucideTrash,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <line x1="4" y1="7" x2="20" y2="7" />
   <line x1="10" y1="11" x2="10" y2="17" />
@@ -745,37 +779,41 @@ void DestroySvgPixmapIconsCache() {
 #endif
 
 // https://github.com/tabler/tabler-icons/blob/main/icons/outline/arrow-up.svg
-const char* gIconArrowUp =
+const char* gIconArrowUp = SOLOK_ICON(
+    kLucideArrowUp,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M12 5l0 14" />
   <path d="M18 11l-6 -6" />
   <path d="M6 11l6 -6" />
-</svg>)";
+</svg>)");
 
 // https://github.com/tabler/tabler-icons/blob/main/icons/outline/home.svg
-const char* gIconHome =
+const char* gIconHome = SOLOK_ICON(
+    kLucideHouse,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M5 12l-2 0l9 -9l9 9l-2 0" />
   <path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7" />
   <path d="M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6" />
-</svg>)";
+</svg>)");
 
 // https://github.com/tabler/tabler-icons/blob/main/icons/outline/menu-2.svg
-const char* gIconMenu =
+const char* gIconMenu = SOLOK_ICON(
+    kLucideMenu,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width=")" CHROME_STROKE
     R"(" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M4 6l16 0" />
   <path d="M4 12l16 0" />
   <path d="M4 18l16 0" />
-</svg>)";
+</svg>)");
 
 // https://github.com/tabler/tabler-icons/blob/main/icons/outline/plus.svg
-const char* gIconPlus =
+const char* gIconPlus = SOLOK_ICON(
+    kLucidePlus,
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width=")" CHROME_STROKE
     R"(" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <path d="M12 5l0 14" />
   <path d="M5 12l14 0" />
-</svg>)";
+</svg>)");
 
 // the window buttons, as wide as gIconClose's x (Windows 11's are square too)
 const char* gIconWinMinimize =
