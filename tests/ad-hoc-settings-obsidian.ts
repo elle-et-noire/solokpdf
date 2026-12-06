@@ -1,8 +1,9 @@
 // The settings screen (ADR-033): categories on the left, one row per setting on
 // the right, and every change applied and saved at once. Covers a category
 // switch, a switch click and Space that persist, a number committed with Enter
-// and a refused one, search across categories, a theme pick, and saves
-// Light / Dark screenshots under the tests tmp dir (settings-obsidian/).
+// and a refused one, search across categories, a theme pick, the Restart
+// required mark, the UI Automation names, and saves Light / Dark screenshots
+// under the tests tmp dir (settings-obsidian/).
 //
 // Run: bun tests/ad-hoc-settings-obsidian.ts [--no-build]
 
@@ -16,9 +17,12 @@ import {
   killAndWait,
   launchControlled,
   moveTestCursor,
+  msaaName,
   pressKey,
   sendCommand,
+  uiaElements,
   waitToolWindow,
+  type UiaElement,
 } from "./win-automation.ts";
 import {
   CB_SETCURSEL,
@@ -47,7 +51,7 @@ import {
 const kTag = "settings-obsidian";
 const kCategories = 13;
 // Theme's index in the Commonly used list (kCommonNames)
-const kThemeCommon = 10;
+const kThemeCommon = 0;
 // categories, search, rows, Open Settings File, Configure Restricted Use, Help
 const kTabStops = 6;
 
@@ -63,6 +67,24 @@ async function adv(client: ControlClient, action: string, arg = 0): Promise<stri
 
 async function value(client: ControlClient, name: string): Promise<string> {
   return (await adv(client, `value=${name}`)).trim().slice(name.length + 1);
+}
+
+function rectOf(row: string, name: string): number[] {
+  const m = new RegExp(`${name}=(-?\\d+),(-?\\d+),(\\d+),(\\d+)`).exec(row);
+  assert.ok(m, `${kTag}: no ${name} in ${row}`);
+  return m.slice(1).map(Number);
+}
+
+function labelOf(page: string, name: string): string {
+  const line = page.split("\n").find((l) => l.startsWith(`${name}|`));
+  assert.ok(line, `${kTag}: ${name} not on the page: ${page}`);
+  return line.slice(name.length + 1);
+}
+
+function assertUia(elems: UiaElement[], want: UiaElement) {
+  const found = elems.some((e) => e.type === want.type && e.name === want.name && e.state === want.state);
+  const list = elems.map((e) => `${e.type}|${e.name}|${e.state}`).join("\n");
+  assert.ok(found, `${kTag}: no UI Automation ${want.type} "${want.name}" (${want.state}) in:\n${list}`);
 }
 
 function savedLine(path: string, line: RegExp): Promise<string> {
@@ -95,7 +117,7 @@ export async function testit(): Promise<void> {
   });
   try {
     sendCommand(frame, cmdId("CmdAdvancedSettings"));
-    const dialog = await waitToolWindow(client, proc.pid!, "advanced-settings", { title: "Advanced Settings" });
+    const dialog = await waitToolWindow(client, proc.pid!, "advanced-settings", { title: "Settings" });
     assert.ok(dialog, `${kTag}: settings did not open`);
 
     // every setting is on a category page; inverse search only with the TeX enhancements on
@@ -124,10 +146,41 @@ export async function testit(): Promise<void> {
       { error: (s) => `${kTag}: Down did not switch category: ${s}` },
     );
 
+    // Theme leads Commonly used
+    const common = (await adv(client, "common")).trim().split("\n");
+    assert.match(common[1] ?? "", /^Theme\|/, `${kTag}: Commonly used does not start with Theme: ${common}`);
+    const themeLabel = labelOf(common.join("\n"), "Theme");
+
+    // a setting that takes effect after a restart says so under its description
+    const uiFont = await adv(client, "row=UIFontSize");
+    assert.match(uiFont, /restart=1/, uiFont);
+    const restartRect = rectOf(uiFont, "restartRect");
+    assert.ok(restartRect[2]! > 0 && restartRect[3]! > 0, `${kTag}: no Restart required line: ${uiFont}`);
+
     // a click on a switch applies and saves at once
     const row = await adv(client, "row=ShowLinks");
     assert.match(row, /value=false/, row);
-    const [x, y, dx, dy] = /ctrlRect=(-?\d+),(-?\d+),(\d+),(\d+)/.exec(row)!.slice(1).map(Number);
+    assert.match(row, /restart=0/, row);
+    assert.equal(rectOf(row, "restartRect")[2], 0, `${kTag}: ShowLinks says Restart required: ${row}`);
+
+    // screen readers get the rows (name, value), their switches and the side controls
+    const linksCat = Number(/category=(\d+)/.exec(row)![1]);
+    const linksLabel = labelOf(await adv(client, "category", linksCat), "ShowLinks");
+    await adv(client, "row=ShowLinks");
+    const elems = uiaElements(dialog);
+    assert.equal(msaaName(findChildByClass(dialog, "Edit")), "Search settings", `${kTag}: search box name`);
+    assertUia(elems, { type: "ListItem", name: "Commonly used", state: "" });
+    assertUia(elems, { type: "Button", name: "Open Settings File", state: "" });
+    assertUia(elems, { type: "Button", name: "Help", state: "" });
+    assertUia(elems, { type: "ListItem", name: `${linksLabel}, Off`, state: "" });
+    assertUia(elems, { type: "CheckBox", name: linksLabel, state: "Off" });
+    await adv(client, "category", 0);
+    const commonElems = uiaElements(dialog);
+    assertUia(commonElems, { type: "ListItem", name: `${themeLabel}, Light`, state: "" });
+    assertUia(commonElems, { type: "ComboBox", name: themeLabel, state: "Light" });
+    await adv(client, "row=ShowLinks");
+
+    const [x, y, dx, dy] = rectOf(row, "ctrlRect");
     const cx = x + Math.floor(dx / 2);
     const cy = y + Math.floor(dy / 2);
     const screen = clientToScreen(dialog, cx, cy);

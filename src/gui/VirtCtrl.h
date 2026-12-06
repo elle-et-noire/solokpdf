@@ -41,6 +41,20 @@ enum VirtFlags : u32 {
     vwfSkipTabStop = 1 << 9,
 };
 
+// what UI Automation shows a virtual control as (VirtUia.cpp); None hides it
+enum class VirtUiaRole : u8 {
+    None,
+    Button,
+    Toggle,
+    List,
+    ListItem,
+    ComboBox,
+    Edit,
+    Text,
+};
+
+struct VirtUiaSource;
+
 enum VirtHitFlags : u32 {
     vhfIncludeDisabled = 1 << 0,
 };
@@ -137,6 +151,9 @@ struct VirtCtrl : ILayout {
     Str tooltip;
     // default cursor; used when onSetCursor is empty
     CursorId cursor = CursorId::None;
+    VirtUiaRole uiaRole = VirtUiaRole::None;
+    // owned; the UI Automation name when the text or tooltip isn't one
+    Str uiaName;
 
     // per-instance color overrides, indexed by the class's kCol* enum. Owned,
     // allocated on demand by SetColor(); kColorUnset in a slot means "use the
@@ -152,6 +169,7 @@ struct VirtCtrl : ILayout {
     ~VirtCtrl() override;
 
     void SetTooltip(Str);
+    void SetUiaName(Str);
 
     virtual Color GetColor(int idx) const;
     void SetColor(int idx, Color);
@@ -305,6 +323,8 @@ struct VirtRoot {
     VirtCtrl* owned = nullptr;
     // part of hwnd occupied by the tree
     Rect bounds;
+    // set: the controls are UI Automation elements (VirtUia.cpp); owned
+    VirtUiaSource* uia = nullptr;
 
     VirtCtrl* hovered = nullptr;
     VirtCtrl* captured = nullptr;

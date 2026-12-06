@@ -977,7 +977,10 @@ Each setting is a row: its name, a muted description and a control. Bools use
 a switch; values with choices, the theme and the file picker use a drop-down;
 strings and numbers use a text box; colors show a swatch with the text. Arrays
 show a count and **Edit in settings file**. The row's context menu restores
-the default.
+the default. A setting that takes effect only after a restart (UI font size,
+tree font name and size) says **Restart required** under its description.
+Rows and their controls are UI Automation elements: a row is named by its
+setting and value, a switch or drop-down by its setting with its state.
 
 Changes apply and save at once; there is no Save or Cancel. Text applies on
 Enter or when the box loses focus, and Esc reverts it. Refused text keeps the
@@ -985,7 +988,8 @@ old value and shows the reason under the row. Esc closes the screen when no
 editor is open. Tab moves through categories, search, rows and buttons; arrow
 keys change the category and Space flips a switch.
 
-**Commonly used** includes the theme, default file picker and Vim key mode.
+**Commonly used** starts with the theme and includes the default layout and
+zoom, tabs, session restore, the file picker and Vim key mode.
 The file picker choices are **Windows file picker** and **Built-in file
 picker**. The theme picker lists built-in themes, custom themes from the
 settings file and **Follow Windows**; a pick applies at once. Theme commands

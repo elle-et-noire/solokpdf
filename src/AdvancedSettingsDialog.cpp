@@ -52,6 +52,7 @@
 #include "AdvancedSettingsDialogCommon.h"
 #include "SettingsPage.h"
 #include "SettingsPageDraw.h"
+#include "VirtUia.h"
 
 // the left pane (DIP)
 constexpr int kSideFontPx = 13;
@@ -200,6 +201,108 @@ struct AdvancedSettingsWnd : WindowBase {
 };
 
 static AdvancedSettingsWnd* gAdvancedSettingsWnd = nullptr;
+
+// UI Automation: a row is a list item named "<label>, <value>"; its switch,
+// list or text box is a child named by the label, with its state
+struct SettingsUia : VirtUiaSource {
+    AdvancedSettingsWnd* wnd = nullptr;
+    explicit SettingsUia(AdvancedSettingsWnd* wnd) : wnd(wnd) {}
+    void ListItems(VirtListBox* list, int parent, Vec<VirtUiaNode>& out) override;
+    void Activate(const VirtUiaNode& node) override;
+};
+
+static VirtUiaRole SettingUiaRole(SettingItem* item) {
+    switch (SettingCtrlFor(item)) {
+        case SettingCtrl::Switch:
+            return VirtUiaRole::Toggle;
+        case SettingCtrl::Choice:
+        case SettingCtrl::EditableChoice:
+            return VirtUiaRole::ComboBox;
+        case SettingCtrl::External:
+            return VirtUiaRole::Button;
+        default:
+            return VirtUiaRole::Edit;
+    }
+}
+
+static TempStr SettingUiaValueTemp(AdvancedSettingsWnd* wnd, SettingItem* item) {
+    SettingCtrl ctrl = SettingCtrlFor(item);
+    if (ctrl == SettingCtrl::Switch) {
+        return str::DupTemp(item->boolVal ? Tr("On") : Tr("Off"));
+    }
+    if (ctrl == SettingCtrl::External) {
+        return SettingSummaryTemp(item);
+    }
+    Str detected = len(wnd->detectedEditors) > 0 ? wnd->detectedEditors[0] : Str();
+    return SettingValueLabelTemp(item, detected);
+}
+
+void SettingsUia::ListItems(VirtListBox* list, int parent, Vec<VirtUiaNode>& out) {
+    if (list != wnd->rowList) {
+        VirtUiaSource::ListItems(list, parent, out);
+        return;
+    }
+    HDC dc = GetDC(wnd->hwnd);
+    Gfx* gfx = GfxCreate(dc);
+    PageRowCtx ctx = wnd->RowCtx();
+    int sel = list->GetCurrentSelection();
+    bool listFocused = out[parent].focused;
+    int n = list->ItemsCount();
+    for (int i = 0; i < n; i++) {
+        VirtUiaNode row;
+        row.ctrl = list;
+        row.item = i;
+        row.parent = parent;
+        row.rect = list->ItemRect(i);
+        SettingItem* item = wnd->model->ItemAt(i);
+        if (!item) {
+            row.role = VirtUiaRole::Text;
+            row.name = wnd->model->Item(i);
+            VecAppend(out, row);
+            continue;
+        }
+        Str label = SettingLabelTemp(item->name, wnd->model->rows[i].category);
+        Str value = SettingUiaValueTemp(wnd, item);
+        row.role = VirtUiaRole::ListItem;
+        row.name = fmt("%s, %s", label, value);
+        row.on = i == sel;
+        row.focused = row.on && listFocused;
+        row.enabled = SettingEnabled(item, wnd->items);
+        int rowIdx = len(out);
+        VecAppend(out, row);
+
+        // the row's control
+        VirtUiaNode ctrl = row;
+        ctrl.role = SettingUiaRole(item);
+        ctrl.part = 1;
+        ctrl.parent = rowIdx;
+        ctrl.name = label;
+        ctrl.value = value;
+        ctrl.on = ctrl.role == VirtUiaRole::Toggle && item->boolVal;
+        ctrl.focused = false;
+        if (!row.rect.IsEmpty()) {
+            ctrl.rect = LayoutPageRow(gfx, wnd->model->rows[i], ctx, wnd->RowRect(row.rect)).ctrl;
+        }
+        VecAppend(out, ctrl);
+    }
+    delete gfx;
+    ReleaseDC(wnd->hwnd, dc);
+}
+
+// a row: select it; its control: change it as a click does
+void SettingsUia::Activate(const VirtUiaNode& node) {
+    if (node.ctrl != wnd->rowList || node.item < 0) {
+        VirtUiaSource::Activate(node);
+        return;
+    }
+    if (node.part == 0) {
+        wnd->rowList->SetCurrentSelection(node.item);
+        wnd->rowList->EnsureVisible(node.item);
+        wnd->OnRowSelectionChanged();
+        return;
+    }
+    wnd->ActivateRow(node.item);
+}
 static void ShowRestrictedUseDialog(HWND owner);
 
 AdvancedSettingsWnd::~AdvancedSettingsWnd() {
@@ -615,6 +718,7 @@ void AdvancedSettingsWnd::BeginEditValue(int idx) {
     editValue = c;
     editItemIdx = idx;
     c->onKillFocus = MkMethod0<AdvancedSettingsWnd, &AdvancedSettingsWnd::OnEditValueKillFocus>(this);
+    HwndSetUiaName(c->hwnd, SettingLabelTemp(item->name, SettingCategoryOf(item->name)));
     SetWindowPos(c->hwnd, HWND_TOP, r.x, r.y, r.dx, r.dy, SWP_SHOWWINDOW);
     EditSelectAll(c);
     EditSetFocus(c);
@@ -711,6 +815,7 @@ void AdvancedSettingsWnd::BeginEditEnum(int idx) {
     dropDownValue = c;
     editItemIdx = idx;
     r = CenterDropDownIn(c, r);
+    HwndSetUiaName(c->hwnd, SettingLabelTemp(item->name, SettingCategoryOf(item->name)));
     SetWindowPos(c->hwnd, HWND_TOP, r.x, r.y, r.dx, r.dy, SWP_SHOWWINDOW);
     HwndSetFocus(c->hwnd);
     SendMessageW(c->hwnd, CB_SHOWDROPDOWN, TRUE, 0);
@@ -1234,6 +1339,10 @@ bool AdvancedSettingsWnd::Create(MainWindow* mainWin) {
     LayoutAndSizeToContent(layout, dx, dy, hwnd);
     // pick up the virtual controls so we paint them and they get their input
     DoLayout();
+    EnableVirtUia(vroot, new SettingsUia(this));
+    catList->SetUiaName(Tr("Categories"));
+    rowList->SetUiaName(Tr("Settings"));
+    HwndSetUiaName(editSearch->hwnd, Tr("Search settings"));
     gAdvSettingsLastClientDx = HwndClientRect(hwnd).dx;
     gAdvSettingsLastClientDy = HwndClientRect(hwnd).dy;
     RebuildRows(ListViewport::Reset);

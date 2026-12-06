@@ -441,6 +441,7 @@ function sumatrapdf_files()
     "OverlayScrollbarCommon.*",
     "TreeUia.*",
     "TreeMsaa.cpp",
+    "VirtUia.*",
     "VirtTree.*",
     "ExplorerQuickLook.*",
     "Screenshot.*",

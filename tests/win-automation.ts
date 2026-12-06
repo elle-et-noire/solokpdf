@@ -1168,3 +1168,71 @@ export function countPreviewBlue(shot: { w: number; h: number; data: Uint8Array 
 export function isFilterMatchTint(r: number, g: number, b: number): boolean {
   return r > 225 && g > 200 && b < 215 && r - b > 35;
 }
+
+export type UiaElement = { type: string; name: string; state: string };
+
+// The UI Automation elements under a window, as a screen reader sees them:
+// control type, name, and the toggle state or value when there is one
+export function uiaElements(hwnd: number): UiaElement[] {
+  const script = `
+    $ErrorActionPreference = 'Stop'
+    Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+    $root = [System.Windows.Automation.AutomationElement]::FromHandle([IntPtr]${hwnd})
+    $scope = [System.Windows.Automation.TreeScope]::Descendants
+    $all = [System.Windows.Automation.Condition]::TrueCondition
+    $tab = [char]9
+    foreach ($e in $root.FindAll($scope, $all)) {
+      $c = $e.Current
+      $state = ''
+      $p = $null
+      if ($e.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$p)) {
+        $state = [string]$p.Current.ToggleState
+      } elseif ($e.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$p)) {
+        $state = $p.Current.Value
+      }
+      $type = $c.ControlType.ProgrammaticName -replace '^ControlType\.', ''
+      $type + $tab + $c.Name + $tab + $state
+    }
+  `;
+  const result = Bun.spawnSync(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script], {
+    timeout: 30_000,
+  });
+  if (result.exitCode !== 0) throw new Error("UI Automation failed: " + result.stderr.toString());
+  return result.stdout
+    .toString()
+    .split(/\r?\n/)
+    .filter((line) => line.includes("\t"))
+    .map((line) => {
+      const [type = "", name = "", state = ""] = line.split("\t");
+      return { type, name, state };
+    });
+}
+
+// A native control's MSAA name (what UI Automation's proxy for it reports),
+// e.g. an edit's name set with Dynamic Annotation
+export function msaaName(hwnd: number): string {
+  const script = `
+    $ErrorActionPreference = 'Stop'
+    Add-Type -ReferencedAssemblies Accessibility -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class Msaa {
+  [DllImport("oleacc.dll")]
+  static extern int AccessibleObjectFromWindow(IntPtr hwnd, uint id, ref Guid iid,
+    [MarshalAs(UnmanagedType.Interface)] out object acc);
+  public static string Name(IntPtr hwnd) {
+    Guid iid = new Guid("618736E0-3C3D-11CF-810C-00AA00389B71");
+    object acc;
+    if (AccessibleObjectFromWindow(hwnd, 0xFFFFFFFC, ref iid, out acc) != 0) return "";
+    return ((Accessibility.IAccessible)acc).get_accName(0) ?? "";
+  }
+}
+"@
+    [Msaa]::Name([IntPtr]${hwnd})
+  `;
+  const result = Bun.spawnSync(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script], {
+    timeout: 30_000,
+  });
+  if (result.exitCode !== 0) throw new Error("MSAA failed: " + result.stderr.toString());
+  return result.stdout.toString().trim();
+}

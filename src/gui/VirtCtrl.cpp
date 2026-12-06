@@ -36,6 +36,7 @@ VirtCtrl::~VirtCtrl() {
     }
     RemoveAllChildren(true);
     str::Free(tooltip);
+    str::Free(uiaName);
     free(colors);
 }
 
@@ -58,6 +59,10 @@ void VirtCtrl::SetColor(int idx, Color col) {
         }
     }
     colors[idx] = col;
+}
+
+void VirtCtrl::SetUiaName(Str s) {
+    str::ReplaceWithCopy(&uiaName, s);
 }
 
 void VirtCtrl::SetTooltip(Str s) {
@@ -606,7 +611,12 @@ VirtRoot::VirtRoot(HWND hwnd) {
     VecAppend(gLiveVirtRoots, this);
 }
 
+void (*gVirtUiaFree)(VirtRoot*) = nullptr;
+
 VirtRoot::~VirtRoot() {
+    if (uia && gVirtUiaFree) {
+        gVirtUiaFree(this);
+    }
     int idx = VecFind(gLiveVirtRoots, this);
     if (idx >= 0) {
         VecRemoveAt(gLiveVirtRoots, idx);
@@ -1748,6 +1758,7 @@ static Kind kindVirtCtrlListBox = "virtCtrlListBox";
 VirtListScrollbar* (*gCreateListScrollbar)(VirtListBox*) = nullptr;
 
 VirtListBox::VirtListBox() {
+    uiaRole = VirtUiaRole::List;
     onMouseDown = MkMethod1<VirtListBox, VirtMouseEvent*, &VirtListBox::OnMouseDown>(this);
     onMouseUp = MkMethod1<VirtListBox, VirtMouseEvent*, &VirtListBox::OnMouseUp>(this);
     onMouseMove = MkMethod1<VirtListBox, VirtMouseEvent*, &VirtListBox::OnMouseMove>(this);
@@ -3012,6 +3023,7 @@ void VirtLink::OnMouseLeave() {
 static Kind kindVirtCtrlButton = "virtCtrlButton";
 
 VirtButton::VirtButton(Str str, PlatformFont* f) : VirtText(str, f) {
+    uiaRole = VirtUiaRole::Button;
     onMouseEnter = MkMethod0<VirtButton, &VirtButton::OnMouseEnter>(this);
     onMouseLeave = MkMethod0<VirtButton, &VirtButton::OnMouseLeave>(this);
     onKeyDown = MkMethod1<VirtButton, VirtKeyEvent*, &VirtButton::OnKeyDown>(this);
@@ -3180,6 +3192,7 @@ void VirtButton::OnMouseLeave() {
 static Kind kindVirtCtrlIconButton = "virtCtrlIconButton";
 
 VirtIconButton::VirtIconButton() {
+    uiaRole = VirtUiaRole::Button;
     onMouseEnter = MkMethod0<VirtIconButton, &VirtIconButton::OnMouseEnter>(this);
     onMouseLeave = MkMethod0<VirtIconButton, &VirtIconButton::OnMouseLeave>(this);
     onMouseMove = MkMethod1<VirtIconButton, VirtMouseEvent*, &VirtIconButton::OnMouseMove>(this);
@@ -3286,6 +3299,7 @@ void VirtIconButton::OnMouseMove(VirtMouseEvent* ev) {
 static Kind kindVirtCtrlCloseButton = "virtCtrlCloseButton";
 
 VirtCloseButton::VirtCloseButton() {
+    uiaRole = VirtUiaRole::Button;
     onMouseEnter = MkMethod0<VirtCloseButton, &VirtCloseButton::OnMouseEnter>(this);
     onMouseLeave = MkMethod0<VirtCloseButton, &VirtCloseButton::OnMouseLeave>(this);
     cursor = CursorId::Hand;
@@ -3990,9 +4004,14 @@ static bool IsVirtMouseMsg(UINT msg) {
     return false;
 }
 
+bool (*gVirtUiaGetObject)(VirtRoot*, WPARAM, LPARAM, LRESULT&) = nullptr;
+
 bool VirtTreeOnMessage(HWND hwnd, VirtRoot* root, UINT msg, WPARAM wp, LPARAM lp, LRESULT& res) {
     if (!root || len(root->tops) == 0) {
         return false;
+    }
+    if (msg == WM_GETOBJECT) {
+        return root->uia && gVirtUiaGetObject && gVirtUiaGetObject(root, wp, lp, res);
     }
     if (msg == WM_SETCURSOR) {
         Point pt = HwndGetCursorPos(hwnd);
