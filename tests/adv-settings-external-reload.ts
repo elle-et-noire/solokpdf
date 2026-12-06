@@ -108,12 +108,12 @@ export async function testit(): Promise<void> {
 
     // sanity: the toggled item is the one the file edit below flips
     const first = await adv(client, "toggle", 0);
-    if (!first.includes(`toggled=${kBoolName} `) || !first.includes("changed=1")) {
+    if (!first.includes(`toggled=${kBoolName} value=1`)) {
       throw new Error(`${kTag}: unexpected first toggle: ${first.trim()}`);
     }
     const back = await adv(client, "toggle", 0);
-    if (!back.includes("changed=0")) {
-      throw new Error(`${kTag}: toggling back did not clear the change: ${back.trim()}`);
+    if (!back.includes("value=0")) {
+      throw new Error(`${kTag}: toggling back did not apply: ${back.trim()}`);
     }
 
     // an external edit sets the bool to true; the watcher reloads gSettings
@@ -122,11 +122,11 @@ export async function testit(): Promise<void> {
     await waitForLoads(logPath, before + 1);
     if (!USE_NG) await waitForMenus(proc.pid!, false);
 
-    // the pending value now equals what's on disk, so nothing is changed.
-    // With the stale pointer this compared against freed memory (or crashed)
-    const after = await adv(client, "toggle", 0);
-    if (!after.includes("changed=0")) {
-      throw new Error(`${kTag}: toggle after external reload: ${after.trim()}`);
+    // the window shows what is on disk. With the stale pointer this read
+    // freed memory (or crashed)
+    const after = await adv(client, `value=${kBoolName}`);
+    if (!after.includes(`${kBoolName}=true`)) {
+      throw new Error(`${kTag}: value after external reload: ${after.trim()}`);
     }
     const closed = await adv(client, "esc");
     if (!closed.includes("closed=1")) {

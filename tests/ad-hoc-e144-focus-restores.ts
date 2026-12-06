@@ -414,7 +414,7 @@ export async function testit(): Promise<void> {
     });
 
     // a click on the edited row's name, a virtual control: the dialog takes the focus
-    // after the refocus, the edit stays open
+    // after the refocus and gives it back to the edit, which stays open
     await step("Advanced Settings edit: a click on the list reactivates the dialog", async () => {
       check((await advSettings(client, "edit")).includes("editing=1"), "the value edit did not open");
       await focusState(client, "away");
@@ -425,7 +425,7 @@ export async function testit(): Promise<void> {
       check(r !== null, `the edited row is not shown: ${geom}`);
       await activatingClick(client, advWnd, Number(r![1]) + 4, Number(r![2]) + Math.floor(Number(r![4]) / 2));
       const res = await settled(client);
-      check(/^focus=other active=other /.test(res), `the click did not keep the focus: ${res}`);
+      check(/^focus=other-edit active=other /.test(res), `the click did not return to the edit: ${res}`);
       check((await advSettings(client, "state")).includes("editing=1"), "the value edit closed");
     });
 
@@ -437,7 +437,7 @@ export async function testit(): Promise<void> {
       await focusState(client, "away");
       checkAway(await settled(client), "after the loss");
     });
-    await advSettings(client, "cancel");
+    await advSettings(client, "close");
     await activateFrame(client);
 
     await step("Change Theme: a preview after another app took the focus", async () => {

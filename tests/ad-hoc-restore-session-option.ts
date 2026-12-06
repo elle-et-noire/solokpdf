@@ -31,7 +31,7 @@ export async function testit(): Promise<void> {
     if (!(await toggle(7)).includes("RestoreSession=true"))
       throw new Error("Restore option changed while file history was disabled");
     await toggle(6);
-    await client.request(ControlCommand.TestAdvSettingsRows, ["save", 0]);
+    await client.request(ControlCommand.TestAdvSettingsRows, ["close", 0]);
     await sleep(500);
 
     const saved = readFileSync(path, "utf8");

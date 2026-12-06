@@ -749,26 +749,32 @@ export async function testit(): Promise<void> {
           error: "advanced settings filter missing",
         });
         sendText(filter, "DocumentColorsFollowTheme");
-        postMessage(filter, WM_KEYDOWN, VK_DOWN, 0);
-        await sleep(100);
-        postMessage(dialog, WM_KEYDOWN, VK_RETURN, 0);
-        await sleep(200);
-        const combo = await pollUntil(() => findChildWindow(dialog, "ComboBox"), Boolean, {
-          error: "advanced settings color mode missing",
-        });
-        sendMessage(combo, WM_KEYDOWN, VK_HOME, 0);
-        sendMessage(combo, WM_KEYUP, VK_HOME, 0);
-        await sleep(100);
-        const preview = pixel(findCanvas(frame), join(dir, "advanced-canvas.png"));
+        // a pick from the mode's list applies at once: Home picks off, Down smart
+        const pick = async (key: number) => {
+          postMessage(filter, WM_KEYDOWN, VK_RETURN, 0);
+          const combo = await pollUntil(() => findChildWindow(dialog, "ComboBox"), Boolean, {
+            error: "advanced settings color mode missing",
+          });
+          sendMessage(combo, WM_KEYDOWN, key, 0);
+          sendMessage(combo, WM_KEYUP, key, 0);
+          postMessage(combo, WM_KEYDOWN, VK_RETURN, 0);
+          await pollUntil(() => !findChildWindow(dialog, "ComboBox"), Boolean, {
+            error: "advanced settings color mode stayed open",
+          });
+          await sleep(200);
+        };
+        await pick(VK_HOME);
+        const applied = pixel(findCanvas(frame), join(dir, "advanced-canvas.png"));
         const dialogBg = pixel(dialog, join(dir, "advanced-dialog.png"), "dialog");
         const listBg = pixel(dialog, join(dir, "advanced-list.png"), "list");
-        if (preview !== canvas || dialogBg !== preview || listBg !== preview) {
-          throw new Error(`advanced preview: canvas=${preview}, dialog=${dialogBg}, list=${listBg}`);
+        if (applied !== canvas || dialogBg !== applied || listBg !== applied) {
+          throw new Error(`advanced settings: canvas=${applied}, dialog=${dialogBg}, list=${listBg}`);
         }
-        const cancel = await client.request(ControlCommand.TestAdvSettingsRows, ["cancel"]);
-        if (cancel[0] !== 0) throw new Error(`advanced settings cancel failed: ${cancel[1]}`);
+        await pick(VK_DOWN);
+        const closed = await client.request(ControlCommand.TestAdvSettingsRows, ["close"]);
+        if (closed[0] !== 0) throw new Error(`advanced settings close failed: ${closed[1]}`);
         await sleep(200);
-        if (check("Light preview canceled") !== canvas) throw new Error("cancel did not restore canvas color");
+        if (check("Light smart again") !== canvas) throw new Error("smart mode changed the canvas color");
       }
     }
   } finally {

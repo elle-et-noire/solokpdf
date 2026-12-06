@@ -277,13 +277,14 @@ async function checkLive(pdf: string) {
     sendText(filter, kSetting);
     postMessage(filter, WM_KEYDOWN, VK_DOWN, 0);
     postMessage(filter, WM_KEYDOWN, VK_RETURN, 0);
+    // Enter flips the matching row's switch, which applies at once
     await pollUntil(
-      async () => String((await client.request(ControlCommand.TestAdvSettingsRows, ["changed"]))[1]),
-      (result) => /changed=1\b/.test(result),
+      async () => String((await client.request(ControlCommand.TestAdvSettingsRows, [`value=${kSetting}`]))[1]),
+      (result) => result.includes(`${kSetting}=true`),
       { error: "settings row was not changed" },
     );
-    const saved = await client.request(ControlCommand.TestAdvSettingsRows, ["save"]);
-    assert.equal(saved[0], 0, String(saved[1]));
+    const closed = await client.request(ControlCommand.TestAdvSettingsRows, ["close"]);
+    assert.equal(closed[0], 0, String(closed[1]));
     await checkView(true);
     await finishMenu(await menuItem(frame, header, headerX, 8, true, client), "escape");
     console.log("Live: row, blank space, header, palette and settings passed in both windows");

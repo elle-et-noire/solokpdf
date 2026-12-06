@@ -167,15 +167,14 @@ export async function testit(): Promise<void> {
       }
     }
 
-    // the dialog: a toggled bool goes back with Delete on its row, which leaves
-    // nothing unsaved so Esc closes the dialog
+    // the dialog: a toggled bool goes back with Delete on its row; both apply at once
     sendCommand(frame, cmdId("CmdAdvancedSettings"));
     let out = await advRows(client, "toggle", 0);
-    if (!/changed=1/.test(out)) {
+    if (!/value=1/.test(out)) {
       throw new Error(`settings-restore-default: toggle: ${out}`);
     }
     out = await advRows(client, "restore", 0);
-    if (!/restored=\w+ changed=0/.test(out)) {
+    if (!/restored=\w+ value=0/.test(out)) {
       throw new Error(`settings-restore-default: restore: ${out}`);
     }
     out = await advRows(client, "esc", 0);

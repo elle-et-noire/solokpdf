@@ -56,12 +56,13 @@ async function testMode(mode: "testing" | "saved"): Promise<void> {
 
     sendCommandSync(frame, cmdId("CmdAdvancedSettings"));
     const toggled = await adv(client, "toggle", 0);
-    if (!toggled.includes("toggled=DisableJavaScript changed=1")) {
+    if (!toggled.includes("toggled=DisableJavaScript value=1")) {
       throw new Error(`adv-settings-home-reload: unexpected toggle: ${toggled.trim()}`);
     }
-    const saved = await adv(client, "save");
-    if (!saved.includes("saved=1")) {
-      throw new Error(`adv-settings-home-reload: save failed: ${saved.trim()}`);
+    // the toggle applied and saved at once; closing changes nothing more
+    const closed = await adv(client, "close");
+    if (!closed.includes("closed=1")) {
+      throw new Error(`adv-settings-home-reload: close failed: ${closed.trim()}`);
     }
 
     const ping = await client.request(ControlCommand.Ping);

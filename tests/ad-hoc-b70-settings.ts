@@ -78,7 +78,7 @@ async function pressSettings(client: ControlClient, pid: number, frame: number):
   await sleep(150);
   await client.request(ControlCommand.TestFocusState, ["ctrl-up"]);
   if (!(await waitToolWindow(client, pid, "advanced-settings"))) throw new Error("Ctrl+, did not open settings");
-  await adv(client, "cancel");
+  await adv(client, "close");
   await sleep(100);
 }
 
@@ -140,8 +140,8 @@ async function check(engine: string): Promise<void> {
     const common = await adv(client, "common");
     if (!common.startsWith("section=Commonly used\n")) throw new Error(`Common section missing: ${common}`);
     for (const [name, label] of [
-      ["DefaultDisplayMode", "Default Layout:"],
-      ["DefaultZoom", "Default Zoom:"],
+      ["DefaultDisplayMode", "Default Layout"],
+      ["DefaultZoom", "Default Zoom"],
       ["ShowToc", "Show the outline sidebar when available"],
       ["RememberStatePerDocument", "Remember these settings for each document"],
       ["UseTabs", "Use tabs"],
@@ -168,25 +168,22 @@ async function check(engine: string): Promise<void> {
       throw new Error("Detected editor was not displayed");
     if (!(await adv(client, "choices", 8)).startsWith("test-detected-editor %f:%l\n"))
       throw new Error("Detected editor was not offered");
-    await adv(client, "save");
+    // a change applies and saves at once, with the detected editor shown for an empty command
+    if (!(await adv(client, "toggle-common", 2)).includes("ShowToc=false")) throw new Error("ShowToc did not toggle");
     const preferences = await saved(settings, /InverseSearchCmdLine\s*=\s*test-detected-editor %f:%l/);
+    if (!/^ShowToc\s*=\s*false$/m.test(preferences)) throw new Error("ShowToc was not saved at once");
     if (legacyCheck && !/^CheckForUpdates\s*=\s*true$/m.test(preferences)) {
       throw new Error("The old update preference was not kept");
     }
+    await adv(client, "close");
     await sleep(100);
     await client.request(ControlCommand.TestInvokeCommand, ["CmdOptions"]);
     dialog = await waitToolWindow(client, proc.pid!, "advanced-settings", { title: "Advanced Settings" });
-    if (!dialog) throw new Error("Settings did not reopen after saving the detected editor");
-    if (!(await adv(client, "toggle-common", 2)).includes("ShowToc=false")) throw new Error("ShowToc did not toggle");
-    if (!(await adv(client, "toggle-common", 3)).includes("RememberStatePerDocument=false"))
-      throw new Error("Per-document state did not toggle");
-    await adv(client, "cancel");
-    await sleep(100);
-    await client.request(ControlCommand.TestInvokeCommand, ["CmdOptions"]);
-    dialog = await waitToolWindow(client, proc.pid!, "advanced-settings", { title: "Advanced Settings" });
-    if (!dialog) throw new Error("Settings did not reopen after Cancel");
-    if (!(await adv(client, "toggle-common", 2)).includes("ShowToc=false"))
-      throw new Error("Cancel did not restore ShowToc");
+    if (!dialog) throw new Error("Settings did not reopen");
+    if (!(await adv(client, "common-values")).includes("ShowToc=false"))
+      throw new Error("ShowToc did not stay changed after closing");
+    // the row's context menu: the rows have the keys after a row is picked
+    await adv(client, "row=ShowToc");
     const VK_APPS = 0x5d;
     await pressKey(dialog, VK_APPS);
     const popup = await waitForContextMenu(2500, dialog);
@@ -201,11 +198,13 @@ async function check(engine: string): Promise<void> {
     ) {
       throw new Error(`settings context menu has the wrong actions: ${labels.join(", ")}`);
     }
-    if (!(await adv(client, "common-values")).includes("ShowToc=true"))
-      throw new Error("Settings context menu did not restore ShowToc");
+    await pollUntil(
+      () => adv(client, "common-values"),
+      (v) => v.includes("ShowToc=true"),
+      { error: "Settings context menu did not restore ShowToc" },
+    );
     if (!(await adv(client, "toggle-common", 3)).includes("RememberStatePerDocument=false"))
-      throw new Error("Cancel did not restore per-document state");
-    await adv(client, "toggle-common", 2);
+      throw new Error("Per-document state did not toggle");
     await adv(client, "toggle-common", 3);
     await adv(client, "toggle-common", 9);
     if ((await adv(client, "common")).includes("InverseSearchCmdLine"))
@@ -225,7 +224,7 @@ async function check(engine: string): Promise<void> {
     if (!filter) throw new Error("Filter box missing");
     sendText(filter, "outline sidebar");
     const byLabel = await adv(client, "visible");
-    if (!byLabel.includes("ShowToc|Show the outline sidebar when available") || !byLabel.includes("ShowToc|ShowToc"))
+    if (!byLabel.includes("ShowToc|Show the outline sidebar when available") || !byLabel.includes("ShowToc|Show TOC"))
       throw new Error(`Translated-label filter omitted a row: ${byLabel}`);
     sendText(filter, "ShowToc");
     if (!(await adv(client, "visible")).includes("ShowToc|Show the outline sidebar when available"))
@@ -275,7 +274,7 @@ async function check(engine: string): Promise<void> {
       throw new Error(`Selected values do not match choices: ${values}`);
     if (!(await adv(client, "choose-common", 8)).includes("InverseSearchCmdLine=test-editor %f:%l"))
       throw new Error("Inverse search text did not apply");
-    await adv(client, "save");
+    await adv(client, "close");
     const text = await saved(settings, /RememberOpenedFiles\s*=\s*false/);
     if (!/RestoreSession\s*=\s*true/.test(text)) throw new Error("RestoreSession was not saved");
     if (!/UseTabs\s*=\s*false/.test(text)) throw new Error("UseTabs was not saved");
@@ -355,8 +354,8 @@ async function checkSolokSettings(): Promise<void> {
     sendCommand(frame, cmdId(cmd));
     return waitToolWindow(client, proc.pid!, "advanced-settings", { title: "Advanced Settings" });
   };
-  const close = async (dialog: number, action: "save" | "cancel") => {
-    await adv(client, action);
+  const close = async (dialog: number) => {
+    await adv(client, "close");
     await pollUntil(() => !isWindowVisible(dialog), Boolean, { error: "Settings did not close" });
   };
   const choose = async (dialog: number, field: number, label: string, start: string) => {
@@ -435,21 +434,10 @@ async function checkSolokSettings(): Promise<void> {
     postMessage(profile, WM_CLOSE, 0, 0);
     await pollUntil(() => isWindowEnabled(dialog), Boolean);
 
-    await choose(dialog, theme, "Dracula", "Follow Windows");
-    assert.notEqual(await paletteColors(), original, "The built-in theme did not preview");
-    await close(dialog, "cancel");
-    assert.equal(await paletteColors(), original, "Cancel did not restore the system theme");
-    dialog = await open();
-    await choose(dialog, theme, "Test Palette", "Follow Windows");
-    assert.match(await paletteColors(), /text=efcdab/i, "The custom theme did not preview");
-    await close(dialog, "cancel");
-    assert.equal(await paletteColors(), original, "Cancel did not undo the custom preview");
-
-    dialog = await open();
     const combo = await choose(dialog, picker, "Built-in file picker", "Windows file picker");
     await pressKey(combo, VK_RETURN);
     assert.match(await adv(client, "toggle-common", vim), /VimKeys=true/);
-    await close(dialog, "save");
+    await close(dialog);
     const persisted = await saved(path, /^FilePicker\s*=\s*sumatrapdf$/m);
     for (const line of [
       "Theme = System",
@@ -461,15 +449,19 @@ async function checkSolokSettings(): Promise<void> {
       assert.ok(persisted.split(/\r?\n/).includes(line), line);
     }
 
+    // a theme pick applies and saves at once
     dialog = await open();
-    await choose(dialog, theme, "Test Palette", "Follow Windows");
-    await close(dialog, "save");
+    const pickTheme = async (label: string, start: string) =>
+      pressKey(await choose(dialog, theme, label, start), VK_RETURN);
+    await pickTheme("Dracula", "Follow Windows");
+    await saved(path, /^Theme\s*=\s*Dracula$/m);
+    assert.notEqual(await paletteColors(), original, "The built-in theme did not apply");
+    await pickTheme("Test Palette", "Dracula");
     await saved(path, /^Theme\s*=\s*Test Palette$/m);
-    assert.match(await paletteColors(), /text=efcdab/i);
-    dialog = await open();
-    await choose(dialog, theme, "Follow Windows", "Test Palette");
-    await close(dialog, "save");
+    assert.match(await paletteColors(), /text=efcdab/i, "The custom theme did not apply");
+    await pickTheme("Follow Windows", "Test Palette");
     await saved(path, /^Theme\s*=\s*System$/m);
+    await close(dialog);
   } finally {
     await client.quit().catch(() => {});
     await killAndWait(proc);

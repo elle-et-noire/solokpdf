@@ -1,6 +1,6 @@
 // A control's color role is an input to theme application (E107, E108): a
 // refresh that only calls UpdateTheme() keeps Advanced Settings' value edit on
-// the selected step, its muted labels follow a previewed theme, and Run PDF
+// the field color, its muted descriptions follow a theme change, and Run PDF
 // Script's output keeps its muted text.
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -34,19 +34,19 @@ async function checkAdvSettings(client: ControlClient, frame: number): Promise<v
     (s) => s.includes("editing=1"),
     { error: (s) => `control-color-roles: no value edit: ${s}` },
   );
-  const onSelected = (s: string) => !!col(s, "selected") && col(s, "editBg") === col(s, "selected");
+  const onField = (s: string) => !!col(s, "field") && col(s, "editBg") === col(s, "field");
   const created = await advSettings(client, "colors");
-  if (!onSelected(created)) {
-    throw new Error(`control-color-roles: value edit not on the selected step: ${created}`);
+  if (!onField(created)) {
+    throw new Error(`control-color-roles: value edit not on the field color: ${created}`);
   }
   const refreshed = await advSettings(client, "update-theme");
-  if (!onSelected(refreshed)) {
+  if (!onField(refreshed)) {
     throw new Error(`control-color-roles: UpdateTheme() repainted the value edit: ${refreshed}`);
   }
-  await advSettings(client, "cancel");
+  await advSettings(client, "close");
 }
 
-// E108: the muted labels follow a previewed theme
+// E108: the muted descriptions follow a theme change
 async function checkAdvPreview(client: ControlClient, frame: number): Promise<void> {
   sendCommandSync(frame, cmdId("CmdAdvancedSettings"));
   await pollUntil(
@@ -57,14 +57,11 @@ async function checkAdvPreview(client: ControlClient, frame: number): Promise<vo
   const before = await advSettings(client, "label-colors");
   await advSettings(client, "preview-light");
   const after = await advSettings(client, "label-colors");
-  await advSettings(client, "cancel");
-  const muted = col(after, "muted");
-  if (!muted || muted === col(before, "muted")) {
-    throw new Error(`control-color-roles: preview kept the muted color: ${before} -> ${after}`);
-  }
-  for (const name of ["count", "default", "comment"]) {
-    if (col(after, name) !== muted) {
-      throw new Error(`control-color-roles: ${name} not in the previewed muted color: ${after}`);
+  await advSettings(client, "close");
+  for (const name of ["desc", "text"]) {
+    const color = col(after, name);
+    if (!color || color === col(before, name)) {
+      throw new Error(`control-color-roles: ${name} kept its color: ${before} -> ${after}`);
     }
   }
 }

@@ -1,11 +1,12 @@
-// #6012: Advanced Settings tracks how many values were edited this session
-// and shows a "changed settings: n" banner. The dialog is at least 480px wide.
+// #6012: ng's Advanced Settings tracks how many values were edited this session
+// and shows a "changed settings: n" banner; the Windows one applies each change
+// at once (ADR-033), so Esc always closes it. The dialog is at least 480px wide.
 //
 // Run: bun tests/issue-6012.ts [--no-build]
 
 import { ControlCommand, type ControlClient } from "./control.ts";
 import { IS_MAC } from "./host.ts";
-import { cmdId, runStandalone } from "./util.ts";
+import { cmdId, runStandalone, USE_NG } from "./util.ts";
 import { killAndWait, launchControlled, sendCommandSync } from "./win-automation.ts";
 import { enumWindows, getClientRect, getWindowPid, getWindowText, sleep } from "./winapi.ts";
 
@@ -105,7 +106,9 @@ export async function testit(): Promise<void> {
       }
     }
 
-    requireMatch(await adv(client, "changed"), /changed=0\b.*banner=0/, "fresh dialog should have no edits");
+    if (USE_NG) {
+      requireMatch(await adv(client, "changed"), /changed=0\b.*banner=0/, "fresh dialog should have no edits");
+    }
     requireMatch(await adv(client, "esc"), /closed=1/, "Esc should close when nothing is unsaved");
     const goneDeadline = Date.now() + 5000;
     const dialogGone = async () => (IS_MAC ? !(await macDialogOpen(client)) : !findDialog(proc.pid!));
@@ -122,6 +125,12 @@ export async function testit(): Promise<void> {
       await waitForMacDialog(client);
     } else {
       dlg2 = await waitForDialog(proc.pid!);
+    }
+    if (!USE_NG) {
+      requireMatch(await adv(client, "toggle", 0), /value=1/, "a toggle must apply at once");
+      requireMatch(await adv(client, "toggle", 0), /value=0/, "a second toggle must apply at once");
+      requireMatch(await adv(client, "esc"), /closed=1/, "Esc must close: the changes are applied");
+      return;
     }
     requireMatch(await adv(client, "toggle", 0), /changed=1 banner=1/, "one edit must show the banner");
     requireMatch(await adv(client, "esc"), /closed=0/, "Esc must not close with unsaved edits");

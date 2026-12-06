@@ -95,7 +95,7 @@ async function check(engine: string): Promise<void> {
     await invoke(client, "CmdOptions");
     const changed = await request(client, ControlCommand.TestAdvSettingsRows, ["toggle-common", 4]);
     if (!changed.includes("UseTabs=false")) throw new Error(`UseTabs: ${changed}`);
-    await request(client, ControlCommand.TestAdvSettingsRows, ["save", 0]);
+    await request(client, ControlCommand.TestAdvSettingsRows, ["close", 0]);
     const firstAfter = await view(client);
     if (firstAfter !== firstControl) throw new Error(`${engine} first tab: ${firstControl} -> ${firstAfter}`);
     await invoke(client, "CmdNextTab");
