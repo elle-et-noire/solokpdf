@@ -35,6 +35,7 @@ date: "2026-12-07"
 - WSL の PDF は、Ask on request で Allow once を選べば、Sandbox を広げずに読める。
 - 答えるまで応答が止まる。答えずに放置した問いは Stop で取り消す。
 - 許した操作はサンドボックスの外で動く。カードに示すコマンドや場所を確かめてから許す必要がある。
+- サンドボックスの中から何に届くかは「Check Codex access」（`CmdAIChatCheckCodexAccess`、Details… からも開ける）で確かめられる。会話の設定でサンドボックスを作り、動作する利用者、WSL の一覧、表示中の PDF の読み取りの結果を示す。WSL の PDF が読めず承認方式が Never ask なら、Ask on request を勧める。
 
 ## 検討した案
 
@@ -51,6 +52,7 @@ date: "2026-12-07"
 
 - 2026-12-07 に Codex CLI 0.174.0 で `codex sandbox -c windows.sandbox="<方式>" -- cmd /c type \\wsl.localhost\…` を elevated、unelevated、mxc で実行し、いずれも読めないことを確かめた。
 - 同日、app-server に `approvalPolicy: "on-request"`、`approvalsReviewer: "user"`、`sandbox: "read-only"` で WSL のファイルを読ませた。Codex は `item/commandExecution/requestApproval` で尋ね、`accept` と答えるとサンドボックスの外で読めた。
+- 同日、Win32 Debug 版の「Check Codex access」を実際の Codex CLI で `\\wsl.localhost` の PDF に対して実行した。既定（elevated）では利用者が `codexsandboxoffline`、unelevated では本人になり、どちらも WSL の一覧と PDF の読み取りが拒否された。`CodexAccessReportTemp`、`CheckCodexAccess`。
 - 問いへの応答 `AnswerCodexRequest`、待機 `WaitCodexAnswer`。 [Codex](../../../src/shared/AICodexBuild.cpp)
 - カードの表示と答え `ShowChatApproval`、`AnswerChatApproval`、`EndChatApproval`。 [Win32 の表示](../../../src/AIChatPanel.cpp)
 - 模擬 CLI での確認。 [回帰試験](../../../tests/ai-chat-codex-access.ts)

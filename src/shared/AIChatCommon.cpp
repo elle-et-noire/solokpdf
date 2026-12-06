@@ -1828,6 +1828,7 @@ bool AIChatRunCapture(Str cmdLine, int timeoutMs, str::Builder& out) {
     }
 
     ULONGLONG deadline = GetTickCount64() + timeoutMs;
+    bool exited = false;
     while (GetTickCount64() < deadline && out.len < kAIChatMaxCaptureBytes) {
         DWORD available = 0;
         if (!PeekNamedPipe(launch.hReadPipe, nullptr, 0, nullptr, &available, nullptr)) {
@@ -1843,10 +1844,10 @@ bool AIChatRunCapture(Str cmdLine, int timeoutMs, str::Builder& out) {
             out.Append(Str(buf, (int)nRead));
             continue;
         }
-        if (WaitForSingleObject(launch.hProcess, 10) != WAIT_TIMEOUT) {
-            break;
-        }
-        Sleep(10);
+        // after the exit, one more pass reads what it wrote just before
+        if (exited) break;
+        exited = WaitForSingleObject(launch.hProcess, 10) != WAIT_TIMEOUT;
+        if (!exited) Sleep(10);
     }
     CloseHandle(launch.hReadPipe);
     AIChatCloseProcess(&launch.hProcess, true);

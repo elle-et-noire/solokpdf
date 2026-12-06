@@ -180,6 +180,7 @@ CodexApproval GetCodexApproval();
 void SetCodexApproval(CodexApproval);
 Str CodexApprovalPolicy(CodexApproval);
 TempStr CodexConfigArgsTemp(const AIChatPermissions&);
+TempStr CodexAccessReportTemp(Str exePath, const AIChatPermissions&, Str pdfPath);
 // exec runs without a client to ask, so it never asks
 constexpr Str kCodexExecApprovalPolicy = StrL("never");
 

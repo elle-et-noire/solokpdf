@@ -2434,6 +2434,72 @@ static void ChatDiagnostics(HWND parent) {
 }
 #endif
 
+// --- Codex access check ---
+
+struct CodexAccessCheck {
+    HWND frame;
+    Str exePath;
+    AIChatPermissions permissions;
+    Str pdfPath;
+    Str report;
+};
+
+static bool gCheckingCodexAccess = false;
+
+static void ShowCodexAccessReport(CodexAccessCheck* check) {
+    defer {
+        str::Free(check->exePath);
+        str::Free(check->permissions.sandbox);
+        str::Free(check->permissions.approvalPolicy);
+        str::Free(check->permissions.windowsSandbox);
+        str::Free(check->pdfPath);
+        str::Free(check->report);
+        delete check;
+    };
+    gCheckingCodexAccess = false;
+    logf("Codex access check:\n%s\n", check->report);
+    if (!AIChatFindMainWindowByFrame(check->frame)) return;
+    TASKDIALOGCONFIG dialog{};
+    dialog.cbSize = sizeof(dialog);
+    dialog.hwndParent = check->frame;
+    dialog.dwCommonButtons = TDCBF_CLOSE_BUTTON;
+    dialog.pszWindowTitle = L"Codex access";
+    dialog.pszContent = ToWStrTemp(check->report).s;
+    TaskDialogIndirect(&dialog, nullptr, nullptr, nullptr);
+}
+
+static void RunCodexAccessCheck(CodexAccessCheck* check) {
+    check->report = str::Dup(CodexAccessReportTemp(check->exePath, check->permissions, check->pdfPath));
+    uitask::Post(MkFunc0(ShowCodexAccessReport, check), "ShowCodexAccessReport");
+}
+
+// what Codex's sandbox reaches with the chat's settings: its user, WSL, the PDF shown
+static void CheckCodexAccess(MainWindow* win) {
+    AIChatProvider* p = GetAIChatProvider((int)AIChatBackend::Codex);
+    if (!p || gCheckingCodexAccess) return;
+    TempStr exePath = p->FindExecutableTemp();
+    if (len(exePath) == 0) {
+        MessageBoxW(win->hwndFrame, L"Codex is not installed.", L"Codex access", MB_OK | MB_ICONWARNING);
+        return;
+    }
+    auto permissions = ResolveAIChatPermissions(p, ChatOption(p));
+    WindowTab* tab = win->CurrentTab();
+    Str pdfPath = tab && file::Exists(tab->filePath) ? tab->filePath : Str{};
+    auto* check = new CodexAccessCheck{win->hwndFrame, str::Dup(exePath)};
+    check->permissions.sandbox = str::Dup(permissions.sandbox);
+    check->permissions.approvalPolicy = str::Dup(permissions.approvalPolicy);
+    check->permissions.windowsSandbox = str::Dup(permissions.windowsSandbox);
+    check->pdfPath = str::Dup(pdfPath);
+    ThreadHandle thread = StartThread(MkFunc0(RunCodexAccessCheck, check), StrL("CodexAccessCheck"));
+    if (!thread) {
+        check->report = str::Dup(StrL("Could not start the check."));
+        ShowCodexAccessReport(check);
+        return;
+    }
+    gCheckingCodexAccess = true;
+    SafeCloseThreadHandle(&thread);
+}
+
 static void ShowChatDetails(MainWindow* win) {
     HWND parent = win->hwndFrame;
     TASKDIALOGCONFIG dialog{};
@@ -2446,15 +2512,21 @@ static void ShowChatDetails(MainWindow* win) {
     dialog.pszContent = ToWStrTemp(fmt("%s\n\n%s", ChatScopeTemp(win, st), ChatUsageTemp(st))).s;
     constexpr int diagnostics = 100;
     constexpr int folder = 101;
-    TASKDIALOG_BUTTON buttons[2]{};
+    constexpr int access = 102;
+    TASKDIALOG_BUTTON buttons[3]{};
     dialog.pButtons = buttons;
 #if defined(SOLOKPDF_PDFIUM)
     buttons[dialog.cButtons++] = {diagnostics, L"Diagnostics\u2026"};
 #endif
     if (st->provider != (int)AIChatBackend::CustomAPI && !ChatIsWorking(st))
         buttons[dialog.cButtons++] = {folder, L"Working folder\u2026"};
+    if (st->provider == (int)AIChatBackend::Codex) buttons[dialog.cButtons++] = {access, L"Check Codex access\u2026"};
     int choice = 0;
     if (FAILED(TaskDialogIndirect(&dialog, &choice, nullptr, nullptr))) return;
+    if (choice == access && AIChatFindMainWindowByFrame(parent) == win) {
+        HwndSendCommand(parent, CmdAIChatCheckCodexAccess);
+        return;
+    }
     if (choice == diagnostics && IsWindow(parent)) {
 #if defined(SOLOKPDF_PDFIUM)
         ChatDiagnostics(parent);
@@ -3888,6 +3960,9 @@ void RunAIChatCommand(MainWindow* win, int cmdId) {
             break;
         case CmdAIChatStop:
             if (ChatIsWorking(chat)) StopAIChat(win);
+            break;
+        case CmdAIChatCheckCodexAccess:
+            CheckCodexAccess(win);
             break;
     }
 }

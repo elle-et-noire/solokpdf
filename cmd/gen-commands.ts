@@ -402,6 +402,7 @@ const commandsRaw = [
     "CmdAIChatSend", "AI Chat: Send",
     "CmdAIChatStop", "AI Chat: Stop",
     "CmdToggleFindWindow", "Find: Toggle Find Window",
+    "CmdAIChatCheckCodexAccess", "AI Chat: Check Codex Access",
 ];
 
 // removed slots are dropped: nothing outside the generators should see them

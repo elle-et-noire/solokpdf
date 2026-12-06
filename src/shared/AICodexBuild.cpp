@@ -377,6 +377,56 @@ TempStr CodexConfigArgsTemp(const AIChatPermissions& permissions) {
     return fmt(" -c %s", QuoteCmdLineArgTemp(fmt("windows.sandbox=\"%s\"", permissions.windowsSandbox)));
 }
 
+// Console output as UTF-8: wsl.exe writes UTF-16LE, cmd.exe the OEM code page.
+static TempStr ConsoleTextTemp(Str out) {
+    // only UTF-16 text has NUL bytes
+    if (memchr(out.s, 0, len(out))) return ConsoleTextTemp(ToUtf8Temp(WStr((WCHAR*)out.s, len(out) / 2)));
+    bool utf8 = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, out.s, len(out), nullptr, 0) > 0;
+    TempStr text = utf8 ? str::DupTemp(out) : strconv::StrToUtf8Temp(out, CP_OEMCP);
+    str::TrimWsBoth(text);
+    return len(text) ? text : str::DupTemp(StrL("(no output)"));
+}
+
+// Runs whoami, wsl -l -v and a read of pdfPath in Codex's sandbox with the
+// chat's settings, so the user sees what a turn's commands could reach.
+TempStr CodexAccessReportTemp(Str exePath, const AIChatPermissions& permissions, Str pdfPath) {
+    constexpr int kTimeoutMs = 60 * 1000;
+    TempStr sandbox =
+        fmt("%s sandbox -c %s%s --", QuoteCmdLineArgTemp(exePath),
+            QuoteCmdLineArgTemp(fmt("sandbox_mode=\"%s\"", permissions.sandbox)), CodexConfigArgsTemp(permissions));
+    Str mode = permissions.windowsSandbox ? permissions.windowsSandbox : StrL("Codex config.toml");
+    str::Builder report;
+    report.Append(fmt("Sandbox: %s, Windows sandbox: %s\n", permissions.sandbox, mode));
+
+    struct Check {
+        Str label;
+        TempStr command;
+    };
+    Check checks[] = {
+        {StrL("whoami"), StrL("whoami.exe")},
+        {StrL("wsl -l -v"), StrL("wsl.exe -l -v")},
+        {fmt("read %s", pdfPath), fmt("cmd.exe /d /c copy /b %s NUL", QuoteCmdLineArgTemp(pdfPath))},
+    };
+    for (const Check& check : checks) {
+        if (len(pdfPath) == 0 && str::StartsWith(check.label, StrL("read"))) {
+            report.Append(StrL("\nread: no PDF open\n"));
+            continue;
+        }
+        str::Builder out;
+        bool ran = AIChatRunCapture(fmt("%s %s", sandbox, check.command), kTimeoutMs, out);
+        Str result = ran ? ConsoleTextTemp(ToStr(out)) : StrL("Codex could not be started");
+        report.Append(fmt("\n%s:\n%s\n", check.label, result));
+    }
+
+    bool wsl = str::StartsWithI(pdfPath, StrL("\\\\wsl.localhost\\")) || str::StartsWithI(pdfPath, StrL("\\\\wsl$\\"));
+    if (wsl && str::Eq(permissions.approvalPolicy, kCodexExecApprovalPolicy)) {
+        report.Append(
+            StrL("\nCodex's sandbox can't read \\\\wsl.localhost. Choose Ask on request: Codex then asks to read "
+                 "the PDF outside the sandbox.\n"));
+    }
+    return ToStrTemp(report);
+}
+
 TempStr CodexChatCommandTemp(const AIChatCmdArgs& args) {
     return fmt("%s app-server%s", QuoteCmdLineArgTemp(args.exePath), CodexConfigArgsTemp(args.permissions));
 }

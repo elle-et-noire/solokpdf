@@ -105,6 +105,9 @@ Debug and prerelease builds also show Debug.
   `elevated`, `unelevated` or `mxc`; empty follows Codex's `config.toml`.
   Details… shows the mode. No mode lets the sandbox read `\\wsl.localhost`;
   use Ask on request for that.
+- **Check Codex access** (`CmdAIChatCheckCodexAccess`, also a Details… button
+  with Codex) runs `whoami`, `wsl -l -v` and a read of the shown PDF in
+  Codex's sandbox with the chat's settings, then shows what each returned.
 - Claude Code runs without the `PATH` folders that hold `pdftoppm`: with it,
   Claude's Read reports unencrypted PDFs as password-protected. Other tools in
   those folders, such as TeX Live's, are unavailable to Claude.

@@ -402,6 +402,7 @@ const CommandInfo gCommands[] = {
     {CmdAIChatSend, "CmdAIChatSend\0", StrL("AI Chat: Send")},
     {CmdAIChatStop, "CmdAIChatStop\0", StrL("AI Chat: Stop")},
     {CmdToggleFindWindow, "CmdToggleFindWindow\0", StrL("Find: Toggle Find Window")},
+    {CmdAIChatCheckCodexAccess, "CmdAIChatCheckCodexAccess\0", StrL("AI Chat: Check Codex Access")},
 };
 const int gCommandsCount = dimofi(gCommands);
 

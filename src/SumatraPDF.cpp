@@ -11371,6 +11371,7 @@ static LRESULT FrameOnCommand(MainWindow* win, HWND hwnd, UINT msg, WPARAM wp, L
         case CmdAIChatAddPdf:
         case CmdAIChatSend:
         case CmdAIChatStop:
+        case CmdAIChatCheckCodexAccess:
             RunAIChatCommand(win, cmdId);
             break;
 #endif

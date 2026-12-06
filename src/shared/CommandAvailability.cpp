@@ -75,6 +75,7 @@ static const i32 gNoDocWhitelist[] = {
     CmdAIChatAddPdf,
     CmdAIChatSend,
     CmdAIChatStop,
+    CmdAIChatCheckCodexAccess,
     CmdToggleInverseSearch,
     CmdToggleDisableLinks,
     CmdToggleHoverPreview,
@@ -588,7 +589,7 @@ CommandVisibility GetCommandVisibility(int cmdId, const AppCommandCtx& ctx, Comm
 
     bool isChatCmd = cmdId == CmdToggleAIChat || origCmdId == CmdToggleAIChat;
     isChatCmd |= cmdId == CmdAIChatFocusInput || cmdId == CmdAIChatNewConversation || cmdId == CmdAIChatAddPdf;
-    isChatCmd |= cmdId == CmdAIChatSend || cmdId == CmdAIChatStop;
+    isChatCmd |= cmdId == CmdAIChatSend || cmdId == CmdAIChatStop || cmdId == CmdAIChatCheckCodexAccess;
     if (isChatCmd) {
 #if defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
         return ctx.aiChatAvailable ? CommandVisibility::Show : CommandVisibility::Hide;

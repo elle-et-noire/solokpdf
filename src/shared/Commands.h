@@ -395,8 +395,9 @@ enum {
     CmdAIChatSend = 589,
     CmdAIChatStop = 590,
     CmdToggleFindWindow = 591,
+    CmdAIChatCheckCodexAccess = 592,
 
-    CmdLast = 591,
+    CmdLast = 592,
     CmdFirstCustom = CmdLast + 100,
 
     // aliases, at the end to not mess ordering
