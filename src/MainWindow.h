@@ -14,6 +14,7 @@ struct FrameRateWnd;
 struct ReadAloudPlaybackBar;
 struct ReadingAutoScrollBar;
 struct VirtText;
+struct AIChatSourceRow;
 struct VirtCloseButton;
 struct PageThumbnailsCtrl;
 struct SignaturesCtrl;
@@ -35,6 +36,7 @@ struct ILayout;
 struct Spacer;
 struct HwndSlot;
 struct VBox;
+struct Padding;
 struct VirtCaptionButton;
 struct DropDown;
 struct Checkbox;
@@ -381,16 +383,14 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
     StrVec aiChatEfforts;
     DropDown* aiChatOptionCombo = nullptr;
     DropDown* aiChatApprovalCombo = nullptr;
-    Checkbox* aiChatAttachPage = nullptr;
-    Edit* aiChatPageRange = nullptr;
-    Checkbox* aiChatPageImages = nullptr;
-    Checkbox* aiChatPath = nullptr;
-    Checkbox* aiChatPageNumbers = nullptr;
-    DropDown* aiChatSources = nullptr;
-    VirtButton* aiChatAddSource = nullptr;
-    VirtButton* aiChatRemoveSource = nullptr;
-    int aiChatSource = 0;
-    VirtText* aiChatScope = nullptr;
+    // one row per attached PDF; rows are reused, never deleted while the panel lives
+    VBox* aiChatSourceList = nullptr;
+    Vec<AIChatSourceRow*> aiChatSourceRows;
+    VirtIconButton* aiChatAddSource = nullptr;
+    // Padding(send button) in the input's corner, and its cutout in the input's
+    // window region (input window coordinates)
+    Padding* aiChatSendSlot = nullptr;
+    Rect aiChatSendHole;
     VirtText* aiChatContextNotice = nullptr;
     VirtButton* aiChatRemoveImage = nullptr;
     VirtText* aiChatPermissionNotice = nullptr;

@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import type { ControlClient } from "./control.ts";
+import type { ControlClient, VirtCtrlInfo } from "./control.ts";
 import { pollUntil } from "./util.ts";
 import { choosePopupCommand, clickAt, moveTestCursor, waitForContextMenu } from "./win-automation.ts";
 import {
   clientToScreen,
   enumChildWindows,
+  ES_MULTILINE,
   findTopWindow,
   getControlText,
   getClassName,
@@ -12,8 +13,12 @@ import {
   getMenuItemId,
   getMenuItemText,
   getPopupMenuHandle,
+  getWindowLong,
   getWindowPid,
+  getWindowRect,
   getWindowText,
+  GWL_STYLE,
+  isWindowVisible,
   MK_LBUTTON,
   postMessage,
   sendMessage,
@@ -97,11 +102,7 @@ export async function checkChatUsage(client: ControlClient, panel: number, expec
   }
 }
 
-export async function clickChatSourceButton(client: ControlClient, panel: number, label: string): Promise<void> {
-  const target = (await client.virtTree()).find(
-    (row) => row.hwnd === panel && row.name === label && row.rect.dx > 0 && row.rect.dy > 0,
-  );
-  assert.ok(target, `Missing ${label}`);
+async function clickVirt(client: ControlClient, panel: number, target: VirtCtrlInfo): Promise<void> {
   const x = target.rect.x + Math.floor(target.rect.dx / 2);
   const y = target.rect.y + Math.floor(target.rect.dy / 2);
   const point = (y << 16) | (x & 0xffff);
@@ -110,6 +111,114 @@ export async function clickChatSourceButton(client: ControlClient, panel: number
   sendMessage(panel, WM_MOUSEMOVE, 0, point);
   sendMessage(panel, WM_LBUTTONDOWN, MK_LBUTTON, point);
   postMessage(panel, WM_LBUTTONUP, 0, point);
+}
+
+export async function clickChatSourceButton(client: ControlClient, panel: number, label: string): Promise<void> {
+  const target = (await client.virtTree()).find(
+    (row) => row.hwnd === panel && row.name === label && row.rect.dx > 0 && row.rect.dy > 0,
+  );
+  assert.ok(target, `Missing ${label}`);
+  await clickVirt(client, panel, target);
+}
+
+// an attached PDF's toggles, as named in AIChatPanel.cpp
+export type ChatPdfOption = "path" | "page-no" | "text" | "image";
+
+export type ChatPdfRow = {
+  name: VirtCtrlInfo;
+  // a hidden option (Path for Custom AI) is missing
+  options: Partial<Record<ChatPdfOption, VirtCtrlInfo & { on: boolean }>>;
+  remove?: VirtCtrlInfo;
+};
+
+// the attached PDFs' rows, top to bottom
+export async function chatPdfRows(client: ControlClient, panel: number): Promise<ChatPdfRow[]> {
+  const ctrls = (await client.virtTree()).filter((r) => r.hwnd === panel && r.rect.dx > 0 && r.rect.dy > 0);
+  const names = ctrls.filter((r) => r.name === "pdf-name").sort((a, b) => a.rect.y - b.rect.y);
+  return names.map((name) => {
+    const cy = name.rect.y + (name.rect.dy >> 1);
+    const inRow = ctrls.filter((r) => r.rect.y <= cy && cy < r.rect.y + r.rect.dy);
+    const options: ChatPdfRow["options"] = {};
+    for (const r of inRow) {
+      const m = /^(path|page-no|text|image):(on|off)$/.exec(r.name);
+      if (m) options[m[1] as ChatPdfOption] = { ...r, on: m[2] === "on" };
+    }
+    return { name, options, remove: inRow.find((r) => r.name === "remove-pdf") };
+  });
+}
+
+async function chatPdfRow(client: ControlClient, panel: number, n: number): Promise<ChatPdfRow> {
+  const rows = await chatPdfRows(client, panel);
+  const row = rows[n];
+  assert.ok(row, `Missing PDF row ${n} of ${rows.length}`);
+  return row;
+}
+
+// on / off, or undefined when the option is hidden
+export async function chatPdfOption(
+  client: ControlClient,
+  panel: number,
+  n: number,
+  option: ChatPdfOption,
+): Promise<boolean | undefined> {
+  return (await chatPdfRow(client, panel, n)).options[option]?.on;
+}
+
+// clicks option of PDF n; a disabled one stays as it was
+export async function clickChatPdfOption(
+  client: ControlClient,
+  panel: number,
+  n: number,
+  option: ChatPdfOption,
+): Promise<void> {
+  const target = (await chatPdfRow(client, panel, n)).options[option];
+  assert.ok(target, `PDF row ${n} has no ${option}`);
+  await clickVirt(client, panel, target);
+}
+
+// turns option of PDF n on or off and waits for it to take
+export async function toggleChatPdfOption(
+  client: ControlClient,
+  panel: number,
+  n: number,
+  option: ChatPdfOption,
+): Promise<void> {
+  const was = await chatPdfOption(client, panel, n, option);
+  await clickChatPdfOption(client, panel, n, option);
+  await pollUntil(
+    () => chatPdfOption(client, panel, n, option),
+    (on) => on === !was,
+    { error: `${option} of PDF ${n} did not turn ${was ? "off" : "on"}` },
+  );
+}
+
+export async function removeChatPdf(client: ControlClient, panel: number, n: number): Promise<void> {
+  const rows = await chatPdfRows(client, panel);
+  const remove = rows[n]?.remove;
+  assert.ok(remove, `Missing × of PDF row ${n}`);
+  await clickVirt(client, panel, remove);
+  await pollUntil(
+    async () => (await chatPdfRows(client, panel)).length,
+    (count) => count === rows.length - 1,
+    { error: `PDF row ${n} was not removed` },
+  );
+}
+
+// the page range field of PDF n, shown while page numbers, text or images are on
+export async function chatPdfRange(client: ControlClient, panel: number, n: number): Promise<number> {
+  const { name } = await chatPdfRow(client, panel, n);
+  const origin = clientToScreen(panel, 0, 0);
+  const cy = origin.y + name.rect.y + (name.rect.dy >> 1);
+  let range = 0;
+  enumChildWindows(panel, (hwnd) => {
+    if (!isWindowVisible(hwnd) || getClassName(hwnd) !== "Edit" || getWindowLong(hwnd, GWL_STYLE) & ES_MULTILINE)
+      return true;
+    const r = getWindowRect(hwnd);
+    if (r.top <= cy && cy < r.bottom) range = hwnd;
+    return !range;
+  });
+  assert.ok(range, `PDF row ${n} shows no page range`);
+  return range;
 }
 
 export async function addChatPdf(client: ControlClient, frame: number, panel: number, path: string): Promise<void> {

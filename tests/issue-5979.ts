@@ -59,7 +59,7 @@ export async function testit(): Promise<void> {
     if ((high.fields.aiInput ?? 0) > 0 || (low.fields.aiInput ?? 0) > 0) {
       requireDpiShrank("AI chat label", high.fields.aiLabel ?? 0, low.fields.aiLabel ?? 0);
       requireDpiShrank("AI chat input", high.fields.aiInput ?? 0, low.fields.aiInput ?? 0);
-      requireDpiShrank("AI chat checkbox", high.fields.aiCheckbox ?? 0, low.fields.aiCheckbox ?? 0);
+      requireDpiShrank("AI chat add button", high.fields.aiAdd ?? 0, low.fields.aiAdd ?? 0);
     }
   } finally {
     find.client.close();

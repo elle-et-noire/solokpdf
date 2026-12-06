@@ -830,6 +830,8 @@ struct Edit : ControlBase {
     int idealDy = 0;
     // DPI-scaled CreateArgs.textPadding
     int textPadding = 0;
+    // px at the client's right kept free of text (multi-line only), e.g. for a button drawn there
+    int textReserveDx = 0;
 
     // remembers CreateArgs.withBorder (padded 1px frame). Not inferred from
     // window styles: we no longer use WS_EX_CLIENTEDGE (Win11 blue accent)

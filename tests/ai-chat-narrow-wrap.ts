@@ -1,15 +1,26 @@
-// A narrow AI Chat panel shrinks a button wider than it, such as "Add PDF…"
-// at 200%, instead of clipping it at the panel's edge (ADR-024).
+// A narrow AI Chat panel shrinks or wraps controls wider than it, such as an
+// attached PDF's row at 200%, instead of clipping them at the panel's edge (ADR-024).
 //
 // Run: bun tests/ai-chat-narrow-wrap.ts [--no-build]
 
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { cmdId, makePdf, pollUntil, runStandalone, USE_NG, writeAppdata } from "./util.ts";
+import { addChatPdf, chatPdfRows } from "./ai-chat-ui.ts";
 import { killAndWait, launchControlled, sendCommandSync } from "./win-automation.ts";
+import { enumChildWindows, ES_MULTILINE, getClassName, getParentWindow, getWindowLong, GWL_STYLE } from "./winapi.ts";
+
+function chatPanel(frame: number): number {
+  let input = 0;
+  enumChildWindows(frame, (hwnd) => {
+    if (getClassName(hwnd) === "Edit" && getWindowLong(hwnd, GWL_STYLE) & ES_MULTILINE) input = hwnd;
+    return !input;
+  });
+  return input ? getParentWindow(input) : 0;
+}
 
 const kDpi = 200;
-// px: narrower than "Add PDF…" at kDpi
+// px: narrower than a PDF row's buttons at kDpi
 const kChatDx = 150;
 
 function overflowing(raw: string): { panelDx: number; over: string[] } {
@@ -40,6 +51,15 @@ export async function testit(): Promise<void> {
     await client.waitForRenderIdle();
     await client.setNotificationsEnabled(false);
     sendCommandSync(frame, cmdId("CmdAIChatWithCustomAPI"));
+    const panel = await pollUntil(() => chatPanel(frame), Boolean, { error: "ai-chat-narrow-wrap: no chat panel" });
+    await addChatPdf(client, frame, panel, pdf);
+    await pollUntil(
+      async () => (await chatPdfRows(client, panel)).length,
+      (n) => n === 1,
+      {
+        error: "ai-chat-narrow-wrap: the PDF row did not show",
+      },
+    );
     const got = await pollUntil(
       async () => overflowing((await client.layout()).raw),
       (r) => r.panelDx > 0 && r.over.length === 0,

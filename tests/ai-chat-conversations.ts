@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { readFileSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { addChatPdf, clickChatSourceButton } from "./ai-chat-ui.ts";
+import {
+  addChatPdf,
+  chatPdfOption,
+  chatPdfRange,
+  chatPdfRows,
+  removeChatPdf,
+  toggleChatPdfOption,
+} from "./ai-chat-ui.ts";
 import { type ControlClient, ControlCommand, withControlledSumatra } from "./control.ts";
 import {
   APP_NAME,
@@ -167,18 +174,19 @@ export async function testit(): Promise<void> {
         const touched = statSync(a, { bigint: true });
         assert.notEqual(touched.ctimeNs, loaded.ctimeNs);
         assert.equal(touched.mtimeNs, loaded.mtimeNs);
-        const numbers = await pollUntil(
-          () => visibleChild(panel, (h) => getClassName(h) === "Button" && getControlText(h) === "Page no."),
-          Boolean,
-        );
-        sendMessage(numbers, BM_CLICK, 0, 0);
+        await pollUntil(async () => (await chatPdfRows(client, panel)).length === 1, Boolean);
+        await toggleChatPdfOption(client, panel, 0, "page-no");
         await addChatPdf(client, frame, panel, b);
-        const range = visibleChild(panel, (h) => h !== input && getClassName(h) === "Edit");
-        assert.ok(range);
+        await pollUntil(async () => (await chatPdfRows(client, panel)).length === 2, Boolean, {
+          error: "Two PDFs did not show two rows",
+        });
+        const range = await chatPdfRange(client, panel, 1);
         sendText(range, "2");
-        const text = visibleChild(panel, (h) => getClassName(h) === "Button" && getControlText(h) === "Text");
-        assert.ok(text);
-        sendMessage(text, BM_CLICK, 0, 0);
+        // each row's toggles change only its own PDF
+        await toggleChatPdfOption(client, panel, 1, "text");
+        assert.equal(await chatPdfOption(client, panel, 0, "text"), true);
+        assert.equal(await chatPdfOption(client, panel, 0, "page-no"), false);
+        assert.equal(await chatPdfOption(client, panel, 1, "page-no"), true);
         sendText(input, "Compare the two PDFs");
         const { idx } = await client.selectTab();
         await client.selectTab(idx === 0 ? 1 : 0);
@@ -213,7 +221,7 @@ export async function testit(): Promise<void> {
         await pollUntil(() => chatResult(client, "document.body.innerText.includes('changed or closed')"), Boolean);
         assert.equal(requests.length, 2);
         assert.equal(getControlText(input), "Keep this draft");
-        await clickChatSourceButton(client, panel, "remove-pdf");
+        await removeChatPdf(client, panel, 0);
         await pollUntil(
           () => visibleChild(panel, (h) => h === range),
           (h) => !h,

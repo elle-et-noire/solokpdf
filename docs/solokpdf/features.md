@@ -63,14 +63,21 @@ Debug and prerelease builds also show Debug.
 - **AI Chat** in the menu bar opens or closes the conversation panel
   (`CmdToggleAIChat`). Choose a provider and conversation at the top. A chat
   stays open as you switch or close PDF tabs and works from Home.
-- **Add PDF…** adds an open PDF to the next question. Choose the page range and
-  the fields to send for each PDF. With a CLI provider, a new PDF sends only
+- **+** below the input adds an open PDF to the next question. Each PDF gets
+  one row above the input: its name, then icon toggles for **Path** (link),
+  **Page no.** (#), **Text** and **Image**, and **×** to remove it. A toggle
+  shows the accent fill when on; its tooltip reads, e.g., "Text: on". Path
+  appears only with CLI providers and Image only with Codex and Claude Code.
+  While Page no., Text or Image is on, a page range field sits before the
+  toggles; empty means the page shown when it was added. Tab reaches each
+  toggle and ×, and Space toggles. With a CLI provider, a new PDF sends only
   its **Path**; one with unsaved annotations or not on disk starts with
-  **Page no.** and **Text** instead. Adding the same PDF again keeps its
-  choices. Page images are available with Codex and
-  Claude Code. If a selected PDF closes or changes, choose it again or remove
+  **Page no.** and **Text** instead. Adding the same PDF again keeps its choices. If a selected
+  PDF closes or changes, its name's tooltip says so; choose it again or remove
   it. Chat keeps the draft. Clicking a citation takes you to the cited PDF and
   page when that version is available.
+- Send (arrow) and Stop (square) sit inside the input at its bottom-right.
+  The text wraps before the button.
 - `CustomAI.IncludeCurrentPage` selects **Text** by default when adding a PDF
   to a Custom AI question.
 - **Details…** shows the selected attachments, permissions, and CLI working

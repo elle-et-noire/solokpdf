@@ -2,7 +2,15 @@ import { homedir } from "node:os";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { ptr } from "bun:ffi";
 import { basename, delimiter, dirname, join } from "node:path";
-import { addChatPdf, checkChatUsage, clickChatButton } from "./ai-chat-ui.ts";
+import {
+  addChatPdf,
+  chatPdfOption,
+  chatPdfRange,
+  chatPdfRows,
+  checkChatUsage,
+  clickChatButton,
+  toggleChatPdfOption,
+} from "./ai-chat-ui.ts";
 import { type ControlClient, ControlCommand, withControlledSumatra } from "./control.ts";
 import { clearTestClipboard, setTestClipboardData, setTestClipboardText } from "./test-clipboard.ts";
 import {
@@ -43,7 +51,6 @@ import {
   getWindowRect,
   GWL_STYLE,
   isWindowVisible,
-  isWindowEnabled,
   sendMessage,
   sendText,
   VK_DOWN,
@@ -59,8 +66,6 @@ const CB_GETLBTEXT = 0x0148;
 const CB_GETCOUNT = 0x0146;
 const CB_GETDROPPEDSTATE = 0x0157;
 const CB_SETCURSEL = 0x014e;
-const BM_GETCHECK = 0x00f0;
-const BM_CLICK = 0x00f5;
 const WM_PASTE = 0x0302;
 const CF_BITMAP = 2;
 const onePastedImage = "1 image · Remove";
@@ -88,16 +93,6 @@ async function checkMessageCopy(chat: ControlClient): Promise<void> {
   if (Buffer.from(String(hex), "hex").toString("utf8").includes("<h2>")) {
     throw new Error("Copy put the rendered answer on the clipboard");
   }
-}
-
-function findPageOption(panel: number, prefix: string): number {
-  let page = 0;
-  enumChildWindows(panel, (hwnd) => {
-    if (!getControlText(hwnd).startsWith(prefix)) return true;
-    page = hwnd;
-    return false;
-  });
-  return page;
 }
 
 async function waitPageScope(client: ControlClient, panel: number, label: string): Promise<void> {
@@ -131,38 +126,25 @@ function checkPastedImage(path: string): void {
   }
 }
 
-function findPageRange(panel: number): number {
-  let range = 0;
-  enumChildWindows(panel, (hwnd) => {
-    if (!isWindowVisible(hwnd) || getClassName(hwnd) !== "Edit" || getWindowLong(hwnd, GWL_STYLE) & ES_MULTILINE)
-      return true;
-    range = hwnd;
-    return false;
-  });
-  if (!range) throw new Error("The page range field did not appear");
-  return range;
-}
-
 // a PDF added to a CLI chat sends its path alone
-function checkPathOnly(panel: number): void {
-  for (const [name, on] of [
-    ["Path", 1n],
-    ["Page no.", 0n],
-    ["Text", 0n],
-    ["Image", 0n],
+async function checkPathOnly(client: ControlClient, panel: number, n: number): Promise<void> {
+  await pollUntil(async () => (await chatPdfRows(client, panel)).length > n, Boolean, {
+    error: `Missing PDF row ${n}`,
+  });
+  for (const [option, on] of [
+    ["path", true],
+    ["page-no", false],
+    ["text", false],
+    ["image", false],
   ] as const) {
-    if (sendMessage(findPageOption(panel, name), BM_GETCHECK, 0, 0) !== on)
-      throw new Error(`New PDF option ${name} is not ${on ? "on" : "off"}`);
+    if ((await chatPdfOption(client, panel, n, option)) !== on)
+      throw new Error(`New PDF option ${option} is not ${on ? "on" : "off"}`);
   }
 }
 
-function enablePageImages(panel: number): void {
-  const images = findPageOption(panel, "Image");
-  if (!images || !isWindowVisible(images) || !isWindowEnabled(images))
-    throw new Error("Missing image attachment option");
-  if (sendMessage(images, BM_GETCHECK, 0, 0) !== 0n) throw new Error("Page images must be opt-in");
-  sendMessage(images, BM_CLICK, 0, 0);
-  if (sendMessage(images, BM_GETCHECK, 0, 0) !== 1n) throw new Error("Could not enable page images");
+async function enablePageImages(client: ControlClient, panel: number, n: number): Promise<void> {
+  if ((await chatPdfOption(client, panel, n, "image")) !== false) throw new Error("Page images must be opt-in");
+  await toggleChatPdfOption(client, panel, n, "image");
 }
 
 async function evalChat<T>(client: ControlClient, expression: string): Promise<T> {
@@ -430,10 +412,10 @@ async function checkClaudePages(mockDir: string): Promise<void> {
     const input = chatEdit(panel, true);
     const chat = await waitChat(run.client, "claude");
     await addChatPdf(run.client, run.frame, panel, doc);
-    sendText(findPageRange(panel), "2");
-    checkPathOnly(panel);
-    clickPageOption(panel, "Path");
-    enablePageImages(panel);
+    await checkPathOnly(run.client, panel, 0);
+    await toggleChatPdfOption(run.client, panel, 0, "path");
+    await enablePageImages(run.client, panel, 0);
+    sendText(await chatPdfRange(run.client, panel, 0), "2");
     sendText(input, "check page citations");
     sendMessage(input, WM_KEYDOWN, VK_RETURN, 0);
     const prompt = await pollUntil(() => existsSync(captured) && readFileSync(captured, "utf8"), Boolean);
@@ -607,13 +589,6 @@ async function waitForChatIdle(chat: ControlClient): Promise<void> {
   await pollUntil(() => evalChat(chat, "document.querySelector('#chat-progress').hidden"), Boolean);
 }
 
-function clickPageOption(panel: number, name: string): void {
-  const option = findPageOption(panel, name);
-  if (!option || !isWindowVisible(option) || !isWindowEnabled(option))
-    throw new Error("Missing attachment option " + name);
-  sendMessage(option, BM_CLICK, 0, 0);
-}
-
 type PdfContext = {
   documents: { id: string; path?: string; pages?: number[] }[];
   pages: { document: string; source: string; page?: number; text?: string; image?: number }[];
@@ -699,12 +674,14 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
   let cwd = "";
   try {
     await addChatPdf(run.client, run.frame, run.panel, a);
-    enablePageImages(run.panel);
+    await checkPathOnly(run.client, run.panel, 0);
+    await enablePageImages(run.client, run.panel, 0);
     await addChatPdf(run.client, run.frame, run.panel, b);
-    sendText(findPageRange(run.panel), "2");
-    clickPageOption(run.panel, "Path");
-    clickPageOption(run.panel, "Page no.");
-    clickPageOption(run.panel, "Text");
+    await checkPathOnly(run.client, run.panel, 1);
+    await toggleChatPdfOption(run.client, run.panel, 1, "path");
+    await toggleChatPdfOption(run.client, run.panel, 1, "page-no");
+    await toggleChatPdfOption(run.client, run.panel, 1, "text");
+    sendText(await chatPdfRange(run.client, run.panel, 1), "2");
     send(run, "Compare these pages");
     await waitForAnswer(run.chat, "native follow-up");
     await waitForChatIdle(run.chat);

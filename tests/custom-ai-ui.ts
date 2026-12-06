@@ -1,7 +1,17 @@
 import assert from "node:assert/strict";
 import { dirname, join } from "node:path";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { addChatPdf, chatButton, checkChatUsage, clickChatButton, openChatDetails } from "./ai-chat-ui.ts";
+import {
+  addChatPdf,
+  chatButton,
+  chatPdfOption,
+  chatPdfRows,
+  checkChatUsage,
+  clickChatButton,
+  clickChatPdfOption,
+  openChatDetails,
+  toggleChatPdfOption,
+} from "./ai-chat-ui.ts";
 import { ControlClient, ControlCommand, withControlledSumatra } from "./control.ts";
 import { APP_NAME, EXE, ROOT, USE_NG, cmdId, pollUntil, runStandalone, SETTINGS_FILE, writeAppdata } from "./util.ts";
 import {
@@ -18,8 +28,6 @@ import {
   waitForPalette,
 } from "./win-automation.ts";
 import {
-  BM_SETCHECK,
-  BST_CHECKED,
   CB_SETCURSEL,
   CBN_SELCHANGE,
   ES_MULTILINE,
@@ -102,16 +110,6 @@ async function commitJapanese(client: ControlClient, input: number): Promise<voi
     const [code, value] = await ime("ime-close");
     assert.equal(code, 0, String(value));
   }
-}
-
-function pageOption(panel: number, name = "Text"): number {
-  let result = 0;
-  enumChildWindows(panel, (hwnd) => {
-    if (getClassName(hwnd) === "Button" && getWindowText(hwnd) === name) result = hwnd;
-    return true;
-  });
-  assert.ok(result, "Missing page text checkbox");
-  return result;
 }
 
 function chooseCombo(panel: number, combo: number, idx: number): void {
@@ -305,9 +303,9 @@ export async function testit(): Promise<void> {
         }
         await client.selectTab(0);
         await addChatPdf(client, frame, panel, doc);
-        const includePage = pageOption(panel);
-        assert.ok(isWindowVisible(includePage), "Current-page attachment must be directly available");
-        sendMessage(includePage, BM_CLICK, 0, 0);
+        await pollUntil(async () => (await chatPdfRows(client, panel)).length === 1, Boolean);
+        assert.equal(await chatPdfOption(client, panel, 0, "path"), undefined, "Custom AI can't read a path");
+        await toggleChatPdfOption(client, panel, 0, "text");
         await send("read this page", 6);
         await idle();
         assert.match(requests[5]!.messages.at(-1)!.content, /zlib/i);
@@ -575,10 +573,16 @@ export async function testit(): Promise<void> {
           const input = await pollUntil(() => chatInput(frame), Boolean);
           const panel = getParentWindow(input);
           await addChatPdf(client, frame, panel, pdf);
-          const page = pageOption(panel);
-          assert.ok(!isWindowEnabled(page), "Page attachment must be disabled when copying is restricted");
-          sendMessage(page, BM_SETCHECK, BST_CHECKED, 0);
-          sendMessage(pageOption(panel, "Page no."), BM_CLICK, 0, 0);
+          await pollUntil(async () => (await chatPdfRows(client, panel)).length === 1, Boolean);
+          assert.equal(await chatPdfOption(client, panel, 0, "text"), false);
+          // disabled when copying is restricted: a click leaves it off
+          await clickChatPdfOption(client, panel, 0, "text");
+          await toggleChatPdfOption(client, panel, 0, "page-no");
+          assert.equal(
+            await chatPdfOption(client, panel, 0, "text"),
+            false,
+            "Text must stay off when copying is restricted",
+          );
           sendText(input, "question without PDF text");
           sendMessage(input, WM_KEYDOWN, VK_RETURN, 0);
           await pollUntil(

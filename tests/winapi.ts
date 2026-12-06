@@ -123,6 +123,7 @@ const user32 = loadDll("user32.dll", {
   SetForegroundWindow: { args: [FFIType.ptr], returns: FFIType.bool }, // desktop-input: ffi-foreground
   GetForegroundWindow: { args: [], returns: FFIType.u64 },
   GetWindowDC: { args: [FFIType.ptr], returns: FFIType.u64 },
+  GetDC: { args: [FFIType.ptr], returns: FFIType.u64 },
   ReleaseDC: { args: [FFIType.ptr, FFIType.u64], returns: FFIType.i32 },
   PrintWindow: { args: [FFIType.ptr, FFIType.u64, FFIType.u32], returns: FFIType.bool },
   GetSystemMetrics: { args: [FFIType.i32], returns: FFIType.i32 },
@@ -240,6 +241,7 @@ export function createFakeFrame(
 // type sign-extends a 32-bit GDI handle whose high bit is set into a bogus
 // 64-bit value, so the handle round-trips wrong and the calls fail intermittently.
 const gdi32 = loadDll("gdi32.dll", {
+  PtVisible: { args: [FFIType.u64, FFIType.i32, FFIType.i32], returns: FFIType.bool },
   CreateCompatibleDC: { args: [FFIType.u64], returns: FFIType.u64 },
   CreateCompatibleBitmap: { args: [FFIType.u64, FFIType.i32, FFIType.i32], returns: FFIType.u64 },
   SelectObject: { args: [FFIType.u64, FFIType.u64], returns: FFIType.u64 },
@@ -1700,6 +1702,17 @@ export function getWindowTextFull(hwnd: number, maxChars = 16384): string {
     s += String.fromCharCode(buf[i]);
   }
   return s;
+}
+
+// whether a window's own drawing at a client point reaches the screen: false where
+// a child (with WS_CLIPCHILDREN) or the window's region hides it
+export function isClientPointVisible(hwnd: number, x: number, y: number): boolean {
+  const dc = user32.symbols.GetDC(hwnd);
+  try {
+    return !!gdi32.symbols.PtVisible(dc, x, y);
+  } finally {
+    user32.symbols.ReleaseDC(hwnd, dc);
+  }
 }
 
 // window rectangle in screen coordinates (vs getClientRect's client-relative one)

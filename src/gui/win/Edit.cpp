@@ -659,7 +659,7 @@ HWND Edit::Create(const CreateArgs& args) {
 // its formatting rectangle to the full client area on every resize, so this has
 // to be re-applied after each WM_SIZE. Ignored by single-line edit controls.
 void Edit::ApplyTextPadding() {
-    if (!hwnd || textPadding <= 0) {
+    if (!hwnd || (textPadding <= 0 && textReserveDx <= 0)) {
         return;
     }
     RECT rc;
@@ -670,6 +670,7 @@ void Edit::ApplyTextPadding() {
         padX = std::max(m.padX - m.ring, 0);
     }
     InflateRect(&rc, -padX, -textPadding);
+    rc.right -= textReserveDx;
     if (rc.right <= rc.left || rc.bottom <= rc.top) {
         return;
     }

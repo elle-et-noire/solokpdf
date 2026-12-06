@@ -353,6 +353,8 @@ static bool UpdateChatEditMode(MainWindow* win) {
     return true;
 }
 
+static void CutSendHole(MainWindow* win);
+
 static void LayoutAIChatBox(MainWindow* win) {
     if (!win->aiChatLayout) {
         return;
@@ -367,6 +369,7 @@ static void LayoutAIChatBox(MainWindow* win) {
     win->aiChatModelCombo->maxDx = rc.dx;
     win->aiChatApprovalCombo->maxDx = rc.dx;
     LayoutTreeToSize(win->hwndAiChatBox, win->aiChatLayout, {rc.dx, rc.dy}, &win->aiChatRoot);
+    CutSendHole(win);
 
     // the webview is created lazily so it's not part of the layout; a flex
     // spacer reserves its area and we position it into the spacer's bounds
@@ -516,7 +519,11 @@ static void FinishChatProgress(MainWindow* win, AIChatTabState* st, Str label) {
 }
 
 struct ChatIconButton : VirtIconButton {
+    // the input's fill, for the send button drawn inside the input
+    Color fill = kColorUnset;
+
     void Paint(VirtPaintCtx& ctx) override {
+        if (fill != kColorUnset) ctx.gfx->FillRect(ctx.bounds, fill);
         if (!HasFlag(vwfFocused) || !pixmap) {
             VirtIconButton::Paint(ctx);
             return;
@@ -528,8 +535,12 @@ struct ChatIconButton : VirtIconButton {
         r.SubTB(highlightInsets.top, highlightInsets.bottom);
         r.SubLR(highlightInsets.left, highlightInsets.right);
         CtrlMetrics m = GetCtrlMetrics(CtrlRole::IconButton, nullptr, DpiGetForHwnd(GetHwnd()));
-        PaintCtrlFrame(ctx.gfx, r, CtrlSurface::Chrome, CtrlRole::IconButton, m, look);
+        // a toggle that is on keeps its accent fill inside the focus ring
+        bool on = isSelected && IsEnabled() && pixmapSelected;
+        Color onFill = on ? GetColor(kColIconBtnBgSelected) : kColorUnset;
+        PaintCtrlFrame(ctx.gfx, r, CtrlSurface::Chrome, CtrlRole::IconButton, m, look, onFill);
         Pixmap* px = (!IsEnabled() && pixmapDisabled) ? pixmapDisabled : pixmap;
+        if (on) px = pixmapSelected;
         Rect c = ctx.content;
         Rect pr{c.x + (c.dx - px->width) / 2, c.y + (c.dy - px->height) / 2, px->width, px->height};
         ctx.gfx->DrawPixmap(px, pr);
@@ -554,6 +565,9 @@ static VirtIconButton* NewChatButton(Str label, const VirtMouseHandler& onClick)
 }
 
 constexpr Str kChatRename = StrL("Rename");
+constexpr Str kChatAddPdf = StrL("Add PDF");
+// DIP between the send button and the input's frame
+constexpr int kSendInsetDip = 2;
 constexpr Str kChatSaveName = StrL("Save Name");
 
 static void StyleChatButton(VirtIconButton* button, const char* icon) {
@@ -568,6 +582,19 @@ static void StyleChatButton(VirtIconButton* button, const char* icon) {
     button->pixmapHover = button->pixmap;
     button->pixmap = GetCachedPixmapForSvg(Str(icon), size, size, ThemeMutedTextOn(bg), bg);
 #endif
+}
+
+// a per-PDF option: muted when off, the accent fill when on (ADR-026)
+static void StyleChatToggle(VirtIconButton* button, const char* icon) {
+    StyleChatButton(button, icon);
+    int size = RoundUp(DpiScale(16), 4);
+    Color bg = ThemeChromeColor();
+    Color selBg = ThemeSelectionBg(bg);
+    button->padding = DpiScaledInsets(4, 4);
+    button->pixmapSelected =
+        GetCachedPixmapForSvg(Str(icon), size, size, ThemeSelectionText(selBg, ThemeWindowTextColor()), selBg);
+    button->SetColor(kColIconBtnBgSelected, selBg);
+    button->SetColor(kColIconBtnBgHover, ThemeHoverColorOn(bg));
 }
 
 #if defined(SOLOKPDF_PDFIUM)
@@ -589,6 +616,57 @@ static void OnChatTabClick(MainWindow* win, VirtMouseEvent*) {
 }
 #endif
 
+static void StyleChatSourceRow(AIChatSourceRow* row);
+
+// Send / Stop sits in the input's bottom-right corner, as in ChatGPT and Claude:
+// the text wraps before it, and the frame and focus ring go around both
+static void PlaceSendInInput(MainWindow* win) {
+    auto* input = win->aiChatInput;
+    auto* button = (ChatIconButton*)win->aiChatActionBtn;
+    int gap = DpiScale(kSendInsetDip);
+    win->aiChatSendSlot->insets = Insets{0, input->CtrlInsetMarkSide() + gap, input->CtrlInsetBottom() + gap, 0};
+    input->textReserveDx = button->GetIdealSize().dx + gap;
+    input->ApplyTextPadding();
+    button->fill = input->bgColor;
+    win->aiChatSendHole = {};
+}
+
+// the button is cut out of the input's window, so the panel paints it and gets its clicks
+static void CutSendHole(MainWindow* win) {
+    Rect in = win->aiChatInput->lastBounds;
+    Rect b = win->aiChatActionBtn->BoundsInWindow();
+    Rect hole{b.x - in.x, b.y - in.y, b.dx, b.dy};
+    if (hole == win->aiChatSendHole) return;
+    win->aiChatSendHole = hole;
+    // larger than any window: the region doesn't depend on the input's size
+    constexpr int kAll = 0x7fff;
+    HRGN rgn = CreateRectRgn(0, 0, kAll, kAll);
+    HRGN cut = CreateRectRgn(hole.x, hole.y, hole.Right(), hole.Bottom());
+    CombineRgn(rgn, rgn, cut, RGN_DIFF);
+    DeleteObject(cut);
+    // the window owns rgn from here
+    SetWindowRgn(win->aiChatInput->hwnd, rgn, TRUE);
+}
+
+// The edit paints with its parent's clipping (CS_PARENTDC), so its own paints
+// (background, cue) reach the cutout too: draw the button again on top
+static void PaintSendOverInput(MainWindow* win, HDC given) {
+    HWND input = win->aiChatInput->hwnd;
+    VirtCtrl* button = win->aiChatActionBtn;
+    if (!button->root || win->aiChatSendHole.IsEmpty()) return;
+    POINT origin{};
+    MapWindowPoints(input, win->hwndAiChatBox, &origin, 1);
+    Point shift{-origin.x, -origin.y};
+    Rect r = button->BoundsInWindow();
+    r.Offset(shift.x, shift.y);
+    HDC dc = given ? given : GetDC(input);
+    Gfx* gfx = GfxCreate(dc);
+    // a top-level virtual control's bounds are panel coordinates
+    button->PaintTree(gfx, shift, r);
+    delete gfx;
+    if (!given) ReleaseDC(input, dc);
+}
+
 static void UpdateChatIcons(MainWindow* win) {
     DpiSetFromHwnd(win->hwndAiChatBox);
 #if defined(SOLOKPDF_PDFIUM)
@@ -601,6 +679,9 @@ static void UpdateChatIcons(MainWindow* win) {
     StyleChatButton(win->aiChatDetailsBtn, gIconHelpCircle);
     bool send = str::Eq(win->aiChatActionBtn->name, StrL("Send"));
     StyleChatButton(win->aiChatActionBtn, send ? gIconArrowUp : gIconAnnotSquare);
+    StyleChatButton(win->aiChatAddSource, gIconPlus);
+    for (auto* row : win->aiChatSourceRows) StyleChatSourceRow(row);
+    PlaceSendInInput(win);
 }
 
 static void UpdateChatAction(MainWindow* win) {
@@ -785,7 +866,6 @@ static void PopulateSessionCombo(MainWindow* win) {
 
 static void SelectConversation(MainWindow* win, AIChatTabState* chat) {
     win->aiChatConversation = chat;
-    win->aiChatSource = 0;
     win->aiChatRenaming = false;
     ShowConversation(win);
 }
@@ -1010,9 +1090,6 @@ static Str SyncAIChatSettingsFromUI(MainWindow* win, AIChatProvider* p, StrVec& 
     if (win->aiChatOptionCombo && p->backend != AIChatBackend::Codex) {
         p->SetOption(CbGetCurrentSelection(win->aiChatOptionCombo));
     }
-    if (p->backend == AIChatBackend::CustomAPI && win->aiChatAttachPage->IsEnabled()) {
-        p->SetFlag(win->aiChatAttachPage->IsChecked());
-    }
     AIChatUpdateSidebarDx(win, win->aiChatDx, false);
     ScheduleSaveSettings();
     return model;
@@ -1134,10 +1211,80 @@ static bool CanSendImage(MainWindow* win) {
     return AIChatUsesPageContext(win->aiChatProvider);
 }
 
-static AIChatAttachment* SelectedSource(MainWindow* win) {
-    auto* chat = CurrentChat(win);
-    int idx = win->aiChatSource;
-    return chat && idx >= 0 && idx < len(chat->attachments) ? &chat->attachments[idx] : nullptr;
+// --- PDF rows ---
+
+// a row's toggles, in row order
+enum class ChatSourceOpt {
+    Path,
+    PageNo,
+    Text,
+    Image,
+};
+constexpr int kChatSourceOptCount = 4;
+
+static const Str kChatSourceOptLabels[kChatSourceOptCount] = {StrL("Path"), StrL("Page no."), StrL("Text"),
+                                                              StrL("Image")};
+// control names (no spaces, for tests' virtual tree dump), off / on
+static const Str kChatSourceOptNames[kChatSourceOptCount][2] = {{StrL("path:off"), StrL("path:on")},
+                                                                {StrL("page-no:off"), StrL("page-no:on")},
+                                                                {StrL("text:off"), StrL("text:on")},
+                                                                {StrL("image:off"), StrL("image:on")}};
+
+static const char* ChatSourceOptIcon(ChatSourceOpt opt) {
+    switch (opt) {
+        case ChatSourceOpt::Path:
+            return gIconChatPath;
+        case ChatSourceOpt::PageNo:
+            return gIconChatPageNo;
+        case ChatSourceOpt::Text:
+            return gIconChatText;
+        default:
+            return gIconChatImage;
+    }
+}
+
+static bool& ChatSourceFlag(AIChatAttachment& source, ChatSourceOpt opt) {
+    switch (opt) {
+        case ChatSourceOpt::Path:
+            return source.includePath;
+        case ChatSourceOpt::PageNo:
+            return source.includePage;
+        case ChatSourceOpt::Text:
+            return source.includeText;
+        default:
+            return source.includeImage;
+    }
+}
+
+// a file name that takes the width its row leaves (ellipsized) instead of
+// pushing the toggles out of a narrow panel
+struct ChatSourceName : VirtText {
+    using VirtText::VirtText;
+    Size Layout(Constraints bc) override {
+        Size sz = VirtText::Layout(bc);
+        // a few characters at least, so a full row still shows where the name is
+        if (!bc.HasBoundedWidth()) sz.dx = std::min(sz.dx, 2 * sz.dy);
+        return sz;
+    }
+    int MinIntrinsicWidth(int) override { return 0; }
+};
+
+// one attached PDF: [file name][pages][path][page no.][text][image][×], wrapping
+// the buttons to a second line only when the panel is narrower than them
+struct AIChatSourceRow {
+    MainWindow* win = nullptr;
+    // index in the current chat's attachments
+    int idx = 0;
+    Wrap* box = nullptr;
+    VirtText* name = nullptr;
+    Edit* range = nullptr;
+    VirtIconButton* opts[kChatSourceOptCount]{};
+    VirtIconButton* remove = nullptr;
+};
+
+static AIChatAttachment* RowSource(AIChatSourceRow* row) {
+    auto* chat = CurrentChat(row->win);
+    return chat && row->idx < len(chat->attachments) ? &chat->attachments[row->idx] : nullptr;
 }
 
 static TempStr SourceItemsTemp(const AIChatAttachment& source) {
@@ -1197,7 +1344,6 @@ static void AddChatSource(MainWindow* win) {
         existing.elements = source.elements;
         existing.page = source.page;
         str::Free(source.path);
-        win->aiChatSource = i;
         UpdateAIChatPanelForCurrentTab(win);
         SyncChatViews(chat, win, len(chat->chatLog));
         return;
@@ -1212,7 +1358,6 @@ static void AddChatSource(MainWindow* win) {
         source.includeText = AIChatCanAttach(engine) && (!custom || gSettings->customAI.includeCurrentPage);
     }
     VecAppend(chat->attachments, source);
-    win->aiChatSource = len(chat->attachments) - 1;
     UpdateAIChatPanelForCurrentTab(win);
     SyncChatViews(chat, win, len(chat->chatLog));
 }
@@ -1226,82 +1371,148 @@ static void FreeChatSources(Vec<AIChatAttachment>& sources) {
     VecReset(sources);
 }
 
-static void RemoveChatSource(MainWindow* win) {
-    auto* source = SelectedSource(win);
-    auto* chat = CurrentChat(win);
+static void RemoveChatSource(AIChatSourceRow* row) {
+    auto* chat = CurrentChat(row->win);
+    auto* source = RowSource(row);
     if (!source || ChatIsWorking(chat)) return;
     str::Free(source->path);
     str::Free(source->version);
     str::Free(source->range);
-    VecRemoveAt(chat->attachments, win->aiChatSource);
-    UpdateAIChatPanelForCurrentTab(win);
-    SyncChatViews(chat, win, len(chat->chatLog));
+    VecRemoveAt(chat->attachments, row->idx);
+    UpdateAIChatPanelForCurrentTab(row->win);
+    SyncChatViews(chat, row->win, len(chat->chatLog));
 }
 
-static void SelectChatSource(MainWindow* win) {
-    win->aiChatSource = CbGetCurrentSelection(win->aiChatSources);
-    UpdateAIChatPanelForCurrentTab(win);
-}
-
-static void SetAIChatPageRange(MainWindow* win) {
-    auto* source = SelectedSource(win);
-    if (!source || ChatIsWorking(CurrentChat(win))) return;
-    Str range = win->aiChatPageRange->GetTextTemp();
+static void SetChatSourceRange(AIChatSourceRow* row) {
+    auto* chat = CurrentChat(row->win);
+    auto* source = RowSource(row);
+    if (!source || ChatIsWorking(chat)) return;
+    Str range = row->range->GetTextTemp();
     if (str::Eq(source->range, range)) return;
     str::ReplaceWithCopy(&source->range, range);
-    UpdateChatScope(win);
-    SyncChatViews(CurrentChat(win), win, len(CurrentChat(win)->chatLog));
+    SyncChatViews(chat, row->win, len(chat->chatLog));
 }
 
-static void SetAIChatPageOption(MainWindow* win) {
-    auto* source = SelectedSource(win);
-    if (!source || ChatIsWorking(CurrentChat(win))) return;
-    if (IsWindowEnabled(win->aiChatAttachPage->hwnd)) source->includeText = win->aiChatAttachPage->IsChecked();
-    if (IsWindowEnabled(win->aiChatPageImages->hwnd)) source->includeImage = win->aiChatPageImages->IsChecked();
-    if (IsWindowEnabled(win->aiChatPath->hwnd)) source->includePath = win->aiChatPath->IsChecked();
-    source->includePage = win->aiChatPageNumbers->IsChecked();
-    UpdateAIChatPanelForCurrentTab(win);
-    SyncChatViews(CurrentChat(win), win, len(CurrentChat(win)->chatLog));
+static void ToggleChatSourceOpt(AIChatSourceRow* row, VirtMouseEvent* ev) {
+    auto* chat = CurrentChat(row->win);
+    auto* source = RowSource(row);
+    if (!source || ChatIsWorking(chat) || !ev->target->IsEnabled()) return;
+    bool& on = ChatSourceFlag(*source, (ChatSourceOpt)ev->target->id);
+    on = !on;
+    UpdateAIChatPanelForCurrentTab(row->win);
+    SyncChatViews(chat, row->win, len(chat->chatLog));
+}
+
+static AIChatSourceRow* NewChatSourceRow(MainWindow* win) {
+    auto* row = new AIChatSourceRow();
+    row->win = win;
+    row->idx = len(win->aiChatSourceRows);
+    PlatformFont* font = GetAppFontForDpi(DpiGetForHwnd(win->hwndAiChatBox));
+    row->name = new ChatSourceName(Str{}, font);
+    row->name->ellipsis = true;
+    row->name->name = StrL("pdf-name");
+
+    Edit::CreateArgs args;
+    args.parent = win->hwndAiChatBox;
+    args.font = font;
+    args.ctrlSurface = CtrlSurface::Chrome;
+    args.cueText = StrL("Pages");
+    row->range = new Edit();
+    row->range->Create(args);
+    row->range->idealDx = row->range->maxDx = PlatformFontMeasureText(font, StrL("000-000")).dx;
+    SendMessageW(row->range->hwnd, EM_SETLIMITTEXT, kAIChatRangeChars, 0);
+    row->range->onTextChanged = MkFunc0(SetChatSourceRange, row);
+    ApplyCtrlColors(row->range);
+    DarkModeApplyToChildControls(win->hwndAiChatBox);
+
+    row->box = new Wrap();
+    row->box->alignCross = CrossAxisAlign::CrossCenter;
+    row->box->AddChild(row->name, 1);
+    row->box->AddChild(row->range);
+    for (int i = 0; i < kChatSourceOptCount; i++) {
+        auto* b = NewChatButton(kChatSourceOptLabels[i], MkFunc1(ToggleChatSourceOpt, row));
+        b->id = i;
+        row->opts[i] = b;
+        row->box->AddChild(b);
+    }
+    row->remove = NewChatButton(StrL("Remove"), MkFunc0(RemoveChatSource, row));
+    row->remove->name = StrL("remove-pdf");
+    row->box->AddChild(row->remove);
+    int dpi = DpiGetForHwnd(win->hwndAiChatBox);
+    SetLayoutGaps(row->box, DpiScaleByDpi(dpi, kCtrlGapDip), DpiScaleByDpi(dpi, kCtrlRowGapDip));
+    win->aiChatSourceList->AddChild(row->box);
+    VecAppend(win->aiChatSourceRows, row);
+    return row;
+}
+
+static void StyleChatSourceRow(AIChatSourceRow* row) {
+    DpiSetFromHwnd(row->win->hwndAiChatBox);
+    auto* source = RowSource(row);
+    for (int i = 0; i < kChatSourceOptCount; i++) {
+        auto* b = row->opts[i];
+        const char* icon = ChatSourceOptIcon((ChatSourceOpt)i);
+        StyleChatToggle(b, icon);
+        // a disabled toggle shows no fill, so one that is on keeps a strong icon
+        if (source && ChatSourceFlag(*source, (ChatSourceOpt)i)) b->pixmapDisabled = b->pixmapHover;
+    }
+    StyleChatButton(row->remove, gIconClose);
+    row->remove->padding = DpiScaledInsets(4, 4);
+}
+
+// Path needs a CLI and a file on disk; text and images need copying allowed (or
+// are already on, so they can be turned off); images need a provider that takes them
+static void UpdateChatSourceRow(AIChatSourceRow* row, bool enabled) {
+    MainWindow* win = row->win;
+    auto* source = RowSource(row);
+    bool show = source != nullptr;
+    row->box->SetVisibility(show ? Visibility::Visible : Visibility::Collapse);
+    row->name->SetIsVisible(show);
+    row->remove->SetIsVisible(show);
+    if (!show) {
+        row->range->SetIsVisible(false);
+        for (auto* b : row->opts) b->SetIsVisible(false);
+        return;
+    }
+
+    auto* tab = FindChatDocument(source->loadId);
+    bool canCopy = tab && AIChatCanAttach(tab->GetEngine());
+    bool cli = win->aiChatProvider != (int)AIChatBackend::CustomAPI;
+    bool shown[kChatSourceOptCount] = {cli, true, true, CanSendImage(win)};
+    bool canSet[kChatSourceOptCount] = {source->includePath || source->version, true, canCopy || source->includeText,
+                                        canCopy || source->includeImage};
+    for (int i = 0; i < kChatSourceOptCount; i++) {
+        auto* b = row->opts[i];
+        bool on = ChatSourceFlag(*source, (ChatSourceOpt)i);
+        b->SetIsVisible(shown[i]);
+        b->SetIsEnabled(enabled && canSet[i]);
+        b->isSelected = on;
+        b->SetTooltip(fmt("%s: %s", kChatSourceOptLabels[i], on ? StrL("on") : StrL("off")));
+        b->name = kChatSourceOptNames[i][on ? 1 : 0];
+        b->Invalidate();
+    }
+    StyleChatSourceRow(row);
+    row->remove->SetIsEnabled(enabled);
+
+    Str name = path::GetBaseNameTemp(source->path);
+    if (!str::Eq(row->name->s, name)) row->name->SetText(name);
+    Str issue = SourceIssueTemp(*source, tab);
+    row->name->SetTooltip(issue ? fmt("%s\n%s", source->path, issue) : source->path);
+
+    // the range picks the pages for page numbers, text and images; empty is the page shown when added
+    bool usesRange = source->includePage || source->includeText || source->includeImage;
+    row->range->SetIsVisible(usesRange);
+    EnableWindow(row->range->hwnd, enabled);
+    EditSetCueText(row->range, fmt("%d", source->page));
+    if (!str::Eq(source->range, row->range->GetTextTemp())) row->range->SetText(source->range);
 }
 
 static void UpdateChatSources(MainWindow* win) {
     auto* chat = CurrentChat(win);
     bool enabled = chat && !ChatIsWorking(chat);
-    StrVec items;
-    if (chat) {
-        for (const auto& item : chat->attachments) {
-            items.Append(path::GetBaseNameTemp(item.path));
-        }
-    }
-    if (win->aiChatSource >= len(items)) win->aiChatSource = len(items) - 1;
-    if (len(items) && win->aiChatSource < 0) win->aiChatSource = 0;
-    auto* source = SelectedSource(win);
-    auto* tab = source ? FindChatDocument(source->loadId) : nullptr;
-    bool canCopy = tab && AIChatCanAttach(tab->GetEngine());
-    bool cli = win->aiChatProvider != (int)AIChatBackend::CustomAPI;
-    win->aiChatSources->SetItems(items);
-    CbSetCurrentSelection(win->aiChatSources, win->aiChatSource);
+    int n = chat ? len(chat->attachments) : 0;
+    while (len(win->aiChatSourceRows) < n) NewChatSourceRow(win);
     win->aiChatAddSource->SetIsEnabled(enabled);
-    win->aiChatRemoveSource->SetIsEnabled(enabled && source);
-    win->aiChatRemoveSource->SetIsVisible(source != nullptr);
-    win->aiChatSources->SetIsVisible(source != nullptr);
-    win->aiChatPageRange->SetIsVisible(source != nullptr);
-    win->aiChatPath->SetIsVisible(cli && source);
-    win->aiChatPageNumbers->SetIsVisible(source != nullptr);
-    win->aiChatAttachPage->SetIsVisible(source != nullptr);
-    win->aiChatPageImages->SetIsVisible(CanSendImage(win) && source);
-    if (!source) return;
-    win->aiChatPath->SetIsChecked(source->includePath);
-    win->aiChatPageNumbers->SetIsChecked(source->includePage);
-    win->aiChatAttachPage->SetIsChecked(source->includeText);
-    win->aiChatPageImages->SetIsChecked(source->includeImage);
-    EnableWindow(win->aiChatPath->hwnd, enabled && (source->includePath || source->version));
-    EnableWindow(win->aiChatPageNumbers->hwnd, enabled);
-    EnableWindow(win->aiChatAttachPage->hwnd, enabled && (canCopy || source->includeText));
-    EnableWindow(win->aiChatPageImages->hwnd, enabled && (canCopy || source->includeImage));
-    EnableWindow(win->aiChatPageRange->hwnd,
-                 enabled && (source->includePage || source->includeText || source->includeImage));
-    if (!str::Eq(source->range, win->aiChatPageRange->GetTextTemp())) win->aiChatPageRange->SetText(source->range);
+    for (auto* row : win->aiChatSourceRows) UpdateChatSourceRow(row, enabled);
 }
 
 void UpdateAIChatPanelForCurrentTab(MainWindow* win) {
@@ -2099,11 +2310,7 @@ static Str ChatScopeTemp(MainWindow* win, AIChatTabState* chat) {
 
 static void UpdateChatScope(MainWindow* win) {
     auto* chat = CurrentChat(win);
-    auto* source = SelectedSource(win);
-    if (!win->aiChatScope) return;
-    Str summary = source ? ChatSourceSummary(*source) : Str{};
-    win->aiChatScope->SetText(summary);
-    win->aiChatScope->SetIsVisible(source != nullptr);
+    if (!win->aiChatContextNotice) return;
     bool apiHistory = chat && chat->provider == (int)AIChatBackend::CustomAPI && chat->apiHasPages;
     win->aiChatContextNotice->SetText(StrL("Prior PDF context also sent"));
     win->aiChatContextNotice->SetIsVisible(apiHistory);
@@ -2583,9 +2790,8 @@ static void SendAIChatMessage(MainWindow* win) {
         PageRange pages;
         Str range = source.includePage || source.includeText || source.includeImage ? source.range : Str{};
         if (!GetAIChatPages(range, source.page, engine, pages)) {
-            win->aiChatSource = i;
             UpdateAIChatPanelForCurrentTab(win);
-            HwndSetFocus(win->aiChatPageRange->hwnd);
+            HwndSetFocus(win->aiChatSourceRows[i]->range->hwnd);
             WebViewAddError(win, fmt("Enter a valid page or range for %s.", path::GetBaseNameTemp(source.path)));
             return;
         }
@@ -2689,6 +2895,11 @@ static LRESULT CALLBACK WndProcAIChatInput(HWND hwnd, UINT msg, WPARAM wp, LPARA
     if (msg == WM_SETTEXT) {
         LRESULT result = DefSubclassProc(hwnd, msg, wp, lp);
         OnChatInput(win);
+        return result;
+    }
+    if (msg == WM_PAINT || msg == WM_PRINTCLIENT) {
+        LRESULT result = DefSubclassProc(hwnd, msg, wp, lp);
+        PaintSendOverInput(win, msg == WM_PRINTCLIENT ? (HDC)wp : nullptr);
         return result;
     }
     if (msg == WM_IME_STARTCOMPOSITION) {
@@ -3129,8 +3340,7 @@ static void StyleChatControls(MainWindow* win) {
     int dpi = DpiGetForHwnd(win->hwndAiChatBox);
     ControlBase* ctrls[] = {
         win->aiChatSessionCombo, win->aiChatSessionName, win->aiChatProviderCombo, win->aiChatModelCombo,
-        win->aiChatEffortCombo,  win->aiChatOptionCombo, win->aiChatApprovalCombo, win->aiChatPageRange,
-        win->aiChatInput,        win->aiChatSources,
+        win->aiChatEffortCombo,  win->aiChatOptionCombo, win->aiChatApprovalCombo, win->aiChatInput,
     };
     for (ControlBase* c : ctrls) {
         ApplyCtrlColors(c);
@@ -3138,11 +3348,12 @@ static void StyleChatControls(MainWindow* win) {
             HwndInvalidate(c->hwnd);
         }
     }
-    PlatformFont* font = GetAppFontForDpi(dpi);
-    VirtButton* btns[] = {win->aiChatAddSource, win->aiChatRemoveSource, win->aiChatRemoveImage};
-    for (VirtButton* b : btns) {
-        ApplyCtrlStyle(b, CtrlSurface::Chrome, font, dpi);
+    for (auto* row : win->aiChatSourceRows) {
+        ApplyCtrlColors(row->range);
+        HwndInvalidate(row->range->hwnd);
     }
+    PlatformFont* font = GetAppFontForDpi(dpi);
+    ApplyCtrlStyle(win->aiChatRemoveImage, CtrlSurface::Chrome, font, dpi);
     SetLayoutGaps(win->aiChatLayout, DpiScaleByDpi(dpi, kCtrlGapDip), DpiScaleByDpi(dpi, kCtrlRowGapDip));
 }
 
@@ -3155,8 +3366,6 @@ void UpdateAIChatTheme(MainWindow* win) {
 #if defined(SOLOKPDF_PDFIUM)
     if (win->aiChatLabel) win->aiChatLabel->SetColor(kColText, ThemeMutedTextOn(panelCol));
 #endif
-    if (win->aiChatAttachPage) win->aiChatAttachPage->SetColors(txtCol, panelCol);
-    if (win->aiChatPageImages) win->aiChatPageImages->SetColors(txtCol, panelCol);
     // the panel is created after the frame-wide dark mode pass, so its
     // controls (e.g. the checkbox) need their own subclass + theme pass
     DarkModeApplyToChildControls(win->hwndAiChatBox);
@@ -3289,52 +3498,6 @@ void CreateAIChatPanel(MainWindow* win) {
     }
 
     {
-        Checkbox::CreateArgs args;
-        args.parent = win->hwndAiChatBox;
-        args.font = font;
-        args.ctrlSurface = CtrlSurface::Chrome;
-        args.text = StrL("Text");
-        win->aiChatAttachPage = new Checkbox();
-        win->aiChatAttachPage->Create(args);
-        win->aiChatAttachPage->SetIsVisible(false);
-        win->aiChatAttachPage->onStateChanged = MkFunc0(SetAIChatPageOption, win);
-    }
-
-    {
-        Edit::CreateArgs args;
-        args.parent = win->hwndAiChatBox;
-        args.cueText = StrL("Pages");
-        args.ctrlSurface = CtrlSurface::Chrome;
-        args.font = font;
-        win->aiChatPageRange = new Edit();
-        win->aiChatPageRange->Create(args);
-        win->aiChatPageRange->idealDx = win->aiChatPageRange->maxDx = PlatformFontMeasureText(font, args.cueText).dx;
-        SendMessageW(win->aiChatPageRange->hwnd, EM_SETLIMITTEXT, kAIChatRangeChars, 0);
-        win->aiChatPageRange->SetIsVisible(false);
-        win->aiChatPageRange->onTextChanged = MkFunc0(SetAIChatPageRange, win);
-    }
-
-    {
-        Checkbox::CreateArgs args;
-        args.parent = win->hwndAiChatBox;
-        args.font = font;
-        args.ctrlSurface = CtrlSurface::Chrome;
-        args.text = StrL("Image");
-        win->aiChatPageImages = new Checkbox();
-        win->aiChatPageImages->Create(args);
-        win->aiChatPageImages->SetIsVisible(false);
-        win->aiChatPageImages->onStateChanged = MkFunc0(SetAIChatPageOption, win);
-        args.text = StrL("Path");
-        win->aiChatPath = new Checkbox();
-        win->aiChatPath->Create(args);
-        win->aiChatPath->onStateChanged = MkFunc0(SetAIChatPageOption, win);
-        args.text = StrL("Page no.");
-        win->aiChatPageNumbers = new Checkbox();
-        win->aiChatPageNumbers->Create(args);
-        win->aiChatPageNumbers->onStateChanged = MkFunc0(SetAIChatPageOption, win);
-    }
-
-    {
         Edit::CreateArgs args;
         args.parent = win->hwndAiChatBox;
         args.isMultiLine = true;
@@ -3347,21 +3510,11 @@ void CreateAIChatPanel(MainWindow* win) {
         win->aiChatInput->onTextChanged = MkFunc0(OnChatInput, win);
     }
 
-    DropDown::CreateArgs sourceArgs;
-    sourceArgs.parent = win->hwndAiChatBox;
-    sourceArgs.font = font;
-    sourceArgs.ctrlSurface = CtrlSurface::Chrome;
-    win->aiChatSources = new DropDown();
-    win->aiChatSources->Create(sourceArgs);
-    win->aiChatSources->onSelectionChanged = MkFunc0(SelectChatSource, win);
-    win->aiChatAddSource = NewCtrlButton(win->hwndAiChatBox, StrL("Add PDF…"), font, CtrlSurface::Chrome);
+    win->aiChatAddSource = NewChatButton(kChatAddPdf, MkFunc0(AddChatSource, win));
     win->aiChatAddSource->name = StrL("add-pdf");
-    win->aiChatAddSource->onClick = MkFunc0(AddChatSource, win);
-    win->aiChatRemoveSource = NewCtrlButton(win->hwndAiChatBox, StrL("Remove PDF"), font, CtrlSurface::Chrome);
-    win->aiChatRemoveSource->name = StrL("remove-pdf");
-    win->aiChatRemoveSource->onClick = MkFunc0(RemoveChatSource, win);
+    win->aiChatSourceList = new VBox();
+    win->aiChatSourceList->alignCross = CrossAxisAlign::Stretch;
 
-    win->aiChatScope = NewVirtText({.font = font, .ellipsis = true});
     win->aiChatContextNotice = NewVirtText({.font = font, .ellipsis = true});
     win->aiChatContextNotice->SetIsVisible(false);
     win->aiChatRemoveImage = NewCtrlButton(win->hwndAiChatBox, StrL("Remove image"), font, CtrlSurface::Chrome);
@@ -3398,41 +3551,29 @@ void CreateAIChatPanel(MainWindow* win) {
         win->aiChatWebViewSlot = new Spacer(0, 0);
         vbox->AddChild(win->aiChatWebViewSlot, 1);
 
-        // StyleChatControls() sets the gaps
-        auto* sourceRow = new Wrap();
-        sourceRow->AddChild(win->aiChatAddSource);
-        sourceRow->AddChild(win->aiChatSources, 1);
-        sourceRow->AddChild(win->aiChatRemoveSource);
-        vbox->AddChild(sourceRow);
-        auto* attachments = new Wrap();
-        attachments->alignCross = CrossAxisAlign::CrossCenter;
-        attachments->AddChild(win->aiChatPath);
-        attachments->AddChild(win->aiChatPageNumbers);
-        attachments->AddChild(win->aiChatAttachPage);
-        attachments->AddChild(win->aiChatPageImages);
-        auto* scope = new HBox();
-        scope->alignCross = CrossAxisAlign::CrossCenter;
-        scope->AddChild(win->aiChatPageRange);
-        scope->AddChild(win->aiChatScope, 1);
-        attachments->AddChild(scope, 1);
-        vbox->AddChild(attachments);
+        // StyleChatControls() sets the gaps; the rows are added as PDFs are
+        vbox->AddChild(win->aiChatSourceList);
         vbox->AddChild(win->aiChatContextNotice);
         auto* pasted = new HBox();
         pasted->AddChild(win->aiChatRemoveImage);
         vbox->AddChild(pasted);
         vbox->AddChild(win->aiChatEditLabel);
-        vbox->AddChild(win->aiChatInput);
+
+        // send / stop sits in the input's bottom-right corner, see PlaceSendInInput()
+        auto* input = new Overlay();
+        input->AddChild(win->aiChatInput);
+        win->aiChatSendSlot = new Padding(win->aiChatActionBtn, Insets{});
+        input->AddChild(win->aiChatSendSlot, CrossAxisAlign::CrossEnd, CrossAxisAlign::CrossEnd);
+        vbox->AddChild(input);
 
         auto* actions = new Wrap();
         actions->alignCross = CrossAxisAlign::CrossCenter;
-        auto* send = new Align(win->aiChatActionBtn);
-        send->HAlign = AlignEnd;
+        actions->AddChild(win->aiChatAddSource);
         actions->AddChild(win->aiChatModelCombo);
         actions->AddChild(win->aiChatEffortCombo);
         actions->AddChild(win->aiChatOptionCombo);
         actions->AddChild(win->aiChatApprovalCombo);
         actions->AddChild(win->aiChatPermissionNotice);
-        actions->AddChild(send, 1);
         vbox->AddChild(actions);
         win->aiChatLayout = vbox;
     }
@@ -3459,18 +3600,12 @@ void UpdateAIChatDpi(MainWindow* win, int dpi) {
     win->aiChatEffortCombo->SetFont(font);
     win->aiChatOptionCombo->SetFont(font);
     win->aiChatApprovalCombo->SetFont(font);
-    win->aiChatAttachPage->SetFont(font);
-    win->aiChatPageRange->SetFont(font);
-    win->aiChatPageRange->idealDx = win->aiChatPageRange->maxDx =
-        PlatformFontMeasureText(font, win->aiChatPageRange->cueText).dx;
-    win->aiChatPageImages->SetFont(font);
-    win->aiChatPath->SetFont(font);
-    win->aiChatPageNumbers->SetFont(font);
-    win->aiChatSources->SetFont(font);
-    win->aiChatAddSource->font = font;
-    win->aiChatRemoveSource->font = font;
+    for (auto* row : win->aiChatSourceRows) {
+        row->name->font = font;
+        row->range->SetFont(font);
+        row->range->idealDx = row->range->maxDx = PlatformFontMeasureText(font, StrL("000-000")).dx;
+    }
     win->aiChatInput->SetFont(font);
-    win->aiChatScope->font = font;
     win->aiChatContextNotice->font = font;
     win->aiChatRemoveImage->font = font;
     win->aiChatPermissionNotice->font = font;
@@ -3618,15 +3753,13 @@ void DestroyAIChatPanel(MainWindow* win) {
     win->aiChatEfforts.Reset();
     win->aiChatOptionCombo = nullptr;
     win->aiChatApprovalCombo = nullptr;
-    win->aiChatAttachPage = nullptr;
-    win->aiChatPageRange = nullptr;
-    win->aiChatPageImages = nullptr;
-    win->aiChatPath = nullptr;
-    win->aiChatPageNumbers = nullptr;
-    win->aiChatSources = nullptr;
+    // the layout owned the rows' controls
+    for (auto* row : win->aiChatSourceRows) delete row;
+    VecReset(win->aiChatSourceRows);
+    win->aiChatSourceList = nullptr;
     win->aiChatAddSource = nullptr;
-    win->aiChatRemoveSource = nullptr;
-    win->aiChatScope = nullptr;
+    win->aiChatSendSlot = nullptr;
+    win->aiChatSendHole = {};
     win->aiChatContextNotice = nullptr;
     win->aiChatRemoveImage = nullptr;
     win->aiChatPermissionNotice = nullptr;
