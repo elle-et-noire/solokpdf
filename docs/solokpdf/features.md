@@ -17,12 +17,13 @@ Debug and prerelease builds also show Debug.
   under Zoom. Page Display contains reading and page options, including
   trimming and restoring the whole-page view. Window Layout
   contains other sidebar and toolbar controls. Bookmark titles wrap by default.
-- The default toolbar follows Edge's PDF viewer (ADR-029): one row with a left
+- The default toolbar follows Zotero 7's reader (ADR-029): one row with a left
   group (sidebar | zoom out, zoom in, toggle zoom | page view, read aloud |
-  page arrows and page box), Edit PDF centered, and a right group (Open,
-  Print | search, AI Chat). Icons are Fluent UI System Icons (Regular, 20
-  DIP); cells are 40 DIP square with a 32 DIP hover fill, and thin lines
-  separate the groups' parts. The sidebar and AI Chat buttons show whether
+  page arrows and page box), Edit PDF and the annotation tools centered, and
+  a right group (Open, Print | search, AI Chat). Icons are Lucide's, drawn
+  as Obsidian draws them: a 1.75-unit stroke at 20 DIP, muted at rest and in
+  the text color when hovered. Cells are 40 DIP square with a 32 DIP hover
+  fill, and thin lines separate the groups' parts. The sidebar and AI Chat buttons show whether
   their panel is open; Page View is a drop-down of page layouts and
   rotation. In a narrow window Print, Open, read aloud, page view, toggle
   zoom, AI Chat, sidebar, zoom and finally the page arrows make room; the
@@ -52,7 +53,7 @@ Debug and prerelease builds also show Debug.
   its query and view buttons.
 - Home keeps the toolbar row but shows only the buttons that work without a
   document, such as the sidebar and Open; the page box, page arrows,
-  zoom and search are hidden rather than disabled (ADR-027) and keep their
+  zoom and search are hidden rather than disabled (ADR-030) and keep their
   places, so switching between Home and a document doesn't move anything.
 - Tools starts with Command Palette. It also contains Selection, Read Aloud,
   PDF Operations and Measurement. **Save Trimmed Pages As…**
@@ -105,7 +106,7 @@ Debug and prerelease builds also show Debug.
   and page-count limits.
 - Right-click a sidebar header to switch to an available view, close the panel
   or toggle sidebar auto-hide. The header also offers the current view's settings.
-- The sidebar is one panel (ADR-027). Its view icons and the Bookmarks,
+- The sidebar is one panel (ADR-030). Its view icons and the Bookmarks,
   Thumbnails, Favorites, Signatures and Layers commands switch what it shows;
   the command of the shown view closes it. Upstream stacks up to three panels.
   Settings saved with stacked panels open each document of the next session
@@ -126,19 +127,24 @@ Debug and prerelease builds also show Debug.
 - The compact find bar's menu offers search history, search options and the
   floating Find window. Right-click a match there to go to it or copy its excerpt.
   The bar groups the query, count, match arrows and window button. Switching
-  between the bar and window keeps the query and matches. Like Edge's search
-  box, it is a flyout below the toolbar's search button, right-aligned to it,
+  between the bar and window keeps the query and matches. It is a flyout
+  below the toolbar's search button, right-aligned to it,
   and the button stays pressed while it is open (ADR-029); it used to sit on
   the toolbar row, where it covered the AI Chat panel's top. Without the
   toolbar it goes at the window's top right.
-- The Edit PDF tools follow the main buttons in the toolbar row instead of
-  adding a row (ADR-027), so turning Edit PDF on or off doesn't move the
-  sidebar or the document. They group markup and notes, with Save set apart
-  from the editing tools. The Save tooltip names the document it writes to.
-  Tools that don't fit go in a ⌄ drop-down, Save and the most used first.
-  The default toolbar first hides Print, Open, read aloud, page view, toggle
-  zoom, AI Chat and sidebar so that all tools fit (ADR-029); zoom and the
-  page arrows give way only so the drop-down and the first tool fit. Shape tools are available under **Tools →
+- The Edit PDF tools are in the toolbar row whenever the document takes
+  annotations, not only in Edit PDF (ADR-030); picking one turns Edit PDF on.
+  They never add a row, so turning Edit PDF on or off doesn't move the
+  sidebar or the document. They group markup and notes, then a color button:
+  a disc of the color the tool in use makes annotations in, whose drop-down
+  sets it. Save shows while editing or while there are edits to save, and
+  its tooltip names the document it writes to. Undo and Redo are in the Edit
+  menu, not on the toolbar. Tools that don't fit go in a ⌄ drop-down, Save
+  and the most used first. While reading the tools take only the room the
+  main buttons leave; in Edit PDF the default toolbar first hides Print,
+  Open, read aloud, page view, toggle zoom, AI Chat and sidebar so that all
+  tools fit (ADR-029); zoom and the page arrows give way only so the
+  drop-down and the first tool fit. Shape tools are available under **Tools →
   Annotations → Shapes**.
 - While a tool is being placed its button shows selected; clicking it again,
   like Esc, ends the placement. The other tools and their color drop-downs
@@ -244,6 +250,10 @@ same drawing in One Dark's text color. `tools/solokpdf/make-icon.py` generates i
 
 ## Chrome-style tabs
 
+Tabs follow Obsidian's (ADR-029): the active tab rises from the strip with
+rounded top corners, a hovered one gets a soft rounded fill, and inactive
+titles, the "+" and the ✕ are muted until hovered.
+
 Ctrl+T opens a new Home tab like the "+" button, including when Home search has
 focus. Ctrl+Shift+T still reopens the last closed file; plain T changes theme.
 
@@ -283,8 +293,8 @@ button's red reaches the window's top and outer edges, as in Windows 11
 
 The title bar's menu button, minimize, maximize or restore and close, the tabs'
 ✕ and "+", and the ✕ in the sidebar and AI Chat headers are toolbar icons
-(ADR-024): 24-unit SVGs with a 1.2-unit stroke, Fluent's weight like the
-toolbar's icons (ADR-029), at the toolbar's icon size
+(ADR-024): 24-unit SVGs with a 1.75-unit stroke, Lucide's weight like the
+toolbar's icons (ADR-029), muted at rest like them, at the toolbar's icon size
 (`ToolbarSize` scaled by DPI, rounded up to 4 px), drawn through the toolbar's
 renderer. Upstream drew each its own way (a hamburger of bars an eighth of the
 caption tall, Segoe Fluent outlines, 2 px lines for the tab ✕), and SolokPDF
@@ -452,7 +462,7 @@ or 3/5 of a window too narrow for that, and the sidebar may drop below its
 panel open too, the two share what the document leaves, in proportion to
 their widths and each at least 150 DIP. If that leaves no room for both,
 the panel opened last stays and the other is hidden but stays open
-(ADR-027): it comes back when the window grows or its command is used
+(ADR-030): it comes back when the window grows or its command is used
 again, which hides the other one. `SidebarDx` and `AIChatSidebarDx` keep
 the widths the user chose, which come back when the window grows. Upstream kept 200 px for the
 document and saved the narrowed width as the new choice.
@@ -504,6 +514,10 @@ The virtual trees use the existing `TreeModel` and support `Scrollbars` modes
 `windows`, `overlay`, `smart` and `hidden`, horizontal scrolling, filtering,
 keyboard navigation, UI Automation and MSAA. The scroll area reaches the
 document area's bottom, with 4 DIP padding below the last row.
+
+As in Obsidian (ADR-029), rows are 10 DIP taller than their text (upstream: 6) and a hovered or selected row is a rounded fill. The panel's view tabs
+are icons in rounded boxes, muted until hovered; the AI Chat panel has the
+same kind of tab and a muted title.
 `TocHighlightAllMatches = false` highlights only the current bookmark, as in 3.6
 (upstream: every bookmark on the current page and its parents, always). With
 it on, those bookmarks get a 3-DIP accent bar at the row's leading edge,
@@ -789,7 +803,9 @@ the transcript remains scrollable. WebView2 controls hover and fade behavior.
 `Scrollbars = smart` and `overlay` draw with the theme native scrollbars use
 (`DarkMode_Explorer` in dark themes), so they look like `windows` ones: on
 Windows 11 a thin line that widens with arrows on hover, cross-faded over the
-theme's transition time with an ease-out. Both bars shown fill the corner box,
+theme's transition time with an ease-out. SolokPDF draws the resting thumb as
+a rounded 6 DIP pill in the middle of the bar instead (ADR-029): the line at
+the bar's edge read as a stray divider next to the AI Chat panel. Both bars shown fill the corner box,
 with a size grip that resizes the frame when it isn't maximized.
 
 - `overlay` keeps room for the bars beside the page (right and bottom window

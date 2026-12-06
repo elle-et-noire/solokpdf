@@ -1,10 +1,12 @@
 ---
 id: "027"
-status: Accepted
+status: Superseded
 date: "2026-12-05"
 ---
 
 # ADR-027 画面の状態が変わっても操作の領域を増やさない
+
+2026-12-06 に [ADR-030](030-show-annotation-tools.md) が置き換えた。注釈ツールを Edit PDF の間だけ表示する規則を、常に表示する規則に改めた。
 
 ## 背景
 
@@ -38,6 +40,7 @@ Edit PDF を有効にすると、注釈ツールがツールバーの 2 段目�
 
 ## 関連 ADR
 
+- この記録を置き換えた判断。 [ADR-030 の決定](030-show-annotation-tools.md#決定)
 - 操作のまとまりと、狭い画面での優先順位。 [ADR-013 の決定](013-group-controls-by-task.md#決定)
 - ファイル履歴と Home の役割。 [ADR-016 の決定](016-browse-file-history-on-home.md#決定)
 - 注釈編集を保存・破棄するときの規則。 [ADR-002 の決定](002-protect-unsaved-pdf-edits.md#決定)
