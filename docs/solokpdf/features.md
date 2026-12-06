@@ -1120,8 +1120,11 @@ search box above the rows matches command names and keys (`ctrl+k`);
 - The reset icon, or Delete on the row, restores the command's default keys.
 - Enter or Space starts recording on the selected row; the row menu offers
   Copy Shortcuts, Add Shortcut, Remove and Restore Default Shortcuts.
-- Each change applies and saves at once (ADR-033). Keys with an argument
-  (`CmdScrollDown 4`) show and can be removed; add them in the settings file.
+- Each change applies and saves at once (ADR-033). While **+** records a key
+  for a command that takes an argument, a box before **Press keys...** takes
+  it: type `4`, press Enter, then the key. The key runs `CmdScrollDown 4`, kept
+  in the settings file as before, and shows on its own row, **Scroll Down 4**,
+  whose **+** adds more keys with that argument. Such a row has no reset.
 - The separate Keyboard Shortcuts dialog is gone.
 
 Search for `AI Chat` to assign a shortcut for opening the panel. Search for

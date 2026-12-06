@@ -68,8 +68,10 @@ struct PageRow {
     Str group;
     // a separator above: a setting under another setting
     bool lineAbove = false;
-    // Command: the command it lists
+    // Command: the command it lists, and the argument of "Scroll Down 4"
+    // (a view of a HotkeyChip's, rebuilt with them)
     int cmdId = 0;
+    Str arg;
 };
 
 // the values a choice row offers, as shown and as stored
@@ -106,7 +108,7 @@ void BuildSearchRows(Vec<SettingItem*>& items, const StrVec& words, Vec<PageRow>
 struct HotkeyState;
 void BuildHotkeyRows(const HotkeyState& state, const StrVec& words, bool customizedOnly, Vec<PageRow>& rows);
 int FindPageRow(const Vec<PageRow>& rows, int itemIdx);
-int FindCommandRow(const Vec<PageRow>& rows, int cmdId);
+int FindCommandRow(const Vec<PageRow>& rows, int cmdId, Str arg = {});
 int NextPageSettingRow(const Vec<PageRow>& rows, int row, int dir);
 void CollectSettingChoices(SettingItem* item, const StrVec& detectedEditors, SettingChoiceList& out);
 void PickSettingChoice(SettingItem* item, SettingChoiceList& list, int sel);

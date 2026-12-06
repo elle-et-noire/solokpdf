@@ -3,7 +3,8 @@
 // asking before taking one from another command; x removes a key (a default one
 // stays removed after a restart); the reset icon restores the defaults. Every
 // change works at once and lands in the settings file. Captures of the page,
-// recording and a search, Light and Dark at 100%, go to tests/tmp/hotkeys/.
+// recording and a search, Light and Dark at 100%, go to tests/tmp/hotkeys/. A
+// key recorded with an argument ("CmdScrollDown 4") gets a row of its own.
 //
 // Run: bun tests/ad-hoc-hotkeys.ts [--no-build]
 
@@ -187,6 +188,18 @@ export async function testit(): Promise<void> {
     await hk(client, "reset", "CmdScrollDown");
     if ((await resolve(client, "j")) !== "CmdScrollDown") throw new Error(`${kTag}: reset did not give J back`);
     await savedSettings(settings, (t) => !/Key = (ctrl-k|j)\b/.test(t), "the reset");
+
+    // a command that takes an argument shows a box for it while recording; the
+    // key then runs "CmdScrollDown 4" and has a row of its own
+    await hk(client, "begin", "CmdScrollDown");
+    if (rect(await hk(client, "row", "CmdScrollDown"), "argBox").dx <= 0) throw new Error(`${kTag}: no argument box`);
+    if ((await hk(client, "add", "CmdScrollDown 4", "f21")) !== "added") throw new Error(`${kTag}: F21 with 4`);
+    const argRows = (await hk(client, "rows")).split("\n");
+    if (!argRows.includes("CmdScrollDown 4|f21") || argRows.some((r) => /^CmdScrollDown\|.*f21/.test(r)))
+      throw new Error(`${kTag}: rows after adding F21 with 4:\n${argRows.join("\n")}`);
+    await savedSettings(settings, (t) => /Cmd = CmdScrollDown 4\s+Key = f21/.test(t), "the F21 shortcut with 4");
+    await hk(client, "remove", "CmdScrollDown 4", "f21");
+    if ((await hk(client, "rows")).includes("CmdScrollDown 4|")) throw new Error(`${kTag}: removed key kept its row`);
 
     // a key typed into the search box while recording is not recorded (E51)
     await hk(client, "begin", "CmdScrollUp");

@@ -785,11 +785,42 @@ void BuildSearchRows(Vec<SettingItem*>& items, const StrVec& words, Vec<PageRow>
 }
 
 // "Ctrl + K" is also found as "ctrl+k"
-static bool CommandMatches(const HotkeyState& state, int cmdId, const StrVec& words) {
-    TempStr keys = HotkeyKeysTemp(state, cmdId);
+static bool CommandMatches(const HotkeyState& state, int cmdId, Str arg, const StrVec& words) {
+    TempStr keys = HotkeyKeysTemp(state, cmdId, arg);
     TempStr compact = str::ReplaceTemp(keys, StrL(" "), StrL(""));
-    TempStr text = str::JoinTemp(HotkeyCmdLabel(cmdId), StrL(" "), GetCommandName(cmdId), StrL(" "), compact);
+    TempStr text = str::JoinTemp(HotkeyRowLabelTemp(cmdId, arg), StrL(" "), GetCommandName(cmdId), StrL(" "), compact);
     return FilterMatches(str::JoinTemp(text, StrL(" "), keys), words);
+}
+
+// the arguments the command has keys for, "4" of "CmdScrollDown 4", in order
+static void CollectArgs(const HotkeyState& state, int cmdId, StrVec& out) {
+    for (const HotkeyChip& chip : state.chips) {
+        if (chip.cmdId == cmdId && len(chip.arg) > 0 && !out.Contains(chip.arg)) {
+            out.Append(chip.arg);
+        }
+    }
+    SortNatural(&out);
+}
+
+// a row's argument points into the chip that has it, which outlives the rows
+static Str ArgView(const HotkeyState& state, int cmdId, Str arg) {
+    for (const HotkeyChip& chip : state.chips) {
+        if (len(arg) > 0 && chip.cmdId == cmdId && str::Eq(chip.arg, arg)) {
+            return chip.arg;
+        }
+    }
+    return {};
+}
+
+static bool ArgRowMatches(const HotkeyState& state, int cmdId, const StrVec& words) {
+    StrVec args;
+    CollectArgs(state, cmdId, args);
+    for (int i = 0; i < len(args); i++) {
+        if (CommandMatches(state, cmdId, args[i], words)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 // the Hotkeys page: a title, then the commands by name that match the search
@@ -802,25 +833,36 @@ void BuildHotkeyRows(const HotkeyState& state, const StrVec& words, bool customi
         if (!IsHotkeyCmd(id) || (customizedOnly && !HotkeyCustomized(state, id))) {
             continue;
         }
-        if (len(words) > 0 && !CommandMatches(state, id, words)) {
+        if (len(words) > 0 && !CommandMatches(state, id, {}, words) && !ArgRowMatches(state, id, words)) {
             continue;
         }
         VecAppend(ids, id);
     }
     VecSort(ids, [](const int* a, const int* b) { return str::CmpNatural(HotkeyCmdLabel(*a), HotkeyCmdLabel(*b)); });
     for (int id : ids) {
-        PageRow row;
-        row.kind = PageRowKind::Command;
-        row.category = kCatHotkeys;
-        row.cmdId = id;
-        row.lineAbove = VecLast(rows).kind == PageRowKind::Command;
-        VecAppend(rows, row);
+        // the command, then a row per argument it has keys for: "Scroll Down 4"
+        StrVec args;
+        CollectArgs(state, id, args);
+        for (int i = -1; i < len(args); i++) {
+            Str arg = i < 0 ? Str{} : args[i];
+            if (i >= 0 && len(words) > 0 && !CommandMatches(state, id, arg, words)) {
+                continue;
+            }
+            PageRow row;
+            row.kind = PageRowKind::Command;
+            row.category = kCatHotkeys;
+            row.cmdId = id;
+            row.arg = ArgView(state, id, arg);
+            row.lineAbove = VecLast(rows).kind == PageRowKind::Command;
+            VecAppend(rows, row);
+        }
     }
 }
 
-int FindCommandRow(const Vec<PageRow>& rows, int cmdId) {
+int FindCommandRow(const Vec<PageRow>& rows, int cmdId, Str arg) {
     for (int i = 0; i < len(rows); i++) {
-        if (rows[i].kind == PageRowKind::Command && rows[i].cmdId == cmdId) return i;
+        const PageRow& row = rows[i];
+        if (row.kind == PageRowKind::Command && row.cmdId == cmdId && str::Eq(row.arg, arg)) return i;
     }
     return -1;
 }

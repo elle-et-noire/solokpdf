@@ -27,6 +27,7 @@ enum class HotkeyPart {
 
 struct HotkeyHover {
     int cmdId = 0;
+    Str arg; // the row's, a view
     HotkeyPart part = HotkeyPart::None;
     // Chip: the index in HotkeyState::chips
     int chip = -1;
@@ -54,6 +55,7 @@ struct PageRowCtx {
     // Command rows: the keys, the command recording a key and what the mouse is on
     const HotkeyState* hotkeys = nullptr;
     int recordingCmd = 0;
+    Str recordingArg;
     HotkeyHover hover;
 };
 
@@ -77,6 +79,8 @@ struct PageRowParts {
     Rect chipRemove[kMaxRowChips];
     int nChips = 0;
     Rect recording;
+    // while recording a command that takes an argument: its text box
+    Rect argBox;
     Rect add;
     Rect reset;
 };

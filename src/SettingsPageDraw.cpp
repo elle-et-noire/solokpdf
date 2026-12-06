@@ -23,6 +23,7 @@
 #include "AdvancedSettingsDialogCommon.h"
 #include "Accelerators.h"
 #include "SvgIcons.h"
+#include "Commands.h"
 #include "Hotkeys.h"
 #include "SettingsPage.h"
 #include "SettingsPageDraw.h"
@@ -56,6 +57,8 @@ constexpr int kSwatchDx = 14;
 // a Hotkeys row (DIP): key chips, their x, and the add / reset buttons
 constexpr int kHotkeyPadDy = 10;
 constexpr int kChipPadDx = 8;
+// the text box for a command's argument while recording
+constexpr int kArgBoxDx = 64;
 constexpr int kChipGapDx = 6;
 constexpr int kChipRemoveDx = 14;
 constexpr int kIconBtnDx = 28;
@@ -194,6 +197,10 @@ static int ChipDx(Gfx* gfx, const PageRowCtx& ctx, Str label) {
     return gfx->MeasureText(label, PageValueFont()).dx + 2 * Dip(ctx, kChipPadDx) + Dip(ctx, kChipRemoveDx);
 }
 
+static bool IsRecordingRow(const PageRow& row, const PageRowCtx& ctx) {
+    return ctx.recordingCmd == row.cmdId && str::Eq(ctx.recordingArg, row.arg);
+}
+
 // from the end: reset, add, "Press keys...", then the keys that fit before the name
 static PageRowParts LayoutCommandRow(Gfx* gfx, const PageRow& row, const PageRowCtx& ctx, Rect rc) {
     PageRowParts p;
@@ -207,10 +214,16 @@ static PageRowParts LayoutCommandRow(Gfx* gfx, const PageRow& row, const PageRow
     p.reset = centered(FromEnd(inner, 0, btn, ctx.rtl), btn);
     p.add = centered(FromEnd(inner, btn, btn, ctx.rtl), btn);
     int used = 2 * btn + gap;
-    if (ctx.recordingCmd == row.cmdId) {
+    if (IsRecordingRow(row, ctx)) {
         int dx = ChipDx(gfx, ctx, RecordingLabel());
         p.recording = centered(FromEnd(inner, used, dx, ctx.rtl), chipDy);
         used += dx + gap;
+        // "Scroll Down" takes "4" here before the key; "Scroll Down 4" has it
+        if (len(row.arg) == 0 && CommandTakesArgs(row.cmdId)) {
+            int argDx = Dip(ctx, kArgBoxDx);
+            p.argBox = centered(FromEnd(inner, used, argDx, ctx.rtl), chipDy);
+            used += argDx + gap;
+        }
     }
     int room = inner.dx - used - Dip(ctx, kNameMinDx);
     int idx[kMaxRowChips];
@@ -219,7 +232,7 @@ static PageRowParts LayoutCommandRow(Gfx* gfx, const PageRow& row, const PageRow
     int total = 0;
     for (int i = 0; ctx.hotkeys && i < len(ctx.hotkeys->chips) && n < kMaxRowChips; i++) {
         const HotkeyChip& chip = ctx.hotkeys->chips[i];
-        if (chip.cmdId != row.cmdId) {
+        if (chip.cmdId != row.cmdId || !str::Eq(chip.arg, row.arg)) {
             continue;
         }
         int dx = ChipDx(gfx, ctx, HotkeyChipLabelTemp(chip));
@@ -253,6 +266,7 @@ HotkeyHover HotkeyHitTest(const PageRow& row, const PageRowParts& p, Point pt) {
         return h;
     }
     h.cmdId = row.cmdId;
+    h.arg = row.arg;
     if (p.add.Contains(pt)) {
         h.part = HotkeyPart::Add;
     } else if (p.reset.Contains(pt)) {
@@ -437,7 +451,7 @@ static void DrawCommandRow(Gfx* gfx, const PageRow& row, const PageRowCtx& ctx, 
         gfx->FillRect({rc.x, rc.y, rc.dx, 1}, gColsLine[kColLineFg]);
     }
     PageRowParts p = LayoutPageRow(gfx, row, ctx, rc);
-    Str label = HotkeyCmdLabel(row.cmdId);
+    Str label = HotkeyRowLabelTemp(row.cmdId, row.arg);
     u32 nameFlags = TextFlags(ctx, gfxTextVCenter | gfxTextEllipsis);
     if (ctx.words && len(*ctx.words) > 0) {
         DrawMaybeHighlightedText(gfx, p.name, label, *ctx.words, highlighted, ctx.bg, ctx.rtl, false, nameFlags,
@@ -446,7 +460,7 @@ static void DrawCommandRow(Gfx* gfx, const PageRow& row, const PageRowCtx& ctx, 
         gfx->DrawText(label, p.name, nameFlags, NameFont(), ctx.text);
     }
 
-    bool hoverRow = ctx.hover.cmdId == row.cmdId;
+    bool hoverRow = ctx.hover.cmdId == row.cmdId && str::Eq(ctx.hover.arg, row.arg);
     CtrlMetrics m = GetCtrlMetrics(CtrlRole::Button, PageValueFont(), ctx.dpi);
     for (int i = 0; i < p.nChips; i++) {
         const HotkeyChip& chip = ctx.hotkeys->chips[p.chipIdx[i]];
@@ -470,9 +484,10 @@ static void DrawCommandRow(Gfx* gfx, const PageRow& row, const PageRowCtx& ctx, 
         PaintCtrlFrame(gfx, p.recording, CtrlSurface::Dialog, CtrlRole::Field, fm, look);
         gfx->DrawText(RecordingLabel(), p.recording, gfxTextCenter | gfxTextVCenter, PageValueFont(), ctx.muted);
     }
-    bool addFocused = focused && ctx.recordingCmd != row.cmdId;
+    bool addFocused = focused && !IsRecordingRow(row, ctx);
     DrawIconButton(gfx, ctx, p.add, gIconPlus, hoverRow && ctx.hover.part == HotkeyPart::Add, addFocused);
-    if (ctx.hotkeys && HotkeyCustomized(*ctx.hotkeys, row.cmdId)) {
+    // an argument's row goes with its last key; reset is the command's
+    if (ctx.hotkeys && len(row.arg) == 0 && HotkeyCustomized(*ctx.hotkeys, row.cmdId)) {
         DrawIconButton(gfx, ctx, p.reset, gIconRotateLeft, hoverRow && ctx.hover.part == HotkeyPart::Reset, false);
     }
 }

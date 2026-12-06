@@ -923,6 +923,29 @@ static CommandArg* TryParseNamedArg(int firstArgIdx, Str* argsInOut) {
 // create custom command as defined in Shortcuts section in advanced settings
 // or DDE commands
 // return null if unkown command
+// Annotation and navigation commands share argument specifications.
+static int ArgSpecCmdId(int cmdId) {
+    if (cmdId >= CmdCreateAnnotFirst && cmdId <= CmdCreateAnnotLast) {
+        return CmdCreateAnnotText;
+    }
+    if (cmdId == CmdScrollUp || cmdId == CmdScrollDown || cmdId == CmdScrollLeft || cmdId == CmdScrollRight ||
+        cmdId == CmdGoToNextPage || cmdId == CmdGoToPrevPage) {
+        return CmdScrollUp;
+    }
+    return cmdId;
+}
+
+// "CmdScrollDown 4" is a command; "CmdClose 4" is not
+bool CommandTakesArgs(int cmdId) {
+    int argCmdId = ArgSpecCmdId(cmdId);
+    for (int i = 0; argSpecs[i].cmdId != CmdNone; i++) {
+        if (argSpecs[i].cmdId == argCmdId) {
+            return true;
+        }
+    }
+    return false;
+}
+
 CustomCommand* CreateCommandFromDefinition(Str definition) {
     // Ignore empty Shortcuts entries, including stray "[ ]" blocks.
     if (str::IsEmptyOrWhiteSpace(definition)) {
@@ -952,14 +975,7 @@ CustomCommand* CreateCommandFromDefinition(Str definition) {
         return CreateCustomCommand(definition, cmdId, nullptr);
     }
 
-    // Annotation and navigation commands share argument specifications.
-    int argCmdId = cmdId;
-    if (cmdId >= CmdCreateAnnotFirst && cmdId <= CmdCreateAnnotLast) {
-        argCmdId = CmdCreateAnnotText;
-    } else if (cmdId == CmdScrollUp || cmdId == CmdScrollDown || cmdId == CmdScrollLeft || cmdId == CmdScrollRight ||
-               cmdId == CmdGoToNextPage || cmdId == CmdGoToPrevPage) {
-        argCmdId = CmdScrollUp;
-    }
+    int argCmdId = ArgSpecCmdId(cmdId);
 
     int firstArgIdx = 0;
     for (;; firstArgIdx++) {

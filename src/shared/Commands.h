@@ -504,6 +504,7 @@ CommandArg* NewFloatArg(Str name, float val);
 void InsertArg(CommandArg** firstPtr, CommandArg* arg);
 
 CustomCommand* CreateCommandFromDefinition(Str definition);
+bool CommandTakesArgs(int cmdId);
 CommandArg* GetCommandArg(CustomCommand*, Str argName);
 int GetCommandIntArg(CustomCommand* cmd, Str name, int defValue);
 bool GetCommandBoolArg(CustomCommand* cmd, Str name, bool defValue);

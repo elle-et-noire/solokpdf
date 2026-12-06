@@ -132,6 +132,12 @@ Str HotkeyCmdLabel(int cmdId) {
     return Tr(GetCommandDescription(cmdId));
 }
 
+// "Scroll Down 4": a command with its argument has a row of its own
+TempStr HotkeyRowLabelTemp(int cmdId, Str arg) {
+    Str label = HotkeyCmdLabel(cmdId);
+    return len(arg) > 0 ? fmt("%s %s", label, arg) : str::DupTemp(label);
+}
+
 // a Shortcuts entry's key first (it wins over a default), then the defaults no entry took
 void CollectHotkeyState(HotkeyState& out) {
     out.Reset();
@@ -189,17 +195,16 @@ TempStr HotkeyKeyLabelTemp(const KeyShortcut& key) {
     return fmt("%sNum %s", Str(s.s, keyStart), Str(s.s + keyStart, len(s) - keyStart));
 }
 
-// "F20 (4)" for a key that runs "CmdScrollDown 4"
+// the key alone: a key with an argument is on the argument's row
 TempStr HotkeyChipLabelTemp(const HotkeyChip& chip) {
-    TempStr key = HotkeyKeyLabelTemp(chip.key);
-    return len(chip.arg) > 0 ? fmt("%s (%s)", key, chip.arg) : key;
+    return HotkeyKeyLabelTemp(chip.key);
 }
 
 // "Ctrl + K, Ctrl + Shift + P" for search and screen readers
-TempStr HotkeyKeysTemp(const HotkeyState& state, int cmdId) {
+TempStr HotkeyKeysTemp(const HotkeyState& state, int cmdId, Str arg) {
     str::Builder b;
     for (const HotkeyChip& chip : state.chips) {
-        if (chip.cmdId != cmdId) {
+        if (chip.cmdId != cmdId || !str::Eq(chip.arg, arg)) {
             continue;
         }
         if (len(b) > 0) {
@@ -260,8 +265,9 @@ static void ApplyHotkeys() {
 }
 
 // The key runs the command, taken from whatever ran it. A default key of the
-// command needs no entry: dropping the one that took it gives it back.
-bool AddHotkey(int cmdId, const KeyShortcut& key) {
+// command needs no entry: dropping the one that took it gives it back. With an
+// argument the entry is "CmdScrollDown 4".
+bool AddHotkey(int cmdId, const KeyShortcut& key, Str arg) {
     TempStr stroke = ShortcutToGpuiStroke(key);
     if (!IsHotkeyCmd(cmdId) || len(stroke) == 0) {
         return false;
@@ -269,7 +275,9 @@ bool AddHotkey(int cmdId, const KeyShortcut& key) {
     RemoveEntriesWithKey(key);
     Vec<Accel> defaults;
     GetDefaults(defaults);
-    if (DefaultOwner(defaults, key) != cmdId) {
+    if (len(arg) > 0) {
+        AppendShortcut(fmt("%s %s", GetCommandName(cmdId), arg), stroke);
+    } else if (DefaultOwner(defaults, key) != cmdId) {
         AppendShortcut(GetCommandName(cmdId), stroke);
     }
     ApplyHotkeys();

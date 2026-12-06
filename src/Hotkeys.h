@@ -28,13 +28,14 @@ struct HotkeyState {
 };
 
 Str HotkeyCmdLabel(int cmdId);
+TempStr HotkeyRowLabelTemp(int cmdId, Str arg);
 void CollectHotkeyState(HotkeyState& out);
 bool HotkeyCustomized(const HotkeyState& state, int cmdId);
 TempStr HotkeyKeyLabelTemp(const KeyShortcut& key);
 TempStr HotkeyChipLabelTemp(const HotkeyChip& chip);
-TempStr HotkeyKeysTemp(const HotkeyState& state, int cmdId);
+TempStr HotkeyKeysTemp(const HotkeyState& state, int cmdId, Str arg = {});
 bool HotkeyFromKeyDown(int vkey, bool ctrl, bool shift, bool alt, KeyShortcut& out);
 int HotkeyKeyOwner(const KeyShortcut& key);
-bool AddHotkey(int cmdId, const KeyShortcut& key);
+bool AddHotkey(int cmdId, const KeyShortcut& key, Str arg = {});
 bool RemoveHotkey(const HotkeyChip& chip);
 bool ResetHotkeys(int cmdId);
