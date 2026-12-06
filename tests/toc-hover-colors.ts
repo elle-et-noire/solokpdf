@@ -15,7 +15,7 @@ import {
 } from "./sidebar-tree";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { assemblePdf, cmdId, runStandalone, SETTINGS_FILE, tmpPath, USE_NG } from "./util";
+import { assemblePdf, cmdId, runStandalone, SETTINGS_FILE, tmpPath, USE_NG, pollUntil } from "./util";
 import { ControlCommand, type ControlClient } from "./control";
 import { killAndWait, launchControlled, sendCommandSync, moveTestCursor } from "./win-automation";
 import {
@@ -119,8 +119,9 @@ export async function testit(): Promise<void> {
   try {
     await client.waitForRenderIdle();
     sendCommandSync(frame, cmdId("CmdZoomFitPageAndSinglePage"));
-    const toolbar = findChildWindow(frame, "SUMATRA_VIRT_TOOLBAR");
-    if (!toolbar) throw new Error("toc-hover-colors: toolbar missing");
+    const toolbar = await pollUntil(() => findChildWindow(frame, "SUMATRA_VIRT_TOOLBAR"), Boolean, {
+      error: "toc-hover-colors: toolbar missing",
+    });
     await selectedIcon(toolbar);
     let tree: SidebarTree | null = null;
     for (let i = 0; i < 100 && (!tree || sidebarSelection(tree) === 0n); i++) {

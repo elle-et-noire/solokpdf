@@ -772,15 +772,17 @@ export async function testit(): Promise<void> {
         const res = await client.request(ControlCommand.TestInvokeCommand, ["CmdAdvancedSettings"]);
         if (res[0] !== 0) throw new Error(`advanced settings failed: ${res[1]}`);
         const dialog = await waitToolWindow(client, proc.pid!, "advanced-settings", { title: "Advanced Settings" });
-        const filter = findChildWindow(dialog, "Edit");
-        if (!filter) throw new Error("advanced settings filter missing");
+        const filter = await pollUntil(() => findChildWindow(dialog, "Edit"), Boolean, {
+          error: "advanced settings filter missing",
+        });
         sendText(filter, "DocumentColorsFollowTheme");
         postMessage(filter, WM_KEYDOWN, VK_DOWN, 0);
         await sleep(100);
         postMessage(dialog, WM_KEYDOWN, VK_RETURN, 0);
         await sleep(200);
-        const combo = findChildWindow(dialog, "ComboBox");
-        if (!combo) throw new Error("advanced settings color mode missing");
+        const combo = await pollUntil(() => findChildWindow(dialog, "ComboBox"), Boolean, {
+          error: "advanced settings color mode missing",
+        });
         sendMessage(combo, WM_KEYDOWN, VK_HOME, 0);
         sendMessage(combo, WM_KEYUP, VK_HOME, 0);
         await sleep(100);

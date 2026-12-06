@@ -11,7 +11,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { makeCert, writeEutlCache, writeSignedPdf } from "./pki-chain";
-import { assemblePdf, cmdId, runStandalone, SETTINGS_FILE, tmpPath, USE_NG } from "./util";
+import { assemblePdf, cmdId, runStandalone, SETTINGS_FILE, tmpPath, USE_NG, pollUntil } from "./util";
 import { findSidebarTree } from "./sidebar-tree";
 import { killAndWait, launchControlled, overlayScrollbarWindows } from "./win-automation";
 import {
@@ -329,8 +329,9 @@ async function testThemes(): Promise<void> {
     // orig's one sidebar panel shows the bookmarks only; ng stacks favorites below
     if (!favorites && !USE_NG) favorites = tree;
     if (!favorites) throw new Error("sidebar-theme-colors: favorites tree unavailable");
-    const canvas = findChildWindow(frame, "SUMATRA_PDF_CANVAS");
-    if (!canvas) throw new Error("sidebar-theme-colors: canvas unavailable");
+    const canvas = await pollUntil(() => findChildWindow(frame, "SUMATRA_PDF_CANVAS"), Boolean, {
+      error: "sidebar-theme-colors: canvas unavailable",
+    });
     const toolbar = findChildWindow(frame, "SUMATRA_VIRT_TOOLBAR");
     const tabs = findChildWindow(frame, "SumatraTabsCtrlClass");
     if (!toolbar || !tabs) throw new Error("sidebar-theme-colors: toolbar or tabs unavailable");

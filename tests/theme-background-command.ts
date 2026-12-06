@@ -2,7 +2,17 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { IS_MAC } from "./host.ts";
 import { ControlCommand } from "./control.ts";
-import { assemblePdf, loadPng, makeZip, ROOT, runStandalone, SETTINGS_FILE, tmpPath, USE_NG } from "./util.ts";
+import {
+  assemblePdf,
+  loadPng,
+  makeZip,
+  ROOT,
+  runStandalone,
+  SETTINGS_FILE,
+  tmpPath,
+  USE_NG,
+  pollUntil,
+} from "./util.ts";
 import { findCanvas, killAndWait, launchControlled, waitToolWindow } from "./win-automation.ts";
 import { captureWindowToPng, findChildWindow, postMessage, sendText, VK_RETURN, WM_KEYDOWN } from "./winapi.ts";
 
@@ -43,8 +53,9 @@ async function check(path: string, show: boolean): Promise<void> {
       await client.request(ControlCommand.TestInvokeCommand, ["CmdChangeBackgroundColor"]);
       const dialog = await waitToolWindow(client, proc.pid!, "color", { title: "Change Background Color" });
       if (!dialog) throw new Error(`${path}: background dialog did not open`);
-      const edit = findChildWindow(dialog, "Edit");
-      if (!edit) throw new Error(`${path}: color edit missing`);
+      const edit = await pollUntil(() => findChildWindow(dialog, "Edit"), Boolean, {
+        error: `${path}: color edit missing`,
+      });
       sendText(edit, "#3167a1");
       postMessage(dialog, WM_KEYDOWN, VK_RETURN, 0);
       const deadline = Date.now() + 5000;

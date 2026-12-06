@@ -56,8 +56,9 @@ export async function testit(): Promise<void> {
   const { proc, client, frame } = await launchControlled(["-appdata", appdata, ...files]);
   try {
     await client.waitForRenderIdle();
-    const tabs = findChildByClass(frame, "SumatraTabsCtrlClass");
-    if (!tabs) throw new Error("e103: no tab bar");
+    const tabs = await pollUntil(() => findChildByClass(frame, "SumatraTabsCtrlClass"), Boolean, {
+      error: "e103: no tab bar",
+    });
     const cr = getClientRect(tabs);
     const y = Math.floor(cr.bottom / 2);
     const s0 = await strip(client);

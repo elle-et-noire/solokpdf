@@ -3,7 +3,16 @@
 // solok-build.ts, then use --no-build.
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { assemblePdf, loadPng, runStandalone, SETTINGS_FILE, tmpPath, USE_NG, type PngImage } from "./util.ts";
+import {
+  assemblePdf,
+  loadPng,
+  runStandalone,
+  SETTINGS_FILE,
+  tmpPath,
+  USE_NG,
+  type PngImage,
+  pollUntil,
+} from "./util.ts";
 import { findCanvas, killAndWait, launchControlled } from "./win-automation.ts";
 import { ControlCommand } from "./control.ts";
 import {
@@ -423,8 +432,9 @@ export async function testThemeSwitch(): Promise<void> {
       if (!dialog) await sleep(50);
     }
     if (!dialog) throw new Error("color mode dialog missing");
-    const combo = findChildWindow(dialog, "ComboBox");
-    if (!combo) throw new Error("color mode combo missing");
+    const combo = await pollUntil(() => findChildWindow(dialog, "ComboBox"), Boolean, {
+      error: "color mode combo missing",
+    });
     sendMessage(combo, 0x0100, key, 0);
     sendMessage(combo, 0x0101, key, 0);
     postMessage(dialog, 0x0100, 0x0d, 0);

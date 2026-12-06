@@ -92,8 +92,9 @@ export async function testit(): Promise<void> {
     await request("add", "CmdScrollDownHalfPage", "ctrl-d");
     if (APP_NAME === "SolokPDF" && !USE_NG) {
       const dialog = await waitToolWindow(client, proc.pid!, "shortcuts", { title: "Keyboard Shortcuts" });
-      const filter = findChildWindow(dialog, "Edit");
-      if (!filter) throw new Error("Shortcuts filter is unavailable");
+      const filter = await pollUntil(() => findChildWindow(dialog, "Edit"), Boolean, {
+        error: "Shortcuts filter is unavailable",
+      });
       const margins: bigint[] = [];
       enumChildWindows(dialog, (hwnd) => {
         if (getClassName(hwnd) === "Edit") margins.push(sendMessage(hwnd, EM_GETMARGINS, 0, 0));

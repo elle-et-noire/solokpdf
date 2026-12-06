@@ -8,7 +8,7 @@ import { strict as assert } from "node:assert";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlCommand, type ControlClient } from "./control.ts";
-import { assemblePdf, cmdId, runStandalone, tmpPath, USE_NG, SETTINGS_FILE } from "./util.ts";
+import { assemblePdf, cmdId, runStandalone, tmpPath, USE_NG, SETTINGS_FILE, pollUntil } from "./util.ts";
 import { killAndWait, launchControlled, pressKey, sendCommand, sendCommandSync } from "./win-automation.ts";
 import { sidebarRows, sidebarRowText, type SidebarTree } from "./sidebar-tree.ts";
 import {
@@ -253,8 +253,9 @@ export async function testit(): Promise<void> {
 
     let tree: SidebarTree | null = null;
     if (!USE_NG) {
-      const hwnd = findChildWindow(frame, "SumatraVirtualFavoritesTree");
-      if (!hwnd) throw new Error("edit-favorites: virtual tree unavailable");
+      const hwnd = await pollUntil(() => findChildWindow(frame, "SumatraVirtualFavoritesTree"), Boolean, {
+        error: "edit-favorites: virtual tree unavailable",
+      });
       if (!isWindowVisible(hwnd)) sendCommandSync(frame, cmdId("CmdFavoriteToggle"));
       tree = { hwnd, virtual: true };
       sendMessage(hwnd, 0x8000 + 102, 14, 0);

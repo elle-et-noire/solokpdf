@@ -26,6 +26,7 @@ import { testit as lintDesktopInput } from "./lint-desktop-input.ts";
 import { testit as lintAppInput } from "./lint-app-input.ts";
 import { testit as lintFzCatch } from "./lint-fz-catch.ts";
 import { testit as lintHoverLookups } from "./lint-hover-lookups.ts";
+import { testit as lintSingleLookups } from "./lint-single-lookups.ts";
 import { testit as lintSystemClipboard } from "./lint-system-clipboard.ts";
 import { testit as closedStdout } from "./closed-stdout.ts";
 import { testit as keyboardIme } from "./keyboard-ime.ts";
@@ -889,6 +890,7 @@ export const tests: NamedTest[] = [
   ["lint-desktop-input", lintDesktopInput],
   ["lint-fz-catch", lintFzCatch],
   ["lint-hover-lookups", lintHoverLookups],
+  ["lint-single-lookups", lintSingleLookups],
   ["lint-system-clipboard", lintSystemClipboard],
   ["lint-control-ids", lintControlIds],
   ["font-map-current", fontMapCurrent],
