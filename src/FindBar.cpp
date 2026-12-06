@@ -172,11 +172,10 @@ static void FindBarButtonClicked(FindBarWnd* bar, VirtMouseEvent* ev) {
 
 void FindBarWnd::CreateButtons() {
     const int* cmds = kFindBarBtnCmds;
-    int pad = DpiScale(4);
     for (int i = 0; i < kFindBarBtnCount; i++) {
         auto* b = new VirtIconButton();
         b->id = cmds[i];
-        b->padding = Insets{pad, pad, pad, pad};
+        b->padding = IconButtonPadding(DpiGet());
         b->SetTooltip(FindBarButtonTooltip(cmds[i]));
         b->onClick = MkFunc1(FindBarButtonClicked, this);
         btns[i] = b;
@@ -471,10 +470,9 @@ void FindBarWnd::UpdateDpi(int dpi) {
     if (statusBox && status) {
         statusBox->dx = FindStatusDx(status->font, statusTotalHits, statusCapped);
     }
-    int buttonPad = DpiScaleByDpi(dpi, 4);
     for (VirtIconButton* b : btns) {
         if (b) {
-            b->padding = Insets{buttonPad, buttonPad, buttonPad, buttonPad};
+            b->padding = IconButtonPadding(dpi);
         }
     }
     int newBarDx = barDx > 0 ? MulDiv(barDx, dpi, prevDpi) : 0;

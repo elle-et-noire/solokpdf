@@ -445,7 +445,9 @@ drop-down's arrow is the toolbar's chevron icon, and its whole 20 DIP arrow
 area opens the list (before: a 2 px line at 150%, and an editable one opened
 only from the narrower native button). They
 sit on the chrome, or on the raised color in the floating find bar. Toolbar
-buttons and groups, and AI Chat's controls and rows, are 4 DIP apart. A button
+buttons and groups, and AI Chat's controls and rows, are 4 DIP apart. An
+icon-only button's hover or selected fill keeps at least 4 DIP around the icon
+(Home's view buttons, AI Chat's PDF toggles and ×; before: 0 and 2 DIP). A button
 narrower than its label, as in a narrow wrap row, ends it in "…" instead of
 clipping it. Labels, buttons, tabs, tree rows, drop-downs, toolbar menu rows
 and notifications are laid out at the width gdiplus draws their text

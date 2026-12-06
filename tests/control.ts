@@ -224,6 +224,8 @@ export type HomeSelection = {
   selShown: boolean;
   hover: number;
   selRect: number[];
+  // the view buttons' icon size; each button's box adds the padding on every side
+  viewIcon: number;
   raw: string;
 };
 
@@ -718,11 +720,12 @@ export class ControlClient {
         selShown: false,
         hover: -1,
         selRect: [0, 0, 0, 0],
+        viewIcon: 0,
         raw,
       };
     }
     const m =
-      /OK sel=(-?\d+) entries=(\d+) searchFocus=(\d) searchBox=(\d) search=(-?\d+),(-?\d+),(-?\d+),(-?\d+) outline=(-?\d+),(-?\d+),(-?\d+),(-?\d+) outlineFull=(-?\d+),(-?\d+),(-?\d+),(-?\d+) path=(.*) listView=(\d) listIcon=(-?\d+),(-?\d+),(-?\d+),(-?\d+) thumbsArea=(-?\d+),(-?\d+),(-?\d+),(-?\d+) lastCaption=(-?\d+),(-?\d+),(-?\d+),(-?\d+) tip=(\d,-?\d+) tipRect=(-?\d+),(-?\d+),(-?\d+),(-?\d+) vbar=(\d) logo=(-?\d+),(-?\d+),(-?\d+),(-?\d+) open=(-?\d+),(-?\d+),(-?\d+),(-?\d+) views=(-?\d+),(-?\d+),(-?\d+),(-?\d+) tipText=(-?\d+),(-?\d+),(-?\d+),(-?\d+)(?: selShown=(\d) hover=(-?\d+) selRect=(-?\d+),(-?\d+),(-?\d+),(-?\d+))?$/.exec(
+      /OK sel=(-?\d+) entries=(\d+) searchFocus=(\d) searchBox=(\d) search=(-?\d+),(-?\d+),(-?\d+),(-?\d+) outline=(-?\d+),(-?\d+),(-?\d+),(-?\d+) outlineFull=(-?\d+),(-?\d+),(-?\d+),(-?\d+) path=(.*) listView=(\d) listIcon=(-?\d+),(-?\d+),(-?\d+),(-?\d+) thumbsArea=(-?\d+),(-?\d+),(-?\d+),(-?\d+) lastCaption=(-?\d+),(-?\d+),(-?\d+),(-?\d+) tip=(\d,-?\d+) tipRect=(-?\d+),(-?\d+),(-?\d+),(-?\d+) vbar=(\d) logo=(-?\d+),(-?\d+),(-?\d+),(-?\d+) open=(-?\d+),(-?\d+),(-?\d+),(-?\d+) views=(-?\d+),(-?\d+),(-?\d+),(-?\d+) tipText=(-?\d+),(-?\d+),(-?\d+),(-?\d+)(?: selShown=(\d) hover=(-?\d+) selRect=(-?\d+),(-?\d+),(-?\d+),(-?\d+)(?: viewIcon=(\d+))?)?$/.exec(
         raw,
       );
     if (!m) {
@@ -753,6 +756,7 @@ export class ControlClient {
       // ng doesn't report these
       hover: m[54] ? parseInt(m[54], 10) : -1,
       selRect: m[55] ? m.slice(55, 59).map((v) => parseInt(v, 10)) : [0, 0, 0, 0],
+      viewIcon: m[59] ? parseInt(m[59], 10) : 0,
       raw,
     };
   }

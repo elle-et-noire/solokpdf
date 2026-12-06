@@ -588,7 +588,6 @@ static void StyleChatButton(VirtIconButton* button, const char* icon) {
     int size = RoundUp(DpiScale(16), 4);
     Color bg = ThemeChromeColor();
     button->padding = DpiScaledInsets(5, 6);
-    button->highlightInsets = DpiScaledInsets(2, 2);
     ApplyCtrlStyle(button, CtrlSurface::Chrome, DpiGet());
     button->pixmap = GetCachedPixmapForSvg(Str(icon), size, size, ThemeWindowTextColor(), bg);
     button->pixmapDisabled = GetCachedPixmapForSvg(Str(icon), size, size, ThemeWindowTextDisabledColor(), bg);
@@ -604,7 +603,7 @@ static void StyleChatToggle(VirtIconButton* button, const char* icon) {
     int size = RoundUp(DpiScale(16), 4);
     Color bg = ThemeChromeColor();
     Color selBg = ThemeSelectionBg(bg);
-    button->padding = DpiScaledInsets(4, 4);
+    button->padding = IconButtonPadding(DpiGet());
     button->pixmapSelected =
         GetCachedPixmapForSvg(Str(icon), size, size, ThemeSelectionText(selBg, ThemeWindowTextColor()), selBg);
     button->SetColor(kColIconBtnBgSelected, selBg);
@@ -1514,7 +1513,7 @@ static void StyleChatSourceRow(AIChatSourceRow* row) {
         if (source && ChatSourceFlag(*source, (ChatSourceOpt)i)) b->pixmapDisabled = b->pixmapHover;
     }
     StyleChatButton(row->remove, gIconClose);
-    row->remove->padding = DpiScaledInsets(4, 4);
+    row->remove->padding = IconButtonPadding(DpiGet());
 }
 
 // Path needs a CLI and a file on disk; text and images need copying allowed (or

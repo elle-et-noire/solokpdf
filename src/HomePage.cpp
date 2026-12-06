@@ -1569,7 +1569,9 @@ static void LayoutHomePage(HomePageLayout& l, const Vec<FileState*>& fileStates,
     // edge, the Open link and view icons end on the last column's, and the
     // search field sits on the center line between them ---
     Rect rcIconView(0, 0, 0, 0);
-    rcIconView.dx = rcIconView.dy = HomePageIconSize();
+    Insets viewPad = IconButtonPadding(DpiGet());
+    rcIconView.dx = HomePageIconSize() + viewPad.left + viewPad.right;
+    rcIconView.dy = HomePageIconSize() + viewPad.top + viewPad.bottom;
 
     HomeChromeCtrl* chrome = EnsureHomeChrome(win);
     // the section title is no longer shown; empty bounds keep it unpainted
@@ -1847,6 +1849,7 @@ static void LayoutHomePage(HomePageLayout& l, const Vec<FileState*>& fileStates,
     }
 }
 
+// the fill covers the button's box, the icon centered in it (IconButtonPadding)
 static void DrawHomeViewButton(Gfx* gfx, Pixmap* icon, Rect r, bool selected, bool hovered) {
     if (selected || hovered) {
         Color homeBg = ThemeMainWindowBackgroundColor();
@@ -1854,7 +1857,8 @@ static void DrawHomeViewButton(Gfx* gfx, Pixmap* icon, Rect r, bool selected, bo
         gfx->FillRoundedRect(r, DpiScale(4), bg);
     }
     if (icon) {
-        gfx->DrawPixmap(icon, {r.x, r.y, icon->width, icon->height});
+        gfx->DrawPixmap(icon,
+                        {r.x + (r.dx - icon->width) / 2, r.y + (r.dy - icon->height) / 2, icon->width, icon->height});
     }
 }
 
@@ -2136,7 +2140,9 @@ TempStr HomeSelectionForWindowTemp(int* exitCodeOut, int winIdx) {
     bool hasSel = sel >= 0 && sel < len(c.thumbs);
     int selShown = hasSel && !searchFocus ? 1 : 0;
     Rect selRect = hasSel ? HomeSelectionOutlineRect(c.thumbs[sel]) : Rect{};
-    TempStr tail = fmt("%s selShown=%d hover=%d selRect=%s", header, selShown, HomeHoverIdx(win), RectCsvTemp(selRect));
+    // the view buttons' icon, which their box surrounds by IconButtonPadding
+    TempStr tail = fmt("%s selShown=%d hover=%d selRect=%s viewIcon=%d", header, selShown, HomeHoverIdx(win),
+                       RectCsvTemp(selRect), HomePageIconSize());
     return finish(0, fmt("OK sel=%d entries=%d searchFocus=%d searchBox=%d search=%s outline=%s outlineFull=%s path=%s "
                          "listView=%d listIcon=%s thumbsArea=%s lastCaption=%s tip=%d,%d tipRect=%s %s",
                          sel, len(c.thumbs), searchFocus, searchBox, RectCsvTemp(search), RectCsvTemp(outline),
@@ -2943,7 +2949,8 @@ static void HomePageSyncChrome(HomePageLayout& l) {
     }
     entries->UpdateCloseBtnVisibility();
 
-    Size iconSize = l.rcIconThumbnailView.Size();
+    int viewIconDx = HomePageIconSize();
+    Size iconSize{viewIconDx, viewIconDx};
     bool showViews = !l.rcIconThumbnailView.IsEmpty();
     Visibility viewVis = showViews ? Visibility::Visible : Visibility::Collapse;
     chrome->thumbView->visibility = viewVis;

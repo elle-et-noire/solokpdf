@@ -3884,6 +3884,11 @@ VirtButton* AsVirtButton(ILayout* l) {
     return nullptr;
 }
 
+Insets IconButtonPadding(int dpi) {
+    int pad = DpiScaleByDpi(dpi, kIconFillPadDip);
+    return Insets{pad, pad, pad, pad};
+}
+
 VirtIconButton* AsVirtIconButton(ILayout* l) {
     if (l && l->GetKind() == kindVirtCtrlIconButton) {
         return (VirtIconButton*)l;

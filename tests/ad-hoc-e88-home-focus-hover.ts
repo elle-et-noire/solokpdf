@@ -96,6 +96,23 @@ function selectedButtonFill(canvas: number, h: HomeSelection, bg: number): numbe
   return best![0];
 }
 
+// the selected view button's box is its icon plus the padding on every side,
+// filled up to the icon (IconButtonPadding)
+function checkViewButtonPad(canvas: number, h: HomeSelection, sel: number, what: string): void {
+  const [lx, y, dx, dy] = h.listIcon;
+  const pad = (dx! - h.viewIcon) / 2;
+  check(
+    h.viewIcon > 0 && pad >= 4 && dy! - h.viewIcon === 2 * pad,
+    `${what}: view button ${dx}x${dy} around a ${h.viewIcon} px icon`,
+  );
+  const x = h.listView ? lx! : h.views[0]!;
+  const band = readWindowDCRow(canvas, x + 1, y! + Math.floor(dy! / 2), pad - 1);
+  check(
+    band.every((c) => c === sel),
+    `${what}: the view button's fill stops short of its padding: ${band.map(hex).join(" ")}`,
+  );
+}
+
 async function settledPixel(canvas: number, x: number, y: number, ok: (c: number) => boolean): Promise<number> {
   const deadline = Date.now() + 1000;
   let c = pixel(canvas, x, y);
@@ -169,6 +186,7 @@ async function checkHover(
 
   const bg = backgroundPixel(canvas);
   const sel = selectedButtonFill(canvas, ha, bg);
+  checkViewButtonPad(canvas, ha, sel, what);
   await checkSelected(canvas, ra, mode, bg, sel, `${what}: selected entry ${a}`);
   const [ax, ay] = fillPoint(ra, mode);
   const [bx, by] = fillPoint(rb, mode);

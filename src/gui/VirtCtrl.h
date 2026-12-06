@@ -839,6 +839,11 @@ struct VirtIconButton : VirtCtrl {
 
 VirtIconButton* AsVirtIconButton(ILayout*);
 
+// An icon-only button's box is its icon plus this on every side; the hover and
+// selected fills cover the box, so they never touch the glyph
+constexpr int kIconFillPadDip = 4;
+Insets IconButtonPadding(int dpi);
+
 // glyphs drawn as toolbar icons (ADR-024)
 enum class ChromeIcon {
     Close,
