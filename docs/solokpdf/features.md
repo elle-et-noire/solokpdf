@@ -282,7 +282,8 @@ hovered or open menu takes the selected tab's color (`StripSelectedColor`),
 so it is the canvas with the toolbar hidden. The native menu bar above the
 tabs (tabs not in the title bar) follows the same rule in every theme except
 high contrast; in an inactive window its text is `DarkerTextColor`, as Windows
-mutes it. Upstream let darkmodelib
+mutes it, lifted to contrast 4.5 on the tab strip (or the text's own, if
+lower; before: 3.4 in Gruvbox Light). Upstream let darkmodelib
 draw it as a box in `ControlBackgroundColor` with `DarkerTextColor`, and left
 the native one to Windows in the default theme.
 

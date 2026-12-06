@@ -22,6 +22,7 @@ void UpdateThemeAfterHighContrastChange();
 bool ThemeUsesHighContrastColors();
 #if IS_DEBUG
 bool ThemeHighContrast_UnitTest();
+bool ThemeAllColors_UnitTest();
 #endif
 void CreateThemeCommands();
 

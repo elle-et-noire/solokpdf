@@ -534,6 +534,7 @@ static void ControlSurfaceTest() {
 
 static void SumatraPDF_UnitTests() {
     utassert(ThemeHighContrast_UnitTest());
+    utassert(ThemeAllColors_UnitTest());
     OnlineURLAllowedTest();
     RestrictedUseConfigTest();
     ControlFrameActionTest();

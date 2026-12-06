@@ -1230,14 +1230,17 @@ static Color BlendTextAndBgHalfway() {
 constexpr float kMinSecondaryTextContrast = 4.5f;
 constexpr float kMinDisabledTextContrast = 3.f;
 
-// a theme's muted color lifted to `minRatio` against the dialog background,
-// the raised surface and the chrome, but never past the theme's own text
-// (Solarized Dark's text is only 4.1)
+// a theme's muted color lifted to `minRatio` against bg, but never past the
+// theme's own text (Solarized Dark's text is only 4.1)
+static Color WithMinContrastOn(Color col, Color bg, float minRatio) {
+    float textRatio = ContrastRatio(ThemeWindowTextColor(), bg);
+    return EnsureContrastRatio(col, bg, std::min(minRatio, textRatio));
+}
+
+// the same against the dialog background, the raised surface and the chrome
 static Color WithMinContrast(Color col, float minRatio) {
-    Color text = ThemeWindowTextColor();
     for (Color bg : {ThemeWindowControlBackgroundColor(), ThemeRaisedColor(), ThemeChromeColor()}) {
-        float textRatio = ContrastRatio(text, bg);
-        col = EnsureContrastRatio(col, bg, std::min(minRatio, textRatio));
+        col = WithMinContrastOn(col, bg, minRatio);
     }
     return col;
 }
@@ -1258,7 +1261,9 @@ Color ThemeWindowDarkerTextColor() {
     // fallback: slightly muted primary text (not as flat as disabled)
     Color fallback = AccentColor(ThemeWindowTextColor(), 40);
     Color col = GetThemeCol(gCurrentTheme->darkerTextColor, fallback);
-    return WithMinContrast(col, kMinSecondaryTextContrast);
+    col = WithMinContrast(col, kMinSecondaryTextContrast);
+    // an inactive window's menu bar items, on the tab strip
+    return WithMinContrastOn(col, ThemeTabStripColor(), kMinSecondaryTextContrast);
 }
 
 // secondary text beside primary text on `bg` (a bookmark's page number):
@@ -1946,4 +1951,193 @@ Color SysHighlightTextColor() {
     return kColWhite;
 }
 
+#endif
+
+#if IS_DEBUG
+
+// a step between two control states (hover, pressed, the surface)
+constexpr float kMinStateStepContrast = 1.1f;
+// a focus ring against the selection fill it outlines
+constexpr float kMinFocusOnSelContrast = 1.5f;
+// how far a selection may turn from the accent's hue, in degrees
+constexpr float kMaxSelHueTurn = 30.f;
+
+// the part of a color difference off the gray axis: its hue and strength
+struct Chroma {
+    float x = 0;
+    float y = 0;
+};
+
+static Chroma ChromaOf(Color to, Color from) {
+    float r = (float)GetRed(to) - (float)GetRed(from);
+    float g = (float)GetGreen(to) - (float)GetGreen(from);
+    float b = (float)GetBlue(to) - (float)GetBlue(from);
+    // opponent axes: red-green and yellow-blue
+    return {r - g, ((r + g) / 2) - b};
+}
+
+static float ChromaLen(Chroma c) {
+    return sqrtf((c.x * c.x) + (c.y * c.y));
+}
+
+// The angle between a state color's tint on surface and the accent's: a
+// selection made of the accent keeps its hue, one gone gray or toward the text
+// turns away (or has no tint left)
+static float HueTurn(Color state, Color surface, Color accent) {
+    Chroma s = ChromaOf(state, surface);
+    Chroma a = ChromaOf(accent, surface);
+    float ls = ChromaLen(s);
+    float la = ChromaLen(a);
+    if (ls < 1 || la < 1) {
+        return 180;
+    }
+    float cosA = ((s.x * a.x) + (s.y * a.y)) / (ls * la);
+    return acosf(std::clamp(cosA, -1.f, 1.f)) * 180.f / 3.14159265f;
+}
+
+struct ThemeAuditRow {
+    Str theme;
+    const char* surface = nullptr;
+    float fill = 0;
+    float edge = 0;
+    float focus = 0;
+    float selText = 0;
+    float hoverEdge = 0;
+    float hover = 0;
+    float pressed = 0;
+    float hoverPressed = 0;
+    float thumb = 0;
+    float muted = 0;
+    float disabled = 0;
+    float focusOnSel = 0;
+    float focusOnPrimary = 0;
+    float fillTurn = 0;
+    float edgeTurn = 0;
+    Str failed;
+};
+
+static void LogThemeAudit(const Vec<ThemeAuditRow>& rows) {
+    logf(
+        "%-20s %-7s fill  edge  focus selTx hEdge hover press h/p   thumb muted disab f/sel f/pri fHue  eHue  "
+        "failed\n",
+        StrL("theme"), StrL("surface"));
+    for (const ThemeAuditRow& r : rows) {
+        // the formatter takes 32 parts at most
+        str::Builder line;
+        line.Append(fmt("%-20s %-7s %5.2f %5.2f %5.2f %5.2f %5.2f ", r.theme, Str(r.surface), r.fill, r.edge, r.focus,
+                        r.selText, r.hoverEdge));
+        line.Append(fmt("%5.2f %5.2f %5.2f %5.2f ", r.hover, r.pressed, r.hoverPressed, r.thumb));
+        line.Append(fmt("%5.2f %5.2f %5.2f %5.2f %5.0f %5.0f %s\n", r.muted, r.disabled, r.focusOnSel, r.focusOnPrimary,
+                        r.fillTurn, r.edgeTurn, r.failed));
+        log(ToStrTemp(line));
+    }
+}
+
+// one surface a control is drawn on; primary buttons only sit on dialogs, and
+// the tab strip shows no disabled text (the menu bar's items stay enabled)
+struct AuditSurface {
+    const char* name;
+    Color col;
+    bool hasPrimary;
+    bool hasDisabled;
+};
+
+// Every built-in theme's control states on every surface they sit on
+// (ADR-026): the contrast floors, and selections in the accent's hue
+bool ThemeAllColors_UnitTest() {
+    Theme* oldTheme = gCurrentTheme;
+    int oldIndex = gCurrThemeIndex;
+    bool oldUseHighContrast = gUseHighContrast;
+    Themes* oldParsed = gParsedThemes;
+
+    Themes* parsed = ParseThemes(themesTxt);
+    gParsedThemes = parsed;
+    gUseHighContrast = false;
+    Vec<ThemeAuditRow> rows;
+    bool ok = true;
+    for (int i = 0; i < len(*parsed->themes); i++) {
+        gCurrThemeIndex = i;
+        gCurrentTheme = (*parsed->themes)[i];
+        bool ownSel = !IsSpecialColor(GetThemeCol(gCurrentTheme->selectionBackgroundColor, kColorUnset));
+        Color text = ThemeWindowTextColor();
+        Color accent = ThemeStateAccentColor();
+        AuditSurface surfaces[] = {
+            {"canvas", ThemeCanvasColor(), false, true},
+            {"chrome", ThemeChromeColor(), false, true},
+            {"field", ThemeChromeFieldColor(), false, true},
+            {"raised", ThemeRaisedColor(), false, true},
+            {"dialog", ThemeWindowControlBackgroundColor(), true, true},
+            {"strip", ThemeTabStripColor(), false, false},
+        };
+        for (const AuditSurface& s : surfaces) {
+            ThemeAuditRow r;
+            r.theme = gCurrentTheme->name;
+            r.surface = s.name;
+            Color bg = s.col;
+            Color fill = ThemeSelectionBg(bg);
+            Color edge = ThemeSelectionEdgeOn(bg);
+            Color focus = ThemeFocusColorOn(bg);
+            Color hover = ThemeHoverColorOn(bg);
+            Color pressed = ThemePressedColorOn(bg);
+            float textRatio = ContrastRatio(text, bg);
+            r.fill = ContrastRatio(fill, bg);
+            r.edge = ContrastRatio(edge, bg);
+            r.focus = ContrastRatio(focus, bg);
+            r.selText = ContrastRatio(ThemeSelectionText(fill, text), fill);
+            r.hoverEdge = ContrastRatio(ThemeHoverEdgeOn(bg), bg);
+            r.hover = ContrastRatio(hover, bg);
+            r.pressed = ContrastRatio(pressed, bg);
+            r.hoverPressed = ContrastRatio(hover, pressed);
+            r.thumb = ContrastRatio(ThemeScrollbarThumbColorOn(bg), ThemeScrollbarColorOn(bg));
+            r.muted = ContrastRatio(ThemeWindowDarkerTextColor(), bg);
+            r.disabled = ContrastRatio(ThemeWindowTextDisabledColor(), bg);
+            r.focusOnSel = ContrastRatio(focus, fill);
+            r.focusOnPrimary = ContrastRatio(focus, text);
+            r.fillTurn = HueTurn(fill, bg, accent);
+            r.edgeTurn = HueTurn(edge, bg, accent);
+
+            str::Builder failed;
+            auto check = [&failed](bool cond, const char* what) {
+                if (!cond) {
+                    failed.Append(Str(what));
+                    failed.AppendChar(' ');
+                }
+            };
+            constexpr float eps = 0.01f;
+            check(r.fill >= kSelectedContrast - eps, "fill");
+            check(r.edge >= kMinInkContrast - eps, "edge");
+            check(r.focus >= kMinInkContrast - eps, "focus");
+            check(r.selText >= kMinSecondaryTextContrast, "selText");
+            check(r.hoverEdge > 1 && r.hoverEdge < r.edge, "hoverEdge");
+            check(r.hover >= kMinStateStepContrast && r.pressed >= kMinStateStepContrast, "hover/pressed");
+            check(r.hoverPressed >= kMinStateStepContrast, "hover~pressed");
+            check(fill != pressed && fill != hover, "fill~gray");
+            check(r.thumb >= kMinThumbContrast - eps, "thumb");
+            check(r.muted >= std::min(kMinSecondaryTextContrast, textRatio) - 0.05f, "muted");
+            check(!s.hasDisabled || r.disabled >= std::min(kMinDisabledTextContrast, textRatio) - 0.05f, "disabled");
+            check(r.focusOnSel >= kMinFocusOnSelContrast, "focus~sel");
+            check(!s.hasPrimary || r.focusOnPrimary >= kMinFocusOnSelContrast, "focus~primary");
+            if (!ownSel) {
+                check(r.fillTurn <= kMaxSelHueTurn, "fillHue");
+                check(r.edgeTurn <= kMaxSelHueTurn, "edgeHue");
+            }
+            r.failed = failed.TakeStr();
+            ok &= len(r.failed) == 0;
+            VecAppend(rows, r);
+        }
+    }
+    if (!ok) {
+        LogThemeAudit(rows);
+    }
+
+    for (ThemeAuditRow& r : rows) {
+        str::Free(r.failed);
+    }
+    FreeParsedThemes(parsed);
+    gParsedThemes = oldParsed;
+    gCurrentTheme = oldTheme;
+    gCurrThemeIndex = oldIndex;
+    gUseHighContrast = oldUseHighContrast;
+    return ok;
+}
 #endif
