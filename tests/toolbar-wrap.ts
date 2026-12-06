@@ -37,7 +37,9 @@ type Measured = { dy: number; editDy: number; top: number; editTop: number; more
 type Rect = { x: number; y: number; right: number; bottom: number };
 
 function buttonRect(raw: string, name: string): Rect | null {
-  const m = new RegExp(`^idx=\\d+ cmd=${cmdId(name)} hidden=0 rect=(\\d+),(\\d+),(\\d+),(\\d+) text=\\S`, "m").exec(raw);
+  const m = new RegExp(`^idx=\\d+ cmd=${cmdId(name)} hidden=0 rect=(\\d+),(\\d+),(\\d+),(\\d+) text=\\S`, "m").exec(
+    raw,
+  );
   if (!m) return null;
   const [x, y, right, bottom] = m.slice(1).map(Number) as [number, number, number, number];
   return { x, y, right, bottom };
@@ -86,7 +88,8 @@ function checkGroupedLayout(raw: string, hwnd: number): void {
   }
 }
 
-// a narrow window keeps the page arrows and search; the rest yield (ADR-013)
+// A narrow window keeps the sidebar button, search and the Edit PDF tools'
+// overflow button; the rest yield, the page arrows last (ADR-013)
 async function checkDefaultButtons(client: ControlClient, hwnd: number, wide: boolean): Promise<void> {
   const raw = String((await client.request(ControlCommand.TestToolbarButtons, []))[1]);
   const button = (name: string) => {
@@ -95,12 +98,17 @@ async function checkDefaultButtons(client: ControlClient, hwnd: number, wide: bo
     if (r.y !== 0 || r.right > getClientRect(hwnd).right) throw new Error(`${name} is outside the first row: ${raw}`);
     return { x: Math.floor((r.x + r.right) / 2), y: Math.floor((r.y + r.bottom) / 2) };
   };
-  for (const cmd of ["CmdFindFirst", "CmdGoToPrevPage", "CmdGoToNextPage"]) button(cmd);
-  if (wide) checkGroupedLayout(raw, hwnd);
+  for (const cmd of ["CmdFindFirst", "CmdToggleSidebar"]) button(cmd);
+  if (wide) {
+    checkGroupedLayout(raw, hwnd);
+  } else if (!/^annotation-more visible=1 rect=\d+,0,/m.test(raw)) {
+    throw new Error(`The narrow reading toolbar has no overflow button: ${raw}`);
+  }
   for (const [cmd, page] of [
     ["CmdGoToNextPage", 2],
     ["CmdGoToPrevPage", 1],
   ] as const) {
+    if (!wide && !buttonRect(raw, cmd)) continue;
     const at = button(cmd);
     await clickAt(hwnd, at.x, at.y, 0, 0, client);
     await pollUntil(

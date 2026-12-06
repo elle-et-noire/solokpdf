@@ -3036,8 +3036,8 @@ static const YieldPair kYieldToAnnotTools[] = {
 };
 
 // The grouped layout's buttons that make room, in a narrow window for the main
-// row too; the page box, search, Edit PDF and the sidebar toggle, which closes
-// an open sidebar, stay; the page arrows go last (ADR-029)
+// row too; the page box, search and Edit PDF stay. The sidebar toggle closes
+// an open sidebar, so it goes last, after the page arrows (ADR-029)
 static const YieldPair kYieldGrouped[] = {
     {CmdPrint, 0},
     {CmdOpenFile, 0},
@@ -3047,6 +3047,7 @@ static const YieldPair kYieldGrouped[] = {
     {CmdToggleAIChat, 0},
     {CmdZoomOut, CmdZoomIn},
     {CmdGoToPrevPage, CmdGoToNextPage},
+    {CmdToggleSidebar, 0},
 };
 // the first of them that only make room for the overflow button, not for
 // all the tools: zooming and paging stay while editing
