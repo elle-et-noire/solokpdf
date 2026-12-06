@@ -267,6 +267,7 @@ static int gNextPrevDirScanGen = 0;
 static void CloseDocumentInCurrentTab(MainWindow* /*win*/, bool keepUIEnabled, bool deleteModel);
 static void SetFrameTitleForTab(WindowTab* tab, bool needRefresh);
 static void OnSidebarSplitterMove(VirtSplitter::MoveEvent* /*ev*/);
+static void OnAIChatBelowSplitterMove(VirtSplitter::MoveEvent* ev);
 static void UpdateKeepAwake();
 static void RethemeManual();
 
@@ -2780,7 +2781,7 @@ void FrameSyncSplitters(MainWindow* win) {
     if (win->captionLayout) {
         CollectVirtCtrls(win->captionLayout, tops);
     }
-    VirtSplitter* all[] = {win->sidebarSplitter, win->aiChatSplitter};
+    VirtSplitter* all[] = {win->sidebarSplitter, win->aiChatSplitter, win->aiChatBelowSplitter};
     for (VirtSplitter* s : all) {
         if (s) {
             VecAppend(tops, s);
@@ -2872,7 +2873,8 @@ static void CreateCaptionLayout(MainWindow* win) {
 
 // The frame's chrome + content: a VBox of caption / tabs / menu / toolbar
 // over the content row [ToC / Favorites column] | splitter | (canvas stacked
-// with the full-window Favorites tab) | splitter | AI chat. Each HWND is an
+// with the full-window Favorites tab) | splitter | AI chat. In a narrow frame
+// AI chat goes under the canvas instead, past a splitter. Each HWND is an
 // HwndSlot; RelayoutFrame sets winPos so SetBounds batches the moves.
 // The AI chat parts stay in the row even while that panel doesn't exist —
 // they are simply collapsed.
@@ -2881,6 +2883,7 @@ static void CreateFrameLayout(MainWindow* win) {
     win->favoritesTabSlot = new HwndSlot();
     win->canvasSlot = new HwndSlot();
     win->aiChatSlot = new HwndSlot();
+    win->aiChatBelowSlot = new HwndSlot();
     win->tabsSlot = new HwndSlot();
     win->tabsSlot->mapRtlX = true;
     win->menuSlot = new HwndSlot();
@@ -2895,17 +2898,27 @@ static void CreateFrameLayout(MainWindow* win) {
     // when the drag ends
     win->aiChatSplitter = NewFrameSplitter(SplitterType::Vert, false);
     win->aiChatSplitter->thickness = kSplitterDx;
+    win->aiChatBelowSplitter = NewFrameSplitter(SplitterType::Horiz, false);
+    win->aiChatBelowSplitter->thickness = kSplitterDx;
+    win->aiChatBelowSplitter->onMove = MkFunc1Void(OnAIChatBelowSplitterMove);
 
     // canvas and the Favorites tab share this box; only one HWND is shown
     auto* content = new Overlay();
     content->AddChild(win->canvasSlot);
     content->AddChild(win->favoritesTabSlot);
 
+    // the AI chat panel under the document spans the document's width
+    auto* column = new VBox();
+    column->alignCross = CrossAxisAlign::Stretch;
+    column->AddChild(content, 1);
+    column->AddChild(win->aiChatBelowSplitter);
+    column->AddChild(win->aiChatBelowSlot);
+
     auto* row = new HBox();
     row->alignCross = CrossAxisAlign::Stretch;
     row->AddChild(win->sidebarSlot);
     row->AddChild(win->sidebarSplitter);
-    row->AddChild(content, 1);
+    row->AddChild(column, 1);
     row->AddChild(win->aiChatSplitter);
     row->AddChild(win->aiChatSlot);
     win->frameLayout = row;
@@ -2927,7 +2940,7 @@ static void CreateFrameLayout(MainWindow* win) {
 static void UpdateChromeSplitters(MainWindow* win) {
     Color bg = ThemeChromeColor();
     Color hover = ThemeHoverColorOn(bg);
-    VirtSplitter* splitters[] = {win->sidebarSplitter, win->aiChatSplitter};
+    VirtSplitter* splitters[] = {win->sidebarSplitter, win->aiChatSplitter, win->aiChatBelowSplitter};
     for (VirtSplitter* splitter : splitters) {
         if (splitter) {
             splitter->SetColor(kColSplitterBg, bg);
@@ -7300,9 +7313,8 @@ static bool IsUiLayoutEq(UILayout* s1, UILayout* s2) {
            s1->isToolbarOverlay == s2->isToolbarOverlay && s1->sidebarVisible == s2->sidebarVisible &&
            s1->favoritesAsTab == s2->favoritesAsTab && s1->sigBarVisible == s2->sigBarVisible &&
            s1->pageInfoBar == s2->pageInfoBar && s1->showMenuBarRebar == s2->showMenuBarRebar &&
-           s1->aiChatVisible == s2->aiChatVisible && s1->aiChatDx == s2->aiChatDx &&
-           s1->sidebarOnRight == s2->sidebarOnRight && s1->sidebarAutoHide == s2->sidebarAutoHide &&
-           s1->sidePanelLast == s2->sidePanelLast;
+           s1->aiChatVisible == s2->aiChatVisible && s1->aiChatDx == s2->aiChatDx && s1->aiChatDy == s2->aiChatDy &&
+           s1->sidebarOnRight == s2->sidebarOnRight && s1->sidebarAutoHide == s2->sidebarAutoHide;
 }
 
 // Favorites-only must not reserve a tab row (issue #5861)
@@ -7481,45 +7493,51 @@ static int SidePanelMinDx() {
     return DpiScale(kSidebarMinDx);
 }
 
+// beside the AI Chat panel the document keeps all of kMinDocCanvasDip (ADR-042)
 static int SidePanelsRoom(int frameDx) {
-    return std::max(frameDx - MinDocCanvasDx(frameDx) - 2 * kSplitterDx, 0);
+    return std::max(frameDx - DpiScale(kMinDocCanvasDip) - 2 * kSplitterDx, 0);
 }
 
-// The side panel that gives way in a frame too narrow for both at
-// SidePanelMinDx() (ADR-027): the one not opened last. It stays open, only
-// hidden, and comes back when the frame widens.
-SidePanel SidePanelGivingWay(MainWindow* win, int frameDx) {
-    const MainWindow::UIState& ui = win->uiState;
-    WindowTab* tab = win->CurrentTab();
-    bool favAsTab = tab && tab->IsFavoritesTab();
-    if (!ui.sidebarVisible || !ui.aiChatVisible || !win->hwndAiChatBox || favAsTab || SidebarFloats(win)) {
-        return SidePanel::None;
+// The AI Chat panel sits beside the document while the document keeps
+// kMinDocCanvasDip and the panel its minimum, next to a sidebar at its own;
+// a narrower frame puts it under the document (ADR-042). It goes back beside
+// only once the frame is this much wider, so a width at the edge doesn't flip it
+constexpr int kChatBesideHysteresisDip = 48;
+// the least height of the panel under the document, and of the document above it
+constexpr int kChatBelowMinDip = 160;
+
+static bool ChatGoesBelow(MainWindow* win, int frameDx, bool laySidebar) {
+    int need = DpiScale(kMinDocCanvasDip) + SidePanelMinDx() + kSplitterDx;
+    if (laySidebar) {
+        need += SidePanelMinDx() + kSplitterDx;
     }
-    DpiSetFromHwnd(win->hwndFrame);
-    if (frameDx < 0) {
-        frameDx = HwndClientRect(win->hwndFrame).dx;
+    if (win->aiChatBelow) {
+        need += DpiScale(kChatBesideHysteresisDip);
     }
-    if (SidePanelsRoom(frameDx) >= 2 * SidePanelMinDx()) {
-        return SidePanel::None;
+    return frameDx < need;
+}
+
+// the height chosen for the panel under the document; the document keeps kChatBelowMinDip
+static int ChatBelowDy(MainWindow* win, int contentDy) {
+    if (win->aiChatDy <= 0) {
+        win->aiChatDy = contentDy * 2 / 5;
     }
-    return ui.sidePanelLast == SidePanel::AiChat ? SidePanel::Sidebar : SidePanel::AiChat;
+    int minDy = DpiScale(kChatBelowMinDip);
+    int maxDy = std::max(contentDy - kSplitterDx - std::min(minDy, contentDy / 2), 0);
+    return limitValue(win->aiChatDy, std::min(minDy, maxDy), maxDy);
 }
 
 void UpdateSidePanelButtons(MainWindow* win) {
     const MainWindow::UIState& ui = win->uiState;
     WindowTab* cur = win->CurrentTab();
     bool favAsTab = cur && cur->IsFavoritesTab();
-    SidePanel givesWay = SidePanelGivingWay(win);
-    bool sideVis = !favAsTab && ui.sidebarVisible && givesWay != SidePanel::Sidebar;
-    bool aiVis = !favAsTab && ui.aiChatVisible && win->hwndAiChatBox && givesWay != SidePanel::AiChat;
-    SetToolbarButtonCheckedState(win, CmdToggleSidebar, sideVis);
-    SetToolbarButtonCheckedState(win, CmdToggleAIChat, aiVis);
+    SetToolbarButtonCheckedState(win, CmdToggleSidebar, !favAsTab && ui.sidebarVisible);
+    SetToolbarButtonCheckedState(win, CmdToggleAIChat, !favAsTab && ui.aiChatVisible && win->hwndAiChatBox);
 }
 
-// The sidebar and the AI Chat panel together leave the document what
-// SidebarDxLimits() leaves it: past that both shrink in proportion to their
-// widths, each to SidePanelMinDx() at least. Only what is shown changes; the
-// saved widths stay
+// The sidebar and the AI Chat panel beside it leave the document
+// kMinDocCanvasDip: past that both shrink in proportion to their widths, each
+// to SidePanelMinDx() at least. Only what is shown changes; the saved widths stay
 static void ShareSidePanelsDx(int frameDx, int& sideDx, int& chatDx) {
     int room = SidePanelsRoom(frameDx);
     int total = sideDx + chatDx;
@@ -7558,9 +7576,9 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
     curState.showMenuBarRebar = IsShowingMenuBarRebar(win);
     curState.aiChatVisible = win->uiState.aiChatVisible;
     curState.aiChatDx = win->aiChatDx;
+    curState.aiChatDy = win->aiChatDy;
     curState.sidebarOnRight = SidebarOnRightLayout();
     curState.sidebarAutoHide = SidebarFloats(win);
-    curState.sidePanelLast = win->uiState.sidePanelLast;
 
     // A top-level size change is already a live, batched sibling resize.
     // Toggling WM_SETREDRAW on the frame for every step makes Windows discard
@@ -7598,11 +7616,13 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
         const MainWindow::UIState& ui = win->uiState;
         WindowTab* cur = win->CurrentTab();
         bool favAsTab = cur && cur->IsFavoritesTab();
-        SidePanel givesWay = SidePanelGivingWay(win, rc.dx);
-        bool sideVis = !favAsTab && ui.sidebarVisible && givesWay != SidePanel::Sidebar;
-        bool aiVis = !favAsTab && ui.aiChatVisible && givesWay != SidePanel::AiChat;
+        bool sideVis = !favAsTab && ui.sidebarVisible;
+        bool aiVis = !favAsTab && ui.aiChatVisible && win->hwndAiChatBox;
         bool floats = SidebarFloats(win);
         bool panelShown = !floats || win->sidebarOverlayShown;
+        if (aiVis) {
+            win->aiChatBelow = ChatGoesBelow(win, rc.dx, sideVis && !floats);
+        }
         win->sidebarSplitter->SetIsVisible(sideVis && !floats);
         HwndSetVisible(win->sidebarPanel->hwnd, sideVis && panelShown);
         HwndSetVisible(win->favoritesTabPanel->hwnd, favAsTab);
@@ -7611,8 +7631,9 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
         HwndSetVisible(win->hwndCanvas, !favAsTab);
         if (win->hwndAiChatBox) {
             HwndSetVisible(win->hwndAiChatBox, aiVis);
-            win->aiChatSplitter->SetIsVisible(aiVis);
+            win->aiChatSplitter->SetIsVisible(aiVis && !win->aiChatBelow);
         }
+        win->aiChatBelowSplitter->SetIsVisible(aiVis && win->aiChatBelow);
         UpdateSidePanelButtons(win);
     }
 
@@ -7668,12 +7689,13 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
 
     WindowTab* curTab = win->CurrentTab();
     bool favAsTab = curTab && curTab->IsFavoritesTab();
-    SidePanel givesWay = SidePanelGivingWay(win, rc.dx);
-    bool sidebarVisible = !favAsTab && win->uiState.sidebarVisible && givesWay != SidePanel::Sidebar;
+    bool sidebarVisible = !favAsTab && win->uiState.sidebarVisible;
     bool sidebarFloats = sidebarVisible && SidebarFloats(win);
     // what takes a column in the layout; a floating sidebar is placed over the canvas
     bool laySidebar = sidebarVisible && !sidebarFloats;
-    bool aiChatVisible = !favAsTab && win->uiState.aiChatVisible && win->hwndAiChatBox && givesWay != SidePanel::AiChat;
+    bool aiChatVisible = !favAsTab && win->uiState.aiChatVisible && win->hwndAiChatBox;
+    bool chatBelow = aiChatVisible && win->aiChatBelow;
+    bool chatBeside = aiChatVisible && !chatBelow;
     bool showCaption = !win->IsFullScreenOrPresentation() && win->tabsInTitlebar && gSettings->showCaption;
     bool showingMenuBar = IsShowingMenuBarRebar(win);
     bool showTabsBar = !win->IsFullScreenOrPresentation() && !win->tabsInTitlebar && win->tabsVisible;
@@ -7773,14 +7795,15 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
     int contentDy = std::max(rc.dy - chromeDy, 0);
 
     int aiChatDx = 0;
-    if (aiChatVisible) {
+    if (chatBeside) {
         if (win->aiChatDx <= 0) {
             win->aiChatDx = rc.dx * 3 / 8;
         }
         // like the sidebar: the chosen width stays in win->aiChatDx, and
         // below its minimum the panel still leaves half the room
         int availDx = rc.dx - (laySidebar ? sidebarDxApplied + kSplitterDx : 0);
-        int maxAiChatDx = std::max(availDx / 2, 0);
+        int besideDocDx = availDx - kSplitterDx - DpiScale(kMinDocCanvasDip);
+        int maxAiChatDx = std::max(std::min(availDx / 2, besideDocDx), 0);
         aiChatDx = limitValue(win->aiChatDx, std::min(kSidebarMinDx, maxAiChatDx), maxAiChatDx);
         if (laySidebar) {
             ShareSidePanelsDx(rc.dx, sidebarDxApplied, aiChatDx);
@@ -7790,11 +7813,14 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
     SetVis(win->sidebarSlot, laySidebar);
     SetVis(win->favoritesTabSlot, favAsTab);
     SetVis(win->sidebarSplitter, laySidebar);
-    SetVis(win->aiChatSplitter, aiChatVisible);
-    SetVis(win->aiChatSlot, aiChatVisible);
+    SetVis(win->aiChatSplitter, chatBeside);
+    SetVis(win->aiChatSlot, chatBeside);
+    SetVis(win->aiChatBelowSplitter, chatBelow);
+    SetVis(win->aiChatBelowSlot, chatBelow);
 
     win->sidebarSlot->dx = sidebarDxApplied;
     win->aiChatSlot->dx = aiChatDx;
+    win->aiChatBelowSlot->dy = chatBelow ? ChatBelowDy(win, contentDy) : 0;
     if (win->frameLayout) {
         win->frameLayout->rtl = SidebarOnRightLayout();
     }
@@ -7817,7 +7843,8 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
     BindSlot(win->sidebarSlot, sideHwnd, &dh, laySidebar && !isFrameResize && !isSplitterDrag);
     BindSlot(win->favoritesTabSlot, win->favoritesTabPanel->hwnd, &dh, favAsTab);
     BindSlot(win->canvasSlot, win->hwndCanvas, &dh, !discardCanvasBits);
-    BindSlot(win->aiChatSlot, win->hwndAiChatBox, &dh, aiChatVisible);
+    BindSlot(win->aiChatSlot, win->hwndAiChatBox, &dh, chatBeside);
+    BindSlot(win->aiChatBelowSlot, win->hwndAiChatBox, &dh, chatBelow);
 
     win->chromeLayout->Layout(Tight({rc.dx, rc.dy}));
     win->chromeLayout->SetBounds(rc);
@@ -7832,10 +7859,10 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
         StretchHwndWidth(dh, sideHwnd, win->sidebarSlot->lastBounds);
     }
 
-    HwndSlot* chromeSlots[] = {win->tabsSlot,         win->menuSlot,    win->toolbarTopSlot, win->toolbarBottomSlot,
-                               win->capMenuSlot,      win->capTabsRow1, win->capTabsRow2,    win->sidebarSlot,
-                               win->favoritesTabSlot, win->canvasSlot,  win->aiChatSlot,     win->sigBarSlot,
-                               win->pageInfoBarSlot};
+    HwndSlot* chromeSlots[] = {win->tabsSlot,         win->menuSlot,       win->toolbarTopSlot, win->toolbarBottomSlot,
+                               win->capMenuSlot,      win->capTabsRow1,    win->capTabsRow2,    win->sidebarSlot,
+                               win->favoritesTabSlot, win->canvasSlot,     win->aiChatSlot,     win->aiChatBelowSlot,
+                               win->sigBarSlot,       win->pageInfoBarSlot};
     for (HwndSlot* s : chromeSlots) {
         ClearSlotDefer(s);
     }
@@ -9316,6 +9343,31 @@ static bool FrameOnSysChar(MainWindow* win, WPARAM key) {
     return false;
 }
 
+// the bar between the document and the AI chat panel under it; the panel's
+// height is kept in AIChatPanelDy
+static void OnAIChatBelowSplitterMove(VirtSplitter::MoveEvent* ev) {
+    MainWindow* win = FindMainWindowByHwnd(ev->w->GetHwnd());
+    if (!win) {
+        return;
+    }
+    Rect doc = win->canvasSlot->lastBounds;
+    Rect panel = win->aiChatBelowSlot->lastBounds;
+    int y = HwndGetCursorPos(win->hwndFrame).y;
+    int dy = panel.y + panel.dy - y - kSplitterDx;
+    int minDy = DpiScale(kChatBelowMinDip);
+    if (dy < minDy || y - doc.y < minDy) {
+        ev->resizeAllowed = false;
+        return;
+    }
+    if (ev->queryOnly) {
+        return;
+    }
+    AIChatUpdatePanelDy(win, dy, ev->finishedDragging);
+    if (ev->finishedDragging) {
+        ScheduleUiUpdate(win, kUiRelayout | kUiNoToolbars);
+    }
+}
+
 static void OnSidebarSplitterMove(VirtSplitter::MoveEvent* ev) {
     MainWindow* win = FindMainWindowByHwnd(ev->w->GetHwnd());
     if (!win) {
@@ -9488,9 +9540,6 @@ void SetTocVisibility(MainWindow* win, bool visible, SidebarResizeFrame resizeFr
 
     bool wasVisible = win->uiState.sidebarVisible;
     win->uiState.sidebarVisible = visible;
-    if (visible && !wasVisible) {
-        win->uiState.sidePanelLast = SidePanel::Sidebar;
-    }
     AttachSidebarViews(win);
     if (resizeFrame == SidebarResizeFrame::Adjust && wasVisible != visible) {
         AdjustFrameForSidebar(win, visible);

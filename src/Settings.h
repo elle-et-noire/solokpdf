@@ -1026,6 +1026,9 @@ struct Settings {
     // width of the AI chat sidebar (0 = use default); shared by Claude
     // Code, Grok Build, and OpenAI Codex (internal)
     int aiChatSidebarDx;
+    // height of the AI chat panel shown below the document in a narrow
+    // window (0 = use default) (internal)
+    int aiChatPanelDy;
     // Your screen's real resolution, to show documents at their physical
     // size; 0 uses the one Windows reports.
     int customScreenDPI;

@@ -52,6 +52,6 @@ Edit PDF を有効にすると、注釈ツールがツールバーの 2 段目�
 2026-12-05 に `73fa0d77b`、`2c9091dcb`、`8da37c7bf`、`b88be6fb4`、`18459ee4d`、`fc9c64f0b` で実装し、Win32 Debug 版を非表示デスクトップで Light と Dark で撮影した。目次→サムネイル→お気に入りの切り替え、幅 960 と 430 での Edit PDF の切り替えと配置中の注釈ツール、Home と文書のツールバーで、本文の上端が動かないことを確かめた。各変更を戻した版で次のテストが失敗し、戻さない版で成功することを確かめた。 [toolbar-wrap.ts](../../../tests/toolbar-wrap.ts) · [text-annotation-placement.ts](../../../tests/text-annotation-placement.ts) · [toolbar-tab-switch-pos.ts](../../../tests/toolbar-tab-switch-pos.ts) · [side-panels-narrow.ts](../../../tests/side-panels-narrow.ts) · [ai-chat-narrow-wrap.ts](../../../tests/ai-chat-narrow-wrap.ts)
 
 - サイドバーのパネル。`sidebarPanel`、`ShowSidebarView`、`ToggleSidebarViewCmd`。 [SidebarPanel.cpp](../../../src/SidebarPanel.cpp) · [SumatraPDF.cpp](../../../src/SumatraPDF.cpp)
-- 狭い窓でのサイドバーと AI Chat。`SidePanelGivingWay`、`ShareSidePanelsDx`。 [SumatraPDF.cpp](../../../src/SumatraPDF.cpp)
+- 狭い窓でのサイドバーと AI Chat。`ShareSidePanelsDx`（後から開いたパネルを残す `SidePanelGivingWay` は ADR-042 で廃止）。 [SumatraPDF.cpp](../../../src/SumatraPDF.cpp)
 - 積み重ね時代の保存項目。読み込み専用の `SidebarBottomView`、`ShowFavorites`、`ShowSidebarMiddle`。 [gen-settings.ts](../../../cmd/gen-settings.ts)
 - 注釈ツールと Home のツールバー。`FitAnnotationTools`、`IsHomeToolbar`。 [Toolbar.cpp](../../../src/Toolbar.cpp)

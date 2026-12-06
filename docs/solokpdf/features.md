@@ -556,13 +556,19 @@ height and a quarter, and a long word clipped). Rows are measured with the
 renderer that draws them, so no line is cut off.
 A narrow window narrows the sidebar (ADR-024): the document keeps 480 DIP,
 or 3/5 of a window too narrow for that, and the sidebar may drop below its
-150 DIP minimum to allow it. Wrapped titles take more lines. With the AI Chat
-panel open too, the two share what the document leaves, in proportion to
-their widths and each at least 150 DIP. If that leaves no room for both,
-the panel opened last stays and the other is hidden but stays open
-(ADR-031): it comes back when the window grows or its command is used
-again, which hides the other one. `SidebarDx` and `AIChatSidebarDx` keep
-the widths the user chose, which come back when the window grows. Upstream kept 200 px for the
+150 DIP minimum to allow it. Wrapped titles take more lines. The AI Chat
+panel sits beside the document while the document keeps 480 DIP and the
+panel and a shown sidebar 150 DIP each; the two share what the document
+leaves, in proportion to their widths. A narrower window puts the panel
+under the document, across its full width, the sidebar staying on the left
+(ADR-042, as Zotero does with its item pane). It goes back beside once the
+window is 48 DIP wider than that, so a width at the edge doesn't flip it.
+A horizontal splitter sets its height there, at least 160 DIP for it and for
+the document. The panel keeps its draft, focus and transcript across the
+move. Before: both panels shared the width, and in a window too narrow for
+both the one opened last stayed and the other was hidden.
+`SidebarDx`, `AIChatSidebarDx` and `AIChatPanelDy` keep the sizes the user
+chose, which come back when the window grows. Upstream kept 200 px for the
 document and saved the narrowed width as the new choice.
 Search matches are filtered without highlighting the matched text.
 

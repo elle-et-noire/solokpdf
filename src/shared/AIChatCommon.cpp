@@ -1553,6 +1553,10 @@ function restoreChatScroll(position) {
   var view = document.scrollingElement;
   view.scrollTop = position === null ? view.scrollHeight : position;
 }
+// a transcript read to its end stays there when the panel moves or resizes
+var chatAtEnd = true;
+addEventListener('scroll', () => { chatAtEnd = chatScrollPosition() === null; });
+addEventListener('resize', () => { if (chatAtEnd) restoreChatScroll(null); });
 </script></body></html>)CHAT");
 }
 
@@ -1943,6 +1947,9 @@ void AIChatApplySavedSidebarDx(MainWindow* win) {
     if (gSettings->aiChatSidebarDx > 0) {
         win->aiChatDx = gSettings->aiChatSidebarDx;
     }
+    if (gSettings->aiChatPanelDy > 0) {
+        win->aiChatDy = gSettings->aiChatPanelDy;
+    }
 }
 
 void AIChatUpdateSidebarDx(MainWindow* win, int dx, bool persist) {
@@ -1952,6 +1959,20 @@ void AIChatUpdateSidebarDx(MainWindow* win, int dx, bool persist) {
     win->aiChatDx = dx;
     if (dx > 0) {
         gSettings->aiChatSidebarDx = dx;
+    }
+    if (persist) {
+        ScheduleSaveSettings();
+    }
+}
+
+// the height of the panel under the document, which AIChatPanelDy remembers
+void AIChatUpdatePanelDy(MainWindow* win, int dy, bool persist) {
+    if (!win) {
+        return;
+    }
+    win->aiChatDy = dy;
+    if (dy > 0) {
+        gSettings->aiChatPanelDy = dy;
     }
     if (persist) {
         ScheduleSaveSettings();

@@ -363,4 +363,5 @@ void AIChatSetTabPanelOpen(WindowTab* tab, AIChatBackend backend);
 void AIChatSyncPanelsToCurrentTab(MainWindow* win);
 void AIChatApplySavedSidebarDx(MainWindow* win);
 void AIChatUpdateSidebarDx(MainWindow* win, int dx, bool persist);
+void AIChatUpdatePanelDy(MainWindow* win, int dy, bool persist);
 void AIChatWaitForTabProcessesToFinish(MainWindow* win, bool (*tabHasRunningProcess)(WindowTab*));

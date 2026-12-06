@@ -79,13 +79,6 @@ constexpr float kCaptionTabBarDyFactor = 1.0f;
 // gap in pixels between top of caption and tabs; this area allows dragging the window
 constexpr int kCaptionTopPadding = 8;
 
-// the side panels; in a frame too narrow for both, the one opened last stays
-enum class SidePanel : u8 {
-    None,
-    Sidebar,
-    AiChat,
-};
-
 enum CaptionButtons {
     CB_BTN_FIRST = 0,
     CB_MINIMIZE = 0,
@@ -411,6 +404,8 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
     bool aiChatWebViewReady = false;
     int aiChatCitationViewId = 0;
     VirtSplitter* aiChatSplitter = nullptr;
+    // between the document and the AI chat panel under it
+    VirtSplitter* aiChatBelowSplitter = nullptr;
     // VBox(label, session combo, webview slot, input row, options row);
     // owns those controls and lays them out in hwndAiChatBox
     ILayout* aiChatLayout = nullptr;
@@ -421,6 +416,9 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
 
     // width of the AI chat sidebar
     int aiChatDx = 0;
+    // height of the AI chat panel under the document, and whether it is there
+    int aiChatDy = 0;
+    bool aiChatBelow = false;
 
     // vertical splitter for resizing left side panel
     // the splitters are virtual controls living in the frame's own tree
@@ -584,6 +582,8 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
     HwndSlot* favoritesTabSlot = nullptr;
     HwndSlot* canvasSlot = nullptr;
     HwndSlot* aiChatSlot = nullptr;
+    // the AI chat panel under the document, in a window too narrow for it beside
+    HwndSlot* aiChatBelowSlot = nullptr;
     HwndSlot* tabsSlot = nullptr;
     HwndSlot* menuSlot = nullptr;
     HwndSlot* toolbarTopSlot = nullptr;
@@ -664,9 +664,9 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
             bool showMenuBarRebar = false;
             bool aiChatVisible = false;
             int aiChatDx = 0;
+            int aiChatDy = 0;
             bool sidebarOnRight = false;
             bool sidebarAutoHide = false;
-            SidePanel sidePanelLast = SidePanel::None;
         };
         Layout layout;    // last applied layout state
         Rect lastFrameRc; // previous frame client size; a change skips WM_SETREDRAW
@@ -674,7 +674,6 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
         // (HwndSetVisible) by RelayoutFrame
         bool sidebarVisible = false;
         bool aiChatVisible = false;
-        SidePanel sidePanelLast = SidePanel::None;
         bool updatePending = false; // a FrameUpdateUi uitask is queued
         bool toolbarDirty = false;  // repaint the toolbar on the next update
         bool tabsDirty = false;     // repaint the tab bar on the next update

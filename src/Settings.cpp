@@ -1204,6 +1204,7 @@ static const FieldInfo gSettingsFields[] = {
     {offsetof(Settings, aiChat), SettingType::Struct, (intptr_t)&gAIChatInfo},
     {(size_t)-1, SettingType::Comment, 0},
     {offsetof(Settings, aiChatSidebarDx), SettingType::Int, 0, true},
+    {offsetof(Settings, aiChatPanelDy), SettingType::Int, 0, true},
     {(size_t)-1, SettingType::Comment, 0},
     {offsetof(Settings, translateToLang), SettingType::String, (intptr_t)"", true},
     {offsetof(Settings, translateFromLang), SettingType::String, (intptr_t)"", true},
@@ -1277,12 +1278,12 @@ const StructInfo gSettingsInfo = {
     "d\0ToolbarSize\0TreeFontName\0TreeFontSize\0UIFontSize\0DisableAntiAlias\0EngineeringDrawingEnhance\0DisableAutoLi"
     "nks\0UseSysColors\0UseTabs\0ShowCaption\0SelectionToolbar\0SelectionToolbarLayout\0TabsMru\0CtrlTabSimple\0ZoomLev"
     "els\0ZoomIncrement\0FitWidthPercent\0\0FixedPageUI\0\0EBookUI\0\0ComicBookUI\0\0ImageUI\0\0ChmUI\0\0MarkdownUI\0\0"
-    "HtmlUI\0\0ClaudeCode\0\0GrokBuild\0\0CodexBuild\0\0AntiGravity\0\0CustomAI\0\0AIChat\0\0AIChatSidebarDx\0\0Transla"
-    "teToLang\0TranslateFromLang\0TranslateEngine\0\0Annotations\0\0ExternalViewers\0\0ForwardSearch\0\0PrinterDefaults"
-    "\0\0Fullscreen\0\0SelectionHandlers\0\0TextSnippets\0\0Shortcuts\0\0Themes\0\0TabGroups\0\0CustomScreenDPI\0\0\0De"
-    "faultPasswords\0UiLanguage\0VersionToSkip\0WindowState\0WindowPos\0SearchUIWindowPos\0AnnotationsWindowShowNote\0H"
-    "elpWindowPos\0FileStates\0SessionData\0ReopenOnce\0TimeOfLastUpdateCheck\0OpenCountWeek\0PropWinPos\0CheckForUpdat"
-    "es\0OnlineApiKey\0OnlineServer\0\0",
+    "HtmlUI\0\0ClaudeCode\0\0GrokBuild\0\0CodexBuild\0\0AntiGravity\0\0CustomAI\0\0AIChat\0\0AIChatSidebarDx\0AIChatPan"
+    "elDy\0\0TranslateToLang\0TranslateFromLang\0TranslateEngine\0\0Annotations\0\0ExternalViewers\0\0ForwardSearch\0\0"
+    "PrinterDefaults\0\0Fullscreen\0\0SelectionHandlers\0\0TextSnippets\0\0Shortcuts\0\0Themes\0\0TabGroups\0\0CustomSc"
+    "reenDPI\0\0\0DefaultPasswords\0UiLanguage\0VersionToSkip\0WindowState\0WindowPos\0SearchUIWindowPos\0AnnotationsWi"
+    "ndowShowNote\0HelpWindowPos\0FileStates\0SessionData\0ReopenOnce\0TimeOfLastUpdateCheck\0OpenCountWeek\0PropWinPos"
+    "\0CheckForUpdates\0OnlineApiKey\0OnlineServer\0\0",
     "\0\0How pages are laid out when a document opens.\0Zoom used when a document opens.\0Don't run JavaScript in PDF "
     "documents, such as form calculations.\0Let a PDF show images stored in separate files next to it.\0Turn on "
     "inverse search, so a double-click in the document opens the source line in your LaTeX editor.\0Close the window "
@@ -1365,6 +1366,7 @@ const StructInfo gSettingsInfo = {
     "for the OpenAI Codex chat sidebar\0\0settings for the Antigravity chat sidebar\0\0settings for an "
     "OpenAI-compatible Chat Completions provider\0\0appearance and editing of the AI chat sidebar, shared by all "
     "backends\0\0width of the AI chat sidebar (0 = use default); shared by Claude Code, Grok Build, and OpenAI Codex "
+    "(internal)\0height of the AI chat panel shown below the document in a narrow window (0 = use default) "
     "(internal)\0\0remembered destination language for selection translation; empty uses OS UI language\0remembered "
     "source language for selection translation; empty means Auto\0remembered engine for Translate Selection: Google, "
     "DeepL, Grok Build, Claude Code, OpenAI Codex or Antigravity\0\0default values for annotations in PDF "
@@ -1388,7 +1390,7 @@ const StructInfo gSettingsInfo = {
     "empty value means the public SumatraPDF Web site. The dialog does not edit it.\0\0Settings below are not "
     "recognized by the current version",
     false};
-static_assert(dimof(gSettingsFields) == 196);
+static_assert(dimof(gSettingsFields) == 197);
 static const FieldInfo gTheme_1_Fields[] = {
     {offsetof(Theme, name), SettingType::String, (intptr_t)""},
     {offsetof(Theme, textColor), SettingType::Color, (intptr_t)""},

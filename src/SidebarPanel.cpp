@@ -163,8 +163,7 @@ bool IsSidebarViewAvailable(MainWindow* win, SidebarView v) {
 
 SidebarPanel* SidebarPanelShowing(MainWindow* win, SidebarView v) {
     SidebarPanel* p = win->sidebarPanel;
-    bool shown = win->uiState.sidebarVisible && SidePanelGivingWay(win) != SidePanel::Sidebar;
-    if (p && shown && p->view == v) {
+    if (p && win->uiState.sidebarVisible && p->view == v) {
         return p;
     }
     return nullptr;
@@ -228,8 +227,6 @@ void ShowSidebarView(MainWindow* win, SidebarView v) {
     }
     SidebarPanel* p = win->sidebarPanel;
     if (!SidebarPanelShowing(win, v)) {
-        // AI Chat gives way to it in a narrow frame
-        win->uiState.sidePanelLast = SidePanel::Sidebar;
         if (tab) {
             tab->sidebarView = v;
         }
@@ -246,7 +243,7 @@ void HideSidebarView(MainWindow* win, SidebarView v) {
 }
 
 bool IsSidebarShown(MainWindow* win) {
-    return win->uiState.sidebarVisible && SidePanelGivingWay(win) != SidePanel::Sidebar;
+    return win->uiState.sidebarVisible;
 }
 
 void ToggleSidebar(MainWindow* win) {

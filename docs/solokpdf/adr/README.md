@@ -48,6 +48,7 @@ SolokPDF Win32 版のエンジンの役割分担、文書の所有権、互換�
 | [ADR-039 AI Chat のパネルに見出しの行を置かない](039-chat-panel-without-header.md)                             | Accepted   |
 | [ADR-040 Codex がサンドボックスの外で動く前に会話の中で尋ねる](040-ask-in-chat-before-codex-leaves-sandbox.md) | Accepted   |
 | [ADR-041 上流の ng を SolokPDF から取り除く](041-remove-ng.md)                                                 | Accepted   |
+| [ADR-042 狭い窓では AI Chat を本文の下に置く](042-chat-below-in-narrow-window.md)                              | Accepted   |
 
 既存判断の根拠、見送り理由、検証結果と残件は[設計判断の棚卸し](inventory.md)を参照してください。
 

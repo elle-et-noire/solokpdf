@@ -156,8 +156,6 @@ enum class SidebarResizeFrame {
     Adjust
 };
 void SetTocVisibility(MainWindow* win, bool tocVisible, SidebarResizeFrame = SidebarResizeFrame::Keep);
-enum class SidePanel : u8;
-SidePanel SidePanelGivingWay(MainWindow*, int frameDx = -1);
 void UpdateSidePanelButtons(MainWindow*);
 void RememberFavTreeExpansionState(MainWindow* win);
 void AdvanceFocus(MainWindow* win);

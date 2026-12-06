@@ -1988,6 +1988,14 @@ const globalPrefs: Field[] = [
   )
     .internal()
     .ver("3.7"),
+  field(
+    "AIChatPanelDy",
+    Int,
+    0,
+    "height of the AI chat panel shown below the document in a narrow window (0 = use default) (internal)",
+  )
+    .internal()
+    .ver("3.7"),
   emptyLine(),
   field(
     "TranslateToLang",
@@ -2221,6 +2229,7 @@ const globalPrefsLayout = [
   "ZoomIncrement",
   "FitWidthPercent",
   "AIChatSidebarDx",
+  "AIChatPanelDy",
   "CustomScreenDPI",
   "WindowState",
   "OpenCountWeek",
