@@ -11,7 +11,6 @@ VirtTreeMetrics::~VirtTreeMetrics() {
     for (Str label : labels) str::Free(label);
 }
 
-// Forget every measurement, e.g. for a new model, font or DPI.
 void VirtTreeMetrics::Reset(int nodeCount) {
     VecResize(widths, nodeCount);
     VecResize(fonts, nodeCount);

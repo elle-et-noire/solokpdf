@@ -99,9 +99,7 @@ static CtrlMetrics DropDownMetrics(DropDown* dd) {
     return GetCtrlMetrics(CtrlRole::DropDown, dd->font, DpiGetForHwnd(dd->hwnd));
 }
 
-// Paints the whole control in place of the native frame and arrow: the shared
-// frame, the chevron and, for a list drop-down, the selected item. An editable
-// one's edit paints itself in the field's colors (OnMessageReflect)
+// An editable drop-down's edit paints itself in the field's colors (OnMessageReflect)
 void DropDown::PaintCtrl(HDC hdc) {
     Rect r = HwndClientRect(hwnd);
     if (r.IsEmpty()) {
@@ -119,7 +117,6 @@ void DropDown::PaintCtrl(HDC hdc) {
     CtrlRole role = edit ? CtrlRole::Field : CtrlRole::DropDown;
 
     Color fill = (edit && !IsSpecialColor(bgColor)) ? bgColor : kColorUnset;
-    // a list drop-down shows its item too
     Str text = edit ? Str() : GetTextTemp();
     u32 extra = MurmurHash2(text) ^ (u32)rtl ^ (u32)(uintptr_t)font;
     bool repaint = false;
@@ -158,13 +155,11 @@ void DropDown::PaintCtrl(HDC hdc) {
 // (CBS_OWNERDRAWFIXED), its frame painted in the surface's colors and its
 // scroll bar drawn over the rows (no WS_VSCROLL)
 
-// a row: a line of text and half the field's padding
 static int ListItemDy(DropDown* dd) {
     CtrlMetrics m = DropDownMetrics(dd);
     return m.dy - m.padY;
 }
 
-// the row's rounded highlight, inside the list's sides
 constexpr int kListRowInsetDip = 2;
 // The scroll bar, like the overlay bars: a thin thumb over the rows' far
 // edge, as wide as the track while the mouse is on it; no arrows (DIP)
@@ -284,9 +279,8 @@ static void SetListBarHot(DropDown* dd, HWND list, bool hot) {
     InvalidateRect(list, &rc, TRUE);
 }
 
-// The mouse on the bar, as on an overlay bar: a press above or below the thumb
-// pages, on it drags. True if the bar took the message; the list's own
-// handling would pick the row under it and close
+// True if the bar took the message; the list's own handling would pick the row
+// under it and close
 static bool ListBarMouse(DropDown* dd, HWND list, UINT msg, LPARAM lp) {
     auto& st = dd->listBar;
     Point pt{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
@@ -463,7 +457,6 @@ static void PaintListNc(DropDown* dd, HWND list) {
     ReleaseDC(list, hdc);
 }
 
-// the messages after which the list may have scrolled
 static bool ListMayScroll(UINT msg) {
     switch (msg) {
         case WM_VSCROLL:
@@ -552,8 +545,6 @@ void DropDown::FitCtrlHeight() {
     PlaceCtrlEdit();
 }
 
-// an editable drop-down's edit: inside the frame, the text padX from the
-// outer edge, vertically centered, the arrow area left free
 void DropDown::PlaceCtrlEdit() {
     HWND edit = InnerEdit(hwnd);
     if (!edit) {
@@ -660,7 +651,6 @@ static LRESULT CALLBACK ChromeDropDownProc(HWND hwnd, UINT msg, WPARAM wp, LPARA
     return DefSubclassProc(hwnd, msg, wp, lp);
 }
 
-// the edit of an editable chrome drop-down passes its hover to the drop-down
 static void ChromeEditHover(HWND edit, UINT msg) {
     HWND combo = GetParent(edit);
     if (!combo || InnerEdit(combo) != edit) {
@@ -961,7 +951,6 @@ void DropDown::ScaleForDpi(int fromDpi, int toDpi) {
 Size DropDown::GetIdealSize() {
     Size s1 = PlatformFontMeasureText(font, StrL("Minimal"));
     if (ctrlSurface != CtrlSurface::None) {
-        // the chrome look's height and padding (ChromeCtrl.h)
         CtrlMetrics m = DropDownMetrics(this);
         int textDx = s1.dx;
         for (int i = 0; i < len(items); i++) {

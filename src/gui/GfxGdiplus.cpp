@@ -389,7 +389,6 @@ Size GfxGdiplus::MeasureText(Str s, PlatformFont* font, TextMeasure m) {
     return {(int)lroundf(bbox.dx), (int)lroundf(bbox.dy)};
 }
 
-// the height DrawText(gfxTextWrap) takes for s in a rect this wide
 int GfxGdiplus::MeasureWrappedHeight(Str s, PlatformFont* font, int width) {
     if (len(s) == 0) {
         return 0;

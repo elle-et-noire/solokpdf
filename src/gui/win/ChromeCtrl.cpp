@@ -21,7 +21,6 @@ constexpr int kCtrlEdgeDip = 1;
 constexpr int kCtrlRingDip = 2;
 // text line to the outer edge, above and below
 constexpr int kCtrlPadYDip = 4;
-// the drop-down arrow's area
 constexpr int kCtrlChevronDxDip = 20;
 
 // text to the outer edge, beside the text (DIP)
@@ -37,8 +36,6 @@ static int CtrlPadXDip(CtrlRole role) {
     }
 }
 
-// One set of metrics per role, scaled for dpi; the height follows the font,
-// which follows Windows and the user's settings
 CtrlMetrics GetCtrlMetrics(CtrlRole role, PlatformFont* font, int dpi) {
     if (dpi <= 0) {
         dpi = DpiGet();
@@ -74,8 +71,6 @@ const Color* CtrlPalette(CtrlSurface surface) {
 constexpr int kPrimaryHoverShift = 14;
 constexpr int kPrimaryDarkHoverShift = 48;
 
-// A primary button is filled in the text color, a step off it under the mouse
-// and two steps when pressed
 static Color PrimaryFill(const Color* cols, CtrlLook look) {
     Color fill = cols[kColCtrlText];
     int step = IsLightColor(fill) ? kPrimaryHoverShift : kPrimaryDarkHoverShift;
@@ -85,8 +80,6 @@ static Color PrimaryFill(const Color* cols, CtrlLook look) {
     return look.hover ? AccentColor(fill, step) : fill;
 }
 
-// A field keeps its fill; a drop-down or button takes the hover and pressed
-// gray steps, like the toolbar's buttons; a primary button its own steps
 Color CtrlFillColor(CtrlSurface surface, CtrlRole role, CtrlLook look) {
     const Color* cols = CtrlPalette(surface);
     if (role == CtrlRole::Field || look.disabled) {
@@ -101,7 +94,6 @@ Color CtrlFillColor(CtrlSurface surface, CtrlRole role, CtrlLook look) {
     return look.hover ? cols[kColCtrlHover] : cols[kColCtrlFill];
 }
 
-// a primary button's text is in the field's color, on the text color
 Color CtrlTextColor(CtrlSurface surface, CtrlLook look, CtrlRole role) {
     const Color* cols = CtrlPalette(surface);
     if (look.disabled) {
@@ -110,8 +102,6 @@ Color CtrlTextColor(CtrlSurface surface, CtrlLook look, CtrlRole role) {
     return cols[role == CtrlRole::PrimaryButton ? kColCtrlFill : kColCtrlText];
 }
 
-// The surface in the corners, the outline, the fill inside it. Focus turns the
-// outline into the accent's ring, twice as wide
 void PaintCtrlFrame(Gfx* gfx, Rect r, CtrlSurface surface, CtrlRole role, const CtrlMetrics& m, CtrlLook look,
                     Color fill) {
     if (!gfx || r.IsEmpty()) {
@@ -143,8 +133,7 @@ void PaintCtrlFrame(Gfx* gfx, Rect r, CtrlSurface surface, CtrlRole role, const 
     gfx->FillRoundShape(inner, std::max(radius - (float)edgeDx, 1.0f), fill);
 }
 
-// the toolbar's chevron icon centered in the drop-down's arrow area, so its
-// stroke matches the other chrome glyphs (ADR-024); drawn lines without icons
+// the toolbar's chevron icon, so its stroke matches the other chrome glyphs (ADR-024)
 void PaintCtrlChevron(Gfx* gfx, Rect area, const CtrlMetrics& m, Color col) {
     if (!gfx || area.IsEmpty()) {
         return;
@@ -179,9 +168,8 @@ static Rect Inset(Rect r, int d) {
     return r;
 }
 
-// A check box (a circle for a radio button): a field's box when off, filled
-// with the accent and marked when on (ADR-026). Focus turns the edge into the
-// accent's ring; on an accent fill the surface keeps the ring apart
+// Filled with the accent when on (ADR-026); on an accent fill the surface
+// keeps the ring apart
 void PaintCtrlCheck(Gfx* gfx, Rect box, CtrlSurface surface, const CtrlMetrics& m, CtrlLook look, CtrlCheck check,
                     CtrlMark mark) {
     if (!gfx || box.IsEmpty()) {
@@ -242,8 +230,6 @@ void PaintCtrlCheck(Gfx* gfx, Rect box, CtrlSurface surface, const CtrlMetrics& 
 
 int gCtrlFramePaints = 0;
 
-// What a control's frame shows: its role, metrics, state, fill and the
-// surface's palette, plus what the control adds (`extra`, e.g. its text)
 u32 CtrlFrameKey(CtrlSurface surface, CtrlRole role, const CtrlMetrics& m, CtrlLook look, Color fill, u32 extra) {
     const Color* cols = CtrlPalette(surface);
     u32 v[] = {(u32)surface,
@@ -301,8 +287,6 @@ HDC CtrlFrameBuffer(ControlBase* c, HDC hdc, Size size, u32 key, bool* repaint) 
     return b->hdc;
 }
 
-// a native field or drop-down: its text and fill from the surface's palette,
-// a muted one's text in the windows' muted color (PDF Script's output)
 void ApplyCtrlColors(ControlBase* c) {
     if (!c || c->ctrlSurface == CtrlSurface::None) {
         return;
@@ -312,7 +296,6 @@ void ApplyCtrlColors(ControlBase* c) {
     c->SetColors(text, cols[kColCtrlFill]);
 }
 
-// a push button with the field's height, outline and corners
 void ApplyCtrlStyle(VirtButton* b, CtrlSurface surface, PlatformFont* font, int dpi) {
     if (!b) {
         return;
@@ -329,7 +312,6 @@ void ApplyCtrlStyle(VirtButton* b, CtrlSurface surface, PlatformFont* font, int 
     b->SetColor(kColBtnBorder, cols[kColCtrlEdge]);
 }
 
-// a push button in the shared style on surface, filled when it is primary.
 // A dialog's button gives its window the shared DPI handler
 VirtButton* NewCtrlButton(HWND hwndForDpi, Str text, PlatformFont* font, CtrlSurface surface, CtrlButton kind) {
     if (surface == CtrlSurface::Dialog) {
@@ -341,7 +323,6 @@ VirtButton* NewCtrlButton(HWND hwndForDpi, Str text, PlatformFont* font, CtrlSur
     return b;
 }
 
-// an icon button: the hover and pressed steps in the shared corners
 void ApplyCtrlStyle(VirtIconButton* b, CtrlSurface surface, int dpi) {
     if (!b) {
         return;

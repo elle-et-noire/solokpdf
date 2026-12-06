@@ -49,8 +49,7 @@ static CtrlCheck CheckOf(LRESULT state) {
     return (state & BST_CHECKED) ? CtrlCheck::On : CtrlCheck::Off;
 }
 
-// Paints the whole control in place of Windows' button: the box and the label
-// in the surface's colors. Focus shows only after keyboard use, as Windows'
+// Focus shows only after keyboard use, as Windows' does
 void Checkbox::PaintCtrl(HDC hdc) {
     Rect r = HwndClientRect(hwnd);
     if (r.IsEmpty()) {
@@ -241,7 +240,6 @@ Size Checkbox::GetIdealSize() {
     if (ctrlSurface == CtrlSurface::None) {
         return ButtonGetIdealSize(hwnd);
     }
-    // the box, the label gap and the label, with Windows' padding around them
     int dpi = DpiGetForHwnd(hwnd);
     RECT tr{};
     HDC hdc = GetDC(hwnd);

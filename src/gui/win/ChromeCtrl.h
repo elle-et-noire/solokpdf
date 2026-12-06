@@ -25,7 +25,6 @@ enum class CtrlRole {
 constexpr int kCtrlGapDip = 4;
 constexpr int kCtrlRowGapDip = 4;
 constexpr int kCtrlLabelGapDip = 4;
-// every control's corners
 constexpr int kCtrlRadiusDip = 4;
 // a check box's or radio button's side
 constexpr int kCtrlCheckDip = 16;

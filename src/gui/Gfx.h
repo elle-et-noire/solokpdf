@@ -105,7 +105,6 @@ struct Gfx {
     // the point is the top-left of the text (alignment flags don't apply)
     virtual void DrawTextAt(Str, Point, u32 flags, PlatformFont*, Color = kColorUnset) = 0;
     virtual Size MeasureText(Str, PlatformFont*) = 0;
-    // the height DrawText(gfxTextWrap) takes in a rect this wide
     virtual int MeasureWrappedHeight(Str, PlatformFont*, int width) = 0;
 
     // blends the pixmap's alpha over what is already there

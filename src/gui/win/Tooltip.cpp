@@ -125,7 +125,6 @@ static void TooltipTrackDeactivate(HWND hwndTT, HWND owner, int id) {
     SendMessageW(hwndTT, TTM_TRACKACTIVATE, FALSE, (LPARAM)&ti);
 }
 
-// Tip bubble size after the tool exists.
 static Size TooltipGetBubbleSize(HWND hwndTT, HWND owner, int id) {
     TOOLINFOW ti = {};
     ti.cbSize = sizeof(ti);
@@ -139,10 +138,9 @@ static Size TooltipGetBubbleSize(HWND hwndTT, HWND owner, int id) {
     return {LOWORD(lr), HIWORD(lr)};
 }
 
-// Where a tip of size tipSz goes for the cursor at pt: below and right of it,
-// else above it. It never covers the cursor: a click there would land on the
-// tip instead of the control under it. TTF_ABSOLUTE disables the tooltip
-// control's own edge-flip, so this keeps it in the work area (issue #6002).
+// A tip never covers the cursor: a click there would land on the tip instead of
+// the control under it. TTF_ABSOLUTE disables the tooltip control's own edge-flip,
+// so this keeps it in the work area (issue #6002).
 static Point TipPosNearCursor(Point pt, Size tipSz) {
     constexpr int kBelowDx = 12;
     constexpr int kBelowDy = 18;

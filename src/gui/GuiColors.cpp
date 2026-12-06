@@ -145,7 +145,6 @@ void GuiSetDefaultColorsFromSystem() {
     gColsWin[kColWinSelectedBg] = AccentColor(winBg, 25);
     gColsWin[kColWinRaisedSelectedBg] = AccentColor(winBg, 25);
     gColsWin[kColWinMainSelectedBg] = AccentColor(winBg, 25);
-    // the system's own combobox colors
     gColsWin[kColWinComboText] = kColorUnset;
     gColsWin[kColWinComboBg] = kColorUnset;
     gColsWin[kColWinFocus] = kColorUnset;

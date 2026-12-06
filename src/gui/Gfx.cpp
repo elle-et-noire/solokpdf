@@ -47,7 +47,6 @@ static int ShadowSpread(int blur) {
     return kShadowBlurPasses * (blur / 2);
 }
 
-// the pixmap NewDropShadowPixmap() makes for card, placed around it
 Rect DropShadowBounds(const Rect& card, const DropShadow& s) {
     int ambient = ShadowSpread(s.ambientBlur);
     int key = ShadowSpread(s.keyBlur);
@@ -78,7 +77,6 @@ static void BoxBlurLine(float* v, int n, int step, int r, float* tmp) {
     }
 }
 
-// coverage of the rounded rect `card` in a w x h grid, blurred
 static float* BlurredCardMask(int w, int h, Rect card, int cornerRadius, int blur) {
     float* m = AllocArray<float>(w * h);
     // FillRoundedRect's radius is the corner's diameter
@@ -134,7 +132,6 @@ Pixmap* NewDropShadowPixmap(Size card, const DropShadow& s) {
         u8* d = p->data + ((size_t)y * p->stride);
         for (int x = 0; x < w; x++, d += 4) {
             int i = (y * w) + x;
-            // one shadow over the other
             float a = 1.0f - ((1.0f - (aa * ambient[i])) * (1.0f - (ka * key[i])));
             d[0] = 0;
             d[1] = 0;

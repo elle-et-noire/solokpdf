@@ -1321,7 +1321,6 @@ static void PutDefaultBackground(ICoreWebView2Controller* controller, Color col)
     controller2->Release();
 }
 
-// the color shown until the page paints: the host's fill and WebView2's own
 void WebviewWnd::SetBackgroundColor(Color col) {
     defaultBackgroundColor = col;
     SetColors(kColorNoChange, ColorSkipsPaint(col) ? gColsWin[kColWinBg] : col);
@@ -1371,7 +1370,6 @@ void WebviewWnd::SetControllerVisible(bool visible) {
     webview3->Release();
 }
 
-// shows a revealAfterLoad controller once its first page has loaded
 void WebviewWnd::RevealLoaded() {
     if (!revealAfterLoad) {
         return;

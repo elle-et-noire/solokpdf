@@ -570,7 +570,6 @@ static CtrlSurface CtrlSurfaceOn(WinSurface surface) {
 // theme refresh paint it the same, and nothing recolors it afterwards
 void WindowBase::ColorControl(ControlBase* c) const {
     if (c->ctrlSurface != CtrlSurface::None) {
-        // a chrome control takes the look of the surface it sits on
         c->ctrlSurface = CtrlSurfaceOn(surface);
         ApplyCtrlColors(c);
         return;
@@ -1916,7 +1915,6 @@ void ControlBase::SetBounds(Rect bounds) {
     }
 }
 
-// a border or scroll bars around the client
 static bool HwndHasNonClient(HWND hwnd) {
     Rect wr = HwndWindowRect(hwnd);
     Rect cr = HwndClientRect(hwnd);
@@ -2310,10 +2308,7 @@ bool ApplyDpiChangedRect(HWND hwnd, WindowBase::DpiChangedEvent* ev, bool ready)
     return true;
 }
 
-// A window built on a layout moved to a monitor with another scale: its fonts,
-// controls and spacing scale from the DPI they were made for, then it takes the
-// suggested rect, grown if what it holds needs more. The fonts it keeps for
-// controls it adds later scale with them
+// The window takes the suggested rect, grown if what it holds needs more.
 static void OnLayoutDpiChanged(WindowBase* w, WindowBase::DpiChangedEvent* ev) {
     ev->didHandle = true;
     if (!w->layout) {

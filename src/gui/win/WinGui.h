@@ -381,7 +381,6 @@ struct WindowBase : HwndBase {
     // kColWin* (GuiColors.h) resolved: this window's textColor / bgColor when
     // set, the gColsWin defaults for its surface otherwise
     Color GetColor(int idx) const;
-    // colors `c` for its role on this window's surface
     void ColorControl(ControlBase* c) const;
 
     // the app pushed a new palette into GuiColors (its theme changed):

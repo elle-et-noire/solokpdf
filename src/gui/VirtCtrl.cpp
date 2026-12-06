@@ -1832,7 +1832,6 @@ int VirtListBox::MaxScrollY() {
     return res > 0 ? res : 0;
 }
 
-// the scrollbar's strip, 0 wide when there is nothing to scroll
 int VirtListBox::ScrollbarDx() {
     if (MaxScrollY() <= 0) {
         return 0;
@@ -1866,7 +1865,6 @@ Rect VirtListBox::ScrollbarRectLocal() {
     return {r.Right() - dx, r.y, dx, r.dy};
 }
 
-// the part of the strip the thumb moves in; the rest are arrows
 Rect VirtListBox::TrackRectLocal() {
     return ScrollbarRectLocal();
 }
@@ -2882,7 +2880,7 @@ void VirtText::PaintText(VirtPaintCtx& ctx, Color textColor) {
     }
 }
 
-// a text's role picks the palette it paints from; an explicit kColText stays
+// only the defaults change: an explicit kColText stays
 void SetTextRole(VirtText* t, TextRole role) {
     switch (role) {
         case TextRole::Normal:
@@ -3005,7 +3003,6 @@ Size VirtButton::GetIdealSize() {
     return {s2.dx + textPadding.left + textPadding.right, s2.dy + textPadding.top + textPadding.bottom};
 }
 
-// a chrome button takes the chrome's metrics for toDpi
 void VirtButton::ScaleForDpi(int fromDpi, int toDpi) {
     VirtText::ScaleForDpi(fromDpi, toDpi);
     if (ctrlSurface != CtrlSurface::None) {
@@ -3280,8 +3277,6 @@ void VirtCloseButton::Paint(VirtPaintCtx& ctx) {
     }
 
     Color xcol = GetColor(isHover ? kColCloseXHover : kColCloseX);
-    // the toolbar's ✕ icon, centered; shrunk only if the button is smaller.
-    // Without an explicit size, the chrome's icon size for this DPI
     int iconDx = iconPx > 0 ? iconPx : ChromeIconPx(DpiGetForHwnd(hwnd));
     int px = std::min({iconDx, r.dx, r.dy});
     Pixmap* icon = px > 0 ? ChromeIconPixmap(ChromeIcon::Close, px, xcol) : nullptr;
@@ -4288,6 +4283,8 @@ static TempStr CommandShortcutTemp(Str cmdName) {
     return gCommandsContext->GetCommandShortcutTemp(cmdName);
 }
 
+// "Enter run": the key as a key cap before the words; `palette` is a
+// gColsRichText* role palette
 void InitKeyHint(VirtRichText* t, PlatformFont* font, Str key, Str desc, const Color* palette) {
     ParseTipInto(t, str::JoinTemp(StrL("(Kbd/"), key, StrL(") "), desc));
     t->font = font;
@@ -4655,7 +4652,6 @@ TipLink* VirtRichText::LinkAt(Point ptLocal) {
 }
 
 // a click on a link runs it; anything else bubbles up to whoever hosts us
-// a framed box has a field's padding, at the DPI it is laid out in
 void VirtFixedLinesText::FitFieldPadding() {
     if (ctrlSurface == CtrlSurface::None) {
         return;
@@ -4708,7 +4704,6 @@ void VirtFixedLinesText::Paint(VirtPaintCtx& ctx) {
     ctx.gfx->PushClip(clip);
     Color bg = GetColor(kColRichBg);
     if (ctrlSurface != CtrlSurface::None) {
-        // a read-only field: the frame at rest
         CtrlMetrics m = GetCtrlMetrics(CtrlRole::Field, font, DpiGetForHwnd(GetHwnd()));
         PaintCtrlFrame(ctx.gfx, ctx.bounds, ctrlSurface, CtrlRole::Field, m, CtrlLook{});
     } else if (!ColorSkipsPaint(bg)) {

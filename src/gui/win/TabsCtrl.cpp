@@ -152,9 +152,8 @@ static int CloseGlyphDx(int tabDy) {
     return std::min(closeDy, tabDy);
 }
 
-// Padding between circle and tab edge. The ✕ is the circle's middle third, so
-// the circle's own margin already spaces it from the edge; half the circle on top
-// of that left ~18 px at 100%.
+// The ✕ is the circle's middle third, so the circle's own margin already
+// spaces it from the edge.
 static int CloseGlyphPad(int) {
     return DpiScale(4);
 }
@@ -212,7 +211,6 @@ void TabCtrl::SetBounds(Rect r) {
     closeBtn->padding.bottom = hit.Bottom() - rClose.Bottom();
     closeBtn->SetBounds(hit);
 
-    // width decides whether a non-selected tab shows its ✕
     closeBtn->visibility = CloseVisible() ? Visibility::Visible : Visibility::Collapse;
 }
 

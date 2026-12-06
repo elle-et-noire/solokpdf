@@ -217,7 +217,6 @@ static bool IsMultiLine(HWND hwnd) {
     return (GetWindowStyle(hwnd) & ES_MULTILINE) != 0;
 }
 
-// a multi-line field whose lines don't wrap: it scrolls sideways too
 static bool IsNoWrap(HWND hwnd) {
     DWORD style = GetWindowStyle(hwnd);
     return (style & ES_MULTILINE) && (style & ES_AUTOHSCROLL);
@@ -255,7 +254,6 @@ static void RedrawFrame(HWND hwnd) {
     RedrawWindow(hwnd, nullptr, nullptr, RDW_FRAME | RDW_INVALIDATE);
 }
 
-// the messages after which a multi-line field may have scrolled
 static bool MayScroll(UINT msg) {
     switch (msg) {
         case WM_KEYDOWN:
@@ -404,7 +402,6 @@ static bool ScrollMarkMouse(Edit* e, ControlBase::WndProcEvent* ev) {
     return false;
 }
 
-// the widest line in px, measured again after the text or font changed
 static int TextDx(Edit* e) {
     if (e->textDx >= 0) {
         return e->textDx;
@@ -491,8 +488,6 @@ static void ScrollXBy(Edit* e, int dx) {
     }
 }
 
-// Mouse on the sideways scroll mark, as on the other one: a press on the track
-// pages, on the mark starts a drag that scrolls the text as far as it moves
 static bool HScrollMarkMouse(Edit* e, ControlBase::WndProcEvent* ev) {
     HWND hwnd = ev->hwnd;
     HScrollMarkGeom g;
@@ -1001,7 +996,6 @@ void Edit::WndProc(ControlBase::WndProcEvent* ev) {
     }
 }
 
-// the frame's scroll mark side: the ring, and a multi-line field's scroll mark
 int Edit::CtrlInsetMarkSide() {
     CtrlMetrics m = FieldMetrics(this);
     if (!IsMultiLine(hwnd)) {
@@ -1010,14 +1004,11 @@ int Edit::CtrlInsetMarkSide() {
     return m.ring + ScrollMarkDx(hwnd);
 }
 
-// the frame's bottom: the ring, and a no-wrap field's sideways scroll mark
 int Edit::CtrlInsetBottom() {
     int ring = FieldMetrics(this).ring;
     return IsNoWrap(hwnd) ? ring + ScrollMarkDx(hwnd) : ring;
 }
 
-// The chrome field's states (ADR-024): the frame shows hover, focus and
-// disabled, and a multi-line one where it is scrolled to
 void Edit::CtrlFieldMsg(ControlBase::WndProcEvent* ev) {
     HWND hwnd = ev->hwnd;
     UINT msg = ev->msg;
@@ -1071,7 +1062,6 @@ void Edit::CtrlFieldMsg(ControlBase::WndProcEvent* ev) {
     }
 }
 
-// redraws the frame when a multi-line field scrolled or its lines changed
 void Edit::UpdateScrollMark() {
     int first = (int)SendMessageW(hwnd, EM_GETFIRSTVISIBLELINE, 0, 0);
     int lines = (int)SendMessageW(hwnd, EM_GETLINECOUNT, 0, 0);
@@ -1088,9 +1078,7 @@ void Edit::UpdateScrollMark() {
     RedrawFrame(hwnd);
 }
 
-// The frame around the client area, in the window DC: the shared painter, and
-// for a multi-line field that holds more lines than it shows, a mark in the
-// side strip as tall and as far down as the visible part
+// The frame around the client area, in the window DC
 void Edit::PaintCtrlNc(HDC hdc) {
     Rect wr = HwndWindowRect(hwnd);
     Rect r{0, 0, wr.dx, wr.dy};

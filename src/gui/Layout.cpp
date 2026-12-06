@@ -222,7 +222,6 @@ Insets ScaleInsetsForDpi(const Insets& in, int fromDpi, int toDpi) {
                   ScaleByDpi(in.bottom, fromDpi, toDpi), ScaleByDpi(in.left, fromDpi, toDpi)};
 }
 
-// every element of a layout tree, the controls' children included
 void ScaleLayoutForDpi(ILayout* root, int fromDpi, int toDpi) {
     if (!root || fromDpi <= 0 || toDpi <= 0 || fromDpi == toDpi) {
         return;
@@ -1879,8 +1878,6 @@ void MinDxBox::SetBounds(Rect r) {
     }
 }
 
-// Every box and wrap in the tree gets the same spacing: colGap between
-// children side by side, rowGap between rows (e.g. after a DPI change)
 void SetLayoutGaps(ILayout* l, int colGap, int rowGap) {
     if (!l) {
         return;

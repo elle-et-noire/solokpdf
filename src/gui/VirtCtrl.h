@@ -744,7 +744,6 @@ struct VirtButton : VirtText {
     // colors: kColBtn*, defaulting to gColsBtnDefault when isDefault
     Insets textPadding{.top = 4, .right = 8, .bottom = 4, .left = 8};
     int cornerRadius = 0;
-    // the background and border keep this far inside the bounds
     Insets bgInsets{};
     // not None: painted with the chrome look (ChromeCtrl.h) on this surface
     CtrlSurface ctrlSurface{};
@@ -1064,8 +1063,6 @@ struct VirtFixedLinesText : VirtRichText {
 
 VirtRichText* ParseTip(Str s);
 void TipLinkUnderlines(TipLink* link, Vec<Rect>& out);
-// "Enter run": the key as a key cap before the words, padded 8 on each side;
-// `palette` is a gColsRichText* role palette
 void InitKeyHint(VirtRichText* t, PlatformFont* font, Str key, Str desc, const Color* palette);
 VirtRichText* NewKeyHint(PlatformFont* font, Str key, Str desc, const Color* palette);
 // same, but into a VirtRichText the caller made (e.g. a subclass of it)
