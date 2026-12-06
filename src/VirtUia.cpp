@@ -434,8 +434,9 @@ static LRESULT CALLBACK EditUiaProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, U
 }
 
 // Names a control that has no label: an edit's text is its value, not its
-// name. UIA gets an edit's name from our provider, MSAA from Dynamic Annotation
-// (which doesn't reach clients once a WebView2 is up)
+// name. UIA gets an edit's name from our provider, MSAA from Dynamic Annotation.
+// UIA clients stopped seeing the annotated name in a process with a WebView2;
+// that WebView2 is the cause is an inference, not verified.
 void HwndSetUiaName(HWND hwnd, Str name) {
     if (!hwnd) {
         return;
