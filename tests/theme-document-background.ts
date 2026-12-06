@@ -165,7 +165,7 @@ export async function testit(): Promise<void> {
   if (IS_MAC) return;
   await checkOriginalPaper();
   for (const [theme, background, foreground] of [
-    ["Light", "f2f2f2", "000000"],
+    ["Light", "ffffff", "000000"],
     ["Dark", "000000", "f9fafb"],
     ["Test Background", "193247", "eeeeee"],
   ]) {

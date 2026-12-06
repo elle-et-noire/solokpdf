@@ -599,7 +599,7 @@ annotation colors keep their own colors.
 
 | Theme                | `AccentColor` | Selection on canvas |
 | -------------------- | ------------- | ------------------- |
-| Light                | #0f6cbd       | #bed3e6             |
+| Light                | #0f6cbd       | #cde0f1             |
 | Dark                 | #4c9ee8       | #122638             |
 | Light Warm           | #0b62c4       | #bac9d5             |
 | Light Gray           | #1f5fbf       | #bdcbe1             |
@@ -682,7 +682,8 @@ keys go.
 Added 2026-10-27.
 
 Home, the area around PDF pages, the toolbar and the side panels use the
-theme's `BackgroundColor` (see [Chrome-style tabs](#chrome-style-tabs)). With
+theme's `BackgroundColor` (see [Chrome-style tabs](#chrome-style-tabs));
+Light's is #ffffff (upstream and before ADR-028: #f2f2f2). With
 `DocumentColorsFollowTheme = off`, pages retain document colors. With `smart`,
 pages use theme text and background colors while embedded images retain their
 colors. With `legacy`, images are recolored too. Shift+I swaps page colors for

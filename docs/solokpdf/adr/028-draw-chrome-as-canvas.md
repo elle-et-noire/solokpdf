@@ -52,3 +52,5 @@ Light テーマの地を #ffffff にする。ページ、その周囲、ツー�
 - 操作面の色と境界線の試験。 [サイドバーの色の試験](../../../tests/sidebar-theme-colors.ts) · [入力欄の色の試験](../../../tests/theme-control-background.ts)
 - タブ、ツールバー、サイドバーの色の現行仕様。 [Chrome-style tabs](../features.md#chrome-style-tabs)
 - UI はテーマの色に従う。 [色の方針](../README.md#priority)
+
+2026-12-06 の実装（`580150984` と、Light の地を白にした変更）で、Light、Dark、Dracula、Light Gray の 100% 表示を、目次と AI Chat と検索バーを開いた本文、ツールバーを隠して浮いた検索バー、Home で撮影した（Light はコマンドパレットも）。ツールバー、サイドバー、AI Chat、分割バーは本文と同じ色で、境界線はない。Light のコマンドパレットと浮いた検索バーは白い地の上で 1 px の枠だけで見分けられる。[sidebar-theme-colors](../../../tests/sidebar-theme-colors.ts)、[theme-control-background](../../../tests/theme-control-background.ts)、[theme-document-background](../../../tests/theme-document-background.ts)、[theme-type3](../../../tests/theme-type3.ts) が通った。単体テストは CI で確認する。

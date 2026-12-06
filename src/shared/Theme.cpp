@@ -38,7 +38,7 @@ static Str themesTxt = StrL(R"(Themes [
     [
         Name = Light
         TextColor = #000000
-        BackgroundColor = #f2f2f2
+        BackgroundColor = #ffffff
         InactiveTabBackgroundColor = #e6e6e6
         LinkColor = #0020a0
         AccentColor = #0f6cbd

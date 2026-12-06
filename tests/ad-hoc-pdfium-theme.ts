@@ -400,7 +400,7 @@ export async function testThemeSwitch(): Promise<void> {
       cmyk: countNear(img, kRed) >= kMinPhotoPixels ? pagePixel(img, 255, 135) : [],
       annotation: annotationInk(img, [131, 148, 150], [0, 43, 54]),
       annotationOff: annotationInk(img, [0, 0, 0], [255, 255, 255]),
-      annotationLight: annotationInk(img, [0, 0, 0], [242, 242, 242]),
+      annotationLight: annotationInk(img, [0, 0, 0], [255, 255, 255]),
       annotationImage: countNear(img, kAnnotationImage),
     };
     console.log(`${tag}: red=${counts.red} white=${counts.white} shade=${counts.shade}`);
