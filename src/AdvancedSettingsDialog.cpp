@@ -50,6 +50,7 @@
 #include "Translations.h"
 #include "FilterUtil.h"
 #include "SumatraDialogs.h"
+#include "Toolbar.h"
 #include "RestrictedUseConfig.h"
 #include "AdvancedSettingsDialogCommon.h"
 #include "Commands.h"
@@ -165,7 +166,8 @@ struct AdvancedSettingsWnd : WindowBase {
 
     // why the last typed value was refused, shown under its row
     int errorItemIdx = -1;
-    Str error; // owned
+    Str error;         // owned
+    Str colorPickName; // owned: the setting whose palette is open
 
     // the Hotkeys page: its search row, the keys, the command recording a key
     ILayout* hotkeyBar = nullptr;
@@ -204,6 +206,8 @@ struct AdvancedSettingsWnd : WindowBase {
     void ApplyPending();
     void SyncFromSettings();
     void ApplyFonts();
+    void OpenColorPicker(int lbIdx);
+    void ApplyPickedColor(Color col);
 #ifdef SOLOKPDF_PDFIUM
     void OnRowMenu(VirtMouseEvent*);
     void ShowRowMenu(int idx, Point pt);
@@ -435,6 +439,7 @@ AdvancedSettingsWnd::~AdvancedSettingsWnd() {
     DeleteVecMembers(items);
     DeleteVecMembers(sections);
     str::Free(error);
+    str::Free(colorPickName);
 }
 
 static void ClearAdvancedSettingsWnd() {
@@ -688,9 +693,69 @@ void AdvancedSettingsWnd::OnRowClicked(int lbIdx, Point pt) {
     }
     FocusRows();
     PageRowParts parts = PartsOf(lbIdx);
+    if (parts.swatch.Contains(pt)) {
+        OpenColorPicker(lbIdx);
+        return;
+    }
     if (parts.ctrl.Contains(pt)) {
         ActivateRow(lbIdx);
     }
+}
+
+static void SettingColorPicked(MainWindow*, Color col) {
+    if (gAdvancedSettingsWnd) {
+        gAdvancedSettingsWnd->ApplyPickedColor(col);
+    }
+}
+
+// #aarrggbb settings: the description or the default says so
+static bool ColorHasAlpha(SettingItem* item) {
+    Color c;
+    if (ParseColor(&c, item->defStr) && GetAlpha(c) != 0) {
+        return true;
+    }
+    return str::Contains(item->comment, StrL("#aarrggbb"));
+}
+
+// the palette under a color's swatch; a pick applies like typed text
+void AdvancedSettingsWnd::OpenColorPicker(int lbIdx) {
+    SettingItem* item = model->ItemAt(lbIdx);
+    if (!item || !SettingEnabled(item, items) || !IsMainWindowValidAndNotClosing(win)) {
+        return;
+    }
+    CancelEditValue();
+    Color current = kColorUnset;
+    if (!ParseColor(&current, item->strVal)) {
+        current = kColorUnset;
+    }
+    Rect swatch = PartsOf(lbIdx).swatch;
+    Point pt = HwndClientToScreen(hwnd, swatch.TL());
+    str::ReplaceWithCopy(&colorPickName, item->name);
+    Str label = SettingLabelTemp(item->name, SettingCategoryOf(item->name));
+    ShowColorSettingPopup(win, hwnd, Rect{pt.x, pt.y, swatch.dx, swatch.dy}, current, label, ColorHasAlpha(item),
+                          MkFunc1(SettingColorPicked, win));
+}
+
+void AdvancedSettingsWnd::ApplyPickedColor(Color col) {
+    int idx = -1;
+    for (int i = 0; i < len(items) && len(colorPickName) > 0; i++) {
+        if (str::Eq(items[i]->name, colorPickName)) {
+            idx = i;
+        }
+    }
+    if (idx < 0 || col == kColorUnset) {
+        return;
+    }
+    SettingItem* item = items[idx];
+    if (!ColorHasAlpha(item)) {
+        col = MkRgb(GetRed(col), GetGreen(col), GetBlue(col));
+    }
+    Str reason;
+    if (!ParseSettingText(item, SerializeColorTemp(col), SettingChoices::None, &reason)) {
+        SetError(idx, reason);
+        return;
+    }
+    ApplyPending();
 }
 
 // the second click of a fast double click on a switch
@@ -2111,6 +2176,16 @@ TempStr AdvSettingsRowsResultTemp(Str action, int arg, int* exitCodeOut) {
         wnd->OnKeyDown(&ev);
         out.Append(fmt("%s=%s editing=%d error=%s\n", name, FormatSettingValueTemp(wnd->items[idx]),
                        wnd->editValue ? 1 : 0, wnd->errorItemIdx == idx ? wnd->error : Str()));
+        return finish(0);
+    }
+    // clicks a color's swatch: "color=Name" gives the palette that opens
+    if (ActionArg(action, StrL("color"), &param)) {
+        int idx = FindItemByName(wnd, param);
+        int lbIdx = idx < 0 ? -1 : ShowItemRow(wnd, idx, SettingCategoryOf(param));
+        if (lbIdx < 0) return finish(1);
+        Rect sw = wnd->PartsOf(lbIdx).swatch;
+        wnd->OnRowClicked(lbIdx, {sw.x + sw.dx / 2, sw.y + sw.dy / 2});
+        out.Append(AnnotColorPopupStateTemp());
         return finish(0);
     }
     // picks a list's choice by its stored value: "choose=Name=value"

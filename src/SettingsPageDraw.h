@@ -66,6 +66,8 @@ struct PageRowParts {
     Rect error;
     // the click target: switch, field, list or button
     Rect ctrl;
+    // Color: the swatch, which opens the palette
+    Rect swatch;
     // External: the value's summary before the button
     Rect summary;
     // Command: its keys (the index in HotkeyState::chips, the chip, its x),

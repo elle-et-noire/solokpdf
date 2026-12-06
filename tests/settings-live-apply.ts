@@ -4,7 +4,8 @@
 // TabWidth resizes the tabs; SearchUIFloating swaps an open find bar for the window;
 // NoHomeTab adds and closes Home; CustomScreenDPI rescales a page; HelpTheme
 // re-themes an open manual; Fullscreen.ShowMenubar shows the menu bar in full screen;
-// UIFontName, UIFontSize and TreeFontName re-font the tabs, the Outline and the rows.
+// UIFontName, UIFontSize and TreeFontName re-font the tabs, the Outline and the rows;
+// a color swatch opens the palette, whose pick applies and keeps an #aarrggbb alpha.
 // On PDFium and MuPDF tabs: AutoGenerateTOC builds an outline, ShowAnnotationAuthorInTooltip
 // rebuilds comment tips, DisableJavaScript stops form scripts; on MuPDF,
 // EngineeringDrawingEnhance = auto runs the CAD detection.
@@ -25,8 +26,15 @@ import {
   USE_NG,
   writeAppdata,
 } from "./util.ts";
-import { killAndWait, launchControlled, sendCommand, sendCommandSync, waitToolWindow } from "./win-automation.ts";
-import { findVisibleChildWindow, getWindowText } from "./winapi.ts";
+import {
+  clickAt,
+  killAndWait,
+  launchControlled,
+  sendCommand,
+  sendCommandSync,
+  waitToolWindow,
+} from "./win-automation.ts";
+import { findTopWindow, findVisibleChildWindow, getWindowText } from "./winapi.ts";
 
 const kTag = "settings-live-apply";
 // a reload takes two 500 ms auto-reload ticks after the change notification
@@ -245,6 +253,36 @@ async function checkFonts(client: ControlClient): Promise<void> {
   if (fontOf(back, "tabs").startsWith(`${kFace}/`)) throw new Error(`${kTag}: Default kept ${fontOf(back, "tabs")}`);
 }
 
+// a setting's value in the row dump: "... value=#6581ff ..."
+async function rowValue(client: ControlClient, name: string): Promise<string> {
+  return /value=(\S*)/.exec(await adv(client, `row=${name}`))?.[1] ?? "";
+}
+
+// Clicking a color's swatch opens the palette; a swatch applies at once, and
+// an #aarrggbb setting keeps its alpha
+async function checkColorPicker(client: ControlClient, pid: number): Promise<void> {
+  for (const [name, alpha] of [
+    ["ForwardSearch.HighlightColor", ""],
+    ["ReadingBar.Background", "66"],
+  ] as const) {
+    const before = await rowValue(client, name);
+    const popup = await adv(client, `color=${name}`);
+    const placed = /placed=(-?\d+),(-?\d+)/.exec(popup);
+    const host = findTopWindow(pid, "SumatraAnnotColorPopup");
+    const swatches = [...popup.matchAll(/#([0-9a-f]{6,8}):(-?\d+),(-?\d+),(\d+),(\d+):0/g)];
+    const sw = swatches.find((m) => m[1]!.slice(-6) !== before.slice(-6));
+    if (!placed || !host || !sw) throw new Error(`${kTag}: ${name} palette: ${popup}`);
+    const [x, y, dx, dy] = [+sw[2]! - +placed[1]!, +sw[3]! - +placed[2]!, +sw[4]!, +sw[5]!];
+    await clickAt(host, x + (dx >> 1), y + (dy >> 1), 0);
+    const want = `#${alpha}${sw[1]!.slice(-6)}`;
+    await pollUntil(
+      () => rowValue(client, name),
+      (v) => v === want,
+      { error: (v) => `${kTag}: ${name} is ${v} after picking ${want} (was ${before})` },
+    );
+  }
+}
+
 async function windowSettings(): Promise<void> {
   const dir = writeAppdata(kTag, "UiLanguage = en\nUseTabs = true\nFullPathInTitle = false\nRestoreSession = false\n");
   const a = join(dir, "alpha.pdf");
@@ -294,6 +332,7 @@ async function windowSettings(): Promise<void> {
     );
 
     await checkFonts(client);
+    await checkColorPicker(client, proc.pid!);
 
     await findUi(client, "show-all");
     if (!/ compact=1 floating=0 /.test(await findUi(client))) throw new Error(`${kTag}: find bar did not open`);

@@ -2223,10 +2223,12 @@ static void OnAnnotColorsEditClicked(MainWindow* win, VirtMouseEvent* ev) {
 // ringed, and a button that opens the color dialog on the whole set. cmdId is 0
 // when this is not a toolbar button's drop-down, and nothing is recorded then.
 // swatchesOut, when given, collects the swatches in the order they are laid
-// out, for the -dbg-control dump
+// out, for the -dbg-control dump. customLabel, when given, replaces the pencil
+// with a text button under the swatches
 static ILayout* MakeAnnotColorsPanel(MainWindow* win, Str label, Color current, int cmdId, bool withNone,
                                      Vec<ToolbarColorSwatch*>* swatchesOut, const Func1<VirtMouseEvent*>& onSwatch,
-                                     const Func1<VirtMouseEvent*>& onEdit, ILayout* extra = nullptr, Str title = {}) {
+                                     const Func1<VirtMouseEvent*>& onEdit, ILayout* extra = nullptr, Str title = {},
+                                     Str customLabel = {}) {
     ToolbarVirt* tb = win->toolbarVirt;
     Vec<Color> colors;
     AnnotPresetColors(cmdId, colors);
@@ -2265,15 +2267,22 @@ static ILayout* MakeAnnotColorsPanel(MainWindow* win, Str label, Color current, 
         }
     }
 
-    auto* edit = new VirtIconButton();
-    int iconSize = tb->iconSize;
     int pad = DpiScale(kAnnotSwatchPad);
-    edit->id = cmdId;
-    edit->padding = {pad, pad, pad, pad};
-    edit->pixmap = GetCachedPixmapForSvg(Str(gIconEditAnnotations), iconSize, iconSize, TbTextColor(), TbBgColor());
-    edit->SetTooltip(Tr("Edit colors"));
-    edit->onClick = onEdit;
-    row->AddChild(edit);
+    VirtButton* custom = nullptr;
+    if (len(customLabel) > 0) {
+        custom = new VirtButton(customLabel, tb->platformFont);
+        ApplyCtrlStyle(custom, CtrlSurface::Chrome, tb->platformFont, DpiGetForHwnd(win->hwndFrame));
+        custom->onClick = onEdit;
+    } else {
+        auto* edit = new VirtIconButton();
+        int iconSize = tb->iconSize;
+        edit->id = cmdId;
+        edit->padding = {pad, pad, pad, pad};
+        edit->pixmap = GetCachedPixmapForSvg(Str(gIconEditAnnotations), iconSize, iconSize, TbTextColor(), TbBgColor());
+        edit->SetTooltip(Tr("Edit colors"));
+        edit->onClick = onEdit;
+        row->AddChild(edit);
+    }
 
     auto* labelText = NewVirtText({
         .s = label,
@@ -2318,6 +2327,9 @@ static ILayout* MakeAnnotColorsPanel(MainWindow* win, Str label, Color current, 
     vbox->alignCross = CrossAxisAlign::Stretch;
     vbox->AddChild(new Padding(labelRow, labelInsets));
     vbox->AddChild(row);
+    if (custom) {
+        vbox->AddChild(new Padding(custom, Insets{.top = DpiScale(4)}));
+    }
     if (extra) {
         vbox->AddChild(extra);
     }
@@ -2541,6 +2553,12 @@ struct AnnotColorPopup {
     Color picked = kColorUnset;
     bool hasPick = false;
     bool openDialog = false;
+    // the window it stays above; the main window when null
+    HWND owner = nullptr;
+    // the color dialog offers opacity
+    bool withOpacity = true;
+    // a swatch takes the current color's alpha instead of its own
+    bool swatchKeepsAlpha = false;
     // non-owning, for tests; the layout tree owns them
     Vec<ToolbarColorSwatch*> swatches;
     InkThicknessSlider* slider = nullptr;
@@ -2548,7 +2566,7 @@ struct AnnotColorPopup {
 
 static AnnotColorPopup* gAnnotColorPopup = nullptr;
 
-static void ShowAnnotColorsDialog(MainWindow* win, Color current, const Func1<Color>& onPick);
+static void ShowAnnotColorsDialog(MainWindow* win, Color current, const Func1<Color>& onPick, bool withOpacity);
 static void ShowAnnotPopupHost(AnnotColorPopup* p, ILayout* layout, Rect anchor);
 
 static void PostedCloseAnnotColorPopup(MainWindow* win) {
@@ -2562,6 +2580,7 @@ static void PostedCloseAnnotColorPopup(MainWindow* win) {
     bool openDialog = p->openDialog;
     Color col = p->picked;
     Color current = p->current;
+    bool withOpacity = p->withOpacity;
     delete p->host;
     delete p;
     if (hasPick) {
@@ -2570,7 +2589,7 @@ static void PostedCloseAnnotColorPopup(MainWindow* win) {
     if (openDialog) {
         // only now: destroying the popup activates its owner, which would put
         // the dialog behind the main window if it were already up
-        ShowAnnotColorsDialog(win, current, onPick);
+        ShowAnnotColorsDialog(win, current, onPick, withOpacity);
     }
 }
 
@@ -2589,11 +2608,15 @@ static void OnAnnotColorPopupSwatch(AnnotColorPopup* p, VirtMouseEvent* ev) {
         return;
     }
     p->picked = sw->col;
+    u8 a = GetAlpha(p->current);
+    if (p->swatchKeepsAlpha && p->current != kColorUnset && a != 0) {
+        p->picked = MkRgba(GetRed(sw->col), GetGreen(sw->col), GetBlue(sw->col), a);
+    }
     p->hasPick = true;
     CloseAnnotColorPopup(p);
 }
 
-static void ShowAnnotColorsDialog(MainWindow* win, Color current, const Func1<Color>& onPick) {
+static void ShowAnnotColorsDialog(MainWindow* win, Color current, const Func1<Color>& onPick, bool withOpacity) {
     auto* target = new AnnotColorsTarget();
     target->onPick = onPick;
 
@@ -2601,7 +2624,7 @@ static void ShowAnnotColorsDialog(MainWindow* win, Color current, const Func1<Co
     args->win = win;
     args->title = Tr("Annotation Colors");
     args->color = current;
-    args->withOpacity = true;
+    args->withOpacity = withOpacity;
     AnnotPresetColors(0, args->colors);
     args->onClose = MkFunc1(AnnotColorsPicked, target);
     ShowChangeColorsDialog(args);
@@ -2688,6 +2711,28 @@ void ShowAnnotColorPopup(MainWindow* win, Rect anchor, Color current, bool withN
     ShowAnnotPopupHost(p, layout, anchor);
 }
 
+// A color setting's picker: the preset colors and Custom..., which opens the
+// color dialog. owner is the window it stays above. keepAlpha: an #aarrggbb
+// setting keeps its alpha on a swatch, and the dialog offers opacity
+void ShowColorSettingPopup(MainWindow* win, HWND owner, Rect anchor, Color current, Str label, bool keepAlpha,
+                           const Func1<Color>& onPick) {
+    ToolbarVirt* tb = win ? win->toolbarVirt : nullptr;
+    if (!tb || gAnnotColorPopup) {
+        return;
+    }
+    auto* p = new AnnotColorPopup();
+    p->win = win;
+    p->owner = owner;
+    p->current = current;
+    p->onPick = onPick;
+    p->withOpacity = keepAlpha;
+    p->swatchKeepsAlpha = keepAlpha;
+    ILayout* layout =
+        MakeAnnotColorsPanel(win, label, current, 0, false, &p->swatches, MkFunc1(OnAnnotColorPopupSwatch, p),
+                             MkFunc1(OnAnnotColorPopupEdit, p), nullptr, {}, Tr("Custom..."));
+    ShowAnnotPopupHost(p, layout, anchor);
+}
+
 // A number picked with a slider: a label, the slider, and the value under it.
 // onValue gets the value on every step of a drag.
 void ShowAnnotSliderPopup(MainWindow* win, Rect anchor, Str label, int value, int minVal, int maxVal,
@@ -2760,8 +2805,9 @@ void ShowAnnotSliderPopup(MainWindow* win, Rect anchor, Str label, int value, in
 
 static void ShowAnnotPopupHost(AnnotColorPopup* p, ILayout* layout, Rect anchor) {
     MainWindow* win = p->win;
+    HWND owner = p->owner ? p->owner : win->hwndFrame;
     VirtHost::CreateArgs args;
-    args.parent = win->hwndFrame;
+    args.parent = owner;
     args.className = WStrL(L"SumatraAnnotColorPopup");
     args.isPopup = true;
     args.floating = true;
@@ -2784,7 +2830,7 @@ static void ShowAnnotPopupHost(AnnotColorPopup* p, ILayout* layout, Rect anchor)
 
     // under the chip, centered on it, kept on the monitor
     Rect r{anchor.x + ((anchor.dx - sz.dx) / 2), anchor.Bottom(), sz.dx, sz.dy};
-    r = ShiftRectToWorkArea(r, win->hwndFrame, true);
+    r = ShiftRectToWorkArea(r, owner, true);
     host->SetPos(r, true);
     gAnnotColorPopup = p;
     ::SetCapture(host->native);

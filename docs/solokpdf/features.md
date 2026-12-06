@@ -1044,7 +1044,11 @@ category, grouped under category headings.
 
 Each setting is a row: its name, a muted description and a control. Bools use
 a switch; values with choices, the theme and the file picker use a drop-down;
-strings and numbers use a text box; colors show a swatch with the text. Arrays
+strings and numbers use a text box; colors show a swatch with the text.
+Clicking the swatch opens the annotation color palette with **Custom...**,
+which opens the app's color dialog (themed, unlike Windows' ChooseColor). A
+pick applies at once; an `#aarrggbb` setting keeps its alpha on a palette
+swatch and gets an opacity slider in the dialog. Arrays
 show a count and **Edit in settings file**. The row's context menu restores
 the default. The font settings (UIFontName, TreeFontName, AIChat.FontName,
 EBookUI.FontName, ChmUI.FontName) use a drop-down of **Default** and the

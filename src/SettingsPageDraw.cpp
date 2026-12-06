@@ -267,6 +267,16 @@ HotkeyHover HotkeyHitTest(const PageRow& row, const PageRowParts& p, Point pt) {
     return h;
 }
 
+// a color's swatch, at the start of its field
+static Rect SwatchRect(const PageRowCtx& ctx, Rect field, const CtrlMetrics& m) {
+    field.SubLR(m.padX, m.padX);
+    int d = Dip(ctx, kSwatchDx);
+    Rect box = AtSide(field, d, false, ctx.rtl);
+    box.y += (box.dy - d) / 2;
+    box.dy = d;
+    return box;
+}
+
 PageRowParts LayoutPageRow(Gfx* gfx, const PageRow& row, const PageRowCtx& ctx, Rect rc) {
     if (row.kind == PageRowKind::Command) {
         return LayoutCommandRow(gfx, row, ctx, rc);
@@ -310,6 +320,9 @@ PageRowParts LayoutPageRow(Gfx* gfx, const PageRow& row, const PageRowCtx& ctx, 
     p.ctrl = AtSide(column, ctrl.dx, true, ctx.rtl);
     p.ctrl.y = inner.y + (inner.dy - ctrl.dy) / 2;
     p.ctrl.dy = ctrl.dy;
+    if (SettingCtrlFor(item) == SettingCtrl::Color) {
+        p.swatch = SwatchRect(ctx, p.ctrl, GetCtrlMetrics(RoleFor(SettingCtrl::Color), PageValueFont(), ctx.dpi));
+    }
     if (SettingCtrlFor(item) == SettingCtrl::External) {
         int summaryDx = columnDx - ctrl.dx - Dip(ctx, kCtrlGapDx) / 2;
         p.summary = AtSide(column, summaryDx, false, ctx.rtl);
@@ -335,6 +348,7 @@ static void DrawHeading(Gfx* gfx, const PageRow& row, const PageRowCtx& ctx, Rec
 // the value inside a field or list frame, after a color's swatch
 static void DrawFieldValue(Gfx* gfx, SettingItem* item, const PageRowCtx& ctx, Rect r, const CtrlMetrics& m,
                            CtrlLook look) {
+    Rect field = r;
     r.SubLR(m.padX, m.padX);
     if (m.chevronDx > 0) {
         Rect chevron = AtSide(r, m.chevronDx, true, ctx.rtl);
@@ -344,15 +358,15 @@ static void DrawFieldValue(Gfx* gfx, SettingItem* item, const PageRowCtx& ctx, R
             r.x += m.chevronDx;
         }
     }
-    Color swatch;
-    if (item->type == SettingType::Color && ParseColor(&swatch, item->strVal)) {
-        int d = Dip(ctx, kSwatchDx);
-        Rect box = AtSide(r, d, false, ctx.rtl);
-        box.y += (box.dy - d) / 2;
-        box.dy = d;
-        gfx->FillRect(box, swatch);
+    if (SettingCtrlFor(item) == SettingCtrl::Color) {
+        // empty, it is only an outline: still the click target for the palette
+        Rect box = SwatchRect(ctx, field, m);
+        Color swatch;
+        if (ParseColor(&swatch, item->strVal)) {
+            gfx->FillRect(box, swatch);
+        }
         gfx->DrawRect(box, ThemeEdgeColor());
-        int used = d + m.padX;
+        int used = box.dx + m.padX;
         r.dx -= used;
         if (!ctx.rtl) {
             r.x += used;
