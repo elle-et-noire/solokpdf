@@ -837,6 +837,13 @@ void FindBarSyncHistory(MainWindow* win) {
 // switch the find UI between the compact toolbar overlay and the floating
 // window (persists the choice in gSettings->searchUIFloating)
 void ToggleFloatingFindUI(MainWindow* win) {
+    gSettings->searchUIFloating = !gSettings->searchUIFloating;
+    ScheduleSaveSettings();
+    SwitchFindUIKind(win);
+}
+
+// Moves every open find UI to the kind SearchUIFloating selects, keeping its text and selection
+void SwitchFindUIKind(MainWindow* win) {
     struct FindUiSwitchState {
         MainWindow* win = nullptr;
         Str text;
@@ -866,9 +873,6 @@ void ToggleFloatingFindUI(MainWindow* win) {
             HideCompactBar(state.win);
         }
     }
-
-    gSettings->searchUIFloating = !gSettings->searchUIFloating;
-    ScheduleSaveSettings();
 
     auto restore = [](FindUiSwitchState& state) {
         MainWindow* w = state.win;

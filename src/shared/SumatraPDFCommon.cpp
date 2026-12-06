@@ -3665,6 +3665,9 @@ SettingsApplyState GetSettingsApplyState() {
     s.autoGenerateTOC = p->autoGenerateTOC;
     s.disableJavaScript = p->disableJavaScript;
     s.cadEnhanceMode = (int)GetEngineeringDrawingEnhanceMode();
+    s.searchUIFloating = p->searchUIFloating;
+    s.annotAuthorInTooltip = p->showAnnotationAuthorInTooltip;
+    s.customScreenDPI = p->customScreenDPI;
     s.ebookLayout = EbookLayoutSnapshot();
     s.aiChatStyle = AIChatStyleSnapshot();
     s.thumbnailsType = str::Dup(p->thumbnailsType);

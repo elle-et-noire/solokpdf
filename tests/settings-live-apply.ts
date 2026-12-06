@@ -1,6 +1,7 @@
 // Settings changed in the Settings window apply to every open tab at once
 // (ADR-033): FullPathInTitle renames the frame and every tab, the one in the
-// background too; ReloadModifiedDocuments stops and starts watching open files.
+// background too; ReloadModifiedDocuments stops and starts watching open files;
+// TabWidth resizes the tabs; SearchUIFloating swaps an open find bar for the window.
 //
 // Run: bun tests/settings-live-apply.ts [--no-build]
 
@@ -28,6 +29,15 @@ async function adv(client: ControlClient, action: string): Promise<string> {
 async function tabTexts(client: ControlClient): Promise<string[]> {
   const res = await client.request(ControlCommand.TestTabWidths, []);
   return [...String(res[1]).matchAll(/^dx=\d+ text=(.*)$/gm)].map((m) => m[1]!);
+}
+
+async function widestTab(client: ControlClient): Promise<number> {
+  const res = await client.request(ControlCommand.TestTabWidths, []);
+  return Math.max(...[...String(res[1]).matchAll(/^dx=(\d+) /gm)].map((m) => Number(m[1])));
+}
+
+async function findUi(client: ControlClient, action = "state"): Promise<string> {
+  return String((await client.request(ControlCommand.TestFindUiState, [action]))[1]);
 }
 
 export async function testit(): Promise<void> {
@@ -72,6 +82,23 @@ export async function testit(): Promise<void> {
       () => client.chapterInfo(),
       (i) => i.pageCount === 3,
       { error: (i) => `${kTag}: not reloaded after ReloadModifiedDocuments on (pages: ${i.pageCount})` },
+    );
+
+    const wide = await widestTab(client);
+    await adv(client, "set=TabWidth=80");
+    await pollUntil(
+      () => widestTab(client),
+      (dx) => dx < wide,
+      { error: (dx) => `${kTag}: TabWidth left the tabs at ${dx}px (was ${wide}px)` },
+    );
+
+    await findUi(client, "show-all");
+    if (!/ compact=1 floating=0 /.test(await findUi(client))) throw new Error(`${kTag}: find bar did not open`);
+    await adv(client, "activate=SearchUIFloating");
+    await pollUntil(
+      () => findUi(client),
+      (state) => / compact=0 floating=1 /.test(state),
+      { error: (state) => `${kTag}: SearchUIFloating left the find UI as ${state}` },
     );
     console.log(`${kTag}: OK`);
   } finally {

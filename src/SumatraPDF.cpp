@@ -270,6 +270,13 @@ static void OnSidebarSplitterMove(VirtSplitter::MoveEvent* /*ev*/);
 static void UpdateKeepAwake();
 static void RethemeManual();
 
+// the screen resolution zoom is relative to: CustomScreenDPI, else the window's
+static int ZoomScreenDpi(MainWindow* win) {
+    int dpi = gSettings->customScreenDPI;
+    // <= 0 means "not set" (users have been seen setting it to -1)
+    return dpi > 0 ? dpi : DpiGetForHwnd(win->hwndFrame);
+}
+
 // a host app's cache extract or our copy of it, not the user's file (issue #4705)
 static bool IsTransientPath(Str path) {
     return IsOpenCachePath(path) || path::IsEphemeralHostFile(path);
@@ -2213,11 +2220,7 @@ static void ReplaceDocumentInCurrentTab(LoadArgs* args, DocController* ctrl, Fil
     if (win->ctrl) {
         DisplayModel* dm = win->AsFixed();
         if (dm) {
-            int dpi = gSettings->customScreenDPI;
-            // <= 0 means "not set" (users have been seen setting it to -1)
-            if (dpi <= 0) {
-                dpi = DpiGetForHwnd(win->hwndFrame);
-            }
+            int dpi = ZoomScreenDpi(win);
             // WindowMargin / PageSpacing follow the window's dpi, not the
             // (physical-size) CustomScreenDPI used for zoom
             dm->SetUiDpi(win->frameDpi > 0 ? win->frameDpi : DpiGetForHwnd(win->hwndFrame));
@@ -3402,6 +3405,8 @@ void ReloadSettingsUpdateWindows(bool /*showToolbarBefore*/) {
         // also when showToolbar stayed true: Toolbar show <-> overlay keeps it;
         // a no-op when the toolbar already matches the settings
         ShowOrHideToolbar(win);
+        // TabWidth, TabsEqualWidth
+        UpdateTabWidth(win);
         UpdateFavoritesTree(win);
         // Settings can change the colors of the current theme without switching themes.
         UpdateChromeSplitters(win);
@@ -9952,10 +9957,28 @@ static void TransitionToTabs() {
 }
 
 // set a window's menu bar visibility to match the current showMenubar pref
-// (unlike ToggleMenuBar, which flips the pref). No-op in fullscreen /
-// presentation, where the menu bar is governed by that mode.
+// (unlike ToggleMenuBar, which flips the pref), or Fullscreen.ShowMenubar in
+// full screen. No-op in presentation, which has no menu bar.
 void ApplyMenuBarVisibility(MainWindow* win) {
-    if (!win->menu || win->IsFullScreenOrPresentation()) {
+    if (!win->menu) {
+        return;
+    }
+    if (win->IsFullScreen()) {
+        // a rebar: full screen strips WS_CAPTION, so SetMenu won't work
+        bool visible = gSettings->fullscreen.showMenubar;
+        if (visible == IsShowingMenuBarRebar(win)) {
+            return;
+        }
+        if (visible) {
+            CreateMenuBarRebar(win);
+        } else {
+            DestroyMenuBarRebar(win);
+        }
+        ScheduleUiUpdate(win);
+        ShowMenuBarRebar(win);
+        return;
+    }
+    if (win->IsFullScreenOrPresentation()) {
         return;
     }
     bool visible = IsMenubarVisible();
@@ -9976,13 +9999,16 @@ void ApplyMenuBarVisibility(MainWindow* win) {
     }
 }
 
-// AutoGenerateTOC, DisableJavaScript and EngineeringDrawingEnhance in documents already open
+// AutoGenerateTOC, DisableJavaScript, EngineeringDrawingEnhance, ShowAnnotationAuthorInTooltip
+// and CustomScreenDPI in documents already open
 static void ApplyDocumentSettings(const SettingsApplyState& before) {
     bool tocOn = !before.autoGenerateTOC && gSettings->autoGenerateTOC;
     bool jsOff = !before.disableJavaScript && gSettings->disableJavaScript;
     auto cadMode = GetEngineeringDrawingEnhanceMode();
     bool cadChanged = before.cadEnhanceMode != (int)cadMode;
-    if (!tocOn && !jsOff && !cadChanged) {
+    bool authorChanged = before.annotAuthorInTooltip != gSettings->showAnnotationAuthorInTooltip;
+    bool dpiChanged = before.customScreenDPI != gSettings->customScreenDPI;
+    if (!tocOn && !jsOff && !cadChanged && !authorChanged && !dpiChanged) {
         return;
     }
     for (MainWindow* w : gWindows) {
@@ -10003,6 +10029,16 @@ static void ApplyDocumentSettings(const SettingsApplyState& before) {
                     EngineMupdfDetectCad(dm->GetEngine());
                 }
                 gRenderCache->InvalidateAll(dm);
+            }
+            // comment tooltips built with or without the author line
+            if (authorChanged) {
+                EngineMupdfRebuildAnnotTips(dm->GetEngine());
+#if defined(SOLOKPDF_PDFIUM)
+                EnginePdfiumReloadAnnotTips(dm->GetEngine());
+#endif
+            }
+            if (dpiChanged) {
+                dm->SetScreenDpi(ZoomScreenDpi(w));
             }
         }
     }
@@ -10066,6 +10102,14 @@ void ApplyChangedSettingsAndRelayout(const SettingsApplyState& before) {
     if (before.noHomeTab != p->noHomeTab) {
         for (MainWindow* w : gWindows) {
             ApplyNoHomeTab(w);
+        }
+    }
+    if (before.searchUIFloating != p->searchUIFloating) {
+        // the window the change came from (Settings) keeps the focus
+        HWND active = HwndGetForeground();
+        SwitchFindUIKind(nullptr);
+        if (active) {
+            SetForegroundWindow(active);
         }
     }
     ApplyDocumentSettings(before);

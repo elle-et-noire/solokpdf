@@ -350,8 +350,11 @@ struct SettingsApplyState {
     bool noHomeTab = false;
     bool autoGenerateTOC = false;
     bool disableJavaScript = false;
+    bool searchUIFloating = false;
+    bool annotAuthorInTooltip = false;
     // EngineeringDrawingEnhanceMode
     int cadEnhanceMode = 0;
+    int customScreenDPI = 0;
     // owned copy of the ebook layout inputs; ApplyChangedSettingsAndRelayout frees it
     Str ebookLayout;
     // owned copy of the AI chat look (AIChat section, BgColor); freed the same way

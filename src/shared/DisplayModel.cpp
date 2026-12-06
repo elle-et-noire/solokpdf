@@ -1531,15 +1531,19 @@ static void CopyDocumentLayoutToPageInfo(const DisplayModel* dm, const DocumentL
     }
 }
 
-// Call this before the first Relayout
-void DisplayModel::SetInitialViewSettings(DisplayMode newDisplayMode, int newStartPage, Size viewPort, int screenDPI) {
-    totalViewPortSize = viewPort;
+static float DpiFactor(int screenDPI, EngineBase* engine) {
     if (screenDPI <= 0) {
         // a non-positive DPI (e.g. from bogus CustomScreenDPI in settings)
         // would make dpiFactor and therefore zoomReal negative
         screenDPI = 96;
     }
-    dpiFactor = 1.0f * (float)screenDPI / engine->fileDPI;
+    return 1.0f * (float)screenDPI / engine->fileDPI;
+}
+
+// Call this before the first Relayout
+void DisplayModel::SetInitialViewSettings(DisplayMode newDisplayMode, int newStartPage, Size viewPort, int screenDPI) {
+    totalViewPortSize = viewPort;
+    dpiFactor = DpiFactor(screenDPI, engine);
     // pagesInfo isn't built yet, so ValidPageNo() (which reads pageCount from
     // the snapshot) would always say no; ask the engine directly
     if (newStartPage >= 1 && newStartPage <= engine->PageCount()) {
@@ -2388,6 +2392,16 @@ void DisplayModel::Relayout(float newZoomVirtual, int newRotation) {
 // Re-do the layout after page sizes changed, keeping the user looking at the
 // same place: pages before the first visible one may have grown or shrunk, so
 // the scroll position has to move with it.
+// CustomScreenDPI changed: the same zoom shows pages at the new physical size
+void DisplayModel::SetScreenDpi(int screenDPI) {
+    float factor = DpiFactor(screenDPI, engine);
+    if (factor == dpiFactor) {
+        return;
+    }
+    dpiFactor = factor;
+    RelayoutKeepingView();
+}
+
 void DisplayModel::RelayoutKeepingView() {
     if (AtExactScroll()) {
         Relayout(zoomVirtual, rotation);

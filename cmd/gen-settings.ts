@@ -1454,6 +1454,7 @@ const globalPrefs: Field[] = [
       "Paths of DER or PEM files, trusted as roots in addition to the Windows trusted root store. Quote paths containing spaces.",
     )
     .ver("3.7")
+    .reopen()
     .doc("Extra certificates to trust when checking OFD signatures."),
   field(
     "TemporaryFileShowNotification",
@@ -2044,9 +2045,8 @@ const globalPrefs: Field[] = [
     0,
     "Your screen's real resolution, to show documents at their physical size; 0 uses the one Windows reports.",
   )
-    .docNote("In DPI; 0 or negative uses the resolution reported by Windows. Ebooks lay out again at once.")
-    .ver("2.5")
-    .reopen(),
+    .docNote("In DPI; 0 or negative uses the resolution reported by Windows.")
+    .ver("2.5"),
   emptyLine(),
 
   comment("You're not expected to change those manually"),

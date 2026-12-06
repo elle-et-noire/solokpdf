@@ -375,6 +375,7 @@ void EngineMupdfGetFormFieldHighlightRects(EngineBase*, int pageNo, Annotation* 
 void EngineMupdfSetDisableJavaScript(bool disable);
 bool MupdfJavaScriptEnabled();
 void EngineMupdfStopJs(EngineBase* engine);
+void EngineMupdfRebuildAnnotTips(EngineBase* engine);
 float EngineMupdfSetEbookLayoutAspect(float dyOverDx);
 void EngineMupdfSetAllowExternalImages(bool allow);
 void EngineMupdfSetAutoHeadingToc(bool enable);

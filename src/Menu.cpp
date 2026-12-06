@@ -2248,14 +2248,7 @@ void ToggleMenuBar(MainWindow* win, bool showTemporarily) {
 
     if (win->IsFullScreen()) {
         gSettings->fullscreen.showMenubar = !gSettings->fullscreen.showMenubar;
-        if (gSettings->fullscreen.showMenubar) {
-            // use rebar-based menu bar (WS_CAPTION is stripped in fullscreen, so SetMenu won't work)
-            CreateMenuBarRebar(win);
-        } else {
-            DestroyMenuBarRebar(win);
-        }
-        ScheduleUiUpdate(win);
-        ShowMenuBarRebar(win);
+        ApplyMenuBarVisibility(win);
         return;
     }
 

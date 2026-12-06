@@ -2092,6 +2092,20 @@ class EnginePdfium : public EngineBase {
   public:
     bool IsDataBacked() const { return dataBacked; }
 
+    // Drops loaded pages' links and tips, which LoadLinks builds again on the next request
+    void ReloadLinks() {
+        ScopedMutex lock(&gPdfiumLock);
+        for (PdfiumPage* p : pages) {
+            if (!p || !p->linksLoaded) {
+                continue;
+            }
+            DeleteVecMembers(p->links);
+            p->linksLoaded = false;
+            p->attachmentLinksLoaded = false;
+        }
+        AtomicIntInc(&elementsGeneration);
+    }
+
     bool PagePathPoints(int pageNo, Vec<PointF>& out) {
         if (EngineBase* redacted = RedactedEditor(pageNo)) {
             return EngineMupdfPagePathPoints(redacted, LocFromPageNo(pageNo), out);
@@ -4219,6 +4233,13 @@ bool EnginePdfiumHoldLock(int ms) {
     WaitForSingleObject(d.held, INFINITE);
     CloseHandle(d.held);
     return true;
+}
+
+// ShowAnnotationAuthorInTooltip changed: tooltips PDFium built take it on their next request
+void EnginePdfiumReloadAnnotTips(EngineBase* engine) {
+    if (engine && engine->kind == kindEnginePdfium) {
+        ((EnginePdfium*)engine)->ReloadLinks();
+    }
 }
 
 bool EnginePdfiumIsDataBacked(EngineBase* engine) {
