@@ -143,6 +143,19 @@ function findPageRange(panel: number): number {
   return range;
 }
 
+// a PDF added to a CLI chat sends its path alone
+function checkPathOnly(panel: number): void {
+  for (const [name, on] of [
+    ["Path", 1n],
+    ["Page no.", 0n],
+    ["Text", 0n],
+    ["Image", 0n],
+  ] as const) {
+    if (sendMessage(findPageOption(panel, name), BM_GETCHECK, 0, 0) !== on)
+      throw new Error(`New PDF option ${name} is not ${on ? "on" : "off"}`);
+  }
+}
+
 function enablePageImages(panel: number): void {
   const images = findPageOption(panel, "Image");
   if (!images || !isWindowVisible(images) || !isWindowEnabled(images))
@@ -418,8 +431,8 @@ async function checkClaudePages(mockDir: string): Promise<void> {
     const chat = await waitChat(run.client, "claude");
     await addChatPdf(run.client, run.frame, panel, doc);
     sendText(findPageRange(panel), "2");
-    clickPageOption(panel, "Text");
-    clickPageOption(panel, "Page no.");
+    checkPathOnly(panel);
+    clickPageOption(panel, "Path");
     enablePageImages(panel);
     sendText(input, "check page citations");
     sendMessage(input, WM_KEYDOWN, VK_RETURN, 0);
@@ -686,12 +699,12 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
   let cwd = "";
   try {
     await addChatPdf(run.client, run.frame, run.panel, a);
-    clickPageOption(run.panel, "Path");
-    clickPageOption(run.panel, "Page no.");
-    clickPageOption(run.panel, "Text");
     enablePageImages(run.panel);
     await addChatPdf(run.client, run.frame, run.panel, b);
     sendText(findPageRange(run.panel), "2");
+    clickPageOption(run.panel, "Path");
+    clickPageOption(run.panel, "Page no.");
+    clickPageOption(run.panel, "Text");
     send(run, "Compare these pages");
     await waitForAnswer(run.chat, "native follow-up");
     await waitForChatIdle(run.chat);

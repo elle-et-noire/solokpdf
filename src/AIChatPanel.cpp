@@ -1202,8 +1202,15 @@ static void AddChatSource(MainWindow* win) {
         SyncChatViews(chat, win, len(chat->chatLog));
         return;
     }
+    // a CLI reads the file itself, so the path alone, unless the disk differs from what the tab shows
     bool custom = chat->provider == (int)AIChatBackend::CustomAPI;
-    source.includeText = AIChatCanAttach(engine) && (!custom || gSettings->customAI.includeCurrentPage);
+    bool pathOnly = !custom && len(ChatFileVersionTemp(source.path)) > 0 && !EngineHasUnsavedAnnotations(engine);
+    if (pathOnly) {
+        source.includePath = true;
+        source.includePage = false;
+    } else {
+        source.includeText = AIChatCanAttach(engine) && (!custom || gSettings->customAI.includeCurrentPage);
+    }
     VecAppend(chat->attachments, source);
     win->aiChatSource = len(chat->attachments) - 1;
     UpdateAIChatPanelForCurrentTab(win);

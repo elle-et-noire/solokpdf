@@ -64,7 +64,10 @@ Debug and prerelease builds also show Debug.
   (`CmdToggleAIChat`). Choose a provider and conversation at the top. A chat
   stays open as you switch or close PDF tabs and works from Home.
 - **Add PDF…** adds an open PDF to the next question. Choose the page range and
-  the fields to send for each PDF. Page images are available with Codex and
+  the fields to send for each PDF. With a CLI provider, a new PDF sends only
+  its **Path**; one with unsaved annotations or not on disk starts with
+  **Page no.** and **Text** instead. Adding the same PDF again keeps its
+  choices. Page images are available with Codex and
   Claude Code. If a selected PDF closes or changes, choose it again or remove
   it. Chat keeps the draft. Clicking a citation takes you to the cited PDF and
   page when that version is available.
