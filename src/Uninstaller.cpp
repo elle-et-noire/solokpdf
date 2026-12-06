@@ -6,11 +6,15 @@
 
 #include "base/Win.h"
 #include "gui/Dpi.h"
-#include "base/FrameTimeoutCalculator.h"
 
 #include "gui/UIModels.h"
 #include "gui/Layout.h"
 #include "gui/win/WinGui.h"
+#include "gui/PlatformFont.h"
+#include "gui/Gfx.h"
+#include "gui/GuiColors.h"
+#include "gui/VirtCtrl.h"
+#include "gui/win/ChromeCtrl.h"
 
 #include "Settings.h"
 #include "SumatraConfig.h"
@@ -21,16 +25,17 @@
 #include "AppTools.h"
 #include "Translations.h"
 #include "Version.h"
+#include "SumatraDialogs.h"
 
 #include "RegistryPreview.h"
 #include "RegistrySearchFilter.h"
 #include "SumatraLog.h"
 
-static HBRUSH ghbrBackground = nullptr;
+static WindowBase* gWin = nullptr;
 static ThreadHandle hThread = nullptr;
 static bool success = false;
-static Button* gButtonExit = nullptr;
-static Button* gButtonUninstaller = nullptr;
+static VirtButton* gButtonExit = nullptr;
+static VirtButton* gButtonUninstaller = nullptr;
 #if !defined(SOLOKPDF_PDFIUM)
 static bool gWasSearchFilterInstalled = false;
 static bool gWasPreviewInstaller = false;
@@ -89,14 +94,14 @@ static void UninstallerThread() {
     }
 }
 
-static void OnButtonUninstall() {
+static void OnButtonUninstall(VirtMouseEvent*) {
     if (!CheckInstallUninstallPossible()) {
         return;
     }
 
     // disable the button during uninstallation
     gButtonUninstaller->SetIsEnabled(false);
-    SetMsg(Tr("Uninstallation in progress..."), kColorMsgInstallation);
+    SetMsg(Tr("Uninstallation in progress..."), InstallerMsg::Normal);
     HwndRepaintNow(gHwndFrame);
 
     auto fn = MkFunc0Void(UninstallerThread);
@@ -105,48 +110,64 @@ static void OnButtonUninstall() {
         // nothing was removed: say so and let the user retry
         log(StrL("OnButtonUninstall: couldn't start the uninstaller thread\n"));
         gButtonUninstaller->SetIsEnabled(true);
-        SetMsg(Tr("Uninstallation failed"), kColorMsgFailed);
+        SetMsg(Tr("Uninstallation failed"), InstallerMsg::Failed);
         HwndRepaintNow(gHwndFrame);
     }
 }
 
-static void OnButtonExit() {
+static void OnButtonExit(VirtMouseEvent*) {
     SendMessageW(gHwndFrame, WM_CLOSE, 0, 0);
 }
 
+// Close takes Uninstall's place; Enter clicks it
 static void OnUninstallationFinished() {
-    auto isRtl = IsUIRtl();
-    delete gButtonUninstaller;
-    gButtonUninstaller = nullptr;
-    gButtonExit = CreateDefaultButton(gHwndFrame, Tr("Close"), isRtl);
-    gButtonExit->onClick = MkFunc0Void(OnButtonExit);
-    SetMsg(fmt(Tr("%s has been uninstalled.").s, StrL(kAppName)), gMsgError ? kColorMsgFailed : kColorMsgOk);
+    gButtonUninstaller->SetVisibility(Visibility::Collapse);
+    gButtonExit->SetVisibility(Visibility::Visible);
+    gButtonExit->SetIsDefault(true);
+    InstallerMsg kind = gMsgError ? InstallerMsg::Failed : InstallerMsg::Normal;
+    SetMsg(fmt(Tr("%s has been uninstalled.").s, StrL(kAppName)), kind);
     gMsgError = gFirstError;
+    gWin->DoLayout();
     HwndRepaintNow(gHwndFrame);
 
     SafeCloseThreadHandle(&hThread);
 }
 
-constexpr const WCHAR* kInstallerWindowClassName = L"SUMATRA_PDF_INSTALLER_FRAME";
+static void OnUninstallerWndProc(WindowBase::WndProcEvent* ev) {
+    InstallerOnSettingChange(ev->msg, ev->lparam);
+    if (ev->msg != kWmAppInstallationFinished) {
+        return;
+    }
+    OnUninstallationFinished();
+    RaiseAppWindow(ev->hwnd, WindowRaise::Foreground);
+    ev->didHandle = true;
+}
 
-static void CreateUninstallerWindow() {
+// Uninstall looks like the window's action but isn't the default: Enter
+// didn't uninstall before either
+static bool CreateUninstallerWindow() {
+    gWin = new WindowBase();
+    gWin->onWndProc = MkFunc1Void(OnUninstallerWndProc);
     TempStr title = fmt(Tr("%s %s Uninstaller").s, StrL(kAppName), StrL(CURR_VERSION_STRA));
-    int x = CW_USEDEFAULT;
-    int y = CW_USEDEFAULT;
-    int dx = GetInstallerWinDx();
-    int dy = kInstallerWinDy;
-    HMODULE h = GetModuleHandleW(nullptr);
-    DWORD dwStyle = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN;
-    const auto* winCls = kInstallerWindowClassName;
-    gHwndFrame = CreateWindowW(winCls, CWStrTemp(title), dwStyle, x, y, dx, dy, nullptr, nullptr, h, nullptr);
+    if (!CreateInstallerFrame(gWin, title)) {
+        return false;
+    }
 
-    DpiSetFromHwnd(gHwndFrame);
-    DpiScale(dx, dy);
-    HwndResizeClientSize(gHwndFrame, dx, dy);
+    HWND hwnd = gWin->hwnd;
+    PlatformFont* font = InstallerFont();
+    Str s = fmt(Tr("Uninstall %s").s, StrL(kAppName));
+    gButtonUninstaller = NewCtrlButton(hwnd, s, font, CtrlSurface::Dialog, CtrlButton::Primary);
+    gButtonUninstaller->onClick = MkFunc1Void(OnButtonUninstall);
+    gButtonExit = NewCtrlButton(hwnd, Tr("Close"), font, CtrlSurface::Dialog, CtrlButton::Primary);
+    gButtonExit->onClick = MkFunc1Void(OnButtonExit);
+    gButtonExit->SetVisibility(Visibility::Collapse);
 
-    auto isRtl = IsUIRtl();
-    gButtonUninstaller = CreateDefaultButton(gHwndFrame, fmt(Tr("Uninstall %s").s, StrL(kAppName)), isRtl);
-    gButtonUninstaller->onClick = MkFunc0Void(OnButtonUninstall);
+    HBox* footer = NewDlgRow();
+    footer->AddChild(new Spacer(0, 0), 1);
+    footer->AddChild(gButtonUninstaller);
+    footer->AddChild(gButtonExit);
+    gWin->layout = NewInstallerLayout(NewInstallerMessage(), nullptr, footer);
+    return true;
 }
 
 static void ShowUsage() {
@@ -160,123 +181,34 @@ static void ShowUsage() {
     MsgBox(nullptr, msg, caption, MB_OK | MB_ICONINFORMATION);
 }
 
-static LRESULT CALLBACK WndProcUninstallerFrame(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
-    DpiScope dpiScope(hwnd);
-    bool handled;
-
-    LRESULT res = 0;
-    res = TryReflectMessages(hwnd, msg, wp, lp);
-    if (res != 0) {
-        return res;
+static bool InstanceInit() {
+    if (!CreateUninstallerWindow()) {
+        return false;
     }
-
-    switch (msg) {
-        case WM_CTLCOLORSTATIC: {
-            if (ghbrBackground == nullptr) {
-                ghbrBackground = CreateSolidBrush(MkRgb(0xff, 0xf2, 0));
-            }
-            HDC hdc = (HDC)wp;
-            SetTextColor(hdc, kColBlack);
-            SetBkMode(hdc, TRANSPARENT);
-            return (LRESULT)ghbrBackground;
-        }
-
-        case WM_DESTROY:
-            PostQuitMessage(0);
-            break;
-
-        case WM_ERASEBKGND:
-            return TRUE;
-
-        case WM_PAINT:
-            OnPaintFrame(hwnd, false);
-            break;
-
-        case WM_COMMAND: {
-            handled = InstallerWmCommand(wp, OnButtonExit);
-            if (!handled) {
-                return DefWindowProc(hwnd, msg, wp, lp);
-            }
-            break;
-        }
-
-        case kWmAppInstallationFinished: {
-            OnUninstallationFinished();
-            if (gButtonExit) {
-                HwndSetFocus(gButtonExit->hwnd);
-            }
-            RaiseAppWindow(hwnd, WindowRaise::Foreground);
-            break;
-        }
-
-        default:
-            return DefWindowProc(hwnd, msg, wp, lp);
-    }
-
-    return 0;
-}
-
-static bool RegisterWinClass() {
-    WNDCLASSEX wcex{};
-
-    FillWndClassEx(wcex, kInstallerWindowClassName, WndProcUninstallerFrame);
-    auto* h = GetModuleHandle(nullptr);
-    WCHAR* iconName = MAKEINTRESOURCEW(GetAppIconID());
-    wcex.hIcon = LoadIconW(h, iconName);
-
-    RegisterClassExW(&wcex);
+    SetDefaultMsg();
+    ShowInstallerFrame(gWin, gWin->layout);
+    RaiseAppWindow(gHwndFrame, WindowRaise::Foreground);
     return true;
 }
 
-static bool InstanceInit() {
-    CreateUninstallerWindow();
-    if (!gHwndFrame) {
-        return FALSE;
+static TimeStamp gLastPossibleCheck;
+
+// Before the uninstallation starts, asks again for processes using the
+// installation to be closed, at most once per ten seconds
+static void CheckPossibleIfDue() {
+    if (!gButtonUninstaller->IsEnabled() || !gButtonUninstaller->IsVisible()) {
+        return;
     }
-
-    SetDefaultMsg();
-
-    HwndCenterDialog(gHwndFrame);
-    ShowAppWindow(gHwndFrame, SW_SHOW);
-    RaiseAppWindow(gHwndFrame, WindowRaise::Foreground);
-
-    return TRUE;
+    if (TimeSinceInMs(gLastPossibleCheck) <= kTenSecondsInMs) {
+        return;
+    }
+    CheckInstallUninstallPossible(true);
+    gLastPossibleCheck = TimeGet();
 }
 
-// inspired by http://engineering.imvu.com/2010/11/24/how-to-write-an-interactive-60-hz-desktop-application/
 static int RunApp() {
-    MSG msg;
-    FrameTimeoutCalculator ftc(60);
-    auto t = TimeGet();
-    for (;;) {
-        const DWORD timeout = ftc.GetTimeoutInMilliseconds();
-        DWORD res = WAIT_TIMEOUT;
-        if (timeout > 0) {
-            res = MsgWaitForMultipleObjects(0, nullptr, TRUE, timeout, QS_ALLINPUT);
-        }
-        if (res == WAIT_TIMEOUT) {
-            AnimStep();
-            ftc.Step();
-        }
-
-        while (PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE)) {
-            if (msg.message == WM_QUIT) {
-                return (int)msg.wParam;
-            }
-            if (!IsDialogMessage(gHwndFrame, &msg)) {
-                TranslateMessage(&msg);
-                DispatchMessage(&msg);
-            }
-        }
-        // check if there are processes that need to be closed but
-        // not more frequently than once per ten seconds and
-        // only before (un)installation starts.
-        auto dur = TimeSinceInMs(t);
-        if (dur > 10000 && gButtonUninstaller && gButtonUninstaller->IsEnabled()) {
-            CheckInstallUninstallPossible(true);
-            t = TimeGet();
-        }
-    }
+    gLastPossibleCheck = TimeGet();
+    return RunInstallerLoop(gHwndFrame, MkFunc0Void(CheckPossibleIfDue));
 }
 
 int RunUninstaller() {
@@ -345,10 +277,6 @@ int RunUninstaller() {
     if (gCli->silent) {
         UninstallerThread();
         ret = success ? 0 : 1;
-        goto Exit;
-    }
-
-    if (!RegisterWinClass()) {
         goto Exit;
     }
 

@@ -36,10 +36,10 @@ import {
 
 const INSTALLER_CLASS = USE_NG ? "GpuiSystemMonitor" : "SUMATRA_PDF_INSTALLER_FRAME";
 const PROBE_CLASS = "SUMATRA_INSTALLER_PROBE";
-// Installer.cpp kInstallerToggleOptions. Opens the option rows.
+// ng's kInstallerToggleOptions toggles the option rows; orig's kWmAppShowOptions
+// shows them and returns the button row's top in client pixels
 const TOGGLE_OPTIONS = 0x8000 + 44;
 const BM_GETCHECK = 0x00f0;
-const BM_CLICK = 0x00f5;
 const BST_CHECKED = 1;
 const BS_TYPEMASK = 0x0f;
 const BS_AUTOCHECKBOX = 0x03;
@@ -67,14 +67,9 @@ export async function showOptions(frame: number): Promise<Ctrl[]> {
   for (let i = 0; i < 50 && !isWindowVisible(frame); i++) {
     await sleep(100);
   }
-  const controls = buttons(frame);
-  const opts = controls.find((b) => b.text.endsWith("Options"));
-  if (!opts) {
-    throw new Error(`installer-desktop-shortcut: no Options button in ${JSON.stringify(controls.map((b) => b.text))}`);
-  }
   const visibleChecks = () => buttons(frame).filter((b) => isCheckbox(b) && isWindowVisible(b.hwnd));
   if (visibleChecks().length === 0) {
-    postMessage(opts.hwnd, BM_CLICK, 0, 0);
+    sendMessage(frame, TOGGLE_OPTIONS, 0, 0);
   }
   for (let i = 0; i < 50 && visibleChecks().length === 0; i++) {
     await sleep(100);
@@ -84,6 +79,14 @@ export async function showOptions(frame: number): Promise<Ctrl[]> {
     throw new Error("installer-desktop-shortcut: Options did not show the option checkboxes");
   }
   return checks;
+}
+
+// the button row under the options, in screen pixels (a virtual row: no HWNDs)
+export function buttonRowRect(frame: number): Rect {
+  const top = Number(sendMessage(frame, TOGGLE_OPTIONS, 0, 0));
+  const client = getClientRect(frame);
+  const origin = clientToScreen(frame, 0, top);
+  return { left: origin.x, top: origin.y, right: origin.x + client.right, bottom: origin.y + client.bottom - top };
 }
 
 export function checkLayout(frame: number, checks: Ctrl[], opts: Rect): void {
@@ -217,11 +220,7 @@ async function runInstaller(installDir: string, extra: string[]): Promise<Ctrl> 
     if (checks.length >= 3 && idx !== 2) {
       throw new Error(`installer-desktop-shortcut: desktop shortcut is option ${idx + 1}, not the third`);
     }
-    const opts = buttons(frame).find((b) => b.text.endsWith("Options"));
-    if (!opts) {
-      throw new Error("installer-desktop-shortcut: no Options button");
-    }
-    checkLayout(frame, checks, opts.r);
+    checkLayout(frame, checks, buttonRowRect(frame));
     const res = checks[idx]!;
     res.text = Number(sendMessage(res.hwnd, BM_GETCHECK, 0, 0)) === BST_CHECKED ? "checked" : "unchecked";
     postMessage(frame, WM_CLOSE, 0, 0);

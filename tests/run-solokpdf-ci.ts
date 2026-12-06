@@ -82,6 +82,7 @@ import { testit as tabViewB70 } from "./ad-hoc-b70-tab-view.ts";
 import { testit as lintSystemClipboard } from "./lint-system-clipboard.ts";
 import { testit as hoverB71 } from "./ad-hoc-b71-hover.ts";
 import { testit as physicalMovesE101 } from "./ad-hoc-e101-physical-moves.ts";
+import { testit as installerTheme } from "./installer-theme.ts";
 import { testit as tabLeaveE103 } from "./ad-hoc-e103-tab-leave.ts";
 import { testit as leaveAfterCaptureE105 } from "./ad-hoc-e105-leave-after-capture.ts";
 import { testit as anchoredPopupsE98 } from "./ad-hoc-e98-anchored-popups.ts";
@@ -209,6 +210,7 @@ const tests: NamedTest[] = [
   ["ad-hoc-e130-measurement-hover", measurementHoverE130],
   ["ad-hoc-e131-link-hints", linkHintsE131],
   ["control-color-roles", controlColorRoles],
+  ["installer-theme", installerTheme],
   ["theme-open-windows", themeOpenWindows],
   ["ad-hoc-b70-tab-view", tabViewB70],
   ["ad-hoc-b70-settings", settingsB70],

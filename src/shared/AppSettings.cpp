@@ -969,6 +969,18 @@ bool LoadSettings() {
     return true;
 }
 
+// The installer and the uninstaller show the app's theme and UI font: they take
+// them from the settings in `dataDir` and never write that file (ADR-044)
+void LoadSettingsReadOnly(Str dataDir) {
+    ReportIf(gSettings);
+    TempStr path = path::JoinTemp(dataDir, GetSettingsFileNameTemp());
+    Str prefsData = file::ReadFile(path);
+    gSettings = NewSettings(prefsData);
+    str::Free(prefsData);
+    CreateThemeCommands();
+    SetCurrentThemeFromSettings();
+}
+
 static void ClearSettingsUi() {
     HomePageInvalidateLayoutCache();
 #if !defined(SUMATRA_NG)

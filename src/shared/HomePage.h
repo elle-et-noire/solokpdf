@@ -65,6 +65,8 @@ Str HomePageFilePathAtTemp(MainWindow* win, int x, int y);
 Rect HomeSelectedEntryRect(MainWindow* win);
 void HomePageClearActiveEntry(MainWindow* win);
 #if !defined(SUMATRA_NG)
+struct VirtCtrl;
+VirtCtrl* NewAppBrand();
 TempStr AboutLinksResultTemp();
 constexpr int kHomeUiaOpen = -1;
 class SumatraUIAutomationProvider;

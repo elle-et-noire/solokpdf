@@ -7,7 +7,6 @@
 #include "base/AutoWin.h"
 #include "base/File.h"
 #include "base/Win.h"
-#include "base/FrameTimeoutCalculator.h"
 
 #include "Translations.h"
 
@@ -26,53 +25,27 @@
 #include "gui/PlatformFont.h"
 #include "gui/Gfx.h"
 #include "gui/VirtCtrl.h"
+#include "gui/GuiColors.h"
+#include "gui/win/ChromeCtrl.h"
+
+#include "AppSettings.h"
+#include "SumatraPDF.h"
+#include "Theme.h"
+#include "DarkMode.h"
+#include "HomePage.h"
+#include "HomePageCommon.h"
+#include "EngineBase.h"
+#include "SumatraDialogs.h"
+#include "shared/PdfToolsCommon.h"
 
 #include "Installer.h"
 #include "InstallerUtil.h"
 
-// set to true to enable shadow effect
-constexpr bool kDrawTextShadow = true;
-constexpr bool kDrawMsgTextShadow = false;
-
-constexpr Color kInstallerWinBgColor = MkRgb(0xff, 0xf2, 0); // yellow
-
-using Gdiplus::Bitmap;
-using Gdiplus::CompositingQualityHighQuality;
-using Gdiplus::Font;
-using Gdiplus::FontStyleRegular;
-using Gdiplus::Graphics;
-using Gdiplus::Image;
-using Gdiplus::MatrixOrderAppend;
-using Gdiplus::SmoothingModeAntiAlias;
-using Gdiplus::SolidBrush;
-using Gdiplus::StringAlignmentCenter;
-using Gdiplus::StringFormat;
-using Gdiplus::StringFormatFlagsDirectionRightToLeft;
-using Gdiplus::UnitPixel;
-
-Gdiplus::Color gCol1(196, 64, 50);
-Gdiplus::Color gCol1Shadow(134, 48, 39);
-Gdiplus::Color gCol2(227, 107, 35);
-Gdiplus::Color gCol2Shadow(155, 77, 31);
-Gdiplus::Color gCol3(93, 160, 40);
-Gdiplus::Color gCol3Shadow(51, 87, 39);
-Gdiplus::Color gCol4(69, 132, 190);
-Gdiplus::Color gCol4Shadow(47, 89, 127);
-Gdiplus::Color gCol5(112, 115, 207);
-Gdiplus::Color gCol5Shadow(66, 71, 118);
-
-Gdiplus::Color kColorMsgWelcome(gCol5);
-Gdiplus::Color kColorMsgOk(gCol5);
-Gdiplus::Color kColorMsgInstallation(gCol5);
-Gdiplus::Color kColorMsgFailed(gCol1);
-
 HWND gHwndFrame = nullptr;
 __unused static bool gForceCrash = false;
-int gBottomPartDy = 0;
-int gButtonDy = 0;
 
 static Str gMsg;
-static Gdiplus::Color gMsgColor;
+static InstallerMsg gMsgKind = InstallerMsg::Normal;
 
 constexpr Str kSearchFilterDllName = StrL("PdfFilter.dll");
 constexpr Str kPreviewDllName = StrL("PdfPreview.dll");
@@ -92,9 +65,9 @@ static TempStr OwnedShellDirTemp(HKEY root, Str dir) {
 }
 #endif
 
-void SetMsg(Str msg, Gdiplus::Color color) {
+void SetMsg(Str msg, InstallerMsg kind) {
     gMsg = str::Dup(GetPermArena(), msg);
-    gMsgColor = color;
+    gMsgKind = kind;
 }
 
 // whether the previous installation registered the search filter / previewer
@@ -423,10 +396,41 @@ void ProcessesUsingInstallation(StrVec& names) {
     }
 }
 
-// clang-format on
+//--- the window (ADR-044)
 
-static void InvalidateFrame() {
-    HwndRepaintNow(gHwndFrame);
+// The installer's and the uninstaller's window is an app dialog: the app's
+// theme, UI font and controls (ChromeCtrl.h).
+//
+//   ||||| SolokPDF                      the brand, as About shows it
+//   64-bit, built ...                   muted
+//
+//   Thank you for choosing SolokPDF!    the message, in the larger font
+//   [ Close SolokPDF to continue. ]     a failure, in the warning colors
+//
+//   options                             the installer's, while shown
+//   [Options]        [Install SolokPDF] the footer
+
+constexpr const WCHAR* kInstallerWindowClassName = L"SUMATRA_PDF_INSTALLER_FRAME";
+constexpr int kInstallerPadDy = 16;
+constexpr int kInstallerVersionGapDy = 2;
+constexpr int kInstallerMsgGapDy = 8;
+// a warning's text to the edge of its fill
+constexpr int kWarningPadDx = 8;
+constexpr int kWarningPadDy = 4;
+// how often the message loop runs its idle check
+constexpr DWORD kInstallerIdleMs = 1000;
+
+// the installed app's settings, or -appdata's
+static TempStr AppSettingsDirTemp() {
+    if (len(gCli->appdataDir) > 0) {
+        return path::NormalizeTemp(gCli->appdataDir);
+    }
+    TempStr dir = GetSpecialFolderTemp(CSIDL_LOCAL_APPDATA, false);
+    return path::JoinTemp(dir, StrL(kAppName));
+}
+
+PlatformFont* InstallerFont() {
+    return DlgUiFont(kToolDlgTextFontPx);
 }
 
 // shows a changed message before a long operation blocks the message loop
@@ -434,259 +438,152 @@ void InstallerRepaintNow() {
     HwndRepaintNow(gHwndFrame);
 }
 
-// This display is inspired by http://letteringjs.com/
-typedef struct {
-    // part that doesn't change
-    char c;
-    Gdiplus::Color col, colShadow;
-    float rotation;
-    float dyOff; // displacement
+// the height of `s` wrapped at `width`, or 0
+static int MessageDy(Gfx* gfx, Str s, PlatformFont* font, int width) {
+    return len(s) > 0 ? gfx->MeasureWrappedHeight(s, font, width) : 0;
+}
 
-    // part calculated during layout
-    float dx, dy;
-    float x;
-} LetterInfo;
+// a failure: the warning notifications' colors, as a chip that fits the text
+static int PaintWarning(Gfx* gfx, Str s, PlatformFont* font, Rect r, u32 flags) {
+    int padDx = DpiScale(kWarningPadDx);
+    int padDy = DpiScale(kWarningPadDy);
+    int textDx = std::min(gfx->MeasureText(s, font).dx, r.dx - (2 * padDx));
+    int textDy = MessageDy(gfx, s, font, textDx);
+    Rect chip{r.x + ((r.dx - textDx) / 2) - padDx, r.y, textDx + (2 * padDx), textDy + (2 * padDy)};
+    gfx->FillRoundedRect(chip, DpiScale(2 * kCtrlRadiusDip), ThemeNotificationsHighlightColor());
+    Rect rt{chip.x + padDx, chip.y + padDy, textDx, textDy};
+    gfx->DrawText(s, rt, flags, font, ThemeNotificationsHighlightTextColor());
+    return chip.dy;
+}
 
-// clang-format off
-static LetterInfo gLetters[] = {
-    {'S', gCol1, gCol1Shadow, -3.f, 0, 0, 0},
-    {'U', gCol2, gCol2Shadow, 0.f, 0, 0, 0},
-    {'M', gCol3, gCol3Shadow, 2.f, -2.f, 0, 0},
-    {'A', gCol4, gCol4Shadow, 0.f, -2.4f, 0, 0},
-    {'T', gCol5, gCol5Shadow, 0.f, 0, 0, 0},
-    {'R', gCol5, gCol5Shadow, 2.3f, -1.4f, 0, 0},
-    {'A', gCol4, gCol4Shadow, 0.f, 0, 0, 0},
-    {'P', gCol3, gCol3Shadow, 0.f, -2.3f, 0, 0},
-    {'D', gCol2, gCol2Shadow, 0.f, 3.f, 0, 0},
-    {'F', gCol1, gCol1Shadow, 0.f, 0, 0, 0}
-};
-// clang-format on
-
-constexpr int kSumatraLettersCount = dimofi(gLetters);
-
-static void SetLettersSumatraUpTo(size_t n) {
-    Str s = StrL("SUMATRAPDF");
-    for (size_t i = 0; i < kSumatraLettersCount; i++) {
-        char c = ' ';
-        if (i < n) {
-            c = s.s[i];
+static void PaintMessage(VirtPaintCtx* ctx) {
+    Gfx* gfx = ctx->gfx;
+    Rect r = ctx->content;
+    u32 flags = gfxTextCenter | gfxTextWrap | (IsUIRtl() ? gfxTextRtl : 0);
+    PlatformFont* font = DlgUiFont(kToolDlgQueryFontPx);
+    int gap = DpiScale(kInstallerMsgGapDy);
+    if (len(gMsg) > 0) {
+        if (gMsgKind == InstallerMsg::Failed) {
+            r.y += PaintWarning(gfx, gMsg, font, r, flags) + gap;
+        } else {
+            int dy = MessageDy(gfx, gMsg, font, r.dx);
+            gfx->DrawText(gMsg, {r.x, r.y, r.dx, dy}, flags, font, ThemeWindowTextColor());
+            r.y += dy + gap;
         }
-        gLetters[i].c = c;
+    }
+    if (len(gMsgError) > 0) {
+        PaintWarning(gfx, gMsgError, InstallerFont(), r, flags);
     }
 }
 
-static void SetLettersSumatra() {
-    SetLettersSumatraUpTo(kSumatraLettersCount);
+VirtCtrl* NewInstallerMessage() {
+    auto* msg = new VirtCustom();
+    msg->flags |= vwfNoHitTest;
+    msg->onPaint = MkFunc1Void(PaintMessage);
+    msg->padding = DpiScaledInsets(0, kToolDlgPadDx);
+    return msg;
 }
 
-// an animation that reveals letters one by one
-
-static FrameTimeoutCalculator* gRevealingLettersAnim = nullptr;
-
-static int gRevealingLettersAnimLettersToShow;
-
-static void RevealingLettersAnimStart() {
-    int framesPerSec = (int)(double(kSumatraLettersCount) / kRevealingAnimDur);
-    gRevealingLettersAnim = new FrameTimeoutCalculator(framesPerSec);
-    gRevealingLettersAnimLettersToShow = 0;
-    SetLettersSumatraUpTo(0);
+// the brand over the version line, as About shows them
+static ILayout* NewInstallerHeader() {
+    auto* box = new VBox();
+    box->alignCross = CrossAxisAlign::CrossCenter;
+    box->AddChild(NewAppBrand());
+    box->AddChild(new Spacer(0, DpiScale(kInstallerVersionGapDy)));
+    box->AddChild(NewVirtText({
+        .s = AboutVersionLineTemp(),
+        .font = DlgUiFont(kToolDlgMetaFontPx),
+        .role = TextRole::Muted,
+        .isRtl = IsUIRtl(),
+    }));
+    return new Padding(box, DpiScaledInsets(kInstallerPadDy, kToolDlgPadDx));
 }
 
-static void RevealingLettersAnimStop() {
-    delete gRevealingLettersAnim;
-    gRevealingLettersAnim = nullptr;
-    SetLettersSumatra();
-    InvalidateFrame();
+// the header, then the message and the options (can be null) sharing the
+// middle, then the footer
+ILayout* NewInstallerLayout(VirtCtrl* message, ILayout* options, HBox* footer) {
+    auto* middle = new Overlay();
+    middle->AddChild(message, CrossAxisAlign::Stretch, CrossAxisAlign::Stretch);
+    if (options) {
+        middle->AddChild(options, CrossAxisAlign::Stretch, CrossAxisAlign::CrossEnd);
+    }
+    auto* root = new VBox();
+    root->alignCross = CrossAxisAlign::Stretch;
+    root->AddChild(NewInstallerHeader());
+    root->AddChild(middle, 1);
+    root->AddChild(new Padding(footer, DpiScaledInsets(kToolDlgFootPadDy, kToolDlgPadDx)));
+    return root;
 }
 
-bool IsRevealingLettersAnimRunning() {
-    return gRevealingLettersAnim != nullptr;
+static void OnInstallerDestroy(WindowBase::DestroyEvent*) {
+    PostQuitMessage(0);
 }
 
-void RevealingLettersAnim() {
-    if (gRevealingLettersAnim->ElapsedTotal() > kRevealingAnimDur) {
-        RevealingLettersAnimStop();
-        return;
-    }
-    DWORD timeOut = gRevealingLettersAnim->GetTimeoutInMilliseconds();
-    if (timeOut != 0) {
-        return;
-    }
-    SetLettersSumatraUpTo(++gRevealingLettersAnimLettersToShow);
-    gRevealingLettersAnim->Step();
-    InvalidateFrame();
-}
+// Creates the hidden window in the app's theme and UI font, at the installer's
+// size. Esc closes it, as Cancel did.
+bool CreateInstallerFrame(WindowBase* w, Str title) {
+    DarkModeInit();
+    LoadSettingsReadOnly(AppSettingsDirTemp());
 
-// GDI+ Font(name, emSize) defaults to UnitPoint and converts with the Graphics
-// DPI. The installer window is already DpiScale'd; on Windows 7 GDI+ may still
-// use the real screen DPI while the process is 96-DPI virtualized, so the logo
-// is scaled twice (issue #6025). Draw in pixels at our layout DPI.
-static float ImpactPx(int sizePt) {
-    return (float)DpiGet() * (float)sizePt / 72.f;
-}
-
-static void CalcLettersLayout(Graphics& g, Font* f, int dx) {
-    static int laidOutDx = 0;
-    if (laidOutDx == dx) {
-        return;
-    }
-    laidOutDx = dx;
-
-    StringFormat sfmt;
-    const float letterSpacing = -(float)DpiScale(12);
-    float totalDx = -letterSpacing; // counter last iteration of the loop
-    WCHAR s[2]{};
-    Gdiplus::PointF origin(0.f, 0.f);
-    Gdiplus::RectF bbox;
-    for (LetterInfo& li : gLetters) {
-        s[0] = li.c;
-        g.MeasureString(s, 1, f, origin, &sfmt, &bbox);
-        li.dx = bbox.Width;
-        li.dy = bbox.Height;
-        totalDx += li.dx;
-        totalDx += letterSpacing;
-    }
-
-    float x = ((float)dx - totalDx) / 2.f;
-    for (LetterInfo& li : gLetters) {
-        li.x = x;
-        x += li.dx;
-        x += letterSpacing;
-    }
-    RevealingLettersAnimStart();
-}
-
-static float DrawMessage(Graphics& g, Str msg, float y, float dx, Gdiplus::Color color) {
-    WCHAR* s = CWStrTemp(msg);
-
-    Font f(L"Impact", ImpactPx(16), FontStyleRegular, UnitPixel);
-    Gdiplus::RectF maxbox(0, y, dx, 0);
-    Gdiplus::RectF bbox;
-    g.MeasureString(s, -1, &f, maxbox, &bbox);
-
-    bbox.X += (dx - bbox.Width) / 2.f;
-    StringFormat sft;
-    sft.SetAlignment(StringAlignmentCenter);
-    if (trans::IsCurrLangRtl()) {
-        sft.SetFormatFlags(StringFormatFlagsDirectionRightToLeft);
-    }
-
-    if (kDrawMsgTextShadow) {
-        bbox.X--;
-        bbox.Y++;
-        SolidBrush b(Gdiplus::Color(0xff, 0xff, 0xff));
-        g.DrawString(s, -1, &f, bbox, &sft, &b);
-        bbox.X++;
-        bbox.Y--;
-    }
-
-    SolidBrush b(color);
-    g.DrawString(s, -1, &f, bbox, &sft, &b);
-
-    return bbox.Height;
-}
-
-static void DrawSumatraLetters(Graphics& g, Font* f, Font* fVer, float y) {
-    WCHAR s[2]{};
-    for (const LetterInfo& li : gLetters) {
-        s[0] = li.c;
-        if (s[0] == ' ') {
-            return;
-        }
-
-        g.RotateTransform(li.rotation, MatrixOrderAppend);
-        float dyOff = li.dyOff * (float)DpiGet() / 96.f;
-        if (kDrawTextShadow) {
-            // draw shadow first
-            SolidBrush b2(li.colShadow);
-            Gdiplus::PointF o2(li.x - (float)DpiScale(3), y + (float)DpiScale(4) + dyOff);
-            g.DrawString(s, 1, f, o2, &b2);
-        }
-
-        SolidBrush b1(li.col);
-        Gdiplus::PointF o1(li.x, y + dyOff);
-        g.DrawString(s, 1, f, o1, &b1);
-        g.RotateTransform(li.rotation, MatrixOrderAppend);
-        g.ResetTransform();
-    }
-
-    // draw version number
-    float x = gLetters[dimof(gLetters) - 1].x;
-    g.TranslateTransform(x, y);
-    g.RotateTransform(45.f);
-    float x2 = (float)DpiScale(15);
-    float y2 = -(float)DpiScale(34);
-
-    const WCHAR* ver_s = L"v" CURR_VERSION_STR;
-    if (kDrawTextShadow) {
-        SolidBrush b1(Gdiplus::Color(0, 0, 0));
-        g.DrawString(ver_s, -1, fVer, Gdiplus::PointF(x2 - (float)DpiScale(2), y2 - (float)DpiScale(1)), &b1);
-    }
-    SolidBrush b2(Gdiplus::Color(0xff, 0xff, 0xff));
-    g.DrawString(ver_s, -1, fVer, Gdiplus::PointF(x2, y2), &b2);
-    g.ResetTransform();
-}
-
-static void DrawFrame2(Graphics& g, Rect r, bool skipMessage) {
-    g.SetCompositingQuality(CompositingQualityHighQuality);
-    g.SetSmoothingMode(SmoothingModeAntiAlias);
-    g.SetPageUnit(Gdiplus::UnitPixel);
-
-    Font f(L"Impact", ImpactPx(40), FontStyleRegular, UnitPixel);
-    CalcLettersLayout(g, &f, r.dx);
-
-    Gdiplus::Color bgCol;
-    bgCol.SetFromCOLORREF(kInstallerWinBgColor);
-    SolidBrush bgBrush(bgCol);
-    Gdiplus::Rect r2(ToGdipRect(r));
-    r2.Inflate(1, 1);
-    g.FillRectangle(&bgBrush, r2);
-
-    Font f2(L"Impact", ImpactPx(16), FontStyleRegular, UnitPixel);
-    DrawSumatraLetters(g, &f, &f2, (float)DpiScale(18));
-
-    if (skipMessage) {
-        return;
-    }
-
-    float msgY = (float)(r.dy / 2);
-    if (gMsg) {
-        msgY += DrawMessage(g, gMsg, msgY, (float)r.dx, gMsgColor) + (float)DpiScale(5);
-    }
-    if (gMsgError) {
-        DrawMessage(g, gMsgError, msgY, (float)r.dx, kColorMsgFailed);
-    }
-}
-
-static void DrawFrame(HWND hwnd, HDC dc, PAINTSTRUCT* /*ps*/, bool skipMessage) {
-    // TODO: cache bmp object?
-    Graphics g(dc);
-    Rect rc = HwndClientRect(hwnd);
-    Bitmap bmp(rc.dx, rc.dy, &g);
-    Graphics g2((Image*)&bmp);
-    DrawFrame2(g2, rc, skipMessage);
-    g.DrawImage(&bmp, 0, 0);
-}
-
-void OnPaintFrame(HWND hwnd, bool skipMessage, VirtRoot* virt) {
-    PAINTSTRUCT ps;
-    HDC dc = BeginPaint(hwnd, &ps);
-    DrawFrame(hwnd, dc, &ps, skipMessage);
-    if (virt) {
-        // DrawFrame() has just painted the background for us, so the virtual
-        // controls only draw themselves on top of it
-        SetBkMode(dc, TRANSPARENT);
-        GfxHdc gfx(dc);
-        virt->Paint(&gfx, HwndClientRect(hwnd));
-    }
-    EndPaint(hwnd, &ps);
-}
-
-// WM_COMMAND handling shared by the installer and uninstaller windows: only Cancel, which exits
-bool InstallerWmCommand(WPARAM wp, void (*onExit)()) {
-    if (LOWORD(wp) != IDCANCEL) {
+    CreateCustomArgs args;
+    args.className = kInstallerWindowClassName;
+    args.title = title;
+    args.visible = false;
+    args.style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN;
+    args.font = InstallerFont();
+    args.isRtl = IsUIRtl();
+    args.icon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(GetAppIconID()));
+    w->closeOnEsc = true;
+    w->onDestroy = MkFunc1Void(OnInstallerDestroy);
+    w->CreateCustom(args);
+    if (!w->hwnd) {
         return false;
     }
-    onExit();
+    gHwndFrame = w->hwnd;
+    DpiSetFromHwnd(w->hwnd);
+    int dx = GetInstallerWinDx();
+    int dy = kInstallerWinDy;
+    DpiScale(dx, dy);
+    HwndResizeClientSize(w->hwnd, dx, dy);
     return true;
+}
+
+// lays out `layout`, applies the theme and shows the window, centered
+void ShowInstallerFrame(WindowBase* w, ILayout* layout) {
+    w->layout = layout;
+    w->DoLayout();
+    w->UpdateTheme();
+    HwndCenterDialog(w->hwnd);
+    ShowAppWindow(w->hwnd, SW_SHOW);
+}
+
+// Windows' light / dark switch (Theme = System) and high contrast reach the
+// window as they reach the app's
+void InstallerOnSettingChange(UINT msg, LPARAM lp) {
+    if (msg != WM_SETTINGCHANGE) {
+        return;
+    }
+    if (lp && str::EqI(ToUtf8Temp((const WCHAR*)lp), StrL("ImmersiveColorSet"))) {
+        UpdateThemeAfterSystemColorChange();
+    }
+    UpdateThemeAfterHighContrastChange();
+}
+
+// the message loop: the dialog keys, then `idle` at least once a second
+int RunInstallerLoop(HWND hwnd, const Func0& idle) {
+    MSG msg;
+    for (;;) {
+        MsgWaitForMultipleObjects(0, nullptr, TRUE, kInstallerIdleMs, QS_ALLINPUT);
+        while (PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE)) {
+            if (msg.message == WM_QUIT) {
+                return (int)msg.wParam;
+            }
+            if (PreTranslateMessage(msg) || IsDialogMessage(hwnd, &msg)) {
+                continue;
+            }
+            TranslateMessage(&msg);
+            DispatchMessage(&msg);
+        }
+        idle.Call();
+    }
 }

@@ -292,6 +292,13 @@ void SumatraLogo::Paint(VirtPaintCtx& ctx) {
     ctx.gfx->DrawText(StrL(kAppName), rcName, 0, font, ThemeWindowTextColor());
 }
 
+// the brand as About shows it, for the installer and the uninstaller
+VirtCtrl* NewAppBrand() {
+    auto* logo = new SumatraLogo();
+    logo->font = HomeBrandFont();
+    return logo;
+}
+
 // the About screen's virtual controls for one HWND. Positions come from
 // AboutCtrl::UpdateLayout(), so the root must not run a layout of its own
 static AboutCtrl* EnsureAboutCtrl(VirtRoot** rootPtr, HWND hwnd, Rect clientRc) {

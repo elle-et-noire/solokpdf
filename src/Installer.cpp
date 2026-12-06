@@ -4,7 +4,6 @@
 #include "base/Base.h"
 #include "base/File.h"
 #include "gui/Dpi.h"
-#include "base/FrameTimeoutCalculator.h"
 #include "base/Win.h"
 #include "base/Timer.h"
 #include "base/LzmaSimpleArchive.h"
@@ -21,6 +20,8 @@
 #include "gui/PlatformFont.h"
 #include "gui/Gfx.h"
 #include "gui/VirtCtrl.h"
+#include "gui/GuiColors.h"
+#include "gui/win/ChromeCtrl.h"
 
 #include "resource.h"
 #include "Settings.h"
@@ -33,6 +34,9 @@
 #include "RegistrySearchFilter.h"
 #include "SumatraConfig.h"
 #include "Translations.h"
+#include "Theme.h"
+#include "SumatraDialogs.h"
+#include "shared/PdfToolsCommon.h"
 #include "EmbeddedResources.h"
 #include "Installer.h"
 #include "InstallerUtil.h"
@@ -47,59 +51,124 @@ static bool gInstallStarted = false; // a bit of a hack
 static bool gInstallFailed = false;
 static bool gInstallAborted = false; // the user gave up in the move-aside dialog
 
+constexpr int kShieldIconDx = 16;
+constexpr int kShieldGapDx = 6;
+constexpr int kProgressDy = 8;
+
+// Lucide "shield" as a polyline on its 24-unit grid, clockwise from the top
+static const float kShieldPts[][2] = {
+    {12, 2.3f}, {14, 3.7f},    {16.5f, 4.7f}, {19, 5}, {20, 6}, {20, 13},     {19.3f, 16.5f}, {17, 19.3f}, {12, 22},
+    {7, 19.3f}, {4.7f, 16.5f}, {4, 13},       {4, 6},  {5, 5},  {7.5f, 4.7f}, {10, 3.7f},     {12, 2.3f},
+};
+
+// Install with the shield before its text when installing needs elevation,
+// where the native button showed the UAC shield
+struct ShieldButton : VirtButton {
+    bool shield = false;
+
+    using VirtButton::VirtButton;
+    Size GetIdealSize() override;
+    void Paint(VirtPaintCtx&) override;
+    int ShieldDx();
+};
+
+int ShieldButton::ShieldDx() {
+    return shield ? DpiScale(kShieldIconDx + kShieldGapDx) : 0;
+}
+
+Size ShieldButton::GetIdealSize() {
+    Size sz = VirtButton::GetIdealSize();
+    sz.dx += ShieldDx();
+    return sz;
+}
+
+void ShieldButton::Paint(VirtPaintCtx& ctx) {
+    int extra = ShieldDx();
+    textPadding.left += extra;
+    VirtButton::Paint(ctx);
+    textPadding.left -= extra;
+    if (!shield) {
+        return;
+    }
+    CtrlLook look;
+    look.disabled = !HasFlag(vwfEnabled);
+    look.hover = !look.disabled && HasFlag(vwfHovered);
+    look.pressed = !look.disabled && HasFlag(vwfPressed);
+    look.focused = HasFlag(vwfFocused);
+    Color col = CtrlTextColor(ctrlSurface, look, CtrlRole::PrimaryButton);
+
+    Rect r = ctx.content;
+    float d = (float)DpiScale(kShieldIconDx);
+    float x = (float)(r.x + textPadding.left);
+    float y = (float)r.y + ((float)r.dy - d) / 2.0f;
+    float thick = std::max(d / 12.0f, 1.5f);
+    auto pt = [&](int i) {
+        return Point{(int)(x + kShieldPts[i][0] * d / 24.0f + 0.5f), (int)(y + kShieldPts[i][1] * d / 24.0f + 0.5f)};
+    };
+    for (int i = 0; i + 1 < (int)dimof(kShieldPts); i++) {
+        ctx.gfx->DrawLineAA(pt(i), pt(i + 1), col, thick);
+    }
+}
+
 struct InstallerWnd {
+    WindowBase* win = nullptr;
     HWND hwnd = nullptr;
 
-    HBRUSH hbrBackground = nullptr;
-    Button* btnOptions = nullptr;
-    Button* btnRunSumatra = nullptr;
-    // the only virtual control of this window, painted by us on top of the
-    // frame we draw ourselves
-    VirtRoot* virtRoot = nullptr;
+    VirtButton* btnOptions = nullptr;
+    VirtButton* btnRunSumatra = nullptr;
+    ShieldButton* btnInstall = nullptr;
+    VirtCtrl* message = nullptr;
+    VirtCustom* progress = nullptr;
     VirtText* staticInstDir = nullptr;
     Edit* editInstallationDir = nullptr;
-    Button* btnBrowseDir = nullptr;
+    VirtButton* btnBrowseDir = nullptr;
     Checkbox* checkboxForAllUsers = nullptr;
     Checkbox* checkboxRegisterSearchFilter = nullptr;
     Checkbox* checkboxRegisterPreview = nullptr;
     Checkbox* checkboxRegisterThumbnails = nullptr;
     Checkbox* checkboxReplaceShellHandlers = nullptr;
     Checkbox* checkboxDesktopShortcut = nullptr;
+    // the option controls, shown and hidden together
+    Vec<ILayout*> options;
     int currProgress = 0;
-    Progress* progressBar = nullptr;
-    Button* btnExit = nullptr;
-    Button* btnInstall = nullptr;
-
-    ILayout* layout = nullptr;
-    ILayout* optionsBox = nullptr;
-    HwndSlot* optionsBtnSlot = nullptr;
+    int maxProgress = 1;
 
     bool showOptions = false;
     ThreadHandle hThread = nullptr;
 };
 
+// called on the installer thread: invalidating is safe from any thread
 static void ProgressStep() {
     if (!gWnd) {
         // when extracting with -x we don't create window
         return;
     }
     gWnd->currProgress++;
-    if (gWnd->progressBar) {
-        // possibly dangerous as is called on a thread
-        gWnd->progressBar->SetCurrent(gWnd->currProgress);
+    if (gWnd->progress) {
+        gWnd->progress->Invalidate();
     }
 }
 
-static Checkbox* CreateCheckbox(HWND hwndParent, Str s, bool isChecked) {
-    Checkbox::CreateArgs args;
-    args.parent = hwndParent;
-    args.text = s;
-    args.initialState = isChecked ? Checkbox::State::Checked : Checkbox::State::Unchecked;
-    args.isRtl = IsUIRtl();
+// the field's frame, filled with the accent as far as the installation got
+static void PaintProgress(InstallerWnd* wnd, VirtPaintCtx* ctx) {
+    Rect r = ctx->content;
+    CtrlMetrics m = GetCtrlMetrics(CtrlRole::Field, InstallerFont(), DpiGetForHwnd(wnd->hwnd));
+    m.radius = r.dy / 2;
+    PaintCtrlFrame(ctx->gfx, r, CtrlSurface::Dialog, CtrlRole::Field, m, CtrlLook{});
+    int done = std::min(wnd->currProgress, wnd->maxProgress);
+    int dx = MulDiv(r.dx, done, std::max(wnd->maxProgress, 1));
+    if (dx <= 0) {
+        return;
+    }
+    Rect fill{r.x, r.y, std::max(dx, r.dy), r.dy};
+    if (IsUIRtl()) {
+        fill.x = r.Right() - fill.dx;
+    }
+    ctx->gfx->FillRoundedRect(fill, r.dy / 2, ThemeAccentColor());
+}
 
-    Checkbox* w = new Checkbox();
-    w->Create(args);
-    return w;
+static Checkbox* CreateCheckbox(HWND hwndParent, Str s, bool isChecked) {
+    return NewDlgCheckbox(hwndParent, s, InstallerFont(), isChecked);
 }
 
 // Last Win32 error from WriteInstallerFileRobust (for user-facing messages).
@@ -1118,50 +1187,29 @@ TempStr InstallerShellExtArgsTemp(Flags* cli) {
     return args;
 }
 
+static void UpdateUIForOptionsState(InstallerWnd* wnd);
+static void RelayoutInstaller(InstallerWnd* wnd);
+static void SetShown(ILayout* l, bool show);
+
 static void StartInstallation(InstallerWnd* wnd) {
     gInstallStarted = true;
-
-    // create a progress bar in place of the Options button
-    int dx = DpiScale(GetInstallerWinDx() / 2);
-    Rect rc(0, 0, dx, gButtonDy);
-    rc = HwndMapRectToWindow(rc, wnd->btnOptions->hwnd, wnd->hwnd);
 
     int nInstallationSteps = CountInstallerPayloadFiles(gArchive);
     nInstallationSteps++; // for copying files to installation dir
     nInstallationSteps++; // for writing registry entries
     nInstallationSteps++; // to show progress at the beginning
+    wnd->maxProgress = nInstallationSteps;
 
-    Progress::CreateArgs args;
-    args.initialMax = nInstallationSteps;
-    args.parent = wnd->hwnd;
-    args.isRtl = IsUIRtl();
-
-    wnd->progressBar = new Progress();
-    wnd->progressBar->Create(args);
-    RECT prc = {rc.x, rc.y, rc.x + rc.dx, rc.y + rc.dy};
-    wnd->progressBar->SetBounds(prc);
+    // the progress bar in place of the Options button, the options hidden
+    wnd->showOptions = false;
+    UpdateUIForOptionsState(wnd);
+    SetShown(wnd->btnOptions, false);
+    SetShown(wnd->progress, true);
     // first one to show progress quickly
     ProgressStep();
 
-    // disable the install button and hide the installation options
-    if (wnd->optionsBox) {
-        wnd->optionsBox->SetVisibility(Visibility::Collapse);
-    }
-    if (wnd->staticInstDir) {
-        wnd->staticInstDir->SetIsVisible(false);
-    }
-    DeleteWnd(&wnd->editInstallationDir);
-    DeleteWnd(&wnd->btnBrowseDir);
-    DeleteWnd(&wnd->checkboxForAllUsers);
-    DeleteWnd(&wnd->checkboxRegisterSearchFilter);
-    DeleteWnd(&wnd->checkboxRegisterPreview);
-    DeleteWnd(&wnd->checkboxRegisterThumbnails);
-    DeleteWnd(&wnd->checkboxReplaceShellHandlers);
-    DeleteWnd(&wnd->checkboxDesktopShortcut);
-    DeleteWnd(&wnd->btnOptions);
-
-    SetMsg(Tr("Installation in progress..."), kColorMsgInstallation);
-    HwndRepaintNow(wnd->hwnd);
+    SetMsg(Tr("Installation in progress..."), InstallerMsg::Normal);
+    RelayoutInstaller(wnd);
 
     auto fn = MkFunc0(InstallerThread, &gCliNew);
     wnd->hThread = StartThread(fn, StrL("InstallerThread"));
@@ -1173,9 +1221,7 @@ static void StartInstallation(InstallerWnd* wnd) {
     }
 }
 
-static void OnButtonOptions(InstallerWnd* wnd);
-
-static void OnButtonInstall(InstallerWnd* wnd) {
+static void OnButtonInstall(InstallerWnd* wnd, VirtMouseEvent*) {
     // gInstallStarted is set in StartInstallation because we might not proceed here
     if (gInstallStarted) {
         // I've seen crashes where somehow "Install" button was pressed twice
@@ -1185,10 +1231,6 @@ static void OnButtonInstall(InstallerWnd* wnd) {
     }
 
     Flags* cli = &gCliNew;
-    if (wnd->showOptions) {
-        // hide and disable "Options" button during installation
-        OnButtonOptions(wnd);
-    }
     wnd->btnInstall->SetIsEnabled(false);
 
     // TODO: if needs elevation, this might not have enough prermissions
@@ -1247,7 +1289,7 @@ static void OnButtonExit() {
     }
 }
 
-static void OnButtonStartSumatra() {
+static void OnButtonStartSumatra(VirtMouseEvent*) {
     StartSumatra();
     OnButtonExit();
 }
@@ -1323,24 +1365,19 @@ static void OnInstallationFinished(Flags* cli) {
         return;
     }
 
-    if (gWnd->btnRunSumatra) {
-        HwndSetFocus(gWnd->btnRunSumatra->hwnd);
-    }
-    if (gWnd->btnExit) {
-        HwndSetFocus(gWnd->btnExit->hwnd);
-    }
     RaiseAppWindow(gWnd->hwnd, WindowRaise::Foreground);
 
-    DeleteWnd(&gWnd->btnInstall);
-    DeleteWnd(&gWnd->progressBar);
-    auto isRtl = IsUIRtl();
+    // Start takes Install's place; Enter clicks it
+    SetShown(gWnd->btnInstall, false);
+    SetShown(gWnd->progress, false);
+    gWnd->btnInstall->SetIsDefault(false);
     if (!cli->fastInstall) {
-        gWnd->btnRunSumatra = CreateDefaultButton(gWnd->hwnd, fmt(Tr("Start %s").s, StrL(kAppName)), isRtl);
-        gWnd->btnRunSumatra->onClick = MkFunc0Void(OnButtonStartSumatra);
+        SetShown(gWnd->btnRunSumatra, true);
+        gWnd->btnRunSumatra->SetIsDefault(true);
     }
-    SetMsg(fmt(Tr("Thank you! %s has been installed.").s, StrL(kAppName)), kColorMsgOk);
+    SetMsg(fmt(Tr("Thank you! %s has been installed.").s, StrL(kAppName)), InstallerMsg::Normal);
     gMsgError = gFirstError;
-    HwndRepaintNow(gWnd->hwnd);
+    RelayoutInstaller(gWnd);
 
     if (cli->fastInstall) {
         StartSumatra();
@@ -1349,19 +1386,11 @@ static void OnInstallationFinished(Flags* cli) {
     }
 }
 
-static void ShowAndEnable(ControlBase* w, bool enable) {
-    if (w) {
-        ShowWindow(w->hwnd, enable ? SW_SHOW : SW_HIDE);
-        w->SetIsEnabled(enable);
+// a hidden control takes no room and no Tab stop
+static void SetShown(ILayout* l, bool show) {
+    if (l) {
+        l->SetVisibility(show ? Visibility::Visible : Visibility::Collapse);
     }
-}
-
-static Size SetButtonTextAndResize(Button* b, Str s) {
-    b->SetText(s);
-    Size size = b->GetIdealSize();
-    uint flags = SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED;
-    SetWindowPos(b->hwnd, nullptr, 0, 0, size.dx, size.dy, flags);
-    return size;
 }
 
 static void SetInstallButtonElevationState() {
@@ -1374,10 +1403,11 @@ static void SetInstallButtonElevationState() {
         }
     }
     bool mustElevate = InstallNeedsElevation(dir, forAllUsers || gPrevInstall.allUsers);
-    Button_SetElevationRequiredState(gWnd->btnInstall->hwnd, mustElevate);
+    if (gWnd->btnInstall->shield != mustElevate) {
+        gWnd->btnInstall->shield = mustElevate;
+        RelayoutInstaller(gWnd);
+    }
 }
-
-static void RelayoutInstaller(InstallerWnd* wnd);
 
 static void ForAllUsersStateChanged() {
     Flags* cli = &gCliNew;
@@ -1394,49 +1424,21 @@ static void ForAllUsersStateChanged() {
 }
 
 static void RelayoutInstaller(InstallerWnd* wnd) {
-    if (!wnd || !wnd->layout || !wnd->hwnd) {
+    if (!wnd || !wnd->win || !wnd->hwnd) {
         return;
     }
-    DpiSetFromHwnd(wnd->hwnd);
-    Rect rc = HwndClientRect(wnd->hwnd);
-    if (rc.IsEmpty()) {
-        return;
-    }
-    Visibility optVis = wnd->showOptions ? Visibility::Visible : Visibility::Hidden;
-    if (wnd->optionsBox) {
-        wnd->optionsBox->SetVisibility(optVis);
-    }
-    if (wnd->staticInstDir) {
-        wnd->staticInstDir->SetVisibility(optVis);
-    }
-    LayoutToSize(wnd->layout, rc.Size());
-    wnd->layout->SetBounds(rc);
-    if (!wnd->virtRoot) {
-        wnd->virtRoot = new VirtRoot(wnd->hwnd);
-    }
-    wnd->virtRoot->bounds = rc;
-    Vec<VirtCtrl*> tops;
-    CollectVirtCtrls(wnd->layout, tops);
-    wnd->virtRoot->SetTops(tops);
+    wnd->win->DoLayout();
+    HwndRepaintNow(wnd->hwnd);
 }
 
+// the options and the message share the middle: one of them shows
 static void UpdateUIForOptionsState(InstallerWnd* wnd) {
     bool showOpts = wnd->showOptions;
-
-    if (wnd->staticInstDir) {
-        wnd->staticInstDir->SetVisibility(showOpts ? Visibility::Visible : Visibility::Hidden);
+    for (ILayout* l : wnd->options) {
+        SetShown(l, showOpts);
     }
-    ShowAndEnable(wnd->editInstallationDir, showOpts);
-    ShowAndEnable(wnd->btnBrowseDir, showOpts);
+    SetShown(wnd->message, !showOpts);
 
-    ShowAndEnable(wnd->checkboxForAllUsers, showOpts);
-    ShowAndEnable(wnd->checkboxRegisterSearchFilter, showOpts);
-    ShowAndEnable(wnd->checkboxRegisterPreview, showOpts);
-    ShowAndEnable(wnd->checkboxRegisterThumbnails, showOpts);
-    ShowAndEnable(wnd->checkboxReplaceShellHandlers, showOpts);
-    ShowAndEnable(wnd->checkboxDesktopShortcut, showOpts);
-
-    auto* btnOptions = wnd->btnOptions;
     //[ ACCESSKEY_GROUP Installer
     //[ ACCESSKEY_ALTERNATIVE // ideally, the same access key is used for both
     auto s = Tr("&Options");
@@ -1444,20 +1446,14 @@ static void UpdateUIForOptionsState(InstallerWnd* wnd) {
         //| ACCESSKEY_ALTERNATIVE
         s = Tr("Hide &Options");
     }
-    Size sz = SetButtonTextAndResize(btnOptions, s);
-    if (wnd->optionsBtnSlot) {
-        wnd->optionsBtnSlot->dx = sz.dx;
-        wnd->optionsBtnSlot->dy = sz.dy;
-    }
+    wnd->btnOptions->SetText(s);
     //] ACCESSKEY_ALTERNATIVE
     //] ACCESSKEY_GROUP Installer
 
     RelayoutInstaller(wnd);
-    HwndRepaintNow(wnd->hwnd);
-    HwndSetFocus(btnOptions->hwnd);
 }
 
-static void OnButtonOptions(InstallerWnd* wnd) {
+static void OnButtonOptions(InstallerWnd* wnd, VirtMouseEvent*) {
     // toggle options ui
     wnd->showOptions = !wnd->showOptions;
     UpdateUIForOptionsState(wnd);
@@ -1517,7 +1513,7 @@ static TempStr BrowseForFolderTemp(HWND hwnd, Str initialFolderA, Str caption) {
     return ToUtf8Temp(buf);
 }
 
-static void OnButtonBrowse(InstallerWnd* wnd) {
+static void OnButtonBrowse(InstallerWnd* wnd, VirtMouseEvent*) {
     auto* editDir = wnd->editInstallationDir;
     TempStr installDir = HwndGetTextTemp(editDir->hwnd);
 
@@ -1529,7 +1525,7 @@ static void OnButtonBrowse(InstallerWnd* wnd) {
     auto caption = fmt(Tr("Select the folder where %s should be installed:").s, StrL(kAppName));
     TempStr installPath = BrowseForFolderTemp(wnd->hwnd, installDir, caption);
     if (len(installPath) == 0) {
-        HwndSetFocus(wnd->btnBrowseDir->hwnd);
+        wnd->win->SetFocusTo(wnd->btnBrowseDir);
         return;
     }
 
@@ -1544,14 +1540,6 @@ static void OnButtonBrowse(InstallerWnd* wnd) {
     EditSetFocus(editDir);
 }
 
-static void SetTabOrder(HWND* hwnds, int nHwnds) {
-    for (int i = 0; i < nHwnds; i++) {
-        HWND hNew = hwnds[i];
-        HWND hOld = hwnds[(i + 1) % nHwnds];
-        SetWindowPos(hOld, hNew, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
-    }
-}
-
 //[ ACCESSKEY_GROUP Installer
 static void CreateInstallerWindowControls(InstallerWnd* wnd, Flags* cli) {
     logf(
@@ -1564,19 +1552,28 @@ static void CreateInstallerWindowControls(InstallerWnd* wnd, Flags* cli) {
     bool showOptions = false;
 
     HWND hwnd = wnd->hwnd;
-    int margin = DpiScale(kInstallerWinMargin);
-    bool isRtl = IsUIRtl();
+    PlatformFont* font = InstallerFont();
     bool showInstallButton = !cli->fastInstall;
 
-    wnd->btnInstall = CreateDefaultButton(hwnd, fmt(Tr("Install %s").s, StrL(kAppName)), isRtl);
-    wnd->btnInstall->onClick = MkFunc0(OnButtonInstall, wnd);
-    ShowAndEnable(wnd->btnInstall, showInstallButton);
+    wnd->btnInstall = new ShieldButton(fmt(Tr("Install %s").s, StrL(kAppName)), font);
+    wnd->btnInstall->ctrlButton = CtrlButton::Primary;
+    ApplyCtrlStyle(wnd->btnInstall, CtrlSurface::Dialog, font, DpiGetForHwnd(hwnd));
+    wnd->btnInstall->SetIsDefault(showInstallButton);
+    wnd->btnInstall->onClick = MkFunc1(OnButtonInstall, wnd);
+    SetShown(wnd->btnInstall, showInstallButton);
 
-    wnd->btnOptions = CreateDefaultButton(hwnd, Tr("&Options"), isRtl);
-    wnd->btnOptions->onClick = MkFunc0(OnButtonOptions, wnd);
-    Size optSz = wnd->btnOptions->GetIdealSize();
-    gButtonDy = optSz.dy;
-    gBottomPartDy = gButtonDy + (margin * 2);
+    wnd->btnRunSumatra = NewDlgButton(hwnd, fmt(Tr("Start %s").s, StrL(kAppName)), font, CtrlButton::Primary);
+    wnd->btnRunSumatra->SetIsDefault(false);
+    wnd->btnRunSumatra->onClick = MkFunc1Void(OnButtonStartSumatra);
+    SetShown(wnd->btnRunSumatra, false);
+
+    wnd->btnOptions = NewDlgButton(hwnd, Tr("&Options"), font, CtrlButton::Secondary);
+    wnd->btnOptions->onClick = MkFunc1(OnButtonOptions, wnd);
+
+    wnd->progress = new VirtCustom();
+    wnd->progress->idealSize = {0, DpiScale(kProgressDy)};
+    wnd->progress->onPaint = MkFunc1(PaintProgress, wnd);
+    SetShown(wnd->progress, false);
 
     // only show these if the CPU arch of DLL and OS match
     // (assuming that the installer has the same CPU arch as its content!)
@@ -1636,212 +1633,90 @@ static void CreateInstallerWindowControls(InstallerWnd* wnd, Flags* cli) {
         wnd->checkboxForAllUsers->onStateChanged = MkFunc0Void(ForAllUsersStateChanged);
     }
 
-    wnd->btnBrowseDir = CreateDefaultButton(hwnd, StrL("&..."), isRtl);
-    wnd->btnBrowseDir->onClick = MkFunc0(OnButtonBrowse, wnd);
+    wnd->btnBrowseDir = NewDlgButton(hwnd, StrL("&..."), font, CtrlButton::Secondary);
+    wnd->btnBrowseDir->onClick = MkFunc1(OnButtonBrowse, wnd);
 
-    Edit::CreateArgs eargs;
-    eargs.parent = hwnd;
-    eargs.withBorder = true;
-    eargs.isRtl = IsUIRtl();
+    wnd->editInstallationDir = NewDlgEdit(hwnd, font, cli->installDir, 0);
 
-    wnd->editInstallationDir = new Edit();
-    wnd->editInstallationDir->Create(eargs);
-    wnd->editInstallationDir->SetText(cli->installDir);
+    Str label = fmt(Tr("Install %s in &folder:").s, StrL(kAppName));
+    wnd->staticInstDir = NewVirtText({.s = label, .font = font, .isRtl = IsUIRtl(), .prefix = true});
 
-    wnd->staticInstDir = NewVirtText({
-        .s = fmt(Tr("Install %s in &folder:").s, StrL(kAppName)),
-        .font = GetDefaultGuiFont(),
-        .textColor = kColBlack,
-        .isRtl = IsUIRtl(),
-        .prefix = true,
-    });
+    HBox* dirRow = NewDlgRow();
+    dirRow->AddChild(wnd->editInstallationDir, 1);
+    dirRow->AddChild(wnd->btnBrowseDir);
 
-    int gap = DpiScale(4);
-    int editDy = wnd->editInstallationDir->GetIdealSize().dy;
-    int browseDx = editDy;
-
-    auto* dirRow = new HBox();
-    dirRow->alignCross = CrossAxisAlign::CrossCenter;
-    dirRow->gap = GetDefaultGuiFont()->averageCharWidth;
-    dirRow->AddChild(new HwndSlot(wnd->editInstallationDir->hwnd, DpiScale(80), editDy), 1);
-    dirRow->AddChild(new HwndSlot(wnd->btnBrowseDir->hwnd, browseDx, browseDx));
-
-    auto addCheck = [&](Checkbox* cb, VBox* box) {
-        if (!cb) {
-            return;
-        }
-        box->AddChild(new HwndSlot(cb->hwnd, 0, cb->GetIdealSize().dy));
-    };
-
+    // the options sit at the bottom of the middle, above the footer
     auto* opts = new VBox();
     opts->alignCross = CrossAxisAlign::Stretch;
-    opts->AddChild(wnd->staticInstDir);
-    opts->AddChild(new Spacer(0, DpiScale(2)));
+    opts->gap = DpiScale(kToolDlgFilesPadDy / 2);
+    auto addOption = [&](ILayout* l) {
+        if (!l) {
+            return;
+        }
+        opts->AddChild(l);
+        VecAppend(wnd->options, l);
+    };
+    addOption(wnd->staticInstDir);
     opts->AddChild(dirRow);
-    opts->AddChild(new Spacer(0, gap + margin));
-    addCheck(wnd->checkboxForAllUsers, opts);
-    addCheck(wnd->checkboxRegisterSearchFilter, opts);
-    addCheck(wnd->checkboxDesktopShortcut, opts);
-    addCheck(wnd->checkboxRegisterPreview, opts);
-    addCheck(wnd->checkboxRegisterThumbnails, opts);
-    addCheck(wnd->checkboxReplaceShellHandlers, opts);
-    wnd->optionsBox = new Padding(opts, Insets{0, margin, 0, margin});
+    VecAppend(wnd->options, wnd->editInstallationDir);
+    VecAppend(wnd->options, wnd->btnBrowseDir);
+    addOption(wnd->checkboxForAllUsers);
+    addOption(wnd->checkboxRegisterSearchFilter);
+    addOption(wnd->checkboxDesktopShortcut);
+    addOption(wnd->checkboxRegisterPreview);
+    addOption(wnd->checkboxRegisterThumbnails);
+    addOption(wnd->checkboxReplaceShellHandlers);
+    ILayout* optionsBox = new Padding(opts, DpiScaledInsets(0, kToolDlgPadDx));
 
-    // options sit at the bottom of the branded area, above the button row
-    auto* overlay = new Overlay();
-    overlay->AddChild(wnd->optionsBox, CrossAxisAlign::Stretch, CrossAxisAlign::CrossEnd);
+    HBox* footer = NewDlgRow();
+    footer->AddChild(wnd->btnOptions);
+    footer->AddChild(wnd->progress, 1);
+    footer->AddChild(new Spacer(0, 0), 1);
+    footer->AddChild(wnd->btnRunSumatra);
+    footer->AddChild(wnd->btnInstall);
 
-    Size instSz = wnd->btnInstall->GetIdealSize();
-    auto* bottom = new HBox();
-    bottom->alignCross = CrossAxisAlign::CrossCenter;
-    bottom->gap = GetDefaultGuiFont()->averageCharWidth;
-    wnd->optionsBtnSlot = new HwndSlot(wnd->btnOptions->hwnd, optSz.dx, optSz.dy);
-    bottom->AddChild(wnd->optionsBtnSlot);
-    bottom->AddChild(new Spacer(0, 0), 1);
-    if (showInstallButton) {
-        bottom->AddChild(new HwndSlot(wnd->btnInstall->hwnd, instSz.dx, instSz.dy));
-    }
-
-    auto* root = new VBox();
-    root->alignCross = CrossAxisAlign::Stretch;
-    root->AddChild(overlay, 1);
-    root->AddChild(new Padding(bottom, Insets{margin, margin, margin, margin}));
-    wnd->layout = root;
+    wnd->message = NewInstallerMessage();
+    wnd->win->layout = NewInstallerLayout(wnd->message, optionsBox, footer);
 
     wnd->showOptions = showOptions;
     UpdateUIForOptionsState(wnd);
-
-    HWND hwnds[10] = {};
-    int nHwnds = 0;
-    if (showInstallButton) {
-        hwnds[nHwnds++] = wnd->btnInstall->hwnd;
-    }
-    hwnds[nHwnds++] = wnd->editInstallationDir->hwnd;
-    hwnds[nHwnds++] = wnd->btnBrowseDir->hwnd;
-    hwnds[nHwnds++] = wnd->checkboxForAllUsers->hwnd;
-    if (wnd->checkboxRegisterSearchFilter) {
-        hwnds[nHwnds++] = wnd->checkboxRegisterSearchFilter->hwnd;
-    }
-    hwnds[nHwnds++] = wnd->checkboxDesktopShortcut->hwnd;
-    if (wnd->checkboxRegisterPreview) {
-        hwnds[nHwnds++] = wnd->checkboxRegisterPreview->hwnd;
-    }
-    if (wnd->checkboxRegisterThumbnails) {
-        hwnds[nHwnds++] = wnd->checkboxRegisterThumbnails->hwnd;
-    }
-    if (wnd->checkboxReplaceShellHandlers) {
-        hwnds[nHwnds++] = wnd->checkboxReplaceShellHandlers->hwnd;
-    }
-    hwnds[nHwnds++] = wnd->btnOptions->hwnd;
-    SetTabOrder(hwnds, nHwnds);
-
     SetInstallButtonElevationState();
-    HwndSetFocus(showInstallButton ? wnd->btnInstall->hwnd : wnd->btnOptions->hwnd);
 }
 //] ACCESSKEY_GROUP Installer
 
-static LRESULT CALLBACK WndProcInstallerFrame(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
-    DpiScope dpiScope(hwnd);
-    bool handled;
-
-    LRESULT res = 0;
-    res = TryReflectMessages(hwnd, msg, wp, lp);
-    if (res) {
-        return res;
-    }
-
-    switch (msg) {
-        case WM_CTLCOLORSTATIC: {
-            if (gWnd->hbrBackground == nullptr) {
-                gWnd->hbrBackground = CreateSolidBrush(MkRgb(0xff, 0xf2, 0));
-            }
-            HDC hdc = (HDC)wp;
-            SetTextColor(hdc, kColBlack);
-            SetBkMode(hdc, TRANSPARENT);
-            return (LRESULT)gWnd->hbrBackground;
-        }
-
-        case WM_DESTROY:
-            gWnd->staticInstDir = nullptr;
-            gWnd->optionsBox = nullptr;
-            gWnd->optionsBtnSlot = nullptr;
-            delete gWnd->layout;
-            gWnd->layout = nullptr;
-            delete gWnd->virtRoot;
-            gWnd->virtRoot = nullptr;
-            PostQuitMessage(0);
+static void OnInstallerWndProc(InstallerWnd* wnd, WindowBase::WndProcEvent* ev) {
+    InstallerOnSettingChange(ev->msg, ev->lparam);
+    switch (ev->msg) {
+        case kWmAppStartInstallation:
+            StartInstallation(wnd);
+            RaiseAppWindow(ev->hwnd, WindowRaise::Foreground);
+            ev->didHandle = true;
             break;
 
-        case WM_ERASEBKGND:
-            return TRUE;
-
-        case WM_PAINT: {
-            OnPaintFrame(hwnd, gWnd->showOptions, gWnd->virtRoot);
-            break;
-        }
-
-        case WM_COMMAND: {
-            handled = InstallerWmCommand(wp, OnButtonExit);
-            if (!handled) {
-                return DefWindowProc(hwnd, msg, wp, lp);
-            }
-            break;
-        }
-
-        case kWmAppStartInstallation: {
-            StartInstallation(gWnd);
-            RaiseAppWindow(hwnd, WindowRaise::Foreground);
-            break;
-        }
-
-        case kWmAppInstallationFinished: {
+        case kWmAppInstallationFinished:
             OnInstallationFinished(&gCliNew);
+            ev->didHandle = true;
             break;
-        }
 
-        default:
-            return DefWindowProc(hwnd, msg, wp, lp);
+        case kWmAppShowOptions:
+            if (!wnd->showOptions && !gInstallStarted) {
+                OnButtonOptions(wnd, nullptr);
+            }
+            ev->result = wnd->btnOptions->BoundsInWindow().y;
+            ev->didHandle = true;
+            break;
     }
-
-    return 0;
 }
-
-constexpr const WCHAR* kInstallerWindowClassName = L"SUMATRA_PDF_INSTALLER_FRAME";
 
 static bool CreateInstallerWnd(Flags* cli) {
     gWnd = new InstallerWnd();
-    {
-        WNDCLASSEX wcex{};
-
-        FillWndClassEx(wcex, kInstallerWindowClassName, WndProcInstallerFrame);
-        auto* h = GetModuleHandleW(nullptr);
-        WCHAR* resName = MAKEINTRESOURCEW(GetAppIconID());
-        wcex.hIcon = LoadIconW(h, resName);
-
-        RegisterClassExW(&wcex);
-    }
-
+    gWnd->win = new WindowBase();
+    gWnd->win->onWndProc = MkFunc1(OnInstallerWndProc, gWnd);
     TempStr title = fmt(Tr("%s %s Installer").s, StrL(kAppName), StrL(CURR_VERSION_STRA));
-    DWORD exStyle = 0;
-    if (trans::IsCurrLangRtl()) {
-        exStyle = WS_EX_LAYOUTRTL;
-    }
-    WStr winCls = kInstallerWindowClassName;
-    int x = CW_USEDEFAULT;
-    int y = CW_USEDEFAULT;
-    int dx = GetInstallerWinDx();
-    int dy = kInstallerWinDy;
-    DWORD dwStyle = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN;
-    HMODULE h = GetModuleHandleW(nullptr);
-    WCHAR* titleW = CWStrTemp(title);
-    HWND hwnd = CreateWindowExW(exStyle, winCls.s, titleW, dwStyle, x, y, dx, dy, nullptr, nullptr, h, nullptr);
-    if (!hwnd) {
+    if (!CreateInstallerFrame(gWnd->win, title)) {
         return false;
     }
-    gWnd->hwnd = hwnd;
-    DpiSetFromHwnd(hwnd);
-    DpiScale(dx, dy);
-    HwndResizeClientSize(hwnd, dx, dy);
+    gWnd->hwnd = gWnd->win->hwnd;
     CreateInstallerWindowControls(gWnd, cli);
     return true;
 }
@@ -1852,54 +1727,30 @@ static bool CreateInstallerWindow(Flags* cli) {
         return false;
     }
     auto autoStartInstall = cli->runInstallNow || cli->fastInstall;
-    // TODO: gHwndFrame is shared between installer and uninstaller windows
-    gHwndFrame = gWnd->hwnd;
     if (autoStartInstall) {
         PostMessageW(gWnd->hwnd, kWmAppStartInstallation, 0, 0);
     }
 
     SetDefaultMsg();
-
-    HwndCenterDialog(gWnd->hwnd);
-    ShowAppWindow(gWnd->hwnd, SW_SHOW);
-
+    ShowInstallerFrame(gWnd->win, gWnd->win->layout);
     return true;
 }
 
-// inspired by http://engineering.imvu.com/2010/11/24/how-to-write-an-interactive-60-hz-desktop-application/
-static int RunApp() {
-    MSG msg;
-    FrameTimeoutCalculator ftc(60);
-    auto t = TimeGet();
-    for (;;) {
-        const DWORD timeout = ftc.GetTimeoutInMilliseconds();
-        DWORD res = WAIT_TIMEOUT;
-        if (timeout > 0) {
-            res = MsgWaitForMultipleObjects(0, nullptr, TRUE, timeout, QS_ALLINPUT);
-        }
-        if (res == WAIT_TIMEOUT) {
-            AnimStep();
-            ftc.Step();
-        }
+static TimeStamp gLastPossibleCheck;
 
-        while (PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE)) {
-            if (msg.message == WM_QUIT) {
-                return (int)msg.wParam;
-            }
-            if (!IsDialogMessage(gWnd->hwnd, &msg)) {
-                TranslateMessage(&msg);
-                DispatchMessage(&msg);
-            }
-        }
-        // check if there are processes that need to be closed but
-        // not more frequently than once per ten seconds and
-        // only before (un)installation starts.
-        auto dur = TimeSinceInMs(t);
-        if (!gInstallStarted && dur > 10000) {
-            CheckInstallUninstallPossible(true);
-            t = TimeGet();
-        }
+// Before the installation starts, asks again for processes using the
+// installation to be closed, at most once per ten seconds
+static void CheckPossibleIfDue() {
+    if (gInstallStarted || TimeSinceInMs(gLastPossibleCheck) <= kTenSecondsInMs) {
+        return;
     }
+    CheckInstallUninstallPossible(true);
+    gLastPossibleCheck = TimeGet();
+}
+
+static int RunApp() {
+    gLastPossibleCheck = TimeGet();
+    return RunInstallerLoop(gWnd->hwnd, MkFunc0Void(CheckPossibleIfDue));
 }
 
 static void ShowNoEmbeddedFiles(Str msg) {

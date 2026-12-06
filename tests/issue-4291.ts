@@ -32,6 +32,8 @@ const INSTALLER_CLASS = USE_NG ? "GpuiSystemMonitor" : "SUMATRA_PDF_INSTALLER_FR
 const PROBE_CLASS = "SUMATRA_INSTALLER_PROBE";
 // ng Installer.cpp kInstallerToggleAllUsers
 const TOGGLE_ALL_USERS = 0x8000 + 45;
+// orig Installer.h kWmAppShowOptions
+const SHOW_OPTIONS = 0x8000 + 44;
 const BM_CLICK = 0x00f5;
 const ALL_USERS_LABEL = "all users";
 const QUIT_TIMEOUT_MS = 15000;
@@ -71,12 +73,11 @@ function childOf(frame: number, cls: string, label?: string): number {
 // orig: the options rows, then click the "all users" checkbox
 async function origToggleAllUsers(frame: number): Promise<string> {
   const edit = childOf(frame, "Edit");
-  const opts = childOf(frame, "Button", "options");
-  if (!edit || !opts) {
-    throw new Error("issue-4291: installer window lacks the Options button or the directory edit");
+  if (!edit) {
+    throw new Error("issue-4291: installer window lacks the directory edit");
   }
   if (!isWindowVisible(edit)) {
-    postMessage(opts, BM_CLICK, 0, 0);
+    postMessage(frame, SHOW_OPTIONS, 0, 0);
     if (!(await pollUntil(5000, () => (isWindowVisible(edit) ? true : undefined)))) {
       throw new Error("issue-4291: Options did not show the directory edit");
     }

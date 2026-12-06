@@ -996,11 +996,11 @@ static void SetCloseProcessMsg() {
         }
     }
     TempStr s = fmt(Tr("Close %s to continue.").s, procNames);
-    SetMsg(s, kColorMsgFailed);
+    SetMsg(s, InstallerMsg::Failed);
 }
 
 void SetDefaultMsg() {
-    SetMsg(gDefaultMsg, kColorMsgWelcome);
+    SetMsg(gDefaultMsg, InstallerMsg::Normal);
 }
 
 bool CheckInstallUninstallPossible(bool silent) {
@@ -1074,12 +1074,6 @@ void RemoveInstalledFiles() {
     }
     bool ok = dir::RemoveAll(dir);
     logf("RemoveInstalledFiles(): removed dir '%s', ok = %d\n", dir, (int)ok);
-}
-
-void AnimStep() {
-    if (IsRevealingLettersAnimRunning()) {
-        RevealingLettersAnim();
-    }
 }
 
 Str gMsgError;

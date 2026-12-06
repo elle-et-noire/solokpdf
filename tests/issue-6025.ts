@@ -1,8 +1,7 @@
 // #6025: installer SUMATRAPDF letters overflowed the window at 150% on
-// Windows 7. GDI+ Font UnitPoint used a different DPI than DpiScale() of the
-// already-sized window. 75% is the revert detector on a 96-DPI machine: GDI+
-// stays at 96 while our layout DPI is 72, so UnitPoint letters stay large and
-// clip; UnitPixel + DpiGet() shrinks them with the window.
+// Windows 7: their font used a different DPI than the already-sized window.
+// The header is now the app's brand (ADR-044); at 75%, 100%, 150% and legacy
+// 150% it must still be painted inside the window, which must scale with DPI.
 //
 // Run: bun tests/issue-6025.ts [--no-build]
 // Needs the regular (non-static) exe: SumatraPDF-static embeds no installer payload.
@@ -27,48 +26,38 @@ import {
 
 const INSTALLER_CLASS = USE_NG ? "GpuiSystemMonitor" : "SUMATRA_PDF_INSTALLER_FRAME";
 
-function isInstallerYellow(b: number, g: number, r: number): boolean {
-  return r > 230 && g > 210 && b < 50;
-}
-
 function pixelAt(data: Uint8Array, w: number, x: number, y: number): [number, number, number] {
   const i = (y * w + x) * 4;
   return [data[i]!, data[i + 1]!, data[i + 2]!];
 }
 
-function lettersFit(label: string, data: Uint8Array, w: number, h: number): boolean {
-  let letterRow = -1;
+// anti-aliased text differs from the background by more than this, summed over channels
+const BG_TOLERANCE = 24;
+
+// the band's painted content (anything not the background of its top-left
+// pixel) stays inside the window's margins; false while nothing is painted
+function headerFits(label: string, data: Uint8Array, w: number, h: number): boolean {
+  const bg = pixelAt(data, w, 0, 0);
   let left = w;
   let right = -1;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
-      const [b, g, r] = pixelAt(data, w, x, y);
-      if (isInstallerYellow(b, g, r)) {
+      const px = pixelAt(data, w, x, y);
+      const diff = Math.abs(px[0] - bg[0]) + Math.abs(px[1] - bg[1]) + Math.abs(px[2] - bg[2]);
+      if (diff <= BG_TOLERANCE) {
         continue;
       }
-      if (letterRow < 0) {
-        letterRow = y;
-      }
-      if (y === letterRow) {
-        if (x < left) {
-          left = x;
-        }
-        if (x > right) {
-          right = x;
-        }
-      }
-    }
-    if (letterRow >= 0 && y > letterRow) {
-      break;
+      left = Math.min(left, x);
+      right = Math.max(right, x);
     }
   }
-  if (letterRow < 0) {
+  if (right < 0) {
     return false;
   }
   const margin = Math.max(4, Math.round(w * 0.015));
   if (left < margin || right > w - 1 - margin) {
     throw new Error(
-      `issue-6025 ${label}: letters overflow the window (left=${left} right=${right} w=${w} margin=${margin})`,
+      `issue-6025 ${label}: the header overflows the window (left=${left} right=${right} w=${w} margin=${margin})`,
     );
   }
   return true;
@@ -119,7 +108,7 @@ async function runAtDpi(dpiPercent: number, installDir: string, legacy = false):
     for (;;) {
       try {
         const band = await captureLogoBand(hwnd);
-        if (lettersFit(label, band.data, band.w, band.h)) {
+        if (headerFits(label, band.data, band.w, band.h)) {
           break;
         }
         lastError = null;
@@ -130,7 +119,7 @@ async function runAtDpi(dpiPercent: number, installDir: string, legacy = false):
         if (lastError) {
           throw lastError;
         }
-        throw new Error(`issue-6025 ${label}: no installer letters painted in the logo band`);
+        throw new Error(`issue-6025 ${label}: no installer header painted in the logo band`);
       }
       await sleep(50);
     }
@@ -148,7 +137,7 @@ async function runAtDpi(dpiPercent: number, installDir: string, legacy = false):
 
 export async function testit(): Promise<void> {
   if (IS_MAC) {
-    console.log("SKIP issue-6025: the installer is a Win32 window and the check reads its logo pixels");
+    console.log("SKIP issue-6025: the installer is a Win32 window and the check reads its header pixels");
     return;
   }
   if (/static/i.test(basename(EXE))) {
@@ -161,9 +150,8 @@ export async function testit(): Promise<void> {
   mkdirSync(installDir, { recursive: true });
 
   const width100 = await runAtDpi(100, installDir);
-  // 75% overflows with the old UnitPoint fonts on a 96-DPI machine.
   await runAtDpi(75, installDir);
-  // 150% is the scale reported in the issue; letters must still fit.
+  // 150% is the scale reported in the issue
   await runAtDpi(150, installDir);
   // Windows 7 has neither GetDpiForMonitor nor GetDpiForWindow. Its system DPI
   // must be read from the desktop DC instead of falling back to 96.

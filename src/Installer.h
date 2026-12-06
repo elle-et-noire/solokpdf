@@ -1,8 +1,6 @@
 /* Copyright 2022 the SumatraPDF project authors (see AUTHORS file).
    License: GPLv3 */
 
-struct VirtRoot;
-
 constexpr int kInstallerWinDy = 340;
 
 // DWORD 0|1 in the uninstall key: whether the install created a desktop shortcut
@@ -32,41 +30,38 @@ struct PreviousInstallationInfo {
     ~PreviousInstallationInfo();
 };
 
-// This is the height of the lower part
-extern int gBottomPartDy;
-
-extern int gButtonDy;
-
 constexpr int kWmAppInstallationFinished = (WM_APP + 1);
 constexpr int kWmAppStartInstallation = (WM_APP + 2);
+// tests: shows the options; returns the footer's top in client pixels
+constexpr int kWmAppShowOptions = (WM_APP + 44);
 
 extern Str gFirstError;
 extern Str gDefaultMsg;
 extern HWND gHwndFrame;
 extern Str gMsgError;
 
-extern Gdiplus::Color kColorMsgWelcome;
-extern Gdiplus::Color kColorMsgOk;
-extern Gdiplus::Color kColorMsgInstallation;
-extern Gdiplus::Color kColorMsgFailed;
-extern Gdiplus::Color gCol1;
-extern Gdiplus::Color gCol1Shadow;
-extern Gdiplus::Color gCol2;
-extern Gdiplus::Color gCol2Shadow;
-extern Gdiplus::Color gCol3;
-extern Gdiplus::Color gCol3Shadow;
-extern Gdiplus::Color gCol4;
-extern Gdiplus::Color gCol4Shadow;
-extern Gdiplus::Color gCol5;
-extern Gdiplus::Color gCol5Shadow;
+enum class InstallerMsg {
+    Normal,
+    Failed,
+};
 
-// virt: the window's virtual controls, painted on top of the frame (can be null)
-void OnPaintFrame(HWND hwnd, bool skipMessage, VirtRoot* virt = nullptr);
-void AnimStep();
+struct ILayout;
+struct HBox;
+struct VirtCtrl;
+struct PlatformFont;
+struct WindowBase;
+
+bool CreateInstallerFrame(WindowBase* w, Str title);
+void ShowInstallerFrame(WindowBase* w, ILayout* layout);
+ILayout* NewInstallerLayout(VirtCtrl* message, ILayout* options, HBox* footer);
+VirtCtrl* NewInstallerMessage();
+PlatformFont* InstallerFont();
+void InstallerOnSettingChange(UINT msg, LPARAM lp);
+int RunInstallerLoop(HWND hwnd, const Func0& idle);
 
 void NotifyFailed(Str msg);
 
-void SetMsg(Str msg, Gdiplus::Color color);
+void SetMsg(Str msg, InstallerMsg kind);
 void SetDefaultMsg();
 
 int KillProcessesWithModule(Str modulePath, bool waitUntilTerminated);
@@ -129,6 +124,5 @@ void ReRegisterFileAssociations();
 void LogNonDefaultRegisteredExtensions();
 void CollectNonDefaultRegisteredExtensions(StrVec& out);
 void LaunchDefaultAppDialogForExtension(HWND hwnd, Str ext);
-bool InstallerWmCommand(WPARAM wp, void (*onExit)());
 int RunInstaller();
 int RunUninstaller();

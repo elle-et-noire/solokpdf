@@ -8,7 +8,7 @@ E21 の色方針、E19 の描画結果、E22 のキャッシュ、E18 の読み�
 
 SolokPDF の Win32 ビルドは `SolokPDF.exe`、`SOLOK_PDF_FRAME`、DDE サービス `SOLOKPDF`（トピック `control`）を使う。通常のインスタンス再利用はアプリ名と実行ファイル・設定ディレクトリの組で前のプロセスを特定する。`-reuse-instance` と `-dde` はフレームクラスで宛先を探す。 [ADR-007 の決定](adr/007-separate-solokpdf-identity.md#決定)
 
-設定は `SolokPDF-settings.txt` に保存する。インストール版の既定は `%LOCALAPPDATA%\SolokPDF`、ポータブル版は書き込み可能な実行ファイルのディレクトリ。`-appdata` で上書きできる。ログなどのビルド別データは `%LOCALAPPDATA%\SolokPDF-data` に置く。インストーラーが旧 Roaming からコピーする設定も SolokPDF のファイル名に限り、コピー先に設定があれば保持する。上流の更新確認・適用は無効にし、設定形式は維持する。
+設定は `SolokPDF-settings.txt` に保存する。インストール版の既定は `%LOCALAPPDATA%\SolokPDF`、ポータブル版は書き込み可能な実行ファイルのディレクトリ。`-appdata` で上書きできる。ログなどのビルド別データは `%LOCALAPPDATA%\SolokPDF-data` に置く。インストーラーが旧 Roaming からコピーする設定も SolokPDF のファイル名に限り、コピー先に設定があれば保持する。インストーラーとアンインストーラーは窓のテーマと UI フォントのために設定を読むだけで、書かない（ADR-044）。上流の更新確認・適用は無効にし、設定形式は維持する。
 
 既定アプリ候補の登録、Open With、アンインストール情報にはアプリ名を使う。QuickLook のクラス・ミューテックス・自動起動名、プレビューのログも SolokPDF 用。 [機能](features.md#portable-identity) · [共存の照合](adr/inventory.md#sumatrapdf-との共存の照合)
 

@@ -310,6 +310,15 @@ SolokPDF disables upstream update checks, commands and settings UI. Existing
   `-replace-shell-handlers` with `-with-preview`, `-with-thumbnails` or
   `-with-filter` for the same choice. The option applies to the installation's
   registry scope.
+- The installer and the uninstaller draw in the theme and UI font of the
+  installed app's settings (`-appdata`'s if given), Theme = System following
+  Windows, and never write that file (ADR-044). Their header is About's logo
+  and name over the version; buttons, check boxes and the folder field are the
+  dialogs' own; a failure shows in the warning colors, progress as a yellow
+  bar, and Install draws Lucide's shield when installing needs elevation
+  (before: upstream's yellow window with Impact letters and Windows' controls).
+  logview draws in gui/'s system palette with the same controls and the
+  dialogs' default font; it reads no settings.
 - Copyright/license files remain unchanged. The package includes root notices,
   vendored license files and all PDFium `licenses/` texts plus the pin manifest.
   MuPDF and its AGPL obligations remain because the fallback/library remain.
@@ -539,7 +548,7 @@ field's color when on (ADR-026; black or white where the field's color
 stands out less than 3:1). Keyboard focus, shown after keyboard use as in
 Windows, turns the outline into the accent ring. The label is drawn as
 Windows draws it, the mnemonic underlined after Alt (before: Windows' check
-boxes in Light, darkmodelib's in Dark). The Installer keeps Windows'.
+boxes in Light, darkmodelib's in Dark). So do the installer's.
 Configure Restricted Use's rows show the same box, and its buttons take the
 chrome's button look on the dialog (before: a 13 DIP outline with a drawn
 check, and gray filled buttons).

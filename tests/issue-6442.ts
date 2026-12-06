@@ -13,7 +13,7 @@
 import { mkdirSync, rmSync } from "node:fs";
 import { basename } from "node:path";
 import { IS_MAC } from "./host.ts";
-import { buttons, checkLayout, showOptions } from "./installer-desktop-shortcut.ts";
+import { buttonRowRect, checkLayout, showOptions } from "./installer-desktop-shortcut.ts";
 import { APP_NAME, EXE, runStandalone, tmpPath, USE_NG } from "./util.ts";
 import { killAndWait } from "./win-automation.ts";
 import { postMessage, sendMessage, waitForTopWindow, WM_CLOSE } from "./winapi.ts";
@@ -35,11 +35,7 @@ async function installerOptions(installDir: string, extra: string[]): Promise<Op
       throw new Error("issue-6442: installer window did not appear");
     }
     const checks = await showOptions(frame);
-    const opts = buttons(frame).find((b) => b.text.endsWith("Options"));
-    if (!opts) {
-      throw new Error("issue-6442: no Options button");
-    }
-    checkLayout(frame, checks, opts.r);
+    checkLayout(frame, checks, buttonRowRect(frame));
     const isChecked = (label: string): boolean => {
       const c = checks.find((c) => c.text.includes(label));
       if (!c) {

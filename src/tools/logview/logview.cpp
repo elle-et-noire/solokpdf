@@ -34,6 +34,7 @@
 #include "gui/Gfx.h"
 #include "gui/GuiColors.h"
 #include "gui/VirtCtrl.h"
+#include "gui/win/ChromeCtrl.h"
 
 // ---- logging required by the base library (we don't link SumatraLog.cpp) ----
 
@@ -74,13 +75,22 @@ constexpr int kWmAppNewLogs = WM_APP + 1;
 constexpr UINT_PTR kFilterTimerId = 1;
 constexpr UINT kFilterDebounceMs = 300;
 
-constexpr Color kColLogBg = kColWhite;
-constexpr Color kColLogText = kColBlack;
+// logview links gui/ but not the app's settings and themes: it paints in the
+// gui palette, which follows the system colors (ADR-044)
+static Color ColLogText() {
+    return gColsWin[kColWinText];
+}
+
+static Color ColMuted() {
+    return gColsWin[kColWinMutedText];
+}
+
+// search matches: the app's yellow accent, with dark ink on it
 constexpr Color kColHili = kColYellow;
-constexpr Color kColTabBar = MkRgb(0xd8, 0xd8, 0xd8);
-constexpr Color kColTabSel = kColWhite;
-constexpr Color kColKbd = MkRgb(0x80, 0x80, 0x80);
-constexpr Color kColValBg = MkRgb(0xf3, 0xf3, 0xf3);
+constexpr Color kColHiliText = kColBlack;
+
+// the app's dialog font, in px
+constexpr int kUiFontPx = 13;
 
 enum {
     IdcClear = 100, // 'c' button
@@ -575,7 +585,7 @@ static void DrawLogLine(HDC hdc, int x, int y, Str line) {
         return;
     }
     SetBkMode(hdc, TRANSPARENT);
-    SetTextColor(hdc, kColLogText);
+    SetTextColor(hdc, ColLogText());
 
     if (len(gTerms) == 0) {
         ExtTextOutW(hdc, x, y, 0, nullptr, w.s, w.len, nullptr);
@@ -608,7 +618,9 @@ static void DrawLogLine(HDC hdc, int x, int y, Str line) {
         int runX = x + sz.cx;
         SetBkMode(hdc, OPAQUE);
         SetBkColor(hdc, kColHili);
+        SetTextColor(hdc, kColHiliText);
         ExtTextOutW(hdc, runX, y, 0, nullptr, w.s + start, i - start, nullptr);
+        SetTextColor(hdc, ColLogText());
         SetBkMode(hdc, TRANSPARENT);
     }
 }
@@ -629,13 +641,16 @@ static void DrawValuesOverlay(HDC hdc, RECT client, Tab* tab) {
     box.top = client.top + DpiScale(4);
     box.bottom = box.top + boxH;
 
-    HBRUSH br = CreateSolidBrush(kColValBg);
+    // a floating surface, framed in the divider color
+    HBRUSH br = CreateSolidBrush(gColsWin[kColWinRaisedBg]);
     FillRect(hdc, &box, br);
     DeleteObject(br);
-    FrameRect(hdc, &box, (HBRUSH)GetStockObject(GRAY_BRUSH));
+    HBRUSH edge = CreateSolidBrush(gColsEdit[kColEditBottomBorder]);
+    FrameRect(hdc, &box, edge);
+    DeleteObject(edge);
 
     SetBkMode(hdc, TRANSPARENT);
-    SetTextColor(hdc, kColLogText);
+    SetTextColor(hdc, ColLogText());
     int y = box.top + pad;
     for (int i = 0; i < nVals; i++) {
         WStr name = ToWStrTemp(tab->values[i].name);
@@ -664,7 +679,7 @@ static void PaintLog(HWND hwnd) {
     {
         AutoRestoreFont selectFont(hdc, gMonoFont->GetHFont());
 
-        HBRUSH bgBrush = CreateSolidBrush(kColLogBg);
+        HBRUSH bgBrush = CreateSolidBrush(gColsWin[kColWinBg]);
         FillRect(hdc, &client, bgBrush);
         DeleteObject(bgBrush);
 
@@ -694,7 +709,7 @@ static void PaintLog(HWND hwnd) {
                 msg = buf;
             }
             SetBkMode(hdc, TRANSPARENT);
-            SetTextColor(hdc, MkRgb(0x80, 0x80, 0x80));
+            SetTextColor(hdc, ColMuted());
             RECT rc = client;
             rc.top = clientH / 4;
             AutoRestoreFont selectUiFont(hdc, gUiFont->GetHFont());
@@ -917,7 +932,7 @@ struct TabBarCtrl : VirtCtrl {
 void TabBarCtrl::Paint(VirtPaintCtx& ctx) {
     Gfx* gfx = ctx.gfx;
     Rect client = ctx.bounds;
-    gfx->FillRect(client, kColTabBar);
+    gfx->FillRect(client, gColsTab[kColTabBg]);
 
     VecReset(gTabHits);
     int pad = DpiScale(8);
@@ -935,20 +950,21 @@ void TabBarCtrl::Paint(VirtPaintCtx& ctx) {
         int tabW = pad + szName.dx + szKbd.dx + DpiScale(6) + szClose.dx + pad;
         Rect rc{x, client.y, tabW, client.dy};
 
+        // the selected tab joins the log under it
         if (i == gSel) {
-            gfx->FillRect(rc, kColTabSel);
+            gfx->FillRect(rc, gColsWin[kColWinBg]);
         }
 
         int tx = x + pad;
         int ty = client.y + ((client.dy - szName.dy) / 2);
         u32 fmtTxt = gfxTextSingleLine | gfxTextNoClip;
-        gfx->DrawTextAt(tab->name, {tx, ty}, fmtTxt, gUiFont, kColLogText);
+        gfx->DrawTextAt(tab->name, {tx, ty}, fmtTxt, gUiFont, gColsTab[kColTabText]);
         tx += szName.dx;
-        gfx->DrawTextAt(kbd, {tx, ty}, fmtTxt, gUiFont, kColKbd);
+        gfx->DrawTextAt(kbd, {tx, ty}, fmtTxt, gUiFont, ColMuted());
         tx += szKbd.dx + DpiScale(6);
 
         Rect rcClose{tx, ty, szClose.dx, szClose.dy};
-        gfx->DrawTextAt(closeStr, {tx, ty}, fmtTxt, gUiFont, MkRgb(0x60, 0x60, 0x60));
+        gfx->DrawTextAt(closeStr, {tx, ty}, fmtTxt, gUiFont, ColMuted());
 
         VecAppend(gTabHits, TabHit{ToRECT(rc), ToRECT(rcClose)});
         x += tabW;
@@ -1102,12 +1118,7 @@ static void AboutClicked(VirtMouseEvent*) {
 }
 
 static VirtButton* NewToolButton(Str text, const VirtMouseHandler& onClick) {
-    auto* b = new VirtButton(text, gUiFont);
-    b->SetColor(kColBtnText, kColLogText);
-    b->SetColor(kColBtnBg, MkRgb(0xe6, 0xe6, 0xe6));
-    b->SetColor(kColBtnBgHover, MkRgb(0xd0, 0xd0, 0xd0));
-    b->SetColor(kColBtnBorder, MkRgb(0xa0, 0xa0, 0xa0));
-    b->textPadding = {DpiScale(3), DpiScale(8), DpiScale(3), DpiScale(8)};
+    auto* b = NewCtrlButton(gHwndMain, text, gUiFont, CtrlSurface::Dialog);
     b->onClick = onClick;
     return b;
 }
@@ -1121,7 +1132,6 @@ bool LogViewWnd::Create() {
         args.className = L"LogViewMain";
         args.title = StrL("Logview - SumatraPDF");
         args.pos = {CW_USEDEFAULT, CW_USEDEFAULT, DpiScale(1000), DpiScale(700)};
-        args.bgColor = GetSysColor(COLOR_BTNFACE);
         args.icon = LoadIconW(nullptr, IDI_APPLICATION);
         args.visible = false;
         CreateCustom(args);
@@ -1137,7 +1147,7 @@ bool LogViewWnd::Create() {
         Edit::CreateArgs args;
         args.parent = hwnd;
         args.font = gUiFont;
-        args.withBorder = true;
+        args.ctrlSurface = CtrlSurface::Dialog;
         args.cueText = StrL("filter '/'");
         filterEdit = new Edit();
         filterEdit->Create(args);
@@ -1147,7 +1157,7 @@ bool LogViewWnd::Create() {
     countText = NewVirtText({
         .s = StrL(""),
         .font = gUiFont,
-        .textColor = kColLogText,
+        .role = TextRole::Muted,
         .align = VirtTextAlign::Right,
     });
     btnClear = NewToolButton(StrL("c"), MkFunc0Void(ClearSelectedTab));
@@ -1203,10 +1213,7 @@ static void CreateFonts() {
     HDC hdc = GetDC(nullptr);
     gDpi = GetDeviceCaps(hdc, LOGPIXELSY);
 
-    NONCLIENTMETRICSW ncm{};
-    ncm.cbSize = sizeof(ncm);
-    SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof(ncm), &ncm, 0);
-    gUiFont = GetPlatformFont(CreateFontIndirectW(&ncm.lfMessageFont));
+    gUiFont = GetUserGuiFont(StrL("Segoe UI"), DpiScaleByDpi(gDpi, kUiFontPx));
 
     gMonoFont = GetPlatformFont(StrL("Consolas"), 10, PlatformFontStyle::Regular);
 

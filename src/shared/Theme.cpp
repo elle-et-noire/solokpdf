@@ -16,12 +16,10 @@ License: GPLv3 */
 
 #include "Theme.h"
 
-// The installer and uninstaller never load settings, so CreateThemeCommands()
-// doesn't run and there is no current theme - every Theme*Color() accessor
-// dereferences gCurrentTheme and would crash. They still create buttons and
-// edits; those paint in gui/'s own defaults, which start out as the system
-// colors, so nothing here has to answer without a theme. Defined next to
-// gCurrentTheme.
+// Until CreateThemeCommands() runs there is no current theme - every
+// Theme*Color() accessor dereferences gCurrentTheme and would crash. Controls
+// created before then paint in gui/'s own defaults, which start out as the
+// system colors. Defined next to gCurrentTheme.
 static bool HasCurrentTheme();
 
 /*

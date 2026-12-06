@@ -677,10 +677,8 @@ struct VirtCtrl;
 
 //--- Button
 
-// The only buttons left as HWND controls are the installer's and the
-// uninstaller's: they have no theme to draw from, so Windows' own themed push
-// button (with its UAC shield, mnemonics and dialog keyboard navigation) beats
-// anything we would draw. Everything in the app itself uses VirtButton.
+// A native push button. Unused since the installer draws chrome buttons
+// (ADR-044); kept because upstream's vs2022 projects build Button.cpp.
 struct Button : ControlBase {
     struct CreateArgs {
         HWND parent = nullptr;

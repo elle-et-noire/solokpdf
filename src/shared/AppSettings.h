@@ -21,6 +21,7 @@ TempStr GetSettingsPathTemp();
 TempStr GetSettingsFileNameTemp();
 
 bool LoadSettings();
+void LoadSettingsReadOnly(Str dataDir);
 void EnsureReadAloudVoice();
 void OpenSettingsFile();
 void ScheduleSaveSettings();
