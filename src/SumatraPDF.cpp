@@ -3317,6 +3317,8 @@ void DeleteMainWindow(MainWindow* win) {
         logf("  not deleting because not in gWindows, probably already deleted\n");
         return;
     }
+    // a full-screen window kept the screen on
+    UpdateKeepAwake();
 
     DeletePropertiesWindow(win->hwndFrame);
     DestroyToolbar(win);
