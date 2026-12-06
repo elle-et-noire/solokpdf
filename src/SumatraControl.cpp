@@ -560,15 +560,16 @@ static TempStr DpiResultTemp(Str action, int* exitCodeOut) {
     int findBarDy = FindBarWindowHeight(win);
     SidebarPanel* top = win->sidebarPanel;
     SidebarPanel* bottom = win->favoritesTabPanel;
-    out.Append(fmt(
-        "frame=%d current=%d home=%d tocIcon=%d tocEdit=%d tocClose=%d favClose=%d aiLabel=%d aiInput=%d "
-        "aiCheckbox=%d aiClose=%d find=%d findBarDy=%d\n",
-        win->frameDpi, DpiGet(), FontHeight(win->homeSearch ? win->homeSearch->GetFont() : nullptr),
-        top ? top->viewBtns[(int)SidebarView::Bookmarks]->GetIdealSize().dy : 0,
-        FontHeight(win->tocFilterEdit ? win->tocFilterEdit->GetFont() : nullptr), top ? top->closeBtn->idealSize.dy : 0,
-        bottom ? bottom->closeBtn->idealSize.dy : 0, FontHeight(win->aiChatLabel ? win->aiChatLabel->font : nullptr),
-        FontHeight(win->aiChatInput ? win->aiChatInput->GetFont() : nullptr),
-        FontHeight(win->aiChatAttachPage ? win->aiChatAttachPage->GetFont() : nullptr), aiClose, findH, findBarDy));
+    out.Append(
+        fmt("frame=%d current=%d home=%d tocIcon=%d tocEdit=%d tocSearch=%d favHeader=%d aiLabel=%d aiInput=%d "
+            "aiCheckbox=%d aiClose=%d find=%d findBarDy=%d\n",
+            win->frameDpi, DpiGet(), FontHeight(win->homeSearch ? win->homeSearch->GetFont() : nullptr),
+            top ? top->viewBtns[(int)SidebarView::Bookmarks]->GetIdealSize().dy : 0,
+            FontHeight(win->tocFilterEdit ? win->tocFilterEdit->GetFont() : nullptr),
+            top ? top->searchBtn->GetIdealSize().dy : 0, bottom ? bottom->headerStrut->dy : 0,
+            FontHeight(win->aiChatLabel ? win->aiChatLabel->font : nullptr),
+            FontHeight(win->aiChatInput ? win->aiChatInput->GetFont() : nullptr),
+            FontHeight(win->aiChatAttachPage ? win->aiChatAttachPage->GetFont() : nullptr), aiClose, findH, findBarDy));
     return finish(0);
 }
 

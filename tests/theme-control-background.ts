@@ -11,6 +11,7 @@ import {
   moveTestCursor,
   sendCommand,
   sendCommandSync,
+  toggleOutlineSearch,
   waitToolWindow,
 } from "./win-automation";
 import {
@@ -584,7 +585,7 @@ function edits(frame: number): number[] {
     return true;
   });
   sidebar.sort((a, b) => getWindowRect(a).top - getWindowRect(b).top);
-  // the sidebar's one panel shows the bookmarks' search (ADR-027)
+  // the sidebar's one panel shows the bookmarks' search once asked for (ADR-032)
   if (toolbar.length !== 1 || sidebar.length !== 1) {
     throw new Error(`expected page and one sidebar edit, got ${toolbar.length} and ${sidebar.length}`);
   }
@@ -617,6 +618,9 @@ export async function testit(): Promise<void> {
   const { proc, client, frame } = await launchControlled(["-appdata", dir, pdf]);
   try {
     await client.waitForRenderIdle();
+    await toggleOutlineSearch(client, frame);
+    // the search takes the keyboard, which hides its cue
+    await activateTestFrame(client);
     let field = "";
     const check = (theme: string, expected?: string): string => {
       const canvas = pixel(findCanvas(frame), join(dir, "canvas.png"));

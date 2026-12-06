@@ -323,6 +323,10 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
     // the Bookmarks view (PDF bookmarks etc.): VBox(filter edit, tree), owns them
     ILayout* tocViewLayout = nullptr;
     Edit* tocFilterEdit = nullptr;
+    // the filter edit's row in tocViewLayout, collapsed until the search shows
+    ILayout* tocFilterRow = nullptr;
+    // the Outline search field shows only when asked for (SetTocSearchShown)
+    bool tocSearchShown = false;
     TreeView* tocTreeView = nullptr;
     // the Thumbnails view: the document's page thumbnails
     PageThumbnailsCtrl* pageThumbs = nullptr;

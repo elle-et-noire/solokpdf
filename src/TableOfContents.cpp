@@ -197,6 +197,7 @@ void ClearTocBox(MainWindow* win) {
     if (win->tocFilterEdit) {
         win->tocFilterEdit->SetText(StrL(""));
     }
+    SetTocSearchShown(win, false);
 
     win->currPageNo = 0;
 }
@@ -726,6 +727,7 @@ void LoadTocTree(MainWindow* win) {
     if (win->tocFilterEdit) {
         win->tocFilterEdit->SetText(StrL(""));
     }
+    SetTocSearchShown(win, false);
 
     auto* tocTree = tab->ctrl ? tab->ctrl->GetToc() : nullptr;
     if (!tocTree || !tocTree->root || !tocTree->root->child) {
@@ -933,6 +935,7 @@ static void FocusTocFilterEdit(MainWindow* win) {
     if (!win || !win->tocFilterEdit || !win->tocFilterEdit->hwnd) {
         return;
     }
+    SetTocSearchShown(win, true);
     EditSetFocus(win->tocFilterEdit);
     EditSetCursorPosAtEnd(win->tocFilterEdit);
 }
@@ -953,20 +956,19 @@ static void SelectFirstTocTreeItem(MainWindow* win) {
     tv->EnsureVisible(first);
 }
 
-// TOC tree keyboard: Esc clears filter / focuses search; Up on first row returns
-// to the search box. Tab (and Ctrl+Tab) stay in TocTreeKeyDown2 so Favorites can
+// TOC tree keyboard: Esc hides the search and its filter; Up on first row returns
+// to the shown search box. Tab (and Ctrl+Tab) stay in TocTreeKeyDown2 so Favorites can
 // reuse that path.
 static void TocTreeKeyDown(TreeView::KeyDownEvent* ev) {
     MainWindow* win = FindMainWindowByHwnd(ev->treeView->hwnd);
     if (ev->keyCode == VK_ESCAPE) {
         if (win && win->tocFilterEdit) {
-            win->tocFilterEdit->SetText(StrL(""));
-            FocusTocFilterEdit(win);
+            SetTocSearchShown(win, false);
             ev->result = 1;
             return;
         }
     }
-    if (ev->keyCode == VK_UP && win && win->tocFilterEdit) {
+    if (ev->keyCode == VK_UP && win && win->tocFilterEdit && win->tocSearchShown) {
         TreeItem sel = ev->treeView->GetSelection();
         if (sel && sel == ev->treeView->FirstItem()) {
             FocusTocFilterEdit(win);
@@ -1070,7 +1072,8 @@ static LRESULT CALLBACK WndProcTocFilterEdit(HWND hwnd, UINT msg, WPARAM wp, LPA
                     // onTextChanged will fire and restore the tree
                     return 0;
                 }
-                // empty: move focus to the tree
+                // empty: hide the search, the tree takes the keyboard
+                SetTocSearchShown(win, false);
                 if (win->tocTreeView) {
                     SetFocus(win->tocTreeView->hwnd);
                 }
@@ -1148,13 +1151,17 @@ void CreateToc(MainWindow* win) {
     win->tocTreeView = treeView;
     ApplyBookmarkRowSettings(treeView);
 
-    // the filter edit over the tree, which takes the remaining height
+    // the filter edit over the tree, which takes the remaining height; hidden
+    // until asked for (SetTocSearchShown)
     auto* vbox = new VBox();
     vbox->alignMain = MainAxisAlign::MainStart;
     vbox->alignCross = CrossAxisAlign::Stretch;
-    vbox->AddChild(PadSidebarItem(filterEdit, parent));
+    ILayout* filterRow = PadSidebarItem(filterEdit, parent);
+    filterRow->SetVisibility(Visibility::Collapse);
+    vbox->AddChild(filterRow);
     vbox->AddChild(PadSidebarTree(treeView, parent), 1);
     win->tocViewLayout = vbox;
+    win->tocFilterRow = filterRow;
 
     int dpi = DpiGetForHwnd(parent);
     win->pageThumbs = new PageThumbnailsCtrl(win, GetAppFont(), dpi, ThumbnailsHost::Sidebar);

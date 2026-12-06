@@ -1,8 +1,18 @@
 import { findSidebarTree } from "./sidebar-tree";
 import { writeFileSync } from "node:fs";
 import { assemblePdf, cmdId, runStandalone, tmpPath, USE_NG, writeAppdata } from "./util.ts";
-import { killAndWait, launchControlled, sendCommandSync } from "./win-automation.ts";
-import { captureWindowPixels, findVisibleChildWindow, getParentWindow, sendText, sleep } from "./winapi.ts";
+import { killAndWait, launchControlled, sendCommandSync, toggleOutlineSearch } from "./win-automation.ts";
+import {
+  captureWindowPixels,
+  findVisibleChildWindow,
+  getParentWindow,
+  packCoords,
+  sendMessage,
+  sendText,
+  sleep,
+  WM_LBUTTONDOWN,
+  WM_LBUTTONUP,
+} from "./winapi.ts";
 
 function hasColor(hwnd: number, r: number, g: number, b: number): boolean {
   const img = captureWindowPixels(hwnd);
@@ -35,10 +45,15 @@ export async function testit(): Promise<void> {
   const { proc, client, frame } = await launchControlled(["-appdata", dir, pdf]);
   try {
     await client.waitForRenderIdle();
+    await toggleOutlineSearch(client, frame);
     const tree = findSidebarTree(frame, true);
     const panel = tree && (tree.virtual ? getParentWindow(getParentWindow(tree.hwnd)) : getParentWindow(tree.hwnd));
     const edit = panel && findVisibleChildWindow(panel, "Edit");
     if (!edit) throw new Error("bookmark search field not found");
+    // the shown search has the keyboard, which hides its cue: a click on the
+    // bookmark takes it
+    sendMessage(tree!.hwnd, WM_LBUTTONDOWN, 0, packCoords(40, 5));
+    sendMessage(tree!.hwnd, WM_LBUTTONUP, 0, packCoords(40, 5));
     await sleep(200);
     if (!hasColor(edit, 0, 255, 0)) throw new Error("bookmark placeholder does not use the muted theme color");
     sendText(edit, "Chapter");

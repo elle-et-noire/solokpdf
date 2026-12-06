@@ -275,21 +275,50 @@ static void OnLayersClick(SidebarPanel* p, VirtMouseEvent*) {
     OnViewClick(p, SidebarView::Layers);
 }
 
-static void OnCloseClick(SidebarPanel* p, VirtMouseEvent*) {
+static bool ShowsSearchBtn(SidebarPanel* p) {
     MainWindow* win = p->win;
-    if (p->kind == SidebarPanelKind::FavoritesTab) {
-        if (WindowTab* favTab = FindFavoritesTab(win)) {
-            CloseTab(favTab, false);
-        }
+    bool outline = p->view == SidebarView::Bookmarks && p->hosted;
+    return p->kind == SidebarPanelKind::Sidebar && outline && IsSidebarViewAvailable(win, SidebarView::Bookmarks);
+}
+
+// Shows the Outline search field below the header, or hides it and clears
+// its filter: it shows only when asked for, as in Zotero (ADR-032)
+void SetTocSearchShown(MainWindow* win, bool show) {
+    Edit* edit = win->tocFilterEdit;
+    if (!edit || !win->tocFilterRow || !win->tocTreeView) {
         return;
     }
-    SetTocVisibility(win, false, SidebarResizeFrame::Adjust);
+    bool hasText = len(edit->GetTextTemp()) > 0;
+    if (win->tocSearchShown == show && (show || !hasText)) {
+        return;
+    }
+    if (!show && hasText) {
+        edit->SetText(StrL(""));
+    }
+    win->tocSearchShown = show;
+    win->tocFilterRow->SetVisibility(show ? Visibility::Visible : Visibility::Collapse);
+    // the tree shows while the panel hosts the Outline (PlaceViewControls)
+    bool visible = show && win->tocTreeView->IsVisible();
+    ShowWindow(edit->hwnd, visible ? SW_SHOW : SW_HIDE);
+    edit->SetIsVisible(visible);
+    UpdateSidebarPanelsIcons(win);
+    RelayoutSidebarPanel(win->sidebarPanel);
+}
+
+static void OnSearchClick(SidebarPanel* p, VirtMouseEvent*) {
+    MainWindow* win = p->win;
+    if (win->tocSearchShown) {
+        SetTocSearchShown(win, false);
+        FocusSidebarPanel(p);
+        return;
+    }
+    SetTocSearchShown(win, true);
+    EditSetFocus(win->tocFilterEdit);
 }
 
 enum SidebarMenuItem {
     kSidebarFirstView = 10,
-    kSidebarClose = kSidebarFirstView + kSidebarViewCount,
-    kSidebarThumbnailsFallback,
+    kSidebarThumbnailsFallback = kSidebarFirstView + kSidebarViewCount,
     kSidebarResetLayers,
 };
 
@@ -342,15 +371,15 @@ static void ShowSidebarHeaderMenu(SidebarPanel* p, Point screen) {
                 MenuSetChecked(menu, id, v == view);
             }
         }
-        if (GetMenuItemCount(menu) > 0) {
-            AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-        }
     }
-    MenuAppendString(menu, Tr("Close"), kSidebarClose);
     int settingsStart = GetMenuItemCount(menu);
     AppendSidebarSettings(p, menu);
-    if (GetMenuItemCount(menu) > settingsStart) {
+    if (settingsStart > 0 && GetMenuItemCount(menu) > settingsStart) {
         InsertMenuW(menu, settingsStart, MF_BYPOSITION | MF_SEPARATOR, 0, nullptr);
+    }
+    if (GetMenuItemCount(menu) == 0) {
+        DestroyMenu(menu);
+        return;
     }
     int cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, screen.x, screen.y, 0, frame, nullptr);
     DestroyMenu(menu);
@@ -359,10 +388,8 @@ static void ShowSidebarHeaderMenu(SidebarPanel* p, Point screen) {
         (tab && tab->documentLoadId != loadId) || !IsWindowVisible(hwnd) || p->view != view) {
         return;
     }
-    if (cmd >= kSidebarFirstView && cmd < kSidebarClose) {
+    if (cmd >= kSidebarFirstView && cmd < kSidebarThumbnailsFallback) {
         OnViewClick(p, (SidebarView)(cmd - kSidebarFirstView));
-    } else if (cmd == kSidebarClose) {
-        OnCloseClick(p, nullptr);
     } else if (HandleTocSetting(cmd)) {
         return;
     } else if (cmd == kSidebarThumbnailsFallback) {
@@ -578,27 +605,30 @@ ILayout* PadSidebarTree(ILayout* item, HWND parent) {
     return new Padding(item, Insets{dy, dx, 0, dx});
 }
 
-static void UpdateViewIcons(SidebarPanel* p, int dpi) {
+// a header button: muted at rest, the text color hovered, the accent fill when on
+static void StyleHeaderIcon(VirtIconButton* b, Str svg, int dpi) {
     int sz = RoundUp(DpiScaleByDpi(dpi, kViewIconDx), 4);
     int pad = DpiScaleByDpi(dpi, kViewIconPad);
+    b->pixmap = GetCachedPixmapForSvg(svg, sz, sz);
+#if defined(SOLOKPDF_PDFIUM)
+    b->pixmap = GetCachedPixmapForSvg(svg, sz, sz, ThemeMutedTextOn(ThemeChromeColor()));
+    b->pixmapHover = GetCachedPixmapForSvg(svg, sz, sz, ThemeWindowTextColor());
+    b->highlightRadius = DpiScaleByDpi(dpi, kViewIconRound);
+#endif
+    b->pixmapDisabled = GetCachedPixmapForSvg(svg, sz, sz, ThemeWindowTextDisabledColor());
+    Color selBg = ThemeSelectionBg(ThemeChromeColor());
+    b->pixmapSelected = GetCachedPixmapForSvg(svg, sz, sz, ThemeSelectionText(selBg, ThemeWindowTextColor()), selBg);
+    b->padding = Insets{pad, pad, pad, pad};
+    b->SetColor(kColIconBtnBgHover, ThemeHoverColorOn(ThemeChromeColor()));
+    b->SetColor(kColIconBtnBgSelected, selBg);
+}
+
+static void UpdateViewIcons(SidebarPanel* p, int dpi) {
     for (int i = 0; i < kSidebarViewCount; i++) {
         VirtIconButton* b = p->viewBtns[i];
         SidebarView v = (SidebarView)i;
-        Str svg = Str(ViewIcon(v));
-        b->pixmap = GetCachedPixmapForSvg(svg, sz, sz);
-#if defined(SOLOKPDF_PDFIUM)
-        b->pixmap = GetCachedPixmapForSvg(svg, sz, sz, ThemeMutedTextOn(ThemeChromeColor()));
-        b->pixmapHover = GetCachedPixmapForSvg(svg, sz, sz, ThemeWindowTextColor());
-        b->highlightRadius = DpiScaleByDpi(dpi, kViewIconRound);
-#endif
-        b->pixmapDisabled = GetCachedPixmapForSvg(svg, sz, sz, ThemeWindowTextDisabledColor());
-        Color selBg = ThemeSelectionBg(ThemeChromeColor());
-        b->pixmapSelected =
-            GetCachedPixmapForSvg(svg, sz, sz, ThemeSelectionText(selBg, ThemeWindowTextColor()), selBg);
-        b->padding = Insets{pad, pad, pad, pad};
+        StyleHeaderIcon(b, Str(ViewIcon(v)), dpi);
         b->isSelected = p->view == v && p->hosted;
-        b->SetColor(kColIconBtnBgHover, ThemeHoverColorOn(ThemeChromeColor()));
-        b->SetColor(kColIconBtnBgSelected, selBg);
         b->SetIsEnabled(IsSidebarViewAvailable(p->win, v));
         if (IsDocumentOnlyView(v)) {
             // only where it can be shown: other documents have no use for it
@@ -606,6 +636,12 @@ static void UpdateViewIcons(SidebarPanel* p, int dpi) {
         }
         b->Invalidate();
     }
+    VirtIconButton* search = p->searchBtn;
+    StyleHeaderIcon(search, Str(gIconSearch), dpi);
+    search->isSelected = p->win->tocSearchShown;
+    search->SetIsVisible(ShowsSearchBtn(p));
+    search->Invalidate();
+    p->headerStrut->dy = ChromeIconPx(dpi);
 }
 
 SidebarPanel* CreateSidebarPanel(MainWindow* win, SidebarPanelKind kind) {
@@ -621,7 +657,7 @@ SidebarPanel* CreateSidebarPanel(MainWindow* win, SidebarPanelKind kind) {
     int dx = gSettings->sidebarDx;
     p->hwnd = CreateWindowExW(0, WC_STATIC, L"", style, 0, 0, dx, 0, win->hwndFrame, nullptr, hmod, nullptr);
 
-    // [B][T][F] ... [x]; the Favorites tab has only the ✕
+    // [B][T][F] ... [S]; the Favorites tab has neither
     auto* header = new HBox();
     header->alignMain = MainAxisAlign::MainStart;
     header->alignCross = CrossAxisAlign::CrossCenter;
@@ -635,10 +671,11 @@ SidebarPanel* CreateSidebarPanel(MainWindow* win, SidebarPanelKind kind) {
         p->viewBtns[i] = b;
         header->AddChild(b);
     }
-    header->AddChild(new Spacer(0, 0), 1);
-    p->closeBtn = new VirtCloseButton();
-    p->closeBtn->onClick = MkFunc1(OnCloseClick, p);
-    header->AddChild(p->closeBtn);
+    p->headerStrut = new Spacer(0, 0);
+    header->AddChild(p->headerStrut, 1);
+    p->searchBtn = new VirtIconButton();
+    p->searchBtn->onClick = MkFunc1(OnSearchClick, p);
+    header->AddChild(p->searchBtn);
 
     p->noView = new Spacer(0, 0);
     p->layout = new VBox();
@@ -653,7 +690,6 @@ SidebarPanel* CreateSidebarPanel(MainWindow* win, SidebarPanelKind kind) {
         logf("CreateSidebarPanel: SetWindowSubclass() failed, err: %d\n", (int)GetLastError());
         p->subclassId = 0;
     }
-    ApplyCloseButtonDpi(p->closeBtn, DpiGetForHwnd(p->hwnd));
     UpdateViewIcons(p, DpiGetForHwnd(p->hwnd));
     return p;
 }
@@ -686,10 +722,11 @@ static void PlaceViewControls(MainWindow* win, SidebarView v, SidebarPanel* host
         if (host && GetParent(hwnd) != host->hwnd) {
             SetParent(hwnd, host->hwnd);
         }
+        bool show = host && (ctrls[i] != win->tocFilterEdit || win->tocSearchShown);
         // SetIsVisible() only flips WS_VISIBLE, which Windows doesn't act on
         // until the window moves: ShowWindow() first, it's a no-op after
-        ShowWindow(hwnd, host ? SW_SHOW : SW_HIDE);
-        ctrls[i]->SetIsVisible(host != nullptr);
+        ShowWindow(hwnd, show ? SW_SHOW : SW_HIDE);
+        ctrls[i]->SetIsVisible(show);
     }
 }
 
@@ -714,6 +751,10 @@ void AttachSidebarViews(MainWindow* win) {
             view = ViewLayout(win, p->view);
         }
         HostView(p, view);
+    }
+    // leaving the Outline hides its search: it starts hidden when shown again
+    if (!hostOf[(int)SidebarView::Bookmarks]) {
+        SetTocSearchShown(win, false);
     }
     for (int i = 0; i < kSidebarViewCount; i++) {
         PlaceViewControls(win, (SidebarView)i, hostOf[i]);
@@ -755,6 +796,7 @@ void UpdateSidebarPanelsText(MainWindow* win) {
         for (int i = 0; i < kSidebarViewCount; i++) {
             p->viewBtns[i]->SetTooltip(ViewName((SidebarView)i));
         }
+        p->searchBtn->SetTooltip(Tr("Search Outline"));
     }
 }
 
@@ -773,7 +815,6 @@ void UpdateSidebarPanelsDpi(MainWindow* win, int dpi) {
         if (!p) {
             continue;
         }
-        ApplyCloseButtonDpi(p->closeBtn, dpi);
         UpdateViewIcons(p, dpi);
         // force a layout even if the panel's size in pixels is unchanged
         p->layout->lastBounds = {};

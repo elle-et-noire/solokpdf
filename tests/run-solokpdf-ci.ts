@@ -121,6 +121,7 @@ import { testit as printCloseReentry } from "./print-close-reentry.ts";
 import { testit as sidebarLegacyPanels } from "./sidebar-legacy-panels.ts";
 import { testit as sidePanelsNarrow } from "./side-panels-narrow.ts";
 import { testit as sidebarHomeFavorites } from "./sidebar-home-favorites.ts";
+import { testit as sidebarOutlineSearch } from "./sidebar-outline-search.ts";
 import { testit as aiChatNarrowWrap } from "./ai-chat-narrow-wrap.ts";
 import { testit as aiChatTabFocus } from "./ai-chat-tab-focus.ts";
 import { testit as chatInputScrollMark } from "./chat-input-scroll-mark.ts";
@@ -142,6 +143,7 @@ const tests: NamedTest[] = [
   ["sidebar-legacy-panels", sidebarLegacyPanels],
   ["side-panels-narrow", sidePanelsNarrow],
   ["sidebar-home-favorites", sidebarHomeFavorites],
+  ["sidebar-outline-search", sidebarOutlineSearch],
   ["ai-chat-narrow-wrap", aiChatNarrowWrap],
   ["ai-chat-tab-focus", aiChatTabFocus],
   ["chat-input-scroll-mark", chatInputScrollMark],
