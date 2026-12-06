@@ -26,8 +26,9 @@ Debug and prerelease builds also show Debug.
   fill, and thin lines separate the groups' parts. The sidebar and AI Chat buttons show whether
   their panel is open; Page View is a drop-down of page layouts and
   rotation. In a narrow window Print, Open, read aloud, page view, toggle
-  zoom, AI Chat, sidebar, zoom and finally the page arrows make room; the
-  page box, search and Edit PDF stay. Go To offers history Back and Forward.
+  zoom, AI Chat, zoom and finally the page arrows make room; the sidebar
+  button, page box, search and Edit PDF stay. Go To offers history Back and
+  Forward.
   Custom toolbars keep upstream's look and can wrap onto additional rows;
   `ToolbarCustomLayout` also takes `PageView` and `Spacer` (a flexible gap),
   and a layout with spacers takes the default's look and stays on one row.
@@ -143,7 +144,7 @@ Debug and prerelease builds also show Debug.
   and the most used first. While reading the tools take only the room the
   main buttons leave, except for the ⌄, which a main button makes room for
   when any tool is hidden; in Edit PDF the default toolbar first hides Print,
-  Open, read aloud, page view, toggle zoom, AI Chat and sidebar so that all
+  Open, read aloud, page view, toggle zoom and AI Chat so that all
   tools fit (ADR-029); zoom and the page arrows give way only so the
   drop-down and the first tool fit. Shape tools are available under **Tools →
   Annotations → Shapes**.

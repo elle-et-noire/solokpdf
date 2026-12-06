@@ -3032,16 +3032,21 @@ static const YieldPair kYieldToAnnotTools[] = {
 };
 
 // The grouped layout's buttons that make room, in a narrow window for the main
-// row too; the page box, search and Edit PDF stay, the page arrows go last
-// (ADR-029)
+// row too; the page box, search, Edit PDF and the sidebar toggle, which closes
+// an open sidebar, stay; the page arrows go last (ADR-029)
 static const YieldPair kYieldGrouped[] = {
-    {CmdPrint, 0},         {CmdOpenFile, 0},        {CmdToggleReadAloud, CmdPauseReadAloud},
-    {PageViewMenuId, 0},   {CmdToggleZoom, 0},      {CmdToggleAIChat, 0},
-    {CmdToggleSidebar, 0}, {CmdZoomOut, CmdZoomIn}, {CmdGoToPrevPage, CmdGoToNextPage},
+    {CmdPrint, 0},
+    {CmdOpenFile, 0},
+    {CmdToggleReadAloud, CmdPauseReadAloud},
+    {PageViewMenuId, 0},
+    {CmdToggleZoom, 0},
+    {CmdToggleAIChat, 0},
+    {CmdZoomOut, CmdZoomIn},
+    {CmdGoToPrevPage, CmdGoToNextPage},
 };
 // the first of them that only make room for the overflow button, not for
 // all the tools: zooming and paging stay while editing
-constexpr int kYieldGroupedForAllTools = 7;
+constexpr int kYieldGroupedForAllTools = 6;
 
 // shown, or kept invisible in its place (Home, grouped layout)
 static bool TakesSpace(ILayout* w) {
