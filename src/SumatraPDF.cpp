@@ -13032,7 +13032,7 @@ static LRESULT FrameOnCommand(MainWindow* win, HWND hwnd, UINT msg, WPARAM wp, L
             // the annotation list has a different selection. Off the canvas
             // (the annotation toolbar's Delete) it is the selected one.
             Point cursor = GetCursorPosition();
-            bool onCanvas = lp != 0 || WindowFromPoint({cursor.x, cursor.y}) == win->hwndCanvas;
+            bool onCanvas = lp != 0 || HwndWindowFromPoint(cursor) == win->hwndCanvas;
             Annotation* annot = onCanvas ? GetAnnotionUnderCursor(tab, nullptr, lp) : nullptr;
             if (!annot) {
                 annot = tab->selectedAnnotation;
