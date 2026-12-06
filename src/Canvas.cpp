@@ -1159,7 +1159,7 @@ static void CitationHoverAt(MainWindow* win, DisplayModel* dm, Point pt) {
 // Hover effects of the mouse at canvas point pos: the annotation under it (its
 // mark) and the citation popup. A busy page keeps them as they are until the retry.
 static void HoverMoveAt(MainWindow* win, DisplayModel* dm, Point pos) {
-    Annotation* prev = win->annotationUnderCursor;
+    HoveredAnnotation prev = win->annotationUnderCursor;
     // no hover effects for anything but the annotation being edited
     Annotation* locked = AnnotationLockingMouse(win);
     if (locked) {
@@ -1169,7 +1169,7 @@ static void HoverMoveAt(MainWindow* win, DisplayModel* dm, Point pos) {
             return;
         }
         win->annotationUnderCursor = hit == locked ? locked : nullptr;
-        if (win->annotationUnderCursor != prev) {
+        if (win->annotationUnderCursor != prev.annot) {
             ScheduleRepaint(win, 0);
         }
         RemoveNotificationsForGroup(win, kNotifAnnotation);
@@ -1177,18 +1177,20 @@ static void HoverMoveAt(MainWindow* win, DisplayModel* dm, Point pos) {
     }
     // the highlighter only selects text: annotations get no hover
     bool highlighter = IsPlacingHighlighterAnnotation(win);
-    Annotation* annot = nullptr;
-    if (!highlighter && !dm->TryAnnotationAtPosHover(pos, nullptr).Read(annot)) {
+    AnnotationHover hover;
+    if (!highlighter && !dm->TryAnnotationAtPosHover(pos, nullptr).Read(hover)) {
         HoverMoveBusy(win);
         return;
     }
-    if (annot != prev) {
+    if (hover.annot != prev.annot || hover.pageNo != prev.boundsPage || hover.bounds != prev.bounds) {
         ScheduleRepaint(win, 0);
     }
     RemoveNotificationsForGroup(win, kNotifAnnotation);
-    win->annotationUnderCursor = annot;
+    win->annotationUnderCursor = hover.annot;
+    win->annotationUnderCursor.boundsPage = hover.pageNo;
+    win->annotationUnderCursor.bounds = hover.bounds;
     // leaving the canvas clears the hover
-    if (annot && HwndIsCursorOverWindow(win->hwndCanvas)) {
+    if ((hover.annot || hover.pageNo > 0) && HwndIsCursorOverWindow(win->hwndCanvas)) {
         CanvasTrackMouseLeave(win);
     }
 
@@ -2775,15 +2777,26 @@ static bool gDrawOldStyleAnnotationRect = false;
 
 static void PaintHoveredAnnotationMark(MainWindow* win, HDC hdc, DisplayModel* dm) {
     WindowTab* tab = win ? win->CurrentTab() : nullptr;
-    Annotation* annot = win ? win->annotationUnderCursor : nullptr;
-    if (!win || !tab || !annot || annot == tab->selectedAnnotation) {
+    if (!win || !tab) {
         return;
     }
-    int pageNo = annot->pageNo;
+    const HoveredAnnotation& hover = win->annotationUnderCursor;
+    int pageNo = hover.boundsPage;
+    RectF bounds = hover.bounds;
+    if (hover.annot) {
+        if (hover.annot == tab->selectedAnnotation) {
+            return;
+        }
+        pageNo = hover.annot->pageNo;
+        bounds = GetRect(hover.annot);
+    } else if (pageNo <= 0 || dm->GetEngine()->AnnotationEditor(EditorLoad::IfLoaded)) {
+        // the bounds are the file as opened: once the editor is up, edits can move it
+        return;
+    }
     if (!dm->PageVisible(pageNo)) {
         return;
     }
-    Rect rect = dm->CvtToScreen(pageNo, GetRect(annot));
+    Rect rect = dm->CvtToScreen(pageNo, bounds);
     rect.Inflate(DisplayModel::kAnnotMarkPadding, DisplayModel::kAnnotMarkPadding);
     Gdiplus::Graphics gs(hdc);
     Gdiplus::Color blue(200, 0, 80, 200);
@@ -3493,11 +3506,12 @@ static LRESULT OnSetCursorMouseNone(MainWindow* win, HWND hwnd) {
         }
     }
 
-    Annotation* annot = nullptr;
-    if (!IsPlacingHighlighterAnnotation(win) && !dm->TryAnnotationAtPosHover(pt, selected).Read(annot)) {
+    AnnotationHover hover;
+    if (!IsPlacingHighlighterAnnotation(win) && !dm->TryAnnotationAtPosHover(pt, selected).Read(hover)) {
         return CursorHoverBusy(win);
     }
-    bool annotEditHover = annot != nullptr;
+    Annotation* annot = hover.annot;
+    bool annotEditHover = annot || hover.pageNo > 0;
 
     int pageNo = 0;
     IPageElement* pageEl = nullptr;

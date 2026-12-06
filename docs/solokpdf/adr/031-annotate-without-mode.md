@@ -52,7 +52,7 @@ ng は凍結しており、Edit PDF モードを残す。
 - 注釈の下のリンクは Ctrl+クリックでたどる必要がある。所有者はこの負担を受け入れた。
 - マークアップのクリックは注釈を選ぶ。文字を選ぶにはドラッグする。
 - 注釈を選んだあと、ほかの注釈の最初のクリックは選択を外すだけになる。
-- 注釈のホバーの目印（点線の枠、手のカーソル）は編集機能を読み込んだあとにだけ表示される。
+- 注釈のホバーの目印（点線の枠、手のカーソル）は、編集機能を読み込む前は PDFium の注釈の矩形で表示する。この矩形は開いたときのファイルのもので、編集すると編集機能が読み込まれてそちらが答える。
 - 保存のボタンが出ると、主なボタンが譲ることがある（125% で幅 1280 ピクセルでは Open と Print）。ツールは閲覧中と同じものが並ぶ。
 - PDFium で注釈を判断する処理は、閲覧の操作に使う軽い処理として保ち、編集機能を読み込まない。
 
@@ -77,7 +77,7 @@ ng は凍結しており、Edit PDF モードを残す。
 
 2026-12-06 に 125% の幅 1280 ピクセルで、閲覧中の段の余りが 16 ピクセル、保存のボタンと区切りが 69 ピクセルであることを `TestToolbarButtons` で確かめた。保存のボタンがほかのツールより先に主なボタンから幅を得ることは [toolbar-wrap.ts](../../../tests/toolbar-wrap.ts) で確かめる。
 
-- 注釈の有無の判断。`AnnotationBoundsAt`。 [EnginePdfium.cpp](../../../src/solokpdf/EnginePdfium.cpp) · `EngineAnnotationAtPos`。 [EngineMupdf.cpp](../../../src/shared/EngineMupdf.cpp)
+- 注釈の有無の判断とホバーの目印。`AnnotationBoundsAt`、`TryAnnotationAtPosHover`（[DisplayModel.cpp](../../../src/shared/DisplayModel.cpp)）。 [EnginePdfium.cpp](../../../src/solokpdf/EnginePdfium.cpp) · `EngineAnnotationAtPos`。 [EngineMupdf.cpp](../../../src/shared/EngineMupdf.cpp)
 - クリックの意味。`ClickedAnnotation`。 [Canvas.cpp](../../../src/Canvas.cpp)
 - ツールバーの幅の規則と保存のボタン。`FitAnnotationTools`、`SetPdfAnnotationsToolbarVisible`、`PickAnnotTool`。 [Toolbar.cpp](../../../src/Toolbar.cpp)
 - Esc と新しい注釈の選択。`FrameOnKeydown`、`OnFrameKeyEsc`、`FrameOnCommand`。 [SumatraPDF.cpp](../../../src/SumatraPDF.cpp)

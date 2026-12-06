@@ -116,6 +116,19 @@ struct DisplayModel;
 struct WindowTab;
 
 struct Annotation;
+
+// The annotation under the mouse, or before the editor loads, the bounds of one on
+// boundsPage (0: none). Assigning an annotation (nullptr clears) drops the bounds.
+struct HoveredAnnotation {
+    Annotation* annot = nullptr;
+    int boundsPage = 0;
+    RectF bounds{};
+
+    HoveredAnnotation() = default;
+    HoveredAnnotation(Annotation* annot) : annot(annot) {}
+    operator Annotation*() const { return annot; }
+};
+
 struct ILinkHandler;
 struct RefHoverState;
 
@@ -769,7 +782,7 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
     IPageElement* linkOnLastButtonDown = nullptr;
     int linkOnLastButtonDownGen = 0; // engine's elementsGeneration when it was taken
     Str urlOnLastButtonDown;
-    Annotation* annotationUnderCursor = nullptr;
+    HoveredAnnotation annotationUnderCursor;
     // a gesture that writes to the PDF as it goes (a resize drag) has a journal
     // operation open, so Undo takes the whole gesture back in one step
     bool pdfEditOperationActive = false;

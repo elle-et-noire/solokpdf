@@ -177,7 +177,8 @@ struct PdfiumPage {
     // form widgets for hover and click hit tests, until the editor is loaded
     bool widgetsLoaded = false;
     Vec<PdfiumWidget> widgets;
-    // /Rect of the annotations MuPDF's editor lists, for click hit tests before it is loaded
+    // /Rect of the annotations MuPDF's editor lists, for click and hover hit tests before it
+    // is loaded. Valid for the engine's life: an edit loads the editor, which stays loaded
     bool annotRectsLoaded = false;
     bool annotRectsUnknown = false;
     Vec<RectF> annotRects;
@@ -2687,8 +2688,10 @@ class EnginePdfium : public EngineBase {
     }
 
     // Whether an annotation MuPDF's editor lists (not a link, popup or widget) has pos inside its
-    // /Rect, which holds its hit bounds, so a click elsewhere doesn't load the editor.
-    PageReadResult AnnotationBoundsAt(int pageNo, PointF pos, float padding, EngineWait wait, bool& found) override {
+    // /Rect, which holds its hit bounds, so a click elsewhere doesn't load the editor. bounds: the
+    // smallest such /Rect, the one MuPDF's hit test picks.
+    PageReadResult AnnotationBoundsAt(int pageNo, PointF pos, float padding, EngineWait wait, bool& found,
+                                      RectF& bounds) override {
         found = true;
         if (AnnotationEditor(EditorLoad::IfLoaded)) {
             return PageReadResult::UseEditor;
@@ -2714,10 +2717,11 @@ class EnginePdfium : public EngineBase {
         }
         found = false;
         for (RectF r : info->annotRects) {
-            r.Inflate(padding, padding);
-            if (r.Contains(pos)) {
+            RectF hit = r;
+            hit.Inflate(padding, padding);
+            if (hit.Contains(pos) && (!found || r.dx * r.dy < bounds.dx * bounds.dy)) {
                 found = true;
-                break;
+                bounds = r;
             }
         }
         return PageReadResult::Ready;

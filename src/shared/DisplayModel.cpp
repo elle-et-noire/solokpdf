@@ -2871,19 +2871,30 @@ HoverResult<IPageElement*> DisplayModel::TryElementAtPos(Point pt, int* pageNoOu
     return HoverResult(engine->ElementAtPos(pageNo, pos, EngineWait::NoWait));
 }
 
-static AnnotationAt AnnotationAtPos(DisplayModel* dm, Point pt, Annotation* annot, EngineWait wait) {
+// The page point an annotation hit test at canvas point pt looks at, and the padding
+// that makes it hit the drawn mark, not just the bounds: thin lines are sub-pixel
+// when zoomed out. False: annotations are off or no page is there.
+static bool AnnotHitPoint(DisplayModel* dm, Point pt, int& pageNo, PointF& pos, float& padding) {
     if (AnnotationsAreDisabled()) {
-        return {};
+        return false;
     }
-    int pageNo = VisiblePageAt(dm, pt);
+    pageNo = VisiblePageAt(dm, pt);
     if (!dm->ValidPageNo(pageNo)) {
+        return false;
+    }
+    pos = dm->CvtFromScreen(pt, pageNo);
+    float zoom = getZoomSafe(dm, pageNo, dm->GetPageInfo(pageNo));
+    padding = (float)DisplayModel::kAnnotMarkPadding / zoom;
+    return true;
+}
+
+static AnnotationAt AnnotationAtPos(DisplayModel* dm, Point pt, Annotation* annot, EngineWait wait) {
+    int pageNo = 0;
+    PointF pos;
+    float padding = 0;
+    if (!AnnotHitPoint(dm, pt, pageNo, pos, padding)) {
         return {};
     }
-
-    // hit the drawn mark, not just the bounds: thin lines are sub-pixel when zoomed out
-    PointF pos = dm->CvtFromScreen(pt, pageNo);
-    float zoom = getZoomSafe(dm, pageNo, dm->GetPageInfo(pageNo));
-    float padding = (float)DisplayModel::kAnnotMarkPadding / zoom;
     return EngineAnnotationAtPos(dm->GetEngine(), pageNo, pos, padding, annot, wait);
 }
 
@@ -2897,12 +2908,29 @@ HoverResult<Annotation*> DisplayModel::TryAnnotationAtPos(Point pt, Annotation* 
     return HoverResult(AnnotationAtPos(this, pt, annot, EngineWait::NoWait));
 }
 
-// Hover's annotation: never loads the annotation editor.
-HoverResult<Annotation*> DisplayModel::TryAnnotationAtPosHover(Point pt, Annotation* annot) {
-    if (engine->HasAnnotationEditor() && !engine->AnnotationEditor(EditorLoad::IfLoaded)) {
+// Hover's annotation: never loads the annotation editor. Until it loads, the
+// engine's own bounds of an annotation mark it, so a click's target shows (ADR-031).
+HoverResult<AnnotationHover> DisplayModel::TryAnnotationAtPosHover(Point pt, Annotation* annot) {
+    if (!engine->HasAnnotationEditor() || engine->AnnotationEditor(EditorLoad::IfLoaded)) {
+        AnnotationAt at = AnnotationAtPos(this, pt, annot, EngineWait::NoWait);
+        return HoverResult(PageHit<AnnotationHover>{{at.value}, at.busy});
+    }
+    int pageNo = 0;
+    PointF pos;
+    float padding = 0;
+    if (!engine->MayHaveAnnotations() || !AnnotHitPoint(this, pt, pageNo, pos, padding)) {
         return {};
     }
-    return TryAnnotationAtPos(pt, annot);
+    bool found = false;
+    RectF bounds;
+    PageReadResult read = engine->AnnotationBoundsAt(pageNo, pos, padding, EngineWait::NoWait, found, bounds);
+    PageHit<AnnotationHover> hit;
+    hit.busy = read == PageReadResult::Pending;
+    if (read == PageReadResult::Ready && found) {
+        hit.value.pageNo = pageNo;
+        hit.value.bounds = bounds;
+    }
+    return HoverResult(hit);
 }
 
 // form fields (widgets) are hit-tested separately from annotations

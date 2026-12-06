@@ -3340,6 +3340,14 @@ static void ExecuteControlRequest(ControlRequest* req) {
                 AppendTestResult(req, 0, fmt("cursor=%s", shape));
                 break;
             }
+            if (str::Eq(query, StrL("annot-hover"))) {
+                // what the hover mark outlines: an editor annotation, or PDFium's bounds before it loads
+                const HoveredAnnotation& hover = gWindows[0]->annotationUnderCursor;
+                AppendTestResult(req, 0,
+                                 fmt("annot=%d page=%d bounds=%g,%g,%g,%g", hover.annot ? 1 : 0, hover.boundsPage,
+                                     hover.bounds.x, hover.bounds.y, hover.bounds.dx, hover.bounds.dy));
+                break;
+            }
             if (str::Eq(StringArg(req, 0), StrL("press"))) {
                 // what the last button-down found under the pointer
                 MainWindow* w = gWindows[0];

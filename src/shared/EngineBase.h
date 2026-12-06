@@ -65,6 +65,14 @@ using PageElementsHit = PageHit<Vec<IPageElement*>>;
 // an annotation or form field
 using AnnotationAt = PageHit<Annotation*>;
 
+// What hover marks: an annotation of the loaded editor or, before the editor
+// loads, the engine's bounds of one on pageNo (0: none) (ADR-031)
+struct AnnotationHover {
+    Annotation* annot = nullptr;
+    int pageNo = 0;
+    RectF bounds{};
+};
+
 #include "ChapterTable.h"
 
 struct ILinkHandler {
@@ -754,7 +762,7 @@ class EngineBase {
     // form field at a page point and its hover cursor; false: ask the annotation editor
     virtual bool FormWidgetAt(int, PointF, bool&, WidgetCursorKind&) { return false; }
     virtual PageReadResult TryFormWidgetAt(int pageNo, PointF pos, bool& found, WidgetCursorKind& cursor);
-    virtual PageReadResult AnnotationBoundsAt(int, PointF, float, EngineWait, bool&) {
+    virtual PageReadResult AnnotationBoundsAt(int, PointF, float, EngineWait, bool&, RectF&) {
         return PageReadResult::UseEditor;
     }
     virtual bool HasPageAnnotations(int) { return true; }

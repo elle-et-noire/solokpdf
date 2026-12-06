@@ -14688,8 +14688,9 @@ AnnotationAt EngineAnnotationAtPos(EngineBase* engine, int pageNo, PointF pos, f
     }
     // nor for a point no annotation covers: a click there is reading, not editing
     bool found = true;
+    RectF bounds;
     PageReadResult read =
-        engine ? engine->AnnotationBoundsAt(pageNo, pos, padding, wait, found) : PageReadResult::UseEditor;
+        engine ? engine->AnnotationBoundsAt(pageNo, pos, padding, wait, found, bounds) : PageReadResult::UseEditor;
     if (read == PageReadResult::Pending) {
         return {nullptr, true};
     }

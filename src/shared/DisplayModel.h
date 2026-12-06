@@ -250,7 +250,7 @@ struct DisplayModel : DocController {
     static constexpr int kAnnotMarkPadding = 4;
     Annotation* GetAnnotationAtPos(Point pt, Annotation*);
     HoverResult<Annotation*> TryAnnotationAtPos(Point pt, Annotation*);
-    HoverResult<Annotation*> TryAnnotationAtPosHover(Point pt, Annotation*);
+    HoverResult<AnnotationHover> TryAnnotationAtPosHover(Point pt, Annotation*);
     Annotation* GetWidgetAtPos(Point pt);
     Annotation* GetAdjacentWidget(Annotation* cur, FieldStep step);
     HoverResult<WidgetCursorKind> TryWidgetCursorAt(Point pt);

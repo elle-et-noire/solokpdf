@@ -154,8 +154,9 @@ Debug and prerelease builds also show Debug.
   being placed or deselects the annotation; only an Esc with neither quits
   under EscToExit. A new annotation is selected, except markup made from
   selected text without Shift+A. Whether an annotation is under the click
-  comes from PDFium, so a click elsewhere doesn't load the MuPDF editor.
-  There is no hover card; Show Comment in an annotation's context menu
+  comes from PDFium, so a click elsewhere doesn't load the MuPDF editor;
+  before it loads, hover outlines an annotation and shows the hand from the
+  same bounds. There is no hover card; Show Comment in an annotation's context menu
   opens its comment. `CmdToggleEditPDF` does nothing, and settings,
   shortcuts and toolbar layouts naming it still load.
 - While a tool is being placed its button shows selected; clicking it again,

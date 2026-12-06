@@ -1,5 +1,6 @@
 // Annotating has no Edit PDF mode (ADR-031). A click off every annotation stays
-// reading and doesn't load the hidden MuPDF editor; a click on one selects it
+// reading and doesn't load the hidden MuPDF editor; hovering an annotation
+// marks it with the hand cursor before the editor loads; a click on one selects it
 // and Esc deselects it; a new annotation is selected; Save shows only once
 // there is an edit to save, and the toolbar has no Edit PDF button.
 //
@@ -9,8 +10,21 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlClient, ControlCommand } from "./control.ts";
 import { assemblePdf, cmdId, pollUntil, runStandalone, SETTINGS_FILE, tmpPath } from "./util.ts";
-import { clickAt, findCanvas, killAndWait, launchControlled } from "./win-automation.ts";
-import { getClientRect, packCoords, postMessage, sendMessage, VK_ESCAPE, WM_COMMAND, WM_KEYDOWN } from "./winapi.ts";
+import { clickAt, findCanvas, killAndWait, launchControlled, moveTestCursor } from "./win-automation.ts";
+import {
+  clientToScreen,
+  getClientRect,
+  packCoords,
+  postMessage,
+  sendMessage,
+  VK_ESCAPE,
+  WM_COMMAND,
+  WM_KEYDOWN,
+  WM_MOUSEMOVE,
+} from "./winapi.ts";
+
+const WM_SETCURSOR = 0x0020;
+const HTCLIENT = 1;
 
 type State = { selected: boolean; propertyRow: boolean; square: { x: number; y: number; dx: number; dy: number } };
 
@@ -39,6 +53,18 @@ async function state(client: ControlClient): Promise<State> {
     propertyRow: row[1] === "1",
     square: { x: +sq[1]!, y: +sq[2]!, dx: +sq[3]!, dy: +sq[4]! },
   };
+}
+
+async function testQuery(client: ControlClient, args: (string | number)[]): Promise<string> {
+  return String((await client.request(ControlCommand.TestCurrentPdf, args))[1] ?? "");
+}
+
+// the mouse arrives at canvas point (x, y): a move, then the cursor update
+async function hoverAt(client: ControlClient, canvas: number, x: number, y: number): Promise<void> {
+  const s = clientToScreen(canvas, x, y);
+  await moveTestCursor(s.x, s.y, client);
+  sendMessage(canvas, WM_MOUSEMOVE, 0, packCoords(x, y));
+  sendMessage(canvas, WM_SETCURSOR, canvas, packCoords(HTCLIENT, WM_MOUSEMOVE));
 }
 
 async function toolbar(client: ControlClient): Promise<string> {
@@ -79,6 +105,26 @@ export async function testit(): Promise<void> {
     await clickAt(canvas, x0 + Math.floor(pageDx * 0.8), Math.floor(cr.bottom * 0.85), 0, 0, client);
     if ((await editor(client)) !== "editor=none") {
       throw new Error("annot-no-edit-mode: a click off the annotations loaded the editor");
+    }
+
+    // hovering the square marks it and shows the hand, from PDFium's bounds
+    const at = /pt=(-?\d+),(-?\d+)/.exec(await testQuery(client, ["widget-cursor", 1, 132, 792 - 480]));
+    if (!at) throw new Error("annot-no-edit-mode: no canvas point for the square");
+    await hoverAt(client, canvas, +at[1]!, +at[2]!);
+    // a page a render holds answers busy, and hover looks again a moment later
+    await pollUntil(
+      async () => [await testQuery(client, ["annot-hover"]), await testQuery(client, ["cursor-shape"])],
+      ([hover, cursor]) => {
+        const bounds = /^annot=0 page=1 bounds=(\S+)/
+          .exec(hover!)?.[1]
+          ?.split(",")
+          .map((v) => Math.round(+v));
+        return bounds?.join(",") === "72,252,120,120" && cursor === "cursor=hand";
+      },
+      { error: (last) => `annot-no-edit-mode: no hover cue before the editor loads: ${last.join(" ")}` },
+    );
+    if ((await editor(client)) !== "editor=none") {
+      throw new Error("annot-no-edit-mode: hovering an annotation loaded the editor");
     }
 
     const bar = await toolbar(client);
