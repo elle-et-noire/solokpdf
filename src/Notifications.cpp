@@ -987,6 +987,21 @@ bool DismissNotificationOnEsc(MainWindow* win) {
     return true;
 }
 
+// the closable notification at the top of the stack; the progress bar is not one
+bool CloseTopNotification(MainWindow* win) {
+    NotificationWnd* wnds[kMaxNotifs];
+    int count = GetForHwnd(CanvasOf(win), wnds);
+    for (int i = 0; i < count; i++) {
+        NotificationWnd* wnd = wnds[i];
+        bool closable = !wnd->noClose && !wnd->closePending && wnd->corner != NotifCorner::BottomBar;
+        if (closable && IsWindowVisible(wnd->hwnd)) {
+            CloseNotification(wnd, NotifCloseReason::User);
+            return true;
+        }
+    }
+    return false;
+}
+
 bool RemoveNotificationsForGroup(MainWindow* win, Kind kind) {
     return RemoveNotificationsForGroup(CanvasOf(win), kind);
 }

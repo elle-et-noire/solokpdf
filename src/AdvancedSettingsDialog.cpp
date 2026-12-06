@@ -1539,11 +1539,20 @@ void AdvancedSettingsWnd::OnOpenSettingsFile(VirtMouseEvent*) {
     OpenSettingsFileInEditor();
 }
 
+// the buttons run their commands, so a key does what the click does
 void AdvancedSettingsWnd::OnRestrictedUse(VirtMouseEvent*) {
-    ShowRestrictedUseDialog(hwnd);
+    if (IsMainWindowValidAndNotClosing(win)) {
+        HwndSendCommand(win->hwndFrame, CmdConfigureRestrictedUse);
+    }
 }
 
 void AdvancedSettingsWnd::OnHelp(VirtMouseEvent*) {
+    if (IsMainWindowValidAndNotClosing(win)) {
+        HwndSendCommand(win->hwndFrame, CmdSettingsHelp);
+    }
+}
+
+void OpenSettingsHelp() {
     SumatraLaunchBrowser(Str(kSettingsDocsUrl));
 }
 
@@ -2934,6 +2943,8 @@ static void ShowRestrictedUseDialog(HWND owner) {
     RunModalWindow(wnd->hwnd, owner);
 }
 
+// above the Settings window when that is open
 void ShowConfigureRestrictedUseDialog(MainWindow* win) {
-    ShowRestrictedUseDialog(win ? win->hwndFrame : nullptr);
+    HWND owner = gAdvancedSettingsWnd ? gAdvancedSettingsWnd->hwnd : nullptr;
+    ShowRestrictedUseDialog(owner ? owner : (win ? win->hwndFrame : nullptr));
 }

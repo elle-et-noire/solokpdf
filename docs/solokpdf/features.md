@@ -66,7 +66,17 @@ Debug and prerelease builds also show Debug.
   stays open as you switch or close PDF tabs and works from Home. Its buttons
   run commands a key can run too: `CmdAIChatFocusInput`,
   `CmdAIChatNewConversation`, `CmdAIChatAddPdf` (the **+** menu, below the
-  button), `CmdAIChatSend` and `CmdAIChatStop`. Each opens the panel first.
+  button), `CmdAIChatSend`, `CmdAIChatStop`, `CmdAIChatRename` (Rename, or
+  Save while renaming), `CmdAIChatDetails` and `CmdAIChatPickModel` (opens the
+  model list). Each opens the panel first.
+- Other buttons run commands too, so a key does what the click does:
+  auto-scroll's Pause, Reverse and Stop (`CmdAutoScrollPause`,
+  `CmdAutoScrollReverse`, `CmdToggleAutomaticallyScroll`), Read Aloud's Pause
+  and Stop, the signature bar's panel button (`CmdShowSignatures`), the
+  annotation toolbar's Delete (`CmdDeleteAnnotation`, which then takes the
+  selected annotation), the find bar's ✕ (`CmdCloseFindBar`) and Settings'
+  **Configure Restricted Use...** and **Help** (`CmdSettingsHelp`).
+  `CmdCloseNotification` closes the top notification.
 - A conversation without a sent question shows in the drop-down only while
   a panel shows it, as "New conversation", and is not saved. Leaving it
   discards it with its draft and PDFs; **New conversation** on it keeps it.

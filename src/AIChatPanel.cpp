@@ -3851,7 +3851,8 @@ void CreateAIChatPanel(MainWindow* win) {
         win->aiChatSessionName->SetIsVisible(false);
         SetWindowSubclass(win->aiChatSessionName->hwnd, WndProcChatSessionName, NextSubclassId(), (DWORD_PTR)win);
 
-        win->aiChatRenameBtn = NewChatButton(kChatRename, MkFunc0(RenameChatSession, win));
+        auto rename = [](MainWindow* win) { HwndSendCommand(win->hwndFrame, CmdAIChatRename); };
+        win->aiChatRenameBtn = NewChatButton(kChatRename, MkFunc0(+rename, win));
         win->aiChatRenameBtn->SetIsVisible(false);
     }
     {
@@ -3940,7 +3941,8 @@ void CreateAIChatPanel(MainWindow* win) {
     win->aiChatEditLabel = NewVirtText({.font = font});
     win->aiChatEditLabel->name = StrL("chat-edit-mode");
     win->aiChatEditLabel->SetIsVisible(false);
-    win->aiChatDetailsBtn = NewChatButton(StrL("Details…"), MkFunc0(ShowChatDetails, win));
+    auto details = [](MainWindow* win) { HwndSendCommand(win->hwndFrame, CmdAIChatDetails); };
+    win->aiChatDetailsBtn = NewChatButton(StrL("Details…"), MkFunc0(+details, win));
     win->aiChatActionBtn = NewChatButton(StrL("Send"), MkFunc0(RunChatAction, win));
     win->aiChatActionBtn->SetUiaName(StrL("Send"));
     win->aiChatActionBtn->SetTooltip(StrL("Send · Enter (Shift+Enter for a new line)"));
@@ -4092,6 +4094,20 @@ void RunAIChatCommand(MainWindow* win, int cmdId) {
         case CmdAIChatCheckCodexAccess:
             CheckCodexAccess(win);
             break;
+        case CmdAIChatRename:
+            // the button saves while renaming
+            if (win->aiChatRenameBtn->IsVisible() && win->aiChatRenameBtn->IsEnabled()) RenameChatSession(win);
+            break;
+        case CmdAIChatDetails:
+            if (win->aiChatDetailsBtn->IsEnabled()) ShowChatDetails(win);
+            break;
+        case CmdAIChatPickModel: {
+            DropDown* models = win->aiChatModelCombo;
+            if (!models || !models->IsVisible() || !IsWindowEnabled(models->hwnd)) break;
+            models->SetFocus();
+            SendMessageW(models->hwnd, CB_SHOWDROPDOWN, TRUE, 0);
+            break;
+        }
     }
 }
 

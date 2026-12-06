@@ -29,6 +29,7 @@
 #include "SumatraConfig.h"
 #include "SumatraPDF.h"
 #include "SumatraDialogs.h"
+#include "Commands.h"
 #include "SvgIcons.h"
 #include "Translations.h"
 #include "DarkMode.h"
@@ -315,19 +316,13 @@ static void OnSigBarClose(MainWindow* win) {
     ScheduleUiUpdate(win, kUiForceRelayout | kUiRelayout);
 }
 
-static void OnSigBarPanel(MainWindow* win) {
-    if (IsMainWindowValid(win)) {
-        ShowSidebarView(win, SidebarView::Signatures);
-    }
-}
-
 // posted: both change what the bar's tree holds, and a click comes from inside it
 static void OnSigBarCloseClick(MainWindow* win, VirtMouseEvent*) {
     PostForWindow(win, OnSigBarClose, "SigBarClose");
 }
 
 static void OnSigBarPanelClick(MainWindow* win, VirtMouseEvent*) {
-    PostForWindow(win, OnSigBarPanel, "SigBarPanel");
+    HwndPostCommand(win->hwndFrame, CmdShowSignatures);
 }
 
 bool SigBarWanted(MainWindow* win) {
@@ -678,7 +673,7 @@ bool SigMarksOnSetCursor(MainWindow* win) {
 // action: "panel" presses the bar's button, "close" its ✕, "row <n>" selects a row
 TempStr SignatureUiStateTemp(MainWindow* win, Str action) {
     if (str::Eq(action, StrL("panel"))) {
-        OnSigBarPanel(win);
+        HwndSendCommand(win->hwndFrame, CmdShowSignatures);
     } else if (str::Eq(action, StrL("close"))) {
         OnSigBarClose(win);
     } else if (str::StartsWith(action, StrL("row "))) {

@@ -101,6 +101,7 @@ TempStr NotificationGetMessageTemp(NotificationWnd* wnd);
 void RemoveNotification(NotificationWnd*);
 void CloseNotification(NotificationWnd*, NotifCloseReason reason = NotifCloseReason::Program);
 bool DismissNotificationOnEsc(MainWindow* win);
+bool CloseTopNotification(MainWindow* win);
 void SetNotificationsEnabled(bool);
 bool RemoveNotificationsForGroup(HWND, Kind);
 void RemoveNotificationsForHwnd(HWND);

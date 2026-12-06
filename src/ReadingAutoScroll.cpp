@@ -122,12 +122,20 @@ static MainWindow* WinFromBar(ReadingAutoScrollBar* bar) {
     return FindMainWindowByHwnd(bar->hwndCanvas);
 }
 
-static void OnPauseClickedBar(ReadingAutoScrollBar* bar, VirtMouseEvent*) {
-    ReadingAutoScrollPause(WinFromBar(bar));
+// the buttons run their commands, so a key does what the click does
+static void SendBarCommand(ReadingAutoScrollBar* bar, int cmdId) {
+    if (MainWindow* win = WinFromBar(bar)) {
+        HwndSendCommand(win->hwndFrame, cmdId);
+    }
 }
 
+static void OnPauseClickedBar(ReadingAutoScrollBar* bar, VirtMouseEvent*) {
+    SendBarCommand(bar, CmdAutoScrollPause);
+}
+
+// the bar is up only while auto-scroll is on, so toggling stops it
 static void OnStopClickedBar(ReadingAutoScrollBar* bar, VirtMouseEvent*) {
-    ReadingAutoScrollStop(WinFromBar(bar));
+    SendBarCommand(bar, CmdToggleAutomaticallyScroll);
 }
 
 static void OnFocusClickedBar(ReadingAutoScrollBar* bar, VirtMouseEvent*) {
@@ -135,7 +143,7 @@ static void OnFocusClickedBar(ReadingAutoScrollBar* bar, VirtMouseEvent*) {
 }
 
 static void OnReverseClickedBar(ReadingAutoScrollBar* bar, VirtMouseEvent*) {
-    ReadingAutoScrollReverse(WinFromBar(bar));
+    SendBarCommand(bar, CmdAutoScrollReverse);
 }
 
 static void SyncSpeedLabel(ReadingAutoScrollBar* bar) {

@@ -396,8 +396,16 @@ enum {
     CmdAIChatStop = 590,
     CmdToggleFindWindow = 591,
     CmdAIChatCheckCodexAccess = 592,
+    CmdAutoScrollPause = 593,
+    CmdAutoScrollReverse = 594,
+    CmdCloseFindBar = 595,
+    CmdCloseNotification = 596,
+    CmdAIChatRename = 597,
+    CmdAIChatDetails = 598,
+    CmdAIChatPickModel = 599,
+    CmdSettingsHelp = 600,
 
-    CmdLast = 592,
+    CmdLast = 600,
     CmdFirstCustom = CmdLast + 100,
 
     // aliases, at the end to not mess ordering

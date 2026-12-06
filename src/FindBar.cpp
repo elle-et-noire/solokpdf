@@ -555,7 +555,7 @@ void FindBarWnd::OnCommand(WindowBase::CommandEvent* ev) {
             HwndSendCommand(win->hwndFrame, CmdToggleFindWindow); // pop out into the floating window
             break;
         case kFindBarCloseCmdId:
-            HideFindBar(win);
+            HwndSendCommand(win->hwndFrame, CmdCloseFindBar);
             break;
         default:
             return;

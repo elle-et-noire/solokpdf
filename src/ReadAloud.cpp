@@ -162,14 +162,24 @@ constexpr int kBtnPadY = 3;
 
 static void OnPauseClicked(ReadAloudPlaybackBar* bar, VirtMouseEvent*) {
     dbgtts("bar pause-click speaking=%d resume=%d\n", (int)TtsIsSpeaking(), (int)bar->showResume);
-    ReadAloudPlaybackPauseOrResume();
+    MainWindow* win = bar->sessionTab ? bar->sessionTab->win : nullptr;
+    if (!IsMainWindowValidAndNotClosing(win)) {
+        return;
+    }
+    // the buttons run their commands, so a key does what the click does
+    HwndSendCommand(win->hwndFrame, bar->showResume ? CmdContinueReadAloud : CmdPauseReadAloud);
     bar->UpdateLayout(true);
     HwndRepaintNow(bar->hwnd);
 }
 
-static void OnStopClicked(ReadAloudPlaybackBar*, VirtMouseEvent*) {
+static void OnStopClicked(ReadAloudPlaybackBar* bar, VirtMouseEvent*) {
     dbgtts("bar stop-click\n");
-    ReadAloudPlaybackStop();
+    MainWindow* win = bar->sessionTab ? bar->sessionTab->win : nullptr;
+    if (!IsMainWindowValidAndNotClosing(win)) {
+        ReadAloudPlaybackStop();
+        return;
+    }
+    HwndSendCommand(win->hwndFrame, CmdStopReadAloud);
 }
 
 static void SyncSpeedLabel(ReadAloudPlaybackBar* bar) {

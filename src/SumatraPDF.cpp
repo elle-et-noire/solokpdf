@@ -11463,6 +11463,9 @@ static LRESULT FrameOnCommand(MainWindow* win, HWND hwnd, UINT msg, WPARAM wp, L
         case CmdAIChatSend:
         case CmdAIChatStop:
         case CmdAIChatCheckCodexAccess:
+        case CmdAIChatRename:
+        case CmdAIChatDetails:
+        case CmdAIChatPickModel:
             RunAIChatCommand(win, cmdId);
             break;
 #endif
@@ -12051,6 +12054,14 @@ static LRESULT FrameOnCommand(MainWindow* win, HWND hwnd, UINT msg, WPARAM wp, L
             ReadingAutoScrollToggle(win);
             break;
 
+        case CmdAutoScrollPause:
+            ReadingAutoScrollPause(win);
+            break;
+
+        case CmdAutoScrollReverse:
+            ReadingAutoScrollReverse(win);
+            break;
+
         case CmdAutomaticallyScrollFaster:
             ReadingAutoScrollFaster(win);
             break;
@@ -12324,6 +12335,14 @@ static LRESULT FrameOnCommand(MainWindow* win, HWND hwnd, UINT msg, WPARAM wp, L
             ToggleFloatingFindUI(win);
             break;
 
+        case CmdCloseFindBar:
+            HideFindBar(win);
+            break;
+
+        case CmdCloseNotification:
+            CloseTopNotification(win);
+            break;
+
         case CmdFindPrev:
             FindPrev(win);
             break;
@@ -12419,6 +12438,10 @@ static LRESULT FrameOnCommand(MainWindow* win, HWND hwnd, UINT msg, WPARAM wp, L
 
         case CmdConfigureRestrictedUse:
             ShowConfigureRestrictedUseDialog(win);
+            break;
+
+        case CmdSettingsHelp:
+            OpenSettingsHelp();
             break;
 
         case CmdOpenSettingsFile:
@@ -13018,8 +13041,11 @@ static LRESULT FrameOnCommand(MainWindow* win, HWND hwnd, UINT msg, WPARAM wp, L
                 return 0;
             }
             // Ctrl+Delete always removes the annot under the cursor, even when
-            // the annotation list has a different selection.
-            Annotation* annot = GetAnnotionUnderCursor(tab, nullptr, lp);
+            // the annotation list has a different selection. Off the canvas
+            // (the annotation toolbar's Delete) it is the selected one.
+            Point cursor = GetCursorPosition();
+            bool onCanvas = lp != 0 || WindowFromPoint({cursor.x, cursor.y}) == win->hwndCanvas;
+            Annotation* annot = onCanvas ? GetAnnotionUnderCursor(tab, nullptr, lp) : nullptr;
             if (!annot) {
                 annot = tab->selectedAnnotation;
             }

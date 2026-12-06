@@ -21,6 +21,7 @@ void SyncAdvancedSettingsDialog();
 void ShowHotkeysSettings(MainWindow* win, Str filter = {});
 TempStr HotkeysTestTemp(Str action, Str command, Str key, int* exitCodeOut);
 void ShowConfigureRestrictedUseDialog(MainWindow* win);
+void OpenSettingsHelp();
 void OpenSettingsFileInEditor();
 TempStr AdvSettingsRowsResultTemp(Str action, int arg, int* exitCodeOut);
 void ShowChangeBackgroundColorDialog(MainWindow* win);

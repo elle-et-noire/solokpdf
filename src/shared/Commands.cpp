@@ -403,6 +403,14 @@ const CommandInfo gCommands[] = {
     {CmdAIChatStop, "CmdAIChatStop\0", StrL("AI Chat: Stop")},
     {CmdToggleFindWindow, "CmdToggleFindWindow\0", StrL("Find: Toggle Find Window")},
     {CmdAIChatCheckCodexAccess, "CmdAIChatCheckCodexAccess\0", StrL("AI Chat: Check Codex Access")},
+    {CmdAutoScrollPause, "CmdAutoScrollPause\0", StrL("Auto-Scroll: Pause / Resume")},
+    {CmdAutoScrollReverse, "CmdAutoScrollReverse\0", StrL("Auto-Scroll: Reverse")},
+    {CmdCloseFindBar, "CmdCloseFindBar\0", StrL("Find: Close Find Bar")},
+    {CmdCloseNotification, "CmdCloseNotification\0", StrL("Close Notification")},
+    {CmdAIChatRename, "CmdAIChatRename\0", StrL("AI Chat: Rename Conversation")},
+    {CmdAIChatDetails, "CmdAIChatDetails\0", StrL("AI Chat: Details")},
+    {CmdAIChatPickModel, "CmdAIChatPickModel\0", StrL("AI Chat: Choose Model")},
+    {CmdSettingsHelp, "CmdSettingsHelp\0", StrL("Settings: Help")},
 };
 const int gCommandsCount = dimofi(gCommands);
 

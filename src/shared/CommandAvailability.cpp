@@ -76,6 +76,11 @@ static const i32 gNoDocWhitelist[] = {
     CmdAIChatSend,
     CmdAIChatStop,
     CmdAIChatCheckCodexAccess,
+    CmdAIChatRename,
+    CmdAIChatDetails,
+    CmdAIChatPickModel,
+    CmdCloseNotification,
+    CmdSettingsHelp,
     CmdToggleInverseSearch,
     CmdToggleDisableLinks,
     CmdToggleHoverPreview,
@@ -590,6 +595,7 @@ CommandVisibility GetCommandVisibility(int cmdId, const AppCommandCtx& ctx, Comm
     bool isChatCmd = cmdId == CmdToggleAIChat || origCmdId == CmdToggleAIChat;
     isChatCmd |= cmdId == CmdAIChatFocusInput || cmdId == CmdAIChatNewConversation || cmdId == CmdAIChatAddPdf;
     isChatCmd |= cmdId == CmdAIChatSend || cmdId == CmdAIChatStop || cmdId == CmdAIChatCheckCodexAccess;
+    isChatCmd |= cmdId == CmdAIChatRename || cmdId == CmdAIChatDetails || cmdId == CmdAIChatPickModel;
     if (isChatCmd) {
 #if defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
         return ctx.aiChatAvailable ? CommandVisibility::Show : CommandVisibility::Hide;
@@ -1145,7 +1151,7 @@ CommandVisibility GetCommandVisibility(int cmdId, const AppCommandCtx& ctx, Comm
     }
 
     if (cmdId == CmdToggleAutomaticallyScroll || cmdId == CmdAutomaticallyScrollFaster ||
-        cmdId == CmdAutomaticallyScrollSlower) {
+        cmdId == CmdAutomaticallyScrollSlower || cmdId == CmdAutoScrollPause || cmdId == CmdAutoScrollReverse) {
         if (!ctx.isFixedPage) {
             return CommandVisibility::Hide;
         }

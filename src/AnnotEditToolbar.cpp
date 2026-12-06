@@ -1568,9 +1568,9 @@ void StartSelectedAnnotContentsEdit(MainWindow* win) {
 
 static void PostedDeleteSelectedAnnotation(MainWindow* win) {
     AnnotEditToolbar* tb = IsMainWindowValidAndNotClosing(win) ? win->annotEditToolbar : nullptr;
-    Annotation* annot = LiveToolbarAnnot(tb);
-    if (annot) {
-        DeleteAnnotationAndUpdateUI(tb->tab, annot);
+    // the command takes the selected annotation: the mouse is on the toolbar, not the page
+    if (LiveToolbarAnnot(tb)) {
+        HwndSendCommand(win->hwndFrame, CmdDeleteAnnotation);
     }
 }
 
