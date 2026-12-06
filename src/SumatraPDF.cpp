@@ -18005,6 +18005,10 @@ Exit:
         // note: this intentionally skips freeing engines/windows, so leak
         // trackers will report everything still allocated
         log(StrL("fast exit: skipping cleanup, leak reports are expected\n"));
+        // the dump helper runs our exe: stop it so our exit frees the exe's folder
+        if (!gIsAsanBuild) {
+            UninstallCrashHandler();
+        }
         ::ExitProcess(exitCode);
     }
     CleanUpThumbnailCache();
