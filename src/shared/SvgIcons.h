@@ -74,6 +74,13 @@ extern const char* gIconPlus;
 extern const char* gIconWinMinimize;
 extern const char* gIconWinMaximize;
 extern const char* gIconWinRestore;
+#if defined(SOLOKPDF_PDFIUM)
+extern const char* gIconSidebar;
+extern const char* gIconAIChatPanel;
+extern const char* gIconPageView;
+extern const char* gIconZoomToggle;
+extern const char* gIconBookView;
+#endif
 
 struct Pixmap;
 

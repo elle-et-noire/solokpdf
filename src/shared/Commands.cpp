@@ -394,6 +394,7 @@ const CommandInfo gCommands[] = {
     {CmdVimScrollUpLine, "CmdVimScrollUpLine\0", StrL("Vim: Scroll Wheel Line Up")},
     {CmdToggleVimKeys, "CmdToggleVimKeys\0", StrL("Vim Key Mode")},
     {CmdToggleAIChat, "CmdToggleAIChat\0", StrL("AI Chat")},
+    {CmdToggleSidebar, "CmdToggleSidebar\0", StrL("Toggle Sidebar")},
 };
 const int gCommandsCount = dimofi(gCommands);
 

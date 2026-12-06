@@ -394,6 +394,7 @@ const commandsRaw = [
     "CmdVimScrollUpLine", "Vim: Scroll Wheel Line Up",
     "CmdToggleVimKeys", "Vim Key Mode",
     "CmdToggleAIChat", "AI Chat",
+    "CmdToggleSidebar", "Toggle Sidebar",
 ];
 
 // removed slots are dropped: nothing outside the generators should see them

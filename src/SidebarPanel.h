@@ -47,6 +47,8 @@ void AttachSidebarViews(MainWindow*);
 void ApplySidebarPanels(MainWindow*);
 void ShowSidebarView(MainWindow*, SidebarView);
 void HideSidebarView(MainWindow*, SidebarView);
+bool IsSidebarShown(MainWindow*);
+void ToggleSidebar(MainWindow*);
 Point SidebarListMenuPos(VirtListBox*, int row);
 void FocusSidebarPanel(SidebarPanel*);
 HWND SidebarPanelFocusHwnd(SidebarPanel*);

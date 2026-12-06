@@ -18,6 +18,11 @@ constexpr int kMaxLayoutButtons = 64;
 // covered by other HWNDs. They need the right size
 constexpr int PageInfoId = (int)CmdLast + 16;
 constexpr int WarningMsgId = (int)CmdLast + 17;
+// the button that opens the page view drop-down
+constexpr int PageViewMenuId = (int)CmdLast + 19;
+// in SolokPDF's default layout: where one group of buttons ends and the next,
+// pushed apart by the free width, begins (ADR-029)
+constexpr int ToolbarGroupId = (int)CmdLast + 20;
 
 extern int gLayoutButtonsCount;
 extern ToolbarButtonInfo gCustomButtons[kMaxCustomButtons + 1];

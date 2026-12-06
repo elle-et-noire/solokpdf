@@ -68,6 +68,8 @@ static const i32 gNoDocWhitelist[] = {
     CmdToggleMenuBar,
     CmdToggleToolbar,
     CmdToggleCaption,
+    CmdToggleSidebar,
+    CmdToggleAIChat,
     CmdToggleInverseSearch,
     CmdToggleDisableLinks,
     CmdToggleHoverPreview,

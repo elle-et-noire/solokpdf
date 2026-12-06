@@ -2,6 +2,8 @@
 // can wrap. The Edit PDF tools share the button row (ADR-027): toggling Edit
 // PDF keeps the toolbar's height and the document's top edge, and the tools
 // that don't fit go in an overflow drop-down. ng adds a row for them.
+// SolokPDF's default follows Edge's PDF viewer (ADR-029): one row of three
+// groups, 40 DIP square cells with 32 DIP fills around 20 DIP icons.
 //
 // Run: bun tests/toolbar-wrap.ts [--no-build]
 
@@ -11,8 +13,8 @@ import { APP_NAME, cmdId, pollUntil, ROOT, runStandalone, tmpPath, USE_NG, write
 import { clickAt, killAndWait, launchControlled } from "./win-automation.ts";
 import { captureWindowToPng, findChildWindow, getClientRect, getWindowRect, getWorkArea, sleep } from "./winapi.ts";
 
-// wide enough for one row, and too narrow for it
-const kWideDx = 960;
+// wide enough for one row with every Edit PDF tool at 125%, and too narrow for it
+const kWideDx = 1280;
 const kNarrowDx = 430;
 const customLayout =
   "CmdOpenFile CmdPrint | PageInfo CmdGoToPrevPage CmdGoToNextPage | CmdNavigateBack CmdNavigateForward | " +
@@ -32,20 +34,69 @@ async function toolbarDy(client: ControlClient): Promise<{ dy: number; top: numb
 
 type Measured = { dy: number; editDy: number; top: number; editTop: number; more: boolean };
 
-// toolbar height with and without the Edit PDF row
-async function checkDefaultButtons(client: ControlClient, hwnd: number): Promise<void> {
+type Rect = { x: number; y: number; right: number; bottom: number };
+
+function buttonRect(raw: string, name: string): Rect | null {
+  const m = new RegExp(`^idx=\\d+ cmd=${cmdId(name)} hidden=0 rect=(\\d+),(\\d+),(\\d+),(\\d+) text=\\S`, "m").exec(raw);
+  if (!m) return null;
+  const [x, y, right, bottom] = m.slice(1).map(Number) as [number, number, number, number];
+  return { x, y, right, bottom };
+}
+
+// ADR-029: cells, fills and icons follow their DIP sizes, and the row holds
+// three groups: one at each edge and Edit PDF centered between them
+function checkGroupedLayout(raw: string, hwnd: number): void {
+  const m = /^metrics grouped=(\d) row=(\d+) fill=(\d+) icon=(\d+) dpi=(\d+)$/m.exec(raw);
+  if (!m) throw new Error(`no toolbar metrics: ${raw}`);
+  const [grouped, row, fill, icon, dpi] = m.slice(1).map(Number) as [number, number, number, number, number];
+  const scale = (dip: number) => Math.trunc((dip * dpi + 48) / 96);
+  const wantIcon = Math.ceil(scale(18) / 4) * 4;
+  const wantFill = Math.max(scale(32), wantIcon + 2 * scale(6));
+  const got = JSON.stringify({ grouped, row, fill, icon });
+  const want = JSON.stringify({ grouped: 1, row: wantFill + scale(8), fill: wantFill, icon: wantIcon });
+  if (got !== want) throw new Error(`toolbar metrics at ${dpi} dpi: ${got}, want ${want}`);
+
+  const names = ["CmdToggleSidebar", "CmdZoomOut", "CmdZoomIn", "CmdToggleZoom", "CmdGoToPrevPage"];
+  names.push("CmdGoToNextPage", "CmdToggleEditPDF", "CmdOpenFile", "CmdPrint", "CmdFindFirst");
+  const rects = new Map<string, Rect>();
+  for (const name of names) {
+    const r = buttonRect(raw, name);
+    if (!r) throw new Error(`${name} is missing from the wide toolbar: ${raw}`);
+    if (r.y !== 0 || r.bottom !== row || r.right - r.x !== row) {
+      throw new Error(`${name}'s cell is not ${row} px square in the first row: ${JSON.stringify(r)}`);
+    }
+    rects.set(name, r);
+  }
+  const gaps = [...raw.matchAll(/^group-gap idx=\d+ hidden=0 rect=(\d+),(\d+),(\d+),(\d+)$/gm)].map((g) =>
+    g.slice(1).map(Number),
+  );
+  if (gaps.length !== 2) throw new Error(`want 2 group gaps: ${raw}`);
+  const [[g1x, , g1r], [g2x, , g2r]] = gaps as [number[], number[]];
+  const edit = rects.get("CmdToggleEditPDF")!;
+  const rights = [...raw.matchAll(/^idx=\d+ cmd=\d+ hidden=0 rect=\d+,0,(\d+),/gm)].map((r) => Number(r[1]));
+  const rowEnd = Math.max(...rights);
+  if (rects.get("CmdToggleSidebar")!.x >= row / 2 || rowEnd <= getClientRect(hwnd).right - row / 2) {
+    throw new Error(`the left and right groups are not at the edges: ${raw}`);
+  }
+  if (rects.get("CmdGoToNextPage")!.right > g1x! || rects.get("CmdOpenFile")!.x < g2r!) {
+    throw new Error(`the left or right group crosses a group gap: ${raw}`);
+  }
+  if (edit.x < g1r! || edit.right > g2x! || Math.abs(g1r! - g1x! - (g2r! - g2x!)) > 1) {
+    throw new Error(`Edit PDF is not centered between the groups: ${JSON.stringify({ g1x, g1r, edit, g2x, g2r })}`);
+  }
+}
+
+// a narrow window keeps the page arrows and search; the rest yield (ADR-013)
+async function checkDefaultButtons(client: ControlClient, hwnd: number, wide: boolean): Promise<void> {
   const raw = String((await client.request(ControlCommand.TestToolbarButtons, []))[1]);
   const button = (name: string) => {
-    const rect = new RegExp(
-      `^idx=\\d+ cmd=${cmdId(name)} hidden=0 rect=(\\d+),(\\d+),(\\d+),(\\d+) text=\\S`,
-      "m",
-    ).exec(raw);
-    if (!rect) throw new Error(`${name} is missing or unnamed: ${raw}`);
-    const [, x, y, right, bottom] = rect.map(Number);
-    if (y !== 0 || right! > getClientRect(hwnd).right) throw new Error(`${name} is outside the first row: ${raw}`);
-    return { x: Math.floor((x! + right!) / 2), y: Math.floor((y! + bottom!) / 2) };
+    const r = buttonRect(raw, name);
+    if (!r) throw new Error(`${name} is missing or unnamed: ${raw}`);
+    if (r.y !== 0 || r.right > getClientRect(hwnd).right) throw new Error(`${name} is outside the first row: ${raw}`);
+    return { x: Math.floor((r.x + r.right) / 2), y: Math.floor((r.y + r.bottom) / 2) };
   };
-  for (const cmd of ["CmdOpenFile", "CmdPrint", "CmdZoomOut", "CmdZoomIn", "CmdFindFirst"]) button(cmd);
+  for (const cmd of ["CmdFindFirst", "CmdGoToPrevPage", "CmdGoToNextPage"]) button(cmd);
+  if (wide) checkGroupedLayout(raw, hwnd);
   for (const [cmd, page] of [
     ["CmdGoToNextPage", 2],
     ["CmdGoToPrevPage", 1],
@@ -92,7 +143,7 @@ async function measure(dx: number, png: string, custom = false): Promise<Measure
     if (hwnd) {
       captureWindowToPng(hwnd, tmpPath(png));
     }
-    if (APP_NAME === "SolokPDF" && !custom) await checkDefaultButtons(client, hwnd);
+    if (APP_NAME === "SolokPDF" && !custom) await checkDefaultButtons(client, hwnd, dx > kNarrowDx);
     await client.request(ControlCommand.TestInvokeCommand, ["CmdToggleEditPDF"]);
     await client.waitForRenderIdle();
     await sleep(200);

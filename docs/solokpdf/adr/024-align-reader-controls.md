@@ -39,7 +39,7 @@ PDF 閲覧時のツールバー、検索バー、サイドバー、AI Chat パ�
 - チャット入力の Vim 編集。 [ADR-021 の決定](021-separate-chat-vim-editing.md#決定)
 - 操作面の色。 [ADR-028 の決定](028-draw-chrome-as-canvas.md#決定)
 - 選択と使用中の状態の色。 [ADR-026 の決定](026-mark-states-with-accent.md#決定)
-- ツールバーのアイコンの系統、寸法と群の配置。 [ADR-029 の決定](029-imitate-edge-pdf-toolbar.md#決定)
+- ツールバーのアイコンの系統と線幅、寸法と群の配置。 [ADR-029 の決定](029-imitate-edge-pdf-toolbar.md#決定)
 
 ## 参照
 

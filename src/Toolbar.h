@@ -135,6 +135,13 @@ struct ToolbarHoverReg {
     Func1<ToolbarHoverBuildEvent*> build;
 };
 
+// a main button FitAnnotationTools() hid to make room; keptPlace: it was
+// invisible in its place (Home), not shown
+struct ToolbarYielded {
+    VirtCtrl* w = nullptr;
+    bool keptPlace = false;
+};
+
 struct ToolbarVirt {
     // the toolbar's window; owns the layout tree and the virtual controls
     VirtHost* host = nullptr;
@@ -149,7 +156,7 @@ struct ToolbarVirt {
     VirtCtrl* annotationSep = nullptr;
     VirtCtrl* annotationMore = nullptr;
     // main buttons hidden to make room for the tools (FitAnnotationTools)
-    Vec<VirtCtrl*> yieldedItems;
+    Vec<ToolbarYielded> yieldedItems;
     // items (by index) Home hides that a document shows; they keep their rows
     Vec<int> homeHidden;
     // the main buttons; wraps onto more rows when the window is narrow
@@ -161,6 +168,10 @@ struct ToolbarVirt {
     PlatformFont* platformFont = nullptr;
     int iconSize = 0;
     int rowDy = 0;
+    // SolokPDF's default layout: groups, square cells rowDy wide with a
+    // fillDx hover / toggled fill (ADR-029)
+    bool grouped = false;
+    int fillDx = 0;
 
     // buttons with a hover drop-down, and the one currently open (if any)
     Vec<ToolbarHoverReg> hoverRegs;

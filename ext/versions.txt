@@ -164,3 +164,8 @@ gpui-kit-cpp-dist main    2026-10-05
   https://github.com/kjk/gpui-kit-cpp-dist
   commit 49d5540c4e439bc6d947676a06ff3e43e42cf56e
   vendored into ext/gpui for ng; update with bun cmd/ng-update-gpui.ts
+
+fluentui-system-icons main  2026-11-22
+  https://github.com/microsoft/fluentui-system-icons
+  commit a3de63245b4fa49c30e20d9838593a105affe774 (MIT)
+  the Regular 20 SVGs SolokPDF uses, as strings in ext/fluentui-system-icons/FluentIcons.h

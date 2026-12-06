@@ -7480,6 +7480,18 @@ SidePanel SidePanelGivingWay(MainWindow* win, int frameDx) {
     return ui.sidePanelLast == SidePanel::AiChat ? SidePanel::Sidebar : SidePanel::AiChat;
 }
 
+// the toolbar's sidebar and AI Chat buttons show whether those are open (ADR-029)
+void UpdateSidePanelButtons(MainWindow* win) {
+    const MainWindow::UIState& ui = win->uiState;
+    WindowTab* cur = win->CurrentTab();
+    bool favAsTab = cur && cur->IsFavoritesTab();
+    SidePanel givesWay = SidePanelGivingWay(win);
+    bool sideVis = !favAsTab && ui.sidebarVisible && givesWay != SidePanel::Sidebar;
+    bool aiVis = !favAsTab && ui.aiChatVisible && win->hwndAiChatBox && givesWay != SidePanel::AiChat;
+    SetToolbarButtonCheckedState(win, CmdToggleSidebar, sideVis);
+    SetToolbarButtonCheckedState(win, CmdToggleAIChat, aiVis);
+}
+
 // The sidebar and the AI Chat panel together leave the document what
 // SidebarDxLimits() leaves it: past that both shrink in proportion to their
 // widths, each to SidePanelMinDx() at least. Only what is shown changes; the
@@ -7578,6 +7590,7 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
             HwndSetVisible(win->hwndAiChatBox, aiVis);
             win->aiChatSplitter->SetIsVisible(aiVis);
         }
+        UpdateSidePanelButtons(win);
     }
 
     if (gRedrawLog) {
@@ -11751,6 +11764,12 @@ static LRESULT FrameOnCommand(MainWindow* win, HWND hwnd, UINT msg, WPARAM wp, L
 
         case CmdToggleThumbnails:
             ToggleSidebarViewCmd(win, cmd, SidebarView::Thumbnails);
+            break;
+
+        case CmdToggleSidebar:
+            if (ShouldToggle(cmd, IsSidebarShown(win))) {
+                ToggleSidebar(win);
+            }
             break;
 
         case CmdExpandToCurrentPage:

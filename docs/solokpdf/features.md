@@ -17,10 +17,19 @@ Debug and prerelease builds also show Debug.
   under Zoom. Page Display contains reading and page options, including
   trimming and restoring the whole-page view. Window Layout
   contains other sidebar and toolbar controls. Bookmark titles wrap by default.
-- The default toolbar groups the page field, total and page arrows. For PDFs
-  it fits one row at a window width of 430 pixels at 125% scaling. Go To offers
-  history Back and Forward. Tools offers Edit PDF. Custom toolbars can
-  include these actions and wrap onto additional rows.
+- The default toolbar follows Edge's PDF viewer (ADR-029): one row with a left
+  group (sidebar | zoom out, zoom in, toggle zoom | page view, read aloud |
+  page arrows and page box), Edit PDF centered, and a right group (Open,
+  Print | search, AI Chat). Icons are Fluent UI System Icons (Regular, 20
+  DIP); cells are 40 DIP square with a 32 DIP hover fill, and thin lines
+  separate the groups' parts. The sidebar and AI Chat buttons show whether
+  their panel is open; Page View is a drop-down of page layouts and
+  rotation. In a narrow window Print, Open, read aloud, page view, toggle
+  zoom, AI Chat, sidebar, zoom and finally the page arrows make room; the
+  page box, search and Edit PDF stay. Go To offers history Back and Forward.
+  Custom toolbars keep upstream's look and can wrap onto additional rows;
+  `ToolbarCustomLayout` also takes `PageView` and `Spacer` (a flexible gap),
+  and a layout with spacers takes the default's look and stays on one row.
 - Outside a document page, the canvas context menu offers zoom and page layout.
   On a page, **Select Page Text** selects the clicked page, including the other
   page of a spread. The **Select Current Page** shortcut uses the active page.
@@ -42,9 +51,9 @@ Debug and prerelease builds also show Debug.
   buttons appear when history has entries. A search with no matches keeps
   its query and view buttons.
 - Home keeps the toolbar row but shows only the buttons that work without a
-  document, such as Open; the page box, page arrows, zoom and search are
-  hidden rather than disabled (ADR-027). The row keeps its height, so
-  switching between Home and a document doesn't move anything.
+  document, such as the sidebar and Open; the page box, page arrows,
+  zoom and search are hidden rather than disabled (ADR-027) and keep their
+  places, so switching between Home and a document doesn't move anything.
 - Tools starts with Command Palette. It also contains Selection, Read Aloud,
   PDF Operations and Measurement. **Save Trimmed Pages As…**
   is under **Tools → PDF Operations**. The palette offers hex view and either
@@ -122,9 +131,10 @@ Debug and prerelease builds also show Debug.
   adding a row (ADR-027), so turning Edit PDF on or off doesn't move the
   sidebar or the document. They group markup and notes, with Save set apart
   from the editing tools. The Save tooltip names the document it writes to.
-  Tools that don't fit go in a ⌄ drop-down, Save and the most used first;
-  in a very narrow window Print, then rotation, history, fit and zoom
-  buttons make room for them. Shape tools are available under **Tools →
+  Tools that don't fit go in a ⌄ drop-down, Save and the most used first.
+  The default toolbar first hides Print, Open, read aloud, page view, toggle
+  zoom, AI Chat and sidebar so that all tools fit (ADR-029); zoom and the
+  page arrows give way only so the drop-down and the first tool fit. Shape tools are available under **Tools →
   Annotations → Shapes**.
 - While a tool is being placed its button shows selected; clicking it again,
   like Esc, ends the placement. The other tools and their color drop-downs
@@ -269,7 +279,8 @@ button's red reaches the window's top and outer edges, as in Windows 11
 
 The title bar's menu button, minimize, maximize or restore and close, the tabs'
 ✕ and "+", and the ✕ in the sidebar and AI Chat headers are toolbar icons
-(ADR-024): 24-unit SVGs with a 1-unit stroke, at the toolbar's icon size
+(ADR-024): 24-unit SVGs with a 1.2-unit stroke, Fluent's weight like the
+toolbar's icons (ADR-029), at the toolbar's icon size
 (`ToolbarSize` scaled by DPI, rounded up to 4 px), drawn through the toolbar's
 renderer. Upstream drew each its own way (a hamburger of bars an eighth of the
 caption tall, Segoe Fluent outlines, 2 px lines for the tab ✕), and SolokPDF
@@ -459,6 +470,8 @@ it took the hover color).
 
 Toolbar buttons light up in a rounded box 2 DIP inside their neighbors and 4
 DIP inside the bar's top and bottom (upstream: the full button, edge to edge).
+The default toolbar's box is 32 DIP square, 4 DIP inside its 40 DIP cell
+(ADR-029).
 
 Splitters (sidebar, AI chat) take the panel's color, without upstream's
 darker bar; it shows while hovered or dragged.

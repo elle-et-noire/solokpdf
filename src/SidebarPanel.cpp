@@ -219,6 +219,25 @@ void HideSidebarView(MainWindow* win, SidebarView v) {
     }
 }
 
+bool IsSidebarShown(MainWindow* win) {
+    return win->uiState.sidebarVisible && SidePanelGivingWay(win) != SidePanel::Sidebar;
+}
+
+// Toggle Sidebar: hides the panel, or shows it with the view it had, else the
+// first one the document has
+void ToggleSidebar(MainWindow* win) {
+    if (IsSidebarShown(win)) {
+        SetTocVisibility(win, false, SidebarResizeFrame::Adjust);
+        return;
+    }
+    WindowTab* tab = win->CurrentTab();
+    SidebarView v = tab ? tab->sidebarView : SidebarView::Favorites;
+    for (int i = 0; i < kSidebarViewCount && !IsSidebarViewAvailable(win, v); i++) {
+        v = (SidebarView)i;
+    }
+    ShowSidebarView(win, v);
+}
+
 static void OnViewClick(SidebarPanel* p, SidebarView v) {
     MainWindow* win = p->win;
     WindowTab* tab = win->CurrentTab();

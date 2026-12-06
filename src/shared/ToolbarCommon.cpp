@@ -444,6 +444,33 @@ static ToolbarButtonInfo gToolbarButtons[] = {
 
 constexpr int kButtonsCount = dimof(gToolbarButtons);
 
+#if defined(SOLOKPDF_PDFIUM)
+// SolokPDF's default: Edge's PDF viewer, a left, a centered and a right group
+// (ADR-029). The Edit PDF tools follow Edit PDF in the center.
+static ToolbarButtonInfo gSolokToolbarButtons[] = {
+    {gIconSidebar, CmdToggleSidebar, TrN("Sidebar")},
+    {nullptr, 0, {}},
+    {gIconZoomOut, CmdZoomOut, TrN("Zoom Out")},
+    {gIconZoomIn, CmdZoomIn, TrN("Zoom In")},
+    {gIconZoomToggle, CmdToggleZoom, TrN("Toggle Zoom")},
+    {nullptr, 0, {}},
+    {gIconPageView, PageViewMenuId, TrN("Page View")},
+    {gIconSpeak, CmdToggleReadAloud, TrN("Read Aloud")},
+    {nullptr, 0, {}},
+    {gIconPagePrev, CmdGoToPrevPage, TrN("Previous Page")},
+    {gIconPageNext, CmdGoToNextPage, TrN("Next Page")},
+    {nullptr, PageInfoId, {}},
+    {nullptr, ToolbarGroupId, {}},
+    {gIconEditAnnotations, CmdToggleEditPDF, TrN("Edit PDF")},
+    {nullptr, ToolbarGroupId, {}},
+    {gIconFileOpen, CmdOpenFile, TrN("Open")},
+    {gIconPrint, CmdPrint, TrN("Print")},
+    {nullptr, 0, {}},
+    {gIconSearch, CmdFindFirst, TrN("Find")},
+    {gIconAIChatPanel, CmdToggleAIChat, TrN("AI Chat")},
+};
+#endif
+
 // built-in buttons that are only on the toolbar when ToolbarCustomLayout lists them
 static ToolbarButtonInfo gOptionalToolbarButtons[] = {
     {gIconChapterPrev, CmdGoToPrevChapter, TrN("Previous Chapter")},
@@ -481,22 +508,15 @@ void PopulateToolbarLayout() {
         }
     };
     auto useDefaultLayout = [&addButton]() {
-        for (const ToolbarButtonInfo& tbi : gToolbarButtons) {
 #if defined(SOLOKPDF_PDFIUM)
-            // Secondary actions are available from the menu or a custom layout.
-            switch (tbi.cmdId) {
-                case CmdNavigateBack:
-                case CmdNavigateForward:
-                case CmdZoomFitWidthAndContinuous:
-                case CmdZoomFitPageAndSinglePage:
-                case CmdRotateLeft:
-                case CmdRotateRight:
-                case CmdToggleEditPDF:
-                    continue;
-            }
-#endif
+        for (const ToolbarButtonInfo& tbi : gSolokToolbarButtons) {
             addButton(tbi);
         }
+#else
+        for (const ToolbarButtonInfo& tbi : gToolbarButtons) {
+            addButton(tbi);
+        }
+#endif
     };
 
     if (str::IsEmptyOrWhiteSpace(setting)) {
@@ -523,6 +543,17 @@ void PopulateToolbarLayout() {
             addButton({nullptr, PageInfoId, {}});
             continue;
         }
+#if defined(SOLOKPDF_PDFIUM)
+        // the default layout's pseudo buttons, so it can be written out (ADR-029)
+        if (str::EqI(tok, StrL("Spacer"))) {
+            addButton({nullptr, ToolbarGroupId, {}});
+            continue;
+        }
+        if (str::EqI(tok, StrL("PageView"))) {
+            addButton({gIconPageView, PageViewMenuId, TrN("Page View")});
+            continue;
+        }
+#endif
         int cmdId = GetCommandIdByName(tok);
         const ToolbarButtonInfo* found = nullptr;
         for (int i = 0; i < kButtonsCount && cmdId != CmdNone; i++) {
@@ -531,6 +562,13 @@ void PopulateToolbarLayout() {
                 break;
             }
         }
+#if defined(SOLOKPDF_PDFIUM)
+        for (int i = 0; !found && i < dimof(gSolokToolbarButtons) && cmdId != CmdNone; i++) {
+            if (gSolokToolbarButtons[i].cmdId == cmdId) {
+                found = &gSolokToolbarButtons[i];
+            }
+        }
+#endif
         for (int i = 0; !found && i < dimof(gOptionalToolbarButtons) && cmdId != CmdNone; i++) {
             if (gOptionalToolbarButtons[i].cmdId == cmdId) {
                 found = &gOptionalToolbarButtons[i];
@@ -678,7 +716,10 @@ bool IsCmdAvailable(MainWindow* win, int cmdId, AppCommandCtx* ctx) {
         case CmdToggleReadAloud:
             // opt-in: the button and its drop-down only show if asked for
             return TtsIsAvailable() && gSettings->toolbarShowReadAloud;
+        case PageViewMenuId:
+            return !IsBrowserDocController(win->ctrl);
         case PageInfoId:
+        case ToolbarGroupId:
             return true;
     }
     // Toolbar buttons stay visible (but disabled) when no document is open, so
@@ -700,7 +741,10 @@ bool IsCmdEnabled(MainWindow* win, int cmdId, AppCommandCtx* ctx) {
         case CmdPrevTabSmart:
             return SettingsUseTabs();
         case PageInfoId:
+        case ToolbarGroupId:
             return true;
+        case PageViewMenuId:
+            return win->IsDocLoaded() && !IsBrowserDocController(win->ctrl);
     }
 
     bool remove, disable;

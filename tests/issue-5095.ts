@@ -27,9 +27,11 @@ const DEFAULT_LAYOUT =
   "CmdZoomFitWidthAndContinuous CmdZoomFitPageAndSinglePage CmdRotateLeft CmdRotateRight " +
   "CmdZoomOut CmdZoomIn | CmdFindFirst | CmdToggleEditPDF";
 
+// SolokPDF's: three groups, pushed apart by Spacer (ADR-029)
 const SOLOK_LAYOUT =
-  "CmdOpenFile CmdPrint | PageInfo CmdGoToPrevPage CmdGoToNextPage | | " +
-  "CmdToggleReadAloud | CmdZoomOut CmdZoomIn | CmdFindFirst |";
+  "CmdToggleSidebar | CmdZoomOut CmdZoomIn CmdToggleZoom | PageView CmdToggleReadAloud | " +
+  "CmdGoToPrevPage CmdGoToNextPage PageInfo Spacer CmdToggleEditPDF Spacer " +
+  "CmdOpenFile CmdPrint | CmdFindFirst CmdToggleAIChat";
 
 function makePdf(): string {
   // a bookmark, so the chapter buttons have something to go to
@@ -117,8 +119,9 @@ export async function testit(): Promise<void> {
   const std = await readToolbar(appdata, pdf, cmds);
   const solok = APP_NAME === "SolokPDF";
   for (const name of cmds) {
-    if (solok && name === "CmdToggleEditPDF") {
-      if (std.get(name)!.visible) throw new Error("Edit PDF is on the default SolokPDF toolbar");
+    // ADR-029 puts Edit PDF in the middle of SolokPDF's default toolbar
+    if (!solok && name === "CmdToggleEditPDF") {
+      if (std.get(name)!.visible) throw new Error("Edit PDF is on the default toolbar");
       continue;
     }
     if (!std.get(name)!.visible) {
