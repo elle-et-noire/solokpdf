@@ -2961,7 +2961,7 @@ static void UpdateToolbarSidebarText(MainWindow* win) {
     UpdateToolbarButtonsToolTipsForWindow(win);
 
     UpdateSidebarPanelsText(win);
-    if (win->tocTreeView) win->tocTreeView->SetAccessibleName(Tr("Bookmarks"));
+    if (win->tocTreeView) win->tocTreeView->SetAccessibleName(Tr("Outline"));
     if (win->favTreeView) win->favTreeView->SetAccessibleName(Tr("Favorites"));
 }
 

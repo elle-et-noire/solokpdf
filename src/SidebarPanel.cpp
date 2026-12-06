@@ -63,7 +63,7 @@ static const char* ViewIcon(SidebarView v) {
 static Str ViewName(SidebarView v) {
     switch (v) {
         case SidebarView::Bookmarks:
-            return Tr("Bookmarks");
+            return Tr("Outline");
         case SidebarView::Thumbnails:
             return Tr("Thumbnails");
         case SidebarView::Signatures:
@@ -309,7 +309,7 @@ static void AppendSidebarSettings(SidebarPanel* p, HMENU menu) {
     }
     if (p->view == SidebarView::Thumbnails) {
         Str label = str::Eq(trans::GetCurrentLangCode(), StrL("ja")) ? StrL("目次がない文書でサムネイルを表示")
-                                                                     : Tr("Show Thumbnails Without Bookmarks");
+                                                                     : Tr("Show Thumbnails Without Outline");
         MenuAppendString(menu, label, kSidebarThumbnailsFallback);
         MenuSetChecked(menu, kSidebarThumbnailsFallback, gSettings->showThumbnailsIfNoToc);
     }

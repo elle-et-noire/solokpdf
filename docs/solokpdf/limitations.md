@@ -346,7 +346,7 @@ between abort checks have no established duration bound.
 
 ## Links, outline and navigation
 
-- Bookmarks and favorites use the [virtual-tree implementation](features.md#virtual-sidebar-trees)
+- The outline and favorites use the [virtual-tree implementation](features.md#virtual-sidebar-trees)
   in Debug and Release, including normal launches. Both follow `Scrollbars`.
   [Physical acceptance results](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#virtual-sidebar-acceptance-2026-11-09)
   cover screen readers, scrollbars and monitor DPI.

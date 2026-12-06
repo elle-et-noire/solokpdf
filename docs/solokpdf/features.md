@@ -13,10 +13,10 @@ Debug and prerelease builds also show Debug.
   and email, and file management. **Properties** is in File and **Show in
   folder** is under **File → File Management**.
 - View puts page layouts, fit width, fit page, rotation and fullscreen at the
-  top level, along with Bookmarks and Thumbnails. Other magnifications are
-  under Zoom. Page Display contains reading and page options, including
+  top level, along with Outline (upstream: Bookmarks; ADR-029) and
+  Thumbnails. Other magnifications are under Zoom. Page Display contains reading and page options, including
   trimming and restoring the whole-page view. Window Layout
-  contains other sidebar and toolbar controls. Bookmark titles wrap by default.
+  contains other sidebar and toolbar controls. Outline titles wrap by default.
 - The default toolbar follows Zotero 7's reader (ADR-029): one row with a left
   group (sidebar | zoom out, zoom in, toggle zoom | page view, read aloud |
   page arrows and page box), the annotation tools centered, and
@@ -93,7 +93,7 @@ Debug and prerelease builds also show Debug.
   and cursor-based reading stay on the page menu. A selection takes priority
   when the clicked point is also on a link or image.
 - Right-click a tab to close, duplicate or locate it. Close Multiple Tabs
-  groups the bulk actions. The bookmarks menu starts with chapter or embedded
+  groups the bulk actions. The outline menu starts with chapter or embedded
   file actions when available. On Home, Remove From History and Delete File are
   separate actions. Right-click a Home entry for its file actions. The keyboard
   context menu opens beside the selected entry.
@@ -110,7 +110,7 @@ Debug and prerelease builds also show Debug.
   and page-count limits.
 - Right-click a sidebar header to switch to an available view, close the panel
   or toggle sidebar auto-hide. The header also offers the current view's settings.
-- The sidebar is one panel (ADR-031). Its view icons and the Bookmarks,
+- The sidebar is one panel (ADR-031). Its view icons and the Outline,
   Thumbnails, Favorites, Signatures and Layers commands switch what it shows;
   the command of the shown view closes it. Upstream stacks up to three panels.
   Settings saved with stacked panels open each document of the next session
@@ -337,13 +337,13 @@ document; its `ChromeBackgroundColor` theme field is gone, and a custom theme
 that still sets it loads with the key ignored. The panels' search fields and
 AI Chat's inputs take
 `ControlBackgroundColor` when the theme sets it, else the chrome
-(`ThemeChromeFieldColor`); they and the Bookmarks and Favorites trees have a
+(`ThemeChromeFieldColor`); they and the Outline and Favorites trees have a
 6×4 DIP margin (upstream: flush with the panel's edges). AI Chat's transcript
 is the chrome (or the provider's `BgColor`) from its creation, before its page
 loads (before: black until it loaded). The WebView shows once the page has
 loaded, with its theme already in the page: WebView2 would otherwise show its
 dark color-scheme canvas (#121212) while a dark Windows starts the page. A
-hovered bookmark or favorite fills its row with the hover color below
+hovered outline entry or favorite fills its row with the hover color below
 (upstream: the Explorer theme's own hot face). The Signatures and Layers lists
 take the chrome too (upstream: `ControlBackgroundColor`). A layer's check box or
 radio button is the chrome's own, dimmed when the layer is locked (before: a
@@ -380,7 +380,7 @@ Chat's input shows its scroll position as a 3 DIP mark in its frame instead of
 a scroll bar: the wheel and keys scroll, dragging the mark scrolls with it and a click
 above or below it pages. Upstream:
 native boxes (white in Light), Windows' drop-downs and buttons, a classic scroll
-bar, and a page box 2 px shorter than the bookmarks' search box.
+bar, and a page box 2 px shorter than the outline's search box.
 
 The filter fields of Advanced Settings, Keyboard Shortcuts, Zoom, Navigate
 Files in Folder and the command palette, Keyboard Shortcuts' argument field, and
@@ -461,7 +461,7 @@ scale too (before: the font it opened with). Merge's page cells grow with it and
 their thumbnails are rendered again for them (before: both kept the size of
 the monitor it opened on).
 
-The Windows bookmark tree uses the virtual sidebar control and follows the
+The Windows outline tree uses the virtual sidebar control and follows the
 document's `Scrollbars` setting. Long titles scroll horizontally by default.
 `ShowTocPageNumbers` shows the document's page labels in an aligned column,
 in the muted text color (`DarkerTextColor`, lifted to contrast 4.5 on the
@@ -485,10 +485,10 @@ the widths the user chose, which come back when the window grows. Upstream kept 
 document and saved the narrowed width as the new choice.
 Search matches are filtered without highlighting the matched text.
 
-The F12 bookmark row menu navigates to the clicked bookmark, copies its title
+The F12 outline row menu navigates to the clicked entry, copies its title
 and offers actions for its destination. The Menu key and Shift+F10 use the
 focused tree's selected row. Blank space offers whole-tree expansion, depth,
-the current page's bookmark and search. Clearing an active search restores
+the current page's entry and search. Clearing an active search restores
 the full tree. The row, blank space and header menus offer current-item
 highlighting, page labels and title wrapping.
 
@@ -523,7 +523,7 @@ Palenight, `NotificationBackgroundColor` for Solarized Dark and Monokai,
 
 ## Virtual sidebar trees
 
-Bookmarks and favorites use virtual trees by default in Debug and Release
+The outline and favorites use virtual trees by default in Debug and Release
 since `3412a2174` (2026-11-09). The former opt-in switches have been removed.
 Normal launches and `-for-testing` use the same control.
 
@@ -536,13 +536,13 @@ As in Obsidian (ADR-029), rows are 10 DIP taller than their text (upstream: 6) a
 are icons in rounded boxes, muted until hovered; the AI Chat panel has the
 same kind of tab and a muted title. Clicking a panel's shown tab focuses it,
 as Obsidian's tab headers do.
-`TocHighlightAllMatches = false` highlights only the current bookmark, as in 3.6
-(upstream: every bookmark on the current page and its parents, always). With
-it on, those bookmarks get a 3-DIP accent bar at the row's leading edge,
+`TocHighlightAllMatches = false` highlights only the current entry, as in 3.6
+(upstream: every entry on the current page and its parents, always). With
+it on, those entries get a 3-DIP accent bar at the row's leading edge,
 half a line tall, in the selection outline's color; only the selected row
 takes the selection fill (ADR-026; upstream and before: all of them took the
 fill, so several rows looked selected).
-To switch modes, right-click a row, blank space or the Bookmarks header and
+To switch modes, right-click a row, blank space or the Outline header and
 choose **Highlight Only the Current Item**. The checkmark follows the setting
 in Advanced Settings and the `=` palette.
 Always-visible overlay bars reserve room in the tree's viewport so a revealed
@@ -572,7 +572,7 @@ out from the surface by 3:1 (`ThemeSelectionEdgeOn`, WCAG 1.4.11; the fill
 alone is 1.35). The fill takes the hover fill's shape: the
 row in the list, the cell and caption in Home thumbnails, the gap between the
 page and its outline in F12; it never tints a page image. The selected entry's
-text takes `SelectionTextColor`, as in the bookmarks. High contrast mode uses
+text takes `SelectionTextColor`, as in the outline. High contrast mode uses
 the system highlight. Upstream drew a fixed blue outline on Home list rows, a
 text-color ring on Home thumbnails and a 3-px blue frame on the current F12
 page; E89 kept the text-color ring, but a 2-DIP ring in the text color is the
@@ -583,7 +583,7 @@ filter; hovering no longer moves it (upstream did, so the mouse took the
 selection from the keys). A hovered Home entry gets a fill of its own, as in
 Explorer: a gray step of Home's background (`ThemeHoverColorOn`, half the
 pressed step). Selected and hovered, it keeps the selection look, as the
-bookmarks do: hover adds no third shade. The selection hides while the search
+outline does: hover adds no third shade. The selection hides while the search
 box has the focus (as upstream; Enter there opens nothing); the hover fill
 stays. Home file entries have no tooltips in either view. On hover, F12 page
 thumbnails get a ring at the selection outline's place and half its strength
@@ -630,7 +630,7 @@ auto-scroll bars keep the notification color but outline their buttons and
 draw their slider track in `EdgeColor` (was a fixed gray).
 
 A selection uses `SelectionBackgroundColor` and `SelectionTextColor` from the
-current theme in bookmarks, favorites, dialog lists, Markdown pages and selected
+current theme in the outline, favorites, dialog lists, Markdown pages and selected
 toolbar and sidebar buttons. If unset, the background is derived from its surface
 to contrast 1.35 with it, and the text
 is adjusted to contrast 4.5 with that background. Explicit colors are respected.
@@ -720,7 +720,7 @@ but vanished, and Dark from 3.5, Light Gray, Greeny, Purpy, Purpy Slate, GitHub
 Dark, Palenight, Gruvbox Light and Sepia under 1.6; Solarized Light, Everforest
 Light and Dark had a cool gray on a warm or neutral background.
 
-The bookmark tree uses the theme pair when focused; high contrast uses the
+The outline tree uses the theme pair when focused; high contrast uses the
 system pair. Document selection uses a translucent overlay without changing
 the text. `TextSelectionColor`, `SearchMatchColor`, and
 `CurrentSearchMatchColor` set overlay colors in the current theme. Use

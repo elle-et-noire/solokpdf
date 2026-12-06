@@ -45,7 +45,7 @@ int main(int argc, char** argv) {
     if (checkName || favorites || changed) {
         BSTR treeName = nullptr;
         hr = tree->get_CurrentName(&treeName);
-        const wchar_t* expected = changed ? L"Changed name" : favorites ? L"Favorites" : L"Bookmarks";
+        const wchar_t* expected = changed ? L"Changed name" : favorites ? L"Favorites" : L"Outline";
         bool named = SUCCEEDED(hr) && treeName && wcscmp(treeName, expected) == 0;
         SysFreeString(treeName);
         if (!Check(named, "UIA tree name differs")) return 1;
@@ -194,7 +194,7 @@ int main(int argc, char** argv) {
             self.lVal = CHILDID_SELF;
             BSTR treeName = nullptr;
             hr = accessible->get_accName(self, &treeName);
-            ok = Check(SUCCEEDED(hr) && treeName && wcscmp(treeName, L"Bookmarks") == 0,
+            ok = Check(SUCCEEDED(hr) && treeName && wcscmp(treeName, L"Outline") == 0,
                        "MSAA tree name differs") && ok;
             SysFreeString(treeName);
         }

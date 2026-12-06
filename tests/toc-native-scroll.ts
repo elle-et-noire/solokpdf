@@ -117,7 +117,7 @@ async function capture(showPageNumbers: boolean, wrap: boolean, text = title): P
         () => sidebarRowLabel(tree, 1),
         (text) => text === "Appendix-7",
       );
-      await toggle("Wrap Bookmark Titles", true);
+      await toggle("Wrap Outline Titles", true);
       sendMessage(tree.hwnd, 0x114, 7, 0);
       if ((getScrollInfo(tree.hwnd, 0)?.pos ?? 0) <= 0) throw new Error("unwrapped title did not scroll horizontally");
     }

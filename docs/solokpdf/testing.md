@@ -235,7 +235,7 @@ This tests the dialog/lifetime contract, not spooler or physical printing.
 
 ### Virtual sidebar trees
 
-Bookmarks and favorites use virtual trees by default in Debug and Release.
+The outline and favorites use virtual trees by default in Debug and Release.
 The old opt-in environment variables have no effect. The Debug control probes
 still require `-for-testing`; the displayed control matches normal launches.
 

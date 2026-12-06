@@ -142,7 +142,7 @@ async function check(engine: string): Promise<void> {
     for (const [name, label] of [
       ["DefaultDisplayMode", "Default Layout:"],
       ["DefaultZoom", "Default Zoom:"],
-      ["ShowToc", "Show the bookmarks sidebar when available"],
+      ["ShowToc", "Show the outline sidebar when available"],
       ["RememberStatePerDocument", "Remember these settings for each document"],
       ["UseTabs", "Use tabs"],
       ...(legacyCheck ? [] : [["CheckForUpdates", "Automatically check for updates"]]),
@@ -223,12 +223,12 @@ async function check(engine: string): Promise<void> {
       return true;
     });
     if (!filter) throw new Error("Filter box missing");
-    sendText(filter, "bookmarks sidebar");
+    sendText(filter, "outline sidebar");
     const byLabel = await adv(client, "visible");
-    if (!byLabel.includes("ShowToc|Show the bookmarks sidebar when available") || !byLabel.includes("ShowToc|ShowToc"))
+    if (!byLabel.includes("ShowToc|Show the outline sidebar when available") || !byLabel.includes("ShowToc|ShowToc"))
       throw new Error(`Translated-label filter omitted a row: ${byLabel}`);
     sendText(filter, "ShowToc");
-    if (!(await adv(client, "visible")).includes("ShowToc|Show the bookmarks sidebar when available"))
+    if (!(await adv(client, "visible")).includes("ShowToc|Show the outline sidebar when available"))
       throw new Error("Raw-name filter omitted the common row");
     sendText(filter, "");
 
@@ -313,7 +313,7 @@ async function checkTranslatedSettings(): Promise<void> {
     if (!(await waitToolWindow(client, proc.pid!, "advanced-settings")))
       throw new Error("German settings did not open");
     const common = await adv(client, "common");
-    if (common.includes("Show the bookmarks sidebar when available")) {
+    if (common.includes("Show the outline sidebar when available")) {
       if (process.env.B70_REQUIRE_TRANSLATIONS) throw new Error("German translation not loaded");
       console.log("Skipping translated settings check: no translations embedded");
     } else {
@@ -399,7 +399,7 @@ async function checkSolokSettings(): Promise<void> {
       "Theme|Theme",
       "FilePicker|File picker",
       "VimKeys|Vim-style keyboard shortcuts",
-      "ShowToc|Show the bookmarks sidebar when available",
+      "ShowToc|Show the outline sidebar when available",
     ]) {
       assert.ok(common.includes(label + "\n"), label);
     }

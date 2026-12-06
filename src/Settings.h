@@ -315,8 +315,8 @@ struct FileState {
     // PDF password protected for the current Windows user with DPAPI; only
     // applies to SolokPDF PDFium documents
     Str protectedPassword;
-    // what the sidebar shows: bookmarks (the default), thumbnails,
-    // favorites, signatures or layers
+    // what the sidebar shows: bookmarks (the outline, the default),
+    // thumbnails, favorites, signatures or layers
     Str sidebarView;
     // how pages are laid out for this document. The string is the
     // persisted form of DisplayModel::displayMode, so it's parsed after
@@ -359,7 +359,7 @@ struct FileState {
     // state of the window. 1 is normal, 2 is maximized, 3 is fullscreen, 4
     // is minimized
     int windowState;
-    // width of the bookmarks / favorites sidebar in screen pixels, as last
+    // width of the outline / favorites sidebar in screen pixels, as last
     // resized
     int sidebarDx;
     // temporary value needed for FileHistory::cmpOpenCount
@@ -379,7 +379,7 @@ struct FileState {
     // if true, this document opens with the global defaults instead of the
     // values below
     bool useDefaultState;
-    // if true, show the table of contents (Bookmarks) sidebar when the
+    // if true, show the table of contents (Outline) sidebar when the
     // document has one
     bool showToc;
     // if true, the document is displayed right-to-left in facing and book
@@ -431,8 +431,8 @@ struct TabState {
     // if true, the table of contents was shown when the document was
     // closed
     bool showToc;
-    // what the sidebar showed: bookmarks, thumbnails, favorites,
-    // signatures or layers
+    // what the sidebar showed: bookmarks (the outline), thumbnails,
+    // favorites, signatures or layers
     Str sidebarView;
     // which table of contents items were expanded (see FileStates ->
     // TocState)
@@ -452,7 +452,7 @@ struct SessionData {
     int windowState;
     // position of the window (can be on any monitor)
     Rect windowPos;
-    // width of the favorites / bookmarks sidebar in screen pixels (0 if it
+    // width of the favorites / outline sidebar in screen pixels (0 if it
     // wasn't shown)
     int sidebarDx;
     // GUID of the virtual desktop the window was on; the window is
@@ -938,7 +938,8 @@ struct HtmlUI {
 // Preferences are persisted in SumatraPDF-settings.txt
 struct Settings {
     // from settings with stacked sidebar panels: the view ShowFavorites
-    // shows: favorites (the default), bookmarks or thumbnails
+    // shows: favorites (the default), bookmarks (the outline) or
+    // thumbnails
     Str sidebarBottomView;
     // if true, a PDF without an outline gets a table of contents built
     // from numbered headings in its text (Generate Table Of Contents
@@ -1061,7 +1062,7 @@ struct Settings {
     // (the default) means the standard layout. Buttons you added yourself
     // (see Shortcuts) still come last
     Str toolbarCustomLayout;
-    // font name for bookmarks and favorites tree views. automatic means
+    // font name for outline and favorites tree views. automatic means
     // Windows default
     Str treeFontName;
     // CAD/engineering PDF line rendering: off, auto (enhance if a CAD
@@ -1127,7 +1128,7 @@ struct Settings {
     FixedPageUI fixedPageUI;
     // default values for annotations in PDF documents
     Annotations annotations;
-    // width of the favorites / bookmarks sidebar in screen pixels, as last
+    // width of the favorites / outline sidebar in screen pixels, as last
     // resized (0 means the default)
     int sidebarDx;
     // distance, in screen pixels at 96 DPI, scrolled by one mouse-wheel
@@ -1175,7 +1176,7 @@ struct Settings {
     // size of the toolbar icons in pixels at 100% display scaling (8-64);
     // the toolbar itself is a few pixels taller
     int toolbarSize;
-    // font size for bookmarks and favorites tree views, in pixels; 0 means
+    // font size for outline and favorites tree views, in pixels; 0 means
     // the Windows default. Not scaled by the display scaling
     int treeFontSize;
     // overrides the font size used for menus, toolbar and dialogs, in
@@ -1327,24 +1328,24 @@ struct Settings {
     // Favorites and new ones are added at the end; set by moving a
     // favorite there, cleared by Sort By Name
     bool favoritesManualOrder;
-    // if true, show the table of contents (Bookmarks) sidebar when the
+    // if true, show the table of contents (Outline) sidebar when the
     // document has one
     bool showToc;
-    // if true, every document with bookmarks opens with the Bookmarks
+    // if true, every document with an outline opens with the Outline
     // sidebar, even one that was closed with it hidden
     bool alwaysShowSidebar;
-    // if true, a document without bookmarks (and with more than one page)
+    // if true, a document without an outline (and with more than one page)
     // opens with the sidebar showing page thumbnails
     bool showThumbnailsIfNoToc;
-    // if true, put the bookmarks / favorites sidebar on the right of the
+    // if true, put the outline / favorites sidebar on the right of the
     // window (left is the default; right-to-left UI languages already put
     // it on the right)
     bool sidebarOnRight;
-    // if true, the bookmarks / favorites sidebar takes no space: it slides
+    // if true, the outline / favorites sidebar takes no space: it slides
     // over the document when the mouse reaches the window's edge and hides
     // when the mouse leaves it
     bool sidebarAutoHide;
-    // what showing / hiding the bookmarks / favorites sidebar does to the
+    // what showing / hiding the outline / favorites sidebar does to the
     // window: empty or keep (the window keeps its size and position, the
     // document area shrinks), or grow (the window grows by the sidebar
     // width where the document can't spare it, and shrinks back on hide)
@@ -1404,15 +1405,14 @@ struct Settings {
     // if true, show the author at the bottom of an annotation tooltip as
     // "Author: <author>"
     bool showAnnotationAuthorInTooltip;
-    // if true, show page numbers (labels) right-aligned on bookmark /
-    // table-of-contents entries
+    // if true, show page numbers (labels) right-aligned on outline entries
     bool showTocPageNumbers;
-    // if true, long bookmark / table-of-contents entries wrap to the
-    // sidebar's width instead of being cut off
+    // if true, long outline entries wrap to the sidebar's width instead of
+    // being cut off
     bool tocWrapText;
-    // if true, mark every bookmark / table-of-contents entry on the
-    // current page and its parent entries with a bar at its leading edge;
-    // if false, only the selected entry shows the current page
+    // if true, mark every outline entry on the current page and its parent
+    // entries with a bar at its leading edge; if false, only the selected
+    // entry shows the current page
     bool tocHighlightAllMatches;
     // if true, show a list of frequently read documents when no document
     // is loaded
@@ -1429,17 +1429,17 @@ struct Settings {
     // rotated page points: left after Rotate Right, right after Rotate
     // Left, up after a half turn. Off, the next page stays below
     bool continuousScrollFollowsRotation;
-    // if true, going to a destination (clicking a bookmark or a link
+    // if true, going to a destination (clicking an outline entry or a link
     // inside the document) keeps the current zoom instead of applying the
     // zoom the destination asks for; it still goes to the page and the
     // position. Same as Adobe Reader's 'forbid the change of the current
     // zoom factor during execution of Go to Destination actions'
     bool ignoreDestinationZoom;
-    // if true, following an internal link or bookmark flashes a highlight
-    // at the destination so you can see where you landed (a bibliography
-    // entry, figure, or named destination). The color and fade match
-    // ForwardSearch. Off when the destination is only a page with no
-    // position
+    // if true, following an internal link or outline entry flashes a
+    // highlight at the destination so you can see where you landed (a
+    // bibliography entry, figure, or named destination). The color and
+    // fade match ForwardSearch. Off when the destination is only a page
+    // with no position
     bool highlightLinkDestination;
     // if true, mouse wheel scrolling is faster when mouse is over a
     // scrollbar

@@ -1280,17 +1280,17 @@ const fileState: Field[] = [
     "state of the window. 1 is normal, 2 is maximized, " + "3 is fullscreen, 4 is minimized",
   ),
   compactStruct("WindowPos", windowPos, "default position (can be on any monitor)").structName("Rect"),
-  field("ShowToc", Bool, true, "if true, show the table of contents (Bookmarks) sidebar when the document has one"),
+  field("ShowToc", Bool, true, "if true, show the table of contents (Outline) sidebar when the document has one"),
   field(
     "SidebarView",
     Str,
     null,
-    "what the sidebar shows: bookmarks (the default), thumbnails, favorites, signatures or layers",
+    "what the sidebar shows: bookmarks (the outline, the default), thumbnails, favorites, signatures or layers",
   )
     .enum(["bookmarks", "thumbnails", "favorites", "signatures", "layers"])
     .emptyMeans("bookmarks")
     .ver("3.7"),
-  field("SidebarDx", Int, 0, "width of the bookmarks / favorites sidebar in screen pixels, as last resized"),
+  field("SidebarDx", Int, 0, "width of the outline / favorites sidebar in screen pixels, as last resized"),
   field("DisplayR2L", Bool, false, "if true, the document is displayed right-to-left in facing and book view modes"),
   field(
     "UniformPageWidth",
@@ -1452,7 +1452,7 @@ const tabState: Field[] = [
     "SidebarView",
     Str,
     null,
-    "what the sidebar showed: bookmarks, thumbnails, favorites, signatures or layers",
+    "what the sidebar showed: bookmarks (the outline), thumbnails, favorites, signatures or layers",
   )
     .enum(["bookmarks", "thumbnails", "favorites", "signatures", "layers"])
     .emptyMeans("bookmarks")
@@ -1470,7 +1470,7 @@ const sessionData: Field[] = [
   field("TabIndex", Int, 1, "index of the currently selected tab (1-based)"),
   field("WindowState", Int, 0, "state of the window. 1 is normal, 2 is maximized, 3 is fullscreen, 4 is minimized"),
   compactStruct("WindowPos", windowPos, "position of the window (can be on any monitor)").structName("Rect"),
-  field("SidebarDx", Int, 0, "width of the favorites / bookmarks sidebar in screen pixels (0 if it wasn't shown)"),
+  field("SidebarDx", Int, 0, "width of the favorites / outline sidebar in screen pixels (0 if it wasn't shown)"),
   field(
     "VirtualDesktopId",
     Str,
@@ -1769,7 +1769,7 @@ const globalPrefs: Field[] = [
     Str,
     null,
     "from settings with stacked sidebar panels: the view ShowFavorites shows: favorites (the default), " +
-      "bookmarks or thumbnails",
+      "bookmarks (the outline) or thumbnails",
   )
     .enum(["favorites", "bookmarks", "thumbnails"])
     .emptyMeans("favorites")
@@ -1797,40 +1797,40 @@ const globalPrefs: Field[] = [
     "if true, favorites within each file keep the order set in Edit Favorites and new ones are added at the end; " +
       "set by moving a favorite there, cleared by Sort By Name",
   ).ver("3.7"),
-  field("ShowToc", Bool, true, "if true, show the table of contents (Bookmarks) sidebar when the document has one"),
+  field("ShowToc", Bool, true, "if true, show the table of contents (Outline) sidebar when the document has one"),
   field(
     "AlwaysShowSidebar",
     Bool,
     false,
-    "if true, every document with bookmarks opens with the Bookmarks sidebar, " +
+    "if true, every document with an outline opens with the Outline sidebar, " +
       "even one that was closed with it hidden",
   ).ver("3.7"),
   field(
     "ShowThumbnailsIfNoToc",
     Bool,
     false,
-    "if true, a document without bookmarks (and with more than one page) opens with " +
+    "if true, a document without an outline (and with more than one page) opens with " +
       "the sidebar showing page thumbnails",
   ).ver("3.7"),
   field(
     "SidebarOnRight",
     Bool,
     false,
-    "if true, put the bookmarks / favorites sidebar on the right of the window " +
+    "if true, put the outline / favorites sidebar on the right of the window " +
       "(left is the default; right-to-left UI languages already put it on the right)",
   ).ver("3.7"),
   field(
     "SidebarAutoHide",
     Bool,
     false,
-    "if true, the bookmarks / favorites sidebar takes no space: it slides over the document " +
+    "if true, the outline / favorites sidebar takes no space: it slides over the document " +
       "when the mouse reaches the window's edge and hides when the mouse leaves it",
   ).ver("3.7"),
   field(
     "SidebarWindowSize",
     Str,
     "",
-    "what showing / hiding the bookmarks / favorites sidebar does to the window: empty or keep " +
+    "what showing / hiding the outline / favorites sidebar does to the window: empty or keep " +
       "(the window keeps its size and position, the document area shrinks), or grow (the window " +
       "grows by the sidebar width where the document can't spare it, and shrinks back on hide)",
   )
@@ -1931,23 +1931,20 @@ const globalPrefs: Field[] = [
     false,
     'if true, show the author at the bottom of an annotation tooltip as "Author: <author>"',
   ).ver("3.7"),
-  field(
-    "ShowTocPageNumbers",
-    Bool,
-    true,
-    "if true, show page numbers (labels) right-aligned on bookmark / table-of-contents entries",
-  ).ver("3.7"),
+  field("ShowTocPageNumbers", Bool, true, "if true, show page numbers (labels) right-aligned on outline entries").ver(
+    "3.7",
+  ),
   field(
     "TocWrapText",
     Bool,
     false,
-    "if true, long bookmark / table-of-contents entries wrap to the sidebar's width instead of being cut off",
+    "if true, long outline entries wrap to the sidebar's width instead of being cut off",
   ).ver("3.7"),
   field(
     "TocHighlightAllMatches",
     Bool,
     true,
-    "if true, mark every bookmark / table-of-contents entry on the current page and its parent entries with a bar at its leading edge; " +
+    "if true, mark every outline entry on the current page and its parent entries with a bar at its leading edge; " +
       "if false, only the selected entry shows the current page",
   ).ver("3.7"),
   field(
@@ -1961,7 +1958,7 @@ const globalPrefs: Field[] = [
     "SidebarDx",
     Int,
     0,
-    "width of the favorites / bookmarks sidebar in screen pixels, as last resized (0 means the default)",
+    "width of the favorites / outline sidebar in screen pixels, as last resized (0 means the default)",
   ).internal(),
   field(
     "Scrollbars",
@@ -2012,7 +2009,7 @@ const globalPrefs: Field[] = [
     "IgnoreDestinationZoom",
     Bool,
     false,
-    "if true, going to a destination (clicking a bookmark or a link inside the document) keeps " +
+    "if true, going to a destination (clicking an outline entry or a link inside the document) keeps " +
       "the current zoom instead of applying the zoom the destination asks for; it still goes to " +
       "the page and the position. Same as Adobe Reader's 'forbid the change of the current zoom " +
       "factor during execution of Go to Destination actions'",
@@ -2021,7 +2018,7 @@ const globalPrefs: Field[] = [
     "HighlightLinkDestination",
     Bool,
     false,
-    "if true, following an internal link or bookmark flashes a highlight at the " +
+    "if true, following an internal link or outline entry flashes a highlight at the " +
       "destination so you can see where you landed (a bibliography entry, figure, " +
       "or named destination). The color and fade match ForwardSearch. Off when the " +
       "destination is only a page with no position",
@@ -2134,12 +2131,7 @@ const globalPrefs: Field[] = [
   )
     .enum(["off", "smart", "legacy"])
     .ver("3.7"),
-  field(
-    "TocDy",
-    Int,
-    0,
-    "from settings with stacked sidebar panels; ignored, the sidebar shows one view",
-  ).internal(),
+  field("TocDy", Int, 0, "from settings with stacked sidebar panels; ignored, the sidebar shows one view").internal(),
   field(
     "SidebarMiddleDy",
     Int,
@@ -2173,7 +2165,7 @@ const globalPrefs: Field[] = [
     "TreeFontName",
     Str,
     "automatic",
-    "font name for bookmarks and favorites tree views. automatic means Windows default",
+    "font name for outline and favorites tree views. automatic means Windows default",
   ),
   // font sizes are used as-is at every dpi (see GetAppMenuFontSizeForDpi):
   // a user who picks a size wants that size, not a scaled one
@@ -2181,7 +2173,7 @@ const globalPrefs: Field[] = [
     "TreeFontSize",
     Int,
     0,
-    "font size for bookmarks and favorites tree views, in pixels; 0 means the Windows default. " +
+    "font size for outline and favorites tree views, in pixels; 0 means the Windows default. " +
       "Not scaled by the display scaling",
   ).ver("3.3"),
   field(

@@ -436,7 +436,7 @@ static MenuDef solokView[] = {
     {TrN("Pr&esentation"), CmdTogglePresentationMode},
     {TrN("&Automatically Scroll"), CmdToggleAutomaticallyScroll},
     {StrL(kMenuSeparator)},
-    {TrN("Show Book&marks"), CmdToggleBookmarks},
+    {TrN("Show &Outline"), CmdToggleBookmarks},
     {TrN("Show &Thumbnails"), CmdToggleThumbnails},
     {StrL(kMenuSeparator)},
     {TrN("Page Display"), (UINT_PTR)solokPageView},

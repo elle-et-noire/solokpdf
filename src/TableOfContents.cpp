@@ -472,7 +472,7 @@ void AppendTocSettings(HMENU popup) {
     flags = MF_STRING | (gSettings->showTocPageNumbers ? MF_CHECKED : MF_UNCHECKED);
     AppendTocAction(popup, kTocPageNumbers, Tr("Show Page Numbers"), StrL("ページ番号を表示"), flags);
     flags = MF_STRING | (gSettings->tocWrapText ? MF_CHECKED : MF_UNCHECKED);
-    AppendTocAction(popup, kTocWrapTitles, Tr("Wrap Bookmark Titles"), StrL("見出しを折り返す"), flags);
+    AppendTocAction(popup, kTocWrapTitles, Tr("Wrap Outline Titles"), StrL("見出しを折り返す"), flags);
 }
 
 bool HandleTocSetting(int cmd) {
@@ -578,13 +578,13 @@ static void TocContextMenu(ContextMenuEvent* ev) {
     }
     if (item) {
         if (!link && !attachment && !embedded && (pageNo > 0 || (dest && dest->loc.chapter >= 1))) {
-            AppendTocAction(popup, kTocGoToBookmark, Tr("Go to Bookmark"), StrL("この項目へ移動"));
+            AppendTocAction(popup, kTocGoToBookmark, Tr("Go to Item"), StrL("この項目へ移動"));
         }
         if (link && (diskAccess || (gPluginMode && destKind == kindDestinationLaunchURL))) {
             AppendTocAction(popup, kTocOpenLink, Tr("Open Link"), StrL("リンクを開く"));
         }
         if (canCopy && len(item->title) > 0) {
-            AppendTocAction(popup, kTocCopyTitle, Tr("Copy Bookmark Title"), StrL("見出しをコピー"));
+            AppendTocAction(popup, kTocCopyTitle, Tr("Copy Item Title"), StrL("見出しをコピー"));
         }
         BuildMenuFromDef(tocRowMenu, popup, nullptr);
         if (!canCopy || !link) {
@@ -613,9 +613,9 @@ static void TocContextMenu(ContextMenuEvent* ev) {
         BuildMenuFromDef(tocPanelMenu, popup, nullptr);
     }
     if (win->tocFilterEdit) {
-        AppendTocAction(popup, kTocFocusSearch, Tr("Search Bookmarks"), StrL("目次を検索"));
+        AppendTocAction(popup, kTocFocusSearch, Tr("Search Outline"), StrL("目次を検索"));
         if (len(win->tocFilterEdit->GetTextTemp()) > 0) {
-            AppendTocAction(popup, kTocClearSearch, Tr("Clear Bookmark Search"), StrL("目次検索を解除"));
+            AppendTocAction(popup, kTocClearSearch, Tr("Clear Outline Search"), StrL("目次検索を解除"));
         }
     }
 
@@ -1119,7 +1119,7 @@ void CreateToc(MainWindow* win) {
         Edit::CreateArgs eargs;
         eargs.parent = parent;
         eargs.ctrlSurface = CtrlSurface::Chrome;
-        eargs.cueText = Tr("Search Bookmarks");
+        eargs.cueText = Tr("Search Outline");
         eargs.font = GetAppFont();
         filterEdit->Create(eargs);
     }
@@ -1127,7 +1127,7 @@ void CreateToc(MainWindow* win) {
     filterEdit->onTextChanged = MkFunc0(OnTocFilterTextChanged, win);
     SetWindowSubclass(filterEdit->hwnd, WndProcTocFilterEdit, NextSubclassId(), (DWORD_PTR)win);
 
-    TreeView* treeView = CreateVirtualSidebarTree(SidebarTreeKind::Bookmarks, Tr("Bookmarks"));
+    TreeView* treeView = CreateVirtualSidebarTree(SidebarTreeKind::Bookmarks, Tr("Outline"));
     treeView->lazyChildren = true;
     TreeView::CreateArgs args;
     args.parent = parent;

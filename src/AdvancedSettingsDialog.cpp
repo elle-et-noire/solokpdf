@@ -84,7 +84,7 @@ static const char* kCommonNames[] = {
 static Str CommonLabel(Str name) {
     if (str::Eq(name, StrL("DefaultDisplayMode"))) return Tr("Default &Layout:");
     if (str::Eq(name, StrL("DefaultZoom"))) return Tr("Default &Zoom:");
-    if (str::Eq(name, StrL("ShowToc"))) return Tr("Show the &bookmarks sidebar when available");
+    if (str::Eq(name, StrL("ShowToc"))) return Tr("Show the outline &sidebar when available");
     if (str::Eq(name, StrL("RememberStatePerDocument"))) return Tr("&Remember these settings for each document");
     if (str::Eq(name, StrL("UseTabs"))) return Tr("Use &tabs");
     if (str::Eq(name, StrL("CheckForUpdates"))) return Tr("Automatically check for &updates");
