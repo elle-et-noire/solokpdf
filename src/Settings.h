@@ -941,9 +941,8 @@ struct Settings {
     // shows: favorites (the default), bookmarks (the outline) or
     // thumbnails
     Str sidebarBottomView;
-    // if true, a PDF without an outline gets a table of contents built
-    // from numbered headings in its text (Generate Table Of Contents
-    // command does it on demand)
+    // if true, a PDF without an outline gets one built from numbered
+    // headings in its text (Generate Outline command does it on demand)
     bool autoGenerateTOC;
     // list of handlers for selected text, shown in context menu when text
     // selection is active. See [docs for more
