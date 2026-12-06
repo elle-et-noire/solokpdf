@@ -14,7 +14,17 @@ struct SelectionToolbarButton {
     Pixmap* icon = nullptr;
     Pixmap* iconDisabled = nullptr;
     bool enabled = true;
+    // a color dot: highlights the selection in this color
+    Color color = kColorUnset;
+    // listed in the bar's ⌄ menu instead of on the bar
+    bool overflow = false;
 };
+
+// SelectionToolbarLayout's "Colors": a dot per highlight color
+constexpr int kSelTbColors = -1;
+// in the standard set, what follows goes to the ⌄ menu
+constexpr int kSelTbOverflow = -2;
+
 const SelectionToolbarButton* FindCandidateButton(int cmdId);
 void CollectBuiltInSelectionToolbarCmds(Vec<int>& out);
 void NormalizeSelectionToolbarSeparators(Vec<SelectionToolbarButton>& buttons);

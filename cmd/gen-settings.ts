@@ -1903,7 +1903,7 @@ const globalPrefs: Field[] = [
     "Buttons of the selection toolbar and their order; empty uses the standard set.",
   )
     .docNote(
-      "e.g. CmdCopySelection | CmdCreateAnnotHighlight. | or Separator inserts a separator; leave a button out to hide it. SelectionHandlers with SelectToolbarNameOrSvg still come last.",
+      "e.g. CmdCopySelection Colors | CmdCreateAnnotUnderline. Colors inserts a dot per highlight color (Annotations.PresetColors) that highlights in that color in one click; | or Separator inserts a separator; leave a button out to hide it. The standard set is Copy and the colors, with the other actions under a ⌄ menu. SelectionHandlers with SelectToolbarNameOrSvg still come last.",
     )
     .ver("3.7"),
   field("TabsMru", Bool, false, "Ctrl+Tab goes through tabs in the order you last used them.").ver("3.7"),

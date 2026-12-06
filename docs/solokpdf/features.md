@@ -163,6 +163,14 @@ Debug and prerelease builds also show Debug.
   custom color swatch for **Remove this color**.
 - The main toolbar's blank area opens its display, position, size and button
   settings. The selection toolbar also offers visibility and button settings.
+- The selection toolbar shows Copy and a dot per highlight color
+  (`Annotations.PresetColors`), as Zotero does. One click on a dot highlights
+  the selection in that color and makes it the highlight color, as picking it
+  in the toolbar's color drop-down does; each dot is named for screen readers
+  ("Highlight: Yellow"). Translate, Read Aloud, Underline, Squiggly, Strike Out
+  and the text note are under its ⌄ menu. Upstream shows every action as a
+  button. A `SelectionToolbarLayout` lists exactly its buttons; `Colors` there
+  places the dots.
 - The compact find bar's menu offers search history, search options and the
   floating Find window (`CmdToggleFindWindow`, which the window's dock button
   runs too). Right-click a match there to go to it or copy its excerpt.

@@ -3,6 +3,9 @@
 // the selection changes. Underline consumes the selection: it
 // turns it into an annotation, so the selection and its toolbar go away and
 // the new annotation is not selected, so reading goes on (ADR-031).
+// The standard set is Copy and a dot per highlight color, as in Zotero: one
+// click on a dot highlights in that color and makes it the highlight color.
+// The other actions (Underline, ...) are in its ⌄ menu.
 //
 // Run: bun tests/selection-toolbar-stays.ts [--no-build]
 
@@ -21,25 +24,34 @@ import {
   USE_NG,
 } from "./util.ts";
 import {
+  choosePopupCommand,
+  clickAt,
   killAndWait,
   launchControlled,
+  moveTestCursor,
   openContextMenu,
   sendCommandSync,
   pressVKey,
   waitForContextMenu,
 } from "./win-automation.ts";
 import {
+  clientToScreen,
   findTopWindow,
   getMenuItemChecked,
+  getMenuItemCount,
   getMenuItemText,
   getPopupMenuHandle,
   getWindowRect,
   isWindowVisible,
+  MK_LBUTTON,
+  packCoords,
   postChar,
   postMessage,
   sleep,
   VK_ESCAPE,
   WM_KEYDOWN,
+  WM_LBUTTONDOWN,
+  WM_LBUTTONUP,
 } from "./winapi.ts";
 
 const VK_END = 0x23;
@@ -126,17 +138,95 @@ async function clickToolbar(client: ControlClient, cmdName: string): Promise<voi
   }
 }
 
-async function waitForUnderline(client: ControlClient): Promise<void> {
+async function waitForMarkup(client: ControlClient, re: RegExp, what: string): Promise<void> {
   const deadline = Date.now() + 4000 * SLOW_BUILD_FACTOR;
   let raw = "";
   while (Date.now() < deadline) {
     raw = String((await client.request(ControlCommand.TestMarkupAnnots, []))[1] ?? "");
-    if (/^type=Underline /m.test(raw)) {
+    if (re.test(raw)) {
       return;
     }
     await sleep(25);
   }
-  throw new Error(`selection-toolbar-stays: underline annotation was not created\n${raw}`);
+  throw new Error(`selection-toolbar-stays: ${what} was not created\n${raw}`);
+}
+
+type Rect = { x: number; y: number; dx: number; dy: number };
+const center = (r: Rect) => ({ x: r.x + (r.dx >> 1), y: r.y + (r.dy >> 1) });
+
+// the color dots on the bar, in its client coordinates
+function colorDots(raw: string): { color: string; tooltip: string; rect: Rect }[] {
+  const tips = new Map<string, string>();
+  for (const m of raw.matchAll(/^button=(\d+) cmd=\d+ kind=color icon=\d+,\d+ tooltip=(.*)$/gm)) {
+    tips.set(m[1]!, m[2]!);
+  }
+  return [...raw.matchAll(/^buttonAt=(\d+) overflow=0 rect=(\d+),(\d+),(\d+),(\d+) color=(#\w+)$/gm)].map((m) => ({
+    color: m[6]!,
+    tooltip: tips.get(m[1]!) ?? "",
+    rect: { x: +m[2]!, y: +m[3]!, dx: +m[4]!, dy: +m[5]! },
+  }));
+}
+
+// Opens the ⌄ menu with a posted click: the menu's loop would block a sent one.
+async function openOverflow(
+  client: ControlClient,
+  bar: number,
+  frame: number,
+): Promise<{ popup: number; labels: string[] }> {
+  const raw = await toolbarDump(client);
+  const m = /^overflowButton rect=(\d+),(\d+),(\d+),(\d+)$/m.exec(raw);
+  if (!m) {
+    throw new Error(`selection-toolbar-stays: no ⌄ button\n${raw}`);
+  }
+  const p = center({ x: +m[1]!, y: +m[2]!, dx: +m[3]!, dy: +m[4]! });
+  const screen = clientToScreen(bar, p.x, p.y);
+  await moveTestCursor(screen.x, screen.y, client);
+  postMessage(bar, WM_LBUTTONDOWN, MK_LBUTTON, packCoords(p.x, p.y));
+  postMessage(bar, WM_LBUTTONUP, 0, packCoords(p.x, p.y));
+  const popup = await waitForContextMenu(3000, frame);
+  if (!popup) {
+    throw new Error("selection-toolbar-stays: the ⌄ button showed no menu");
+  }
+  const menu = getPopupMenuHandle(popup);
+  const labels = Array.from({ length: getMenuItemCount(menu) }, (_, i) => getMenuItemText(menu, i));
+  return { popup, labels };
+}
+
+// Copy, the colors, then ⌄ with the rest; Underline picked from ⌄
+async function underlineFromOverflow(client: ControlClient, bar: number, frame: number): Promise<void> {
+  const raw = await toolbarDump(client);
+  if (!/^button=0 cmd=\d+ kind=icon .*tooltip=Copy to clipboard$/m.test(raw)) {
+    throw new Error(`selection-toolbar-stays: Copy is not first\n${raw}`);
+  }
+  const dots = colorDots(raw);
+  if (dots.length < 2 || dots[0]!.tooltip !== "Highlight: Yellow") {
+    throw new Error(`selection-toolbar-stays: no color dots named for their color\n${raw}`);
+  }
+  const { popup, labels } = await openOverflow(client, bar, frame);
+  for (const want of ["Underline", "Squiggly", "Strike Out"]) {
+    if (!labels.includes(want)) {
+      postMessage(popup, WM_KEYDOWN, VK_ESCAPE, 0);
+      throw new Error(`selection-toolbar-stays: ⌄ menu lacks ${want}: ${labels.join(", ")}`);
+    }
+  }
+  if (!choosePopupCommand(popup, cmdId("CmdCreateAnnotUnderline"))) {
+    throw new Error("selection-toolbar-stays: could not pick Underline");
+  }
+}
+
+async function highlightFromDot(client: ControlClient, bar: number): Promise<void> {
+  await client.seedTextSelection(1, 0, 8);
+  let raw = await waitForToolbarVisible(client);
+  const dot = colorDots(raw)[1]!;
+  const p = center(dot.rect);
+  await clickAt(bar, p.x, p.y, 200, 0, client);
+  const hex = dot.color.slice(1).toLowerCase();
+  const highlight = new RegExp(`^type=Highlight [^\n]*\ncolor=#(?:ff)?${hex}$`, "mi");
+  await waitForMarkup(client, highlight, `${dot.color} highlight`);
+  raw = await toolbarDump(client);
+  if (!new RegExp(`^highlightColor=${dot.color}$`, "mi").test(raw)) {
+    throw new Error(`selection-toolbar-stays: the dot did not set the highlight color\n${raw}`);
+  }
 }
 
 export async function testit(): Promise<void> {
@@ -219,8 +309,13 @@ export async function testit(): Promise<void> {
     await waitForSelection(client, LINE.slice(0, -1));
     await waitForToolbarVisible(client);
 
-    await clickToolbar(client, "CmdCreateAnnotUnderline");
-    await waitForUnderline(client);
+    const bar = USE_NG ? 0 : findTopWindow(proc.pid!, "SumatraSelectionToolbar");
+    if (USE_NG) {
+      await clickToolbar(client, "CmdCreateAnnotUnderline");
+    } else {
+      await underlineFromOverflow(client, bar, frame);
+    }
+    await waitForMarkup(client, /^type=Underline /m, "underline");
     await waitForSelectionGone(client);
     const afterUnderline = await toolbarDump(client);
     if (toolbarVisible(afterUnderline)) {
@@ -229,6 +324,11 @@ export async function testit(): Promise<void> {
     const markup = String((await client.request(ControlCommand.TestMarkupAnnots, []))[1] ?? "");
     if (!/state selected=0 /.test(markup)) {
       throw new Error(`selection-toolbar-stays: the new underline was selected\n${markup}`);
+    }
+
+    // one click on the second dot highlights in its color and makes it the highlight color
+    if (!USE_NG) {
+      await highlightFromDot(client, bar);
     }
 
     sendCommandSync(frame, cmdId("CmdDiscardChanges"));

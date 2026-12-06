@@ -35,6 +35,8 @@
 #include "Theme.h"
 #include "SvgIcons.h"
 #include "Toolbar.h"
+#include "SumatraDialogs.h"
+#include "ToolbarCommon.h"
 #include "Notifications.h"
 #include "SelectionToolbar.h"
 #include "SelectionToolbarCommon.h"
@@ -57,6 +59,10 @@ struct SelectionToolbar {
     Rect lastSelBounds; // last canvas-space selection bounds used for placement
     DWORD lastPositionUpdateTick = 0;
     Vec<SelectionToolbarButton> buttons;
+    // the bar's control of each button; null for those in the ⌄ menu
+    Vec<VirtCtrl*> ctrls;
+    // opens the ⌄ menu; null without one
+    VirtCtrl* overflowBtn = nullptr;
     BarShadow shadow;
 };
 
@@ -67,6 +73,7 @@ constexpr int kBtnGap = 2;  // gap between buttons
 constexpr int kCornerRadius = 10;
 constexpr int kButtonRadius = 6;
 constexpr int kToolbarFontPct = 108;
+constexpr int kDotDx = 16; // a color dot's diameter
 // Throttle position moves during frequent canvas paints (plus 3229c8b2c).
 constexpr DWORD kSelTbPositionUpdateMinMs = 32;
 
@@ -154,6 +161,26 @@ struct SelToolbarIconButton : VirtIconButton {
     int sideLen = 0;
 };
 
+// A highlight color as a filled circle, as in the toolbar's color drop-down
+struct SelToolbarDotButton : SelToolbarIconButton {
+    Color dotColor = kColorUnset;
+    void Paint(VirtPaintCtx& ctx) override {
+        Rect r = ctx.bounds;
+        if (IsEnabled() && HasFlag(vwfHovered) && hoverBg != kColorUnset) {
+            ctx.gfx->FillRoundedRect(r, DpiScale(kButtonRadius), hoverBg);
+        }
+        int d = DpiScale(kDotDx);
+        Rect circle{r.x + ((r.dx - d) / 2), r.y + ((r.dy - d) / 2), d, d};
+        ctx.gfx->FillEllipse(circle, ThemeEdgeColor());
+        int t = DpiScale(1);
+        circle.Inflate(-t, -t);
+        u8 a = GetAlpha(dotColor);
+        u8 alpha = a == 0 ? 255 : a;
+        ctx.gfx->FillEllipse(circle, dotColor & 0xffffff, IsEnabled() ? alpha : alpha / 3);
+    }
+    Size GetIdealSize() override { return {DpiScale(kDotDx) + DpiScale(kBtnPadX), sideLen}; }
+};
+
 static void PaintSelectionToolbarSeparator(VirtCustom*, VirtPaintCtx* ctx) {
     Rect r = ctx->bounds;
     int inset = DpiScale(5);
@@ -222,6 +249,50 @@ static void OnSelToolbarButtonClicked(SelectionToolbar* tb, VirtMouseEvent* ev) 
     InvokeSelectionToolbarCommand(tb->win, cmdId);
 }
 
+// One click highlights in that color and makes it the highlight color, as
+// picking it in the toolbar's color drop-down does
+static void InvokeSelectionToolbarColor(MainWindow* win, Color col) {
+    if (!win || !win->selectionToolbar) {
+        return;
+    }
+    SetAnnotPresetColor(CmdCreateAnnotHighlight, col);
+    UpdateToolbarState(win);
+    InvokeSelectionToolbarCommand(win, CmdCreateAnnotHighlight);
+}
+
+static void OnSelToolbarDotClicked(SelectionToolbar* tb, VirtMouseEvent* ev) {
+    // only dots take this handler
+    auto* dot = (SelToolbarDotButton*)ev->target;
+    if (dot) {
+        InvokeSelectionToolbarColor(tb->win, dot->dotColor);
+    }
+}
+
+// the ⌄ menu: the standard set's less used actions
+static void ShowSelToolbarOverflow(SelectionToolbar* tb, Rect btn) {
+    MainWindow* win = tb->win;
+    HMENU menu = CreatePopupMenu();
+    for (const SelectionToolbarButton& b : tb->buttons) {
+        if (!b.overflow || b.cmdId == 0) {
+            continue;
+        }
+        UINT flags = MF_STRING | (b.enabled ? 0 : MF_GRAYED);
+        AppendMenuW(menu, flags, (UINT)b.cmdId, CWStrTemp(ButtonLabel(b)));
+    }
+    Point pt = HwndClientToScreen(tb->host->native, Point(btn.x, btn.y + btn.dy));
+    int cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, win->hwndFrame, nullptr);
+    DestroyMenu(menu);
+    if (cmd != 0 && IsMainWindowValidAndNotClosing(win) && IsSelectionToolbarVisible(win)) {
+        InvokeSelectionToolbarCommand(win, cmd);
+    }
+}
+
+static void OnSelToolbarOverflowClicked(SelectionToolbar* tb, VirtMouseEvent* ev) {
+    if (ev->target) {
+        ShowSelToolbarOverflow(tb, ev->target->bounds);
+    }
+}
+
 // Build the layout tree for the current buttons and measure it into tb->size
 // (the window region is applied after SetWindowPos).
 static void LayoutToolbar(SelectionToolbar* tb) {
@@ -243,10 +314,27 @@ static void LayoutToolbar(SelectionToolbar* tb) {
     auto* box = new HBox();
     box->alignCross = CrossAxisAlign::Stretch;
     bool isFirst = true;
+    VecReset(tb->ctrls);
+    tb->overflowBtn = nullptr;
+    bool hasOverflow = false;
     for (SelectionToolbarButton& b : tb->buttons) {
+        if (b.overflow) {
+            hasOverflow = hasOverflow || b.cmdId != 0;
+            VecAppend(tb->ctrls, (VirtCtrl*)nullptr);
+            continue;
+        }
         VirtCtrl* w;
         if (b.cmdId == 0) {
             w = MakeSelectionToolbarSeparator(rowDy);
+        } else if (b.color != kColorUnset) {
+            auto* dot = new SelToolbarDotButton();
+            dot->dotColor = b.color;
+            dot->sideLen = rowDy;
+            dot->hoverBg = hoverBg;
+            dot->cursor = CursorId::Hand;
+            dot->SetTooltip(ButtonLabel(b));
+            dot->onClick = MkFunc1(OnSelToolbarDotClicked, tb);
+            w = dot;
         } else if (b.svgIcon) {
             auto* ib = new SelToolbarIconButton();
             ib->pixmap = b.icon;
@@ -270,12 +358,23 @@ static void LayoutToolbar(SelectionToolbar* tb) {
         if (b.cmdId != 0) {
             w->SetIsEnabled(b.enabled);
         }
+        VecAppend(tb->ctrls, w);
         ILayout* child = w;
         if (!isFirst) {
             child = new Padding(w, Insets{0, 0, 0, gap});
         }
         isFirst = false;
         box->AddChild(child);
+    }
+    if (hasOverflow) {
+        auto* more = new SelToolbarIconButton();
+        more->pixmap = GetCachedPixmapForSvg(Str(gIconChevronDown), iconSize, iconSize, textCol, bgCol);
+        more->sideLen = rowDy;
+        more->hoverBg = hoverBg;
+        more->SetTooltip(Tr("More"));
+        more->onClick = MkFunc1(OnSelToolbarOverflowClicked, tb);
+        tb->overflowBtn = more;
+        box->AddChild(isFirst ? (ILayout*)more : new Padding(more, Insets{0, 0, 0, gap}));
     }
     auto* content = new Padding(box, Insets{margin, margin, margin, margin});
     tb->size = tb->host->SetLayoutSizedToContent(content);
@@ -456,13 +555,26 @@ TempStr SelectionToolbarLayoutDumpTemp() {
     }
     out.Append(fmt("buttons=%d separators=%d toolbarSize=%d,%d mainIconSize=%d\n", len(tb->buttons), nSeparators,
                    tb->size.dx, tb->size.dy, ToolbarIconSize()));
+    out.Append(fmt("highlightColor=%s\n", SerializeColorTemp(AnnotColorForCmd(CmdCreateAnnotHighlight))));
     for (int i = 0; i < len(tb->buttons); i++) {
         const SelectionToolbarButton& b = tb->buttons[i];
         Str kind = b.cmdId == 0 ? StrL("separator") : (b.svgIcon ? StrL("icon") : StrL("text"));
+        if (b.color != kColorUnset) {
+            kind = StrL("color");
+        }
         int iconDx = b.icon ? b.icon->width : 0;
         int iconDy = b.icon ? b.icon->height : 0;
         out.Append(
             fmt("button=%d cmd=%d kind=%s icon=%d,%d tooltip=%s\n", i, b.cmdId, kind, iconDx, iconDy, ButtonLabel(b)));
+        // where it is: on the bar (client rect) or in the ⌄ menu
+        VirtCtrl* w = i < len(tb->ctrls) ? tb->ctrls[i] : nullptr;
+        Rect r = w ? w->bounds : Rect();
+        out.Append(fmt("buttonAt=%d overflow=%d rect=%d,%d,%d,%d color=%s\n", i, b.overflow ? 1 : 0, r.x, r.y, r.dx,
+                       r.dy, b.color != kColorUnset ? SerializeColorTemp(b.color) : TempStr(StrL(""))));
+    }
+    if (tb->overflowBtn) {
+        Rect r = tb->overflowBtn->bounds;
+        out.Append(fmt("overflowButton rect=%d,%d,%d,%d\n", r.x, r.y, r.dx, r.dy));
     }
     return ToStrTemp(out);
 }

@@ -20,6 +20,8 @@
 #include "Translations.h"
 #include "SvgIcons.h"
 #include "Toolbar.h"
+#include "SumatraDialogs.h"
+#include "ToolbarCommon.h"
 #include "Notifications.h"
 #include "SelectionToolbar.h"
 #include "SelectionToolbarCommon.h"
@@ -49,15 +51,32 @@ const SelectionToolbarButton* FindCandidateButton(int cmdId) {
     return nullptr;
 }
 
+#if !defined(SUMATRA_NG)
+// Copy and the highlight colors, the rest under ⌄, as Zotero's popup
+static const int gStandardButtons[] = {
+    CmdCopySelection,       kSelTbColors,
+    kSelTbOverflow,         CmdTranslateSelection,
+    CmdReadAloudSelection,  CmdCreateAnnotUnderline,
+    CmdCreateAnnotSquiggly, CmdCreateAnnotStrikeOut,
+    CmdCreateAnnotText,
+};
+#endif
+
 // Built-in buttons the selection toolbar should offer, in order.
 // Empty SelectionToolbarLayout is the standard set; otherwise the setting
 // lists command names (discussion #6015).
 void CollectBuiltInSelectionToolbarCmds(Vec<int>& out) {
     VecReset(out);
     auto addDefault = [&out]() {
+#if !defined(SUMATRA_NG)
+        for (int id : gStandardButtons) {
+            VecAppend(out, id);
+        }
+#else
         for (const SelectionToolbarButton& cand : gCandidateButtons) {
             VecAppend(out, cand.cmdId);
         }
+#endif
     };
     Str setting = gSettings ? gSettings->selectionToolbarLayout : Str{};
     if (str::IsEmptyOrWhiteSpace(setting)) {
@@ -79,6 +98,15 @@ void CollectBuiltInSelectionToolbarCmds(Vec<int>& out) {
             VecAppend(out, 0);
             continue;
         }
+#if !defined(SUMATRA_NG)
+        if (str::EqI(tok, StrL("Colors"))) {
+            if (!VecContains(out, kSelTbColors)) {
+                VecAppend(out, kSelTbColors);
+                nButtons++;
+            }
+            continue;
+        }
+#endif
         const SelectionToolbarButton* found = FindCandidateButton(GetCommandIdByName(tok));
         if (!found) {
             logf("SelectionToolbarLayout: no selection-toolbar button for '%s'\n", tok);
@@ -129,16 +157,47 @@ bool IsActivelySelecting(MainWindow* win) {
     return ma == MouseAction::Selecting || ma == MouseAction::SelectingText;
 }
 
+#if !defined(SUMATRA_NG)
+// a dot per color of the toolbar's highlight drop-down
+static void AppendColorButtons(Vec<SelectionToolbarButton>& buttons, const AppCommandCtx& ctx, bool overflow) {
+    CommandVisibility v = GetCommandVisibility(CmdCreateAnnotHighlight, ctx, CommandSurface::Toolbar);
+    if (CommandShouldRemove(v)) {
+        return;
+    }
+    Vec<Color> colors;
+    AnnotPresetColors(CmdCreateAnnotHighlight, colors);
+    for (Color col : colors) {
+        SelectionToolbarButton b;
+        b.cmdId = CmdCreateAnnotHighlight;
+        b.color = col;
+        b.enabled = !CommandShouldDisable(v);
+        b.overflow = overflow;
+        VecAppend(buttons, b);
+    }
+}
+#endif
+
 void InitButtons(Vec<SelectionToolbarButton>& buttons, MainWindow* win) {
     AppCommandCtx ctx = NewAppCommandCtx(win);
     VecReset(buttons);
     Vec<int> ids;
     CollectBuiltInSelectionToolbarCmds(ids);
+    bool overflow = false;
     for (int i = 0; i < len(ids); i++) {
         if (ids[i] == 0) {
             VecAppend(buttons, {});
             continue;
         }
+#if !defined(SUMATRA_NG)
+        if (ids[i] == kSelTbOverflow) {
+            overflow = true;
+            continue;
+        }
+        if (ids[i] == kSelTbColors) {
+            AppendColorButtons(buttons, ctx, overflow);
+            continue;
+        }
+#endif
         const SelectionToolbarButton* cand = FindCandidateButton(ids[i]);
         if (!cand) {
             continue;
@@ -149,6 +208,7 @@ void InitButtons(Vec<SelectionToolbarButton>& buttons, MainWindow* win) {
         }
         SelectionToolbarButton b = *cand;
         b.enabled = !CommandShouldDisable(v);
+        b.overflow = overflow;
         VecAppend(buttons, b);
     }
     AppendSelectionHandlerButtons(buttons, ctx);
@@ -182,6 +242,12 @@ void AppendSelectionHandlerButtons(Vec<SelectionToolbarButton>& buttons, const A
 }
 
 Str ButtonLabel(const SelectionToolbarButton& b) {
+#if !defined(SUMATRA_NG)
+    if (b.color != kColorUnset) {
+        // "Highlight: Yellow"
+        return fmt(Tr("Highlight: %s").s, AnnotColorNameTemp(b.color));
+    }
+#endif
     return len(b.userLabel) > 0 ? b.userLabel : Tr(b.label);
 }
 
