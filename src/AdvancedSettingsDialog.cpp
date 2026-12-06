@@ -15,7 +15,8 @@
 //   +--------------------+------------------------------------------+
 //
 // SettingsPage.cpp has the model (categories, rows, values), SettingsPageDraw.cpp
-// draws a row; this file is the window, its editors and its keys.
+// draws a row; this file is the window, its editors and its keys. The Hotkeys
+// category lists commands instead, under its own search box (Hotkeys.h).
 
 #include "base/Base.h"
 #include "base/File.h"
@@ -50,6 +51,11 @@
 #include "SumatraDialogs.h"
 #include "RestrictedUseConfig.h"
 #include "AdvancedSettingsDialogCommon.h"
+#include "Commands.h"
+#include "CommandAvailability.h"
+#include "Accelerators.h"
+#include "Hotkeys.h"
+#include "KeyboardHelp.h"
 #include "SettingsPage.h"
 #include "SettingsPageDraw.h"
 #include "VirtUia.h"
@@ -85,6 +91,9 @@ struct ListBoxModelPage : ListBoxModel {
         if (row.kind == PageRowKind::Group) {
             return SettingGroupTemp(row.group);
         }
+        if (row.kind == PageRowKind::Command) {
+            return HotkeyCmdLabel(row.cmdId);
+        }
         return SettingLabelTemp((*items)[row.itemIdx]->name, row.category);
     }
     // null for a heading
@@ -94,12 +103,27 @@ struct ListBoxModelPage : ListBoxModel {
         }
         return (*items)[rows[i].itemIdx];
     }
+    // a title or a group's heading: not a row to select
+    bool IsHeading(int i) {
+        return i >= 0 && i < len(rows) && (rows[i].kind == PageRowKind::Title || rows[i].kind == PageRowKind::Group);
+    }
+    // 0 unless a Hotkeys row
+    int CmdAt(int i) { return i >= 0 && i < len(rows) && rows[i].kind == PageRowKind::Command ? rows[i].cmdId : 0; }
 };
 
 // a click on a row's control changes it; headings take no click
 struct PageListBox : VirtListBox {
     AdvancedSettingsWnd* wnd = nullptr;
     void OnPageMouseDown(VirtMouseEvent* ev);
+    void OnPageMouseMove(VirtMouseEvent* ev);
+    void OnPageMouseLeave();
+    void OnPageTooltip(VirtTooltipEvent* ev);
+};
+
+// a key that a Hotkeys row takes from another command: ask first, or not (tests)
+enum class HotkeyConflict {
+    Ask,
+    Replace,
 };
 
 struct AdvancedSettingsWnd : WindowBase {
@@ -141,6 +165,16 @@ struct AdvancedSettingsWnd : WindowBase {
     // why the last typed value was refused, shown under its row
     int errorItemIdx = -1;
     Str error; // owned
+
+    // the Hotkeys page: its search row, the keys, the command recording a key
+    ILayout* hotkeyBar = nullptr;
+    Edit* editHotkeySearch = nullptr;
+    VirtButton* btnCustomizedOnly = nullptr;
+    HotkeyState hotkeys;
+    StrVec hotkeyWords;
+    bool customizedOnly = false;
+    int recordingCmd = 0;
+    HotkeyHover hover;
 
     bool Create(MainWindow* win);
     void OnKeyDown(KeyEvent* ev);
@@ -195,6 +229,24 @@ struct AdvancedSettingsWnd : WindowBase {
     bool HandleEnterKey(HWND from, bool isEditingValue, bool isEditingEnum);
     bool HandleUpDownKey(const KeyEvent& ev);
 
+    bool IsHotkeyPage();
+    int SelectedCmd();
+    void ShowHotkeyBar();
+    void HotkeyQueryChanged();
+    void OnCustomizedOnly(VirtMouseEvent* ev = nullptr);
+    void BeginRecording(int cmdId);
+    void StopRecording();
+    bool RecordKey(const KeyShortcut& key, HotkeyConflict conflict);
+    bool HandleRecordingKey(KeyEvent* ev);
+    void OnCommandRowClicked(int lbIdx, Point pt);
+    void SetHover(HotkeyHover h);
+    bool KeepsFocus();
+    template <typename Fn>
+    bool ChangeHotkeys(Fn change);
+#ifdef SOLOKPDF_PDFIUM
+    void ShowCommandMenu(int idx, Point pt);
+#endif
+
     void OnOpenSettingsFile(VirtMouseEvent* ev = nullptr);
     void OnRestrictedUse(VirtMouseEvent* ev);
     void OnHelp(VirtMouseEvent* ev = nullptr);
@@ -210,6 +262,52 @@ struct SettingsUia : VirtUiaSource {
     void ListItems(VirtListBox* list, int parent, Vec<VirtUiaNode>& out) override;
     void Activate(const VirtUiaNode& node) override;
 };
+
+// a Hotkeys row: "<command>, <keys>"; its keys, add and reset are buttons
+static void AppendCommandUia(AdvancedSettingsWnd* wnd, Gfx* gfx, const PageRowCtx& ctx, VirtUiaNode row,
+                             Vec<VirtUiaNode>& out) {
+    int cmdId = wnd->model->CmdAt(row.item);
+    TempStr keys = HotkeyKeysTemp(wnd->hotkeys, cmdId);
+    Str label = HotkeyCmdLabel(cmdId);
+    row.role = VirtUiaRole::ListItem;
+    row.name = fmt("%s, %s", label, len(keys) > 0 ? keys : Tr("No shortcut"));
+    int rowIdx = len(out);
+    VecAppend(out, row);
+
+    PageRowParts p;
+    if (!row.rect.IsEmpty()) {
+        p = LayoutPageRow(gfx, wnd->model->rows[row.item], ctx, wnd->RowRect(row.rect));
+    }
+    VirtUiaNode b = row;
+    b.role = VirtUiaRole::Button;
+    b.parent = rowIdx;
+    b.on = false;
+    b.focused = false;
+    // part 1: add, 2: reset, 3 + n: remove the n-th key
+    for (int i = 0; i < p.nChips; i++) {
+        b.part = 3 + p.chipIdx[i];
+        b.name = fmt(Tr("Remove %s").s, HotkeyChipLabelTemp(wnd->hotkeys.chips[p.chipIdx[i]]));
+        b.rect = p.chips[i];
+        VecAppend(out, b);
+    }
+    if (wnd->recordingCmd == cmdId) {
+        VirtUiaNode rec = b;
+        rec.role = VirtUiaRole::Text;
+        rec.name = Tr("Press keys...");
+        rec.rect = p.recording;
+        VecAppend(out, rec);
+    }
+    b.part = 1;
+    b.name = fmt(Tr("Add shortcut to %s").s, label);
+    b.rect = p.add;
+    VecAppend(out, b);
+    if (HotkeyCustomized(wnd->hotkeys, cmdId)) {
+        b.part = 2;
+        b.name = fmt(Tr("Restore default shortcuts of %s").s, label);
+        b.rect = p.reset;
+        VecAppend(out, b);
+    }
+}
 
 static VirtUiaRole SettingUiaRole(SettingItem* item) {
     switch (SettingCtrlFor(item)) {
@@ -255,6 +353,12 @@ void SettingsUia::ListItems(VirtListBox* list, int parent, Vec<VirtUiaNode>& out
         row.parent = parent;
         row.rect = list->ItemRect(i);
         SettingItem* item = wnd->model->ItemAt(i);
+        if (wnd->model->CmdAt(i)) {
+            row.on = i == sel;
+            row.focused = row.on && listFocused;
+            AppendCommandUia(wnd, gfx, ctx, row, out);
+            continue;
+        }
         if (!item) {
             row.role = VirtUiaRole::Text;
             row.name = wnd->model->Item(i);
@@ -301,6 +405,21 @@ void SettingsUia::Activate(const VirtUiaNode& node) {
         wnd->OnRowSelectionChanged();
         return;
     }
+    int cmdId = wnd->model->CmdAt(node.item);
+    if (cmdId && node.part == 1) {
+        wnd->BeginRecording(cmdId);
+        return;
+    }
+    if (cmdId && node.part == 2) {
+        wnd->ChangeHotkeys([cmdId] { return ResetHotkeys(cmdId); });
+        return;
+    }
+    if (cmdId && node.part >= 3 && node.part - 3 < len(wnd->hotkeys.chips)) {
+        HotkeyChip chip = wnd->hotkeys.chips[node.part - 3];
+        chip.arg = str::DupTemp(chip.arg);
+        wnd->ChangeHotkeys([&chip] { return RemoveHotkey(chip); });
+        return;
+    }
     wnd->ActivateRow(node.item);
 }
 static void ShowRestrictedUseDialog(HWND owner);
@@ -321,13 +440,45 @@ static void ClearAdvancedSettingsWnd() {
 
 void PageListBox::OnPageMouseDown(VirtMouseEvent* ev) {
     int idx = ItemFromPoint(ev->pt);
-    if (idx >= 0 && !wnd->model->ItemAt(idx)) {
+    if (wnd->model->IsHeading(idx)) {
         ev->didHandle = true;
         return;
     }
     VirtListBox::OnMouseDown(ev);
     if (ev->button == 0 && idx >= 0) {
         wnd->OnRowClicked(idx, ev->ptWindow);
+    }
+}
+
+// what the mouse is on in a Hotkeys row: its key shows its x, a button its hover
+void PageListBox::OnPageMouseMove(VirtMouseEvent* ev) {
+    VirtListBox::OnMouseMove(ev);
+    HotkeyHover h;
+    int idx = ItemFromPoint(ev->pt);
+    if (wnd->model->CmdAt(idx)) {
+        h = HotkeyHitTest(wnd->model->rows[idx], wnd->PartsOf(idx), ev->ptWindow);
+    }
+    wnd->SetHover(h);
+}
+
+void PageListBox::OnPageMouseLeave() {
+    wnd->SetHover({});
+}
+
+void PageListBox::OnPageTooltip(VirtTooltipEvent* ev) {
+    Point origin = OriginInWindow();
+    Point pt = {ev->ptLocal.x + origin.x, ev->ptLocal.y + origin.y};
+    int idx = ItemFromPoint(ev->ptLocal);
+    if (!wnd->model->CmdAt(idx)) {
+        return;
+    }
+    HotkeyHover h = HotkeyHitTest(wnd->model->rows[idx], wnd->PartsOf(idx), pt);
+    if (h.part == HotkeyPart::Add) {
+        ev->tip = str::DupTemp(Tr("Add shortcut"));
+    } else if (h.part == HotkeyPart::Reset && HotkeyCustomized(wnd->hotkeys, h.cmdId)) {
+        ev->tip = str::DupTemp(Tr("Restore default shortcuts"));
+    } else if (h.part == HotkeyPart::Chip) {
+        ev->tip = fmt(Tr("Remove %s").s, HotkeyChipLabelTemp(wnd->hotkeys.chips[h.chip]));
     }
 }
 
@@ -348,7 +499,10 @@ PageRowCtx AdvancedSettingsWnd::RowCtx() {
     ctx.editItemIdx = editItemIdx;
     ctx.errorItemIdx = errorItemIdx;
     ctx.error = error;
-    ctx.words = &words;
+    ctx.words = IsHotkeyPage() ? &hotkeyWords : &words;
+    ctx.hotkeys = &hotkeys;
+    ctx.recordingCmd = recordingCmd;
+    ctx.hover = hover;
     return ctx;
 }
 
@@ -361,7 +515,7 @@ Rect AdvancedSettingsWnd::RowRect(Rect itemRect) {
 
 PageRowParts AdvancedSettingsWnd::PartsOf(int lbIdx) {
     Rect rc = rowList->ItemRect(lbIdx);
-    if (rc.IsEmpty() || !model->ItemAt(lbIdx)) {
+    if (rc.IsEmpty() || (!model->ItemAt(lbIdx) && !model->CmdAt(lbIdx))) {
         return {};
     }
     HDC dc = GetDC(hwnd);
@@ -401,8 +555,13 @@ int AdvancedSettingsWnd::SelectedItemIdx() {
 // the rows of the category, or of every category matching the search
 void AdvancedSettingsWnd::RebuildRows(ListViewport vp) {
     int selItem = SelectedItemIdx();
+    int selCmd = SelectedCmd();
     int scrollY = rowList->scrollY;
-    if (len(words) > 0) {
+    ShowHotkeyBar();
+    if (IsHotkeyPage()) {
+        CollectHotkeyState(hotkeys);
+        BuildHotkeyRows(hotkeys, hotkeyWords, customizedOnly, model->rows);
+    } else if (len(words) > 0) {
         BuildSearchRows(items, words, model->rows);
     } else {
         BuildCategoryRows(items, category, model->rows);
@@ -413,6 +572,9 @@ void AdvancedSettingsWnd::RebuildRows(ListViewport vp) {
         rowList->ScrollTo(scrollY);
     }
     int sel = selItem >= 0 ? FindPageRow(model->rows, selItem) : -1;
+    if (selCmd) {
+        sel = FindCommandRow(model->rows, selCmd);
+    }
     rowList->SetCurrentSelection(sel);
     prevSel = sel;
     RelayoutInPlaceEditor();
@@ -437,6 +599,7 @@ void AdvancedSettingsWnd::QueryChanged() {
 
 void AdvancedSettingsWnd::ShowCategory(int cat) {
     CommitEditors();
+    StopRecording();
     category = cat;
     catList->SetCurrentSelection(cat);
     // picking a category leaves the search
@@ -460,7 +623,7 @@ void AdvancedSettingsWnd::OnCategoryChanged() {
 void AdvancedSettingsWnd::OnRowSelectionChanged() {
     int sel = rowList->GetCurrentSelection();
     // a heading is not a row to land on: step over it the way the selection was going
-    if (sel >= 0 && !model->ItemAt(sel)) {
+    if (model->IsHeading(sel)) {
         int dir = sel >= prevSel ? 1 : -1;
         int next = NextPageSettingRow(model->rows, sel, dir);
         if (next < 0) {
@@ -505,7 +668,14 @@ void AdvancedSettingsWnd::FocusRows() {
 }
 
 void AdvancedSettingsWnd::OnRowClicked(int lbIdx, Point pt) {
-    if (gAdvancedSettingsWnd != this || lbIdx >= len(model->rows) || !model->ItemAt(lbIdx)) {
+    if (gAdvancedSettingsWnd != this || lbIdx >= len(model->rows)) {
+        return;
+    }
+    if (model->CmdAt(lbIdx)) {
+        OnCommandRowClicked(lbIdx, pt);
+        return;
+    }
+    if (!model->ItemAt(lbIdx)) {
         return;
     }
     // a click on the row being typed in goes back to its text box
@@ -536,6 +706,10 @@ void AdvancedSettingsWnd::OnRowDoubleClicked() {
 // change a setting the way its control does: flip a switch, open a list or a
 // text box, or open the settings file
 void AdvancedSettingsWnd::ActivateRow(int lbIdx) {
+    if (model->CmdAt(lbIdx)) {
+        BeginRecording(model->CmdAt(lbIdx));
+        return;
+    }
     SettingItem* item = model->ItemAt(lbIdx);
     if (!item || !SettingEnabled(item, items)) {
         return;
@@ -617,6 +791,10 @@ void AdvancedSettingsWnd::SyncFromSettings() {
 // Delete puts the selected setting's default back
 bool AdvancedSettingsWnd::RestoreSelectedDefault() {
     int lbIdx = rowList->GetCurrentSelection();
+    int cmdId = model->CmdAt(lbIdx);
+    if (cmdId) {
+        return ChangeHotkeys([cmdId] { return ResetHotkeys(cmdId); });
+    }
     SettingItem* item = model->ItemAt(lbIdx);
     if (!item || !SettingEnabled(item, items) || SettingCtrlFor(item) == SettingCtrl::External) {
         return false;
@@ -636,6 +814,10 @@ enum SettingMenuAction {
 };
 
 void AdvancedSettingsWnd::ShowRowMenu(int idx, Point pt) {
+    if (model->CmdAt(idx)) {
+        ShowCommandMenu(idx, pt);
+        return;
+    }
     SettingItem* item = model->ItemAt(idx);
     if (!item || editCreating) return;
     bool external = SettingCtrlFor(item) == SettingCtrl::External;
@@ -667,11 +849,249 @@ void AdvancedSettingsWnd::ShowRowMenu(int idx, Point pt) {
 
 void AdvancedSettingsWnd::OnRowMenu(VirtMouseEvent* ev) {
     int idx = rowList->ItemFromPoint(ev->pt);
-    if (!model->ItemAt(idx)) return;
+    if (!model->ItemAt(idx) && !model->CmdAt(idx)) return;
     ev->didHandle = true;
     ShowRowMenu(idx, ev->ptWindow);
 }
+
+enum CommandMenuAction {
+    kCopyShortcuts = 1,
+    kAddShortcut,
+    kRestoreShortcuts,
+    // + the index in HotkeyState::chips
+    kRemoveShortcut,
+};
+
+// a Hotkeys row: copy, add a key, remove one, restore the defaults
+void AdvancedSettingsWnd::ShowCommandMenu(int idx, Point pt) {
+    int cmdId = model->CmdAt(idx);
+    HWND owner = hwnd;
+    HMENU menu = CreatePopupMenu();
+    AppendMenuW(menu, MF_STRING, kCopyShortcuts, CWStrTemp(Tr("Copy Shortcuts")));
+    AppendMenuW(menu, MF_STRING, kAddShortcut, CWStrTemp(Tr("Add Shortcut")));
+    for (int i = 0; i < len(hotkeys.chips); i++) {
+        if (hotkeys.chips[i].cmdId == cmdId) {
+            TempStr label = fmt(Tr("Remove %s").s, HotkeyChipLabelTemp(hotkeys.chips[i]));
+            AppendMenuW(menu, MF_STRING, kRemoveShortcut + i, CWStrTemp(ToWStrTemp(label)));
+        }
+    }
+    if (HotkeyCustomized(hotkeys, cmdId)) {
+        AppendMenuW(menu, MF_STRING, kRestoreShortcuts, CWStrTemp(Tr("Restore Default Shortcuts")));
+    }
+    pt = HwndClientToScreen(owner, pt);
+    int cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, owner, nullptr);
+    DestroyMenu(menu);
+    if (!cmd || gAdvancedSettingsWnd != this || hwnd != owner || !IsWindow(owner)) return;
+    if (cmd == kCopyShortcuts) {
+        // "CmdFindFirst ctrl-f, f3", as the settings file spells them
+        str::Builder b;
+        b.Append(GetCommandName(cmdId));
+        Str sep = StrL(" ");
+        for (const HotkeyChip& chip : hotkeys.chips) {
+            if (chip.cmdId != cmdId) continue;
+            b.Append(sep);
+            b.Append(ShortcutToGpuiStroke(chip.key));
+            sep = StrL(", ");
+        }
+        CopyTextToClipboard(ToStrTemp(b));
+        return;
+    }
+    idx = FindCommandRow(model->rows, cmdId);
+    if (idx < 0) return;
+    rowList->SetCurrentSelection(idx);
+    OnRowSelectionChanged();
+    if (cmd == kAddShortcut) {
+        BeginRecording(cmdId);
+    } else if (cmd == kRestoreShortcuts) {
+        ChangeHotkeys([cmdId] { return ResetHotkeys(cmdId); });
+    } else if (cmd >= kRemoveShortcut && cmd - kRemoveShortcut < len(hotkeys.chips)) {
+        HotkeyChip chip = hotkeys.chips[cmd - kRemoveShortcut];
+        chip.arg = str::DupTemp(chip.arg);
+        ChangeHotkeys([&chip] { return RemoveHotkey(chip); });
+    }
+}
 #endif
+
+//--- the Hotkeys page
+
+bool AdvancedSettingsWnd::IsHotkeyPage() {
+    return category == kCatHotkeys && len(words) == 0;
+}
+
+int AdvancedSettingsWnd::SelectedCmd() {
+    return model->CmdAt(rowList->GetCurrentSelection());
+}
+
+// the Hotkeys page's search and filter sit above its rows
+void AdvancedSettingsWnd::ShowHotkeyBar() {
+    bool show = IsHotkeyPage();
+    if (!hotkeyBar || editHotkeySearch->IsVisible() == show) {
+        return;
+    }
+    hotkeyBar->SetVisibility(show ? Visibility::Visible : Visibility::Collapse);
+    editHotkeySearch->SetIsVisible(show);
+    btnCustomizedOnly->SetIsVisible(show);
+    if (!show) {
+        SetHover({});
+    }
+    DoLayout();
+    HwndInvalidate(hwnd);
+}
+
+void AdvancedSettingsWnd::HotkeyQueryChanged() {
+    StopRecording();
+    hotkeyWords.Reset();
+    SplitFilterToWords(editHotkeySearch->GetTextTemp(), hotkeyWords);
+    RebuildRows(ListViewport::Reset);
+    SelectFirstSetting();
+}
+
+// the filter button: only the commands whose keys differ from the defaults
+void AdvancedSettingsWnd::OnCustomizedOnly(VirtMouseEvent*) {
+    StopRecording();
+    customizedOnly = !customizedOnly;
+    Str label = Tr("Customized only");
+    btnCustomizedOnly->ctrlButton = customizedOnly ? CtrlButton::Primary : CtrlButton::Secondary;
+    ApplyCtrlStyle(btnCustomizedOnly, CtrlSurface::Dialog, btnCustomizedOnly->font, GetDpi());
+    btnCustomizedOnly->SetUiaName(fmt("%s: %s", label, customizedOnly ? Tr("On") : Tr("Off")));
+    btnCustomizedOnly->Invalidate();
+    RebuildRows(ListViewport::Reset);
+    SelectFirstSetting();
+}
+
+// "+": the next key pressed in this window goes to the command
+void AdvancedSettingsWnd::BeginRecording(int cmdId) {
+    CommitEditors();
+    if (gAdvancedSettingsWnd != this || !cmdId) {
+        return;
+    }
+    int idx = FindCommandRow(model->rows, cmdId);
+    if (idx < 0) {
+        return;
+    }
+    recordingCmd = cmdId;
+    rowList->SetCurrentSelection(idx);
+    rowList->EnsureVisible(idx);
+    OnRowSelectionChanged();
+    FocusRows();
+    rowList->Invalidate();
+}
+
+void AdvancedSettingsWnd::StopRecording() {
+    if (!recordingCmd) {
+        return;
+    }
+    recordingCmd = 0;
+    rowList->Invalidate();
+}
+
+// The key goes to the command being recorded. A key that runs another command
+// is taken from it, after asking: "Ctrl + K is assigned to Command Palette".
+bool AdvancedSettingsWnd::RecordKey(const KeyShortcut& key, HotkeyConflict conflict) {
+    int cmdId = recordingCmd;
+    if (!cmdId) {
+        return false;
+    }
+    int owner = HotkeyKeyOwner(key);
+    if (owner && owner != cmdId && conflict == HotkeyConflict::Ask) {
+        TempStr prompt =
+            fmt(Tr("%s is assigned to %s. Reassign it?").s, HotkeyKeyLabelTemp(key), HotkeyCmdLabel(owner));
+        int res = MsgBox(hwnd, prompt, Tr("Hotkeys"), MB_YESNO | MB_ICONQUESTION);
+        if (gAdvancedSettingsWnd != this) {
+            return false;
+        }
+        if (res != IDYES) {
+            StopRecording();
+            return false;
+        }
+    }
+    StopRecording();
+    return ChangeHotkeys([cmdId, &key] { return AddHotkey(cmdId, key); });
+}
+
+// While recording, a key is the shortcut; Esc cancels. Focus gone elsewhere
+// (the search box) cancels too, so typing there doesn't record.
+bool AdvancedSettingsWnd::HandleRecordingKey(KeyEvent* ev) {
+    if (ev->hwnd != hwnd) {
+        StopRecording();
+        return false;
+    }
+    ev->didHandle = true;
+    if (ev->vkey == VK_ESCAPE) {
+        StopRecording();
+        return true;
+    }
+    KeyShortcut key;
+    if (HotkeyFromKeyDown(ev->vkey, ev->isCtrl, ev->isShift, ev->isAlt, key)) {
+        RecordKey(key, HotkeyConflict::Ask);
+    }
+    return true;
+}
+
+// x removes its key, + records one, the reset icon restores the defaults
+void AdvancedSettingsWnd::OnCommandRowClicked(int lbIdx, Point pt) {
+    FocusRows();
+    int cmdId = model->CmdAt(lbIdx);
+    PageRowParts p = PartsOf(lbIdx);
+    for (int i = 0; i < p.nChips; i++) {
+        if (!p.chipRemove[i].Contains(pt)) {
+            continue;
+        }
+        StopRecording();
+        HotkeyChip chip = hotkeys.chips[p.chipIdx[i]];
+        chip.arg = str::DupTemp(chip.arg);
+        ChangeHotkeys([&chip] { return RemoveHotkey(chip); });
+        return;
+    }
+    if (p.add.Contains(pt)) {
+        if (recordingCmd == cmdId) {
+            StopRecording();
+        } else {
+            BeginRecording(cmdId);
+        }
+        return;
+    }
+    if (p.reset.Contains(pt) && HotkeyCustomized(hotkeys, cmdId)) {
+        StopRecording();
+        ChangeHotkeys([cmdId] { return ResetHotkeys(cmdId); });
+        return;
+    }
+    if (!p.recording.Contains(pt)) {
+        StopRecording();
+    }
+}
+
+void AdvancedSettingsWnd::SetHover(HotkeyHover h) {
+    if (h.cmdId == hover.cmdId && h.part == hover.part && h.chip == hover.chip) {
+        return;
+    }
+    hover = h;
+    rowList->Invalidate();
+}
+
+// whether the keyboard is in this window
+bool AdvancedSettingsWnd::KeepsFocus() {
+    HWND focus = HwndThreadFocus();
+    return focus && (focus == hwnd || IsChild(hwnd, focus));
+}
+
+// An add, remove or reset applies and saves at once (Hotkeys.cpp); the rows
+// show the new keys and the keyboard stays here.
+template <typename Fn>
+bool AdvancedSettingsWnd::ChangeHotkeys(Fn change) {
+    bool hadFocus = KeepsFocus();
+    applying = true;
+    bool changed = change();
+    applying = false;
+    if (gAdvancedSettingsWnd != this) {
+        return changed;
+    }
+    RebuildRows(ListViewport::Keep);
+    if (hadFocus && KeepFocus()) {
+        FocusRows();
+    }
+    return changed;
+}
 
 //--- in-place editors
 
@@ -1022,14 +1442,19 @@ bool AdvancedSettingsWnd::HandleTabKey(bool backwards) {
     if (gAdvancedSettingsWnd != this) {
         return true;
     }
-    VirtCtrl* virtStops[] = {catList, nullptr, rowList, btnOpenSettingsFile, btnRestricted, btnHelp};
+    // the Hotkeys page's search and filter come before its rows
+    bool hk = IsHotkeyPage();
+    Edit* hkSearch = hk ? editHotkeySearch : nullptr;
+    VirtCtrl* hkFilter = hk ? btnCustomizedOnly : nullptr;
+    Edit* editStops[] = {nullptr, editSearch, hkSearch, nullptr, nullptr, nullptr, nullptr, nullptr};
+    VirtCtrl* virtStops[] = {catList, nullptr, nullptr, hkFilter, rowList, btnOpenSettingsFile, btnRestricted, btnHelp};
+    constexpr int kRowsStop = 4;
     int n = dimofi(virtStops);
     VirtCtrl* focused = vroot ? vroot->focused : nullptr;
-    int cur = -1;
-    if (inRows) {
-        cur = 2;
-    } else if (HwndThreadFocus() == editSearch->hwnd) {
-        cur = 1;
+    HWND focusHwnd = HwndThreadFocus();
+    int cur = inRows ? kRowsStop : -1;
+    for (int i = 0; i < n && cur < 0; i++) {
+        if (editStops[i] && editStops[i]->hwnd == focusHwnd) cur = i;
     }
     for (int i = 0; i < n && cur < 0; i++) {
         if (virtStops[i] && virtStops[i] == focused) cur = i;
@@ -1041,12 +1466,12 @@ bool AdvancedSettingsWnd::HandleTabKey(bool backwards) {
         } else {
             next = (next + (backwards ? -1 : 1) + n) % n;
         }
-        if (next == 1 || virtStops[next]) break;
+        if (editStops[next] || virtStops[next]) break;
     }
-    if (next == 1) {
+    if (editStops[next]) {
         if (vroot) vroot->SetFocus(nullptr);
-        SetFocusTo(editSearch);
-        EditSelectAll(editSearch);
+        SetFocusTo(editStops[next]);
+        EditSelectAll(editStops[next]);
     } else {
         SetFocusTo(virtStops[next]);
     }
@@ -1073,8 +1498,8 @@ bool AdvancedSettingsWnd::HandleEnterKey(HWND from, bool isEditingValue, bool is
         return true;
     }
     VirtCtrl* focused = vroot ? vroot->focused : nullptr;
-    // Enter in the search box changes the selected match
-    bool fromSearch = from == editSearch->hwnd;
+    // Enter in a search box changes the selected match
+    bool fromSearch = from == editSearch->hwnd || (editHotkeySearch && from == editHotkeySearch->hwnd);
     // a focused button: Enter clicks it
     LRESULT res = 0;
     if (!fromSearch && focused && focused != rowList && focused != catList &&
@@ -1096,7 +1521,8 @@ bool AdvancedSettingsWnd::HandleEnterKey(HWND from, bool isEditingValue, bool is
 // up / down in the search box move the row selection
 bool AdvancedSettingsWnd::HandleUpDownKey(const KeyEvent& ev) {
     int dir = ev.vkey == VK_UP ? -1 : (ev.vkey == VK_DOWN ? 1 : 0);
-    if (dir == 0 || ev.hwnd != editSearch->hwnd) {
+    bool inSearch = ev.hwnd == editSearch->hwnd || (editHotkeySearch && ev.hwnd == editHotkeySearch->hwnd);
+    if (dir == 0 || !inSearch) {
         return false;
     }
     int next = NextPageSettingRow(model->rows, rowList->GetCurrentSelection(), dir);
@@ -1109,6 +1535,9 @@ bool AdvancedSettingsWnd::HandleUpDownKey(const KeyEvent& ev) {
 }
 
 void AdvancedSettingsWnd::OnKeyDown(KeyEvent* ev) {
+    if (recordingCmd && HandleRecordingKey(ev)) {
+        return;
+    }
     bool isEditingValue = editValue && ev->hwnd == editValue->hwnd;
     bool isEditingEnum = dropDownValue && (ev->hwnd == dropDownValue->hwnd || IsChild(dropDownValue->hwnd, ev->hwnd));
     bool rowsFocused = ev->hwnd == hwnd && vroot && vroot->focused == rowList;
@@ -1311,12 +1740,45 @@ bool AdvancedSettingsWnd::Create(MainWindow* mainWin) {
 #ifdef SOLOKPDF_PDFIUM
         c->onContextMenu = MkMethod1<AdvancedSettingsWnd, VirtMouseEvent*, &AdvancedSettingsWnd::OnRowMenu>(this);
 #endif
+        c->onMouseMove = MkMethod1<PageListBox, VirtMouseEvent*, &PageListBox::OnPageMouseMove>(c);
+        c->onMouseLeave = MkMethod0<PageListBox, &PageListBox::OnPageMouseLeave>(c);
+        c->onGetTooltip = MkMethod1<PageListBox, VirtTooltipEvent*, &PageListBox::OnPageTooltip>(c);
         model = new ListBoxModelPage();
         model->items = &items;
         BuildCategoryRows(items, category, model->rows);
         c->SetModel(model);
         rowList = c;
     }
+
+    // the Hotkeys page's search box and filter, shown on that page only
+    {
+        Str cue = Tr("Search hotkeys");
+        editHotkeySearch = NewDlgBorderedEdit(hwnd, DlgUiFont(kSideFontPx), cue);
+        editHotkeySearch->onTextChanged =
+            MkMethod0<AdvancedSettingsWnd, &AdvancedSettingsWnd::HotkeyQueryChanged>(this);
+        HwndSetUiaName(editHotkeySearch->hwnd, cue);
+        auto onFilter = MkMethod1<AdvancedSettingsWnd, VirtMouseEvent*, &AdvancedSettingsWnd::OnCustomizedOnly>(this);
+        btnCustomizedOnly = NewSideButton(this, Tr("Customized only"), onFilter);
+        btnCustomizedOnly->SetUiaName(fmt("%s: %s", Tr("Customized only"), Tr("Off")));
+        auto* bar = new HBox();
+        bar->alignMain = MainAxisAlign::MainStart;
+        bar->alignCross = CrossAxisAlign::CrossCenter;
+        bar->gap = Dip(kSideGapDy);
+        bar->rtl = isRtl;
+        bar->AddChild(editHotkeySearch, 1);
+        bar->AddChild(btnCustomizedOnly);
+        int padStart = Dip(kPagePadDx);
+        int padEnd = Dip(kPagePadDx);
+        hotkeyBar = new Padding(bar, Insets{Dip(kSidePadDy), padEnd, 0, padStart});
+        hotkeyBar->SetVisibility(Visibility::Collapse);
+        editHotkeySearch->SetIsVisible(false);
+        btnCustomizedOnly->SetIsVisible(false);
+    }
+    auto* page = new VBox();
+    page->alignMain = MainAxisAlign::MainStart;
+    page->alignCross = CrossAxisAlign::Stretch;
+    page->AddChild(hotkeyBar);
+    page->AddChild(rowList, 1);
 
     auto* root = new HBox();
     root->alignMain = MainAxisAlign::MainStart;
@@ -1326,7 +1788,7 @@ bool AdvancedSettingsWnd::Create(MainWindow* mainWin) {
     auto* line = new VirtLine();
     line->isVertical = true;
     root->AddChild(line);
-    root->AddChild(rowList, 1);
+    root->AddChild(page, 1);
 
     DarkModeApplyToPopupWindow(hwnd);
     layout = root;
@@ -1473,6 +1935,8 @@ static void AppendRows(AdvancedSettingsWnd* wnd, str::Builder& out) {
             out.Append(fmt("# %s\n", SettingCategoryName(row.category)));
         } else if (row.kind == PageRowKind::Group) {
             out.Append(fmt("## %s\n", SettingGroupTemp(row.group)));
+        } else if (row.kind == PageRowKind::Command) {
+            out.Append(fmt("> %s %s\n", GetCommandName(row.cmdId), HotkeyCmdLabel(row.cmdId)));
         } else {
             SettingItem* item = wnd->items[row.itemIdx];
             out.Append(fmt("%s|%s\n", item->name, SettingLabelTemp(item->name, row.category)));
@@ -1874,6 +2338,154 @@ void ShowAdvancedSettingsDialog(MainWindow* win) {
         delete wnd;
         return;
     }
+}
+
+// Settings at Hotkeys, its search set to `filter`: where Customize Keyboard
+// Shortcuts goes (the separate dialog is gone, ADR-033)
+void ShowHotkeysSettings(MainWindow* win, Str filter) {
+    ShowAdvancedSettingsDialog(win);
+    AdvancedSettingsWnd* wnd = gAdvancedSettingsWnd;
+    if (!wnd || !wnd->hwnd) {
+        return;
+    }
+    if (!wnd->IsHotkeyPage()) {
+        wnd->ShowCategory(kCatHotkeys);
+    }
+    wnd->editHotkeySearch->SetText(filter);
+    wnd->HotkeyQueryChanged();
+    wnd->SetFocusTo(wnd->editHotkeySearch);
+}
+
+static int CmdOfAccel(int id) {
+    CustomCommand* custom = FindCustomCommand(id);
+    return custom ? custom->origId : id;
+}
+
+// "ctrl-k, f3": a command's keys as the settings file spells them
+static TempStr HotkeyStrokesTemp(const HotkeyState& state, int cmdId) {
+    str::Builder b;
+    for (const HotkeyChip& chip : state.chips) {
+        if (chip.cmdId != cmdId) continue;
+        if (len(b) > 0) b.Append(StrL(", "));
+        b.Append(ShortcutToGpuiStroke(chip.key));
+        if (len(chip.arg) > 0) b.Append(fmt(" (%s)", chip.arg));
+    }
+    return ToStrTemp(b);
+}
+
+// Drives the keys for tests: which command a key runs (and running it), and the
+// Hotkeys page: open it, record, add, remove, reset, report a row
+TempStr HotkeysTestTemp(Str action, Str command, Str key, int* exitCodeOut) {
+    auto finish = [&](int c, Str res) -> TempStr {
+        if (exitCodeOut) *exitCodeOut = c;
+        return str::DupTemp(res);
+    };
+    int cmdId = GetCommandIdByName(command);
+    if (str::Eq(action, StrL("help"))) {
+        return finish(0, fmt("listed=%d keys=%s", (int)IsHelpListedCmd(cmdId), ShortcutsForCmdTemp(cmdId, 2)));
+    }
+    KeyShortcut sc;
+    bool hasKey = len(key) > 0 && ParseShortcutString(key, sc);
+    if (str::Eq(action, StrL("press")) || str::Eq(action, StrL("resolve"))) {
+        if (!hasKey || len(gWindows) == 0) return finish(1, StrL("invalid key or window"));
+        int n = 0;
+        const Accel* accels = GetAcceleratorTable(n);
+        for (int i = 0; i < n; i++) {
+            if (!accels[i].sc.SameKey(sc)) continue;
+            // bound to CmdNone: a default key the user removed
+            if (CmdOfAccel(accels[i].cmd) == CmdNone) break;
+            if (str::Eq(action, StrL("press"))) {
+                SendMessageW(gWindows[0]->hwndFrame, WM_COMMAND, accels[i].cmd, 0);
+            }
+            return finish(0, GetCommandName(CmdOfAccel(accels[i].cmd)));
+        }
+        return finish(1, StrL("key unbound"));
+    }
+    if (str::Eq(action, StrL("open"))) {
+        if (len(gWindows) == 0) return finish(1, StrL("no window"));
+        ShowHotkeysSettings(gWindows[0], command);
+    }
+    AdvancedSettingsWnd* wnd = gAdvancedSettingsWnd;
+    if (!wnd || !wnd->hwnd || !wnd->IsHotkeyPage()) {
+        return finish(1, StrL("no dialog"));
+    }
+    if (str::Eq(action, StrL("open")) || str::Eq(action, StrL("state"))) {
+        int rows = 0;
+        for (const PageRow& row : wnd->model->rows) rows += row.kind == PageRowKind::Command ? 1 : 0;
+        return finish(0, fmt("hwnd=%d rows=%d recording=%s customizedOnly=%d search=%s", (i64)(uintptr_t)wnd->hwnd,
+                             rows, wnd->recordingCmd ? GetCommandName(wnd->recordingCmd) : StrL("none"),
+                             (int)wnd->customizedOnly, wnd->editHotkeySearch->GetTextTemp()));
+    }
+    // the commands shown, one per line: "CmdName|keys"
+    if (str::Eq(action, StrL("rows"))) {
+        str::Builder out;
+        for (const PageRow& row : wnd->model->rows) {
+            if (row.kind != PageRowKind::Command) continue;
+            out.Append(fmt("%s|%s\n", GetCommandName(row.cmdId), HotkeyStrokesTemp(wnd->hotkeys, row.cmdId)));
+        }
+        return finish(0, ToStrTemp(out));
+    }
+    if (str::Eq(action, StrL("search"))) {
+        wnd->editHotkeySearch->SetText(command);
+        wnd->HotkeyQueryChanged();
+        return finish(0, StrL("ok"));
+    }
+    if (str::Eq(action, StrL("customized"))) {
+        wnd->OnCustomizedOnly();
+        return finish(0, fmt("customizedOnly=%d", (int)wnd->customizedOnly));
+    }
+    if (FindCommandRow(wnd->model->rows, cmdId) < 0) {
+        return finish(1, StrL("command not shown"));
+    }
+    if (str::Eq(action, StrL("keys"))) {
+        return finish(0, fmt("keys=%s custom=%d", HotkeyStrokesTemp(wnd->hotkeys, cmdId),
+                             (int)HotkeyCustomized(wnd->hotkeys, cmdId)));
+    }
+    // the row's parts in window coords, for clicks
+    if (str::Eq(action, StrL("row"))) {
+        int idx = FindCommandRow(wnd->model->rows, cmdId);
+        wnd->rowList->EnsureVisible(idx);
+        HwndRepaintNow(wnd->hwnd);
+        PageRowParts p = wnd->PartsOf(idx);
+        str::Builder out;
+        out.Append(fmt("add=%d,%d,%d,%d reset=%d,%d,%d,%d recording=%d,%d,%d,%d", p.add.x, p.add.y, p.add.dx, p.add.dy,
+                       p.reset.x, p.reset.y, p.reset.dx, p.reset.dy, p.recording.x, p.recording.y, p.recording.dx,
+                       p.recording.dy));
+        for (int i = 0; i < p.nChips; i++) {
+            Rect c = p.chips[i];
+            Rect x = p.chipRemove[i];
+            out.Append(fmt(" chip=%s:%d,%d,%d,%d:%d,%d,%d,%d",
+                           ShortcutToGpuiStroke(wnd->hotkeys.chips[p.chipIdx[i]].key), c.x, c.y, c.dx, c.dy, x.x, x.y,
+                           x.dx, x.dy));
+        }
+        return finish(0, ToStrTemp(out));
+    }
+    // "+": the window then takes the next key
+    if (str::Eq(action, StrL("begin"))) {
+        wnd->BeginRecording(cmdId);
+        return finish(0, fmt("%d", (i64)(uintptr_t)wnd->hwnd));
+    }
+    if (str::Eq(action, StrL("add"))) {
+        if (!hasKey) return finish(1, StrL("invalid key"));
+        wnd->BeginRecording(cmdId);
+        bool ok = wnd->RecordKey(sc, HotkeyConflict::Replace);
+        return finish(ok ? 0 : 1, ok ? StrL("added") : StrL("not added"));
+    }
+    if (str::Eq(action, StrL("remove"))) {
+        for (const HotkeyChip& c : wnd->hotkeys.chips) {
+            if (c.cmdId != cmdId || !hasKey || !c.key.SameKey(sc)) continue;
+            HotkeyChip chip = c;
+            chip.arg = str::DupTemp(chip.arg);
+            bool ok = wnd->ChangeHotkeys([&chip] { return RemoveHotkey(chip); });
+            return finish(ok ? 0 : 1, ok ? StrL("removed") : StrL("not removed"));
+        }
+        return finish(1, StrL("key not shown"));
+    }
+    if (str::Eq(action, StrL("reset"))) {
+        bool ok = wnd->ChangeHotkeys([cmdId] { return ResetHotkeys(cmdId); });
+        return finish(0, fmt("reset=%d", (int)ok));
+    }
+    return finish(1, StrL("unknown action"));
 }
 
 struct RestrictedUseWnd;

@@ -3834,9 +3834,8 @@ static void ExecuteControlRequest(ControlRequest* req) {
             Str action = StringArg(req, 0);
             Str command = StringArg(req, 1);
             Str key = StringArg(req, 2);
-            Str arg = StringArg(req, 3);
             int exitCode = 0;
-            Str res = ShortcutsDialogTestTemp(action, command, key, arg, &exitCode);
+            Str res = HotkeysTestTemp(action, command, key, &exitCode);
             AppendTestResult(req, exitCode, res);
             break;
         }

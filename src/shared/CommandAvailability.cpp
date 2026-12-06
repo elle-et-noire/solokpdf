@@ -454,6 +454,51 @@ bool CmdWorksWithoutDocument(int cmdId) {
     return CmdIdInList(cmdId, gNoDocWhitelist);
 }
 
+#if !defined(SUMATRA_NG)
+// clang-format off
+// commands a key cannot run: they need an argument or the item the mouse is on
+static const i32 gCommandsWithoutKeys[] = {
+    CmdNone,
+    CmdSetTheme,
+    CmdInsertTextSnippet,
+    CmdFixDefaultApp,
+    CmdFileHistory,
+    CmdFavorite,
+    CmdSaveEmbeddedFile,
+    CmdOpenEmbeddedPDF,
+    CmdSaveAttachment,
+    CmdOpenAttachment,
+    CmdCopyImage,
+    CmdCopyLinkTarget,
+    CmdCopyComment,
+    CmdShowAnnotationText,
+    CmdChangeLanguage,
+    CmdContributeTranslation,
+    CmdToggleEditPDF,
+    0,
+};
+// clang-format on
+
+// The commands the Hotkeys settings list: every command a key can run, in any
+// document. Unlike the palette it keeps the palette's own and the sidebar's keys.
+bool IsHotkeyCmd(int cmdId) {
+    if (cmdId <= CmdFirst || cmdId > CmdLast || CmdIdInList(cmdId, gCommandsWithoutKeys)) {
+        return false;
+    }
+    if (!gIsDebugBuild && CmdIdInList(cmdId, gCommandsDebugOnly)) {
+        return false;
+    }
+    if ((cmdId == CmdCheckUpdate || cmdId == CmdInstallPrereleaseUpdate) && !kUpdateCheckEnabled) {
+        return false;
+    }
+    // the keys of a Vim sequence exist only in Vim mode
+    if (cmdId >= CmdVimPrefixG && cmdId < CmdToggleVimKeys && (!gSettings || !gSettings->vimKeys)) {
+        return false;
+    }
+    return true;
+}
+#endif
+
 CommandVisibility GetCommandVisibility(int cmdId, const AppCommandCtx& ctx, CommandSurface surface) {
     if ((cmdId == CmdCheckUpdate || cmdId == CmdInstallPrereleaseUpdate) && !kUpdateCheckEnabled) {
         return CommandVisibility::Hide;

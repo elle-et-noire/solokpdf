@@ -12155,7 +12155,7 @@ static LRESULT FrameOnCommand(MainWindow* win, HWND hwnd, UINT msg, WPARAM wp, L
             break;
 
         case CmdCustomizeShortcuts:
-            ShowShortcutsDialog(win);
+            ShowHotkeysSettings(win);
             break;
 
         case CmdRunPDFScript:

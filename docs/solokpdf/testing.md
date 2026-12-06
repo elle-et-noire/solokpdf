@@ -678,7 +678,7 @@ bun tools/solokpdf/run-hidden.ts -- bun tests/find-history-alt-down.ts --no-buil
 ```
 
 Add `keyboard-ime`, `ad-hoc-virtual-tree-focus`, `issue-1841`, `issue-5971`,
-`ad-hoc-shortcuts-dialog` or `command-palette-typing` only when the changed path needs them. `keyboard-ime`
+`ad-hoc-hotkeys` or `command-palette-typing` only when the changed path needs them. `keyboard-ime`
 may skip when Japanese IME is unavailable. Set `SOLOKPDF_REQUIRE_JAPANESE_IME=1`
 to make that a failure. The test sets composition text through the IME API
 and posts keys to search and Vim input. Physical keys, OS hotkey conflicts and

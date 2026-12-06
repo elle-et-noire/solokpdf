@@ -5,44 +5,45 @@ SolokPDF Win32 版のエンジンの役割分担、文書の所有権、互換�
 
 ## 一覧
 
-| ADR                                                                                            | 状態       |
-| ---------------------------------------------------------------------------------------------- | ---------- |
-| [ADR-001 PDFium を標準の PDF 描画エンジンにする](001-pdfium-default-renderer.md)               | Accepted   |
-| [ADR-002 未保存の PDF 編集を破棄から守る](002-protect-unsaved-pdf-edits.md)                    | Accepted   |
-| [ADR-003 全体保存では完成した PDF だけを公開する](003-publish-complete-pdf-saves.md)           | Accepted   |
-| [ADR-004 墨消し適用後の内容を出力に反映する](004-preserve-applied-redactions.md)               | Accepted   |
-| [ADR-005 PDFium で開いた PDF の入力実体を保持する](005-retain-open-pdf-source.md)              | Accepted   |
-| [ADR-006 PDF ツールは既定で入力の暗号化を維持する](006-preserve-pdf-tool-encryption.md)        | Accepted   |
-| [ADR-007 SolokPDF のアプリ識別子を分離する](007-separate-solokpdf-identity.md)                 | Accepted   |
-| [ADR-008 PDF の読み取りで許す待機を用途で決める](008-scope-pdf-read-waits.md)                  | Accepted   |
-| [ADR-009 PDF 署名の準備を一つの編集として扱う](009-preserve-prepared-signatures.md)            | Accepted   |
-| [ADR-010 暗号化 PDF のページを含む結合結果は暗号化する](010-prevent-unencrypted-pdf-merges.md) | Accepted   |
-| [ADR-011 Explorer 拡張の登録を製品ごとに管理する](011-own-explorer-handler-registrations.md)   | Accepted   |
-| [ADR-012 プリンターの詳細設定を Windows に任せる](012-use-system-print-dialog.md)              | Accepted   |
-| [ADR-013 操作の対象を配置で示す](013-group-controls-by-task.md)                                | Accepted   |
-| [ADR-014 設定とヘルプは SolokPDF の機能を示す](014-show-solokpdf-capabilities.md)              | Accepted   |
-| [ADR-015 アプリの設定は Settings に集約する](015-centralize-app-settings.md)                   | Superseded |
-| [ADR-016 ファイル履歴は Home から探して開く](016-browse-file-history-on-home.md)               | Accepted   |
-| [ADR-017 SolokPDF の UI は英語で提供する](017-use-english-ui.md)                               | Accepted   |
-| [ADR-018 文書 AI Chat のやりとりを SolokPDF が管理する](018-own-document-chat-interaction.md)  | Accepted   |
-| [ADR-019 設定ダイアログの部品を共有する](019-share-settings-dialog-controls.md)                | Accepted   |
-| [ADR-020 文書 AI Chat の診断ログを絞る](020-limit-document-chat-diagnostics.md)                | Accepted   |
-| [ADR-021 チャットの Vim 編集を個別に設定する](021-separate-chat-vim-editing.md)                | Accepted   |
-| [ADR-022 文書 AI Chat の権限表示を起動時の判定にそろえる](022-resolve-chat-permissions.md)     | Accepted   |
-| [ADR-023 AI Chat の会話を PDF タブから独立させる](023-decouple-chat-from-pdf-tabs.md)          | Accepted   |
-| [ADR-024 閲覧画面の部品の表示基準を揃える](024-align-reader-controls.md)                       | Accepted   |
-| [ADR-025 操作面を本文と別の色で示す](025-separate-chrome-surface.md)                           | Superseded |
-| [ADR-026 選択と使用中の状態を強調色で示す](026-mark-states-with-accent.md)                     | Accepted   |
-| [ADR-027 画面の状態が変わっても操作の領域を増やさない](027-swap-chrome-content.md)             | Superseded |
-| [ADR-028 操作面を本文と同じ色で描く](028-draw-chrome-as-canvas.md)                             | Accepted   |
-| [ADR-029 閲覧画面を Zotero と Obsidian の見た目にそろえる](029-follow-zotero-and-obsidian.md)  | Accepted   |
-| [ADR-030 注釈ツールを常に示し、操作の領域を増やさない](030-show-annotation-tools.md)           | Superseded |
-| [ADR-031 注釈の追加と編集にモードを設けない](031-annotate-without-mode.md)                     | Accepted   |
-| [ADR-032 サイドバーの目次検索は求めたときだけ表示する](032-show-outline-search-on-request.md)  | Accepted   |
-| [ADR-033 設定画面を分類と行で示し、変更をその場で適用する](033-apply-settings-at-once.md)      | Accepted   |
-| [ADR-034 Claude Code を pdftoppm のない PATH で起動する](034-hide-pdftoppm-from-claude.md)     | Accepted   |
-| [ADR-035 文書の目次を Outline と呼ぶ](035-name-toc-outline.md)                                 | Accepted   |
-| [ADR-036 AI Chat の資料を 1 PDF 1 行で示し、送信を入力欄に置く](036-chat-pdf-rows.md)          | Accepted   |
+| ADR                                                                                                    | 状態       |
+| ------------------------------------------------------------------------------------------------------ | ---------- |
+| [ADR-001 PDFium を標準の PDF 描画エンジンにする](001-pdfium-default-renderer.md)                       | Accepted   |
+| [ADR-002 未保存の PDF 編集を破棄から守る](002-protect-unsaved-pdf-edits.md)                            | Accepted   |
+| [ADR-003 全体保存では完成した PDF だけを公開する](003-publish-complete-pdf-saves.md)                   | Accepted   |
+| [ADR-004 墨消し適用後の内容を出力に反映する](004-preserve-applied-redactions.md)                       | Accepted   |
+| [ADR-005 PDFium で開いた PDF の入力実体を保持する](005-retain-open-pdf-source.md)                      | Accepted   |
+| [ADR-006 PDF ツールは既定で入力の暗号化を維持する](006-preserve-pdf-tool-encryption.md)                | Accepted   |
+| [ADR-007 SolokPDF のアプリ識別子を分離する](007-separate-solokpdf-identity.md)                         | Accepted   |
+| [ADR-008 PDF の読み取りで許す待機を用途で決める](008-scope-pdf-read-waits.md)                          | Accepted   |
+| [ADR-009 PDF 署名の準備を一つの編集として扱う](009-preserve-prepared-signatures.md)                    | Accepted   |
+| [ADR-010 暗号化 PDF のページを含む結合結果は暗号化する](010-prevent-unencrypted-pdf-merges.md)         | Accepted   |
+| [ADR-011 Explorer 拡張の登録を製品ごとに管理する](011-own-explorer-handler-registrations.md)           | Accepted   |
+| [ADR-012 プリンターの詳細設定を Windows に任せる](012-use-system-print-dialog.md)                      | Accepted   |
+| [ADR-013 操作の対象を配置で示す](013-group-controls-by-task.md)                                        | Accepted   |
+| [ADR-014 設定とヘルプは SolokPDF の機能を示す](014-show-solokpdf-capabilities.md)                      | Accepted   |
+| [ADR-015 アプリの設定は Settings に集約する](015-centralize-app-settings.md)                           | Superseded |
+| [ADR-016 ファイル履歴は Home から探して開く](016-browse-file-history-on-home.md)                       | Accepted   |
+| [ADR-017 SolokPDF の UI は英語で提供する](017-use-english-ui.md)                                       | Accepted   |
+| [ADR-018 文書 AI Chat のやりとりを SolokPDF が管理する](018-own-document-chat-interaction.md)          | Accepted   |
+| [ADR-019 設定ダイアログの部品を共有する](019-share-settings-dialog-controls.md)                        | Accepted   |
+| [ADR-020 文書 AI Chat の診断ログを絞る](020-limit-document-chat-diagnostics.md)                        | Accepted   |
+| [ADR-021 チャットの Vim 編集を個別に設定する](021-separate-chat-vim-editing.md)                        | Accepted   |
+| [ADR-022 文書 AI Chat の権限表示を起動時の判定にそろえる](022-resolve-chat-permissions.md)             | Accepted   |
+| [ADR-023 AI Chat の会話を PDF タブから独立させる](023-decouple-chat-from-pdf-tabs.md)                  | Accepted   |
+| [ADR-024 閲覧画面の部品の表示基準を揃える](024-align-reader-controls.md)                               | Accepted   |
+| [ADR-025 操作面を本文と別の色で示す](025-separate-chrome-surface.md)                                   | Superseded |
+| [ADR-026 選択と使用中の状態を強調色で示す](026-mark-states-with-accent.md)                             | Accepted   |
+| [ADR-027 画面の状態が変わっても操作の領域を増やさない](027-swap-chrome-content.md)                     | Superseded |
+| [ADR-028 操作面を本文と同じ色で描く](028-draw-chrome-as-canvas.md)                                     | Accepted   |
+| [ADR-029 閲覧画面を Zotero と Obsidian の見た目にそろえる](029-follow-zotero-and-obsidian.md)          | Accepted   |
+| [ADR-030 注釈ツールを常に示し、操作の領域を増やさない](030-show-annotation-tools.md)                   | Superseded |
+| [ADR-031 注釈の追加と編集にモードを設けない](031-annotate-without-mode.md)                             | Accepted   |
+| [ADR-032 サイドバーの目次検索は求めたときだけ表示する](032-show-outline-search-on-request.md)          | Accepted   |
+| [ADR-033 設定画面を分類と行で示し、変更をその場で適用する](033-apply-settings-at-once.md)              | Accepted   |
+| [ADR-034 Claude Code を pdftoppm のない PATH で起動する](034-hide-pdftoppm-from-claude.md)             | Accepted   |
+| [ADR-035 文書の目次を Outline と呼ぶ](035-name-toc-outline.md)                                         | Accepted   |
+| [ADR-036 AI Chat の資料を 1 PDF 1 行で示し、送信を入力欄に置く](036-chat-pdf-rows.md)                  | Accepted   |
+| [ADR-037 キー割り当ては設定画面の Hotkeys で編集し、その場で適用する](037-edit-hotkeys-in-settings.md) | Accepted   |
 
 既存判断の根拠、見送り理由、検証結果と残件は[設計判断の棚卸し](inventory.md)を参照してください。
 

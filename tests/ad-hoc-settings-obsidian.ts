@@ -49,7 +49,7 @@ import {
 } from "./winapi.ts";
 
 const kTag = "settings-obsidian";
-const kCategories = 13;
+const kCategories = 14;
 // Theme's index in the Commonly used list (kCommonNames)
 const kThemeCommon = 0;
 // categories, search, rows, Open Settings File, Configure Restricted Use, Help

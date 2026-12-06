@@ -1,0 +1,40 @@
+/* Copyright 2026 the SolokPDF project authors.
+   License: GPLv3 */
+
+// --- the keys of each command: the app's defaults merged with the Shortcuts setting ---
+//
+//   Hotkeys (this)          which keys run a command; add, remove, reset; apply and save
+//   SettingsPage(Draw)      the Hotkeys page's rows
+//   AdvancedSettingsDialog  the window, key recording and the conflict prompt
+
+// a key that runs a command
+struct HotkeyChip {
+    int cmdId = 0;
+    KeyShortcut key;
+    // false: one of the app's default keys
+    bool isUser = false;
+    // "4" of "CmdScrollDown 4"; owned
+    Str arg;
+};
+
+// every command's keys as they work now
+struct HotkeyState {
+    Vec<HotkeyChip> chips;
+    // commands whose keys differ from the defaults
+    Vec<int> customized;
+
+    ~HotkeyState();
+    void Reset();
+};
+
+Str HotkeyCmdLabel(int cmdId);
+void CollectHotkeyState(HotkeyState& out);
+bool HotkeyCustomized(const HotkeyState& state, int cmdId);
+TempStr HotkeyKeyLabelTemp(const KeyShortcut& key);
+TempStr HotkeyChipLabelTemp(const HotkeyChip& chip);
+TempStr HotkeyKeysTemp(const HotkeyState& state, int cmdId);
+bool HotkeyFromKeyDown(int vkey, bool ctrl, bool shift, bool alt, KeyShortcut& out);
+int HotkeyKeyOwner(const KeyShortcut& key);
+bool AddHotkey(int cmdId, const KeyShortcut& key);
+bool RemoveHotkey(const HotkeyChip& chip);
+bool ResetHotkeys(int cmdId);

@@ -21,6 +21,9 @@
 #include "FilterHighlightDraw.h"
 #include "SumatraDialogs.h"
 #include "AdvancedSettingsDialogCommon.h"
+#include "Accelerators.h"
+#include "SvgIcons.h"
+#include "Hotkeys.h"
 #include "SettingsPage.h"
 #include "SettingsPageDraw.h"
 
@@ -50,6 +53,14 @@ constexpr int kFieldMaxDx = 240;
 constexpr int kFieldSharePct = 40;
 constexpr int kSummaryMaxDx = 160;
 constexpr int kSwatchDx = 14;
+// a Hotkeys row (DIP): key chips, their x, and the add / reset buttons
+constexpr int kHotkeyPadDy = 10;
+constexpr int kChipPadDx = 8;
+constexpr int kChipGapDx = 6;
+constexpr int kChipRemoveDx = 14;
+constexpr int kIconBtnDx = 28;
+constexpr int kIconPx = 16;
+constexpr int kNameMinDx = 120;
 
 static PlatformFont* NameFont() {
     return DlgUiFont(kNameFontPx);
@@ -131,6 +142,11 @@ int MeasurePageRow(Gfx* gfx, const PageRow& row, const PageRowCtx& ctx, int widt
         PlatformFont* font = GetBoldPlatformFont(DlgUiFont(kGroupFontPx));
         return Dip(ctx, kGroupTopDy) + gfx->MeasureText(StrL("Ag"), font).dy + Dip(ctx, kGroupBottomDy);
     }
+    if (row.kind == PageRowKind::Command) {
+        int nameDy = gfx->MeasureText(StrL("Ag"), NameFont()).dy;
+        int chipDy = GetCtrlMetrics(CtrlRole::Button, PageValueFont(), ctx.dpi).dy;
+        return std::max({nameDy, chipDy, Dip(ctx, kIconBtnDx)}) + 2 * Dip(ctx, kHotkeyPadDy);
+    }
     SettingItem* item = RowItem(row, ctx);
     int columnDx = 0;
     Size ctrl = CtrlSize(gfx, item, ctx, width, &columnDx);
@@ -157,7 +173,96 @@ static Rect AtSide(Rect r, int dx, bool end, bool rtl) {
     return {right ? r.Right() - dx : r.x, r.y, dx, r.dy};
 }
 
+// `dx` wide, `off` in from the end of `r` in reading order
+static Rect FromEnd(Rect r, int off, int dx, bool rtl) {
+    return {rtl ? r.x + off : r.Right() - off - dx, r.y, dx, r.dy};
+}
+
+static Str RecordingLabel() {
+    return Tr("Press keys...");
+}
+
+static int ChipDx(Gfx* gfx, const PageRowCtx& ctx, Str label) {
+    return gfx->MeasureText(label, PageValueFont()).dx + 2 * Dip(ctx, kChipPadDx) + Dip(ctx, kChipRemoveDx);
+}
+
+// from the end: reset, add, "Press keys...", then the keys that fit before the name
+static PageRowParts LayoutCommandRow(Gfx* gfx, const PageRow& row, const PageRowCtx& ctx, Rect rc) {
+    PageRowParts p;
+    Rect inner = rc;
+    inner.SubTB(Dip(ctx, kHotkeyPadDy), Dip(ctx, kHotkeyPadDy));
+    int btn = Dip(ctx, kIconBtnDx);
+    int chipDy = GetCtrlMetrics(CtrlRole::Button, PageValueFont(), ctx.dpi).dy;
+    int gap = Dip(ctx, kChipGapDx);
+    auto centered = [&](Rect r, int dy) { return Rect{r.x, inner.y + (inner.dy - dy) / 2, r.dx, dy}; };
+
+    p.reset = centered(FromEnd(inner, 0, btn, ctx.rtl), btn);
+    p.add = centered(FromEnd(inner, btn, btn, ctx.rtl), btn);
+    int used = 2 * btn + gap;
+    if (ctx.recordingCmd == row.cmdId) {
+        int dx = ChipDx(gfx, ctx, RecordingLabel());
+        p.recording = centered(FromEnd(inner, used, dx, ctx.rtl), chipDy);
+        used += dx + gap;
+    }
+    int room = inner.dx - used - Dip(ctx, kNameMinDx);
+    int idx[kMaxRowChips];
+    int widths[kMaxRowChips];
+    int n = 0;
+    int total = 0;
+    for (int i = 0; ctx.hotkeys && i < len(ctx.hotkeys->chips) && n < kMaxRowChips; i++) {
+        const HotkeyChip& chip = ctx.hotkeys->chips[i];
+        if (chip.cmdId != row.cmdId) {
+            continue;
+        }
+        int dx = ChipDx(gfx, ctx, HotkeyChipLabelTemp(chip));
+        if (total + dx > room) {
+            break;
+        }
+        idx[n] = i;
+        widths[n] = dx;
+        total += dx + gap;
+        n++;
+    }
+    // the first key leftmost (in reading order)
+    for (int k = n - 1; k >= 0; k--) {
+        Rect chip = centered(FromEnd(inner, used, widths[k], ctx.rtl), chipDy);
+        p.chipIdx[k] = idx[k];
+        p.chips[k] = chip;
+        p.chipRemove[k] = FromEnd(chip, Dip(ctx, kChipPadDx) / 2, Dip(ctx, kChipRemoveDx), ctx.rtl);
+        used += widths[k] + gap;
+    }
+    p.nChips = n;
+    int nameDy = gfx->MeasureText(StrL("Ag"), NameFont()).dy;
+    Rect text = AtSide(inner, std::max(inner.dx - used - Dip(ctx, kCtrlGapDx), 1), false, ctx.rtl);
+    p.name = {text.x, inner.y + (inner.dy - nameDy) / 2, text.dx, nameDy};
+    return p;
+}
+
+// what a point in a Hotkeys row is on
+HotkeyHover HotkeyHitTest(const PageRow& row, const PageRowParts& p, Point pt) {
+    HotkeyHover h;
+    if (row.kind != PageRowKind::Command) {
+        return h;
+    }
+    h.cmdId = row.cmdId;
+    if (p.add.Contains(pt)) {
+        h.part = HotkeyPart::Add;
+    } else if (p.reset.Contains(pt)) {
+        h.part = HotkeyPart::Reset;
+    }
+    for (int i = 0; i < p.nChips; i++) {
+        if (p.chips[i].Contains(pt)) {
+            h.part = HotkeyPart::Chip;
+            h.chip = p.chipIdx[i];
+        }
+    }
+    return h;
+}
+
 PageRowParts LayoutPageRow(Gfx* gfx, const PageRow& row, const PageRowCtx& ctx, Rect rc) {
+    if (row.kind == PageRowKind::Command) {
+        return LayoutCommandRow(gfx, row, ctx, rc);
+    }
     PageRowParts p;
     SettingItem* item = RowItem(row, ctx);
     if (!item) {
@@ -279,8 +384,82 @@ static void DrawCtrl(Gfx* gfx, SettingItem* item, const PageRowCtx& ctx, const P
     }
 }
 
+static void DrawIcon(Gfx* gfx, const char* svg, Rect r, int px, Color fg, Color bg) {
+    Pixmap* icon = GetCachedPixmapForSvg(Str(svg), px, px, fg, bg);
+    if (icon) {
+        gfx->DrawPixmap(icon, {r.x + (r.dx - px) / 2, r.y + (r.dy - px) / 2, px, px});
+    }
+}
+
+// an icon button: the hover fill, the focus ring (ADR-026) and the icon
+static void DrawIconButton(Gfx* gfx, const PageRowCtx& ctx, Rect r, const char* svg, bool hover, bool focused) {
+    int radius = Dip(ctx, kCtrlRadiusDip);
+    Color fill = hover ? ThemeHoverColorOn(ctx.bg) : ctx.bg;
+    if (focused) {
+        gfx->FillRoundShape(r, (float)radius, CtrlPalette(CtrlSurface::Dialog)[kColCtrlFocus]);
+        Rect inner = r;
+        int ring = Dip(ctx, 2);
+        inner.Inflate(-ring, -ring);
+        gfx->FillRoundShape(inner, (float)std::max(radius - ring, 1), fill);
+    } else if (hover) {
+        gfx->FillRoundShape(r, (float)radius, fill);
+    }
+    DrawIcon(gfx, svg, r, Dip(ctx, kIconPx), hover ? ctx.text : ctx.muted, fill);
+}
+
+// The command's name, its keys, add and (when they differ from the defaults) reset
+static void DrawCommandRow(Gfx* gfx, const PageRow& row, const PageRowCtx& ctx, Rect rc, bool focused,
+                           Vec<u8>& highlighted) {
+    if (row.lineAbove) {
+        gfx->FillRect({rc.x, rc.y, rc.dx, 1}, gColsLine[kColLineFg]);
+    }
+    PageRowParts p = LayoutPageRow(gfx, row, ctx, rc);
+    Str label = HotkeyCmdLabel(row.cmdId);
+    u32 nameFlags = TextFlags(ctx, gfxTextVCenter | gfxTextEllipsis);
+    if (ctx.words && len(*ctx.words) > 0) {
+        DrawMaybeHighlightedText(gfx, p.name, label, *ctx.words, highlighted, ctx.bg, ctx.rtl, false, nameFlags,
+                                 NameFont(), ctx.text);
+    } else {
+        gfx->DrawText(label, p.name, nameFlags, NameFont(), ctx.text);
+    }
+
+    bool hoverRow = ctx.hover.cmdId == row.cmdId;
+    CtrlMetrics m = GetCtrlMetrics(CtrlRole::Button, PageValueFont(), ctx.dpi);
+    for (int i = 0; i < p.nChips; i++) {
+        const HotkeyChip& chip = ctx.hotkeys->chips[p.chipIdx[i]];
+        bool hover = hoverRow && ctx.hover.part == HotkeyPart::Chip && ctx.hover.chip == p.chipIdx[i];
+        CtrlLook look;
+        look.hover = hover;
+        PaintCtrlFrame(gfx, p.chips[i], CtrlSurface::Dialog, CtrlRole::Button, m, look);
+        Rect text = p.chips[i];
+        text.SubLR(Dip(ctx, kChipPadDx), Dip(ctx, kChipPadDx));
+        Color fg = CtrlTextColor(CtrlSurface::Dialog, look, CtrlRole::Button);
+        gfx->DrawText(HotkeyChipLabelTemp(chip), text, TextFlags(ctx, gfxTextVCenter), PageValueFont(), fg);
+        if (hover) {
+            Color chipBg = CtrlFillColor(CtrlSurface::Dialog, CtrlRole::Button, look);
+            DrawIcon(gfx, gIconClose, p.chipRemove[i], Dip(ctx, kChipRemoveDx - 2), fg, chipBg);
+        }
+    }
+    if (!p.recording.IsEmpty()) {
+        CtrlMetrics fm = GetCtrlMetrics(CtrlRole::Field, PageValueFont(), ctx.dpi);
+        CtrlLook look;
+        look.focused = true;
+        PaintCtrlFrame(gfx, p.recording, CtrlSurface::Dialog, CtrlRole::Field, fm, look);
+        gfx->DrawText(RecordingLabel(), p.recording, gfxTextCenter | gfxTextVCenter, PageValueFont(), ctx.muted);
+    }
+    bool addFocused = focused && ctx.recordingCmd != row.cmdId;
+    DrawIconButton(gfx, ctx, p.add, gIconPlus, hoverRow && ctx.hover.part == HotkeyPart::Add, addFocused);
+    if (ctx.hotkeys && HotkeyCustomized(*ctx.hotkeys, row.cmdId)) {
+        DrawIconButton(gfx, ctx, p.reset, gIconRotateLeft, hoverRow && ctx.hover.part == HotkeyPart::Reset, false);
+    }
+}
+
 void DrawPageRow(Gfx* gfx, const PageRow& row, const PageRowCtx& ctx, Rect rc, bool focused, Vec<u8>& highlighted) {
     gfx->FillRect(rc, ctx.bg);
+    if (row.kind == PageRowKind::Command) {
+        DrawCommandRow(gfx, row, ctx, rc, focused, highlighted);
+        return;
+    }
     if (row.kind != PageRowKind::Setting) {
         DrawHeading(gfx, row, ctx, rc);
         return;

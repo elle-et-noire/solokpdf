@@ -29,7 +29,7 @@ const kThemeSwitches = [
   ["Light", "Dark", "Light"],
   ["Dark", "Light"],
 ];
-const kDialogs = ["CmdAdvancedSettings", "CmdCustomizeShortcuts", "CmdZoomCustom", "CmdCommandPalette"];
+const kDialogs = ["CmdAdvancedSettings", "CmdZoomCustom", "CmdCommandPalette"];
 const kMinBorderContrast = 16;
 const kMaxSecondTone = 0.05;
 const IDCANCEL = 2;

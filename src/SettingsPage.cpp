@@ -16,6 +16,10 @@
 #include "FilterUtil.h"
 #include "UpdateCheck.h"
 #include "AdvancedSettingsDialogCommon.h"
+#include "Commands.h"
+#include "CommandAvailability.h"
+#include "Accelerators.h"
+#include "Hotkeys.h"
 #include "SettingsPage.h"
 
 //--- categories
@@ -215,6 +219,8 @@ Str SettingCategoryName(int cat) {
             return Tr("Reading and navigation");
         case kCatKeyboard:
             return Tr("Keyboard");
+        case kCatHotkeys:
+            return Tr("Hotkeys");
         case kCatFiles:
             return Tr("Files and history");
         case kCatDocTypes:
@@ -748,6 +754,47 @@ void BuildSearchRows(Vec<SettingItem*>& items, const StrVec& words, Vec<PageRow>
     }
 }
 
+// "Ctrl + K" is also found as "ctrl+k"
+static bool CommandMatches(const HotkeyState& state, int cmdId, const StrVec& words) {
+    TempStr keys = HotkeyKeysTemp(state, cmdId);
+    TempStr compact = str::ReplaceTemp(keys, StrL(" "), StrL(""));
+    TempStr text = str::JoinTemp(HotkeyCmdLabel(cmdId), StrL(" "), GetCommandName(cmdId), StrL(" "), compact);
+    return FilterMatches(str::JoinTemp(text, StrL(" "), keys), words);
+}
+
+// the Hotkeys page: a title, then the commands by name that match the search
+void BuildHotkeyRows(const HotkeyState& state, const StrVec& words, bool customizedOnly, Vec<PageRow>& rows) {
+    VecReset(rows);
+    AppendRow(rows, PageRowKind::Title, kCatHotkeys, -1);
+    Vec<int> ids;
+    for (int i = 0; i < gCommandsCount; i++) {
+        int id = gCommands[i].id;
+        if (!IsHotkeyCmd(id) || (customizedOnly && !HotkeyCustomized(state, id))) {
+            continue;
+        }
+        if (len(words) > 0 && !CommandMatches(state, id, words)) {
+            continue;
+        }
+        VecAppend(ids, id);
+    }
+    VecSort(ids, [](const int* a, const int* b) { return str::CmpNatural(HotkeyCmdLabel(*a), HotkeyCmdLabel(*b)); });
+    for (int id : ids) {
+        PageRow row;
+        row.kind = PageRowKind::Command;
+        row.category = kCatHotkeys;
+        row.cmdId = id;
+        row.lineAbove = VecLast(rows).kind == PageRowKind::Command;
+        VecAppend(rows, row);
+    }
+}
+
+int FindCommandRow(const Vec<PageRow>& rows, int cmdId) {
+    for (int i = 0; i < len(rows); i++) {
+        if (rows[i].kind == PageRowKind::Command && rows[i].cmdId == cmdId) return i;
+    }
+    return -1;
+}
+
 int FindPageRow(const Vec<PageRow>& rows, int itemIdx) {
     for (int i = 0; i < len(rows); i++) {
         if (rows[i].kind == PageRowKind::Setting && rows[i].itemIdx == itemIdx) return i;
@@ -755,10 +802,10 @@ int FindPageRow(const Vec<PageRow>& rows, int itemIdx) {
     return -1;
 }
 
-// the nearest setting row from `row` in direction `dir`; -1 when there is none
+// the nearest setting or command row from `row` in direction `dir`; -1 when there is none
 int NextPageSettingRow(const Vec<PageRow>& rows, int row, int dir) {
     for (int i = row + dir; i >= 0 && i < len(rows); i += dir) {
-        if (rows[i].kind == PageRowKind::Setting) return i;
+        if (rows[i].kind == PageRowKind::Setting || rows[i].kind == PageRowKind::Command) return i;
     }
     return -1;
 }

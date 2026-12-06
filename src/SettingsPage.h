@@ -15,6 +15,8 @@ enum SettingCategory {
     kCatToolbar,
     kCatReading,
     kCatKeyboard,
+    // one row per command with its keys (Hotkeys.h)
+    kCatHotkeys,
     kCatFiles,
     kCatDocTypes,
     kCatAnnotations,
@@ -51,6 +53,8 @@ enum class PageRowKind {
     Title,
     Group,
     Setting,
+    // a command and its keys, on the Hotkeys page
+    Command,
 };
 
 // a row of the right pane
@@ -62,6 +66,8 @@ struct PageRow {
     Str group;
     // a separator above: a setting under another setting
     bool lineAbove = false;
+    // Command: the command it lists
+    int cmdId = 0;
 };
 
 // the values a choice row offers, as shown and as stored
@@ -89,7 +95,10 @@ bool SettingEnabled(SettingItem* item, const Vec<SettingItem*>& items);
 void CollectPageItems(Vec<SettingItem*>& items, Vec<SettingSection*>& sections);
 void BuildCategoryRows(Vec<SettingItem*>& items, int cat, Vec<PageRow>& rows);
 void BuildSearchRows(Vec<SettingItem*>& items, const StrVec& words, Vec<PageRow>& rows);
+struct HotkeyState;
+void BuildHotkeyRows(const HotkeyState& state, const StrVec& words, bool customizedOnly, Vec<PageRow>& rows);
 int FindPageRow(const Vec<PageRow>& rows, int itemIdx);
+int FindCommandRow(const Vec<PageRow>& rows, int cmdId);
 int NextPageSettingRow(const Vec<PageRow>& rows, int row, int dir);
 void CollectSettingChoices(SettingItem* item, const StrVec& detectedEditors, SettingChoiceList& out);
 void PickSettingChoice(SettingItem* item, SettingChoiceList& list, int sel);

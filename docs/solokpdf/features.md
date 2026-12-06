@@ -206,8 +206,8 @@ Debug and prerelease builds also show Debug.
   copies paths, shows files in Explorer or deletes them. The blank-area menu
   offers Refresh and Go Up.
 - A tab-group row offers Restore and Delete. Settings rows offer Copy, Edit
-  and Restore Default Value where applicable. Shortcut rows offer Copy,
-  assignment and reset for commands, and removal for custom bindings.
+  and Restore Default Value where applicable. Hotkeys rows offer Copy
+  Shortcuts, Add Shortcut, Remove for each key and Restore Default Shortcuts.
 - In Hex view, Copy Offset uses the clicked byte or the offset column's row
   start. Copy Visible Bytes copies the displayed bytes as hexadecimal text.
 - WebView2 menus offer Copy for selected text and Open Link or Copy Link Address
@@ -410,8 +410,8 @@ above or below it pages. Upstream:
 native boxes (white in Light), Windows' drop-downs and buttons, a classic scroll
 bar, and a page box 2 px shorter than the outline's search box.
 
-The filter fields of Advanced Settings, Keyboard Shortcuts, Zoom, Navigate
-Files in Folder and the command palette, Keyboard Shortcuts' argument field, and
+The filter fields of Settings (and its Hotkeys search), Zoom, Navigate
+Files in Folder and the command palette, and
 the Find window's box and page field take that look on their window's surface:
 a dialog's color with its `EdgeColor` outline, the raised color in the command
 palette (upstream: borderless; before: a 1 px border without hover or focus
@@ -1018,14 +1018,24 @@ fonts, colors and shortcuts. Saving remains separate: `-for-testing` applies
 changes for the current process without updating the settings file (E11).
 Normal runs save changes; external file edits still reload settings.
 
-## Keyboard shortcuts dialog
+## Hotkeys
 
-Settings > Customize Keyboard Shortcuts opens a filterable command and binding
-list. It captures key combinations, accepts command arguments, warns before
-reassigning a key, and removes or resets user bindings. OK saves Shortcuts and
-reloads accelerators immediately; Cancel discards edits. Built-in keys cannot
-be removed because the settings format has no way to suppress them without
-assigning the key to another command. Ng needs a GPUI version of this dialog.
+Settings has a **Hotkeys** category, as in Obsidian (ADR-037). Settings >
+Customize Keyboard Shortcuts opens it. Each command has one row: its name, its
+keys, **+** and, when its keys differ from the defaults, a reset icon. The
+search box above the rows matches command names and keys (`ctrl+k`);
+**Customized only** shows the changed commands.
+
+- **+** shows **Press keys...** and takes the next key; Esc cancels. A key that
+  runs another command asks before moving it.
+- Hovering a key shows its **x**, which removes it. A removed default key stays
+  removed: it is saved as `Cmd = CmdNone`.
+- The reset icon, or Delete on the row, restores the command's default keys.
+- Enter or Space starts recording on the selected row; the row menu offers
+  Copy Shortcuts, Add Shortcut, Remove and Restore Default Shortcuts.
+- Each change applies and saves at once (ADR-033). Keys with an argument
+  (`CmdScrollDown 4`) show and can be removed; add them in the settings file.
+- The separate Keyboard Shortcuts dialog is gone. Ng has neither.
 
 Search for `AI Chat` to assign a shortcut for opening the panel. Search for
 `Codex chat`, `Claude chat`, or another provider to open that provider directly.

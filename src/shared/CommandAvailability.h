@@ -106,6 +106,9 @@ AppCommandCtx NewAppCommandCtx(MainWindow* win, Point cursorPos);
 CommandVisibility GetCommandVisibility(int cmdId, const AppCommandCtx& ctx, CommandSurface surface);
 
 bool CmdWorksWithoutDocument(int cmdId);
+#if !defined(SUMATRA_NG)
+bool IsHotkeyCmd(int cmdId);
+#endif
 bool CanSaveTrimmedPages(MainWindow* win);
 
 void GetCommandIdState(AppCommandCtx* ctx, int cmdId, bool* removeOut, bool* disableOut);

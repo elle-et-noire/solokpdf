@@ -277,7 +277,7 @@ function sumatrapdf_files()
     "AdvancedSettingsDialog.*",
     "SettingsPage.*",
     "SettingsPageDraw.*",
-    "ShortcutsDialog.*",
+    "Hotkeys.*",
     "PDFScriptDialog.*",
     "PDFScript.*",
     "PDFScriptCommon.*",
