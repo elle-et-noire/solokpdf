@@ -1263,9 +1263,11 @@ export async function checkCanvasPopups(): Promise<void> {
         moveToolbar(0);
         await waitAt(find, before, "find bar follows the toolbar back");
         showWindow(toolbar, SW_HIDE);
+        // under the search button with the toolbar (ADR-029), at the client's right edge without
+        const clientRight = clientToScreen(frame, getClientRect(frame).right, 0).x;
         await waitAt(
           find,
-          { ...before, y: box(frame).y + before.dy },
+          { ...before, x: clientRight - before.dx, y: box(frame).y + before.dy },
           "find bar uses the frame while the toolbar hides",
         );
         showWindow(toolbar, SW_SHOWNOACTIVATE);
@@ -1585,15 +1587,7 @@ export async function checkFloatingPopups(): Promise<void> {
     await checkFloating(
       {
         name: "command palette",
-        find: () =>
-          shownTop(
-            pid,
-            BAR_CLASS,
-            (h) =>
-              owned(h) &&
-              (getWindowLong(h, GWL_STYLE) & WS_CAPTION) !== WS_CAPTION &&
-              findChildByClass(h, "Edit") !== 0,
-          ),
+        find: () => shownTop(pid, "SumatraCommandPalette", (h) => owned(h) && findChildByClass(h, "Edit") !== 0),
         open: palette,
         focus: { give: palette, name: "palette" },
       },

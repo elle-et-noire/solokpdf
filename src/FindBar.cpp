@@ -48,6 +48,8 @@ constexpr int kFindBarBtnCmds[] = {
 constexpr int kFindBarBtnCount = dimof(kFindBarBtnCmds);
 constexpr int kBtnMatchCase = 2;
 constexpr int kBtnMatchWholeWord = 3;
+// between the toolbar's search button and the find flyout below it
+constexpr int kFindFlyoutGapDip = 4;
 static_assert(kFindBarBtnCmds[kBtnMatchCase] == CmdFindToggleMatchCase);
 static_assert(kFindBarBtnCmds[kBtnMatchWholeWord] == CmdFindToggleMatchWholeWord);
 
@@ -197,8 +199,8 @@ bool FindBarWnd::Create(MainWindow* mainWin) {
     // Layout() sizes the HWND to content; don't let WM_SIZE DoLayout first
     autoLayout = false;
 
-    // PositionFindBar() picks the surface from where the bar goes
-    surface = WinSurface::Chrome;
+    // a flyout over the document (PositionFindBar())
+    surface = WinSurface::Raised;
     auto colTxt = ThemeWindowTextColor();
 
     {
@@ -661,34 +663,30 @@ int FindBarWindowHeight(MainWindow* win) {
 }
 
 // rebuild the bar so it picks up new theme colors / icons (called on theme change)
-// Position the bar at the right edge of the window so it doesn't cover the
-// toolbar (issue #5739). The x is always the same as if the toolbar were hidden;
-// only the y follows the toolbar: centered on the search icon when the toolbar
-// is shown, else just below the frame top.
+// A flyout below the toolbar's search button, right-aligned to it as Edge's
+// search box (ADR-029), so it covers neither the toolbar nor a panel's top.
+// Without the button (toolbar hidden) it goes at the right edge of the client
+// area, just below the frame top (#5739). Either way it is a raised surface.
 static void PositionFindBar(FindBarWnd* bar) {
     MainWindow* win = bar->win;
     Rect btn = GetToolbarButtonScreenRect(win, CmdFindFirst);
     Rect fr = HwndWindowRect(win->hwndFrame);
-    // Align to the right edge of the client area, not the outer window rect:
-    // HwndWindowRect includes the resize border (and sits off-screen when maximized),
-    // which pushed the bar a few pixels too far right (#5762).
+    // the client area, not the outer window rect: HwndWindowRect includes the
+    // resize border (and sits off-screen when maximized) (#5762)
     Rect frClient = HwndMapLtrClientRectToScreen(win->hwndFrame, HwndClientRect(win->hwndFrame));
-    int cx = frClient.x + frClient.dx - bar->barDx;
-    int cy;
-    if (btn.IsEmpty()) {
-        cy = fr.y + bar->barDy;
-    } else {
-        cy = btn.y + (btn.dy / 2) - (bar->barDy / 2);
+    int clientRight = frClient.x + frClient.dx;
+    int cx = clientRight - bar->barDx;
+    int cy = fr.y + bar->barDy;
+    if (!btn.IsEmpty()) {
+        cx = std::max(frClient.x, std::min(btn.x + btn.dx - bar->barDx, cx));
+        cy = btn.y + btn.dy + DpiScaleByDpi(DpiGetForHwnd(win->hwndFrame), kFindFlyoutGapDip);
     }
     Rect r{cx, cy, bar->barDx, bar->barDy};
     r = ShiftRectToWorkArea(r, win->hwndFrame, true);
     SetWindowPos(bar->hwnd, AppWindowZOrder(bar->hwnd, HWND_TOP), r.x, r.y, r.dx, r.dy, SWP_NOACTIVATE);
 
-    // on the toolbar's row the bar is chrome; without the toolbar it floats
-    // over the document as a raised surface
-    WinSurface surface = btn.IsEmpty() ? WinSurface::Raised : WinSurface::Chrome;
-    if (bar->surface != surface) {
-        bar->surface = surface;
+    if (bar->surface != WinSurface::Raised) {
+        bar->surface = WinSurface::Raised;
         bar->UpdateTheme();
     }
 }
@@ -730,6 +728,7 @@ static void ShowCompactBar(MainWindow* win, const Str* query) {
     PositionFindBar(bar);
     ShowAppWindow(bar->hwnd, SW_SHOW);
     AnchorFindBar(bar);
+    SetToolbarButtonCheckedState(win, CmdFindFirst, true);
     win->findEdit->SetFocus();
     CbEditSelectAll(win->findEdit);
     // the restored term is only a starting point, not a search request: hitting
@@ -746,6 +745,7 @@ static void HideCompactBar(MainWindow* win) {
     }
     HwndMoveFocus(win->findBar->hwnd, win->hwndFrame);
     ShowWindow(win->findBar->hwnd, SW_HIDE);
+    SetToolbarButtonCheckedState(win, CmdFindFirst, false);
     ScheduleRepaint(win, 0);
 }
 

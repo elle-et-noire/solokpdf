@@ -126,7 +126,11 @@ Debug and prerelease builds also show Debug.
 - The compact find bar's menu offers search history, search options and the
   floating Find window. Right-click a match there to go to it or copy its excerpt.
   The bar groups the query, count, match arrows and window button. Switching
-  between the bar and window keeps the query and matches.
+  between the bar and window keeps the query and matches. Like Edge's search
+  box, it is a flyout below the toolbar's search button, right-aligned to it,
+  and the button stays pressed while it is open (ADR-029); it used to sit on
+  the toolbar row, where it covered the AI Chat panel's top. Without the
+  toolbar it goes at the window's top right.
 - The Edit PDF tools follow the main buttons in the toolbar row instead of
   adding a row (ADR-027), so turning Edit PDF on or off doesn't move the
   sidebar or the document. They group markup and notes, with Save set apart
@@ -318,9 +322,8 @@ take the chrome too (upstream: `ControlBackgroundColor`). A layer's check box or
 radio button is the chrome's own, dimmed when the layer is locked (before: a
 13 DIP outline in the text color). Muted texts are lifted to stay readable
 on the chrome as on dialogs. The signature bar below the toolbar is chrome
-too (upstream: `ControlBackgroundColor`). The compact find bar is chrome while
-it sits on the toolbar row, and the raised color while the toolbar is hidden
-and it floats over the document (upstream: `ControlBackgroundColor`).
+too (upstream: `ControlBackgroundColor`). The compact find bar takes the
+raised color (upstream: `ControlBackgroundColor`).
 
 The page and chapter boxes, the panels' search fields, the find bar's field and
 AI Chat's fields, drop-downs and buttons share one look (ADR-024,

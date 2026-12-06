@@ -16,6 +16,7 @@ import {
 import {
   captureWindowDCRegionToPng,
   captureWindowToPng,
+  getRootWindow,
   clientToScreen,
   enableWindow,
   enumChildWindows,
@@ -232,8 +233,9 @@ Themes [
   }
 }
 
-// ADR-024: the find bar's field and the AI Chat panel's drop-downs sit on the
-// chrome like the page box, not in the canvas or the OS's white
+// ADR-024: the AI Chat panel's drop-downs sit on the chrome like the page box,
+// not in the canvas or the OS's white; the find bar's field on the raised
+// flyout it is in (ADR-029)
 async function checkChromeControls(dir: string, pdf: string): Promise<void> {
   const { proc, client, frame } = await launchControlled(["-appdata", dir, pdf]);
   try {
@@ -262,7 +264,14 @@ async function checkChromeControls(dir: string, pdf: string): Promise<void> {
       );
       await sleep(200);
       const find = editColors(findEdit, join(dir, "chrome-find.png")).bg;
-      if (find !== chrome) throw new Error(`${theme}: find field=${find}, expected chrome=${chrome}`);
+      const barPng = join(dir, "chrome-find-bar.png");
+      if (!captureWindowToPng(getRootWindow(findEdit), barPng)) throw new Error(`capture failed: ${barPng}`);
+      const bar = loadPng(barPng);
+      const at = (4 * bar.w + 4) * bar.nComp;
+      const raised = Array.from(bar.data.subarray(at, at + 3))
+        .map((v) => v.toString(16).padStart(2, "0"))
+        .join("");
+      if (find !== raised) throw new Error(`${theme}: find field=${find}, expected the flyout's ${raised}`);
 
       sendCommandSync(frame, cmdId("CmdAIChatWithCustomAPI"));
       const combos = await pollUntil(

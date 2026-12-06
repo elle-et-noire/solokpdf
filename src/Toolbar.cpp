@@ -518,6 +518,8 @@ void ToolbarUpdateStateForWindow(MainWindow* win, bool setButtonsVisibility) {
     }
 
     UpdateSidePanelButtons(win);
+    // the search button stays pressed while its flyout is open (ADR-029)
+    SetToolbarButtonCheckedState(win, CmdFindFirst, IsFindBarVisible(win));
 
     // the tool being placed takes the first place in the row
     if (win->hwndToolbar && FitAnnotationTools(win, ToolbarRowDx(HwndClientRect(win->hwndToolbar).dx))) {
