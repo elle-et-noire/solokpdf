@@ -584,6 +584,12 @@ canvas under the toolbar and goes with it. On a black page (Dark) it cannot
 show; the border alone separates there. High contrast mode has no shadow, as
 Windows. Upstream's toolbar has none; E89 gave it the tab strip's color, the
 receding window-frame layer.
+Every other floating surface (the command palette, the find bar, toolbar
+drop-downs, Home's About hover, the citation preview, the Edit PDF hover card
+and the comment card) has the system's soft drop shadow (`CS_DROPSHADOW`,
+set in one place, `kFloatingClassStyle`), so it reads as raised on any
+canvas; on Light the raised color is the canvas's white.
+Combo box lists, menus and tooltips are system windows with their own shadow.
 The annotation editing toolbar takes the same colors and shadow. The read-aloud and
 auto-scroll bars keep the notification color but outline their buttons and
 draw their slider track in `EdgeColor` (was a fixed gray).

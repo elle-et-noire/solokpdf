@@ -4,6 +4,10 @@
 #if OS_WIN
 constexpr UINT DRAGQUERY_NUMFILES = 0xFFFFFFFF;
 
+// the window class style of every floating surface (menus, flyouts, cards, our
+// tooltips): the system's soft drop shadow, so they read as raised on any canvas
+constexpr UINT kFloatingClassStyle = CS_DROPSHADOW;
+
 //--- bool / BOOL
 
 inline BOOL toBOOL(bool b) {

@@ -99,6 +99,7 @@ static bool RegisterClassIfNeeded() {
     wc.hInstance = GetModuleHandleW(nullptr);
     wc.lpszClassName = kRefHoverClass;
     wc.hCursor = GetCachedCursor(IDC_ARROW);
+    wc.style = kFloatingClassStyle;
     ATOM atom = RegisterClassW(&wc);
     gClassRegistered = atom ? 1 : -1;
     return gClassRegistered > 0;

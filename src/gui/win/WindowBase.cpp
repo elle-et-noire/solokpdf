@@ -175,11 +175,11 @@ static LRESULT CALLBACK WndBaseSubclassedWindowProc(HWND hwnd, UINT msg, WPARAM 
     return WndBaseWindowProc(hwnd, msg, wp, lp);
 }
 
-static void RegisterWndClass(WStr className) {
+static void RegisterWndClass(WStr className, bool floating) {
     WNDCLASSEX wc = {};
     wc.cbSize = sizeof(wc);
     wc.hInstance = GetInstance();
-    wc.style = CS_DBLCLKS;
+    wc.style = CS_DBLCLKS | (floating ? kFloatingClassStyle : 0);
     wc.lpszClassName = className.s;
     wc.lpfnWndProc = WndBaseWindowProc;
     wc.hCursor = GetCachedCursor(IDC_ARROW);
@@ -428,7 +428,8 @@ HWND HwndBase::CreateCustomHwnd(const CreateCustomArgs& args, WStr defaultClassN
 
     WStr className = args.className ? args.className : defaultClassName;
     // TODO: validate className is not win32 control class
-    RegisterWndClass(className);
+    ReportIf(args.floating && len(args.className) == 0);
+    RegisterWndClass(className, args.floating);
     ReportIf(args.parent && args.owner);
     HWND parentOrOwner = args.parent ? args.parent : args.owner;
 

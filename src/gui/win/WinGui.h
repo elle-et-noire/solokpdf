@@ -73,6 +73,9 @@ struct CreateCustomArgs {
     HICON icon = nullptr;
     Color bgColor = kColorUnset;
     bool isRtl = false;
+    // a popup card (palette, flyout): kFloatingClassStyle's shadow; needs its
+    // own className, which carries it
+    bool floating = false;
 };
 
 struct WmEvent {

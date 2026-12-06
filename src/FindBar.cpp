@@ -209,6 +209,8 @@ bool FindBarWnd::Create(MainWindow* mainWin) {
         // frame our owner instead (below) so the bar floats above the frame but
         // not above other apps.
         args.exStyle = WS_EX_TOOLWINDOW;
+        args.className = WStrL(L"SumatraFindBar");
+        args.floating = true;
         args.isRtl = IsUIRtl();
         CreateCustom(args);
     }

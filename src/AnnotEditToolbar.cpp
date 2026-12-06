@@ -2360,6 +2360,7 @@ static AnnotationHoverOverlay* GetOrCreateAnnotationHoverOverlay(MainWindow* win
     args.initialSize = {1, 1};
     args.bgColor = AnnotationHoverBg();
     args.isPopup = true;
+    args.floating = true;
     args.visible = false;
     args.noActivate = true;
     args.userData = overlay;

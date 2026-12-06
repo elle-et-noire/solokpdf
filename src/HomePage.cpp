@@ -2697,6 +2697,7 @@ static void ShowHomeAboutHover(MainWindow* win) {
         args.parent = win->hwndFrame;
         args.className = WStrL(L"SUMATRA_ABOUT_HOVER");
         args.isPopup = true;
+        args.floating = true;
         args.noActivate = true;
         args.visible = false;
         args.bgColor = ThemeMainWindowBackgroundColor();
@@ -2706,8 +2707,6 @@ static void ShowHomeAboutHover(MainWindow* win) {
             return;
         }
         chrome->aboutHover->onMouseLeave = MkFunc0(OnHomeAboutHoverLeave, win);
-        ULONG_PTR cls = GetClassLongPtrW(chrome->aboutHover->native, GCL_STYLE);
-        SetClassLongPtrW(chrome->aboutHover->native, GCL_STYLE, (LONG_PTR)(cls | CS_DROPSHADOW));
     }
 
     VirtHost* host = chrome->aboutHover;

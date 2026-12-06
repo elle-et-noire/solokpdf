@@ -523,6 +523,7 @@ export const EDIT_CLASS = "SumatraAnnotEditToolbar";
 const CARD_CLASS = "SumatraAnnotTextPopup";
 const HOVER_CARD_CLASS = "SumatraAnnotationHoverOverlay";
 const BAR_CLASS = "SumatraWgDefaultWinClass";
+const FIND_BAR_CLASS = "SumatraFindBar";
 const COMBO_CLASS = "ComboBox";
 const FILTER_CLASS = "SUMATRA_ANNOT_FILTER_WND";
 const VK_END = 0x23;
@@ -559,7 +560,7 @@ export function shownTop(pid: number, cls: string, ok: (h: number) => boolean = 
 
 // the compact find bar: the frame's popup holding the search field
 export function shownFindBar(pid: number, frame: number): number {
-  return shownTop(pid, BAR_CLASS, (h) => getWindowOwner(h) === frame && findChildByClass(h, COMBO_CLASS) !== 0);
+  return shownTop(pid, FIND_BAR_CLASS, (h) => getWindowOwner(h) === frame && findChildByClass(h, COMBO_CLASS) !== 0);
 }
 
 async function barHwnd(client: ControlClient, cmd: ControlCommand): Promise<number> {

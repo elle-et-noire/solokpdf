@@ -1006,6 +1006,8 @@ bool CommandPaletteWnd::Create(MainWindow* win, Str prefix, int smartTabAdvance)
         // owned tool window: stays above the frame, off the taskbar (#6126)
         args.owner = win->hwndFrame;
         args.exStyle = WS_EX_TOOLWINDOW;
+        args.className = WStrL(L"SumatraCommandPalette");
+        args.floating = true;
         args.font = GetFont();
         // a floating surface above the canvas, through every theme refresh
         surface = WinSurface::Raised;

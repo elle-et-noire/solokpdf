@@ -94,6 +94,7 @@ const user32 = loadDll("user32.dll", {
     returns: FFIType.bool,
   },
   GetWindowLongW: { args: [FFIType.ptr, FFIType.i32], returns: FFIType.i32 },
+  GetClassLongW: { args: [FFIType.ptr, FFIType.i32], returns: FFIType.u32 },
   SetParent: { args: [FFIType.ptr, FFIType.ptr], returns: FFIType.ptr },
   SetWindowLongW: { args: [FFIType.ptr, FFIType.i32, FFIType.i32], returns: FFIType.i32 },
   ShowWindow: { args: [FFIType.ptr, FFIType.i32], returns: FFIType.bool },
@@ -1132,6 +1133,14 @@ export const WS_THICKFRAME = 0x00040000;
 
 export function getWindowLong(hwnd: number, index: number): number {
   return user32.symbols.GetWindowLongW(hwnd, index);
+}
+
+const GCL_STYLE = -26;
+export const CS_DROPSHADOW = 0x00020000;
+
+// the window class style (CS_*) of hwnd's class
+export function getClassStyle(hwnd: number): number {
+  return user32.symbols.GetClassLongW(hwnd, GCL_STYLE);
 }
 
 export function setWindowLong(hwnd: number, index: number, value: number): number {

@@ -59,6 +59,8 @@ struct VirtHost {
         // a window that floats over everything and is positioned in screen
         // coordinates, instead of a child of the parent
         bool isPopup = false;
+        // a popup card (menu, flyout, tooltip): kFloatingClassStyle's shadow
+        bool floating = false;
         // the owner, for the callbacks to find their way back
         void* userData = nullptr;
     };

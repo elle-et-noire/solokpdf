@@ -193,6 +193,7 @@ static AnnotTextPopup* GetOrCreatePopup(MainWindow* win) {
     args.initialSize = {1, 1};
     args.bgColor = PopupBg();
     args.isPopup = true;
+    args.floating = true;
     args.visible = false;
     args.userData = popup;
     popup->host = VirtHost::Create(args);

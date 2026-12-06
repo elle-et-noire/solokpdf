@@ -1749,6 +1749,7 @@ static void OpenHoverDropdown(MainWindow* win, int cmdId) {
     args.parent = win->hwndFrame;
     args.className = WStrL(L"SumatraToolbarHoverMenu");
     args.isPopup = true;
+    args.floating = true;
     args.visible = false;
     args.noActivate = true;
     args.userData = win;
@@ -2743,6 +2744,7 @@ static void ShowAnnotPopupHost(AnnotColorPopup* p, ILayout* layout, Rect anchor)
     args.parent = win->hwndFrame;
     args.className = WStrL(L"SumatraAnnotColorPopup");
     args.isPopup = true;
+    args.floating = true;
     args.visible = false;
     args.noActivate = true;
     args.userData = win;

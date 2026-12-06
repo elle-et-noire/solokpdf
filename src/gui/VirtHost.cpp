@@ -35,7 +35,7 @@ struct HostDispatch {
     }
 };
 
-static void RegisterHostClass(WStr className) {
+static void RegisterHostClass(WStr className, bool floating) {
     for (WStr s : gRegisteredClasses) {
         if (wstr::Eq(s, className)) {
             return;
@@ -44,7 +44,7 @@ static void RegisterHostClass(WStr className) {
     WNDCLASSEXW wc{};
     wc.cbSize = sizeof(wc);
     // virtual controls do their own hover/press drawing and want double clicks
-    wc.style = CS_DBLCLKS;
+    wc.style = CS_DBLCLKS | (floating ? kFloatingClassStyle : 0);
     wc.lpfnWndProc = WndProcVirtHost;
     wc.hInstance = GetModuleHandle(nullptr);
     wc.hCursor = GetCachedCursor(IDC_ARROW);
@@ -184,7 +184,9 @@ static LRESULT CALLBACK WndProcVirtHost(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
 }
 
 VirtHost* VirtHost::Create(const CreateArgs& args) {
-    RegisterHostClass(args.className);
+    // the class carries the shadow, so a floating host needs its own
+    ReportIf(args.floating && !args.isPopup);
+    RegisterHostClass(args.className, args.floating);
 
     DWORD style = args.isPopup ? WS_POPUP : (WS_CHILD | WS_CLIPCHILDREN);
     if (args.visible) {
