@@ -207,7 +207,7 @@ tool in one window while a choice is pending in another.
 full MuPDF copies with pending annotations (20 cases).
 It compares existing output bytes after read/write failure or read-only
 publication failure, checks temporary-file cleanup and verifies successful output.
-Debug-only failures require `-for-testing`; Release/ng skip them.
+Debug-only failures require `-for-testing`; Release skips them.
 `ATOMIC_SAVE_CASE=<engine>-<small|big|merge|copy>-<w|r|p|f|empty>` selects one case;
 `copy` uses `f`, `p` and empty (success).
 
@@ -472,7 +472,7 @@ process HANDLE counts. Six warm-up closes precede each group; the process-wide
 growth allowance is eight handles. The same test destroys the parent frame
 while deletion is pending, then checks completion and graceful exit.
 
-The test runs in the regular and SolokPDF CI sets; Release and ng skip it.
+The test runs in the regular and SolokPDF CI sets; Release skips it.
 It does not exercise thread-creation failure. E32's shutdown checks are below.
 
 ### Worker shutdown (E32)
@@ -483,14 +483,14 @@ a request held past the five-second stop budget, dangerous-thread UI completion
 and the ten-second dangerous-thread timeout. The test checks pending-delete
 draining, cleanup versus retained dependencies, exit status and ASan diagnostics.
 Its measured waits place it in the regular slow tests and SolokPDF CI set;
-Release and ng skip the Debug-only injections.
+Release skips the Debug-only injections.
 
 `RenderCache_UnitTestStop` checks request-lock and semaphore-lock contention,
 live-thread timeout, retained HANDLEs and successful retry. Run the Debug/ASan
 unit tests for changes to this boundary. Normal-close regressions use
 `controller-delete-handles`; related checks are `font-cache-shutdown` and
 `theme-render-cancel`. This coverage does not establish bounded shutdown for
-every worker or UI callback, or ng GUI behavior.
+every worker or UI callback.
 
 ### Network comic cache (E30)
 
@@ -544,7 +544,7 @@ failure, failed page loading, failure after annotation deletion, annotation
 enumeration and reload failures, and missing or unavailable journal operations.
 The tests check the warning, text, marks, overlapping FreeText, dirty state,
 Undo/Redo, retry and saved output. Debug fault injection is unavailable in
-Release and ng; those configurations skip these tests.
+Release; it skips these tests.
 
 ### Page geometry and image export (E157)
 
@@ -687,7 +687,7 @@ to make that a failure. The test sets composition text through the IME API
 and posts keys to search and Vim input. Physical keys, OS hotkey conflicts and
 real IME operation are outside active scope by owner instruction (2026-11-10).
 `keyboard-input-targets` covers focus changes, toolbar and Find popups,
-Alt/F10 and Vim special modes. It runs in regular and SolokPDF CI and skips ng.
+Alt/F10 and Vim special modes. It runs in regular and SolokPDF CI.
 `find-history-alt-down` sets the UI thread's Alt state and posts system-key
 press/release pairs for both find UIs. Neither test generates physical keys.
 For the affected special modes and Merge PDF, use `issue-5771`, `issue-6169`,
@@ -887,8 +887,7 @@ sends `WA_INACTIVE` to check the popup's activation guard. The Copy test uses a
 process-local clipboard, leaving the system clipboard untouched.
 Copy is not a focusable virtual control.
 `issue-3472`, `issue-6045`, and the
-`ad-hoc-4600-*` tests still call `SetForegroundWindow`. Ng/mac
-`moveTestCursor()` still moves the real pointer. An unlocked desktop is needed
+`ad-hoc-4600-*` tests still call `SetForegroundWindow`. An unlocked desktop is needed
 for those native paths.
 
 Run app-launching tests outside the Codex sandbox or any similarly restricted

@@ -23,12 +23,13 @@ import { ensureModifierKeysUp, enumWindows, getWindowPid, getWindowText, hasInte
 
 export const ROOT = join(import.meta.dir, "..");
 
-// `-ng` builds and runs the ng Windows app (out/win/dbg) instead of out/dbg64.
-// On macOS the suite is the ng debug ASan app; there is no orig build.
 // `-exe <path>` runs the tests against an executable that is already built,
 // e.g. a release or an ASan one, or a build from another checkout. Validated
 // here so a typo fails immediately instead of every test timing out.
+// `-ng` and macOS ran upstream's ng app, which SolokPDF removed (ADR-041);
+// USE_NG branches stay to keep upstream test merges small
 export const USE_NG = process.argv.includes("-ng") || IS_MAC;
+if (USE_NG) throw new Error("src/ng was removed in SolokPDF (ADR-041); run the tests on Windows without -ng");
 // the layout item of the sidebar: orig's one panel, ng's top one
 export const SIDEBAR_ITEM = USE_NG ? "sidebarTop" : "sidebar";
 

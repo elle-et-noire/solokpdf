@@ -10,7 +10,6 @@
 import { readFileSync, writeFileSync, readdirSync, mkdtempSync, rmSync, existsSync, mkdirSync } from "node:fs";
 import { join, basename } from "node:path";
 import { tmpdir } from "node:os";
-import { sharedSource } from "./helper/ng-shared";
 import { decodePngRgba, encodePngRgba } from "./helper/png";
 
 const ROOT = join(import.meta.dir, "..");
@@ -143,7 +142,7 @@ function main() {
   try {
     for (const name of svgs) {
       const svg = join(SVG_DIR, name);
-      const ico = join(ROOT, sharedSource("src/gfx/" + name.replace(/\.svg$/i, ".ico")));
+      const ico = join(ICO_DIR, name.replace(/\.svg$/i, ".ico"));
       const scratch = join(scratchRoot, name);
       mkdirSync(scratch, { recursive: true });
       svgToIco(svg, ico, scratch);

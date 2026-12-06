@@ -2,7 +2,7 @@
 
 SolokPDF is derived from [SumatraPDF](https://github.com/sumatrapdfreader/sumatrapdf).
 It retains the original Win32 UI and adds an independent PDFium PDF engine.
-The `src/ng/` application is outside this project’s scope.
+SolokPDF removed upstream’s cross-platform `src/ng/` application.
 
 Build the portable development version:
 

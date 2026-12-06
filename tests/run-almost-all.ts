@@ -39,7 +39,6 @@ import { testit as jbig2ResizeOverflow } from "./jbig2-resize-overflow.ts";
 import { testit as issue6468 } from "./issue-6468.ts";
 import { testit as jpegXlPdf } from "./jpeg-xl-pdf.ts";
 import { testit as buildCli } from "./build-cli.ts";
-import { testit as ngEmbedded } from "./ng-embedded.ts";
 import { testit as combiningMarkFirst } from "./combining-mark-first.ts";
 import { testit as appUnitTests } from "./app-unit-tests.ts";
 import { testit as issue5844 } from "./issue-5844.ts";
@@ -256,22 +255,16 @@ import { testit as issue6221 } from "./issue-6221.ts";
 import { testit as issue6505 } from "./issue-6505.ts";
 import { testit as issue6506 } from "./issue-6506.ts";
 import { testit as copyJoinLines } from "./copy-join-lines.ts";
-import { testit as tabSwitchEndsModes } from "./tab-switch-ends-modes.ts";
 import { testit as scrollbarCaptureLoss } from "./scrollbar-capture-loss.ts";
-import { testit as nextFileSavePrompt } from "./next-file-save-prompt.ts";
 import { testit as backgroundTabReload } from "./background-tab-reload.ts";
-import { testit as sessionRestoreBrokenFile } from "./session-restore-broken-file.ts";
 import { testit as tabSwitchPresentation } from "./tab-switch-presentation.ts";
 import { testit as reloadKeepsFullscreenLayout } from "./reload-keeps-fullscreen-layout.ts";
-import { testit as closeWindowWithDialog } from "./close-window-with-dialog.ts";
 import { testit as captionCaptureLoss } from "./caption-capture-loss.ts";
-import { testit as menuBarArmedDeactivate } from "./menu-bar-armed-deactivate.ts";
 import { testit as issue6509 } from "./issue-6509.ts";
 import { testit as issue6517 } from "./issue-6517.ts";
 import { testit as issue3940 } from "./issue-3940.ts";
 import { testit as issue6520 } from "./issue-6520.ts";
 import { testit as upstreamD14 } from "./ad-hoc-pdfium-d14.ts";
-import { testit as f7EndsPlacement } from "./f7-ends-placement.ts";
 import { testit as findUiOneAtATime } from "./find-ui-one-at-a-time.ts";
 import { testit as issue6477 } from "./issue-6477.ts";
 import { testit as issue6137Contents } from "./issue-6137-contents.ts";
@@ -297,7 +290,6 @@ import { testit as lazyTabStateAfterSave } from "./lazy-tab-state-after-save.ts"
 import { testit as lazyTabSelectPaint } from "./lazy-tab-select-paint.ts";
 import { testit as pendingTabFreedSessionState } from "./pending-tab-freed-session-state.ts";
 import { testit as formJsNoStderr } from "./form-js-no-stderr.ts";
-import { testit as formJsThrow } from "./form-js-throw.ts";
 import { testit as closeTabDuringPlacement } from "./close-tab-during-placement.ts";
 import { testit as toggleZoomFailedTab } from "./toggle-zoom-failed-tab.ts";
 import { testit as restoreChmMissingTab } from "./restore-chm-missing-tab.ts";
@@ -306,7 +298,6 @@ import { testit as issue5943 } from "./issue-5943.ts";
 import { testit as issue6117 } from "./issue-6117.ts";
 import { testit as issue6118 } from "./issue-6118.ts";
 import { testit as issue6120 } from "./issue-6120.ts";
-import { testit as issue6123 } from "./issue-6123.ts";
 import { testit as customZoomDialog } from "./custom-zoom-dialog.ts";
 import { testit as issue1106 } from "./issue-1106.ts";
 import { testit as issue814 } from "./issue-814.ts";
@@ -381,7 +372,6 @@ import { testit as annotFilterSyntax } from "./annot-filter-syntax.ts";
 import { testit as annotSidebar } from "./annot-sidebar.ts";
 import { testit as annotCutPaste } from "./annot-cut-paste.ts";
 import { testit as ctxMenuReload } from "./ctx-menu-reload.ts";
-import { testit as ctxMenuPick } from "./ctx-menu-pick.ts";
 import { testit as homeTwoWindows } from "./home-two-windows.ts";
 import { testit as annotUndoRedo } from "./annot-undo-redo.ts";
 import { testit as annotUndoOneStep } from "./annot-undo-one-step.ts";
@@ -391,7 +381,6 @@ import { testit as freeTextEditToolbar } from "./free-text-edit-toolbar.ts";
 import { testit as freeTextEditZoom } from "./free-text-edit-zoom.ts";
 import { testit as issue6198 } from "./issue-6198.ts";
 import { testit as issue6111 } from "./issue-6111.ts";
-import { testit as annotListPlacement } from "./annot-list-placement.ts";
 import { testit as annotNoEditMode } from "./annot-no-edit-mode.ts";
 import { testit as freeTextInPlaceEdit } from "./free-text-in-place-edit.ts";
 import { testit as issue6387 } from "./issue-6387.ts";
@@ -460,8 +449,6 @@ import { testit as recentFilesMenu } from "./recent-files-menu.ts";
 import { testit as commandPaletteSettings } from "./command-palette-settings.ts";
 import { testit as settingsRestoreDefault } from "./settings-restore-default.ts";
 import { testit as palettePrefixKeys } from "./palette-prefix-keys.ts";
-import { testit as issue6287 } from "./issue-6287.ts";
-import { testit as issue6340 } from "./issue-6340.ts";
 import { testit as issue6341 } from "./issue-6341.ts";
 import { testit as issue6337 } from "./issue-6337.ts";
 import { testit as issue6367 } from "./issue-6367.ts";
@@ -569,7 +556,6 @@ import { testit as issue6012 } from "./issue-6012.ts";
 import { testit as issue6080 } from "./issue-6080.ts";
 import { testit as issue6203 } from "./issue-6203.ts";
 import { testit as issue6205 } from "./issue-6205.ts";
-import { testit as advSettingsEnter } from "./adv-settings-enter.ts";
 import { testit as hexView } from "./hex-view.ts";
 import { testit as codexProvider } from "./codex-provider.ts";
 import { testit as aiChatConversations } from "./ai-chat-conversations.ts";
@@ -675,7 +661,6 @@ export const tests: NamedTest[] = [
   ["lint-app-input", lintAppInput],
   ["app-unit-tests", appUnitTests],
   ["issue-6464", issue6464],
-  ["form-js-throw", formJsThrow],
   ["issue-6140", issue6140],
   ["issue-6167", issue6167],
   ["issue-6151", issue6151],
@@ -728,7 +713,6 @@ export const tests: NamedTest[] = [
   ["form-js-no-stderr", formJsNoStderr],
   ["issue-5989", issue5989],
   ["issue-6280", issue6280],
-  ["issue-6340", issue6340],
   ["issue-6412", issue6412],
   ["issue-6113", issue6113],
   ["issue-6431", issue6431],
@@ -754,7 +738,6 @@ export const tests: NamedTest[] = [
   ["issue-6360", issue6360],
   ["issue-5819", issue5819],
   ["issue-6252", issue6252],
-  ["ng-embedded", ngEmbedded],
   ["issue-5924", issue5924],
   ["issue-6388", issue6388],
   ["pdf-script", pdfScript],
@@ -811,7 +794,6 @@ export const tests: NamedTest[] = [
   ["move-polygon-polyline-ink", movePolygonPolylineInk],
   ["issue-6168", issue6168],
   ["ctx-menu-reload", ctxMenuReload],
-  ["ctx-menu-pick", ctxMenuPick],
   ["home-two-windows", homeTwoWindows],
   ["issue-5870", issue5870],
   ["issue-6199", issue6199],
@@ -916,7 +898,6 @@ export const tests: NamedTest[] = [
   ["issue-6166", issue6166],
   ["issue-5771", issue5771],
   ["issue-6111", issue6111],
-  ["annot-list-placement", annotListPlacement],
   ["issue-6112", issue6112],
   ["issue-5581", issue5581],
   ["issue-5991", issue5991],
@@ -1040,7 +1021,6 @@ export const tests: NamedTest[] = [
   ["issue-5943", issue5943],
   ["issue-6118", issue6118],
   ["issue-6120", issue6120],
-  ["issue-6123", issue6123],
   ["annot-filter-syntax", annotFilterSyntax],
   ["annot-sidebar", annotSidebar],
   ["annot-filter-close-tab", annotFilterCloseTab],
@@ -1121,7 +1101,6 @@ export const tests: NamedTest[] = [
   ["palette-delete-annotation", paletteDeleteAnnotation],
   ["recent-files-menu", recentFilesMenu],
   ["settings-restore-default", settingsRestoreDefault],
-  ["issue-6287", issue6287],
   ["issue-6341", issue6341],
   ["issue-6337", issue6337],
   ["find-float-switch-results", findFloatSwitchResults],
@@ -1175,7 +1154,6 @@ export const tests: NamedTest[] = [
   ["issue-6080", issue6080],
   ["issue-6203", issue6203],
   ["issue-6205", issue6205],
-  ["adv-settings-enter", advSettingsEnter],
   ["hex-view", hexView],
   ["adv-settings-fresh-defaults", advSettingsFreshDefaults],
   ["issue-6137-adv-settings", issue6137AdvSettings],
@@ -1249,22 +1227,16 @@ export const tests: NamedTest[] = [
   ["issue-6505", issue6505],
   ["issue-6506", issue6506],
   ["copy-join-lines", copyJoinLines],
-  ["tab-switch-ends-modes", tabSwitchEndsModes],
   ["scrollbar-capture-loss", scrollbarCaptureLoss],
-  ["next-file-save-prompt", nextFileSavePrompt],
   ["background-tab-reload", backgroundTabReload],
-  ["session-restore-broken-file", sessionRestoreBrokenFile],
   ["tab-switch-presentation", tabSwitchPresentation],
   ["reload-keeps-fullscreen-layout", reloadKeepsFullscreenLayout],
-  ["close-window-with-dialog", closeWindowWithDialog],
   ["caption-capture-loss", captionCaptureLoss],
-  ["menu-bar-armed-deactivate", menuBarArmedDeactivate],
   ["issue-6509", issue6509],
   ["issue-6517", issue6517],
   ["issue-3940", issue3940],
   ["ad-hoc-pdfium-d14", upstreamD14],
   ["issue-6520", issue6520],
-  ["f7-ends-placement", f7EndsPlacement],
   ["find-ui-one-at-a-time", findUiOneAtATime],
   ["custom-ai", customAI],
   ["custom-ai-ui", customAIUI],

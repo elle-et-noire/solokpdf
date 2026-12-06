@@ -1,13 +1,12 @@
 // Lint: -dbg-control command ids must mean the same command everywhere.
 //
-// The wire id of a ControlCmd is defined four times: orig's and ng's enums
-// (src/SumatraControl.cpp, src/ng/SumatraControl.cpp), the test client
-// (tests/control.ts) and cmd/ng-dbg-control.ts. ng once gave orig's 101 / 102
-// (StartPerfLog / StopPerfLog) to its own commands, so a test asking for one ran
-// the other with no error. A command may exist in only some of them; when two
-// define the same name or the same id, they must agree.
+// The wire id of a ControlCmd is defined twice: the app's enum
+// (src/SumatraControl.cpp) and the test client (tests/control.ts). ng once gave
+// orig's 101 / 102 (StartPerfLog / StopPerfLog) to its own commands, so a test
+// asking for one ran the other with no error. A command may exist in only one
+// of them; when both define the same name or the same id, they must agree.
 //
-// Run standalone: bun tests/lint-control-ids.ts [-ng]  (also runs in run-almost-all.ts)
+// Run standalone: bun tests/lint-control-ids.ts  (also runs in run-almost-all.ts)
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -42,12 +41,6 @@ export async function testit(): Promise<void> {
     ["orig", parseIds("src/SumatraControl.cpp", /enum class ControlCmd[^{]*\{/, "=")],
     ["tests/control.ts", parseIds("tests/control.ts", /export enum ControlCommand\s*\{/, "=")],
   ];
-  if (process.argv.includes("-ng") || process.platform === "darwin") {
-    tables.push(
-      ["ng", parseIds("src/ng/SumatraControl.cpp", /enum class ControlCmd[^{]*\{/, "=")],
-      ["cmd/ng-dbg-control.ts", parseIds("cmd/ng-dbg-control.ts", /controlCommands[^{]*\{/, ":")],
-    );
-  }
   const problems: string[] = [];
   for (let i = 0; i < tables.length; i++) {
     for (let j = i + 1; j < tables.length; j++) {

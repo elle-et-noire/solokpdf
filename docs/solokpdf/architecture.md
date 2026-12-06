@@ -199,7 +199,7 @@ cleanup を行う終了経路は、render cache の要求受付を止め、描�
 E31 で待機スレッドの HANDLE を生成直後に閉じる。描画終了待ち・UI 破棄・生成失敗時の同期破棄は維持する。
 E32 の `RenderCache::Stop` は要求・起床用 lock の取得と全 worker の待機に共通の5秒予算を使い、停止失敗時は HANDLE を保持する。worker は退出前にも公開要求を解除する。
 Win32 はその停止と dangerous thread の完了を確認して cleanup へ進む。dangerous thread の10秒待機と pending delete の5秒待機では UI task を処理する。
-停止・完了を確認できなければ依存資源を保持して fast exit する。通常 Release の fast exit は維持する。ng も同期モデル破棄より前に同じ停止 API を使う。
+停止・完了を確認できなければ依存資源を保持して fast exit する。通常 Release の fast exit は維持する。
 通常のタブ破棄の描画終了待ちは維持する。全ての終了処理の有界性を保証する変更ではない。
 同期 Reload と clean 文書の Save As はダイアログ復帰後に窓・タブ・controller・engine の同一性を検証する。
 Reload はパスと engine を保持し、対象が変われば新 controller を破棄する。パスワード画面は終了通知を外側のループに戻す。
@@ -281,7 +281,7 @@ MuPDF のアウトラインとスクロール中のリンクヒントは読み�
 明示的なクリック、フォーム間の移動、リンクヒントの開始は、競合時に同じロックを使う中断可能な描画を取り消し、待機して照会する。スクロール時のリンクヒントの更新は競合したページを保留する。
 `TextForAction` による文字の当たり判定や PDFium のリンクヒント一覧は、待機しても編集エンジンを生成しない。完全なテキストの抽出、フォーム編集、添付先の解決は必要なら生成する。
 非 PDF エンジンの基底 `TryExtractPageText`・`TryGetElements` は従来どおり blocking API に委譲する。
-ng も共有の基底実装とフォーム結果の呼び出し側を使う。全 API の非待機化は E18 の対象ではない。
+全 API の非待機化は E18 の対象ではない。
 競合の再現と計測の範囲は[読み取りの照合](adr/inventory.md#読み取りで許す待機の照合)を参照する。
 
 ## UI と入力

@@ -9,6 +9,14 @@ D8–D13 remain complete within their recorded scope.
 Records below are oldest first. Later results update the validation recorded
 at each merge; they do not establish that every test passes at current HEAD.
 
+## Resolving ng changes
+
+SolokPDF removed `src/ng/`, `ext/gpui/`, `cmd/ng-*.ts` and
+`cmd/helper/ng-*.ts` ([ADR-041](adr/041-remove-ng.md)). Resolve upstream
+changes there, and to tests deleted with them, as "keep deleted"
+(`git rm` the path). Keep `SUMATRA_NG` branches in `src/shared/` and
+`USE_NG` branches in tests as upstream has them.
+
 ## Merging MuPDF error handlers
 
 After an upstream merge, run `bun tests/lint-fz-catch.ts` and review new or

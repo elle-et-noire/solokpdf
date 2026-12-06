@@ -684,7 +684,7 @@ one point. Follow [testing.md](testing.md) for local runs and desktop constraint
   with `SOLOKPDF_REAL_DESKTOP=1`, it activates only its test frame and probes
   the WA_INACTIVE popup path. Its process-local Copy sink leaves the owner's
   clipboard untouched. `issue-3472`, `issue-6045`, and `ad-hoc-4600-*`
-  still set foreground. Ng/mac `moveTestCursor()` still moves the real pointer.
+  still set foreground.
   See [testing.md](testing.md).
 - B68 opens `-for-testing` windows behind other windows without activation.
   A visible-desktop check covers three launches. Hidden runs rely on auditing

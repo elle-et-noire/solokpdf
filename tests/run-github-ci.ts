@@ -66,8 +66,6 @@ export function ciTests(): NamedTest[] {
 }
 
 const kTestTimeoutMs = 5 * 60 * 1000;
-// The first form-js-throw run compiles ng's test_mupdf from scratch.
-const kFormJsThrowTimeoutMs = 10 * 60 * 1000;
 const kProcessExitGraceMs = 250;
 // WebView2, the Windows print thunk and the MSVC PDB server can outlive their callers.
 const backgroundImages = new Set(["msedgewebview2.exe", "splwow64.exe", "mspdbsrv.exe"]);
@@ -148,7 +146,6 @@ async function testit(requested?: NamedTest[]): Promise<void> {
   const jobs = tests.map(([name]) => ({
     name,
     command: [process.execPath, import.meta.path, "--ci-worker", name, ...forwarded],
-    timeoutMs: name === "form-js-throw" ? kFormJsThrowTimeoutMs : undefined,
   }));
   const { passed, partial, skipped, failures } = await runCiJobs(jobs);
   const elapsed = formatDuration(performance.now() - t0);

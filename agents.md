@@ -1,6 +1,5 @@
 The original SumatraPDF is a Windows-only C++ program using Win32. Its old
-macOS/Linux ports were removed. SumatraPDF ng in `src/ng/` targets macOS,
-Linux and WebAssembly; its Windows build is for testing and comparison.
+macOS/Linux ports were removed.
 
 For local SolokPDF GUI tests, follow `docs/solokpdf/testing.md`.
 SolokPDF Release builds run only in GitHub Actions; do not build Release locally.
@@ -28,13 +27,12 @@ hand-edit them. To update one, use its `/update-<library>` skill
 
 To build run: `bun cmd/build.ts -dbg` (or `-rel`, `-asan`, and the other modes shown by `bun cmd/build.ts -help`). Called with no options it prints usage and exits; unknown options print an error plus usage and exit unsuccessfully.
 
-Keep `cmd/build.ts` as the original app's build entry point and `cmd/ng-build.ts`
-as ng's. Build internals live under `cmd/helper/` and are not invoked directly.
+Keep `cmd/build.ts` as the build entry point. Build internals live under
+`cmd/helper/` and are not invoked directly.
 
 This creates ./out/dbg64/SumatraPDF.exe executable. The static build target is SumatraPDF-static and produces ./out/<config>/SumatraPDF-static.exe.
 
-MinGW/Wine builds are retired. Use the native ng Linux build, including WSL
-Ubuntu from Windows: `bun cmd/ng-build.ts -linux -dbg`.
+MinGW/Wine builds are retired.
 
 Unit tests are compiled into `SumatraPDF.exe` in **debug builds only** and run with `-unit-tests`. For SolokPDF, use the [hidden-desktop unit-test command](docs/solokpdf/testing.md#unit-tests). For upstream builds, run `bun cmd/run-unit-tests.ts -dbg` (or `-32` / `-asan`). The runner uses `-for-ai`, captures output under the matching `out/<config>/unit-tests-*.txt`, and prints assertion/crash callstacks without waiting for debugger UI.
 
@@ -94,127 +92,7 @@ the message must explain the context and reasoning.
 
 ## SumatraPDF ng
 
-- Ng uses GPUI on every platform: menus, tabs, trees, scrollbars, dialogs,
-  notifications, command palette and tooltips. Do not add native toolkit UI.
-- Match the original Windows UI: menu order, toolbar, tabs, TOC/favorites,
-  find bar, dialogs, shortcuts and mouse behavior. Record unavoidable UI
-  differences and GPUI gaps in feature documentation.
-- Preserve document engines, settings format and shortcut syntax. Keep
-  commands aligned with the original where possible; use ng's generators
-  for its differing commands/settings.
-- Keep code recognizable. Prefer `*_win.cpp`, `*_posix.cpp`, `*_wasm.cpp`
-  siblings and `OS_WIN` / `OS_POSIX` / `OS_WASM` gates. Retain Windows-only
-  features on Windows until they can be ported.
-- Both versions share `ext/`. Identical source files, headers, tests and
-  assets live only in the original tree; `cmd/helper/ng-shared.ts` lists them.
-  The build stages them under `out/<platform>/<config>/generated/shared/`
-  so quoted includes select ng's differing headers. Never edit staged files.
-  To diverge a shared file, copy it into `src/ng/`, remove its shared entry
-  and update the target in `cmd/helper/ng-targets.ts`.
-- When `src/Foo.cpp` and `src/ng/Foo.cpp` differ, the functions they have in
-  common live in `src/shared/FooCommon.cpp`, built by both. `FooCommon.h`
-  declares what crosses the split: shared helpers the apps call, and the
-  functions each app implements for the shared code (`// implemented by each
-  app`). Put a function there instead of writing it twice. A new shared file
-  goes in `premake5.files.lua`, `ng-shared.ts` and `ng-targets.ts`.
-- Ng follows the same coding, commit and push rules.
-
-Build with `bun cmd/ng-build.ts -dbg` or `-rel`; the host platform is implied.
-Use `-linux`, `-mac` or `-wasm` to select a platform. Outputs are
-`out/win/<config>`, `out/linux/<config>`, `out/mac/<config>` and
-`out/wasm/<config>`, with `dbg` / `rel` and optional `-clang`, `-asan`,
-`-profile` suffixes. `-clang` has no effect on macOS output naming.
-Use `-clean`, `-all`, `-run` or a target name as needed. `-run` and
-`ng-dbg` are normal launches: they save settings and restore the
-session. Pass `-- -for-testing` for a throwaway run. `ng-dbg-control`
-still passes `-for-testing`. Helpers use the `ng-` prefix.
-
-Windows needs Visual Studio C++ tools; `-clang` selects clang-cl. Linux needs
-bun, g++/clang++, pkg-config and development packages for X11, Cairo, Pango,
-GDK Pixbuf, GLib and OpenSSL. WSL Ubuntu needs bun in `~/.bun/bin` and:
-
-```sh
-sudo apt install build-essential pkg-config libx11-dev libcairo2-dev libpango1.0-dev libgdk-pixbuf-2.0-dev libglib2.0-dev libssl-dev
-```
-
-WSLg needs a working `DISPLAY` to run the GUI. macOS needs bun and Xcode
-command line tools. GPUI compiles as ARC Objective-C++ there, linking Cocoa,
-CoreText, CoreGraphics, IOKit and WebKit; libarchive uses system iconv.
-Dav1d/heicdec build flags follow the host architecture.
-
-Wasm needs Emscripten (`em++`). Windows builds install emsdk in `.work/emsdk`
-on first use; other hosts need an installed SDK. The toolchain also checks
-`$EMSDK`, `~/emsdk`, `C:\emsdk`, `/opt/emsdk` and `/usr/local/emsdk`.
-`-wasm -rel -run` serves the app at `http://localhost:8085/`, with GPUI's web
-shell and `src/ng/gui/WasmShell.js`. Sample documents live in MEMFS `/docs`,
-settings in OPFS `/settings` (mirrored in MEMFS); fonts are embedded. Wasm embeds no manual
-(help opens the website) and stores the embedded archive uncompressed
-(`MakeLZSA -store`): the web server compresses the `.wasm`. Wasm has no pthreads:
-`StartThread()` runs inline and render loops drain in main-thread slices.
-Console targets use Node and NODERAWFS. A page embedding the app can take over
-browser operations through `window.sumatraHost`; see `docs/wasm-host-api.md`.
-
-Ng unit tests are the `test_util` target:
-`bun cmd/ng-build.ts -dbg test_util -run -- -for-ai`.
-`test_engines` opens documents and renders pages; `test_mupdf` probes MuPDF;
-`plugin-test` hosts plugin mode. Use `cmd/ng-dbg-control.ts` with
-`-dbg-control <pipe>` for automation and `cmd/ng-dbg.ts` for a debug ASan
-build under a debugger (cdb or WinDbg on Windows, lldb or gdb on macOS
-and Linux). Format ng C/C++ with `bun cmd/ng-format.ts`; format TypeScript
-with `bun cmd/format.ts -ts`.
-
-Ng's version is the day of the build, `yy.mm.dd[.n]` (`26.10.03.1`), not
-orig's `3.7.1`; `-rev <n>` sets `.n`. `cmd/helper/ng-version.ts` computes it
-and the build passes it as defines (`SUMATRA_VER`, `GIT_COMMIT_ID`) to
-`SumatraConfig.cpp` alone, so a new day recompiles one file. Code reads
-`currentVersion`, `BuiltOnDate()` (from `__DATE__`) and `gitCommidId`. `src/ng/Version.h` is ng's own. The macOS release script is
-`build-ng-mac.ts` in `../hack/sumatrapdf/build`: it uploads the app and its
-`.dSYM` to R2 `software/sumatrapdfng/mac/<ver>/`. The Linux release script
-is `build-ng-linux.ts` there: it builds a `.deb` per Ubuntu release (22.04,
-24.04, 26.04) in containers (`wslc` on Windows, Apple `container` on macOS,
-docker on Linux; images cached in `~/data/sumatra-build`) by running
-`cmd/ng-deb.ts` in each, and uploads them with their `.debug` symbols to
-`software/sumatrapdfng/linux/<ver>/`. The package's desktop entry, MIME
-types and icons live in `src/ng/linux/`; `cmd/update-linux-icons.ts`
-regenerates the icons from the Windows artwork.
-
-Ng on macOS has no minidumps. A crash writes a text report (every thread's
-stack as module + offset, Mach-O UUIDs, log, settings) to
-`crashinfo/sumatrapdfcrash.txt` in the app data dir and uploads it on the
-next start (`src/base/CrashHandler_posix.cpp`, `CrashHandler_mac.cpp`).
-`bun cmd/ng-crashes.ts` lists, downloads and symbolicates them with `atos`
-and the build's `.dSYM` (downloaded from R2 for an uploaded build); `-file
-<path>` symbolicates a local report. ASan
-builds and `-for-testing` runs don't upload.
-
-Use `cmd/ng-gen-commands.ts` and `cmd/ng-gen-settings.ts` for ng generated
-files. `ng-gen-embedded.ts` generates ignored `src/ng/EmbeddedData*.cpp`;
-Translations come from `bun cmd/trans-dl.ts`, which writes
-`.work/translations.txt` from apptranslator and needs the maintainer's
-`TRANS_UPLOAD_SECRET`; without it the file is empty and the build is
-English only, by design. The manual uses the original website checkout
-and `.work/docs` staging; CI skips it when that checkout is absent.
-
-Standard Windows CI builds ng x64 release and runs its unit tests. Daily Windows CI builds debug
-and release; Linux/macOS daily CI builds ng and runs unit tests. Linux also
-checks rendering/printing and hosts the separate Wasm CI job.
-
-### GPUI integration
-
-For a file needing GPUI and base, include `gui/GpuiBridge.h` **first**, instead
-of `base/Base.h`. It handles Winsock/Windows include order and conflicting
-macros. Our `Str`, `Vec`, `Rect`, `Point`, `Size` remain global; GPUI's are
-qualified with `gp::` (`gpui`) or `gpc::` (`gpui::component`). Never use
-`using namespace gpui` with base. Use `GStrL`, `ToGpui`, `FromGpui` and
-`GpuiDup` for conversions and frame-arena strings.
-
-Check APIs in `ext/gpui/gpui.h`; `bun cmd/ng-update-gpui.ts -examples` keeps
-examples in `out/gpui-dist/`. `gpui.cpp` and `gpui.h` are published amalgams:
-never hand-edit or patch them in the updater. Framework changes belong in
-`../gpui-kit-cpp/src/gpui/`. With explicit commit/push authorization, publish
-that repo's main, run `bun cmd/update-dist.ts` there, then vendor here with
-`bun cmd/ng-update-gpui.ts`. The updater records the dist commit in
-`ext/gpui/VERSION.txt`; `-commit <sha>` selects a revision.
+SolokPDF removed upstream's `src/ng/` app and its tooling ([ADR-041](docs/solokpdf/adr/041-remove-ng.md)); upstream's ng instructions do not apply.
 
 ## C/C++ #include conventions
 
@@ -341,7 +219,7 @@ across calls) — keep the caller's stable string instead.
 
 To add a new advanced setting:
 
-- add definition in cmd/gen-settings.ts (and cmd/ng-gen-settings.ts). A string setting with a fixed set of values gets `.enum([...])`, plus `.emptyMeans("...")` when empty is allowed: the docs list the values, the dialog and the command palette offer them, and loading replaces anything else with the default
+- add definition in cmd/gen-settings.ts. A string setting with a fixed set of values gets `.enum([...])`, plus `.emptyMeans("...")` when empty is allowed: the docs list the values, the dialog and the command palette offer them, and loading replaces anything else with the default
 - run "bun cmd/gen-code.ts" (or "bun cmd/gen-settings.ts") to regenerate src/Settings.h and src/Settings.cpp (it also re-emits the settings docs)
 
 ## Adding a new command
@@ -384,11 +262,9 @@ When documenting a release (usually the **next** section at the top):
 - At the **end** of the version section, add consolidated lists (only for things **new** in that version):
 
   **New commands:**
-
   - `CmdFoo` : "Foo" — optional note (shortcut, palette-only, etc.)
 
   **New command-line arguments:**
-
   - `-foo <arg>` : brief description (include `(fixes #N)` here if relevant)
 
 - New `-print-settings` tokens belong under **New command-line arguments** (e.g. `-print-settings` tokens: `stretch`, `center`, …).

@@ -204,7 +204,7 @@ Debug and prerelease builds also show Debug.
   and the button stays pressed while it is open (ADR-029); it used to sit on
   the toolbar row, where it covered the AI Chat panel's top. Without the
   toolbar it goes at the window's top right.
-- Annotating has no mode (ADR-031; upstream and ng: Edit PDF). The
+- Annotating has no mode (ADR-031; upstream: Edit PDF). The
   annotation tools are in the toolbar row whenever the document takes
   annotations, and picking one starts placing it. They never add a row, so
   starting or ending an edit doesn't move the sidebar or the document. They
@@ -1000,14 +1000,13 @@ Advanced Settings) is active again, as after a minimize (E146).
 `KeyScrollLineAmount` sets the vertical keyboard line step (default 48 px at
 96 DPI); values below 1 fall back to `ScrollLineAmount`. `j`/`k`, Up/Down,
 command counts, and count prefixes use it. Wheel, touchpad, scrollbar arrows,
-and horizontal scrolling retain `ScrollLineAmount`. Ng uses the same keyboard
-step; its command count behavior remains separate.
+and horizontal scrolling retain `ScrollLineAmount`.
 
 In the document view, digits prefix the next scroll or page command (`3j`,
 `10k`). The prefix multiplies a command's own count argument, stops at 9999,
 and clears on Esc, mouse input, focus loss, or another command. A shortcut
 assigned to a digit takes precedence. The pending count appears at the bottom
-right. This Windows UI behavior has no ng counterpart yet.
+right.
 
 Reading-bar adjustments, annotation-placement completion and keyboard-caret
 navigation discard a pending count (E13).
@@ -1093,7 +1092,7 @@ search box above the rows matches command names and keys (`ctrl+k`);
   Copy Shortcuts, Add Shortcut, Remove and Restore Default Shortcuts.
 - Each change applies and saves at once (ADR-033). Keys with an argument
   (`CmdScrollDown 4`) show and can be removed; add them in the settings file.
-- The separate Keyboard Shortcuts dialog is gone. Ng has neither.
+- The separate Keyboard Shortcuts dialog is gone.
 
 Search for `AI Chat` to assign a shortcut for opening the panel. Search for
 `Codex chat`, `Claude chat`, or another provider to open that provider directly.
@@ -1133,5 +1132,3 @@ PageDown retain previous-page and page-down navigation.
 Link hints use the existing page-link path and work on fixed-page documents.
 Vim matches the character produced by `ToUnicodeEx`, including `/`, `'`,
 `` ` ``, and `:` on JIS keyboards; the JIS regression test covers these keys.
-Ng has the setting and command ids but still needs GPUI input, hints, marks,
-and command-line UI.

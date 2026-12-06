@@ -160,11 +160,6 @@ zopfli         1.0.3+     2024-04-11
   https://github.com/google/zopfli/commit/ccf9f0588d4a4509cb1040310ec122243e670ee6
   amalgamated as ext/a-zopfli (zopfli.cpp + public headers + COPYING)
 
-gpui-kit-cpp-dist main    2026-10-05
-  https://github.com/kjk/gpui-kit-cpp-dist
-  commit 49d5540c4e439bc6d947676a06ff3e43e42cf56e
-  vendored into ext/gpui for ng; update with bun cmd/ng-update-gpui.ts
-
 lucide         1.88.0     2026-12-05
   https://github.com/lucide-icons/lucide
   commit 2f44fd7ca3943a86f73de4416ab316c8261eb232 (ISC)

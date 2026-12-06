@@ -19,8 +19,8 @@ theme (owner, 2026-11-17); record the difference in [features.md](features.md).
 
 ## Scope
 
-The owner froze `src/ng/` development on 2026-11-17. SolokPDF build and
-test coverage is limited to Win32.
+SolokPDF is Win32 only. Upstream's `src/ng/` app and its tooling were
+removed on 2026-12-07 ([ADR-041](adr/041-remove-ng.md)).
 
 Explorer thumbnails and preview require DLL registration. Default-app
 association works through `Applications\SolokPDF.exe`.
