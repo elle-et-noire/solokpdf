@@ -266,6 +266,7 @@ static int gNextPrevDirScanGen = 0;
 static void CloseDocumentInCurrentTab(MainWindow* /*win*/, bool keepUIEnabled, bool deleteModel);
 static void SetFrameTitleForTab(WindowTab* tab, bool needRefresh);
 static void OnSidebarSplitterMove(VirtSplitter::MoveEvent* /*ev*/);
+static void UpdateKeepAwake();
 
 // the per-document settings to hand to a load running off the UI thread
 static FileEBookUI* CopyFileEBookUIForPath(Str filePath) {
@@ -8697,10 +8698,7 @@ void EnterFullScreen(MainWindow* win, bool presentation) {
         BrowserViewRefreshSurface(win->AsBrowser()->docView);
     }
     EndFrameRedrawSuppression(win);
-
-    if (gSettings->preventSleepInFullscreen) {
-        SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED);
-    }
+    UpdateKeepAwake();
 }
 
 // After display geometry changes (tablet rotation, resolution change), keep a
@@ -8743,13 +8741,29 @@ static void ResizeFullScreenToCurrentDisplay(MainWindow* win) {
     RelayoutFrame(win);
 }
 
+// Keeps the display on while a window is full screen and PreventSleepInFullscreen
+// is on; computed from the windows, so the setting, closing a full-screen window
+// or one of several leaving it all land in the right state
+static void UpdateKeepAwake() {
+    static bool keepingAwake = false;
+    bool want = false;
+    for (MainWindow* w : gWindows) {
+        want |= gSettings->preventSleepInFullscreen && w->IsFullScreenOrPresentation();
+    }
+    if (want == keepingAwake) {
+        return;
+    }
+    keepingAwake = want;
+    EXECUTION_STATE state = ES_CONTINUOUS;
+    if (want) {
+        state |= ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED;
+    }
+    SetThreadExecutionState(state);
+}
+
 void ExitFullScreen(MainWindow* win) {
     if (!win->IsFullScreenOrPresentation()) {
         return;
-    }
-
-    if (gSettings->preventSleepInFullscreen) {
-        SetThreadExecutionState(ES_CONTINUOUS);
     }
 
     bool wasPresentation = win->InPresentation();
@@ -8839,6 +8853,7 @@ void ExitFullScreen(MainWindow* win) {
     // show menu bar rebar after layout positions it correctly
     ShowMenuBarRebar(win);
     EndFrameRedrawSuppression(win);
+    UpdateKeepAwake();
 }
 
 struct FrameFocusStop {
@@ -9741,22 +9756,26 @@ static void ShowLogFileSmart() {
     LaunchFileIfExists(path);
 }
 
-static bool IsChmTab(WindowTab* tab) {
-    if (!tab || !tab->IsDocLoaded()) {
-        return false;
+// A UseFixedPageUI setting picks the viewer when a document loads: its documents
+// reload, the shown ones now and the others when next shown. By file type, as
+// the loader decides, so a document shown either way is found.
+static void ReloadTabsOfType(bool (*isType)(FileType)) {
+    for (MainWindow* w : gWindows) {
+        for (WindowTab* tab : w->Tabs()) {
+            if (!tab->IsDocLoaded() || !isType(GuessFileTypeFromName(tab->filePath))) {
+                continue;
+            }
+            if (IsCurrentTab(w, tab)) {
+                ReloadDocument(w, false);
+            } else {
+                tab->reloadOnFocus = true;
+            }
+        }
     }
-    if (tab->AsChm()) {
-        return true;
-    }
-    DisplayModel* dm = tab->AsFixed();
-    return dm && dm->GetEngineType() == kindEngineChm;
 }
 
-static bool IsMarkdownTab(WindowTab* tab) {
-    if (!tab || !tab->IsDocLoaded()) {
-        return false;
-    }
-    return tab->AsMarkdown() != nullptr;
+static bool IsMarkdownType(FileType kind) {
+    return MarkdownModel::IsSupportedFileType(kind) && !MarkdownModel::IsHtmlFileType(kind);
 }
 
 // collect file paths from all windows, closing all but the last
@@ -9934,31 +9953,44 @@ void ApplyMenuBarVisibility(MainWindow* win) {
 void ApplyChangedSettingsAndRelayout(const SettingsApplyState& before) {
     Settings* p = gSettings;
 
+    // every tab's engine; a hidden tab's pages render again when shown
     if (before.disableAntiAlias != p->disableAntiAlias) {
         for (MainWindow* w : gWindows) {
-            DisplayModel* dm = w->AsFixed();
-            if (dm) {
+            for (WindowTab* tab : w->Tabs()) {
+                DisplayModel* dm = tab->AsFixed();
+                if (!dm) {
+                    continue;
+                }
                 dm->GetEngine()->disableAntiAlias = p->disableAntiAlias;
+                gRenderCache->InvalidateAll(dm);
             }
         }
         RerenderFixedPage();
     }
 
     if (before.chmUseFixedPageUI != p->chmUI.useFixedPageUI) {
-        for (MainWindow* w : gWindows) {
-            if (IsChmTab(w->CurrentTab())) {
-                ReloadDocument(w, false);
-            }
-        }
+        ReloadTabsOfType(ChmModel::IsSupportedFileType);
     }
     if (before.markdownUseFixedPageUI != p->markdownUI.useFixedPageUI ||
         before.markdownPreserveLineBreaks != p->markdownUI.preserveLineBreaks) {
+        ReloadTabsOfType(IsMarkdownType);
+    }
+    if (before.htmlUseFixedPageUI != p->htmlUI.useFixedPageUI) {
+        ReloadTabsOfType(MarkdownModel::IsHtmlFileType);
+    }
+
+    if (before.fullPathInTitle != p->fullPathInTitle) {
         for (MainWindow* w : gWindows) {
-            if (IsMarkdownTab(w->CurrentTab())) {
-                ReloadDocument(w, false);
+            for (WindowTab* tab : w->Tabs()) {
+                SetFrameTitleForTab(tab, false);
+            }
+            UpdateTabTitles(w);
+            if (w->CurrentTab()) {
+                HwndSetText(w->hwndFrame, w->CurrentTab()->frameTitle);
             }
         }
     }
+    UpdateKeepAwake();
 
     if (before.explorerQuickLook != p->explorerQuickLook) {
         ExplorerQuickLookApplyFromSettings();

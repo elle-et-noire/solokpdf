@@ -3637,6 +3637,8 @@ SettingsApplyState GetSettingsApplyState() {
     s.chmUseFixedPageUI = p->chmUI.useFixedPageUI;
     s.markdownUseFixedPageUI = p->markdownUI.useFixedPageUI;
     s.markdownPreserveLineBreaks = p->markdownUI.preserveLineBreaks;
+    s.htmlUseFixedPageUI = p->htmlUI.useFixedPageUI;
+    s.fullPathInTitle = p->fullPathInTitle;
     s.explorerQuickLook = p->explorerQuickLook;
     s.ebookLayout = EbookLayoutSnapshot();
     s.aiChatStyle = AIChatStyleSnapshot();

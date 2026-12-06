@@ -202,6 +202,8 @@ struct SettingsApplyState {
     bool chmUseFixedPageUI = false;
     bool markdownUseFixedPageUI = false;
     bool markdownPreserveLineBreaks = false;
+    bool htmlUseFixedPageUI = false;
+    bool fullPathInTitle = false;
     bool explorerQuickLook = false;
     // owned copy of the ebook layout inputs; ApplyChangedSettingsAndRelayout frees it
     Str ebookLayout;

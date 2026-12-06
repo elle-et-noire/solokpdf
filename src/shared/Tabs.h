@@ -44,6 +44,7 @@ void MoveTab(MainWindow* win, int dir);
 // ShowPageNumberInTabs is on
 TempStr TabPageSuffixTemp(WindowTab* tab);
 void UpdateTabPageText(WindowTab* tab);
+void UpdateTabTitles(MainWindow* win);
 bool TabIsDirty(WindowTab* tab);
 
 // is the tab bar shown at all (orig's UpdateTabWidth)

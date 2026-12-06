@@ -72,6 +72,16 @@ static void UpdateTabTitle(WindowTab* tab) {
     UpdateTabPageText(tab);
 }
 
+// every tab's label and tooltip, e.g. after FullPathInTitle changed
+void UpdateTabTitles(MainWindow* win) {
+    if (!win || !win->tabsCtrl) {
+        return;
+    }
+    for (WindowTab* tab : win->Tabs()) {
+        UpdateTabTitle(tab);
+    }
+}
+
 int GetTabbarHeight(HWND hwnd, float factor) {
     DpiSetFromHwnd(hwnd);
     PlatformFont* font = GetAppFont();
