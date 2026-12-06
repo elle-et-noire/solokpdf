@@ -14,7 +14,6 @@ import { assemblePdf, cmdId, runStandalone, tmpPath, writeAppdata } from "./util
 import {
   clientToScreen,
   findChildWindow,
-  getClientRect,
   packCoords,
   postMessage,
   readWindowDCRow,
@@ -148,26 +147,25 @@ export async function testit(): Promise<void> {
     const rowEdges = [0, 1, 2].map((i) => ({ x: 2, y: row(i).y }));
     await checkWindow(client, "bookmarks tree", tree!.hwnd, row(1), row(5), () => pixels(tree!.hwnd, rowEdges));
 
-    // toolbar: the hovered button's face
+    // toolbar: the hovered button's face. Zoom Out and Zoom In are plain
+    // buttons in every layout; a toggled one (the open sidebar's) keeps its face
     const toolbar = findChildWindow(frame, "SUMATRA_VIRT_TOOLBAR");
     check(!!toolbar, "no toolbar");
-    const tbDy = getClientRect(toolbar).bottom;
-    const buttons = (await client.virtTree("SUMATRA_VIRT_TOOLBAR"))
-      .filter((c) => c.hwnd === toolbar && c.rect.dx > 0 && c.rect.dx < 3 * tbDy && c.rect.dy > tbDy / 2)
-      .sort((p, q) => p.rect.x - q.rect.x);
-    check(buttons.length >= 2, `toolbar buttons: ${JSON.stringify(buttons)}`);
-    const center = (c: (typeof buttons)[number]) => ({
-      x: c.rect.x + Math.floor(c.rect.dx / 2),
-      y: c.rect.y + Math.floor(c.rect.dy / 2),
-    });
+    const tbRaw = String((await client.request(ControlCommand.TestToolbarButtons, []))[1] ?? "");
+    const button = (name: string) => {
+      const m = new RegExp(`^idx=\\d+ cmd=${cmdId(name)} hidden=0 rect=(\\d+),(\\d+),(\\d+),(\\d+)`, "m").exec(tbRaw);
+      check(!!m, `no ${name} on the toolbar: ${tbRaw}`);
+      const [x, y, right, bottom] = m!.slice(1).map(Number) as [number, number, number, number];
+      return { x, y, right, bottom, center: { x: Math.floor((x + right) / 2), y: Math.floor((y + bottom) / 2) } };
+    };
+    const zoomOut = button("CmdZoomOut");
+    const zoomIn = button("CmdZoomIn");
     // a row across both faces, their icons included
     const faceRow: Pt[] = [];
-    for (let x = buttons[0]!.rect.x; x < buttons[1]!.rect.x + buttons[1]!.rect.dx; x += 2) {
-      faceRow.push({ x, y: center(buttons[0]!).y });
+    for (let x = Math.min(zoomOut.x, zoomIn.x); x < Math.max(zoomOut.right, zoomIn.right); x += 2) {
+      faceRow.push({ x, y: zoomOut.center.y });
     }
-    await checkWindow(client, "toolbar", toolbar, center(buttons[0]!), center(buttons[1]!), () =>
-      pixels(toolbar, faceRow),
-    );
+    await checkWindow(client, "toolbar", toolbar, zoomOut.center, zoomIn.center, () => pixels(toolbar, faceRow));
 
     // page thumbnails: the hovered page
     sendCommandSync(frame, cmdId("CmdToggleThumbnails"));
