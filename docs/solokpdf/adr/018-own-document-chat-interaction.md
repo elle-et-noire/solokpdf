@@ -128,7 +128,7 @@ PDF の文脈、下書き、会話の継続と中断の規則は AI Chat に共�
 `61ef435ad` の Win32 Debug 版では、模擬 CLI とローカルの模擬 API を使い、会話の再開、実効権限、応答の中断、添付と引用、スクロール位置、下書きと送信履歴の切り替えを確認した。模擬 Codex と模擬 Claude Code で、Windows パスと WSL の UNC パスから開いた PDF のページ添付も確認した。
 
 - `GetCodexSessionDescription`、`CollectCodexSessions`、`BuildCmdLineTemp`、`ParseStreamLine`。 [AICodexBuild.cpp](../../../src/shared/AICodexBuild.cpp)
-- `UpdateAIChatPanelTitle`、`PopulateSessionCombo`、`WndProcAIChatInput`、`SetAIChatWorking`。 [AIChatPanel.cpp](../../../src/AIChatPanel.cpp)
+- `PopulateSessionCombo`、`WndProcAIChatInput`、`SetAIChatWorking`。 [AIChatPanel.cpp](../../../src/AIChatPanel.cpp)
 - 2026-12-02 に Win32 Debug 版で、幅 180 のパネルでのモデルの展開とページ範囲の配置、権限の直接操作と実効権限、送信と停止の位置、詳細の使用量を確認した。 [模擬 CLI の回帰試験](../../../tests/codex-provider.ts) · [Custom AI の回帰試験](../../../tests/custom-ai-ui.ts)
 - `AutoSelectRecentSession`、`StopAIChat`、`AIChatCloseProcess`、`sanitizedMarkdown`、`AppendPageText`。 [AIChatPanelCommon.cpp](../../../src/shared/AIChatPanelCommon.cpp) · [AIChatCommon.cpp](../../../src/shared/AIChatCommon.cpp) · [AIChatAPI.cpp](../../../src/shared/AIChatAPI.cpp)
 - Codex のセッション名、モデル別の effort、応答の中断。 [Codex App Server](https://learn.chatgpt.com/docs/app-server) · [Codex 設定リファレンス](https://learn.chatgpt.com/docs/config-file/config-reference)
