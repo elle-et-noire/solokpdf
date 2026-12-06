@@ -2730,6 +2730,8 @@ struct AIChatTurnDraft {
         args.sessionId = str::Dup(arena, a.sessionId);
         args.filePath = str::Dup(arena, a.filePath);
         args.dir = str::Dup(arena, a.dir);
+        // a settings reload during the turn frees the setting it points to
+        args.permissions.windowsSandbox = str::Dup(arena, a.permissions.windowsSandbox);
         args.escapedInput = writer->question;
     }
 
