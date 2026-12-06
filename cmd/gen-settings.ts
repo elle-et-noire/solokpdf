@@ -1689,7 +1689,10 @@ const globalPrefs: Field[] = [
     false,
     "Draw a focus ring around the document when it has keyboard focus.",
   ).ver("3.7"),
-  field("ShowAnnotationNotification", Bool, true, "Show a tip when the mouse is over an annotation.").ver("3.7"),
+  // no longer read; kept so settings files still load
+  field("ShowAnnotationNotification", Bool, true, "Show a tip when the mouse is over an annotation.")
+    .ver("3.7")
+    .internal(),
   field("ShowFileNavigateHint", Bool, true, "At the end of a document, offer to open the next file in the folder.")
     .docNote("Closing the hint sets this to false.")
     .ver("3.7"),
@@ -1878,9 +1881,10 @@ const globalPrefs: Field[] = [
   field("DisableAutoLinks", Bool, false, "Don't turn web and email addresses in PDF text into links.")
     .ver("3.7")
     .reopen(),
-  field("UseSysColors", Bool, false, "Use the Windows colors for the document's background and text.").docNote(
-    "Overrides other color settings.",
-  ),
+  // no longer read; kept so settings files still load
+  field("UseSysColors", Bool, false, "Use the Windows colors for the document's background and text.")
+    .docNote("Overrides other color settings.")
+    .internal(),
   field("UseTabs", Bool, true, "Open documents in tabs instead of separate windows.").ver("3.0"),
   field("ShowCaption", Bool, true, "Show the title bar; when hidden, point at the top of the window to reveal it.")
     .docNote("Shift+F8 toggles it.")
