@@ -397,4 +397,27 @@ int PlatformFontLineHeight(PlatformFont* font) {
     return (int)(tm.tmHeight + tm.tmExternalLeading);
 }
 
+static int CALLBACK CollectFontFamilyCb(const LOGFONTW* lf, const TEXTMETRICW*, DWORD, LPARAM lp) {
+    auto* names = (StrVec*)lp;
+    const WCHAR* face = lf->lfFaceName;
+    // "@Name" is the vertical-writing variant of a CJK font, not a font to pick
+    if (!face[0] || face[0] == L'@') {
+        return 1;
+    }
+    TempStr name = ToUtf8Temp(face);
+    if (!names->Contains(name)) {
+        names->Append(name);
+    }
+    return 1;
+}
+
+// the families of the installed fonts, sorted
+void CollectInstalledFonts(StrVec& out) {
+    AutoReleaseDC dc(nullptr);
+    LOGFONTW lf{};
+    lf.lfCharSet = DEFAULT_CHARSET;
+    EnumFontFamiliesExW(dc, &lf, CollectFontFamilyCb, (LPARAM)&out, 0);
+    SortNoCase(&out);
+}
+
 #endif

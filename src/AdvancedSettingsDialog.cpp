@@ -33,6 +33,7 @@
 #include "gui/GuiColors.h"
 #include "gui/VirtCtrl.h"
 #include "gui/win/ChromeCtrl.h"
+#include "gui/win/TabsCtrl.h"
 
 #include "Settings.h"
 #include "AppSettings.h"
@@ -202,6 +203,7 @@ struct AdvancedSettingsWnd : WindowBase {
     void ClearError();
     void ApplyPending();
     void SyncFromSettings();
+    void ApplyFonts();
 #ifdef SOLOKPDF_PDFIUM
     void OnRowMenu(VirtMouseEvent*);
     void ShowRowMenu(int idx, Point pt);
@@ -216,6 +218,7 @@ struct AdvancedSettingsWnd : WindowBase {
     void OnEnumDropDownClosed();
     void CheckDropDownClosed();
     void CloseEnumEdit(bool keepValue);
+    void FilterChoices();
     bool KeepFocus();
     void PostedKeepFocus();
     void RelayoutInPlaceEditor();
@@ -756,6 +759,7 @@ void AdvancedSettingsWnd::ClearError() {
 void AdvancedSettingsWnd::ApplyPending() {
     ClearError();
     Color oldBg = ThemeWindowControlBackgroundColor();
+    Str oldFonts = str::Dup(UiFontsSnapshotTemp());
     // applying can activate the main window; a focus the user moved there stays
     HWND focus = HwndThreadFocus();
     bool hadFocus = focus && (focus == hwnd || IsChild(hwnd, focus));
@@ -763,6 +767,8 @@ void AdvancedSettingsWnd::ApplyPending() {
     applying = true;
     bool didApply = ApplySettingItems(items);
     applying = false;
+    bool fontsChanged = didApply && !str::Eq(oldFonts, UiFontsSnapshotTemp());
+    str::Free(oldFonts);
     if (gAdvancedSettingsWnd != this) {
         return;
     }
@@ -772,9 +778,32 @@ void AdvancedSettingsWnd::ApplyPending() {
         MeasureRows();
         HwndInvalidate(hwnd);
     }
+    if (fontsChanged) {
+        ApplyFonts();
+    }
     if (hadFocus) {
         KeepFocus();
     }
+}
+
+// UIFontName or UIFontSize changed: the side controls and the rows take the font now
+void AdvancedSettingsWnd::ApplyFonts() {
+    PlatformFont* side = DlgUiFont(kSideFontPx);
+    editSearch->SetFont(side);
+    editHotkeySearch->SetFont(side);
+    catList->font = side;
+    VirtButton* buttons[] = {btnOpenSettingsFile, btnRestricted, btnHelp, btnCustomizedOnly};
+    for (VirtButton* b : buttons) {
+        if (b) {
+            b->font = side;
+            ApplyCtrlStyle(b, CtrlSurface::Dialog, side, GetDpi());
+        }
+    }
+    rowList->font = PageValueFont();
+    DoLayout();
+    MeasureRows();
+    RelayoutInPlaceEditor();
+    HwndInvalidate(hwnd);
 }
 
 // the rows show the settings as they are now: after an apply, the command
@@ -1231,6 +1260,9 @@ void AdvancedSettingsWnd::BeginEditEnum(int idx) {
         c->SetText(SettingValueLabelTemp(item, len(detectedEditors) > 0 ? detectedEditors[0] : Str()));
     }
     c->onSelectionChanged = MkMethod0<AdvancedSettingsWnd, &AdvancedSettingsWnd::OnEnumSelectionChanged>(this);
+    if (choices.kind == SettingChoices::Font) {
+        c->onTextChanged = MkMethod0<AdvancedSettingsWnd, &AdvancedSettingsWnd::FilterChoices>(this);
+    }
     c->onCloseUp = MkMethod0<AdvancedSettingsWnd, &AdvancedSettingsWnd::OnEnumDropDownClosed>(this);
     dropDownValue = c;
     editItemIdx = idx;
@@ -1338,6 +1370,24 @@ void AdvancedSettingsWnd::OnEnumDropDownClosed() {
     uitask::Post(fn, "AdvSettingsCheckDropDownClosed");
 }
 
+// typing into a font list keeps the choices whose name contains the text
+void AdvancedSettingsWnd::FilterChoices() {
+    if (!dropDownValue || choices.kind != SettingChoices::Font) {
+        return;
+    }
+    TempStr text = dropDownValue->GetTextTemp();
+    StrVec shown;
+    for (Str label : choices.labels) {
+        if (len(text) == 0 || str::ContainsI(label, text)) {
+            shown.Append(label);
+        }
+    }
+    dropDownValue->SetItemsKeepText(shown);
+    if (!CbIsDropped(dropDownValue)) {
+        SendMessageW(dropDownValue->hwnd, CB_SHOWDROPDOWN, TRUE, 0);
+    }
+}
+
 void AdvancedSettingsWnd::CheckDropDownClosed() {
     if (gAdvancedSettingsWnd != this || !dropDownValue) {
         return;
@@ -1365,8 +1415,18 @@ void AdvancedSettingsWnd::CloseEnumEdit(bool keepValue) {
     Str reason;
     bool ok = true;
     if (keepValue) {
+        // the list may be filtered (FilterChoices): its items index into choices by label
         int sel = CbGetCurrentSelection(tmp);
+        sel = sel >= 0 && sel < len(tmp->items) ? choices.labels.Find(tmp->items[sel]) : -1;
         TempStr text = tmp->GetTextTemp();
+        bool named = false;
+        for (Str label : choices.labels) {
+            named |= str::EqI(label, text);
+        }
+        // a font typed in part takes the first one the filtered list shows
+        if (choices.kind == SettingChoices::Font && sel < 0 && !named && len(tmp->items) > 0) {
+            text = str::DupTemp(tmp->items[0]);
+        }
         bool typed =
             SettingCtrlFor(item) == SettingCtrl::EditableChoice && (sel < 0 || !str::Eq(text, choices.labels[sel]));
         Str detected = len(detectedEditors) > 0 ? detectedEditors[0] : Str();
@@ -2074,6 +2134,41 @@ TempStr AdvSettingsRowsResultTemp(Str action, int arg, int* exitCodeOut) {
         CbSetCurrentSelection(wnd->dropDownValue, sel);
         wnd->CloseEnumEdit(true);
         out.Append(fmt("%s=%s\n", name, FormatSettingValueTemp(wnd->items[idx])));
+        return finish(0);
+    }
+    // types into a font list, which filters it, and closes it: "filter=Name=text"
+    if (ActionArg(action, StrL("filter"), &param)) {
+        int eq = str::IndexOfChar(param, '=');
+        if (eq < 0) return finish(1);
+        Str name(param.s, eq);
+        Str text(param.s + eq + 1, len(param) - eq - 1);
+        int idx = FindItemByName(wnd, name);
+        if (idx < 0 || ShowItemRow(wnd, idx, SettingCategoryOf(name)) < 0) return finish(1);
+        wnd->BeginEditEnum(idx);
+        if (!wnd->dropDownValue) return finish(1);
+        wnd->dropDownValue->SetText(text);
+        wnd->FilterChoices();
+        StrVec& shown = wnd->dropDownValue->items;
+        out.Append(
+            fmt("shown=%d of=%d first=%s\n", len(shown), len(wnd->choices.labels), len(shown) > 0 ? shown[0] : Str()));
+        wnd->CloseEnumEdit(true);
+        out.Append(fmt("%s=%s error=%s\n", name, FormatSettingValueTemp(wnd->items[idx]),
+                       wnd->errorItemIdx == idx ? wnd->error : Str()));
+        return finish(0);
+    }
+    // the fonts the open UI uses: the tabs, the Outline, the settings rows
+    if (str::Eq(action, StrL("fonts"))) {
+        auto describe = [](PlatformFont* f) -> TempStr {
+            HFONT h = f ? f->GetHFont() : nullptr;
+            LOGFONTW lf{};
+            if (!h || !GetObjectW(h, sizeof(lf), &lf)) return str::DupTemp(StrL("none"));
+            return fmt("%s/%d", ToUtf8Temp(WStr(lf.lfFaceName)), (int)std::abs(lf.lfHeight));
+        };
+        MainWindow* w = wnd->win;
+        PlatformFont* tabs = w && w->tabsCtrl ? w->tabsCtrl->font : nullptr;
+        PlatformFont* tree = w && w->tocTreeView ? w->tocTreeView->font : nullptr;
+        out.Append(fmt("tabs=%s\ntree=%s\nrows=%s\nside=%s\n", describe(tabs), describe(tree),
+                       describe(wnd->rowList->font), describe(wnd->catList->font)));
         return finish(0);
     }
     if (str::Eq(action, StrL("common"))) {

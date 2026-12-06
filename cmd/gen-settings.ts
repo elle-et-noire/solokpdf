@@ -1866,19 +1866,20 @@ const globalPrefs: Field[] = [
   field("ToolbarSize", Int, 18, "Size of the toolbar icons.")
     .docNote("In pixels at 100% display scaling, 8 to 64.")
     .ver("3.4"),
-  field("TreeFontName", Str, "automatic", "Font of the Outline and Favorites lists.")
-    .docNote("automatic uses the Windows default.")
-    .restart(),
+  field("TreeFontName", Str, "automatic", "Font of the Outline and Favorites lists.").docNote(
+    "automatic uses UIFontName.",
+  ),
   // font sizes are used as-is at every dpi (see GetAppMenuFontSizeForDpi):
   // a user who picks a size wants that size, not a scaled one
   field("TreeFontSize", Int, 0, "Font size of the Outline and Favorites lists; 0 uses the Windows default.")
     .docNote("In pixels, not scaled by the display scaling.")
-    .ver("3.3")
-    .restart(),
+    .ver("3.3"),
   field("UIFontSize", Int, 0, "Font size of menus, toolbar and dialogs; 0 uses the Windows default.")
     .docNote("In pixels, not scaled by the display scaling.")
-    .ver("3.6")
-    .restart(),
+    .ver("3.6"),
+  field("UIFontName", Str, "", "Font of menus, toolbar, dialogs, sidebars and tabs; empty uses the Windows default.")
+    .docNote("A font family name such as Segoe UI or Meiryo UI.")
+    .ver("3.7"),
   field("DisableAntiAlias", Bool, false, "Draw pages without smoothing, for sharper but jagged edges.")
     .docNote("Applies to MuPDF-rendered documents (PDF, XPS, DjVu, EPUB etc.).")
     .ver("3.6"),
@@ -2187,6 +2188,7 @@ const globalPrefsLayout = [
   "DocumentColorsFollowTheme",
   "ToolbarCustomLayout",
   "TreeFontName",
+  "UIFontName",
   "EngineeringDrawingEnhance",
   "SelectionToolbarLayout",
   "TranslateToLang",

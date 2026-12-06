@@ -3647,6 +3647,12 @@ int SidebarExtraDx(MainWindow* win) {
     return dx + kSplitterDx;
 }
 
+// what the interface and tree fonts are made from
+TempStr UiFontsSnapshotTemp() {
+    Settings* p = gSettings;
+    return fmt("%s|%d|%s|%d", p->uIFontName, p->uIFontSize, p->treeFontName, p->treeFontSize);
+}
+
 SettingsApplyState GetSettingsApplyState() {
     Settings* p = gSettings;
     SettingsApplyState s;
@@ -3671,6 +3677,7 @@ SettingsApplyState GetSettingsApplyState() {
     s.ebookLayout = EbookLayoutSnapshot();
     s.aiChatStyle = AIChatStyleSnapshot();
     s.thumbnailsType = str::Dup(p->thumbnailsType);
+    s.uiFonts = str::Dup(UiFontsSnapshotTemp());
     return s;
 }
 

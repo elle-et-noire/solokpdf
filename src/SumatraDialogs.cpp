@@ -209,7 +209,7 @@ void SetDlgButtonEnabled(VirtButton* b, bool enabled) {
 }
 
 PlatformFont* DlgUiFont(int px) {
-    return GetUserGuiFont(StrL("Segoe UI"), DpiScale(px));
+    return GetUserGuiFont(UiFontName(StrL("Segoe UI")), DpiScale(px));
 }
 
 // creates the hidden popup window of a tool dialog, with the app icon and

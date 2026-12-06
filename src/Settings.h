@@ -924,6 +924,9 @@ struct Settings {
     Str toolbarCustomLayout;
     // Font of the Outline and Favorites lists.
     Str treeFontName;
+    // Font of menus, toolbar, dialogs, sidebars and tabs; empty uses the
+    // Windows default.
+    Str uIFontName;
     // Make thin lines in CAD drawings easier to see.
     Str engineeringDrawingEnhance;
     // Buttons of the selection toolbar and their order; empty uses the

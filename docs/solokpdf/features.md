@@ -1046,8 +1046,14 @@ Each setting is a row: its name, a muted description and a control. Bools use
 a switch; values with choices, the theme and the file picker use a drop-down;
 strings and numbers use a text box; colors show a swatch with the text. Arrays
 show a count and **Edit in settings file**. The row's context menu restores
-the default. A setting that takes effect only after a restart (UI font size,
-tree font name and size) says **Restart required** under its description.
+the default. The font settings (UIFontName, TreeFontName, AIChat.FontName,
+EBookUI.FontName, ChmUI.FontName) use a drop-down of **Default** and the
+installed fonts; typing filters it, Enter takes the first match, and a name
+that is not installed is refused. `UIFontName` sets the font of menus, the
+toolbar, tabs, sidebars, dialogs and the AI Chat controls; an `automatic`
+tree font follows it. The interface and tree fonts and sizes apply to open
+windows at once (before: after a restart). A setting that takes effect only
+after a restart says **Restart required** under its description.
 One that reaches only documents opened later (DisableJavaScript,
 DisableAutoLinks, AllowExternalImages, OfdTrustedCertificates) says **Applies to
 documents opened after the change**; open documents are not reloaded, so

@@ -47,6 +47,8 @@ enum class SettingChoices {
     Inverse,
     Theme,
     Enum,
+    // the installed fonts, after Default
+    Font,
 };
 
 enum class PageRowKind {

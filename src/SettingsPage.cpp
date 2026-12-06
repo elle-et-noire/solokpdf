@@ -3,11 +3,16 @@
 
 #include "base/Base.h"
 #include "base/SettingsUtil.h"
+#include "gui/PlatformFont.h"
 
 #include "Settings.h"
 #include "AppSettings.h"
 #include "AppTools.h"
 #include "DisplayMode.h"
+#include "gui/UIModels.h"
+#include "EngineBase.h"
+#include "base/GuessFileType.h"
+#include "EngineAll.h"
 #include "FileHistory.h"
 #include "FileThumbnails.h"
 #include "Theme.h"
@@ -452,8 +457,22 @@ static bool IsExternalType(SettingType t) {
     }
 }
 
+// the font settings: a list of the installed fonts, typed text filtering it
+static const char* kFontSettings[] = {"UIFontName",       "TreeFontName",   "AIChat.FontName",
+                                      "EBookUI.FontName", "ChmUI.FontName", nullptr};
+
+// what Default stores: TreeFontName says automatic, the others are empty
+static Str FontDefaultValue(SettingItem* item) {
+    return str::Eq(item->name, StrL("TreeFontName")) ? StrL("automatic") : Str();
+}
+
+static bool IsFontDefault(Str value) {
+    return len(value) == 0 || str::EqI(value, StrL("automatic"));
+}
+
 SettingChoices SettingChoicesFor(SettingItem* item) {
     Str name = item->name;
+    if (IsListed(kFontSettings, name)) return SettingChoices::Font;
     if (str::Eq(name, StrL("DefaultDisplayMode"))) return SettingChoices::Layout;
     if (str::Eq(name, StrL("DefaultZoom"))) return SettingChoices::Zoom;
     if (str::Eq(name, StrL("InverseSearchCmdLine"))) return SettingChoices::Inverse;
@@ -473,6 +492,7 @@ SettingCtrl SettingCtrlFor(SettingItem* item) {
     switch (SettingChoicesFor(item)) {
         case SettingChoices::Zoom:
         case SettingChoices::Inverse:
+        case SettingChoices::Font:
             return SettingCtrl::EditableChoice;
         case SettingChoices::None:
             break;
@@ -520,6 +540,9 @@ TempStr SettingValueLabelTemp(SettingItem* item, Str detected) {
         return str::DupTemp(detected);
     }
     if (kind == SettingChoices::Enum && len(item->strVal) == 0 && !str::Eq(item->name, StrL("FilePicker"))) {
+        return str::DupTemp(Tr("Default"));
+    }
+    if (kind == SettingChoices::Font && IsFontDefault(item->strVal)) {
         return str::DupTemp(Tr("Default"));
     }
     if (item->type == SettingType::String) {
@@ -870,6 +893,20 @@ void CollectSettingChoices(SettingItem* item, const StrVec& detectedEditors, Set
             if (str::Eq(item->name, StrL("FilePicker")) && len(item->strVal) == 0) out.sel = 0;
 #endif
             break;
+        case SettingChoices::Font: {
+            out.values.Append(FontDefaultValue(item));
+            out.labels.Append(Tr("Default"));
+            out.sel = IsFontDefault(item->strVal) ? 0 : -1;
+            StrVec fonts;
+            CollectInstalledFonts(fonts);
+            for (Str font : fonts) {
+                if (!IsSafeEbookFontName(font)) continue;
+                if (str::EqI(item->strVal, font)) out.sel = len(out.values);
+                out.values.Append(font);
+                out.labels.Append(font);
+            }
+            break;
+        }
         default:
             break;
     }
@@ -911,8 +948,31 @@ static bool ParseFloatStrict(Str s, float* out) {
     return true;
 }
 
+// a typed font: Default, or an installed font's name in any case
+static bool ParseFontName(SettingItem* item, Str text, Str* reason) {
+    str::TrimWsBoth(text);
+    Str value = FontDefaultValue(item);
+    if (len(text) > 0 && !str::EqI(text, Tr("Default"))) {
+        StrVec fonts;
+        CollectInstalledFonts(fonts);
+        int i = 0;
+        while (i < len(fonts) && !str::EqI(fonts[i], text)) i++;
+        if (i == len(fonts) || !IsSafeEbookFontName(fonts[i])) {
+            *reason = Tr("Pick an installed font.");
+            return false;
+        }
+        value = fonts[i];
+    }
+    str::ReplaceWithCopy(&item->strVal, value);
+    SetItemChanged(item);
+    return true;
+}
+
 // Typed text into the pending value. On false the value is kept and `reason` says why.
 bool ParseSettingText(SettingItem* item, Str text, SettingChoices kind, Str* reason) {
+    if (kind == SettingChoices::Font) {
+        return ParseFontName(item, text, reason);
+    }
     if (kind == SettingChoices::Zoom) {
         float zoom = ZoomFromString(text, 0);
         if (zoom == 0) {
@@ -1058,6 +1118,7 @@ bool ApplySettingItems(Vec<SettingItem*>& items) {
         str::Free(before.thumbnailsType);
         str::Free(before.ebookLayout);
         str::Free(before.aiChatStyle);
+        str::Free(before.uiFonts);
         return false;
     }
     if (historyOff) {

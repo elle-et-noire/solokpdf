@@ -1119,7 +1119,7 @@ constexpr int kHomeHeaderTopY = 24;
 constexpr int kHomeSearchMaxDx = 340;
 
 static PlatformFont* HomePageFont(int size) {
-    return GetUserGuiFont(StrL("Segoe UI"), DpiScale(size));
+    return GetUserGuiFont(UiFontName(StrL("Segoe UI")), DpiScale(size));
 }
 
 static void HomeSelectFromSearchReturnCol(MainWindow* win);

@@ -163,7 +163,7 @@ constexpr int kPaletteSelectionRadius = 4;
 constexpr int kPaletteSwatchDx = 12;
 
 static PlatformFont* PaletteFont(int px) {
-    return GetUserGuiFont(StrL("Segoe UI"), DpiScale(px));
+    return GetUserGuiFont(UiFontName(StrL("Segoe UI")), DpiScale(px));
 }
 
 // a hairline across the palette

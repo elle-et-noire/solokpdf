@@ -359,7 +359,10 @@ struct SettingsApplyState {
     Str aiChatStyle;
     // owned copy of ThumbnailsType; freed the same way
     Str thumbnailsType;
+    // owned copy of the interface and tree fonts; freed the same way
+    Str uiFonts;
 };
+TempStr UiFontsSnapshotTemp();
 SettingsApplyState GetSettingsApplyState();
 void ApplyChangedSettingsAndRelayout(const SettingsApplyState& before);
 

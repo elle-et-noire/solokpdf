@@ -51,6 +51,7 @@ PlatformFont* GetAppTreeFontEx(bool bold, bool italic);
 PlatformFont* GetAppTreeFontExForDpi(int dpi, bool bold, bool italic);
 PlatformFont* GetAppSidebarLabelFont();
 PlatformFont* GetAppSidebarLabelFontForDpi(int dpi);
+Str UiFontName(Str fallback);
 bool IsMenuFontSizeDefault();
 
 void ParseColorList(Str, Vec<Color>& out, int maxColors);

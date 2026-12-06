@@ -3,7 +3,8 @@
 // background too; ReloadModifiedDocuments stops and starts watching open files;
 // TabWidth resizes the tabs; SearchUIFloating swaps an open find bar for the window;
 // NoHomeTab adds and closes Home; CustomScreenDPI rescales a page; HelpTheme
-// re-themes an open manual; Fullscreen.ShowMenubar shows the menu bar in full screen.
+// re-themes an open manual; Fullscreen.ShowMenubar shows the menu bar in full screen;
+// UIFontName, UIFontSize and TreeFontName re-font the tabs, the Outline and the rows.
 // On PDFium and MuPDF tabs: AutoGenerateTOC builds an outline, ShowAnnotationAuthorInTooltip
 // rebuilds comment tips, DisableJavaScript stops form scripts; on MuPDF,
 // EngineeringDrawingEnhance = auto runs the CAD detection.
@@ -199,6 +200,51 @@ export async function testit(): Promise<void> {
   for (const engine of ["pdfium", "mupdf"]) await documentSettings(engine);
 }
 
+// "tabs=Segoe UI/12" from the fonts report
+function fontOf(report: string, what: string): string {
+  return new RegExp(`^${what}=(.*)$`, "m").exec(report)?.[1] ?? "";
+}
+
+// The font settings pick from the installed fonts, typing filters the list, and
+// the tabs, the Outline and the Settings rows take a change at once
+async function checkFonts(client: ControlClient): Promise<void> {
+  const kFace = "Courier New";
+  const filtered = await adv(client, "filter=UIFontName=courier n");
+  const shown = /shown=(\d+) of=(\d+) first=(.*)$/m.exec(filtered);
+  if (!shown || +shown[1]! >= +shown[2]! || shown[3] !== kFace || !filtered.includes(`UIFontName=${kFace} `))
+    throw new Error(`${kTag}: typing into UIFontName: ${filtered}`);
+  for (const what of ["tabs", "tree", "rows"]) {
+    await pollUntil(
+      () => adv(client, "fonts"),
+      (r) => fontOf(r, what).startsWith(`${kFace}/`),
+      { error: (r) => `${kTag}: UIFontName left the ${what} in ${fontOf(r, what)}` },
+    );
+  }
+
+  await adv(client, "set=UIFontSize=24");
+  await pollUntil(
+    () => adv(client, "fonts"),
+    (r) => fontOf(r, "tabs") === `${kFace}/24`,
+    { error: (r) => `${kTag}: UIFontSize left the tabs in ${fontOf(r, "tabs")}` },
+  );
+  const tree = await adv(client, "filter=TreeFontName=Arial");
+  if (!tree.includes("TreeFontName=Arial ")) throw new Error(`${kTag}: TreeFontName: ${tree}`);
+  await pollUntil(
+    () => adv(client, "fonts"),
+    (r) => fontOf(r, "tree") === "Arial/24",
+    { error: (r) => `${kTag}: TreeFontName left the Outline in ${fontOf(r, "tree")}` },
+  );
+  const bad = await adv(client, "filter=UIFontName=no such font");
+  if (!/error=\S/.test(bad) || !bad.includes(`UIFontName=${kFace} `))
+    throw new Error(`${kTag}: an unknown font was taken: ${bad}`);
+
+  await adv(client, "choose=TreeFontName=automatic");
+  await adv(client, "choose=UIFontName=");
+  await adv(client, "set=UIFontSize=0");
+  const back = await adv(client, "fonts");
+  if (fontOf(back, "tabs").startsWith(`${kFace}/`)) throw new Error(`${kTag}: Default kept ${fontOf(back, "tabs")}`);
+}
+
 async function windowSettings(): Promise<void> {
   const dir = writeAppdata(kTag, "UiLanguage = en\nUseTabs = true\nFullPathInTitle = false\nRestoreSession = false\n");
   const a = join(dir, "alpha.pdf");
@@ -246,6 +292,8 @@ async function windowSettings(): Promise<void> {
       (dx) => dx < wide,
       { error: (dx) => `${kTag}: TabWidth left the tabs at ${dx}px (was ${wide}px)` },
     );
+
+    await checkFonts(client);
 
     await findUi(client, "show-all");
     if (!/ compact=1 floating=0 /.test(await findUi(client))) throw new Error(`${kTag}: find bar did not open`);

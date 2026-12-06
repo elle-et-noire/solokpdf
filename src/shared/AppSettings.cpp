@@ -1159,6 +1159,12 @@ void UnregisterSettingsForFileChanges() {
 
 constexpr int kMinFontSize = 9;
 
+// UIFontName, or `fallback` when it is not set
+Str UiFontName(Str fallback) {
+    Str name = gSettings ? gSettings->uIFontName : Str();
+    return len(name) > 0 ? name : fallback;
+}
+
 // Annotations.PopupFontSize, used as-is at every dpi; 0 when not set
 int GetAnnotPopupFontSize() {
     int fntSize = gSettings->annotations.popupFontSize;
@@ -1207,7 +1213,7 @@ PlatformFont* GetAppFontForDpi(int dpi) {
     if (fonts->appFont) {
         return fonts->appFont;
     }
-    fonts->appFont = GetUserGuiFont(StrL("auto"), GetAppFontSizeForDpi(dpi));
+    fonts->appFont = GetUserGuiFont(UiFontName({}), GetAppFontSizeForDpi(dpi));
     return fonts->appFont;
 }
 
@@ -1234,7 +1240,7 @@ PlatformFont* GetAppBiggerFontForDpi(int dpi) {
     if (fonts->biggerAppFont) {
         return fonts->biggerAppFont;
     }
-    fonts->biggerAppFont = GetUserGuiFont({}, GetAppBiggerFontSizeForDpi(dpi));
+    fonts->biggerAppFont = GetUserGuiFont(UiFontName({}), GetAppBiggerFontSizeForDpi(dpi));
     return fonts->biggerAppFont;
 }
 
@@ -1247,7 +1253,7 @@ PlatformFont* GetAnnotPopupFontForDpi(int dpi) {
     if (fntSize == 0) {
         return GetAppFontForDpi(dpi);
     }
-    return GetUserGuiFont(StrL("auto"), fntSize);
+    return GetUserGuiFont(UiFontName({}), fntSize);
 }
 
 PlatformFont* GetAppTreeFontExForDpi(int dpi, bool bold, bool italic) {
@@ -1263,7 +1269,11 @@ PlatformFont* GetAppTreeFontExForDpi(int dpi, bool bold, bool italic) {
     if (fntSize < kMinFontSize) {
         fntSize = GetAppMenuFontSizeForDpi(dpi);
     }
+    // automatic: the interface font
     Str fntNameUser = gSettings->treeFontName;
+    if (len(fntNameUser) == 0 || str::EqI(fntNameUser, StrL("automatic"))) {
+        fntNameUser = UiFontName({});
+    }
     fonts->treeFontEx[idx] = GetUserGuiFontEx(fntNameUser, fntSize, bold, italic);
     return fonts->treeFontEx[idx];
 }
@@ -1285,7 +1295,7 @@ PlatformFont* GetAppSidebarLabelFontForDpi(int dpi) {
     if (fonts->sidebarLabelFont) {
         return fonts->sidebarLabelFont;
     }
-    fonts->sidebarLabelFont = GetUserGuiFontEx({}, GetAppBiggerFontSizeForDpi(dpi), true, false);
+    fonts->sidebarLabelFont = GetUserGuiFontEx(UiFontName({}), GetAppBiggerFontSizeForDpi(dpi), true, false);
     return fonts->sidebarLabelFont;
 }
 
@@ -1302,6 +1312,10 @@ PlatformFont* GetAppMenuFontForDpi(int dpi) {
     GetNonClientMetricsForDpiValue(dpi, &ncm);
     int fntSize = GetAppMenuFontSizeForDpi(dpi);
     ncm.lfMenuFont.lfHeight = -fntSize;
+    Str name = UiFontName({});
+    if (len(name) > 0) {
+        wstr::BufSet(WStr(ncm.lfMenuFont.lfFaceName, dimof(ncm.lfMenuFont.lfFaceName)), ToWStrTemp(name));
+    }
     fonts->appMenuFont = GetPlatformFont(CreateFontIndirectW(&ncm.lfMenuFont));
     return fonts->appMenuFont;
 }

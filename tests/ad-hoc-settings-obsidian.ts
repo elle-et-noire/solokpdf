@@ -1,8 +1,8 @@
 // The settings screen (ADR-033): categories on the left, one row per setting on
 // the right, and every change applied and saved at once. Covers a category
 // switch, a switch click and Space that persist, a number committed with Enter
-// and a refused one, search across categories, a theme pick, the Restart
-// required mark, the UI Automation names, and saves Light / Dark screenshots
+// and a refused one, search across categories, a theme pick, the font list,
+// the reopen mark, the UI Automation names, and saves Light / Dark screenshots
 // under the tests tmp dir (settings-obsidian/).
 //
 // Run: bun tests/ad-hoc-settings-obsidian.ts [--no-build]
@@ -151,11 +151,12 @@ export async function testit(): Promise<void> {
     assert.match(common[1] ?? "", /^Theme\|/, `${kTag}: Commonly used does not start with Theme: ${common}`);
     const themeLabel = labelOf(common.join("\n"), "Theme");
 
-    // a setting that takes effect after a restart, or in documents opened later, says so under its description
+    // the fonts apply at once and pick from a list that takes typing; a setting
+    // for documents opened later says so under its description
     const uiFont = await adv(client, "row=UIFontSize");
-    assert.match(uiFont, /note=restart/, uiFont);
-    const restartRect = rectOf(uiFont, "noteRect");
-    assert.ok(restartRect[2]! > 0 && restartRect[3]! > 0, `${kTag}: no Restart required line: ${uiFont}`);
+    assert.match(uiFont, /note=none/, uiFont);
+    const fontName = await adv(client, "row=UIFontName");
+    assert.match(fontName, /ctrl=2 .*note=none/, fontName);
     const autoLinks = await adv(client, "row=DisableAutoLinks");
     assert.match(autoLinks, /note=reopen/, autoLinks);
     const reopenRect = rectOf(autoLinks, "noteRect");

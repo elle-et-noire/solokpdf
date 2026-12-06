@@ -1162,6 +1162,7 @@ static const FieldInfo gSettingsFields[] = {
     {offsetof(Settings, treeFontName), SettingType::String, (intptr_t)"automatic"},
     {offsetof(Settings, treeFontSize), SettingType::Int, 0},
     {offsetof(Settings, uIFontSize), SettingType::Int, 0},
+    {offsetof(Settings, uIFontName), SettingType::String, (intptr_t)""},
     {offsetof(Settings, disableAntiAlias), SettingType::Bool, false},
     {offsetof(Settings, engineeringDrawingEnhance), SettingType::String, (intptr_t)"off", false, false,
      gEnumSettingsEngineeringDrawingEnhance, nullptr},
@@ -1275,15 +1276,15 @@ const StructInfo gSettingsInfo = {
     "ination\0CitationHoverDelay\0ReadAloudVoiceId\0ReadAloudSpeed\0ReadingAutoScrollSpeed\0ReadingAutoScrollMinutes\0R"
     "eadingBar\0FastScrollOverScrollbar\0PreventSleepInFullscreen\0TabWidth\0TabsEqualWidth\0Theme\0HelpTheme\0LastLigh"
     "tTheme\0LastDarkTheme\0DocumentColorsFollowTheme\0TocDy\0SidebarMiddleDy\0ToolbarCustomLayout\0ToolbarShowReadAlou"
-    "d\0ToolbarSize\0TreeFontName\0TreeFontSize\0UIFontSize\0DisableAntiAlias\0EngineeringDrawingEnhance\0DisableAutoLi"
-    "nks\0UseSysColors\0UseTabs\0ShowCaption\0SelectionToolbar\0SelectionToolbarLayout\0TabsMru\0CtrlTabSimple\0ZoomLev"
-    "els\0ZoomIncrement\0FitWidthPercent\0\0FixedPageUI\0\0EBookUI\0\0ComicBookUI\0\0ImageUI\0\0ChmUI\0\0MarkdownUI\0\0"
-    "HtmlUI\0\0ClaudeCode\0\0GrokBuild\0\0CodexBuild\0\0AntiGravity\0\0CustomAI\0\0AIChat\0\0AIChatSidebarDx\0AIChatPan"
-    "elDy\0\0TranslateToLang\0TranslateFromLang\0TranslateEngine\0\0Annotations\0\0ExternalViewers\0\0ForwardSearch\0\0"
-    "PrinterDefaults\0\0Fullscreen\0\0SelectionHandlers\0\0TextSnippets\0\0Shortcuts\0\0Themes\0\0TabGroups\0\0CustomSc"
-    "reenDPI\0\0\0DefaultPasswords\0UiLanguage\0VersionToSkip\0WindowState\0WindowPos\0SearchUIWindowPos\0AnnotationsWi"
-    "ndowShowNote\0HelpWindowPos\0FileStates\0SessionData\0ReopenOnce\0TimeOfLastUpdateCheck\0OpenCountWeek\0PropWinPos"
-    "\0CheckForUpdates\0OnlineApiKey\0OnlineServer\0\0",
+    "d\0ToolbarSize\0TreeFontName\0TreeFontSize\0UIFontSize\0UIFontName\0DisableAntiAlias\0EngineeringDrawingEnhance\0D"
+    "isableAutoLinks\0UseSysColors\0UseTabs\0ShowCaption\0SelectionToolbar\0SelectionToolbarLayout\0TabsMru\0CtrlTabSim"
+    "ple\0ZoomLevels\0ZoomIncrement\0FitWidthPercent\0\0FixedPageUI\0\0EBookUI\0\0ComicBookUI\0\0ImageUI\0\0ChmUI\0\0Ma"
+    "rkdownUI\0\0HtmlUI\0\0ClaudeCode\0\0GrokBuild\0\0CodexBuild\0\0AntiGravity\0\0CustomAI\0\0AIChat\0\0AIChatSidebarD"
+    "x\0AIChatPanelDy\0\0TranslateToLang\0TranslateFromLang\0TranslateEngine\0\0Annotations\0\0ExternalViewers\0\0Forwa"
+    "rdSearch\0\0PrinterDefaults\0\0Fullscreen\0\0SelectionHandlers\0\0TextSnippets\0\0Shortcuts\0\0Themes\0\0TabGroups"
+    "\0\0CustomScreenDPI\0\0\0DefaultPasswords\0UiLanguage\0VersionToSkip\0WindowState\0WindowPos\0SearchUIWindowPos\0A"
+    "nnotationsWindowShowNote\0HelpWindowPos\0FileStates\0SessionData\0ReopenOnce\0TimeOfLastUpdateCheck\0OpenCountWeek"
+    "\0PropWinPos\0CheckForUpdates\0OnlineApiKey\0OnlineServer\0\0",
     "\0\0How pages are laid out when a document opens.\0Zoom used when a document opens.\0Don't run JavaScript in PDF "
     "documents, such as form calculations.\0Let a PDF show images stored in separate files next to it.\0Turn on "
     "inverse search, so a double-click in the document opens the source line in your LaTeX editor.\0Close the window "
@@ -1348,49 +1349,49 @@ const StructInfo gSettingsInfo = {
     "stacked sidebar panels; ignored, the sidebar shows one view\0Toolbar buttons and their order; empty uses the "
     "standard layout.\0Show a Read Aloud button on the toolbar.\0Size of the toolbar icons.\0Font of the Outline and "
     "Favorites lists.\0Font size of the Outline and Favorites lists; 0 uses the Windows default.\0Font size of menus, "
-    "toolbar and dialogs; 0 uses the Windows default.\0Draw pages without smoothing, for sharper but jagged "
-    "edges.\0Make thin lines in CAD drawings easier to see.\0Don't turn web and email addresses in PDF text into "
-    "links.\0Use the Windows colors for the document's background and text.\0Open documents in tabs instead of "
-    "separate windows.\0Show the title bar; when hidden, point at the top of the window to reveal it.\0Show a small "
-    "toolbar with actions like copy and highlight after you select text.\0Buttons of the selection toolbar and their "
-    "order; empty uses the standard set.\0Ctrl+Tab goes through tabs in the order you last used them.\0Ctrl+Tab "
-    "switches to the next tab at once instead of showing the tab switcher.\0Zoom levels that zooming in and out steps "
-    "through.\0Percentage by which one zoom step changes the zoom; 0 steps through the zoom levels.\0Fit Width uses "
-    "this percentage of the window's width, centered.\0\0customization options for PDF, XPS, DjVu and PostScript "
-    "UI\0\0customization options for the ebook UI (EPUB, MOBI, FB2, PDB and plain text)\0\0customization options for "
-    "Comic Book UI\0\0customization options for image files UI\0\0customization options for CHM UI. UseFixedPageUI "
-    "switches to the PDF-style view; FontName applies to that view\0\0customization options for Markdown UI. If "
-    "UseFixedPageUI is true, MuPDF is used; otherwise WebView2 browser view is used when available\0\0customization "
-    "options for HTML UI. If UseFixedPageUI is true, MuPDF is used; otherwise WebView2 browser view is used when "
-    "available\0\0settings for the Claude Code chat sidebar\0\0settings for the Grok Build chat sidebar\0\0settings "
-    "for the OpenAI Codex chat sidebar\0\0settings for the Antigravity chat sidebar\0\0settings for an "
-    "OpenAI-compatible Chat Completions provider\0\0appearance and editing of the AI chat sidebar, shared by all "
-    "backends\0\0width of the AI chat sidebar (0 = use default); shared by Claude Code, Grok Build, and OpenAI Codex "
-    "(internal)\0height of the AI chat panel shown below the document in a narrow window (0 = use default) "
-    "(internal)\0\0remembered destination language for selection translation; empty uses OS UI language\0remembered "
-    "source language for selection translation; empty means Auto\0remembered engine for Translate Selection: Google, "
-    "DeepL, Grok Build, Claude Code, OpenAI Codex or Antigravity\0\0default values for annotations in PDF "
-    "documents\0\0Other programs that can open the current document.\0\0customization options for how forward search "
-    "results are shown (used from LaTeX editors)\0\0these override the default settings in the Print dialog\0\0options "
-    "for fullscreen mode\0\0Web services the context menu offers for selected text, such as search or "
-    "translation.\0\0Ready-made text to insert as a free text annotation.\0\0Your own keyboard shortcuts.\0\0Your own "
-    "color themes.\0\0saved groups of tabs\0\0Your screen's real resolution, to show documents at their physical size; "
-    "0 uses the one Windows reports.\0\0You're not expected to change those manually\0a whitespace separated list of "
-    "passwords to try when opening a password protected document (passwords containing spaces must be quoted)\0[ISO "
-    "code](langs.html) of the current UI language\0SumatraPDF won't offer to update to this version again\0default "
-    "state of the window. 1 is normal, 2 is maximized, 3 is fullscreen, 4 is minimized\0default position (x, y) and "
-    "size (width, height) of the window\0position/size of the floating find window (see SearchUIFloating)\0if true, "
-    "the Annotations window shows the selected annotation's note under the list\0position/size of the in-app Help: "
-    "Manual window\0history of opened files, most recently used first. A closed file stays here until it drops off the "
-    "list or the history is cleared\0windows and tabs still open when SumatraPDF was last closed; reopened at startup "
-    "if RestoreSession is true\0data required for reloading documents after an auto-update\0data required to determine "
-    "when SumatraPDF last checked for updates\0value required to determine recency for the OpenCount value in "
-    "FileStates\0position of the document properties window\0if true, check once a day whether an update is "
-    "available\0API key for SumatraPDF Web. Set from File / Link SumatraPDF Web. Do not share the settings file.\0an "
-    "empty value means the public SumatraPDF Web site. The dialog does not edit it.\0\0Settings below are not "
-    "recognized by the current version",
+    "toolbar and dialogs; 0 uses the Windows default.\0Font of menus, toolbar, dialogs, sidebars and tabs; empty uses "
+    "the Windows default.\0Draw pages without smoothing, for sharper but jagged edges.\0Make thin lines in CAD "
+    "drawings easier to see.\0Don't turn web and email addresses in PDF text into links.\0Use the Windows colors for "
+    "the document's background and text.\0Open documents in tabs instead of separate windows.\0Show the title bar; "
+    "when hidden, point at the top of the window to reveal it.\0Show a small toolbar with actions like copy and "
+    "highlight after you select text.\0Buttons of the selection toolbar and their order; empty uses the standard "
+    "set.\0Ctrl+Tab goes through tabs in the order you last used them.\0Ctrl+Tab switches to the next tab at once "
+    "instead of showing the tab switcher.\0Zoom levels that zooming in and out steps through.\0Percentage by which one "
+    "zoom step changes the zoom; 0 steps through the zoom levels.\0Fit Width uses this percentage of the window's "
+    "width, centered.\0\0customization options for PDF, XPS, DjVu and PostScript UI\0\0customization options for the "
+    "ebook UI (EPUB, MOBI, FB2, PDB and plain text)\0\0customization options for Comic Book UI\0\0customization "
+    "options for image files UI\0\0customization options for CHM UI. UseFixedPageUI switches to the PDF-style view; "
+    "FontName applies to that view\0\0customization options for Markdown UI. If UseFixedPageUI is true, MuPDF is used; "
+    "otherwise WebView2 browser view is used when available\0\0customization options for HTML UI. If UseFixedPageUI is "
+    "true, MuPDF is used; otherwise WebView2 browser view is used when available\0\0settings for the Claude Code chat "
+    "sidebar\0\0settings for the Grok Build chat sidebar\0\0settings for the OpenAI Codex chat sidebar\0\0settings for "
+    "the Antigravity chat sidebar\0\0settings for an OpenAI-compatible Chat Completions provider\0\0appearance and "
+    "editing of the AI chat sidebar, shared by all backends\0\0width of the AI chat sidebar (0 = use default); shared "
+    "by Claude Code, Grok Build, and OpenAI Codex (internal)\0height of the AI chat panel shown below the document in "
+    "a narrow window (0 = use default) (internal)\0\0remembered destination language for selection translation; empty "
+    "uses OS UI language\0remembered source language for selection translation; empty means Auto\0remembered engine "
+    "for Translate Selection: Google, DeepL, Grok Build, Claude Code, OpenAI Codex or Antigravity\0\0default values "
+    "for annotations in PDF documents\0\0Other programs that can open the current document.\0\0customization options "
+    "for how forward search results are shown (used from LaTeX editors)\0\0these override the default settings in the "
+    "Print dialog\0\0options for fullscreen mode\0\0Web services the context menu offers for selected text, such as "
+    "search or translation.\0\0Ready-made text to insert as a free text annotation.\0\0Your own keyboard "
+    "shortcuts.\0\0Your own color themes.\0\0saved groups of tabs\0\0Your screen's real resolution, to show documents "
+    "at their physical size; 0 uses the one Windows reports.\0\0You're not expected to change those manually\0a "
+    "whitespace separated list of passwords to try when opening a password protected document (passwords containing "
+    "spaces must be quoted)\0[ISO code](langs.html) of the current UI language\0SumatraPDF won't offer to update to "
+    "this version again\0default state of the window. 1 is normal, 2 is maximized, 3 is fullscreen, 4 is "
+    "minimized\0default position (x, y) and size (width, height) of the window\0position/size of the floating find "
+    "window (see SearchUIFloating)\0if true, the Annotations window shows the selected annotation's note under the "
+    "list\0position/size of the in-app Help: Manual window\0history of opened files, most recently used first. A "
+    "closed file stays here until it drops off the list or the history is cleared\0windows and tabs still open when "
+    "SumatraPDF was last closed; reopened at startup if RestoreSession is true\0data required for reloading documents "
+    "after an auto-update\0data required to determine when SumatraPDF last checked for updates\0value required to "
+    "determine recency for the OpenCount value in FileStates\0position of the document properties window\0if true, "
+    "check once a day whether an update is available\0API key for SumatraPDF Web. Set from File / Link SumatraPDF Web. "
+    "Do not share the settings file.\0an empty value means the public SumatraPDF Web site. The dialog does not edit "
+    "it.\0\0Settings below are not recognized by the current version",
     false};
-static_assert(dimof(gSettingsFields) == 197);
+static_assert(dimof(gSettingsFields) == 198);
 static const FieldInfo gTheme_1_Fields[] = {
     {offsetof(Theme, name), SettingType::String, (intptr_t)""},
     {offsetof(Theme, textColor), SettingType::Color, (intptr_t)""},
@@ -1461,7 +1462,7 @@ static const FieldInfo gThemesFields[] = {
 const StructInfo gThemesInfo = {sizeof(Themes), (u16)dimof(gThemesFields), gThemesFields, "Themes", "color themes",
                                 false};
 static_assert(dimof(gThemesFields) == 1);
-const char* gSettingsNeedingRestart[] = {"TreeFontName", "TreeFontSize", "UIFontSize", nullptr};
+const char* gSettingsNeedingRestart[] = {nullptr};
 
 const char* gSettingsNeedingReopen[] = {"DisableJavaScript", "AllowExternalImages", "OfdTrustedCertificates",
                                         "DisableAutoLinks", nullptr};

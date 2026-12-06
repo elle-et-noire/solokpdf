@@ -79,4 +79,5 @@ PlatformFont* GetPlatformFont(HFONT);
 PlatformFont* GetDpiScaledPlatformFont(PlatformFont*, int fromDpi, int toDpi);
 PlatformFont* HdcCreateSimpleFont(HDC hdc, Str fontName, int fontSize);
 void DeleteCreatedFonts();
+void CollectInstalledFonts(StrVec& out);
 #endif

@@ -10200,6 +10200,15 @@ void ApplyChangedSettingsAndRelayout(const SettingsApplyState& before) {
         OnThumbnailsTypeChanged();
     }
 
+    // the fonts were dropped with the settings; the chrome of every window takes the new ones
+    bool fontsChanged = !str::Eq(before.uiFonts, UiFontsSnapshotTemp());
+    str::Free(before.uiFonts);
+    if (fontsChanged) {
+        for (MainWindow* w : gWindows) {
+            ApplyMainWindowDpiChromeRefresh(w, w->hwndFrame);
+        }
+    }
+
     // UseTabs converts existing windows <-> tabs (closes and reopens windows);
     // post it so it runs after the settings dialog has been torn down
     if (before.useTabs != p->useTabs) {
