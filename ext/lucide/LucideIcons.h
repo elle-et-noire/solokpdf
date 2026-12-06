@@ -120,21 +120,6 @@ constexpr const char* kLucideBookOpen = R"(<svg
   <path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z" />
 </svg>)";
 
-// bookmark.svg
-constexpr const char* kLucideBookmark = R"(<svg
-  xmlns="http://www.w3.org/2000/svg"
-  width="24"
-  height="24"
-  viewBox="0 0 24 24"
-  fill="none"
-  stroke="currentColor"
-  stroke-width="1.75"
-  stroke-linecap="round"
-  stroke-linejoin="round"
->
-  <path d="M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z" />
-</svg>)";
-
 // case-sensitive.svg
 constexpr const char* kLucideCaseSensitive = R"(<svg
   xmlns="http://www.w3.org/2000/svg"
@@ -496,6 +481,25 @@ constexpr const char* kLucideList = R"(<svg
   <path d="M8 5h13" />
   <path d="M8 12h13" />
   <path d="M8 19h13" />
+</svg>)";
+
+// list-tree.svg
+constexpr const char* kLucideListTree = R"(<svg
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.75"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M8 5h13" />
+  <path d="M13 12h8" />
+  <path d="M13 19h8" />
+  <path d="M3 10a2 2 0 0 0 2 2h3" />
+  <path d="M3 5v12a2 2 0 0 0 2 2h3" />
 </svg>)";
 
 // maximize-2.svg

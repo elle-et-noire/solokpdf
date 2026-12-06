@@ -48,7 +48,7 @@ constexpr int kViewIconPad = 3;
 static const char* ViewIcon(SidebarView v) {
     switch (v) {
         case SidebarView::Bookmarks:
-            return gIconSidebarBookmarks;
+            return gIconSidebarOutline;
         case SidebarView::Thumbnails:
             return gIconHomeThumbnails;
         case SidebarView::Signatures:
