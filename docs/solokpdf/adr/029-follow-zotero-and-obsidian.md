@@ -51,6 +51,7 @@ SolokPDF Win32 の閲覧画面を、ツールバーは Zotero 7 のリーダー�
 - 選択と使用中の状態の色。 [ADR-026 の決定](026-mark-states-with-accent.md#決定)
 - 注釈ツールを表示する条件。 [ADR-031 の決定](031-annotate-without-mode.md#決定)（[ADR-030](030-show-annotation-tools.md) と [ADR-027](027-swap-chrome-content.md) を置き換え）
 - 操作面の色と境界線。 [ADR-028 の決定](028-draw-chrome-as-canvas.md#決定)
+- サイドバーの見出しの閉じるボタンと目次の検索。 [ADR-032 の決定](032-show-outline-search-on-request.md#決定)
 
 ## 参照
 

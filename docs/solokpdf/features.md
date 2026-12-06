@@ -108,8 +108,19 @@ Debug and prerelease builds also show Debug.
   Shift+F10 use the selected thumbnail. Blank space offers **Close**. The menu
   applies disk, copy and preference permissions and the extraction tool's format
   and page-count limits.
-- Right-click a sidebar header to switch to an available view, close the panel
-  or toggle sidebar auto-hide. The header also offers the current view's settings.
+- Right-click a sidebar header to switch to an available view or toggle sidebar
+  auto-hide. The header also offers the current view's settings. The header has
+  no close button (ADR-032): the toolbar's sidebar button and the shown view's
+  command (F12 for the Outline) hide the sidebar, the tab strip's ✕ closes the
+  Favorites tab. Upstream had a ✕ and a
+  **Close** item.
+- The Outline search field is hidden until asked for, as in Zotero (ADR-032).
+  The magnifier at the header's top right, shown while the Outline is, shows
+  and focuses it and stays on; clicking it again hides it. **Search Outline**
+  in the outline menu shows it too. Esc in the field clears its text first and
+  hides it when empty, the keyboard returning to the outline; Esc in the
+  outline hides it. Hiding clears the filter, and another view or document
+  starts with it hidden. Upstream always showed the field.
 - The sidebar is one panel (ADR-031). Its view icons and the Outline,
   Thumbnails, Favorites, Signatures and Layers commands switch what it shows;
   the command of the shown view closes it. Upstream stacks up to three panels.
@@ -309,7 +320,7 @@ button's red reaches the window's top and outer edges, as in Windows 11
 (upstream stopped 1–2 px short); those border pixels still resize.
 
 The title bar's menu button, minimize, maximize or restore and close, the tabs'
-✕ and "+", and the ✕ in the sidebar and AI Chat headers are toolbar icons
+✕ and "+", and the ✕ in the AI Chat header are toolbar icons
 (ADR-024): 24-unit SVGs with a 1.75-unit stroke, Lucide's weight like the
 toolbar's icons (ADR-029), muted at rest like them, at the toolbar's icon size
 (`ToolbarSize` scaled by DPI, rounded up to 4 px), drawn through the toolbar's

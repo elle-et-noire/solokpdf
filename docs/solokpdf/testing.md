@@ -814,6 +814,12 @@ first: it loads the current document's annotations, as picking a tool does.
 `annot-no-edit-mode` checks that a click away from annotations leaves the
 editor unloaded.
 
+The Outline search field is hidden until asked for (ADR-032). A test that
+types into it while visible, or captures it, calls
+`toggleOutlineSearch(client, frame)` in `tests/win-automation.ts` first: it
+clicks the sidebar header's search button, which focuses the field.
+`sidebar-outline-search` checks the button, Esc and view switches.
+
 With `-for-testing`, app windows open behind other windows without activation. Dialogs and new tabs opened by tests may take focus and activate on a visible desktop; local tests use the hidden desktop, so this is acceptable.
 Tests that require foreground-only behavior activate their own frame through
 `-dbg-control` `TestFocusState("activate")`. Tests that need normal window-state transitions can set
