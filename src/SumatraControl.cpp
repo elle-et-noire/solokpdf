@@ -970,8 +970,11 @@ static TempStr MarkupAnnotsResultTemp(Str action, int x, int y, int* exitCodeOut
     out.Append(fmt("actionNotification=%s\n", actionNotif ? NotificationGetMessageTemp(actionNotif) : Str{}));
     bool hasNotification = GetNotificationForGroup(gWindows[0]->hwndCanvas, kNotifAnnotation) != nullptr;
     bool selectedHover = tab->selectedAnnotation && tab->selectedAnnotation == gWindows[0]->annotationUnderCursor;
-    out.Append(fmt("state selected=%d hover=%d notification=%d selectedHover=%d\n", tab->selectedAnnotation ? 1 : 0,
-                   gWindows[0]->annotationUnderCursor ? 1 : 0, hasNotification ? 1 : 0, selectedHover ? 1 : 0));
+    Annotation* sel = tab->selectedAnnotation;
+    Rect selScreen = sel ? dm->CvtToScreen(PageNo(sel), GetRect(sel)) : Rect{};
+    out.Append(fmt("state selected=%d hover=%d notification=%d selectedHover=%d selectedScreen=%d,%d,%d,%d\n",
+                   sel ? 1 : 0, gWindows[0]->annotationUnderCursor ? 1 : 0, hasNotification ? 1 : 0,
+                   selectedHover ? 1 : 0, selScreen.x, selScreen.y, selScreen.dx, selScreen.dy));
     out.Append(AnnotEditToolbarStateTemp(gWindows[0]));
     out.Append(AnnotColorPopupStateTemp());
     out.Append(AnnotFilterToolbarStateTemp(gWindows[0]));

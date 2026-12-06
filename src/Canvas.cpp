@@ -1160,7 +1160,7 @@ static void CitationHoverAt(MainWindow* win, DisplayModel* dm, Point pt) {
 // mark) and the citation popup. A busy page keeps them as they are until the retry.
 static void HoverMoveAt(MainWindow* win, DisplayModel* dm, Point pos) {
     HoveredAnnotation prev = win->annotationUnderCursor;
-    // no hover effects for anything but the annotation being edited
+    // an annotation selected: hover marks only annotations
     Annotation* locked = AnnotationLockingMouse(win);
     if (locked) {
         Annotation* hit = nullptr;
@@ -1168,7 +1168,9 @@ static void HoverMoveAt(MainWindow* win, DisplayModel* dm, Point pos) {
             HoverMoveBusy(win);
             return;
         }
-        win->annotationUnderCursor = hit == locked ? locked : nullptr;
+        // another annotation is marked too: a click selects it (ADR-031)
+        bool clickable = hit == locked || !IsPlacingHighlighterAnnotation(win);
+        win->annotationUnderCursor = clickable ? hit : nullptr;
         if (win->annotationUnderCursor != prev.annot) {
             ScheduleRepaint(win, 0);
         }
@@ -1637,15 +1639,21 @@ static void OnMouseLeftButtonDown(MainWindow* win, int x, int y, WPARAM key) {
         return;
     }
 
-    // an annotation selected: a press anywhere but on that annotation or its
-    // resize handles only deselects it
+    // an annotation selected: a press on another annotation goes on to select
+    // that one, as in Zotero and Edge (ADR-031). Anywhere else but on the
+    // selected one or its resize handles, the press only deselects it, and a
+    // press that ended a contents edit is spent on ending it.
     Annotation* locked = AnnotationLockingMouse(win);
     if (locked) {
         bool onHandle =
             AnnotationCanBeResized(locked->type) && GetResizeHandleAt(win, pt, locked) != ResizeHandle::None;
         bool onLocked = dm->GetAnnotationAtPos(pt, locked) == locked;
-        if (!onHandle && !onLocked) {
-            if (!AnnotContentsEditJustEnded()) {
+        bool editEnded = AnnotContentsEditJustEnded();
+        bool onOther = !onHandle && !onLocked && !editEnded && ClickedAnnotation(win, dm, pt, key);
+        if (onOther) {
+            locked = nullptr;
+        } else if (!onHandle && !onLocked) {
+            if (!editEnded) {
                 SetSelectedAnnotation(win->CurrentTab(), nullptr);
             }
             gPressOnlyDeselected = true;
@@ -1653,7 +1661,7 @@ static void OnMouseLeftButtonDown(MainWindow* win, int x, int y, WPARAM key) {
         }
         // one that can't be moved has nothing to drag. Text markup is the
         // exception: a press on it still selects the text under it (#6166)
-        if (!onHandle && !AnnotationCanBeMoved(locked->type) && !AnnotationIsTextMarkup(locked->type)) {
+        if (locked && !onHandle && !AnnotationCanBeMoved(locked->type) && !AnnotationIsTextMarkup(locked->type)) {
             return;
         }
     }
@@ -1767,8 +1775,9 @@ static void OnMouseLeftButtonDown(MainWindow* win, int x, int y, WPARAM key) {
                 SetSelectedAnnotation(tab, nullptr);
             }
             // over text, keep going so the press can start a selection even
-            // if a highlight was selected (issue #6166)
-            if (keepSelected || !dm->IsOverText(pt)) {
+            // if a highlight was selected (issue #6166); on markup, so its
+            // click selects it on button-up (ADR-031)
+            if (keepSelected || (!annot && !dm->IsOverText(pt))) {
                 return;
             }
         }
@@ -3486,7 +3495,8 @@ static LRESULT OnSetCursorMouseNone(MainWindow* win, HWND hwnd) {
         if (!dm->TryAnnotationAtPos(pt, selected).Read(onSelected)) {
             return CursorHoverBusy(win);
         }
-        SetCursorCached(onSelected == selected ? IDC_HAND : IDC_ARROW);
+        bool clickable = onSelected && (onSelected == selected || !IsPlacingHighlighterAnnotation(win));
+        SetCursorCached(clickable ? IDC_HAND : IDC_ARROW);
         return TRUE;
     }
 

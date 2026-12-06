@@ -1,7 +1,7 @@
 // Annotations are directly interactive without a mode (ADR-031): hover
 // outlines them, a click selects one and shows a compact property row, and
-// an empty-page click deselects. A selected annotation keeps the mouse: a
-// click on another one only deselects. Text markup (highlight and friends)
+// an empty-page click deselects. With one selected, another one is still
+// outlined on hover and one click selects it. Text markup (highlight and friends)
 // still lets a drag on the marked text start a selection (issue #6166).
 
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -205,26 +205,19 @@ export async function testit(): Promise<void> {
       throw new Error(`pdf-edit-toolbar-interaction: compact property row did not appear\n${state.raw}`);
     }
 
-    // while an annotation is selected, other annotations get no hover and a
-    // click on one only deselects the selected one
+    // while an annotation is selected, another one is outlined on hover and
+    // one click selects it, as in Zotero and Edge
     const bottomAnnot = state.screens[1];
     if (!bottomAnnot) {
       throw new Error(`pdf-edit-toolbar-interaction: bottom annotation was not loaded\n${state.raw}`);
     }
     const bottomX = bottomAnnot.x + Math.floor(bottomAnnot.dx / 2);
     const bottomY = bottomAnnot.y + Math.floor(bottomAnnot.dy / 2);
-    await moveAndWaitForHover(client, canvas, bottomX, bottomY, false);
-    await clickAt(canvas, bottomX, bottomY, 0);
-    state = await annotState(client);
-    if (state.selected) {
-      throw new Error("pdf-edit-toolbar-interaction: a click on another annotation did more than deselect");
-    }
-
-    state = await moveAndWaitForHover(client, canvas, bottomX, bottomY, true);
+    await moveAndWaitForHover(client, canvas, bottomX, bottomY, true);
     await clickAt(canvas, bottomX, bottomY, 0);
     state = await annotState(client);
     if (!state.selected || !state.selectedHover) {
-      throw new Error("pdf-edit-toolbar-interaction: a later click did not select the highlight");
+      throw new Error("pdf-edit-toolbar-interaction: a click on another annotation did not select it");
     }
   } finally {
     client.close();

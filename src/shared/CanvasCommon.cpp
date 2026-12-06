@@ -175,7 +175,8 @@ ResizeHandle GetResizeHandleAt(MainWindow* win, Point pt, Annotation* annot) {
 }
 
 // An annotation selected (its toolbar is up; ng: in Edit PDF): the mouse works
-// only on that annotation, and a click anywhere else just deselects it
+// only on that annotation, and a click anywhere else just deselects it.
+// Win32 has the click on another annotation select that one (ADR-031)
 Annotation* AnnotationLockingMouse(MainWindow* win) {
     WindowTab* tab = win ? win->CurrentTab() : nullptr;
     Annotation* annot = tab ? tab->selectedAnnotation : nullptr;

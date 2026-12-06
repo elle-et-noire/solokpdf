@@ -150,9 +150,10 @@ Debug and prerelease builds also show Debug.
 - A click on an annotation selects it; a drag that starts on a highlight,
   underline, squiggly or strike-out selects text instead. Shapes, notes,
   stamps and ink are selected and moved by a drag. Over a link, the click
-  goes to the annotation and Ctrl+click follows the link. Esc drops the tool
-  being placed or deselects the annotation; only an Esc with neither quits
-  under EscToExit. A new annotation is selected, except markup made from
+  goes to the annotation and Ctrl+click follows the link. With one selected,
+  a click on another annotation selects it and a click elsewhere only
+  deselects. Esc drops the tool being placed or deselects the annotation;
+  only an Esc with neither quits under EscToExit. A new annotation is selected, except markup made from
   selected text without Shift+A. Whether an annotation is under the click
   comes from PDFium, so a click elsewhere doesn't load the MuPDF editor;
   before it loads, hover outlines an annotation and shows the hand from the

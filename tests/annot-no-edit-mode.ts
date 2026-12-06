@@ -1,7 +1,7 @@
 // Annotating has no Edit PDF mode (ADR-031). A click off every annotation stays
 // reading and doesn't load the hidden MuPDF editor; hovering an annotation
-// marks it with the hand cursor before the editor loads; a click on one selects it
-// and Esc deselects it; a new annotation is selected; Save shows only once
+// marks it with the hand cursor before the editor loads; a click on one selects it,
+// one click on another selects that one, and Esc deselects it; a new annotation is selected; Save shows only once
 // there is an edit to save, and the toolbar has no Edit PDF button.
 //
 // Run: bun tests/annot-no-edit-mode.ts [--no-build]
@@ -26,14 +26,16 @@ import {
 const WM_SETCURSOR = 0x0020;
 const HTCLIENT = 1;
 
-type State = { selected: boolean; propertyRow: boolean; square: { x: number; y: number; dx: number; dy: number } };
+type Box = { x: number; y: number; dx: number; dy: number };
+type State = { selected: boolean; propertyRow: boolean; selectedBox: string; square: Box; circle: Box };
 
 function makePdf(): string {
   return assemblePdf([
     "<< /Type /Catalog /Pages 2 0 R >>",
     "<< /Type /Pages /Count 1 /Kids [3 0 R] >>",
-    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Annots [4 0 R] >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Annots [4 0 R 5 0 R] >>",
     "<< /Type /Annot /Subtype /Square /P 3 0 R /Rect [72 420 192 540] /C [1 0 0] /BS << /W 2 >> >>",
+    "<< /Type /Annot /Subtype /Circle /P 3 0 R /Rect [300 420 420 540] /C [0 0 1] /BS << /W 2 >> >>",
   ]);
 }
 
@@ -44,15 +46,16 @@ async function editor(client: ControlClient): Promise<string> {
 // reads the annotations, which loads the editor: only once it may be
 async function state(client: ControlClient): Promise<State> {
   const raw = String((await client.request(ControlCommand.TestMarkupAnnots, []))[1] ?? "");
-  const st = /state selected=(\d)/.exec(raw);
+  const st = /state selected=(\d)[^\n]* selectedScreen=(\S+)/.exec(raw);
   const row = /annotEditToolbar visible=(\d)/.exec(raw);
-  const sq = /type=Square[^\n]*screen=(-?\d+),(-?\d+),(\d+),(\d+)/.exec(raw);
-  if (!st || !row || !sq) throw new Error(`annot-no-edit-mode: could not read the state\n${raw}`);
-  return {
-    selected: st[1] === "1",
-    propertyRow: row[1] === "1",
-    square: { x: +sq[1]!, y: +sq[2]!, dx: +sq[3]!, dy: +sq[4]! },
+  const box = (type: string): Box | null => {
+    const m = new RegExp(`type=${type}[^\\n]*screen=(-?\\d+),(-?\\d+),(\\d+),(\\d+)`).exec(raw);
+    return m ? { x: +m[1]!, y: +m[2]!, dx: +m[3]!, dy: +m[4]! } : null;
   };
+  const square = box("Square");
+  const circle = box("Circle");
+  if (!st || !row || !square || !circle) throw new Error(`annot-no-edit-mode: could not read the state\n${raw}`);
+  return { selected: st[1] === "1", propertyRow: row[1] === "1", selectedBox: st[2]!, square, circle };
 }
 
 async function testQuery(client: ControlClient, args: (string | number)[]): Promise<string> {
@@ -142,11 +145,29 @@ export async function testit(): Promise<void> {
       { error: "annot-no-edit-mode: a click on the square did not select it" },
     );
 
+    // with the square selected, the circle shows the hand and one click selects it
+    const { circle } = await state(client);
+    const cx = circle.x + Math.floor(circle.dx / 2);
+    const cy = circle.y + Math.floor(circle.dy / 2);
+    await hoverAt(client, canvas, cx, cy);
+    await pollUntil(
+      () => testQuery(client, ["cursor-shape"]),
+      (cursor) => cursor === "cursor=hand",
+      { error: "annot-no-edit-mode: no hand over another annotation while one is selected" },
+    );
+    await clickAt(canvas, cx, cy, 0, 0, client);
+    const circleBox = `${circle.x},${circle.y},${circle.dx},${circle.dy}`;
+    await pollUntil(
+      () => state(client),
+      (s) => s.selected && s.selectedBox === circleBox,
+      { error: (s) => `annot-no-edit-mode: a click on the circle did not select it: ${JSON.stringify(s)}` },
+    );
+
     postMessage(frame, WM_KEYDOWN, VK_ESCAPE, 0);
     await pollUntil(
       () => state(client),
       (s) => !s.selected && !s.propertyRow,
-      { error: "annot-no-edit-mode: Esc did not deselect the square" },
+      { error: "annot-no-edit-mode: Esc did not deselect the circle" },
     );
 
     // a new annotation is selected, and Save shows for it
