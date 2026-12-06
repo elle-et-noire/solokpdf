@@ -395,6 +395,13 @@ const CommandInfo gCommands[] = {
     {CmdToggleVimKeys, "CmdToggleVimKeys\0", StrL("Vim Key Mode")},
     {CmdToggleAIChat, "CmdToggleAIChat\0", StrL("AI Chat")},
     {CmdToggleSidebar, "CmdToggleSidebar\0", StrL("Toggle Sidebar")},
+    {CmdToggleOutlineSearch, "CmdToggleOutlineSearch\0", StrL("Outline: Search")},
+    {CmdAIChatFocusInput, "CmdAIChatFocusInput\0", StrL("AI Chat: Focus Input")},
+    {CmdAIChatNewConversation, "CmdAIChatNewConversation\0", StrL("AI Chat: New Conversation")},
+    {CmdAIChatAddPdf, "CmdAIChatAddPdf\0", StrL("AI Chat: Add PDF...")},
+    {CmdAIChatSend, "CmdAIChatSend\0", StrL("AI Chat: Send")},
+    {CmdAIChatStop, "CmdAIChatStop\0", StrL("AI Chat: Stop")},
+    {CmdToggleFindWindow, "CmdToggleFindWindow\0", StrL("Find: Toggle Find Window")},
 };
 const int gCommandsCount = dimofi(gCommands);
 

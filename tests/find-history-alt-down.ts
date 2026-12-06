@@ -26,6 +26,7 @@ import {
   openContextMenu,
   pressKey,
   sendCommand,
+  sendCommandSync,
   typeIntoInput,
   waitFindOpen,
   waitForFocusClass,
@@ -153,6 +154,10 @@ export async function testit(): Promise<void> {
         await sleep(300);
         const report = String((await client.request(ControlCommand.TestFindUiState, ["state"]))[1]);
         if (!report.includes("floating=1")) throw new Error("Open Find Window did not switch the search UI");
+        // CmdToggleFindWindow, the menu item's command, docks it back
+        sendCommandSync(frame, cmdId("CmdToggleFindWindow"));
+        const docked = String((await client.request(ControlCommand.TestFindUiState, ["state"]))[1]);
+        if (!docked.includes("floating=0")) throw new Error(`CmdToggleFindWindow did not dock the search: ${docked}`);
       }
       console.log(`find-history-alt-down: OK (floating=${floating})`);
     } finally {

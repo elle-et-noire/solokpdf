@@ -57,6 +57,7 @@ void FocusSidebarPanel(SidebarPanel*);
 HWND SidebarPanelFocusHwnd(SidebarPanel*);
 bool SidebarPanelHasFocus(SidebarPanel*);
 void SetTocSearchShown(MainWindow*, bool show);
+void ToggleOutlineSearch(MainWindow*);
 void UpdateSidebarPanelsText(MainWindow*);
 void UpdateSidebarPanelsDpi(MainWindow*, int dpi);
 void UpdateSidebarPanelsIcons(MainWindow*);

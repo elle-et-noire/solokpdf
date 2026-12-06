@@ -70,6 +70,11 @@ static const i32 gNoDocWhitelist[] = {
     CmdToggleCaption,
     CmdToggleSidebar,
     CmdToggleAIChat,
+    CmdAIChatFocusInput,
+    CmdAIChatNewConversation,
+    CmdAIChatAddPdf,
+    CmdAIChatSend,
+    CmdAIChatStop,
     CmdToggleInverseSearch,
     CmdToggleDisableLinks,
     CmdToggleHoverPreview,
@@ -536,7 +541,10 @@ CommandVisibility GetCommandVisibility(int cmdId, const AppCommandCtx& ctx, Comm
         return CommandVisibility::Hide;
     }
 
-    if (cmdId == CmdToggleAIChat || origCmdId == CmdToggleAIChat) {
+    bool isChatCmd = cmdId == CmdToggleAIChat || origCmdId == CmdToggleAIChat;
+    isChatCmd |= cmdId == CmdAIChatFocusInput || cmdId == CmdAIChatNewConversation || cmdId == CmdAIChatAddPdf;
+    isChatCmd |= cmdId == CmdAIChatSend || cmdId == CmdAIChatStop;
+    if (isChatCmd) {
 #if defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
         return ctx.aiChatAvailable ? CommandVisibility::Show : CommandVisibility::Hide;
 #else
@@ -1062,7 +1070,7 @@ CommandVisibility GetCommandVisibility(int cmdId, const AppCommandCtx& ctx, Comm
         bool onImage = ctx.cursorOnImage || ctx.engineKind == kindEngineImage;
         return onImage ? CommandVisibility::Show : CommandVisibility::Hide;
     }
-    if ((cmdId == CmdToggleBookmarks) || (cmdId == CmdToggleTableOfContents)) {
+    if ((cmdId == CmdToggleBookmarks) || (cmdId == CmdToggleTableOfContents) || (cmdId == CmdToggleOutlineSearch)) {
         return ctx.hasToc ? CommandVisibility::Show : CommandVisibility::Hide;
     }
 

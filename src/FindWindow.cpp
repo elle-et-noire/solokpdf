@@ -948,7 +948,7 @@ void FindWindowWnd::OnCommand(WindowBase::CommandEvent* ev) {
             FindToggleMatchWholeWord(win);
             break;
         case kFindWinPinCmdId:
-            ToggleFloatingFindUI(win); // dock back to the compact toolbar bar
+            HwndSendCommand(win->hwndFrame, CmdToggleFindWindow); // dock back to the compact toolbar bar
             break;
         default:
             return;

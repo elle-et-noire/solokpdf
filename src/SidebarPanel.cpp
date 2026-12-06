@@ -305,15 +305,36 @@ void SetTocSearchShown(MainWindow* win, bool show) {
     RelayoutSidebarPanel(win->sidebarPanel);
 }
 
-static void OnSearchClick(SidebarPanel* p, VirtMouseEvent*) {
-    MainWindow* win = p->win;
-    if (win->tocSearchShown) {
-        SetTocSearchShown(win, false);
-        FocusSidebarPanel(p);
+static void ShowOutlineSearch(MainWindow* win) {
+    if (!SidebarPanelShowing(win, SidebarView::Bookmarks)) {
         return;
     }
     SetTocSearchShown(win, true);
     EditSetFocus(win->tocFilterEdit);
+}
+
+// CmdToggleOutlineSearch: the Outline with its search field focused, or the field
+// hidden and its filter cleared
+void ToggleOutlineSearch(MainWindow* win) {
+    if (!win->tocFilterEdit || !win->sidebarPanel) {
+        return;
+    }
+    if (win->tocSearchShown && SidebarPanelShowing(win, SidebarView::Bookmarks)) {
+        SetTocSearchShown(win, false);
+        FocusSidebarPanel(win->sidebarPanel);
+        return;
+    }
+    if (SidebarPanelShowing(win, SidebarView::Bookmarks)) {
+        ShowOutlineSearch(win);
+        return;
+    }
+    // the sidebar shows the Outline at its next update, which would hide a search shown now
+    ShowSidebarView(win, SidebarView::Bookmarks);
+    PostForWindow(win, ShowOutlineSearch, "ShowOutlineSearch");
+}
+
+static void OnSearchClick(SidebarPanel* p, VirtMouseEvent*) {
+    HwndSendCommand(p->win->hwndFrame, CmdToggleOutlineSearch);
 }
 
 enum SidebarMenuItem {

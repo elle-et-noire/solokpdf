@@ -388,8 +388,15 @@ enum {
     CmdToggleVimKeys = 582,
     CmdToggleAIChat = 583,
     CmdToggleSidebar = 584,
+    CmdToggleOutlineSearch = 585,
+    CmdAIChatFocusInput = 586,
+    CmdAIChatNewConversation = 587,
+    CmdAIChatAddPdf = 588,
+    CmdAIChatSend = 589,
+    CmdAIChatStop = 590,
+    CmdToggleFindWindow = 591,
 
-    CmdLast = 584,
+    CmdLast = 591,
     CmdFirstCustom = CmdLast + 100,
 
     // aliases, at the end to not mess ordering

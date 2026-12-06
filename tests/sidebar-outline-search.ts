@@ -1,7 +1,7 @@
 // The sidebar header has no close button, and the Outline search shows only
-// when asked for (ADR-032): its header button shows and focuses the field, Esc
-// clears the text, then hides the field. Saves Light and Dark captures of the
-// panel to tests/tmp/sidebar-search/.
+// when asked for (ADR-032): its header button (CmdToggleOutlineSearch) shows
+// and focuses the field, Esc clears the text, then hides the field. Saves Light
+// and Dark captures of the panel to tests/tmp/sidebar-search/.
 //
 // Run: bun tests/sidebar-outline-search.ts [--no-build]
 
@@ -116,6 +116,15 @@ export async function testit(): Promise<void> {
     sendCommandSync(frame, cmdId("CmdToggleBookmarks"));
     await pollUntil(() => isWindowVisible(tree!), Boolean, { error: "Outline did not come back" });
     expectClosed("view switch");
+
+    // CmdToggleOutlineSearch does what the button does, from another view too
+    sendCommandSync(frame, cmdId("CmdToggleThumbnails"));
+    sendCommandSync(frame, cmdId("CmdToggleOutlineSearch"));
+    await pollUntil(() => shown() && getFocusedHwnd(frame) === edit, Boolean, {
+      error: "CmdToggleOutlineSearch did not show and focus the search",
+    });
+    sendCommandSync(frame, cmdId("CmdToggleOutlineSearch"));
+    expectClosed("CmdToggleOutlineSearch off");
 
     const res = await client.request(ControlCommand.TestInvokeCommand, ["CmdSetTheme Dark"]);
     if (res[0] !== 0) throw new Error(`theme change failed: ${res[1]}`);

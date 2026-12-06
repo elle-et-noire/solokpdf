@@ -44,6 +44,7 @@
 #include "WindowTab.h"
 #include "SumatraConfig.h"
 #include "SumatraPDF.h"
+#include "Commands.h"
 #include "Translations.h"
 #include "Theme.h"
 #include "DarkMode.h"
@@ -619,8 +620,7 @@ static void StyleChatTab(VirtIconButton* tab) {
 }
 
 static void OnChatTabClick(MainWindow* win, VirtMouseEvent*) {
-    HWND input = win->aiChatInput ? win->aiChatInput->hwnd : nullptr;
-    HwndSetFocus(input && IsWindowEnabled(input) ? input : win->hwndAiChatBox);
+    HwndSendCommand(win->hwndFrame, CmdAIChatFocusInput);
 }
 #endif
 
@@ -778,11 +778,7 @@ static bool PasteChatImage(MainWindow* win) {
 
 static void RunChatAction(MainWindow* win) {
     AIChatTabState* st = CurrentChat(win);
-    if (ChatIsWorking(st)) {
-        StopAIChat(win);
-    } else {
-        SendAIChatMessage(win);
-    }
+    HwndSendCommand(win->hwndFrame, ChatIsWorking(st) ? CmdAIChatStop : CmdAIChatSend);
 }
 
 static void OnChatInput(MainWindow* win) {
@@ -882,7 +878,7 @@ static void SelectConversation(MainWindow* win, AIChatTabState* chat) {
 static void OnSessionComboChange(MainWindow* win) {
     int sel = CbGetCurrentSelection(win->aiChatSessionCombo);
     if (sel == 0) {
-        SelectConversation(win, NewConversation(win->aiChatProvider));
+        HwndSendCommand(win->hwndFrame, CmdAIChatNewConversation);
     } else if (sel > 0 && sel <= len(win->aiChatSessions)) {
         SelectConversation(win, win->aiChatSessions[sel - 1]);
     }
@@ -1381,7 +1377,9 @@ static void AddChatSource(MainWindow* win) {
             AppendMenuW(menu, MF_STRING, len(ids), CWStrTemp(ToWStrTemp(label)));
         }
     }
-    Point at = GetCursorPosition();
+    // under the "+" button, for the keyboard too
+    Rect button = win->aiChatAddSource->BoundsInWindow();
+    Point at = HwndClientToScreen(win->hwndAiChatBox, {button.x, button.Bottom()});
     int sel = len(ids) ? TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY, at.x, at.y, 0, frame, nullptr) : 0;
     DestroyMenu(menu);
     win = AIChatFindMainWindowByFrame(frame);
@@ -3591,7 +3589,8 @@ void CreateAIChatPanel(MainWindow* win) {
         win->aiChatInput->onTextChanged = MkFunc0(OnChatInput, win);
     }
 
-    win->aiChatAddSource = NewChatButton(kChatAddPdf, MkFunc0(AddChatSource, win));
+    auto addPdf = [](MainWindow* win) { HwndSendCommand(win->hwndFrame, CmdAIChatAddPdf); };
+    win->aiChatAddSource = NewChatButton(kChatAddPdf, MkFunc0(+addPdf, win));
     win->aiChatAddSource->name = StrL("add-pdf");
     win->aiChatSourceList = new VBox();
     win->aiChatSourceList->alignCross = CrossAxisAlign::Stretch;
@@ -3739,6 +3738,39 @@ void ToggleDocumentChat(MainWindow* win) {
             OnAIChatToggle(win, i);
             return;
         }
+    }
+}
+
+// the panel shown; opening it selects a conversation and focuses the input
+static bool ShowChatPanel(MainWindow* win) {
+    if (!win->hwndAiChatBox || !IsAIChatAvailable()) return false;
+    BringChatForward(win);
+    if (!win->uiState.aiChatVisible) ToggleDocumentChat(win);
+    return win->uiState.aiChatVisible && CurrentChat(win);
+}
+
+// CmdAIChat*: the panel's buttons run these too, so a key does what the click does
+void RunAIChatCommand(MainWindow* win, int cmdId) {
+    if (!ShowChatPanel(win)) return;
+    AIChatTabState* chat = CurrentChat(win);
+    HWND input = win->aiChatInput ? win->aiChatInput->hwnd : nullptr;
+    switch (cmdId) {
+        case CmdAIChatFocusInput:
+            HwndSetFocus(input && IsWindowEnabled(input) ? input : win->hwndAiChatBox);
+            break;
+        case CmdAIChatNewConversation:
+            SelectConversation(win, NewConversation(win->aiChatProvider));
+            EditSetFocus(win->aiChatInput);
+            break;
+        case CmdAIChatAddPdf:
+            AddChatSource(win);
+            break;
+        case CmdAIChatSend:
+            SendAIChatMessage(win);
+            break;
+        case CmdAIChatStop:
+            if (ChatIsWorking(chat)) StopAIChat(win);
+            break;
     }
 }
 

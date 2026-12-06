@@ -554,7 +554,7 @@ void FindBarWnd::OnCommand(WindowBase::CommandEvent* ev) {
             FindToggleMatchWholeWord(win);
             break;
         case kFindBarPinCmdId:
-            ToggleFloatingFindUI(win); // pop out into the floating window
+            HwndSendCommand(win->hwndFrame, CmdToggleFindWindow); // pop out into the floating window
             break;
         case kFindBarCloseCmdId:
             HideFindBar(win);
@@ -589,11 +589,7 @@ void FindBarWnd::OnContextMenu(WindowBase::WndProcEvent* ev) {
     int cmd = TrackPopupMenu(popup, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, hwnd, nullptr);
     DestroyMenu(popup);
     if (!cmd || !IsMainWindowValidAndNotClosing(owner) || owner->findBar != this) return;
-    if (cmd == kFindBarPinCmdId) {
-        ToggleFloatingFindUI(owner);
-    } else {
-        HwndSendCommand(owner->hwndFrame, cmd);
-    }
+    HwndSendCommand(owner->hwndFrame, cmd == kFindBarPinCmdId ? CmdToggleFindWindow : cmd);
 }
 #endif
 

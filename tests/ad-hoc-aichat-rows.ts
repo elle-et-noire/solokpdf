@@ -1,6 +1,7 @@
 // AI Chat shows each attached PDF on one row and puts Send / Stop inside the
 // input, whose text wraps before the button. The row controls have UI
-// Automation names, and more than four rows scroll. Screenshots (Light and
+// Automation names, more than four rows scroll, and the CmdAIChat* commands
+// send, stop and start a conversation as the buttons do. Screenshots (Light and
 // Dark, idle and working) go to the tests tmp dir (aichat-rows/).
 //
 // Run: bun tests/ad-hoc-aichat-rows.ts [--no-build]
@@ -158,6 +159,28 @@ async function checkTheme(theme: string, endpoint: string, held: string[], shots
       (name) => name === "Send",
       { error: `${kTag}: Stop did not end the reply` },
     );
+
+    // the commands a key can run do what the buttons do
+    sendText(input, `cmd ${theme}`);
+    sendCommandSync(frame, cmdId("CmdAIChatSend"));
+    await pollUntil(() => held.some((p) => p.includes(`cmd ${theme}`)), Boolean, {
+      error: `${kTag}: CmdAIChatSend did not send`,
+    });
+    await pollUntil(
+      () => actionName(client, panel),
+      (name) => name === "Stop",
+      { error: `${kTag}: CmdAIChatSend did not start a reply` },
+    );
+    sendCommandSync(frame, cmdId("CmdAIChatStop"));
+    await pollUntil(
+      () => actionName(client, panel),
+      (name) => name === "Send",
+      { error: `${kTag}: CmdAIChatStop did not end the reply` },
+    );
+    sendCommandSync(frame, cmdId("CmdAIChatNewConversation"));
+    await pollUntil(async () => (await chatPdfRows(client, panel)).length === 0, Boolean, {
+      error: `${kTag}: a new conversation kept the PDFs`,
+    });
 
     // × removes its own PDF
     const listed = (await chatPdfRows(client, panel)).map((r) => r.name.text);

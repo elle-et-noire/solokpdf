@@ -11202,6 +11202,14 @@ static LRESULT FrameOnCommand(MainWindow* win, HWND hwnd, UINT msg, WPARAM wp, L
         case CmdToggleAIChat:
             ToggleDocumentChat(win);
             break;
+
+        case CmdAIChatFocusInput:
+        case CmdAIChatNewConversation:
+        case CmdAIChatAddPdf:
+        case CmdAIChatSend:
+        case CmdAIChatStop:
+            RunAIChatCommand(win, cmdId);
+            break;
 #endif
 
         case CmdAIChatWithClaudeCode:
@@ -11750,6 +11758,10 @@ static LRESULT FrameOnCommand(MainWindow* win, HWND hwnd, UINT msg, WPARAM wp, L
             ToggleSidebarViewCmd(win, cmd, SidebarView::Thumbnails);
             break;
 
+        case CmdToggleOutlineSearch:
+            ToggleOutlineSearch(win);
+            break;
+
         case CmdToggleSidebar:
             if (ShouldToggle(cmd, IsSidebarShown(win))) {
                 ToggleSidebar(win);
@@ -12051,6 +12063,10 @@ static LRESULT FrameOnCommand(MainWindow* win, HWND hwnd, UINT msg, WPARAM wp, L
 
         case CmdFindNext:
             FindNext(win);
+            break;
+
+        case CmdToggleFindWindow:
+            ToggleFloatingFindUI(win);
             break;
 
         case CmdFindPrev:

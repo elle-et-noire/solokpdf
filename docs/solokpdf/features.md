@@ -62,7 +62,10 @@ Debug and prerelease builds also show Debug.
   file picker for one-time use.
 - **AI Chat** in the menu bar opens or closes the conversation panel
   (`CmdToggleAIChat`). Choose a provider and conversation at the top. A chat
-  stays open as you switch or close PDF tabs and works from Home.
+  stays open as you switch or close PDF tabs and works from Home. Its buttons
+  run commands a key can run too: `CmdAIChatFocusInput`,
+  `CmdAIChatNewConversation`, `CmdAIChatAddPdf` (the **+** menu, below the
+  button), `CmdAIChatSend` and `CmdAIChatStop`. Each opens the panel first.
 - **+** below the input adds an open PDF to the next question. Each PDF gets
   one row above the input: its name, then icon toggles for **Path** (link),
   **Page no.** (#), **Text** and **Image**, and **×** to remove it. A toggle
@@ -131,7 +134,9 @@ Debug and prerelease builds also show Debug.
   in the outline menu shows it too. Esc in the field clears its text first and
   hides it when empty, the keyboard returning to the outline; Esc in the
   outline hides it. Hiding clears the filter, and another view or document
-  starts with it hidden. Upstream always showed the field.
+  starts with it hidden. Upstream always showed the field. The magnifier runs
+  `CmdToggleOutlineSearch` (Outline: Search), which a key can run from any
+  view.
 - The sidebar is one panel (ADR-031). Its view icons and the Outline,
   Thumbnails, Favorites, Signatures and Layers commands switch what it shows;
   the command of the shown view closes it. Upstream stacks up to three panels.
@@ -151,7 +156,8 @@ Debug and prerelease builds also show Debug.
 - The main toolbar's blank area opens its display, position, size and button
   settings. The selection toolbar also offers visibility and button settings.
 - The compact find bar's menu offers search history, search options and the
-  floating Find window. Right-click a match there to go to it or copy its excerpt.
+  floating Find window (`CmdToggleFindWindow`, which the window's dock button
+  runs too). Right-click a match there to go to it or copy its excerpt.
   The bar groups the query, count, match arrows and window button. Switching
   between the bar and window keeps the query and matches. It is a flyout
   below the toolbar's search button, right-aligned to it,
