@@ -1384,6 +1384,8 @@ Str EbookLayoutSnapshot() {
                  g->ignoreDocumentCSS ? 1 : 0, g->lineSpacing));
     AppendLayoutFloats(b, g->margin);
     b.Append(fmt("|%s\n", g->customCSS));
+    // CHM shown as pages paginates in its own font
+    b.Append(fmt("chm|%s\n", gSettings->chmUI.fontName));
     if (gSettings->fileStates) {
         for (FileState* fs : *gSettings->fileStates) {
             FileEBookUI* f = fs->eBookUI;
@@ -1410,7 +1412,7 @@ static bool LayoutFollowsEbookSettings(EngineBase* engine) {
     }
     Kind k = engine->kind;
     return k == kindEngineMobi || k == kindEngineFb2 || k == kindEnginePdb || k == kindEngineHtml ||
-           k == kindEngineEpub;
+           k == kindEngineEpub || k == kindEngineChm;
 }
 
 void ReloadEbookLayoutDocs() {

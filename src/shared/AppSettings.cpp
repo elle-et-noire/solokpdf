@@ -430,10 +430,18 @@ void ApplySettingsToOpenWindows() {
     for (MainWindow* win : gWindows) {
         ApplyBookmarkRowSettings(win->tocTreeView);
         // WindowMargin / PageSpacing are copied into DisplayModel at SetUiDpi;
-        // pick up the reloaded prefs before the relayout below (issue #6018)
-        if (DisplayModel* dm = win->AsFixed()) {
-            int dpi = win->frameDpi > 0 ? win->frameDpi : DpiGetForHwnd(win->hwndFrame);
+        // pick up the reloaded prefs before the relayout below (issue #6018).
+        // Every tab: a hidden one lays out again when shown (LoadModelIntoTab)
+        int dpi = win->frameDpi > 0 ? win->frameDpi : DpiGetForHwnd(win->hwndFrame);
+        for (WindowTab* tab : win->Tabs()) {
+            DisplayModel* dm = tab->AsFixed();
+            if (!dm) {
+                continue;
+            }
             dm->SetUiDpi(dpi);
+            if (!IsCurrentTab(win, tab)) {
+                tab->canvasRc = {};
+            }
         }
         // LoadSettings re-creates custom commands (themes, external viewers,
         // selection handlers, shortcuts) with fresh command ids. Menus still

@@ -3364,12 +3364,16 @@ void UpdateAfterThemeChange() {
     UpdateDocumentColors();
 }
 
-void ReloadSettingsUpdateWindows(bool showToolbarBefore) {
+void ReloadSettingsUpdateWindows(bool /*showToolbarBefore*/) {
+    // the image editor copies EscToExit when set up
+    if (len(gWindows) > 0) {
+        InitImageEditHost();
+    }
     for (MainWindow* win : gWindows) {
         RefreshAIChatSettings(win);
-        if (gSettings->showToolbar != showToolbarBefore) {
-            ShowOrHideToolbar(win);
-        }
+        // also when showToolbar stayed true: Toolbar show <-> overlay keeps it;
+        // a no-op when the toolbar already matches the settings
+        ShowOrHideToolbar(win);
         UpdateFavoritesTree(win);
         // Settings can change the colors of the current theme without switching themes.
         UpdateChromeSplitters(win);
