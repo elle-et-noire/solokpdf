@@ -35,7 +35,6 @@ constexpr const char* kLucideSquiggly =
 
 const char* gIconSidebar = kLucidePanelLeft;
 const char* gIconAIChatPanel = kLucidePanelRight;
-const char* gIconAIChat = kLucideMessageSquare;
 const char* gIconPageView = kLucideFile;
 const char* gIconZoomToggle = kLucideScan;
 const char* gIconBookView = kLucideBookOpen;

@@ -57,7 +57,6 @@ export async function testit(): Promise<void> {
     const low = await waitForDpiFrame(find.client, 72, (s) => (s.find ?? 0) > 0);
     requireDpiShrank("floating Find", high.fields.find ?? 0, low.fields.find ?? 0);
     if ((high.fields.aiInput ?? 0) > 0 || (low.fields.aiInput ?? 0) > 0) {
-      requireDpiShrank("AI chat label", high.fields.aiLabel ?? 0, low.fields.aiLabel ?? 0);
       requireDpiShrank("AI chat input", high.fields.aiInput ?? 0, low.fields.aiInput ?? 0);
       requireDpiShrank("AI chat add button", high.fields.aiAdd ?? 0, low.fields.aiAdd ?? 0);
     }

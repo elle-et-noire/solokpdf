@@ -61,7 +61,8 @@ Debug and prerelease builds also show Debug.
   is under **Tools → PDF Operations**. The palette offers hex view and either
   file picker for one-time use.
 - **AI Chat** in the menu bar opens or closes the conversation panel
-  (`CmdToggleAIChat`). Choose a provider and conversation at the top. A chat
+  (`CmdToggleAIChat`). The panel has no header (ADR-039): it starts with the
+  provider, then the conversation, whose drop-down alone shows its title. A chat
   stays open as you switch or close PDF tabs and works from Home. Its buttons
   run commands a key can run too: `CmdAIChatFocusInput`,
   `CmdAIChatNewConversation`, `CmdAIChatAddPdf` (the **+** menu, below the
@@ -365,7 +366,7 @@ button's red reaches the window's top and outer edges, as in Windows 11
 (upstream stopped 1–2 px short); those border pixels still resize.
 
 The title bar's menu button, minimize, maximize or restore and close, the tabs'
-✕ and "+", and the ✕ in the AI Chat header are toolbar icons
+✕ and "+" are toolbar icons
 (ADR-024): 24-unit SVGs with a 1.75-unit stroke, Lucide's weight like the
 toolbar's icons (ADR-029), muted at rest like them, at the toolbar's icon size
 (`ToolbarSize` scaled by DPI, rounded up to 4 px), drawn through the toolbar's
@@ -588,8 +589,8 @@ keyboard navigation, UI Automation and MSAA. The scroll area reaches the
 document area's bottom, with 4 DIP padding below the last row.
 
 As in Obsidian (ADR-029), rows are 10 DIP taller than their text (upstream: 6) and a hovered or selected row is a rounded fill. The panel's view tabs
-are icons in rounded boxes, muted until hovered; the AI Chat panel has the
-same kind of tab and a muted title. Clicking a panel's shown tab focuses it,
+are icons in rounded boxes, muted until hovered; the AI Chat panel has no
+tab or title (ADR-039). Clicking a panel's shown tab focuses it,
 as Obsidian's tab headers do.
 `TocHighlightAllMatches = false` highlights only the current entry, as in 3.6
 (upstream: every entry on the current page and its parents, always). With

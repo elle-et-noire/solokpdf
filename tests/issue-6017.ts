@@ -1,6 +1,5 @@
 // #6017: A checkbox in the AI chat panel used a different
-// background than the rest of the panel. The close-button size is a DPI
-// issue covered by #5979 (and the header now uses the window's DPI).
+// background than the rest of the panel.
 //
 // Run: bun tests/issue-6017.ts [--no-build]
 

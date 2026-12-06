@@ -368,9 +368,6 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
     // providers (Claude Code, Grok Build, OpenAI Codex), see AIChatPanel.cpp
     HWND hwndAiChatBox = nullptr;
     UINT_PTR aiChatBoxSubclassId = 0;
-    VirtText* aiChatLabel = nullptr;
-    // HBox(label, close button), the panel's header row
-    HBox* aiChatHeader = nullptr;
     VirtRoot* aiChatRoot = nullptr;
     DropDown* aiChatProviderCombo = nullptr;
     DropDown* aiChatSessionCombo = nullptr;

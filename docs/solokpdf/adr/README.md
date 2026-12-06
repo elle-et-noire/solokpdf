@@ -45,6 +45,7 @@ SolokPDF Win32 版のエンジンの役割分担、文書の所有権、互換�
 | [ADR-036 AI Chat の資料を 1 PDF 1 行で示し、送信を入力欄に置く](036-chat-pdf-rows.md)                  | Accepted   |
 | [ADR-037 キー割り当ては設定画面の Hotkeys で編集し、その場で適用する](037-edit-hotkeys-in-settings.md) | Accepted   |
 | [ADR-038 注釈の一覧をサイドバーの Annotations ビューに置く](038-list-annotations-in-sidebar.md)        | Accepted   |
+| [ADR-039 AI Chat のパネルに見出しの行を置かない](039-chat-panel-without-header.md)                     | Accepted   |
 
 既存判断の根拠、見送り理由、検証結果と残件は[設計判断の棚卸し](inventory.md)を参照してください。
 

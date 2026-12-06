@@ -302,27 +302,6 @@ static void ReplayChatLog(MainWindow* win, AIChatTabState* st, int from = 0) {
     }
 }
 
-// --- Panel title ---
-
-static void UpdateAIChatPanelTitle(MainWindow* win, int labelDx) {
-    if (!win->aiChatLabel) {
-        return;
-    }
-    auto* chat = CurrentChat(win);
-    Str title = chat ? chat->sessionTitle : Str{};
-
-    PlatformFont* font = win->aiChatLabel->font;
-    if (!font) {
-        font = GetDefaultGuiFont(true, false);
-    }
-    if (labelDx <= 0 && win->hwndAiChatBox) {
-        labelDx = HwndClientRect(win->hwndAiChatBox).dx;
-    }
-    int maxDx = AIChatLabelMaxTextDx(labelDx);
-    TempStr label = title ? AIChatFitPanelTitleTemp(font, StrL("AI Chat · "), title, maxDx) : StrL("AI Chat");
-    win->aiChatLabel->SetText(label);
-}
-
 // --- Layout ---
 
 using ChatEditMode = MainWindow::ChatEditMode;
@@ -370,7 +349,6 @@ static void LayoutAIChatBox(MainWindow* win) {
     }
 
     UpdateChatEditMode(win);
-    UpdateAIChatPanelTitle(win, rc.dx);
     win->aiChatModelCombo->maxDx = rc.dx;
     win->aiChatApprovalCombo->maxDx = rc.dx;
     int rowsDx = win->aiChatSourceScroll->lastBounds.dx;
@@ -606,24 +584,6 @@ static void StyleChatToggle(VirtIconButton* button, const char* icon) {
     button->SetColor(kColIconBtnBgHover, ThemeHoverColorOn(bg));
 }
 
-#if defined(SOLOKPDF_PDFIUM)
-static void StyleChatTab(VirtIconButton* tab) {
-    int size = RoundUp(DpiScale(16), 4);
-    Color selBg = ThemeSelectionBg(ThemeChromeColor());
-    tab->padding = DpiScaledInsets(6, 6);
-    tab->highlightRadius = DpiScale(8);
-    tab->pixmapSelected =
-        GetCachedPixmapForSvg(Str(gIconAIChat), size, size, ThemeSelectionText(selBg, ThemeWindowTextColor()), selBg);
-    tab->pixmap = tab->pixmapSelected;
-    tab->SetColor(kColIconBtnBgHover, ThemeHoverColorOn(ThemeChromeColor()));
-    tab->SetColor(kColIconBtnBgSelected, selBg);
-}
-
-static void OnChatTabClick(MainWindow* win, VirtMouseEvent*) {
-    HwndSendCommand(win->hwndFrame, CmdAIChatFocusInput);
-}
-#endif
-
 static void StyleChatSourceRow(AIChatSourceRow* row);
 
 // Send / Stop sits in the input's bottom-right corner, as in ChatGPT and Claude:
@@ -677,11 +637,6 @@ static void PaintSendOverInput(MainWindow* win, HDC given) {
 
 static void UpdateChatIcons(MainWindow* win) {
     DpiSetFromHwnd(win->hwndAiChatBox);
-#if defined(SOLOKPDF_PDFIUM)
-    if (auto* tab = win->aiChatHeader ? AsVirtIconButton(win->aiChatHeader->LayoutChildAt(0)) : nullptr) {
-        StyleChatTab(tab);
-    }
-#endif
     const char* rename = str::Eq(win->aiChatRenameBtn->name, kChatSaveName) ? gIconSave : gIconEditAnnotations;
     StyleChatButton(win->aiChatRenameBtn, rename);
     StyleChatButton(win->aiChatDetailsBtn, gIconHelpCircle);
@@ -2725,7 +2680,8 @@ static void AddChatQuestion(MainWindow* win, AIChatTabState* chat, AIChatPromptW
         RestoreChatEvent(chat, StrL("user"), question, {});
     }
     SyncChatViews(chat, win, from);
-    UpdateAIChatPanelTitle(win, 0);
+    // the first question names the conversation: show it in the drop-down now
+    if (win->uiState.aiChatVisible) PopulateSessionCombo(win);
 }
 
 static void SubmitPreparedChat(MainWindow* win, AIChatTabState* chat, AIChatTurnDraft* draft) {
@@ -3058,8 +3014,6 @@ void RestoreAIChatInputFocus(MainWindow* win) {
     }
 }
 
-static void CloseAIChatPanelFromLabel(MainWindow* win);
-
 static void SelectChatProvider(MainWindow* win) {
     int selected = CbGetCurrentSelection(win->aiChatProviderCombo);
     if (selected < 0 || selected == win->aiChatProvider) return;
@@ -3095,7 +3049,7 @@ static LRESULT CALLBACK WndProcAIChatBox(HWND hwnd, UINT msg, WPARAM wp, LPARAM 
     if (msg == WM_MOUSEWHEEL && ChatRowsWheel(win, wp, lp)) {
         return 0;
     }
-    // the panel header (label + close button) is a virtual control tree, so
+    // the panel's buttons and PDF rows are a virtual control tree, so
     // this window paints it (background included) and hands it its input
     if (VirtHostOnMessage(hwnd, win->aiChatRoot, msg, wp, lp, res, ThemeChromeColor())) {
         return res;
@@ -3527,11 +3481,6 @@ void UpdateAIChatTheme(MainWindow* win) {
     if (!win || !win->hwndAiChatBox) {
         return;
     }
-    Color panelCol = ThemeChromeColor();
-    Color txtCol = ThemeWindowTextColor();
-#if defined(SOLOKPDF_PDFIUM)
-    if (win->aiChatLabel) win->aiChatLabel->SetColor(kColText, ThemeMutedTextOn(panelCol));
-#endif
     // the panel is created after the frame-wide dark mode pass, so its
     // controls (e.g. the checkbox) need their own subclass + theme pass
     DarkModeApplyToChildControls(win->hwndAiChatBox);
@@ -3564,25 +3513,6 @@ void CreateAIChatPanel(MainWindow* win) {
     }
 
     PlatformFont* font = GetAppFont();
-
-    // label
-    PlatformFont* labelFont = GetAppSidebarLabelFont();
-    auto header = NewLabelWithClose(win->hwndAiChatBox, labelFont, MkFunc0(CloseAIChatPanelFromLabel, win));
-    win->aiChatLabel = header.label;
-    win->aiChatHeader = header.box;
-#if defined(SOLOKPDF_PDFIUM)
-    {
-        auto* tab = new VirtIconButton();
-        tab->isSelected = true;
-        tab->SetTooltip(StrL("AI Chat"));
-        tab->onClick = MkFunc1(OnChatTabClick, win);
-        HBox* box = header.box;
-        box->AddChild(tab);
-        boxElementInfo e = box->children[len(box->children) - 1];
-        VecRemoveAt(box->children, len(box->children) - 1);
-        VecInsertAt(box->children, 0, e);
-    }
-#endif
 
     // session combo
     {
@@ -3710,7 +3640,6 @@ void CreateAIChatPanel(MainWindow* win) {
     {
         auto* vbox = new VBox();
         vbox->alignCross = CrossAxisAlign::Stretch;
-        vbox->AddChild(win->aiChatHeader);
         vbox->AddChild(win->aiChatProviderCombo);
         auto* sessionRow = new HBox();
         sessionRow->alignCross = CrossAxisAlign::Stretch;
@@ -3762,8 +3691,6 @@ void UpdateAIChatDpi(MainWindow* win, int dpi) {
         return;
     }
     PlatformFont* font = GetAppFontForDpi(dpi);
-    PlatformFont* labelFont = GetAppSidebarLabelFontForDpi(dpi);
-    win->aiChatLabel->font = labelFont;
     win->aiChatProviderCombo->SetFont(font);
     win->aiChatSessionCombo->SetFont(font);
     win->aiChatSessionName->SetFont(font);
@@ -3783,15 +3710,11 @@ void UpdateAIChatDpi(MainWindow* win, int dpi) {
     win->aiChatEditLabel->font = font;
     StyleChatControls(win);
     UpdateChatIcons(win);
-    if (win->aiChatHeader && win->aiChatHeader->ChildrenCount() > 1) {
-        int last = win->aiChatHeader->ChildrenCount() - 1;
-        ApplyLabelWithCloseDpi(win->aiChatLabel, AsVirtCloseButton(win->aiChatHeader->LayoutChildAt(last)), dpi);
-    }
     RelayoutAIChatPanel(win);
     HwndInvalidate(win->hwndAiChatBox, true);
 }
 
-static void CloseAIChatPanelFromLabel(MainWindow* win) {
+static void HideChatPanel(MainWindow* win) {
     win->uiState.aiChatVisible = false;
     UpdateChatProgress(win);
     UpdateBackgroundChat(win);
@@ -3812,7 +3735,7 @@ void ToggleDocumentChat(MainWindow* win) {
     if (!win->hwndAiChatBox || !IsAIChatAvailable()) return;
     if (BringChatForward(win)) return;
     if (win->uiState.aiChatVisible) {
-        CloseAIChatPanelFromLabel(win);
+        HideChatPanel(win);
         return;
     }
     AIChatProvider* current = CurrentProvider(win);
@@ -3874,7 +3797,7 @@ void OnAIChatToggle(MainWindow* win, int providerId) {
     }
     if (win->uiState.aiChatVisible && win->aiChatProvider == providerId) {
         if (!BringChatForward(win)) {
-            CloseAIChatPanelFromLabel(win);
+            HideChatPanel(win);
         }
         return;
     }
@@ -3902,7 +3825,6 @@ static void ShowConversation(MainWindow* win) {
     if (!win->hwndAiChatBox || !win->uiState.aiChatVisible) return;
     auto* chat = CurrentChat(win);
     if (!chat) return;
-    UpdateAIChatPanelTitle(win, 0);
     PopulateSessionCombo(win);
     ShowChatDraft(win);
     WebViewClearChat(win);
@@ -3943,9 +3865,7 @@ void DestroyAIChatPanel(MainWindow* win) {
     // the layout owns the virtual controls the root points at, so it goes first
     delete win->aiChatRoot;
     win->aiChatRoot = nullptr;
-    win->aiChatHeader = nullptr;
     win->aiChatWebViewSlot = nullptr;
-    win->aiChatLabel = nullptr;
     win->aiChatProviderCombo = nullptr;
     win->aiChatSessionCombo = nullptr;
     VecReset(win->aiChatSessions);

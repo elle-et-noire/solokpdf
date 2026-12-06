@@ -1809,50 +1809,6 @@ bool AIChatRunCapture(Str cmdLine, int timeoutMs, str::Builder& out) {
     return true;
 }
 
-constexpr int kAIChatLabelCloseBtnDx = 16;
-constexpr int kAIChatLabelCloseBtnSpaceDx = 8;
-constexpr int kAIChatLabelPadX = 2;
-
-int AIChatLabelMaxTextDx(int labelDx) {
-    int padX = DpiScale(kAIChatLabelPadX);
-    int btnDx = DpiScale(kAIChatLabelCloseBtnDx);
-    int spaceDx = DpiScale(kAIChatLabelCloseBtnSpaceDx);
-    int maxDx = labelDx - btnDx - spaceDx - (2 * padX);
-    return maxDx > 0 ? maxDx : 0;
-}
-
-TempStr AIChatFitPanelTitleTemp(PlatformFont* font, Str prefix, Str docName, int maxDx) {
-    TempStr full = str::JoinTemp(prefix, docName);
-    if (maxDx <= 0) {
-        return full;
-    }
-    Size sz = PlatformFontMeasureText(font, full);
-    if (sz.dx <= maxDx) {
-        return full;
-    }
-
-    int nRunes = utf8StrLen((u8*)docName.s);
-    if (nRunes < 0) {
-        return full;
-    }
-
-    TempStr best = str::JoinTemp(prefix, ShortenStringUtf8Temp(docName, 1));
-    int lo = 1;
-    int hi = nRunes;
-    while (lo <= hi) {
-        int mid = (lo + hi) / 2;
-        TempStr trial = str::JoinTemp(prefix, ShortenStringUtf8Temp(docName, mid));
-        sz = PlatformFontMeasureText(font, trial);
-        if (sz.dx <= maxDx) {
-            best = trial;
-            lo = mid + 1;
-        } else {
-            hi = mid - 1;
-        }
-    }
-    return best;
-}
-
 #endif
 
 TempStr AIChatGenerateSessionIdTemp() {

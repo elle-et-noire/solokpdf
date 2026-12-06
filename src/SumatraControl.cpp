@@ -546,13 +546,6 @@ static TempStr DpiResultTemp(Str action, int* exitCodeOut) {
         return finish(1);
     }
     MainWindow* win = gWindows[0];
-    int aiClose = 0;
-    if (win->aiChatHeader && win->aiChatHeader->ChildrenCount() > 1) {
-        int last = win->aiChatHeader->ChildrenCount() - 1;
-        if (VirtCloseButton* b = AsVirtCloseButton(win->aiChatHeader->LayoutChildAt(last))) {
-            aiClose = b->idealSize.dy;
-        }
-    }
     int findH = FindWindowFontHeight(win);
     if (findH <= 0) {
         findH = FindBarFontHeight(win);
@@ -561,15 +554,14 @@ static TempStr DpiResultTemp(Str action, int* exitCodeOut) {
     SidebarPanel* top = win->sidebarPanel;
     SidebarPanel* bottom = win->favoritesTabPanel;
     out.Append(
-        fmt("frame=%d current=%d home=%d tocIcon=%d tocEdit=%d tocSearch=%d favHeader=%d aiLabel=%d aiInput=%d "
-            "aiAdd=%d aiClose=%d find=%d findBarDy=%d\n",
+        fmt("frame=%d current=%d home=%d tocIcon=%d tocEdit=%d tocSearch=%d favHeader=%d aiInput=%d aiAdd=%d "
+            "find=%d findBarDy=%d\n",
             win->frameDpi, DpiGet(), FontHeight(win->homeSearch ? win->homeSearch->GetFont() : nullptr),
             top ? top->viewBtns[(int)SidebarView::Bookmarks]->GetIdealSize().dy : 0,
             FontHeight(win->tocFilterEdit ? win->tocFilterEdit->GetFont() : nullptr),
             top ? top->searchBtn->GetIdealSize().dy : 0, bottom ? bottom->headerStrut->dy : 0,
-            FontHeight(win->aiChatLabel ? win->aiChatLabel->font : nullptr),
             FontHeight(win->aiChatInput ? win->aiChatInput->GetFont() : nullptr),
-            win->aiChatAddSource ? win->aiChatAddSource->GetIdealSize().dy : 0, aiClose, findH, findBarDy));
+            win->aiChatAddSource ? win->aiChatAddSource->GetIdealSize().dy : 0, findH, findBarDy));
     return finish(0);
 }
 

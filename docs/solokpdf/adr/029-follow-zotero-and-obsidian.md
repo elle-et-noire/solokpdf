@@ -23,7 +23,7 @@ SolokPDF Win32 の閲覧画面を、ツールバーは Zotero 7 のリーダー�
 - 狭い窓では ADR-013 に従い、使う頻度の低いボタンからメニューへ譲る。閲覧中の注釈ツールは主なボタンが残した幅だけを使い、入りきらないものはドロップダウンに回す。ツールが一つでも隠れる間はドロップダウンのボタンを表示し、入らなければ主なボタンを譲らせる。主なボタンを譲らせるのは、配置中のツールか表示中の保存のボタンのためだけとする（ADR-031）。
 - 操作のアイコンは Lucide（ISC）を、使う図柄だけ `ext/` に取り込み、Obsidian と同じ 24 単位で線幅 1.75 で描く。タイトルバーの窓のボタンと、Lucide に対応する図柄がない操作は図柄を保ち、同じ線幅で描く。上流の構成は従来のアイコンを保つ。
 - アイコンは普段は控えめな文字色で描き、ホバーで本文の文字色にする。タイトルバー、タブ、パネルの閉じるボタンと追加ボタンも同じにする。押されている状態と選択中は ADR-026 の強調色の塗りとする。
-- パネル（サイドバーのビュー、AI Chat）は上端にアイコンのタブを置く。タブと項目の行は、ホバーと選択を角の丸い塗りで示し、行の間隔を広げる。パネルの見出しは控えめな文字色にする。
+- パネル（サイドバーのビュー）は上端にアイコンのタブを置く。タブと項目の行は、ホバーと選択を角の丸い塗りで示し、行の間隔を広げる。パネルの見出しは控えめな文字色にする。AI Chat のパネルは見出しの行を置かない（2026-12-07 に [ADR-039](039-chat-panel-without-header.md) で置き換え）。
 - タブは、選択中のタブを角の丸い上端で帯から立ち上げ、ほかのタブは帯に置いて題名を控えめな文字色にする。ホバーは角の丸い淡い塗りとする。スクロールバーのつまみは、普段はバーの中央の角の丸い細い棒とし、ホバーで Windows の太いバーにする。
 
 `ToolbarCustomLayout` が指定されている場合は、利用者の並びと折り返しを従来どおり保つ。既定の並びを書き出せるよう、群の間の伸びる空き `Spacer` とページの表示 `PageView` を名前に加え、`Spacer` を含む並びは既定と同じ形と寸法で一段に保つ。
@@ -52,6 +52,7 @@ SolokPDF Win32 の閲覧画面を、ツールバーは Zotero 7 のリーダー�
 - 注釈ツールを表示する条件。 [ADR-031 の決定](031-annotate-without-mode.md#決定)（[ADR-030](030-show-annotation-tools.md) と [ADR-027](027-swap-chrome-content.md) を置き換え）
 - 操作面の色と境界線。 [ADR-028 の決定](028-draw-chrome-as-canvas.md#決定)
 - サイドバーの見出しの閉じるボタンと目次の検索。 [ADR-032 の決定](032-show-outline-search-on-request.md#決定)
+- AI Chat のパネルの見出し。 [ADR-039 の決定](039-chat-panel-without-header.md#決定)
 
 ## 参照
 
@@ -63,5 +64,5 @@ SolokPDF Win32 の閲覧画面を、ツールバーは Zotero 7 のリーダー�
 - 既定の並び `gSolokToolbarButtons`、注釈ツール `gPdfAnnotationButtons`、色のボタン `AnnotColorMenuId`。 [ToolbarCommon.cpp](../../../src/shared/ToolbarCommon.cpp)
 - 注釈ツールの表示と編集の開始、色のボタン、狭い窓で譲るボタン。`SetPdfAnnotationsToolbarVisible`、`PickAnnotTool`、`ToolbarColorButton`、`FitAnnotationTools`。 [Toolbar.cpp](../../../src/Toolbar.cpp)
 - アイコン。 [SvgIcons.cpp](../../../src/shared/SvgIcons.cpp)
-- パネル。`UpdateViewIcons`。 [SidebarPanel.cpp](../../../src/SidebarPanel.cpp) · `VirtTree::Paint`。 [VirtTree.cpp](../../../src/VirtTree.cpp) · `StyleChatTab`。 [AIChatPanel.cpp](../../../src/AIChatPanel.cpp)
+- パネル。`UpdateViewIcons`。 [SidebarPanel.cpp](../../../src/SidebarPanel.cpp) · `VirtTree::Paint`。 [VirtTree.cpp](../../../src/VirtTree.cpp)
 - タブとスクロールバー。`TabCtrl::Paint`。 [TabsCtrl.cpp](../../../src/gui/win/TabsCtrl.cpp) · `DrawRestingThumb`。 [OverlayScrollbar.cpp](../../../src/OverlayScrollbar.cpp)

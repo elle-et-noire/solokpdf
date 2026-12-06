@@ -348,8 +348,6 @@ void AIChatTerminateProcess(void* hProcess);
 
 TempStr AIChatGenerateSessionIdTemp();
 TempStr AIChatFormatSessionIdTemp(const u8* bytes);
-int AIChatLabelMaxTextDx(int labelDx);
-TempStr AIChatFitPanelTitleTemp(PlatformFont* font, Str prefix, Str docName, int maxDx);
 
 AIChatBackend AIChatGetTabPanelOpen(WindowTab* tab);
 void AIChatSetTabPanelOpen(WindowTab* tab, AIChatBackend backend);
