@@ -141,7 +141,8 @@ Debug and prerelease builds also show Debug.
   its tooltip names the document it writes to. Undo and Redo are in the Edit
   menu, not on the toolbar. Tools that don't fit go in a ⌄ drop-down, Save
   and the most used first. While reading the tools take only the room the
-  main buttons leave; in Edit PDF the default toolbar first hides Print,
+  main buttons leave, except for the ⌄, which a main button makes room for
+  when any tool is hidden; in Edit PDF the default toolbar first hides Print,
   Open, read aloud, page view, toggle zoom, AI Chat and sidebar so that all
   tools fit (ADR-029); zoom and the page arrows give way only so the
   drop-down and the first tool fit. Shape tools are available under **Tools →

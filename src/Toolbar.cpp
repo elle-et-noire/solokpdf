@@ -3127,10 +3127,10 @@ static bool YieldNextMainButtons(ToolbarVirt* tb, int& next, int end = -1) {
 }
 
 // The tools take what the main buttons leave of their last row, by
-// AnnotToolRank(); the overflow button offers the rest. If not even it and
-// the first tool fit, main buttons in kYieldToAnnotTools make room. The row
-// never grows, so the document doesn't move when Edit PDF toggles. Returns
-// true if any visibility changed.
+// AnnotToolRank(); the overflow button offers the rest. Main buttons in
+// kYieldToAnnotTools make room for it, and while editing for the first tool.
+// The row never grows, so the document doesn't move when Edit PDF toggles.
+// Returns true if any visibility changed.
 static bool FitAnnotationTools(MainWindow* win, int rowDx) {
     ToolbarVirt* tb = win ? win->toolbarVirt : nullptr;
     if (!tb || !tb->buttonRow || !tb->annotationSep || !tb->annotationMore) {
@@ -3163,7 +3163,6 @@ static bool FitAnnotationTools(MainWindow* win, int rowDx) {
         while (row->MinIntrinsicHeight(rowDx) > tb->rowDy && YieldNextMainButtons(tb, nextYield)) {
         }
     }
-    int mainYielded = len(tb->yieldedItems);
 
     // the available tools, by rank
     Vec<int> order;
@@ -3185,6 +3184,20 @@ static bool FitAnnotationTools(MainWindow* win, int rowDx) {
             ShowAnnotSeparators(tb);
             return row->MinIntrinsicHeight(rowDx) <= dy;
         };
+        // yields main buttons until the row fits; if they can't make it fit,
+        // none of them yield
+        auto yieldUntilFits = [&](int end) {
+            int from = len(tb->yieldedItems);
+            int fromYield = nextYield;
+            while (!fits() && YieldNextMainButtons(tb, nextYield, end)) {
+            }
+            if (fits()) {
+                return true;
+            }
+            RestoreYielded(tb, from);
+            nextYield = fromYield;
+            return false;
+        };
         SetShown(tb->annotationSep, true);
         for (int i : order) {
             SetShown(tb->annotationItems[i], true);
@@ -3194,23 +3207,20 @@ static bool FitAnnotationTools(MainWindow* win, int rowDx) {
         // Reading doesn't: the tools take only the room left (ADR-029)
         bool makeRoom = tb->editingShown;
         if (tb->grouped && makeRoom && !fits()) {
-            int fromYield = nextYield;
-            while (!fits() && YieldNextMainButtons(tb, nextYield, kYieldGroupedForAllTools)) {
-            }
-            if (!fits()) {
-                RestoreYielded(tb, mainYielded);
-                nextYield = fromYield;
-            }
+            yieldUntilFits(kYieldGroupedForAllTools);
         }
         if (!fits()) {
             for (int i : order) {
                 SetShown(tb->annotationItems[i], false);
             }
+            // the overflow button always stays reachable, taking a main
+            // button's place if need be (ADR-013); the first tool joins it
+            // when there's room, made for it only while editing
+            VirtCtrl* first = tb->annotationItems[order[0]];
             SetShown(tb->annotationMore, true);
-            SetShown(tb->annotationItems[order[0]], true);
-            while (makeRoom && !fits() && YieldNextMainButtons(tb, nextYield)) {
-            }
-            if (fits()) {
+            SetShown(first, true);
+            bool firstFits = makeRoom ? yieldUntilFits(-1) : fits();
+            if (firstFits) {
                 for (int i = 1; i < len(order); i++) {
                     SetShown(tb->annotationItems[order[i]], true);
                     if (!fits()) {
@@ -3218,11 +3228,12 @@ static bool FitAnnotationTools(MainWindow* win, int rowDx) {
                     }
                 }
             } else {
-                // too narrow for any: the menus have them (ADR-013)
-                RestoreYielded(tb, mainYielded);
-                SetShown(tb->annotationSep, false);
-                SetShown(tb->annotationMore, false);
-                SetShown(tb->annotationItems[order[0]], false);
+                SetShown(first, false);
+                if (!yieldUntilFits(-1)) {
+                    // too narrow for even it: the menus have them (ADR-013)
+                    SetShown(tb->annotationSep, false);
+                    SetShown(tb->annotationMore, false);
+                }
             }
             ShowAnnotSeparators(tb);
         }
