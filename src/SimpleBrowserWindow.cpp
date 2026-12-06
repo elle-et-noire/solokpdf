@@ -177,7 +177,6 @@ HWND SimpleBrowserWindow::Create(const SimpleBrowserCreateArgs& args) {
     // LayoutControls sizes the nav row to its natural height and the webview
     // into the leftover client area, not a full-client DoLayout
     autoLayout = false;
-    // the page's surface: the main window's background
     surface = WinSurface::Main;
     Color backgroundColor = ThemeWindowBackgroundColor();
     // Set the colors before creating the HWND so its first paint cannot fall

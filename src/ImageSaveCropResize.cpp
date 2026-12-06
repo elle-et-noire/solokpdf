@@ -514,7 +514,6 @@ static void ImageEditApplyFont(ImageEditWindow* ew) {
     };
     setVirtFont(ew->staticPathLabel);
     setVirtFont(ew->staticInfoLabel);
-    // the buttons' height and padding follow the font and DPI
     int dpi = DpiGetForHwnd(ew->hwnd);
     VirtButton* buttons[] = {ew->btnBrowse, ew->btnSave, ew->btnCrop, ew->btnResize, ew->btnCopy};
     for (VirtButton* b : buttons) {
@@ -1626,7 +1625,6 @@ void ImageEditWindow::OnDpiChanged(WindowBase::DpiChangedEvent* ev) {
     ev->didHandle = true;
 }
 
-// the host's flavor of dark mode, on creation and on every theme change
 void ImageEditWindow::ApplyDarkMode() {
     if (gImageEditHost.ApplyDarkMode) {
         gImageEditHost.ApplyDarkMode(hwnd);
@@ -2057,7 +2055,6 @@ void ImageEditWindow::WndProc(WindowBase::WndProcEvent* ev) {
     }
 }
 
-// the strip's buttons are the redrawn dialogs' ones
 static ImageEditButton* NewImageEditButton(ImageEditWindow* ew, Str text, const VirtMouseHandler& onClick,
                                            CtrlButton kind) {
     auto* b = new ImageEditButton(Str{}, ew->font);

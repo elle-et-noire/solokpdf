@@ -704,7 +704,6 @@ CommonEdit AdvancedSettingsWnd::EditorForRow(int rowIdx) const {
     return model->rows[rowIdx].sectionIdx == commonSectionIdx || edit == CommonEdit::Theme ? edit : CommonEdit::None;
 }
 
-// the closed drop-down, as tall as a field, centered on the value's row
 static Rect CenterDropDownIn(DropDown* dd, Rect r) {
     int dy = HwndWindowRect(dd->hwnd).dy;
     r.y += std::max(r.dy - dy, 0) / 2;
@@ -1508,7 +1507,6 @@ bool AdvancedSettingsWnd::Create(MainWindow* mainWin) {
     vbox->alignMain = MainAxisAlign::MainStart;
     vbox->alignCross = CrossAxisAlign::Stretch;
 
-    // the filter line: a bordered edit with the count at its right end, over a hairline
     {
         auto* c = NewDlgBorderedEdit(hwnd, DlgUiFont(kAdvQueryFontPx), Tr("Filter settings"));
         c->maxDx = 150;
@@ -2070,7 +2068,6 @@ TempStr AdvSettingsRowsResultTemp(Str action, int arg, int* exitCodeOut) {
     // whole rows, so the strip below the last one is background and must stay
     // that way however far the list is scrolled
     Rect cr = lb->ContentRectInWindow();
-    // the first row of the setting being edited, if any
     int editRow = -1;
     int nRows = wnd->model && wnd->editItemIdx >= 0 ? len(wnd->model->rows) : 0;
     for (int i = 0; i < nRows; i++) {

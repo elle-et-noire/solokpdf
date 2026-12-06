@@ -1009,7 +1009,6 @@ bool CommandPaletteWnd::Create(MainWindow* win, Str prefix, int smartTabAdvance)
         args.className = WStrL(L"SumatraCommandPalette");
         args.floating = true;
         args.font = GetFont();
-        // a floating surface above the canvas, through every theme refresh
         surface = WinSurface::Raised;
         CreateCustom(args);
     }
@@ -1025,7 +1024,6 @@ bool CommandPaletteWnd::Create(MainWindow* win, Str prefix, int smartTabAdvance)
     vbox->alignMain = MainAxisAlign::MainStart;
     vbox->alignCross = CrossAxisAlign::Stretch;
 
-    // the query line: a bordered edit over a hairline
     {
         Edit::CreateArgs args;
         args.parent = hwnd;

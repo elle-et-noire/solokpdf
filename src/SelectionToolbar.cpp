@@ -506,7 +506,6 @@ static void ShowSelectionToolbarNow(MainWindow* win) {
     tb->lastPlaced = Rect();
     PositionToolbar(tb, sel);
     tb->host->Show(true);
-    // placed again when the canvas moves or resizes, goes with it or its document
     AnchorArgs anchorArgs;
     anchorArgs.anchor = win->hwndCanvas;
     anchorArgs.dismiss = MkFunc0(HideSelectionToolbar, win);

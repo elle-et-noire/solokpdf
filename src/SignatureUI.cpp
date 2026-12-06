@@ -342,7 +342,6 @@ int SigBarDy(MainWindow* win) {
     return DpiScaleByDpi(DpiGetForHwnd(win->hwndFrame), kSigBarDy);
 }
 
-// the chrome, or a warning color while a signature is invalid or has problems
 static void SigBarColors(SigVerdict verdict, Color& bg, Color& txt) {
     bg = ThemeChromeColor();
     txt = ThemeWindowTextColor();
@@ -352,7 +351,6 @@ static void SigBarColors(SigVerdict verdict, Color& bg, Color& txt) {
     }
 }
 
-// what the bar shows for the current document, shown or not
 Color SigBarBgColor(MainWindow* win) {
     PdfSigResult* res = CurrentSignatures(win);
     SigVerdict verdict = res ? OverallVerdict(res->sum) : SigVerdict::Valid;

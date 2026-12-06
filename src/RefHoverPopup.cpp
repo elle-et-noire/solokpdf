@@ -196,7 +196,6 @@ void RefHoverShowPopup(RefHoverState* s, Point screenPt) {
 
     SetWindowPos(s->hwndPopup, AppWindowZOrder(s->hwndPopup, HWND_TOPMOST), x, y, popupW, popupH,
                  SWP_NOACTIVATE | SWP_SHOWWINDOW);
-    // moves with the canvas, goes with it or its document
     AnchorArgs anchorArgs;
     anchorArgs.anchor = s->hwndCanvas;
     anchorArgs.dismiss = MkFunc0(DismissRefHover, s);

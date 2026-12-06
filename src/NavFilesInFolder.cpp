@@ -519,7 +519,6 @@ void NavFilesInFolderWnd::BeginEditPath() {
     EditSelectAll(dirEdit);
 }
 
-// the field at its own height, centered on the label
 Rect NavFilesInFolderWnd::PathEditRect() {
     Rect r = dirLabel->VisibleRectInWindow();
     int dy = dirEdit->GetIdealSize().dy;

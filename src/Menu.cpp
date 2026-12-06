@@ -2365,7 +2365,6 @@ static void PaintNativeMenuBarItem(MainWindow* win, UAHDRAWMENUITEM* udmi) {
         flags |= DT_HIDEPREFIX;
     }
 
-    // the theme draws the text in the menu font
     HTHEME theme = OpenThemeData(win->hwndFrame, VSCLASS_MENU);
     if (!theme) {
         SetBkMode(hdc, TRANSPARENT);

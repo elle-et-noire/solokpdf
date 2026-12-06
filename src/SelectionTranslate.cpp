@@ -242,7 +242,6 @@ void SelectionTranslateWnd::UpdateFont() {
             w->font = font;
         }
     }
-    // the buttons' height and padding follow the font and DPI
     int dpi = DpiGetForHwnd(hwnd);
     ApplyCtrlStyle(btnTranslate, CtrlSurface::Dialog, font, dpi);
     ApplyCtrlStyle(btnClose, CtrlSurface::Dialog, font, dpi);

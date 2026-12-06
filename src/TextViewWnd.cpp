@@ -15,7 +15,6 @@
 #include "SumatraConfig.h"
 #include "base/Win.h"
 
-// the read-only field's distance from the window's edges
 constexpr int kTextViewPadDip = 8;
 
 struct TextViewWnd : WindowBase {

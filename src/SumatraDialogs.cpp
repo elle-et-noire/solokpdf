@@ -192,7 +192,6 @@ void PrintAdvancedSetPage(PROPSHEETPAGE* psp) {
     }
 }
 
-// A redrawn dialog's button: the chrome's push button on the dialog's surface.
 // The primary one is the default action, which Enter clicks
 VirtButton* NewDlgButton(HWND hwndForDpi, Str text, PlatformFont* font, CtrlButton kind) {
     DpiSetFromHwnd(hwndForDpi);
@@ -317,7 +316,6 @@ void PaintDlgListRow(Gfx* gfx, Rect rc, int dpi, bool selected, Color& bg, Color
     }
 }
 
-// Draw the optional metadata at the opposite end of the row.
 void DrawDlgListItem(VirtListBox* lb, Gfx* gfx, Rect rc, bool selected, Str text, Str meta) {
     Color colBg = lb->GetColor(kColListBg);
     Color colText = lb->GetColor(kColListText);
@@ -386,7 +384,6 @@ Edit* NewDlgBorderedEdit(HWND parent, PlatformFont* font, Str cue) {
     return e;
 }
 
-// a chrome field on the dialog's surface, as tall as its drop-downs
 Edit* NewDlgEdit(HWND parent, PlatformFont* font, Str text, int idealChars) {
     Edit::CreateArgs args;
     args.parent = parent;

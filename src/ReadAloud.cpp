@@ -305,7 +305,6 @@ void ReadAloudPlaybackBar::SyncLabels() {
 void ReadAloudPlaybackBar::SyncColors() {
     Color colBg = ThemeNotificationsBackgroundColor();
     Color colTxt = ThemeNotificationsTextColor();
-    // outlined buttons that light up like the toolbar's
     Color colBorder = ThemeEdgeColor();
     Color colBtnBg = colBg;
     Color colBtnHover = ThemeHoverColorOn(colBg);
@@ -392,7 +391,6 @@ ReadAloudPlaybackBar* ReadAloudPlaybackBarEnsure(MainWindow* win) {
     if (!win->readAloudPlaybackBar) {
         auto* bar = new ReadAloudPlaybackBar();
         bar->Create(win->hwndCanvas);
-        // spans the bottom of the canvas: placed again when it moves or resizes
         AnchorArgs anchorArgs;
         anchorArgs.anchor = win->hwndCanvas;
         anchorArgs.dismiss = MkFunc0(ReadAloudPlaybackBarHide, win);

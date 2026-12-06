@@ -272,7 +272,6 @@ void ReadingAutoScrollBar::SyncColors() {
     Color colBg = ThemeNotificationsBackgroundColor();
     Color colTxt = ThemeNotificationsTextColor();
     Color colMuted = ThemeWindowDarkerTextColor();
-    // outlined buttons that light up like the toolbar's
     Color colBorder = ThemeEdgeColor();
     Color colBtnBg = colBg;
     Color colBtnHover = ThemeHoverColorOn(colBg);
@@ -345,7 +344,6 @@ ReadingAutoScrollBar* BarEnsure(MainWindow* win) {
     if (!win->readingAutoScrollBar) {
         auto* bar = new ReadingAutoScrollBar();
         bar->Create(win->hwndCanvas);
-        // spans the bottom of the canvas: placed again when it moves or resizes
         AnchorArgs anchorArgs;
         anchorArgs.anchor = win->hwndCanvas;
         anchorArgs.dismiss = MkFunc0(ReadingAutoScrollHideBar, win);

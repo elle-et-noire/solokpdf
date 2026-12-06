@@ -417,7 +417,6 @@ MergeGrid::MergeGrid(MergePdfWnd* wnd, MergeSources* sources, PlatformFont* font
 
 MergeGrid::~MergeGrid() = default;
 
-// the cells' sizes and spacing at dpi
 void MergeGrid::SetDpi(int newDpi) {
     dpi = newDpi;
     thumbDx = DpiScaleByDpi(dpi, kThumbDx);
@@ -428,8 +427,6 @@ void MergeGrid::SetDpi(int newDpi) {
     padding = {pad, pad, pad, pad};
 }
 
-// the cells follow the new scale and the thumbnails, rendered for the old
-// cells, are rendered again
 void MergeGrid::ScaleForDpi(int fromDpi, int toDpi) {
     VirtListBox::ScaleForDpi(fromDpi, toDpi);
     SetDpi(toDpi);
@@ -1796,7 +1793,6 @@ bool InsertPosWnd::Create(HWND owner, Str what, int n, int afterPage) {
     rbAfter = NewRadio(Tr("&After page"), hasPage, false);
     HBox* rowAfter = addRow(rbAfter);
 
-    // the page's field, then the count, muted
     Edit::CreateArgs eargs;
     eargs.parent = hwnd;
     eargs.font = fontText;
@@ -2340,7 +2336,6 @@ TempStr MergePdfResultTemp(Str action, Str arg, int n, int* exitCodeOut) {
         out.Append(fmt("%d:%d,%d,%d,%d:%d,%d,%d,%d;", i, r.x + origin.x, r.y + origin.y, r.dx, r.dy, b.x + origin.x,
                        b.y + origin.y, b.dx, b.dy));
     }
-    // the first page's rendered thumbnail, 0x0 until it is
     Pixmap* thumb = len(grid->items) > 0 ? grid->items[0].src->thumbs[ThumbIdx(grid->items[0])] : nullptr;
     bool rendered = thumb && thumb != kRenderFailed;
     out.Append(fmt(" thumb=%dx%d", rendered ? thumb->width : 0, rendered ? thumb->height : 0));

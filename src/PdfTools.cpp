@@ -341,7 +341,6 @@ VirtText* PdfToolDialog::NewLabel(Str s, PlatformFont* font, TextRole role, int 
     return t;
 }
 
-// a chrome field on the dialog's surface
 Edit* PdfToolDialog::NewEdit(Str text, PlatformFont* font, bool isPassword) {
     Edit::CreateArgs args;
     args.parent = hwnd;

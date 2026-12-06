@@ -164,7 +164,6 @@ VirtText* PDFScriptWnd::NewLabel(Str s, PlatformFont* font, Color col, int dy, i
     return t;
 }
 
-// a chrome field: an argument, the script or its output
 Edit* PDFScriptWnd::NewEdit(Str text, PlatformFont* font, ControlRole role, bool isMultiLine) {
     Edit::CreateArgs args;
     args.parent = hwnd;

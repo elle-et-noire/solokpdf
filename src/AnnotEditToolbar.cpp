@@ -2120,7 +2120,6 @@ void UpdateAnnotEditToolbar(MainWindow* win) {
     tb->lastAnnotBounds = bounds;
     LayoutToolbar(tb, items);
     PositionToolbar(tb, bounds);
-    // placed again when the canvas moves or resizes, goes with it or its document
     AnchorArgs anchorArgs;
     anchorArgs.anchor = win->hwndCanvas;
     anchorArgs.dismiss = MkFunc0(HideAnnotEditToolbar, win);

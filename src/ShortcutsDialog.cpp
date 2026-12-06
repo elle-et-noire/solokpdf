@@ -483,7 +483,6 @@ void ShortcutsWnd::OnOk(VirtMouseEvent*) {
     ApplySettingsChanges();
 }
 
-// a popup's dark mode, on creation and on every theme change
 void ShortcutsWnd::ApplyDarkMode() {
     DarkModeReapplyToPopupWindow(hwnd);
 }

@@ -406,7 +406,6 @@ bool ShowAnnotationTextPopup(MainWindow* win, Annotation* annot) {
     // the card has the whole text; the one-line tooltip would cover it
     win->DeleteToolTip();
     popup->host->Show(true);
-    // placed again when the canvas moves or resizes, goes with it or its document
     AnchorArgs anchorArgs;
     anchorArgs.anchor = win->hwndCanvas;
     anchorArgs.dismiss = MkFunc0(HideAnnotationTextPopup, win);

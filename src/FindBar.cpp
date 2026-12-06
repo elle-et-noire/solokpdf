@@ -184,7 +184,6 @@ void FindBarWnd::CreateButtons() {
     UpdateButtonIcons();
 }
 
-// a popup's dark mode, as at creation, when a theme refresh re-applies it
 void FindBarWnd::ApplyDarkMode() {
     DarkModeReapplyToPopupWindow(hwnd);
 }
@@ -199,7 +198,6 @@ bool FindBarWnd::Create(MainWindow* mainWin) {
     // Layout() sizes the HWND to content; don't let WM_SIZE DoLayout first
     autoLayout = false;
 
-    // a flyout over the document (PositionFindBar())
     surface = WinSurface::Raised;
     auto colTxt = ThemeWindowTextColor();
 

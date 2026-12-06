@@ -93,7 +93,6 @@ void LayersCtrl::DrawRow(DrawItemEvent* ev) {
     int pad = DpiScaleByDpi(dpi, kLayerPadDx);
     int x = r.x + pad + (row->depth * DpiScaleByDpi(dpi, kLayerIndentDx));
     if (row->kind != PdfLayerKind::Label) {
-        // the chrome's check box or radio button; a locked layer's is disabled
         int boxDx = DpiScaleByDpi(dpi, kCtrlCheckDip);
         Rect box = {x, r.y + ((r.dy - boxDx) / 2), boxDx, boxDx};
         CtrlMetrics m = GetCtrlMetrics(CtrlRole::Field, font, dpi);
