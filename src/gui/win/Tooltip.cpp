@@ -139,59 +139,28 @@ static Size TooltipGetBubbleSize(HWND hwndTT, HWND owner, int id) {
     return {LOWORD(lr), HIWORD(lr)};
 }
 
-// TTF_ABSOLUTE disables the tooltip control's own edge-flip, so a wide
-// annotation / link tip at the right (or bottom) of the screen was clipped
-// (issue #6002). Shift (x,y) so a tip of size tipSz stays in the work area.
-static void ClampTipPosToWorkArea(int& x, int& y, Size tipSz) {
-    if (tipSz.dx <= 0 || tipSz.dy <= 0) {
-        return;
-    }
-    HMONITOR mon = MonitorFromPoint(POINT{x, y}, MONITOR_DEFAULTTONEAREST);
+// Where a tip of size tipSz goes for the cursor at pt: below and right of it,
+// else above it. It never covers the cursor: a click there would land on the
+// tip instead of the control under it. TTF_ABSOLUTE disables the tooltip
+// control's own edge-flip, so this keeps it in the work area (issue #6002).
+static Point TipPosNearCursor(Point pt, Size tipSz) {
+    constexpr int kBelowDx = 12;
+    constexpr int kBelowDy = 18;
+    constexpr int kAboveGap = 4;
+    Point pos{pt.x + kBelowDx, pt.y + kBelowDy};
     MONITORINFO mi{sizeof(mi)};
-    if (!GetMonitorInfoW(mon, &mi)) {
-        return;
+    HMONITOR mon = MonitorFromPoint(POINT{pt.x, pt.y}, MONITOR_DEFAULTTONEAREST);
+    if (tipSz.dx <= 0 || tipSz.dy <= 0 || !GetMonitorInfoW(mon, &mi)) {
+        return pos;
     }
     RECT wa = mi.rcWork;
-    if (x + tipSz.dx > wa.right) {
-        x = wa.right - tipSz.dx;
+    // below or above the cursor, a tip shifted left still doesn't cover it
+    pos.x = std::max<int>(std::min<int>(pos.x, wa.right - tipSz.dx), wa.left);
+    if (pos.y + tipSz.dy > wa.bottom) {
+        pos.y = pt.y - kAboveGap - tipSz.dy;
     }
-    x = std::max<LONG>(x, wa.left);
-    if (y + tipSz.dy > wa.bottom) {
-        y = wa.bottom - tipSz.dy;
-    }
-    y = std::max<LONG>(y, wa.top);
-}
-
-static void TooltipMoveOntoWorkArea(HWND hwndTT) {
-    if (!hwndTT) {
-        return;
-    }
-    RECT wr;
-    if (!GetWindowRect(hwndTT, &wr)) {
-        return;
-    }
-    int x = wr.left;
-    int y = wr.top;
-    Size sz{wr.right - wr.left, wr.bottom - wr.top};
-    ClampTipPosToWorkArea(x, y, sz);
-    if (x != wr.left || y != wr.top) {
-        SetWindowPos(hwndTT, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
-    }
-}
-
-static void TooltipTrackActivateAtScreen(HWND hwndTT, HWND owner, int id, int screenX, int screenY) {
-    if (!hwndTT || !owner || id == 0) {
-        return;
-    }
-    SendMessageW(hwndTT, TTM_TRACKPOSITION, 0, MAKELPARAM(screenX, screenY));
-    TOOLINFOW ti = {};
-    ti.cbSize = sizeof(ti);
-    ti.hwnd = owner;
-    ti.uId = (UINT_PTR)id;
-    ti.uFlags = kTrackToolFlags;
-    SendMessageW(hwndTT, TTM_TRACKACTIVATE, TRUE, (LPARAM)&ti);
-    // TTM_GETBUBBLESIZE can be 0 before the first show; use the real window.
-    TooltipMoveOntoWorkArea(hwndTT);
+    pos.y = std::max<int>(pos.y, wa.top);
+    return pos;
 }
 
 static void TooltipTrackActivateAtCursor(HWND hwndTT, HWND owner, int id) {
@@ -199,11 +168,32 @@ static void TooltipTrackActivateAtCursor(HWND hwndTT, HWND owner, int id) {
         return;
     }
     Point pt = GetCursorPosition();
-    // Slight offset so the tip is not under the cursor hot-spot.
-    int x = pt.x + 12;
-    int y = pt.y + 18;
-    ClampTipPosToWorkArea(x, y, TooltipGetBubbleSize(hwndTT, owner, id));
-    TooltipTrackActivateAtScreen(hwndTT, owner, id, x, y);
+    Point pos = TipPosNearCursor(pt, TooltipGetBubbleSize(hwndTT, owner, id));
+    SendMessageW(hwndTT, TTM_TRACKPOSITION, 0, MAKELPARAM(pos.x, pos.y));
+    TOOLINFOW ti = {};
+    ti.cbSize = sizeof(ti);
+    ti.hwnd = owner;
+    ti.uId = (UINT_PTR)id;
+    ti.uFlags = kTrackToolFlags;
+    SendMessageW(hwndTT, TTM_TRACKACTIVATE, TRUE, (LPARAM)&ti);
+    // TTM_GETBUBBLESIZE can be 0 before the first show: place it by the real window
+    RECT wr;
+    if (!GetWindowRect(hwndTT, &wr)) {
+        return;
+    }
+    Point real = TipPosNearCursor(pt, {wr.right - wr.left, wr.bottom - wr.top});
+    if (real.x != wr.left || real.y != wr.top) {
+        SetWindowPos(hwndTT, nullptr, real.x, real.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+}
+
+// A tip shows over the control it describes: clicks go through it to the
+// window below. Tracking tips don't do that by themselves, TTF_TRANSPARENT or not.
+static void TipWndProc(Tooltip*, ControlBase::WndProcEvent* ev) {
+    if (ev->msg == WM_NCHITTEST) {
+        ev->result = HTTRANSPARENT;
+        ev->didHandle = true;
+    }
 }
 
 static void DeleteTip(Tooltip* tt) {
@@ -240,6 +230,7 @@ HWND Tooltip::Create(const CreateArgs& args) {
 
     parent = args.parent;
     dismiss = args.dismiss;
+    onWndProc = MkFunc1(TipWndProc, this);
 
     ControlBase::CreateControl(cargs);
     SetDelayTime(TTDT_AUTOPOP, 32767);

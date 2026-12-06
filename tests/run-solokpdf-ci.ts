@@ -4,6 +4,7 @@ import { setTestWindowLayout } from "./winapi.ts";
 import { treeTests } from "./run-solokpdf-trees.ts";
 import { testit as documentJs } from "./ad-hoc-pdfium-document-js.ts";
 import { testit as aiChatConversations } from "./ai-chat-conversations.ts";
+import { testit as tooltipClickThrough } from "./tooltip-click-through.ts";
 import { testit as catalogLayout } from "./ad-hoc-pdfium-catalog-layout.ts";
 import { testit as dates } from "./ad-hoc-pdfium-dates.ts";
 import { testit as coexist } from "./ad-hoc-solok-coexist.ts";
@@ -135,6 +136,7 @@ const tests: NamedTest[] = [
   ["ad-hoc-pdfium-source-lifetime", sourceLifetime],
   ["lint-app-input", lintAppInput],
   ["ai-chat-conversations", aiChatConversations],
+  ["tooltip-click-through", tooltipClickThrough],
   ["issue-6464-no-home-default", testNoHomeDefault],
   ["ad-hoc-sidebar-tree-bars", sidebarTreeBars],
   ["sidebar-legacy-panels", sidebarLegacyPanels],
