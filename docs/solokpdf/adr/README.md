@@ -40,6 +40,8 @@ SolokPDF Win32 版のエンジンの役割分担、文書の所有権、互換�
 | [ADR-031 注釈の追加と編集にモードを設けない](031-annotate-without-mode.md)                     | Accepted   |
 | [ADR-032 サイドバーの目次検索は求めたときだけ表示する](032-show-outline-search-on-request.md)  | Accepted   |
 | [ADR-033 設定画面を分類と行で示し、変更をその場で適用する](033-apply-settings-at-once.md)      | Accepted   |
+| [ADR-034 Claude Code を pdftoppm のない PATH で起動する](034-hide-pdftoppm-from-claude.md)     | Accepted   |
+| [ADR-035 文書の目次を Outline と呼ぶ](035-name-toc-outline.md)                                 | Accepted   |
 
 既存判断の根拠、見送り理由、検証結果と残件は[設計判断の棚卸し](inventory.md)を参照してください。
 
