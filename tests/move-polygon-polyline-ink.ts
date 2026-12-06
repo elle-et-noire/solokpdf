@@ -133,8 +133,7 @@ export async function testit(): Promise<void> {
 
     const before = await dumpShapes(client);
     for (const type of ["Polygon", "PolyLine", "Ink"]) {
-      // a drag leaves the annotation selected, and a selected one locks the
-      // mouse to itself, so the next drag would only deselect it
+      // a drag leaves the annotation selected; start each type with none selected
       await pressEscape(frame);
       const start = requireShape(before.shapes, type, before.raw);
       await dragAnnot(canvas, start);
