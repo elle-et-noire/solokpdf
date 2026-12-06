@@ -19,7 +19,7 @@ Debug and prerelease builds also show Debug.
   contains other sidebar and toolbar controls. Bookmark titles wrap by default.
 - The default toolbar follows Zotero 7's reader (ADR-029): one row with a left
   group (sidebar | zoom out, zoom in, toggle zoom | page view, read aloud |
-  page arrows and page box), Edit PDF and the annotation tools centered, and
+  page arrows and page box), the annotation tools centered, and
   a right group (Open, Print | search, AI Chat). Icons are Lucide's, drawn
   as Obsidian draws them: a 1.75-unit stroke at 20 DIP, muted at rest and in
   the text color when hovered. Cells are 40 DIP square with a 32 DIP hover
@@ -27,7 +27,7 @@ Debug and prerelease builds also show Debug.
   their panel is open; Page View is a drop-down of page layouts and
   rotation. In a narrow window Print, Open, read aloud, page view, toggle
   zoom, AI Chat, zoom, the page arrows and finally the sidebar button make
-  room; the page box, search and Edit PDF stay. Go To offers history Back and
+  room; the page box, search and the tools' ⌄ stay. Go To offers history Back and
   Forward.
   Custom toolbars keep upstream's look and can wrap onto additional rows;
   `ToolbarCustomLayout` also takes `PageView` and `Spacer` (a flexible gap),
@@ -54,7 +54,7 @@ Debug and prerelease builds also show Debug.
   its query and view buttons.
 - Home keeps the toolbar row but shows only the buttons that work without a
   document, such as the sidebar and Open; the page box, page arrows,
-  zoom and search are hidden rather than disabled (ADR-030) and keep their
+  zoom and search are hidden rather than disabled (ADR-031) and keep their
   places, so switching between Home and a document doesn't move anything.
 - Tools starts with Command Palette. It also contains Selection, Read Aloud,
   PDF Operations and Measurement. **Save Trimmed Pages As…**
@@ -107,7 +107,7 @@ Debug and prerelease builds also show Debug.
   and page-count limits.
 - Right-click a sidebar header to switch to an available view, close the panel
   or toggle sidebar auto-hide. The header also offers the current view's settings.
-- The sidebar is one panel (ADR-030). Its view icons and the Bookmarks,
+- The sidebar is one panel (ADR-031). Its view icons and the Bookmarks,
   Thumbnails, Favorites, Signatures and Layers commands switch what it shows;
   the command of the shown view closes it. Upstream stacks up to three panels.
   Settings saved with stacked panels open each document of the next session
@@ -133,21 +133,30 @@ Debug and prerelease builds also show Debug.
   and the button stays pressed while it is open (ADR-029); it used to sit on
   the toolbar row, where it covered the AI Chat panel's top. Without the
   toolbar it goes at the window's top right.
-- The Edit PDF tools are in the toolbar row whenever the document takes
-  annotations, not only in Edit PDF (ADR-030); picking one turns Edit PDF on.
-  They never add a row, so turning Edit PDF on or off doesn't move the
-  sidebar or the document. They group markup and notes, then a color button:
-  a disc of the color the tool in use makes annotations in, whose drop-down
-  sets it. Save shows while editing or while there are edits to save, and
-  its tooltip names the document it writes to. Undo and Redo are in the Edit
-  menu, not on the toolbar. Tools that don't fit go in a ⌄ drop-down, Save
-  and the most used first. While reading the tools take only the room the
-  main buttons leave, except for the ⌄, which a main button makes room for
-  when any tool is hidden; in Edit PDF the default toolbar first hides Print,
-  Open, read aloud, page view, toggle zoom and AI Chat so that all
-  tools fit (ADR-029); zoom, the page arrows and the sidebar button give
-  way only so the drop-down and the first tool fit. Shape tools are available under **Tools →
-  Annotations → Shapes**.
+- Annotating has no mode (ADR-031; upstream and ng: Edit PDF). The
+  annotation tools are in the toolbar row whenever the document takes
+  annotations, and picking one starts placing it. They never add a row, so
+  starting or ending an edit doesn't move the sidebar or the document. They
+  group markup and notes, then a color button: a disc of the color the tool
+  in use makes annotations in, whose drop-down sets it. Save shows while
+  there are edits to save, and its tooltip names the document it writes to.
+  Undo and Redo are in the Edit menu, not on the toolbar. Tools that don't
+  fit go in a ⌄ drop-down, Save and the most used first. The tools take only
+  the room the main buttons leave, except for the ⌄, which a main button
+  makes room for when any tool is hidden, and for the tool being placed or,
+  with none, Save, which main buttons give way to in ADR-013's order. Shape
+  tools are available under **Tools → Annotations → Shapes**.
+- A click on an annotation selects it; a drag that starts on a highlight,
+  underline, squiggly or strike-out selects text instead. Shapes, notes,
+  stamps and ink are selected and moved by a drag. Over a link, the click
+  goes to the annotation and Ctrl+click follows the link. Esc drops the tool
+  being placed or deselects the annotation; only an Esc with neither quits
+  under EscToExit. A new annotation is selected, except markup made from
+  selected text without Shift+A. Whether an annotation is under the click
+  comes from PDFium, so a click elsewhere doesn't load the MuPDF editor.
+  There is no hover card; Show Comment in an annotation's context menu
+  opens its comment. `CmdToggleEditPDF` does nothing, and settings,
+  shortcuts and toolbar layouts naming it still load.
 - While a tool is being placed its button shows selected; clicking it again,
   like Esc, ends the placement. The other tools and their color drop-downs
   stay disabled until then, so a click can't act mid-placement.
@@ -464,7 +473,7 @@ or 3/5 of a window too narrow for that, and the sidebar may drop below its
 panel open too, the two share what the document leaves, in proportion to
 their widths and each at least 150 DIP. If that leaves no room for both,
 the panel opened last stays and the other is hidden but stays open
-(ADR-030): it comes back when the window grows or its command is used
+(ADR-031): it comes back when the window grows or its command is used
 again, which hides the other one. `SidebarDx` and `AIChatSidebarDx` keep
 the widths the user chose, which come back when the window grows. Upstream kept 200 px for the
 document and saved the narrowed width as the new choice.
@@ -478,8 +487,8 @@ the full tree. The row, blank space and header menus offer current-item
 highlighting, page labels and title wrapping.
 
 A hovered toolbar or sidebar button is filled with a gray step of its surface
-(`ThemeHoverColorOn`); a toggled-on one (the shown sidebar view, Edit PDF, the
-zoom mode) takes the accent's selection fill (ADR-026, see
+(`ThemeHoverColorOn`); a toggled-on one (the shown sidebar view, the tool
+being placed, the zoom mode) takes the accent's selection fill (ADR-026, see
 [Selection colors](#selection-colors)) and keeps it under the mouse (upstream:
 it took the hover color).
 
@@ -605,8 +614,8 @@ show; the border alone separates there. High contrast mode has no shadow, as
 Windows. Upstream's toolbar has none; E89 gave it the tab strip's color, the
 receding window-frame layer.
 Every other floating surface (the command palette, the find bar, toolbar
-drop-downs, Home's About hover, the citation preview, the Edit PDF hover card
-and the comment card) has the system's soft drop shadow (`CS_DROPSHADOW`,
+drop-downs, Home's About hover, the citation preview and the comment
+card) has the system's soft drop shadow (`CS_DROPSHADOW`,
 set in one place, `kFloatingClassStyle`), so it reads as raised on any
 canvas; on Light the raised color is the canvas's white.
 Combo box lists, menus and tooltips are system windows with their own shadow.
@@ -851,8 +860,8 @@ cover the canvas's bars instead of the bars covering them.
 ## Popups over a window
 
 Popups that belong to a window inside the frame (the toolbar's hover
-drop-down, Home's About hover, the canvas tip, the citation hover and the
-Edit PDF hover card) move with it when the frame or the window moves, and go
+drop-down, Home's About hover, the canvas tip and the citation hover) move
+with it when the frame or the window moves, and go
 when it hides or the canvas shows another tab or document (upstream: they
 stay at their screen place). A tip shown at the
 cursor goes when the cursor leaves the canvas. The overlay toolbar stays up
@@ -880,7 +889,7 @@ closes and the edit commits (E139), and the focus stays in that window, as
 after a click there without a minimize. With another app active, the restore
 doesn't take the focus: the popup gets it back when the window is activated
 (E142). Hovers (the
-toolbar drop-down, About hover, citation hover and Edit PDF hover card) go with
+toolbar drop-down, About hover and citation hover) go with
 the minimize, as they do when another window activates (E124). The floating
 find window, the annotation list and the window's other popups that don't sit
 next to a control follow the same rules: back where they were, with their focus,

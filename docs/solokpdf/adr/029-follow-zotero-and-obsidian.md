@@ -18,9 +18,9 @@ date: "2026-12-06"
 
 SolokPDF Win32 の閲覧画面を、ツールバーは Zotero 7 のリーダー、アイコンとパネルと全体の雰囲気は Obsidian にそろえる。
 
-- ツールバーは一段三群とする。左群はサイドバーの開閉 | ズームアウト、ズームイン、表示倍率の切り替え | ページの表示、読み上げ | 前のページ、次のページ、ページ番号欄と総ページ数とする。中央群は Edit PDF の切り替え、注釈ツール、色のボタンとし、左群と右群の間の中央に置く。右群は Open と Print | 検索、右パネル（AI Chat）の開閉とする。検索ボタンはボタンの下に浮かぶ検索欄を開く。ツールバーと本文の間には線を引かない（ADR-028）。
-- 注釈ツールは、文書が注釈を受け付ける間、編集中でなくても中央群に表示する。ツールを選ぶと Edit PDF に入る。色のボタンは使用中のツールの色を丸で示し、そのツールの色を選ぶドロップダウンを開く。保存のボタンは編集中か未保存の編集がある間だけ表示し、保存・別名保存・破棄に一度で届く。元に戻す・やり直すはツールバーから外し、Edit メニューとキー割当に残す。表示の規則は [ADR-030 の決定](030-show-annotation-tools.md#決定) で定める。
-- 狭い窓では ADR-013 に従い、使う頻度の低いボタンからメニューへ譲る。閲覧中の注釈ツールは主なボタンが残した幅だけを使い、入りきらないものはドロップダウンに回す。ツールが一つでも隠れる間はドロップダウンのボタンを表示し、入らなければ主なボタンを譲らせる。Edit PDF の間は、ズームとページ送りより前に譲るボタンで注釈ツールをすべて表示できればそうする。
+- ツールバーは一段三群とする。左群はサイドバーの開閉 | ズームアウト、ズームイン、表示倍率の切り替え | ページの表示、読み上げ | 前のページ、次のページ、ページ番号欄と総ページ数とする。中央群は注釈ツール、色のボタンとし、左群と右群の間の中央に置く。右群は Open と Print | 検索、右パネル（AI Chat）の開閉とする。検索ボタンはボタンの下に浮かぶ検索欄を開く。ツールバーと本文の間には線を引かない（ADR-028）。
+- 注釈ツールは、文書が注釈を受け付ける間、中央群に表示する。ツールを選ぶと注釈を付けられる。色のボタンは使用中のツールの色を丸で示し、そのツールの色を選ぶドロップダウンを開く。保存のボタンは未保存の編集がある間だけ表示し、保存・別名保存・破棄に一度で届く。元に戻す・やり直すはツールバーから外し、Edit メニューとキー割当に残す。表示の規則は [ADR-031 の決定](031-annotate-without-mode.md#決定) で定める。
+- 狭い窓では ADR-013 に従い、使う頻度の低いボタンからメニューへ譲る。閲覧中の注釈ツールは主なボタンが残した幅だけを使い、入りきらないものはドロップダウンに回す。ツールが一つでも隠れる間はドロップダウンのボタンを表示し、入らなければ主なボタンを譲らせる。主なボタンを譲らせるのは、配置中のツールか表示中の保存のボタンのためだけとする（ADR-031）。
 - 操作のアイコンは Lucide（ISC）を、使う図柄だけ `ext/` に取り込み、Obsidian と同じ 24 単位で線幅 1.75 で描く。タイトルバーの窓のボタンと、Lucide に対応する図柄がない操作は図柄を保ち、同じ線幅で描く。上流の構成は従来のアイコンを保つ。
 - アイコンは普段は控えめな文字色で描き、ホバーで本文の文字色にする。タイトルバー、タブ、パネルの閉じるボタンと追加ボタンも同じにする。押されている状態と選択中は ADR-026 の強調色の塗りとする。
 - パネル（サイドバーのビュー、AI Chat）は上端にアイコンのタブを置く。タブと項目の行は、ホバーと選択を角の丸い塗りで示し、行の間隔を広げる。パネルの見出しは控えめな文字色にする。
@@ -30,7 +30,7 @@ SolokPDF Win32 の閲覧画面を、ツールバーは Zotero 7 のリーダー�
 
 ## 影響
 
-- 注釈ツールと色に閲覧中から一度で届く。ツールを選んだときに Edit PDF に入るため、編集の開始と保存・破棄の規則（ADR-002）は従来どおり働く。注釈の一覧の読み込みは編集を始めるまで行わない。
+- 注釈ツールと色に閲覧中から一度で届く。保存・破棄の規則（ADR-002）は従来どおり働く。注釈の編集機能の読み込みは、ツールを選ぶか注釈を操作するまで行わない。
 - 狭い窓では閲覧中の注釈ツールがドロップダウンに回り、主なボタンはドロップダウンのボタンの分だけ譲る。
 - 普段のアイコンと見出しが控えめになるため、ホバーしたものと選択中のものが目立つ。控えめな文字色も文字のコントラストの下限を満たす。
 - 行の高さが増えるため、目次とお気に入りに一度に表示できる行が減る。
@@ -49,14 +49,14 @@ SolokPDF Win32 の閲覧画面を、ツールバーは Zotero 7 のリーダー�
 - 未保存の編集を守る規則。 [ADR-002 の決定](002-protect-unsaved-pdf-edits.md#決定)
 - アイコンの系統と寸法の基準のうち、ツールバーとアイコンについてはこの ADR で定める。 [ADR-024 の決定](024-align-reader-controls.md#決定)
 - 選択と使用中の状態の色。 [ADR-026 の決定](026-mark-states-with-accent.md#決定)
-- 注釈ツールを表示する条件。 [ADR-030 の決定](030-show-annotation-tools.md#決定)（[ADR-027](027-swap-chrome-content.md) を置き換え）
+- 注釈ツールを表示する条件。 [ADR-031 の決定](031-annotate-without-mode.md#決定)（[ADR-030](030-show-annotation-tools.md) と [ADR-027](027-swap-chrome-content.md) を置き換え）
 - 操作面の色と境界線。 [ADR-028 の決定](028-draw-chrome-as-canvas.md#決定)
 
 ## 参照
 
 2026-12-06 に所有者の依頼を、Zotero 7 のリーダーの公開ソース（`zotero/reader` の `toolbar.js`、参照のみ）、Obsidian の公開画面とドキュメントと照合した。
 
-2026-12-06 に `588fa68a1`、`3d10e1e51`、`86b91b1d7`、`b8fbace53` で実装し、Win32 Debug 版を非表示デスクトップで Light と Dark、100%、幅 1400 と 430 DIP で、閲覧画面（サイドバーと AI Chat を開いた状態）、ツールを選んだ編集中、Home を撮影した。次のテストが成功することを確かめた。 [toolbar-wrap.ts](../../../tests/toolbar-wrap.ts) · [annot-undo-redo.ts](../../../tests/annot-undo-redo.ts) · [annot-color-dropdown.ts](../../../tests/annot-color-dropdown.ts) · [toolbar-hover-dropdown.ts](../../../tests/toolbar-hover-dropdown.ts) · [create-annot-enters-edit-mode.ts](../../../tests/create-annot-enters-edit-mode.ts) · [ad-hoc-caption-glyphs.ts](../../../tests/ad-hoc-caption-glyphs.ts) · [ad-hoc-e101-physical-moves.ts](../../../tests/ad-hoc-e101-physical-moves.ts) · [toc-hover-colors.ts](../../../tests/toc-hover-colors.ts) · [sidebar-theme-colors.ts](../../../tests/sidebar-theme-colors.ts) · [overlay-scrollbar-theme.ts](../../../tests/overlay-scrollbar-theme.ts)
+2026-12-06 に `588fa68a1`、`3d10e1e51`、`86b91b1d7`、`b8fbace53` で実装し、Win32 Debug 版を非表示デスクトップで Light と Dark、100%、幅 1400 と 430 DIP で、閲覧画面（サイドバーと AI Chat を開いた状態）、ツールを選んだ編集中、Home を撮影した。次のテストが成功することを確かめた。 [toolbar-wrap.ts](../../../tests/toolbar-wrap.ts) · [annot-undo-redo.ts](../../../tests/annot-undo-redo.ts) · [annot-color-dropdown.ts](../../../tests/annot-color-dropdown.ts) · [toolbar-hover-dropdown.ts](../../../tests/toolbar-hover-dropdown.ts) · `create-annot-enters-edit-mode.ts`（ADR-031 で削除） · [ad-hoc-caption-glyphs.ts](../../../tests/ad-hoc-caption-glyphs.ts) · [ad-hoc-e101-physical-moves.ts](../../../tests/ad-hoc-e101-physical-moves.ts) · [toc-hover-colors.ts](../../../tests/toc-hover-colors.ts) · [sidebar-theme-colors.ts](../../../tests/sidebar-theme-colors.ts) · [overlay-scrollbar-theme.ts](../../../tests/overlay-scrollbar-theme.ts)
 
 - Lucide。 [lucide-icons/lucide](https://github.com/lucide-icons/lucide) · [LucideIcons.h](../../../ext/lucide/LucideIcons.h)
 - 既定の並び `gSolokToolbarButtons`、注釈ツール `gPdfAnnotationButtons`、色のボタン `AnnotColorMenuId`。 [ToolbarCommon.cpp](../../../src/shared/ToolbarCommon.cpp)

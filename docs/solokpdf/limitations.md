@@ -260,7 +260,7 @@ between abort checks have no established duration bound.
   for them in the background, a few pages at a time, so its popup can come
   seconds later on a long document; hover reads text a page needs MuPDF for
   (widget text, missing Unicode) as PDFium's partial text, without the editor.
-  A user action (link click, image drag, context menu, Edit PDF click, form
+  A user action (link click, image drag, context menu, annotation click, form
   field click, turning on keyboard link hints or following one, a press or
   double-click on text, Tab between form fields, read aloud at the cursor) cancels the
   renders that may hold the lock and waits for it instead, so it finds what it
@@ -442,12 +442,13 @@ between abort checks have no established duration bound.
   links take priority over overlapping comments. The markup diagnostic reads all
   pages. `issue-5329` passes on both engines after seeding the active settings
   file; annotation tooltips include authors when enabled (B26, B63).
-- Annotation lists (command palette, annotation list, Edit PDF mode) load the editor only
+- Annotation lists (command palette, annotation list, a picked tool) load the editor only
   when the open's byte scan finds an annotation other than links and widgets, or the editor
   is already loaded. Files of 32 MiB or more aren't scanned and still load it; so may an
   encrypted file with object streams (E68, `ad-hoc-pdfium-palette-editor`). The same gate
   keeps annotation hit tests (the command palette or a context menu with the cursor on a
-  page) from loading it (E69).
+  page) from loading it (E69). A click on a page loads it only when PDFium's annotation
+  rectangles (other than links, popups and widgets) contain the click (ADR-031).
 - Applying redactions on a PDFium tab rewrites pages in the already loaded
   MuPDF editor and, as on MuPDF tabs, leaves the file unsaved and the step
   undoable. Until Save reloads the tab, PDFium draws, extracts text and lists

@@ -402,9 +402,9 @@ Dumps that report a popup shown (`visible=1`, `floatVisible=1`, the annotation
 toolbar's `annotEditToolbar visible=1`) read
 `HwndIsOnScreen()`: a popup hidden with its minimized frame reads hidden there,
 though its owner sees it shown. A failed step prints what the app logged meanwhile. A link tip, citation popup, I-beam, form field
-cursor, plain-text citation and Edit PDF annotation hover while a render holds
+cursor, plain-text citation and annotation hover while a render holds
 the page's lock, on both engines: `ad-hoc-e120-busy-hover` (E122); link
-and image context menus, image drag, Edit PDF click, link click, text
+and image context menus, image drag, annotation click, link click, text
 press-drag and double-click, form field click and Tab under the same lock:
 `ad-hoc-e123-busy-actions` (E127). `ad-hoc-e128-busy-render` parks a real
 render at its cancellation check (`park-render`) instead of holding the lock:
@@ -807,6 +807,12 @@ Controlled Win32 tests send window messages and set an app-local cursor through
 clicks. Two screen coordinates set the position; a request without arguments
 clears it. The response is the position. The override works even when a controlled run saves
 settings without `-for-testing`; it never moves the Windows pointer.
+
+Annotating has no mode (ADR-031). A test that hovers, clicks or lists existing
+annotations calls `prepareAnnotEditing(client)` in `tests/win-automation.ts`
+first: it loads the current document's annotations, as picking a tool does.
+`annot-no-edit-mode` checks that a click away from annotations leaves the
+editor unloaded.
 
 With `-for-testing`, app windows open behind other windows without activation. Dialogs and new tabs opened by tests may take focus and activate on a visible desktop; local tests use the hidden desktop, so this is acceptable.
 Tests that require foreground-only behavior activate their own frame through

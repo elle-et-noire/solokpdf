@@ -1,10 +1,12 @@
 ---
 id: "030"
-status: Accepted
+status: Superseded
 date: "2026-12-06"
 ---
 
 # ADR-030 注釈ツールを常に示し、操作の領域を増やさない
+
+2026-12-06 に [ADR-031](031-annotate-without-mode.md) が置き換えた。Edit PDF モードをなくし、ツールを選んでもモードに入らない規則に改めた。この記録のほかの規則は ADR-031 が引き継いだ。
 
 ## 背景
 
@@ -39,6 +41,7 @@ date: "2026-12-06"
 
 ## 関連 ADR
 
+- この記録を置き換えた判断。 [ADR-031 の決定](031-annotate-without-mode.md#決定)
 - 置き換えた記録。 [ADR-027](027-swap-chrome-content.md)
 - 閲覧画面の見た目とツールバーの構成。 [ADR-029 の決定](029-follow-zotero-and-obsidian.md#決定)
 - 操作のまとまりと、狭い画面での優先順位。 [ADR-013 の決定](013-group-controls-by-task.md#決定)
@@ -47,7 +50,7 @@ date: "2026-12-06"
 
 ## 参照
 
-2026-12-06 に `3d10e1e51` で実装し、Win32 Debug 版を非表示デスクトップで Light と Dark、幅 1400 と 430 DIP で、閲覧中と、ツールバーでツールを選んだ編集中を撮影した。次のテストが成功することを確かめた。 [toolbar-wrap.ts](../../../tests/toolbar-wrap.ts) · [annot-undo-redo.ts](../../../tests/annot-undo-redo.ts) · [annot-color-dropdown.ts](../../../tests/annot-color-dropdown.ts) · [create-annot-enters-edit-mode.ts](../../../tests/create-annot-enters-edit-mode.ts) · [toolbar-hover-dropdown.ts](../../../tests/toolbar-hover-dropdown.ts)
+2026-12-06 に `3d10e1e51` で実装し、Win32 Debug 版を非表示デスクトップで Light と Dark、幅 1400 と 430 DIP で、閲覧中と、ツールバーでツールを選んだ編集中を撮影した。次のテストが成功することを確かめた。 [toolbar-wrap.ts](../../../tests/toolbar-wrap.ts) · [annot-undo-redo.ts](../../../tests/annot-undo-redo.ts) · [annot-color-dropdown.ts](../../../tests/annot-color-dropdown.ts) · `create-annot-enters-edit-mode.ts`（ADR-031 で削除） · [toolbar-hover-dropdown.ts](../../../tests/toolbar-hover-dropdown.ts)
 
 - 注釈ツールの表示と編集の開始。`ToolbarUpdateStateForWindow`、`SetPdfAnnotationsToolbarVisible`、`PickAnnotTool`、`FitAnnotationTools`。 [Toolbar.cpp](../../../src/Toolbar.cpp)
 - サイドバーのパネル。`sidebarPanel`、`ShowSidebarView`。 [SidebarPanel.cpp](../../../src/SidebarPanel.cpp)

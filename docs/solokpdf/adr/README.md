@@ -36,7 +36,8 @@ SolokPDF Win32 版のエンジンの役割分担、文書の所有権、互換�
 | [ADR-027 画面の状態が変わっても操作の領域を増やさない](027-swap-chrome-content.md)             | Superseded |
 | [ADR-028 操作面を本文と同じ色で描く](028-draw-chrome-as-canvas.md)                             | Accepted   |
 | [ADR-029 閲覧画面を Zotero と Obsidian の見た目にそろえる](029-follow-zotero-and-obsidian.md)  | Accepted   |
-| [ADR-030 注釈ツールを常に示し、操作の領域を増やさない](030-show-annotation-tools.md)           | Accepted   |
+| [ADR-030 注釈ツールを常に示し、操作の領域を増やさない](030-show-annotation-tools.md)           | Superseded |
+| [ADR-031 注釈の追加と編集にモードを設けない](031-annotate-without-mode.md)                     | Accepted   |
 
 既存判断の根拠、見送り理由、検証結果と残件は[設計判断の棚卸し](inventory.md)を参照してください。
 
