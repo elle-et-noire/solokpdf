@@ -123,6 +123,7 @@ SolokPDF patches apply after upstream's numbered ones, in this order.
 | `solok-0023-pdf-drop-empty-increment` | drop an increment undo emptied, so a pending signature below it is still saved |
 | `solok-0024-pdf-copy-keep-increments` | preserve incremental xrefs when a full export needs to keep the source undoable |
 | `solok-0025-pdf-commit-signed-saves` | retain pending signatures until the staged PDF is published |
+| `solok-0026-draw-round-cap-segments` | round caps and dots keep at least 6 segments per half circle; thin ones drew as triangles, so icon dots were faint |
 
 That is the whole list: `ext/mupdf` is byte-for-byte `1.28.5` plus the
 patches in both tables, and nothing else.

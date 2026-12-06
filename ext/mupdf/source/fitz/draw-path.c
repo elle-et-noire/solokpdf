@@ -672,6 +672,9 @@ fz_add_line_join(fz_context *ctx, sctx *s, float ax, float ay, float bx, float b
 	}
 }
 
+/* segments in a round cap's half circle, however thin the line */
+#define MIN_ROUND_CAP_SEGMENTS 6
+
 static void
 do_linecap(fz_context *ctx, sctx *s, float bx, float by, fz_linecap linecap, int rev, float dlx, float dly)
 {
@@ -690,6 +693,9 @@ do_linecap(fz_context *ctx, sctx *s, float bx, float by, fz_linecap linecap, int
 		int n = ceilf(FZ_PI / (2.0f * FZ_SQRT2 * sqrtf(flatness / linewidth)));
 		float ox = bx - dlx;
 		float oy = by - dly;
+		/* a thin cap flattened to a triangle drew dots at a third of their ink */
+		if (n < MIN_ROUND_CAP_SEGMENTS)
+			n = MIN_ROUND_CAP_SEGMENTS;
 		for (i = 1; i < n; i++)
 		{
 			float theta = FZ_PI * i / n;
@@ -770,8 +776,8 @@ fz_add_line_dot(fz_context *ctx, sctx *s, float ax, float ay)
 	float oy = ay;
 	int i;
 
-	if (n < 3)
-		n = 3;
+	if (n < 2 * MIN_ROUND_CAP_SEGMENTS)
+		n = 2 * MIN_ROUND_CAP_SEGMENTS;
 	for (i = 1; i < n; i++)
 	{
 		float theta = FZ_PI * 2 * i / n;
