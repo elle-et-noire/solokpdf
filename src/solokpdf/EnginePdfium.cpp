@@ -177,6 +177,10 @@ struct PdfiumPage {
     // form widgets for hover and click hit tests, until the editor is loaded
     bool widgetsLoaded = false;
     Vec<PdfiumWidget> widgets;
+    // /Rect of the annotations MuPDF's editor lists, for click hit tests before it is loaded
+    bool annotRectsLoaded = false;
+    bool annotRectsUnknown = false;
+    Vec<RectF> annotRects;
 };
 
 struct PdfiumProfile {
@@ -2680,6 +2684,71 @@ class EnginePdfium : public EngineBase {
         FormWidgetLocked(pageNo, pos, found, cursor);
         gPdfiumLock.Unlock();
         return PageReadResult::Ready;
+    }
+
+    // Whether an annotation MuPDF's editor lists (not a link, popup or widget) has pos inside its
+    // /Rect, which holds its hit bounds, so a click elsewhere doesn't load the editor.
+    PageReadResult AnnotationBoundsAt(int pageNo, PointF pos, float padding, EngineWait wait, bool& found) override {
+        found = true;
+        if (AnnotationEditor(EditorLoad::IfLoaded)) {
+            return PageReadResult::UseEditor;
+        }
+        if (wait == EngineWait::NoWait && !gPdfiumLock.TryLock()) {
+            return PageReadResult::Pending;
+        }
+        if (wait == EngineWait::Wait) {
+            gPdfiumLock.Lock();
+        }
+        defer {
+            gPdfiumLock.Unlock();
+        };
+        PdfiumPage* info = Page(pageNo);
+        if (!info) {
+            return PageReadResult::UseEditor;
+        }
+        if (!info->annotRectsLoaded) {
+            LoadAnnotRects(pageNo, info);
+        }
+        if (info->annotRectsUnknown) {
+            return PageReadResult::UseEditor;
+        }
+        found = false;
+        for (RectF r : info->annotRects) {
+            r.Inflate(padding, padding);
+            if (r.Contains(pos)) {
+                found = true;
+                break;
+            }
+        }
+        return PageReadResult::Ready;
+    }
+
+    // Caller holds gPdfiumLock.
+    void LoadAnnotRects(int pageNo, PdfiumPage* info) {
+        FPDF_PAGE page = AcquirePage(pageNo);
+        if (!page) {
+            info->annotRectsUnknown = true;
+            return;
+        }
+        VecClear(info->annotRects);
+        int count = gPdfium.FPDFPage_GetAnnotCount(page);
+        for (int i = 0; i < count && !info->annotRectsUnknown; i++) {
+            FPDF_ANNOTATION annot = gPdfium.FPDFPage_GetAnnot(page, i);
+            if (!annot) {
+                info->annotRectsUnknown = true;
+                break;
+            }
+            FPDF_ANNOTATION_SUBTYPE subtype = gPdfium.FPDFAnnot_GetSubtype(annot);
+            bool listed = subtype != FPDF_ANNOT_LINK && subtype != FPDF_ANNOT_POPUP && subtype != FPDF_ANNOT_WIDGET;
+            FS_RECTF r{};
+            if (listed && !gPdfium.FPDFAnnot_GetRect(annot, &r)) {
+                info->annotRectsUnknown = true;
+            } else if (listed) {
+                VecAppend(info->annotRects, ToPageRect(page, info, r.left, r.bottom, r.right, r.top));
+            }
+            gPdfium.FPDFPage_CloseAnnot(annot);
+        }
+        info->annotRectsLoaded = true;
     }
 
     // Caller holds gPdfiumLock. Every widget, hidden ones too, as MuPDF lists them.

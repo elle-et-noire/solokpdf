@@ -754,6 +754,9 @@ class EngineBase {
     // form field at a page point and its hover cursor; false: ask the annotation editor
     virtual bool FormWidgetAt(int, PointF, bool&, WidgetCursorKind&) { return false; }
     virtual PageReadResult TryFormWidgetAt(int pageNo, PointF pos, bool& found, WidgetCursorKind& cursor);
+    virtual PageReadResult AnnotationBoundsAt(int, PointF, float, EngineWait, bool&) {
+        return PageReadResult::UseEditor;
+    }
     virtual bool HasPageAnnotations(int) { return true; }
     virtual bool TryHasPageAnnotations(int pageNo) { return HasPageAnnotations(pageNo); }
     // false: no page has an annotation other than links and widgets

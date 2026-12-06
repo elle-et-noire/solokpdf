@@ -14686,6 +14686,16 @@ AnnotationAt EngineAnnotationAtPos(EngineBase* engine, int pageNo, PointF pos, f
     if (engine && !engine->MayHaveAnnotations()) {
         return {};
     }
+    // nor for a point no annotation covers: a click there is reading, not editing
+    bool found = true;
+    PageReadResult read =
+        engine ? engine->AnnotationBoundsAt(pageNo, pos, padding, wait, found) : PageReadResult::UseEditor;
+    if (read == PageReadResult::Pending) {
+        return {nullptr, true};
+    }
+    if (read == PageReadResult::Ready && !found) {
+        return {};
+    }
     EngineMupdf* epdf = AnnotEngineMupdf(engine, EditorLoad::Load);
     bool busy = false;
     FzPageInfo* pi = AnnotPageInfo(epdf, pageNo, wait, &busy);
