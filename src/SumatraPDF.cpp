@@ -9976,12 +9976,13 @@ void ApplyMenuBarVisibility(MainWindow* win) {
     }
 }
 
-// AutoGenerateTOC and EngineeringDrawingEnhance in documents already open
+// AutoGenerateTOC, DisableJavaScript and EngineeringDrawingEnhance in documents already open
 static void ApplyDocumentSettings(const SettingsApplyState& before) {
     bool tocOn = !before.autoGenerateTOC && gSettings->autoGenerateTOC;
+    bool jsOff = !before.disableJavaScript && gSettings->disableJavaScript;
     auto cadMode = GetEngineeringDrawingEnhanceMode();
     bool cadChanged = before.cadEnhanceMode != (int)cadMode;
-    if (!tocOn && !cadChanged) {
+    if (!tocOn && !jsOff && !cadChanged) {
         return;
     }
     for (MainWindow* w : gWindows) {
@@ -9993,6 +9994,9 @@ static void ApplyDocumentSettings(const SettingsApplyState& before) {
             // as at load: an outline from the headings of a PDF that has none
             if (tocOn) {
                 dm->StartHeadingToc(HeadingTocStart::IfEnabled);
+            }
+            if (jsOff) {
+                EngineMupdfStopJs(dm->GetEngine());
             }
             if (cadChanged) {
                 if (cadMode != EngineeringDrawingEnhanceMode::Off) {

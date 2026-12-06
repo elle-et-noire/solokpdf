@@ -2002,11 +2002,12 @@ TempStr AdvSettingsRowsResultTemp(Str action, int arg, int* exitCodeOut) {
         HwndRepaintNow(wnd->hwnd);
         PageRowParts p = wnd->PartsOf(lbIdx);
         Rect r = wnd->rowList->ItemRect(lbIdx);
-        out.Append(fmt("category=%d ctrl=%d value=%s enabled=%d restart=%d\n", SettingCategoryOf(item->name),
+        static const char* kNoteNames[] = {"none", "restart", "reopen"};
+        out.Append(fmt("category=%d ctrl=%d value=%s enabled=%d note=%s\n", SettingCategoryOf(item->name),
                        (int)SettingCtrlFor(item), ItemValueTemp(wnd, item), SettingEnabled(item, wnd->items) ? 1 : 0,
-                       SettingNeedsRestart(item) ? 1 : 0));
-        Rect rects[] = {r, p.ctrl, p.name, p.desc, p.restart};
-        const char* rectNames[] = {"rowRect", "ctrlRect", "nameRect", "descRect", "restartRect"};
+                       Str(kNoteNames[(int)SettingNoteFor(item)])));
+        Rect rects[] = {r, p.ctrl, p.name, p.desc, p.note};
+        const char* rectNames[] = {"rowRect", "ctrlRect", "nameRect", "descRect", "noteRect"};
         for (int i = 0; i < dimofi(rects); i++) {
             Rect rc = rects[i];
             out.Append(fmt("%s=%d,%d,%d,%d ", Str(rectNames[i]), rc.x, rc.y, rc.dx, rc.dy));

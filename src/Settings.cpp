@@ -1454,4 +1454,7 @@ const StructInfo gThemesInfo = {sizeof(Themes), (u16)dimof(gThemesFields), gThem
 static_assert(dimof(gThemesFields) == 1);
 const char* gSettingsNeedingRestart[] = {"TreeFontName", "TreeFontSize", "UIFontSize", nullptr};
 
+const char* gSettingsNeedingReopen[] = {"DisableJavaScript", "AllowExternalImages", "DisableAutoLinks",
+                                        "CustomScreenDPI", nullptr};
+
 // NOLINTEND(modernize-use-designated-initializers)

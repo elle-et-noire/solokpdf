@@ -85,7 +85,13 @@ int CommonSettingCount();
 Str CommonSettingName(int i);
 TempStr SettingLabelTemp(Str name, int category);
 Str SettingDescription(SettingItem* item);
-bool SettingNeedsRestart(SettingItem* item);
+// when a setting takes effect, if not at once; shown under its description
+enum class SettingNote {
+    None,
+    Restart,
+    Reopen,
+};
+SettingNote SettingNoteFor(SettingItem* item);
 TempStr SettingGroupTemp(Str group);
 SettingCtrl SettingCtrlFor(SettingItem* item);
 SettingChoices SettingChoicesFor(SettingItem* item);

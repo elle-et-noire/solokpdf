@@ -6,7 +6,7 @@
 //   | Name                                         [ control ] |
 //   | Description, muted, wrapped to the text                   |
 //   | column                                                    |
-//   | Restart required (smaller, muted)                         |
+//   | Restart required, or Applies to documents opened after... |
 //   | Why the typed value was refused                           |
 //   |<------------- text column ------------->|gap|<- ctrl ->|
 //
@@ -61,8 +61,8 @@ struct PageRowCtx {
 struct PageRowParts {
     Rect name;
     Rect desc;
-    // "Restart required" for a setting that takes effect after a restart
-    Rect restart;
+    // when the setting takes effect, if not at once (SettingNote)
+    Rect note;
     Rect error;
     // the click target: switch, field, list or button
     Rect ctrl;

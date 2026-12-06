@@ -44,6 +44,8 @@ class Field {
   DocNote = "";
   // takes effect after a restart; Settings says so under the description
   Restart = false;
+  // reaches documents opened after the change; Settings says so too
+  Reopen = false;
   Version = "2.3";
   StructName = "";
   // see enum() / emptyMeans()
@@ -94,6 +96,10 @@ class Field {
   }
   restart(): this {
     this.Restart = true;
+    return this;
+  }
+  reopen(): this {
+    this.Reopen = true;
     return this;
   }
   // a string setting restricted to these values; the docs list them and
@@ -1358,14 +1364,16 @@ const globalPrefs: Field[] = [
   field("DefaultZoom", Str, "fit page", "Zoom used when a document opens.").docNote(
     "Valid values: fit page, fit width, fit height, fit content, fit visible or a percentage like 100%.",
   ),
-  field("DisableJavaScript", Bool, false, "Don't run JavaScript in PDF documents, such as form calculations.").ver(
-    "3.7",
-  ),
+  field("DisableJavaScript", Bool, false, "Don't run JavaScript in PDF documents, such as form calculations.")
+    .docNote("Turning it on also stops the scripts of open documents.")
+    .ver("3.7")
+    .reopen(),
   field("AllowExternalImages", Bool, false, "Let a PDF show images stored in separate files next to it.")
     .docNote(
       "The image is an external image stream referenced by file name. Off by default for security, as in Acrobat.",
     )
-    .ver("3.7"),
+    .ver("3.7")
+    .reopen(),
   field(
     "EnableTeXEnhancements",
     Bool,
@@ -1867,7 +1875,9 @@ const globalPrefs: Field[] = [
     .docNote("off; auto: when a CAD drawing is detected; on.")
     .enum(["off", "auto", "on"])
     .ver("3.7"),
-  field("DisableAutoLinks", Bool, false, "Don't turn web and email addresses in PDF text into links.").ver("3.7"),
+  field("DisableAutoLinks", Bool, false, "Don't turn web and email addresses in PDF text into links.")
+    .ver("3.7")
+    .reopen(),
   field("UseSysColors", Bool, false, "Use the Windows colors for the document's background and text.").docNote(
     "Overrides other color settings.",
   ),
@@ -2030,8 +2040,9 @@ const globalPrefs: Field[] = [
     0,
     "Your screen's real resolution, to show documents at their physical size; 0 uses the one Windows reports.",
   )
-    .docNote("In DPI; 0 or negative uses the resolution reported by Windows.")
-    .ver("2.5"),
+    .docNote("In DPI; 0 or negative uses the resolution reported by Windows. Ebooks lay out again at once.")
+    .ver("2.5")
+    .reopen(),
   emptyLine(),
 
   comment("You're not expected to change those manually"),
@@ -2356,10 +2367,11 @@ function joinDoc(a: string, b: string): string {
   return a.endsWith(".") ? `${a} ${b}` : `${a}. ${b}`;
 }
 
-// the docs' text: the description, its technical note, a restart and the valid values
+// the docs' text: the description, its technical note, a restart or reopen and the valid values
 function docWithEnum(field: Field): string {
-  const restart = field.Restart ? "Takes effect after a restart." : "";
-  return joinDoc(joinDoc(joinDoc(field.DocComment, field.DocNote), restart), enumDoc(field));
+  let when = field.Restart ? "Takes effect after a restart." : "";
+  if (field.Reopen) when = "Applies to documents opened after the change.";
+  return joinDoc(joinDoc(joinDoc(field.DocComment, field.DocNote), when), enumDoc(field));
 }
 
 // escape a string so it can be embedded in a C string literal
@@ -2700,16 +2712,23 @@ constexpr bool kDefaultTocWrapText = false;
 `;
 
 // returns [Settings.h, Settings.cpp]
-// dotted paths of the .restart() settings: "UseTabs", "FixedPageUI.Grayscale"
-function restartPaths(fields: Field[], prefix: string, out: string[]): void {
+// dotted paths of the settings `has` picks: "UseTabs", "FixedPageUI.Grayscale"
+function settingPaths(fields: Field[], prefix: string, has: (f: Field) => boolean, out: string[]): void {
   for (const f of fields) {
     const path = prefix ? `${prefix}.${f.Name}` : f.Name;
     if (f.Type.name === "Struct") {
-      restartPaths(f.Default as Field[], path, out);
-    } else if (f.Restart) {
+      settingPaths(f.Default as Field[], path, has, out);
+    } else if (has(f)) {
       out.push(path);
     }
   }
+}
+
+// a C array of those paths, ending with nullptr
+function pathsArray(name: string, has: (f: Field) => boolean): string {
+  const paths: string[] = [];
+  settingPaths(globalPrefs, "", has, paths);
+  return `\nconst char* ${name}[] = {${paths.map((p) => `"${p}", `).join("")}nullptr};\n`;
 }
 
 function genSettingsStruct(): [string, string] {
@@ -2725,10 +2744,13 @@ function genSettingsStruct(): [string, string] {
   if (metadataExterns.length !== exportedMetadata.length) {
     throw new Error(`exportedMetadata names tables that weren't generated: ${exportedMetadata.join(", ")}`);
   }
-  const restart: string[] = [];
-  restartPaths(globalPrefs, "", restart);
-  structMetaData += `\nconst char* gSettingsNeedingRestart[] = {${restart.map((p) => `"${p}", `).join("")}nullptr};\n`;
-  const externs = [...metadataExterns, "extern const char* gSettingsNeedingRestart[];"];
+  structMetaData += pathsArray("gSettingsNeedingRestart", (f) => f.Restart);
+  structMetaData += pathsArray("gSettingsNeedingReopen", (f) => f.Reopen);
+  const externs = [
+    ...metadataExterns,
+    "extern const char* gSettingsNeedingRestart[];",
+    "extern const char* gSettingsNeedingReopen[];",
+  ];
 
   let header = settingsStructsHeader;
   header = header.replaceAll("{{structDef}}", structDef);

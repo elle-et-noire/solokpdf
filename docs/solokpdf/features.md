@@ -986,6 +986,11 @@ strings and numbers use a text box; colors show a swatch with the text. Arrays
 show a count and **Edit in settings file**. The row's context menu restores
 the default. A setting that takes effect only after a restart (UI font size,
 tree font name and size) says **Restart required** under its description.
+One that reaches only documents opened later (DisableJavaScript,
+DisableAutoLinks, CustomScreenDPI, AllowExternalImages) says **Applies to
+documents opened after the change**; open documents are not reloaded, so
+unsaved annotations stay. Turning DisableJavaScript on still stops the scripts
+of open documents.
 Rows and their controls are UI Automation elements: a row is named by its
 setting and value, a switch or drop-down by its setting with its state.
 

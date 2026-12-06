@@ -151,17 +151,21 @@ export async function testit(): Promise<void> {
     assert.match(common[1] ?? "", /^Theme\|/, `${kTag}: Commonly used does not start with Theme: ${common}`);
     const themeLabel = labelOf(common.join("\n"), "Theme");
 
-    // a setting that takes effect after a restart says so under its description
+    // a setting that takes effect after a restart, or in documents opened later, says so under its description
     const uiFont = await adv(client, "row=UIFontSize");
-    assert.match(uiFont, /restart=1/, uiFont);
-    const restartRect = rectOf(uiFont, "restartRect");
+    assert.match(uiFont, /note=restart/, uiFont);
+    const restartRect = rectOf(uiFont, "noteRect");
     assert.ok(restartRect[2]! > 0 && restartRect[3]! > 0, `${kTag}: no Restart required line: ${uiFont}`);
+    const autoLinks = await adv(client, "row=DisableAutoLinks");
+    assert.match(autoLinks, /note=reopen/, autoLinks);
+    const reopenRect = rectOf(autoLinks, "noteRect");
+    assert.ok(reopenRect[2]! > 0 && reopenRect[3]! > 0, `${kTag}: no reopen line: ${autoLinks}`);
 
     // a click on a switch applies and saves at once
     const row = await adv(client, "row=ShowLinks");
     assert.match(row, /value=false/, row);
-    assert.match(row, /restart=0/, row);
-    assert.equal(rectOf(row, "restartRect")[2], 0, `${kTag}: ShowLinks says Restart required: ${row}`);
+    assert.match(row, /note=none/, row);
+    assert.equal(rectOf(row, "noteRect")[2], 0, `${kTag}: ShowLinks has a note: ${row}`);
 
     // screen readers get the rows (name, value), their switches and the side controls
     const linksCat = Number(/category=(\d+)/.exec(row)![1]);

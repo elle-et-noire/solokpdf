@@ -374,6 +374,7 @@ Annotation* EngineMupdfGetAdjacentWidget(EngineBase*, Annotation* cur, bool forw
 void EngineMupdfGetFormFieldHighlightRects(EngineBase*, int pageNo, Annotation* skip, Vec<RectF>& out);
 void EngineMupdfSetDisableJavaScript(bool disable);
 bool MupdfJavaScriptEnabled();
+void EngineMupdfStopJs(EngineBase* engine);
 float EngineMupdfSetEbookLayoutAspect(float dyOverDx);
 void EngineMupdfSetAllowExternalImages(bool allow);
 void EngineMupdfSetAutoHeadingToc(bool enable);

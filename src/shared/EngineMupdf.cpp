@@ -14357,6 +14357,18 @@ bool EngineMupdfCadEnhanceActive(EngineBase* engine) {
     return epdf && epdf->pdfdoc && epdf->CadEnhanceActive();
 }
 
+// DisableJavaScript turned on: an open document's scripts stop now. Turning it
+// off waits for a reopen, which runs the document-level scripts
+void EngineMupdfStopJs(EngineBase* engine) {
+    EngineMupdf* e = AnnotEngineMupdf(engine, EditorLoad::IfLoaded);
+    if (!e || !e->pdfdoc) {
+        return;
+    }
+    ScopedRecursiveMutex doc(&e->docLock);
+    // dropped on the context MuJS was created on (see BaseCtx)
+    pdf_disable_js(e->BaseCtx(), e->pdfdoc);
+}
+
 // the CAD detection a document loaded with EngineeringDrawingEnhance off skipped
 void EngineMupdfDetectCad(EngineBase* engine) {
     EngineMupdf* epdf = AsEngineMupdf(engine);

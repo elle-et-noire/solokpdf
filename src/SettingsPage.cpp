@@ -370,14 +370,24 @@ Str SettingDescription(SettingItem* item) {
     return item->comment;
 }
 
-// the setting takes effect after a restart: cmd/gen-settings.ts .restart()
-bool SettingNeedsRestart(SettingItem* item) {
-    for (int i = 0; gSettingsNeedingRestart[i]; i++) {
-        if (str::Eq(item->name, Str(gSettingsNeedingRestart[i]))) {
+static bool IsListed(const char** names, Str name) {
+    for (int i = 0; names[i]; i++) {
+        if (str::Eq(name, Str(names[i]))) {
             return true;
         }
     }
     return false;
+}
+
+// after a restart or for documents opened later: cmd/gen-settings.ts .restart() / .reopen()
+SettingNote SettingNoteFor(SettingItem* item) {
+    if (IsListed(gSettingsNeedingRestart, item->name)) {
+        return SettingNote::Restart;
+    }
+    if (IsListed(gSettingsNeedingReopen, item->name)) {
+        return SettingNote::Reopen;
+    }
+    return SettingNote::None;
 }
 
 // the heading of the settings of one struct

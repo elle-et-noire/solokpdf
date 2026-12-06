@@ -78,8 +78,15 @@ static PlatformFont* NoteFont() {
     return DlgUiFont(kNoteFontPx);
 }
 
-static Str RestartLabel() {
-    return Tr("Restart required");
+static Str NoteLabel(SettingNote note) {
+    switch (note) {
+        case SettingNote::Restart:
+            return Tr("Restart required");
+        case SettingNote::Reopen:
+            return Tr("Applies to documents opened after the change");
+        default:
+            return {};
+    }
 }
 
 static Str EditFileLabel() {
@@ -156,8 +163,9 @@ int MeasurePageRow(Gfx* gfx, const PageRow& row, const PageRowCtx& ctx, int widt
     if (len(desc) > 0) {
         dy += Dip(ctx, kDescGapDy) + gfx->MeasureWrappedHeight(desc, DescFont(), textDx);
     }
-    if (SettingNeedsRestart(item)) {
-        dy += Dip(ctx, kDescGapDy) + gfx->MeasureText(RestartLabel(), NoteFont()).dy;
+    Str note = NoteLabel(SettingNoteFor(item));
+    if (len(note) > 0) {
+        dy += Dip(ctx, kDescGapDy) + gfx->MeasureText(note, NoteFont()).dy;
     }
     Str error = ErrorFor(item, row, ctx);
     if (len(error) > 0) {
@@ -285,10 +293,11 @@ PageRowParts LayoutPageRow(Gfx* gfx, const PageRow& row, const PageRowCtx& ctx, 
         p.desc = {text.x, y, text.dx, dy};
         y += dy;
     }
-    if (SettingNeedsRestart(item)) {
+    Str note = NoteLabel(SettingNoteFor(item));
+    if (len(note) > 0) {
         y += Dip(ctx, kDescGapDy);
-        int dy = gfx->MeasureText(RestartLabel(), NoteFont()).dy;
-        p.restart = {text.x, y, text.dx, dy};
+        int dy = gfx->MeasureText(note, NoteFont()).dy;
+        p.note = {text.x, y, text.dx, dy};
         y += dy;
     }
     Str error = ErrorFor(item, row, ctx);
@@ -483,8 +492,8 @@ void DrawPageRow(Gfx* gfx, const PageRow& row, const PageRowCtx& ctx, Rect rc, b
     if (!p.desc.IsEmpty()) {
         gfx->DrawText(SettingDescription(item), p.desc, TextFlags(ctx, gfxTextWrap), DescFont(), ctx.muted);
     }
-    if (!p.restart.IsEmpty()) {
-        gfx->DrawText(RestartLabel(), p.restart, TextFlags(ctx, gfxTextEllipsis), NoteFont(), ctx.muted);
+    if (!p.note.IsEmpty()) {
+        gfx->DrawText(NoteLabel(SettingNoteFor(item)), p.note, TextFlags(ctx, gfxTextEllipsis), NoteFont(), ctx.muted);
     }
     if (!p.error.IsEmpty()) {
         Rect band = p.error;

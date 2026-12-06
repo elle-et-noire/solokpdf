@@ -1267,3 +1267,4 @@ extern const StructInfo gSessionDataInfo;
 extern const StructInfo gSettingsInfo;
 extern const StructInfo gThemesInfo;
 extern const char* gSettingsNeedingRestart[];
+extern const char* gSettingsNeedingReopen[];
