@@ -307,6 +307,9 @@ struct CodexChatPipe {
     HANDLE write;
     HANDLE interrupt;
     HANDLE process;
+    // null when Codex runs with approval_policy=never
+    HANDLE allow = nullptr;
+    HANDLE deny = nullptr;
     str::Builder pending;
     bool connected = true;
 
@@ -385,6 +388,21 @@ static bool InitCodexChat(CodexChatPipe& pipe) {
            pipe.Send(StrL("{\"method\":\"initialized\"}\n"));
 }
 
+constexpr Str kCodexApprovals[] = {StrL("never"), StrL("on-request")};
+
+CodexApproval GetCodexApproval() {
+    bool ask = str::Eq(gSettings->codexBuild.approval, kCodexApprovals[(int)CodexApproval::OnRequest]);
+    return ask ? CodexApproval::OnRequest : CodexApproval::Never;
+}
+
+void SetCodexApproval(CodexApproval approval) {
+    str::ReplaceWithCopy(&gSettings->codexBuild.approval, CodexApprovalPolicy(approval));
+}
+
+Str CodexApprovalPolicy(CodexApproval approval) {
+    return kCodexApprovals[(int)approval];
+}
+
 Str CodexSandboxName(int option) {
     constexpr Str names[] = {StrL("read-only"), StrL("workspace-write"), StrL("danger-full-access")};
     if (option < 0 || option >= (int)dimof(names)) return names[0];
@@ -393,9 +411,12 @@ Str CodexSandboxName(int option) {
 
 static bool StartCodexThread(CodexChatPipe& pipe, const AIChatCmdArgs& args) {
     str::Builder params;
+    Str policy = args.permissions.approvalPolicy;
     params.Append(fmt("{\"model\":\"%s\",\"cwd\":\"%s\",\"approvalPolicy\":\"%s\",\"sandbox\":\"%s\"",
-                      json::EscapeStrTemp(args.model), json::EscapeStrTemp(args.dir), kCodexApprovalPolicy,
+                      json::EscapeStrTemp(args.model), json::EscapeStrTemp(args.dir), policy,
                       args.permissions.sandbox));
+    // the user answers in the chat, not a reviewer the user's config.toml may name
+    if (!str::Eq(policy, kCodexExecApprovalPolicy)) params.Append(StrL(",\"approvalsReviewer\":\"user\""));
     if (args.isNewSession) {
         params.Append(StrL(",\"historyMode\":\"legacy\""));
     } else {
@@ -421,6 +442,132 @@ static bool StartCodexTurn(CodexChatPipe& pipe, Str threadId, const AIChatCmdArg
     return pipe.Request(CodexRequest::Turn, StrL("turn/start"), ToStr(params));
 }
 
+// the request's id as sent: a number or a JSON string
+static TempStr CodexRequestIdTemp(Str line) {
+    json::Reader reader(line);
+    for (const auto& v : reader) {
+        if (!json::PathMatch(v.path, StrL("/id"))) continue;
+        if (v.type == json::Type::String) return fmt("\"%s\"", json::EscapeStrTemp(v.value));
+        return str::DupTemp(v.value);
+    }
+    return {};
+}
+
+// The JSON object after key, as sent, e.g. {"fileSystem":{...}} after "permissions":.
+// Inside a JSON string that key's quotes would be escaped, so the first match is structural.
+static Str CodexObjectAfter(Str line, Str key) {
+    Str rest;
+    if (!str::Cut(line, key, nullptr, &rest) || len(rest) == 0 || rest.s[0] != '{') return {};
+    int depth = 0;
+    bool quoted = false;
+    for (int i = 0; i < len(rest); i++) {
+        char c = rest.s[i];
+        if (quoted) {
+            if (c == '\\')
+                i++;
+            else if (c == '"')
+                quoted = false;
+            continue;
+        }
+        if (c == '"') quoted = true;
+        if (c == '{') depth++;
+        if (c == '}' && --depth == 0) return Str(rest.s, i + 1);
+    }
+    return {};
+}
+
+// "read: \\wsl.localhost\...", one line per path a permissions request names
+static TempStr CodexPermissionLinesTemp(Str line) {
+    str::Builder out;
+    Str access;
+    json::Reader reader(line);
+    for (const auto& v : reader) {
+        StrNode* at = v.path;
+        if (json::PathMatch(at, StrL("/params"), StrL("/permissions"), StrL("/network"), StrL("/enabled")) &&
+            str::Eq(v.value, StrL("true"))) {
+            out.Append(StrL("network access\n"));
+            continue;
+        }
+        Str key[6];
+        for (int i = 0; i < 6; i++) key[i] = json::PathSegKey(json::PathNth(at, i));
+        if (!str::Eq(key[0], StrL("params")) || !str::Eq(key[1], StrL("permissions"))) continue;
+        if (!str::Eq(key[2], StrL("fileSystem")) || v.type != json::Type::String) continue;
+        // legacy lists: "read": ["C:\\a"], "write": [...]
+        if (str::Eq(key[3], StrL("read")) || str::Eq(key[3], StrL("write"))) {
+            out.Append(fmt("%s: %s\n", key[3], v.value));
+            continue;
+        }
+        // entries: [{"access":"read","path":{"type":"path","path":"C:\\a"}}], access first
+        if (!str::Eq(key[3], StrL("entries"))) continue;
+        if (str::Eq(key[5], StrL("access"))) access = v.value;
+        bool pathValue =
+            str::Eq(key[5], StrL("path")) && !str::Eq(json::PathSegKey(json::PathNth(at, 6)), StrL("type"));
+        if (pathValue) out.Append(fmt("%s: %s\n", access ? access : StrL("access"), v.value));
+    }
+    return ToStrTemp(out);
+}
+
+enum class CodexAnswer {
+    Allow,
+    Deny,
+    Cancel,
+};
+
+// waits for the user's answer in the chat; Stop or Codex exiting cancels
+static CodexAnswer WaitCodexAnswer(CodexChatPipe& pipe) {
+    if (!pipe.allow || !pipe.deny) return CodexAnswer::Deny;
+    HANDLE handles[] = {pipe.allow, pipe.deny, pipe.interrupt, pipe.process};
+    DWORD res = WaitForMultipleObjects(dimof(handles), handles, FALSE, INFINITE);
+    if (res == WAIT_OBJECT_0) return CodexAnswer::Allow;
+    if (res == WAIT_OBJECT_0 + 1) return CodexAnswer::Deny;
+    return CodexAnswer::Cancel;
+}
+
+// Codex asks before running a command, changing files or reading beyond its
+// sandbox (approval_policy=on-request): the chat shows the request and the
+// turn waits for Allow once or Deny. Requests SolokPDF can't answer are refused.
+static void AnswerCodexRequest(CodexChatPipe& pipe, Str line, Str method, AIChatStreamCtx& stream) {
+    TempStr id = CodexRequestIdTemp(line);
+    bool command = str::Eq(method, StrL("item/commandExecution/requestApproval"));
+    bool files = str::Eq(method, StrL("item/fileChange/requestApproval"));
+    bool permissions = str::Eq(method, StrL("item/permissions/requestApproval"));
+    if (!command && !files && !permissions) {
+        pipe.Send(fmt("{\"id\":%s,\"error\":{\"code\":-32601,\"message\":\"SolokPDF can't answer %s\"}}\n", id,
+                      json::EscapeStrTemp(method)));
+        return;
+    }
+
+    str::Builder details;
+    Str reason = CodexRpcValue(line, StrL("/params"), StrL("/reason"));
+    Str title;
+    if (command) {
+        title = StrL("Codex asks to run a command");
+        details.Append(fmt("%s\n", CodexRpcValue(line, StrL("/params"), StrL("/command"))));
+        if (Str cwd = CodexRpcValue(line, StrL("/params"), StrL("/cwd"))) details.Append(fmt("in %s\n", cwd));
+    } else if (files) {
+        title = StrL("Codex asks to change files");
+        if (Str root = CodexRpcValue(line, StrL("/params"), StrL("/grantRoot")))
+            details.Append(fmt("write: %s\n", root));
+    } else {
+        title = StrL("Codex asks for more access");
+        details.Append(CodexPermissionLinesTemp(line));
+    }
+    if (reason) details.Append(fmt("Reason: %s\n", reason));
+    Str shown = ToStr(details);
+    str::TrimWsBoth(shown);
+    AIChatPostUpdate(&stream, AIChatUpdateType::Approval, title, shown);
+
+    CodexAnswer answer = WaitCodexAnswer(pipe);
+    if (permissions) {
+        Str granted = answer == CodexAnswer::Allow ? CodexObjectAfter(line, StrL("\"permissions\":")) : Str{};
+        pipe.Send(fmt("{\"id\":%s,\"result\":{\"permissions\":%s,\"scope\":\"turn\"}}\n", id,
+                      granted ? granted : StrL("{}")));
+        return;
+    }
+    constexpr Str decisions[] = {StrL("accept"), StrL("decline"), StrL("cancel")};
+    pipe.Send(fmt("{\"id\":%s,\"result\":{\"decision\":\"%s\"}}\n", id, decisions[(int)answer]));
+}
+
 static bool IsCodexReply(Str line, CodexRequest id) {
     return str::Eq(CodexRpcValue(line, StrL("/id")), fmt("%d", (int)id));
 }
@@ -443,6 +590,10 @@ static void CollectCodexTurn(CodexChatPipe& pipe, Str threadId, AIChatStreamCtx&
         Str line = pipe.ReadLineTemp();
         if (len(line) == 0) continue;
         Str method = CodexRpcValue(line, StrL("/method"));
+        if (len(method) > 0 && CodexRpcValue(line, StrL("/id"))) {
+            AnswerCodexRequest(pipe, line, method, stream);
+            continue;
+        }
         if (len(method) == 0 && IsCodexReply(line, CodexRequest::Turn)) {
             if (CodexRpcValue(line, StrL("/error"), StrL("/code"))) {
                 AIChatPostUpdate(&stream, AIChatUpdateType::Error, CodexErrorMessageTemp(line));
@@ -492,9 +643,9 @@ static void CollectCodexTurn(CodexChatPipe& pipe, Str threadId, AIChatStreamCtx&
     AIChatPostUpdate(&stream, AIChatUpdateType::Error, StrL("Codex disconnected before completing the response."));
 }
 
-CodexChatResult RunCodexChat(const AIChatProcessLaunchResult& process, HANDLE interrupt, const AIChatCmdArgs& args,
-                             Str prompt, AIChatStreamCtx& stream, Func0 publishPages) {
-    CodexChatPipe pipe{process.hReadPipe, process.hWritePipe, interrupt, process.hProcess};
+CodexChatResult RunCodexChat(const AIChatProcessLaunchResult& process, HANDLE interrupt, CodexAnswerEvents answers,
+                             const AIChatCmdArgs& args, Str prompt, AIChatStreamCtx& stream, Func0 publishPages) {
+    CodexChatPipe pipe{process.hReadPipe, process.hWritePipe, interrupt, process.hProcess, answers.allow, answers.deny};
     if (!InitCodexChat(pipe)) return CodexChatResult::Unavailable;
     if (pipe.IsInterrupted()) return CodexChatResult::Finished;
     Str reply;
@@ -1008,7 +1159,8 @@ struct CodexBuildProvider : AIChatProvider {
     TempStr BuildCmdLineTemp(const AIChatCmdArgs& args) override {
         TempStr command = QuoteCmdLineArgTemp(args.exePath);
 #if !defined(SUMATRA_NG)
-        command = fmt("%s -c %s", command, QuoteCmdLineArgTemp(fmt("approval_policy=\"%s\"", kCodexApprovalPolicy)));
+        command =
+            fmt("%s -c %s", command, QuoteCmdLineArgTemp(fmt("approval_policy=\"%s\"", kCodexExecApprovalPolicy)));
 #else
         Str sandboxes[] = {StrL("read-only"), StrL("workspace-write"), StrL("danger-full-access")};
         Str skipFlag = args.skipSandbox ? StrL("--dangerously-bypass-approvals-and-sandbox") : Str{};

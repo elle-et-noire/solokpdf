@@ -658,6 +658,9 @@ const codexBuild: Field[] = [
   field("SkipSandbox", Bool, false, "Let Codex run without approvals or a sandbox.").docNote(
     "Passes --dangerously-bypass-approvals-and-sandbox.",
   ),
+  field("Approval", Str, "never", "Whether Codex may ask before acting outside its sandbox.")
+    .enum(["never", "on-request"])
+    .docNote("on-request shows each request in the chat to allow once or deny. The exec fallback can't ask."),
   field("BgColor", Color, "#ffffff", "Background color of the OpenAI Codex chat."),
 ];
 

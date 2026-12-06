@@ -567,6 +567,8 @@ struct CodexBuild {
     int sandbox;
     // Let Codex run without approvals or a sandbox.
     bool skipSandbox;
+    // Whether Codex may ask before acting outside its sandbox.
+    Str approval;
     // Background color of the OpenAI Codex chat.
     ParsedColor bgColor;
 };

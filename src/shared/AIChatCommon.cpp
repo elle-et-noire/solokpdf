@@ -899,6 +899,13 @@ body { font-family: var(--font); font-size: var(--font-size); line-height: var(-
 .tool summary { cursor: pointer; }
 .tool pre { margin: 4px 0 0 0; white-space: pre-wrap; font-size: 1em; font-style: normal; }
 .error { color: var(--error); background: var(--error-bg); border: 1px solid var(--error); }
+.approval { padding: var(--pad); border-radius: 10px; border: 1px solid var(--link); }
+.approval.resolved { border-color: var(--border); color: var(--muted); }
+.approval pre { margin: 6px 0; white-space: pre-wrap; }
+.approval-actions { display: flex; gap: 8px; align-items: center; }
+.approval-actions button { font: inherit; padding: 2px 12px; border-radius: 6px; cursor: pointer;
+  border: 1px solid var(--border); background: var(--bg); color: var(--fg); }
+.approval-actions button.allow { border-color: var(--link); color: var(--link); }
 body.plain #chat { gap: 4px; }
 body.plain .user { align-self: stretch; margin: 6px 0 0 0; padding: 6px 0 2px 0; background: none; max-width: none;
   color: var(--user); font-weight: bold; border-radius: 0; border-top: 1px solid var(--border); }
@@ -1346,6 +1353,43 @@ function addError(text) {
   chatDiv.appendChild(d);
   restoreChatScroll(position);
 }
+// a Codex request the turn waits on: Allow once or Deny (Esc)
+function addApproval(card, title, details) {
+  var position = chatScrollPosition();
+  flushBlock();
+  var d = document.createElement('div');
+  d.className = 'approval';
+  d.dataset.card = card;
+  var head = document.createElement('div');
+  head.textContent = title;
+  var body = document.createElement('pre');
+  body.textContent = details;
+  var actions = document.createElement('div');
+  actions.className = 'approval-actions';
+  var viewId = chatViewId;
+  for (var [label, allow] of [['Allow once', 1], ['Deny', 0]]) {
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = allow ? 'allow' : 'deny';
+    button.textContent = label;
+    button.addEventListener('click', ((allow) => () =>
+      window.__sumatra__.notify('answerChatApproval', viewId, card, allow))(allow));
+    actions.appendChild(button);
+  }
+  d.append(head, body, actions);
+  chatDiv.appendChild(d);
+  restoreChatScroll(position);
+}
+function resolveApproval(card, outcome) {
+  var d = chatDiv.querySelector('.approval[data-card="' + card + '"]');
+  if (!d) return;
+  d.classList.add('resolved');
+  d.querySelector('.approval-actions').textContent = outcome;
+}
+document.addEventListener('keydown', (e) => {
+  var deny = e.key === 'Escape' && chatDiv.querySelector('.approval:not(.resolved) button.deny');
+  if (deny) deny.click();
+});
 function mathNode({content, displayMode, source, map}) {
   var node = document.createElement('span');
   if (displayMode) {

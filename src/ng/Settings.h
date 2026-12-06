@@ -596,6 +596,8 @@ struct CodexBuild {
     int sandbox;
     // if true, pass --dangerously-bypass-approvals-and-sandbox to Codex
     bool skipSandbox;
+    // Codex approval policy: never or on-request
+    Str approval;
     // background color of the OpenAI Codex chat panel
     ParsedColor bgColor;
 };

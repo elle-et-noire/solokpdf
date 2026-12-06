@@ -136,6 +136,11 @@ struct AIChatTabState {
     bool turnAnswered = false;
     HANDLE preparingChatPages = nullptr;
     HANDLE chatInterrupt = nullptr;
+    // Codex approval requests: the answer events and the card waiting for one (0 if none)
+    HANDLE approvalAllow = nullptr;
+    HANDLE approvalDeny = nullptr;
+    int approvalCards = 0;
+    int approvalPending = 0;
     void* processJob = nullptr;
     u64 stopDeadline = 0;
     u64 stopKillAt = 0;

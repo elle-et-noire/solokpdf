@@ -88,7 +88,10 @@ AIChatPermissions ResolveAIChatPermissions(AIChatProvider* p, int option) {
     AIChatPermissions permissions;
     permissions.approval = GetAIChatApproval(p);
 #if !defined(SUMATRA_NG)
-    if (p->backend == AIChatBackend::Codex) permissions.sandbox = CodexSandboxName(option);
+    if (p->backend == AIChatBackend::Codex) {
+        permissions.sandbox = CodexSandboxName(option);
+        permissions.approvalPolicy = CodexApprovalPolicy(GetCodexApproval());
+    }
 #endif
     return permissions;
 }
@@ -450,6 +453,10 @@ static void ApplyAIChatUpdate(MainWindow* win, AIChatProvider* p, AIChatUpdateDa
         case AIChatUpdateType::TokenUsage:
             st->usageTokens = ParseInt64(data->text);
             st->contextLimit = ParseInt64(data->details);
+            break;
+        case AIChatUpdateType::Approval:
+            AIChatLog(p->logger, StrL("<<< approval"), data->details);
+            ShowChatApproval(win, st, data->text, data->details, isActiveTab);
             break;
         case AIChatUpdateType::PageSource:
             RecordChatEvent(st, StrL("sources"), data->text);

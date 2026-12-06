@@ -108,6 +108,7 @@ enum class AIChatUpdateType {
 #if !defined(SUMATRA_NG)
     PageSource,
     TokenUsage,
+    Approval,
 #endif
     Finished,
 };
@@ -142,6 +143,7 @@ void SetClaudeChatPermission(AIChatApproval);
 struct AIChatPermissions {
     AIChatApproval approval = AIChatApproval::Settings;
     Str sandbox;
+    Str approvalPolicy; // Codex's approval_policy
 };
 
 // everything needed to build a provider's command line
@@ -168,15 +170,30 @@ struct AIChatCmdArgs {
 
 #if !defined(SUMATRA_NG)
 Str CodexSandboxName(int option);
-constexpr Str kCodexApprovalPolicy = StrL("never");
+
+enum class CodexApproval {
+    Never,
+    OnRequest,
+};
+CodexApproval GetCodexApproval();
+void SetCodexApproval(CodexApproval);
+Str CodexApprovalPolicy(CodexApproval);
+// exec runs without a client to ask, so it never asks
+constexpr Str kCodexExecApprovalPolicy = StrL("never");
+
+// signaled by the chat panel when the user answers an approval request
+struct CodexAnswerEvents {
+    HANDLE allow = nullptr;
+    HANDLE deny = nullptr;
+};
 
 enum class CodexChatResult {
     Unavailable,
     Finished,
 };
 TempStr CodexChatCommandTemp(const AIChatCmdArgs& args);
-CodexChatResult RunCodexChat(const AIChatProcessLaunchResult& process, HANDLE interrupt, const AIChatCmdArgs& args,
-                             Str prompt, AIChatStreamCtx& stream, Func0 publishPages);
+CodexChatResult RunCodexChat(const AIChatProcessLaunchResult& process, HANDLE interrupt, CodexAnswerEvents answers,
+                             const AIChatCmdArgs& args, Str prompt, AIChatStreamCtx& stream, Func0 publishPages);
 #endif
 
 // a chat CLI backend (Claude Code, Grok Build, OpenAI Codex); the panel UI

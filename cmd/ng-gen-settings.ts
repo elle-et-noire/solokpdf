@@ -721,6 +721,7 @@ const codexBuild: Field[] = [
   ),
   field("Sandbox", Int, 1, "Codex sandbox mode: 0=read-only, 1=workspace-write, 2=danger-full-access"),
   field("SkipSandbox", Bool, false, "if true, pass --dangerously-bypass-approvals-and-sandbox to Codex"),
+  field("Approval", Str, "never", "Codex approval policy: never or on-request").enum(["never", "on-request"]),
   field("BgColor", Color, "#ffffff", "background color of the OpenAI Codex chat panel"),
 ];
 

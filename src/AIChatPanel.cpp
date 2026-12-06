@@ -968,8 +968,11 @@ static void OnChatModelChange(MainWindow* win) {
 
 static bool HasChatApproval(AIChatProvider* p) {
     return p && (p->backend == AIChatBackend::Claude || p->backend == AIChatBackend::Grok ||
-                 p->backend == AIChatBackend::AntiGravity);
+                 p->backend == AIChatBackend::AntiGravity || p->backend == AIChatBackend::Codex);
 }
+
+// Codex's approval_policy, apart from its Sandbox (ADR-022)
+constexpr Str kCodexApprovalLabels[] = {StrL("Never ask"), StrL("Ask on request")};
 
 static Str ChatApprovalLabel(AIChatProvider* p, AIChatApproval approval) {
     if (approval == AIChatApproval::Auto) return StrL("Auto");
@@ -980,6 +983,7 @@ static Str ChatApprovalLabel(AIChatProvider* p, AIChatApproval approval) {
 }
 
 static int ChatApprovalIndex(AIChatProvider* p) {
+    if (p->backend == AIChatBackend::Codex) return (int)GetCodexApproval();
     auto approval = GetAIChatApproval(p);
     if (p->backend == AIChatBackend::Claude) return (int)approval;
     return approval == AIChatApproval::Bypass ? 1 : 0;
@@ -994,6 +998,8 @@ static void OnChatApprovalChange(MainWindow* win) {
     if (selected < 0 || selected == ChatApprovalIndex(p)) return;
     if (p->backend == AIChatBackend::Claude) {
         SetClaudeChatPermission((AIChatApproval)selected);
+    } else if (p->backend == AIChatBackend::Codex) {
+        SetCodexApproval((CodexApproval)selected);
     } else {
         p->SetFlag(selected == 1);
     }
@@ -1647,8 +1653,11 @@ static void CheckChatStops(MainWindow* win) {
     if (!pending) KillTimer(win->hwndAiChatBox, kTimerChatStop);
 }
 
+static void EndChatApproval(MainWindow* win, AIChatTabState* st, Str outcome);
+
 static void StopChatTurn(MainWindow* win, AIChatProvider* p, AIChatTabState* st) {
     if (!ChatIsWorking(st) || st->stopDeadline) return;
+    EndChatApproval(win, st, StrL("Cancelled"));
     u64 now = GetTickCount64();
     if (st->chatInterrupt && SetEvent(st->chatInterrupt)) {
         st->stopKillAt = now + kChatInterruptGraceMs;
@@ -1744,9 +1753,48 @@ static void UpdateBackgroundChat(MainWindow* win) {
     ShowNotification(args);
 }
 
+// --- Codex approval requests ---
+
+// a card in the transcript: what Codex wants, with Allow once and Deny
+void ShowChatApproval(MainWindow* win, AIChatTabState* st, Str title, Str details, bool isActiveTab) {
+    st->approvalPending = ++st->approvalCards;
+    TempStr js =
+        fmt("addApproval(%d,'%s','%s')", st->approvalPending, AIChatJsEscapeTemp(title), AIChatJsEscapeTemp(details));
+    if (isActiveTab) {
+        WebViewEval(win, js);
+        return;
+    }
+    st->chatLog.Append(js);
+    st->chatLog.AppendChar('\n');
+}
+
+// the waiting card shows its outcome; its buttons go away
+static void EndChatApproval(MainWindow* win, AIChatTabState* st, Str outcome) {
+    if (!st || !st->approvalPending) return;
+    int from = len(st->chatLog);
+    TempStr js = fmt("resolveApproval(%d,'%s')", st->approvalPending, AIChatJsEscapeTemp(outcome));
+    st->approvalPending = 0;
+    if (CurrentChat(win) == st && win->uiState.aiChatVisible) {
+        WebViewEval(win, js);
+    } else {
+        st->chatLog.Append(js);
+        st->chatLog.AppendChar('\n');
+    }
+    SyncChatViews(st, win, from);
+}
+
+static bool AnswerChatApproval(MainWindow* win, AIChatTabState* st, int card, bool allow) {
+    if (!st || !card || st->approvalPending != card) return false;
+    HANDLE answer = allow ? st->approvalAllow : st->approvalDeny;
+    if (!answer || !SetEvent(answer)) return false;
+    EndChatApproval(win, st, allow ? StrL("Allowed once") : StrL("Denied"));
+    return true;
+}
+
 // --- Stream updates (posted from the reader thread) ---
 
 void OnAIChatFinished(MainWindow* win, AIChatProvider* p, AIChatTabState* st, bool isActiveTab) {
+    EndChatApproval(win, st, StrL("Cancelled"));
     if (st && st->process) {
         if (WaitForSingleObject(st->process, 0) == WAIT_OBJECT_0) {
             DWORD exitCode = 0;
@@ -2336,8 +2384,11 @@ static Str ChatScopeTemp(MainWindow* win, AIChatTabState* chat) {
     auto permissions = ResolveAIChatPermissions(p, ChatOption(p));
     result.Append(fmt("Working folder: %s\n", chat->workingDir));
     if (permissions.sandbox) result.Append(fmt("Sandbox: %s\n", ChatSandboxLabel(permissions.sandbox)));
-    if (p->backend == AIChatBackend::Codex) result.Append(fmt("Approval policy: %s\n", kCodexApprovalPolicy));
-    if (HasChatApproval(p)) result.Append(fmt("Permissions: %s\n", ChatApprovalLabel(p, permissions.approval)));
+    if (p->backend == AIChatBackend::Codex) {
+        result.Append(fmt("Approval policy: %s\n", permissions.approvalPolicy));
+    } else if (HasChatApproval(p)) {
+        result.Append(fmt("Permissions: %s\n", ChatApprovalLabel(p, permissions.approval)));
+    }
     return str::DupTemp(ToStr(result));
 }
 
@@ -2543,6 +2594,7 @@ struct AIChatTurnDraft {
     AIChatCmdArgs args;
     Arena* arena = ArenaNew();
     HANDLE cancel = nullptr;
+    CodexAnswerEvents answers;
 
     AIChatTurnDraft(AIChatPromptWriter* w, const AIChatCmdArgs& a) : writer(w), args(a) {
         args.exePath = str::Dup(arena, a.exePath);
@@ -2556,6 +2608,8 @@ struct AIChatTurnDraft {
 
     ~AIChatTurnDraft() {
         if (cancel) CloseHandle(cancel);
+        SafeCloseHandle(&answers.allow);
+        SafeCloseHandle(&answers.deny);
         ArenaDelete(arena);
         delete writer;
     }
@@ -2577,7 +2631,23 @@ static void LaunchCodexExec(AIChatTurnDraft* draft) {
     st->CloseProcess(AIChatTabState::ProcessClose::Terminate);
     auto* writer = draft->writer;
     draft->writer = nullptr;
+    if (!str::Eq(draft->args.permissions.approvalPolicy, kCodexExecApprovalPolicy)) {
+        AIChatPostUpdate(&writer->stream, AIChatUpdateType::Tool,
+                         StrL("Codex exec can't ask for approval: it refuses what its sandbox blocks."));
+    }
     LaunchChatTurn(win, st, draft->args, writer, ChatTransport::Exec);
+}
+
+// the chat signals Allow once / Deny on st's events, the reader thread waits on its copies
+static void NewChatAnswers(AIChatTabState* st, CodexAnswerEvents& worker) {
+    HANDLE proc = GetCurrentProcess();
+    HANDLE* mine[] = {&st->approvalAllow, &st->approvalDeny};
+    HANDLE* theirs[] = {&worker.allow, &worker.deny};
+    for (int i = 0; i < 2; i++) {
+        SafeCloseHandle(mine[i]);
+        *mine[i] = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+        if (!*mine[i] || !DuplicateHandle(proc, *mine[i], proc, theirs[i], SYNCHRONIZE, FALSE, 0)) *theirs[i] = nullptr;
+    }
 }
 
 struct CodexChatWork {
@@ -2589,8 +2659,8 @@ static void ReadCodexChat(CodexChatWork* work) {
     AIChatTurnDraft* draft = work->draft;
     AIChatPromptWriter* writer = draft->writer;
     if (writer->prepared && writer->prepared->files) draft->args.imagePaths = &writer->prepared->files->paths;
-    CodexChatResult result = RunCodexChat(work->process, draft->cancel, draft->args, ChatPromptTemp(writer),
-                                          writer->stream, MkFunc0(PublishChatPages, writer));
+    CodexChatResult result = RunCodexChat(work->process, draft->cancel, draft->answers, draft->args,
+                                          ChatPromptTemp(writer), writer->stream, MkFunc0(PublishChatPages, writer));
     CloseHandle(work->process.hReadPipe);
     CloseHandle(work->process.hWritePipe);
     CloseHandle(work->process.hProcess);
@@ -2626,6 +2696,9 @@ static bool LaunchCodexChat(MainWindow* win, AIChatTabState* st, const AIChatCmd
     AIChatLog(provider->logger, StrL(">>> start"), {});
     auto* draft = new AIChatTurnDraft(writer, args);
     draft->cancel = workerInterrupt;
+    if (!str::Eq(args.permissions.approvalPolicy, kCodexExecApprovalPolicy)) {
+        NewChatAnswers(st, draft->answers);
+    }
     auto* work = new CodexChatWork{draft, launch};
     work->process.hProcess = DupChatProcess(launch.hProcess);
     ThreadHandle thread =
@@ -2951,6 +3024,11 @@ static LRESULT CALLBACK WndProcAIChatInput(HWND hwnd, UINT msg, WPARAM wp, LPARA
     constexpr WPARAM kPasteChar = 'V' - 'A' + 1;
     if (msg == WM_PASTE || (msg == WM_CHAR && wp == kPasteChar)) {
         if (mode == ChatEditMode::Normal || PasteChatImage(win)) return 0;
+    }
+    // Esc denies a waiting Codex request, except in Vim's Insert mode, where it leaves Insert
+    if (msg == WM_KEYDOWN && wp == VK_ESCAPE && mode != ChatEditMode::Insert) {
+        AIChatTabState* chat = CurrentChat(win);
+        if (chat && AnswerChatApproval(win, chat, chat->approvalPending, false)) return 0;
     }
     if (msg == WM_KEYDOWN && wp == VK_ESCAPE && mode != ChatEditMode::Text && GetFocus() == hwnd) {
         SetChatEditMode(win, ChatEditMode::Normal);
@@ -3335,6 +3413,26 @@ static void OpenChatLink(ChatCitationClick* click) {
     if (tab->ctrl->ValidPageNo(args.page)) tab->ctrl->GoToPage(args.page, true);
 }
 
+// Allow once / Deny on an approval card
+static void OnChatApprovalClick(ChatCitationClick* click) {
+    defer {
+        str::Free(click->params);
+        delete click;
+    };
+    auto* win = AIChatFindMainWindowByFrame(click->frame);
+    if (!IsMainWindowValidAndNotClosing(win) || !IsWindowVisible(win->hwndAiChatBox)) return;
+    int viewId = -1, card = 0, allow = 0;
+    json::Reader reader(click->params);
+    for (auto& value : reader) {
+        if (value.type != json::Type::Number) continue;
+        if (json::PathMatch(value.path, StrL("i0"))) viewId = ParseInt(value.value);
+        if (json::PathMatch(value.path, StrL("i1"))) card = ParseInt(value.value);
+        if (json::PathMatch(value.path, StrL("i2"))) allow = ParseInt(value.value);
+    }
+    if (!reader.Ok() || viewId != win->aiChatCitationViewId) return;
+    AnswerChatApproval(win, CurrentChat(win), card, allow == 1);
+}
+
 static void CopyChatMessage(MainWindow* win, Str id, Str params) {
     bool copied = false;
     if (IsWindowVisible(win->hwndAiChatBox) && HasPermission(Perm::CopySelection)) {
@@ -3370,6 +3468,10 @@ static void EnsureWebViewReady(MainWindow* win) {
         if (str::Eq(method, StrL("openChatLink"))) {
             auto* click = new ChatCitationClick{win->hwndFrame, str::Dup(params)};
             uitask::Post(MkFunc0(OpenChatLink, click), "OpenChatLink");
+        }
+        if (str::Eq(method, StrL("answerChatApproval"))) {
+            auto* click = new ChatCitationClick{win->hwndFrame, str::Dup(params)};
+            uitask::Post(MkFunc0(OnChatApprovalClick, click), "OnChatApprovalClick");
         }
     };
     webView->events.jsCall = [](void* ctx, Str id, Str method, Str params) {
@@ -3440,7 +3542,11 @@ static void SetPanelProvider(MainWindow* win, int providerId) {
     }
     win->aiChatProvider = providerId;
     CbSetCurrentSelection(win->aiChatProviderCombo, providerId);
-    if (HasChatApproval(p)) {
+    if (p->backend == AIChatBackend::Codex) {
+        StrVec items;
+        for (Str label : kCodexApprovalLabels) items.Append(label);
+        win->aiChatApprovalCombo->SetItems(items);
+    } else if (HasChatApproval(p)) {
         StrVec items;
         items.Append(ChatApprovalLabel(p, AIChatApproval::Settings));
         if (p->backend == AIChatBackend::Claude) items.Append(ChatApprovalLabel(p, AIChatApproval::Auto));

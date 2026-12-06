@@ -95,6 +95,12 @@ Debug and prerelease builds also show Debug.
   to a Custom AI question.
 - **Details…** shows the selected attachments, permissions, and CLI working
   folder. Each new conversation has its own working folder by default.
+- Codex has an approval drop-down beside its Sandbox (ADR-040): **Never ask**
+  (default) or **Ask on request**. With Ask on request, when Codex wants to run
+  something outside its sandbox, such as reading a PDF under
+  `\wsl.localhost`, the chat shows the request with **Allow once** and
+  **Deny**; the reply waits. Esc denies; Stop cancels. Without the app-server
+  (exec fallback) Codex can't ask and the chat says so.
 - Claude Code runs without the `PATH` folders that hold `pdftoppm`: with it,
   Claude's Read reports unencrypted PDFs as password-protected. Other tools in
   those folders, such as TeX Live's, are unavailable to Claude.

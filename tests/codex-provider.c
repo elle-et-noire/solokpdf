@@ -67,6 +67,44 @@ static int app_server(void) {
                 printf("{\"id\":2,\"result\":{\"thread\":{\"id\":\"%s\"}}}\n", thread);
             } else if (strstr(line, "turn/start")) {
                 printf("{\"id\":3,\"result\":{\"turn\":{\"id\":\"turn-1\"}}}\n");
+                // ask like Codex does with approval_policy=on-request, then report the answer
+                int askCommand = strstr(line, "needs approval") != NULL;
+                int askAccess = strstr(line, "needs access") != NULL;
+                if (askCommand || askAccess) {
+                    if (askCommand) {
+                        printf("{\"id\":0,\"method\":\"item/commandExecution/requestApproval\",\"params\":{"
+                               "\"threadId\":\"%s\",\"turnId\":\"turn-1\",\"itemId\":\"c1\",\"command\":\"type "
+                               "probe.txt\",\"cwd\":\"C:\\\\probe\",\"reason\":\"read outside the sandbox\"}}\n",
+                               thread);
+                    } else {
+                        printf("{\"id\":\"p-1\",\"method\":\"item/permissions/requestApproval\",\"params\":{"
+                               "\"threadId\":\"%s\",\"turnId\":\"turn-1\",\"itemId\":\"p1\",\"cwd\":\"C:\\\\probe\","
+                               "\"permissions\":{\"fileSystem\":{\"entries\":[{\"access\":\"read\",\"path\":{"
+                               "\"type\":\"path\",\"path\":\"C:\\\\probe\\\\a.pdf\"}}]},\"network\":null}}}\n",
+                               thread);
+                    }
+                    fflush(stdout);
+                    if (!fgets(line, sizeof(line), stdin)) return 0;
+                    log = fopen(trace, "ab");
+                    if (!log) return 1;
+                    fputs(line, log);
+                    fclose(log);
+                    const char* answer = strstr(line, "\"accept\"")        ? "accepted"
+                                         : strstr(line, "\"decline\"")     ? "declined"
+                                         : strstr(line, "\"read\"")        ? "granted"
+                                         : strstr(line, "\"permissions\"") ? "refused"
+                                                                           : "cancelled";
+                    if (strcmp(answer, "cancelled") == 0) {
+                        fflush(stdout);
+                        continue;
+                    }
+                    printf("{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"%s\","
+                           "\"turnId\":\"turn-1\",\"delta\":\"approval %s\"}}\n", thread, answer);
+                    printf("{\"method\":\"turn/completed\",\"params\":{\"threadId\":\"%s\","
+                           "\"turn\":{\"id\":\"turn-1\",\"status\":\"completed\"}}}\n", thread);
+                    fflush(stdout);
+                    continue;
+                }
                 const char* reply = strstr(line, "hold native turn") ? "native partial" : "native follow-up";
                 printf("{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"%s\","
                        "\"turnId\":\"turn-1\",\"delta\":\"%s\"}}\n", thread, reply);

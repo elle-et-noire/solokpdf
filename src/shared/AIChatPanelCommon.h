@@ -59,6 +59,7 @@ enum class AIChatStopResult {
 };
 void CompleteAIChatStop(MainWindow*, AIChatTabState*, AIChatStopResult);
 void SetAIChatSessionId(AIChatTabState*, Str id);
+void ShowChatApproval(MainWindow*, AIChatTabState*, Str title, Str details, bool isActiveTab);
 #endif
 
 // implemented by each app

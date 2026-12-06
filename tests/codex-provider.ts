@@ -70,7 +70,7 @@ const WM_PASTE = 0x0302;
 const CF_BITMAP = 2;
 const onePastedImage = "1 image · Remove";
 
-async function clickChatStop(client: ControlClient, input: number): Promise<void> {
+export async function clickChatStop(client: ControlClient, input: number): Promise<void> {
   await clickChatButton(client, getParentWindow(input), "Stop");
 }
 
@@ -217,7 +217,7 @@ async function enablePageImages(client: ControlClient, panel: number, n: number)
   await toggleChatPdfOption(client, panel, n, "image");
 }
 
-async function evalChat<T>(client: ControlClient, expression: string): Promise<T> {
+export async function evalChat<T>(client: ControlClient, expression: string): Promise<T> {
   const script = `(() => { try { return {value: (${expression})}; } catch (error) { return {error: String(error)}; } })()`;
   const [status, result] = await client.request(ControlCommand.TestAIChat, ["eval", script]);
   if (status !== 0) throw new Error(String(result));
@@ -226,7 +226,7 @@ async function evalChat<T>(client: ControlClient, expression: string): Promise<T
   return response.value;
 }
 
-async function waitChat(client: ControlClient, provider = "codex"): Promise<ControlClient> {
+export async function waitChat(client: ControlClient, provider = "codex"): Promise<ControlClient> {
   const expected = `https://sumatrapdf.${USE_NG ? provider : "chat"}/index.html`;
   const script = "[location.href, document.readyState, typeof appendText]";
   await pollUntil(
@@ -385,7 +385,7 @@ function selectedSession(combo: number): string {
   return getControlText(combo);
 }
 
-function chatEdit(panel: number, visible: boolean, skip = 0): number {
+export function chatEdit(panel: number, visible: boolean, skip = 0): number {
   let edit = 0;
   enumChildWindows(panel, (hwnd) => {
     if (getClassName(hwnd) !== "Edit" || hwnd === skip || isWindowVisible(hwnd) !== visible) return true;
@@ -688,7 +688,7 @@ async function checkFolderChats(mockDir: string): Promise<void> {
   );
 }
 
-async function findChatPanel(frame: number): Promise<number> {
+export async function findChatPanel(frame: number): Promise<number> {
   return pollUntil(
     () => {
       let panel = 0;
@@ -705,14 +705,14 @@ async function findChatPanel(frame: number): Promise<number> {
   );
 }
 
-async function waitForAnswer(chat: ControlClient, message: string): Promise<void> {
+export async function waitForAnswer(chat: ControlClient, message: string): Promise<void> {
   await pollUntil(
     () => evalChat(chat, `document.querySelector('#chat').textContent.includes(${JSON.stringify(message)})`),
     Boolean,
   );
 }
 
-async function waitForChatIdle(chat: ControlClient): Promise<void> {
+export async function waitForChatIdle(chat: ControlClient): Promise<void> {
   await pollUntil(() => evalChat(chat, "document.querySelector('#chat-progress').hidden"), Boolean);
 }
 
@@ -913,9 +913,8 @@ async function checkChatReopen(frame: number): Promise<void> {
   );
 }
 
-export async function testit(): Promise<void> {
-  if (process.platform !== "win32") return;
-  const dir = tmpPath("codex-provider");
+// Builds the mock CLI as dir/codex.exe; false when no C compiler is available.
+export function buildCodexMock(dir: string): boolean {
   mkdirSync(dir, { recursive: true });
   const cl = `cl /nologo "${join(ROOT, "tests/codex-provider.c")}" /Fe"${join(dir, "codex.exe")}" /Fo"${join(dir, "codex.obj")}"`;
   // without a developer prompt (hosted runner) cl comes from vcvarsall.bat
@@ -924,7 +923,7 @@ export async function testit(): Promise<void> {
     const vcvars = vcvarsPath();
     if (!vcvars) {
       console.log("Skipping Codex mock test: no cl on PATH and no Visual Studio C++ tools");
-      return;
+      return false;
     }
     script = `call "${vcvars}" x64 >nul && ${cl}`;
   }
@@ -932,6 +931,13 @@ export async function testit(): Promise<void> {
   writeFileSync(bat, `@echo off\r\n${script}\r\n`);
   const compile = Bun.spawnSync(["cmd.exe", "/d", "/c", bat]);
   if (compile.exitCode !== 0) throw new Error(compile.stderr.toString() + compile.stdout.toString());
+  return true;
+}
+
+export async function testit(): Promise<void> {
+  if (process.platform !== "win32") return;
+  const dir = tmpPath("codex-provider");
+  if (!buildCodexMock(dir)) return;
   const completionOnly = process.argv.includes("--completion-only");
   if (!completionOnly && !USE_NG && APP_NAME === "SolokPDF") await checkClaudePages(dir);
   if (process.argv.includes("--claude-pages-only")) return;

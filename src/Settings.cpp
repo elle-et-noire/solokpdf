@@ -294,24 +294,28 @@ static const StructInfo gGrokBuildInfo = {
     false};
 static_assert(dimof(gGrokBuildFields) == 5);
 
+static const char* gEnumCodexBuildApproval[] = {"never", "on-request", nullptr};
 static const FieldInfo gCodexBuildFields[] = {
     {offsetof(CodexBuild, model), SettingType::String, (intptr_t)"gpt-5.5"},
     {offsetof(CodexBuild, effort), SettingType::String, (intptr_t)""},
     {offsetof(CodexBuild, models), SettingType::String, (intptr_t)""},
     {offsetof(CodexBuild, sandbox), SettingType::Int, 1},
     {offsetof(CodexBuild, skipSandbox), SettingType::Bool, false},
+    {offsetof(CodexBuild, approval), SettingType::String, (intptr_t)"never", false, false, gEnumCodexBuildApproval,
+     nullptr},
     {offsetof(CodexBuild, bgColor), SettingType::Color, (intptr_t)"#ffffff"},
 };
 static const StructInfo gCodexBuildInfo = {
     sizeof(CodexBuild),
     (u16)dimof(gCodexBuildFields),
     gCodexBuildFields,
-    "Model\0Effort\0Models\0Sandbox\0SkipSandbox\0BgColor",
+    "Model\0Effort\0Models\0Sandbox\0SkipSandbox\0Approval\0BgColor",
     "Codex model to use, such as gpt-5.5.\0How much reasoning Codex spends on a reply; empty follows Codex's own "
     "configuration.\0More Codex models to offer in the model list, separated by commas.\0What Codex may change on your "
-    "computer.\0Let Codex run without approvals or a sandbox.\0Background color of the OpenAI Codex chat.",
+    "computer.\0Let Codex run without approvals or a sandbox.\0Whether Codex may ask before acting outside its "
+    "sandbox.\0Background color of the OpenAI Codex chat.",
     false};
-static_assert(dimof(gCodexBuildFields) == 6);
+static_assert(dimof(gCodexBuildFields) == 7);
 
 static const FieldInfo gAntiGravityFields[] = {
     {offsetof(AntiGravity, model), SettingType::String, (intptr_t)"gemini-3.8-flash-medium"},
