@@ -35,6 +35,7 @@ SolokPDF Win32 版のエンジンの役割分担、文書の所有権、互換�
 | [ADR-026 選択と使用中の状態を強調色で示す](026-mark-states-with-accent.md)                     | Accepted   |
 | [ADR-027 画面の状態が変わっても操作の領域を増やさない](027-swap-chrome-content.md)             | Accepted   |
 | [ADR-028 操作面を本文と同じ色で描く](028-draw-chrome-as-canvas.md)                             | Accepted   |
+| [ADR-029 ツールバーを Edge の PDF ビューアーの形にそろえる](029-imitate-edge-pdf-toolbar.md)   | Proposed   |
 
 既存判断の根拠、見送り理由、検証結果と残件は[設計判断の棚卸し](inventory.md)を参照してください。
 
