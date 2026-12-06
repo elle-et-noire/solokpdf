@@ -17,8 +17,7 @@ const pdfium = await fetchPdfium();
 // vs2022/ stays upstream's; the PDFium projects go to the ignored vs2026/
 await runLogged(join("bin", "premake5.exe"), ["--with-pdfium", "vs2026"]);
 
-// -quick: rebuild only the debug app for out/dbg64/SumatraPDF.exe (what tests run);
-// skips the shell DLLs, the tool, the portable folder and the ZIP
+// -quick builds only the debug app tests run
 if (config === "-quick") {
   const { msbuildPath } = detectVisualStudio2026();
   const sln = join("vs2026", "SumatraPDF.slnx");

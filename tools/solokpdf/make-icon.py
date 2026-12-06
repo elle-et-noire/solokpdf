@@ -19,8 +19,8 @@ from PIL import Image
 SVG = "src/solokpdf/AppIcon.svg"
 HDR = "src/solokpdf/AppIconPaths.h"
 ICO = "src/solokpdf/SolokPDF.ico"
-SHAPES = ("band", "badge")  # filled in the ink color
-CUTS = ("text",)  # cut out of them, as is the seam stroke
+SHAPES = ("band", "badge")
+CUTS = ("text",)
 ICO_SIZES = (256, 64, 48, 40, 32, 24, 20, 16)
 BOX = 256
 
@@ -107,7 +107,6 @@ def coverage(size, draw):
     return alpha
 
 
-# the shape minus the cuts, in the ink color; the seam is at least 1 px wide
 def render(paths, ink, seam_width, size):
     def shapes(ax, _):
         for name in SHAPES:

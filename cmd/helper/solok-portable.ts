@@ -138,7 +138,6 @@ export async function packageSolokPdf(out: string, pdfium: string, portable: str
   const manifest = join(portable, manifestName);
   const previousFiles = readStageFiles(manifest);
 
-  // Windows' bsdtar writes ZIPs. Git's GNU tar can't.
   const work = mkdtempSync(join(dirname(resolve(zip)), ".solok-portable-"));
   try {
     // Track files written by an interrupted stage so a retry can reconcile them.
@@ -158,6 +157,7 @@ export async function packageSolokPdf(out: string, pdfium: string, portable: str
     const list = join(work, "files.txt");
     writeFileSync(list, entries.join("\n") + "\n");
     const tmpZip = join(work, "portable.zip");
+    // Windows' bsdtar writes ZIPs. Git's GNU tar can't.
     const tar = join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe");
     await runLogged(tar, ["--format", "zip", "-c", "-f", tmpZip, "-C", portable, "-T", list]);
     pruneStageFiles(portable, previousFiles, stageFiles);

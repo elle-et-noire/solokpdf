@@ -1,4 +1,3 @@
-// Refresh the offline Markdown extensions bundled with the chat page.
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

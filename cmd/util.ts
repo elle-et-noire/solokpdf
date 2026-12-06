@@ -124,7 +124,6 @@ function deleteMsbuildPchFiles(): void {
   }
 }
 
-// Ignore stale developer prompts and discard PCH files when the selected tools change.
 function useVcToolset(vsRoot: string, toolsDir?: string): void {
   const defaultPath = join(vsRoot, "VC", "Auxiliary", "Build", "Microsoft.VCToolsVersion.default.txt");
   if (!toolsDir && !existsSync(defaultPath)) return;
