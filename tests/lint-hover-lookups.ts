@@ -22,6 +22,7 @@ const allowed: Record<string, string> = {
   "shared/RefHoverText.cpp:RefHoverPlainTextAt": "hover: cached text for citation lookup",
   "shared/RefHoverText.cpp:FindReferenceLocation": "hover: plain-text citation fallback",
   "shared/LinkFollow.cpp:RecomputeLinkHints": "keyboard link hints: the scroll branch retries on busy",
+  "AnnotFilterToolbar.cpp:MarkedTextTemp": "Annotations view: cards' marked text; a timer retries busy pages",
 };
 
 const lookupLayer = new Set([

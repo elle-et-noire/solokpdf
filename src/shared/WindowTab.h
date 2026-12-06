@@ -37,9 +37,11 @@ enum class SidebarView {
     Favorites,
     Signatures,
     Layers,
+    // last: values are saved by name, the order is the header's (SidebarPanel.cpp)
+    Annotations,
 };
-constexpr int kSidebarViewCount = 5;
-static_assert(kSidebarViewCount == (int)SidebarView::Layers + 1);
+constexpr int kSidebarViewCount = 6;
+static_assert(kSidebarViewCount == (int)SidebarView::Annotations + 1);
 
 SidebarView SidebarViewFromStr(Str s, SidebarView def);
 Str SidebarViewToStr(SidebarView);

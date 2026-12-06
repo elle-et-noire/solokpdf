@@ -121,6 +121,12 @@ bool ParseAnnotSearch(Str filter, AnnotMatchOpts& optsOut) {
 }
 
 bool AnnotMatchesFields(Str author, Str contents, AnnotationType annotType, const AnnotMatchOpts& opts) {
+    return AnnotMatchesFieldsQuote(author, contents, {}, annotType, opts);
+}
+
+// a plain word matches the contents or the quote: the text a markup marks
+bool AnnotMatchesFieldsQuote(Str author, Str contents, Str quote, AnnotationType annotType,
+                             const AnnotMatchOpts& opts) {
     // the positive conditions on one field are alternatives; "no such condition"
     // and "one of them matched" both pass
     bool wantAuthor = false, sawAuthor = false;
@@ -146,7 +152,7 @@ bool AnnotMatchesFields(Str author, Str contents, AnnotationType annotType, cons
                 }
                 break;
             case AnnotMatchCond::Type::ContentMatches:
-                if (FilterIndexOf(contents, c->s, nullptr) < 0) {
+                if (FilterIndexOf(contents, c->s, nullptr) < 0 && FilterIndexOf(quote, c->s, nullptr) < 0) {
                     return false;
                 }
                 break;
@@ -203,4 +209,79 @@ void SetAnnotFilter(AnnotMatchOpts& filter, StrVec& filterWords, Str text) {
         }
     }
     AnnotSearchContentWords(filter, filterWords);
+}
+
+//--- the Annotations view's filter: the search box and the colors picked under it
+
+void SetAnnotListText(AnnotListFilter& f, Str text) {
+    SetAnnotFilter(f.match, f.words, text);
+}
+
+// the color a list shows for an annotation; kColorUnset when it has none
+Color AnnotListColor(Annotation* annot) {
+    PdfColor c = annot ? GetColor(annot) : 0;
+    u8 r, g, b, a;
+    UnpackPdfColor(c, r, g, b, a);
+    if (!annot || a == 0) {
+        return kColorUnset;
+    }
+    return MkRgb(r, g, b);
+}
+
+bool AnnotListHasColor(const AnnotListFilter& f, Color col) {
+    return VecContains(f.colors, col);
+}
+
+// a color dot toggles: picked colors are alternatives, none picked shows all
+void ToggleAnnotListColor(AnnotListFilter& f, Color col) {
+    int i = VecFind(f.colors, col);
+    if (i >= 0) {
+        VecRemoveAt(f.colors, i);
+        return;
+    }
+    VecAppend(f.colors, col);
+}
+
+bool AnnotListMatches(const AnnotListFilter& f, Annotation* annot, Str quote) {
+    if (!annot) {
+        return false;
+    }
+    if (len(f.colors) > 0 && !AnnotListHasColor(f, AnnotListColor(annot))) {
+        return false;
+    }
+    return AnnotMatchesFieldsQuote(Author(annot), Contents(annot), quote, Type(annot), f.match);
+}
+
+struct AnnotPos {
+    Annotation* annot;
+    int idx;
+};
+
+static int CmpAnnotPos(const AnnotPos* a, const AnnotPos* b) {
+    int pa = PageNo(a->annot);
+    int pb = PageNo(b->annot);
+    if (pa != pb) {
+        return pa < pb ? -1 : 1;
+    }
+    RectF ra = GetBounds(a->annot);
+    RectF rb = GetBounds(b->annot);
+    if (ra.y != rb.y) {
+        return ra.y < rb.y ? -1 : 1;
+    }
+    if (ra.x != rb.x) {
+        return ra.x < rb.x ? -1 : 1;
+    }
+    return a->idx - b->idx;
+}
+
+// in reading order: by page, then top to bottom, then left to right
+void SortAnnotsByPosition(Vec<Annotation*>& annots) {
+    Vec<AnnotPos> pos;
+    for (int i = 0; i < len(annots); i++) {
+        VecAppend(pos, AnnotPos{annots[i], i});
+    }
+    VecSort(pos, CmpAnnotPos);
+    for (int i = 0; i < len(pos); i++) {
+        annots[i] = pos[i].annot;
+    }
 }

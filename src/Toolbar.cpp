@@ -3529,7 +3529,6 @@ void DestroyToolbar(MainWindow* win) {
         return;
     }
     HideToolbarHoverDropdown(win);
-    DeleteAnnotFilterToolbar(win);
     win->pageEdit = nullptr;
     win->chapterEdit = nullptr;
     win->toolbarVirt = nullptr;

@@ -864,10 +864,8 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
     AnnotEditToolbar* annotEditToolbar = nullptr;
     MeasurementToolbar* measurementToolbar = nullptr;
     // filter box on the Edit PDF toolbar and its dropdown list
+    // the Annotations sidebar view
     AnnotFilterToolbar* annotFilterToolbar = nullptr;
-    // session-only: pop the annotation list into a floating window (not saved)
-    Rect annotListFloatPos;
-    bool annotListFloatPosUserSet = false;
 
     // annotation details shown next to a hovered annotation in Edit PDF mode
 

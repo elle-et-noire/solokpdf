@@ -1150,9 +1150,9 @@ const fileState: Field[] = [
     "SidebarView",
     Str,
     null,
-    "what the sidebar shows: bookmarks (the outline, the default), thumbnails, favorites, signatures or layers",
+    "what the sidebar shows: bookmarks (the outline, the default), thumbnails, favorites, signatures, layers or annotations",
   )
-    .enum(["bookmarks", "thumbnails", "favorites", "signatures", "layers"])
+    .enum(["bookmarks", "thumbnails", "favorites", "signatures", "layers", "annotations"])
     .emptyMeans("bookmarks")
     .ver("3.7"),
   field("SidebarDx", Int, 0, "width of the outline / favorites sidebar in screen pixels, as last resized"),
@@ -1317,9 +1317,9 @@ const tabState: Field[] = [
     "SidebarView",
     Str,
     null,
-    "what the sidebar showed: bookmarks (the outline), thumbnails, favorites, signatures or layers",
+    "what the sidebar showed: bookmarks (the outline), thumbnails, favorites, signatures, layers or annotations",
   )
-    .enum(["bookmarks", "thumbnails", "favorites", "signatures", "layers"])
+    .enum(["bookmarks", "thumbnails", "favorites", "signatures", "layers", "annotations"])
     .emptyMeans("bookmarks")
     .ver("3.7"),
   compactArray("TocState", Int, null, "which table of contents items were expanded (see FileStates -> TocState)"),

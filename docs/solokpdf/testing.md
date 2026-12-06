@@ -289,17 +289,17 @@ focused, a new window takes the focus while the frame is minimized
 (`TestFocusState activate-last`, as a click on it; `focus=other-window`) and
 the frame comes back without activating: the card is closed and the edit
 committed, as for a click there (E139). Popups the frame owns without an
-anchor (the floating find window, `SearchUIFloating = true`, and the annotation
-list) run the minimize, owner hide (`hide find`, `hide filter`) and Esc steps
-too, with their focus (`TestFocusState find-edit` / `annot-filter`) (E140).
+anchor (the floating find window, `SearchUIFloating = true`) run the
+minimize, owner hide (`hide find`) and Esc steps too, with their focus
+(`TestFocusState find-edit`) (E140).
 E142: `TestMinimizeFrame restore last` restores and activates the newest window
 in one UI-thread call, before the layer's posted sync; `TestFocusState
 kill-moves-focus` makes the focus's `WM_KILLFOCUS` move the focus to the canvas
 at once, as an owner reacting synchronously would, and `detail` reports how
 often that took (`killMoved`) and where the caret is (`caret=focus`);
 `page-edit-last` focuses the newest window's page box (opened with
-`CmdDuplicateInNewWindow`). The contents edit, the floating find window, the
-annotation list and the command palette must leave the focus in the other
+`CmdDuplicateInNewWindow`). The contents edit, the floating find window and
+the command palette must leave the focus in the other
 window and its page box with its caret.
 E143: the keyboard help, Merge PDF and Compress PDF (windows the frame owns, the last
 two overlapped) run the floating popups' steps; `TestFocusState owned-popup` focuses

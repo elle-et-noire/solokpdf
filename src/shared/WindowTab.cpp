@@ -91,7 +91,8 @@ bool WindowTab::IsAboutTab() const {
 
 #if !defined(SUMATRA_NG)
 // the SidebarView / SidebarBottomView settings
-static const char* kSidebarViewNames[] = {"bookmarks", "thumbnails", "favorites", "signatures", "layers"};
+static const char* kSidebarViewNames[] = {"bookmarks",  "thumbnails", "favorites",
+                                          "signatures", "layers",     "annotations"};
 
 static_assert(dimof(kSidebarViewNames) == kSidebarViewCount);
 

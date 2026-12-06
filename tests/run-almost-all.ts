@@ -378,6 +378,7 @@ import { testit as issueTrimMargins } from "./issue-trim-margins.ts";
 import { testit as trimEmptyMarginsRestore } from "./trim-empty-margins-restore.ts";
 import { testit as issue1930 } from "./issue-1930.ts";
 import { testit as annotFilterSyntax } from "./annot-filter-syntax.ts";
+import { testit as annotSidebar } from "./annot-sidebar.ts";
 import { testit as annotCutPaste } from "./annot-cut-paste.ts";
 import { testit as ctxMenuReload } from "./ctx-menu-reload.ts";
 import { testit as ctxMenuPick } from "./ctx-menu-pick.ts";
@@ -533,7 +534,6 @@ import { testit as issue4315 } from "./issue-4315.ts";
 import { testit as issue6399 } from "./issue-6399.ts";
 import { testit as issue6400 } from "./issue-6400.ts";
 import { testit as issue6405 } from "./issue-6405.ts";
-import { testit as issue6406 } from "./issue-6406.ts";
 import { testit as issue6409 } from "./issue-6409.ts";
 import { testit as issue6411 } from "./issue-6411.ts";
 import { testit as issue6412 } from "./issue-6412.ts";
@@ -1040,6 +1040,7 @@ export const tests: NamedTest[] = [
   ["issue-6120", issue6120],
   ["issue-6123", issue6123],
   ["annot-filter-syntax", annotFilterSyntax],
+  ["annot-sidebar", annotSidebar],
   ["annot-filter-close-tab", annotFilterCloseTab],
   ["annot-filter-close-window", annotFilterCloseWindow],
   ["issue-6136", issue6136],
@@ -1146,7 +1147,6 @@ export const tests: NamedTest[] = [
   ["issue-6399", issue6399],
   ["issue-6400", issue6400],
   ["issue-6405", issue6405],
-  ["issue-6406", issue6406],
   ["issue-6409", issue6409],
   ["issue-6411", issue6411],
   ["issue-6420", issue6420],

@@ -5,10 +5,8 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlClient, ControlCommand } from "./control.ts";
 import { assemblePdf, cmdId, runStandalone, SLOW_BUILD_FACTOR, tmpPath, USE_NG, SETTINGS_FILE } from "./util.ts";
-import { findTopWindow, getWindowPid, packCoords, sendMessage, sleep, WM_COMMAND } from "./winapi.ts";
+import { packCoords, sendMessage, sleep, WM_COMMAND } from "./winapi.ts";
 import { clickAt, killAndWait, launchControlled, sendCommandSync, prepareAnnotEditing } from "./win-automation.ts";
-
-const FLOAT_CLASS = "SUMATRA_ANNOT_FILTER_WND";
 
 function makePdfWithAttachment(): string {
   const payload = "hello";
@@ -73,16 +71,14 @@ export async function testit(): Promise<void> {
     sendCommandSync(frame, cmdId("CmdFindAnnotation"));
     const listDeadline = Date.now() + 5_000 * SLOW_BUILD_FACTOR;
     let listRaw = "";
-    let itemDy = 0;
-    let listY = 0;
+    let card: RegExpExecArray | null = null;
     for (;;) {
       listRaw = await markupDump(client);
       const nAll = +(/nAll=(\d+)/.exec(listRaw)?.[1] ?? 0);
-      itemDy = +(/itemDy=(-?\d+)/.exec(listRaw)?.[1] ?? 0);
-      listY = +(/listY=(-?\d+)/.exec(listRaw)?.[1] ?? 0);
-      // ng draws the list in the frame and does not report a row height
-      const rowReady = USE_NG || itemDy > 0;
-      if (/annotFilter floatVisible=1/.test(listRaw) && nAll >= 1 && rowReady) {
+      card = /^annotCard i=0 .* rect=(-?\d+),(-?\d+),(\d+),(\d+) /m.exec(listRaw);
+      // ng draws the list in the frame and does not report a row
+      const rowReady = USE_NG || card !== null;
+      if (/annotFilter (?:float|sidebar)Visible=1/.test(listRaw) && nAll >= 1 && rowReady) {
         break;
       }
       if (Date.now() > listDeadline) {
@@ -97,12 +93,9 @@ export async function testit(): Promise<void> {
         throw new Error(`issue-6103: could not select the attachment row: ${String(picked[1] ?? picked[0])}`);
       }
     } else {
-      const pid = getWindowPid(frame) || proc.pid!;
-      const floatWnd = findTopWindow(pid, FLOAT_CLASS);
-      if (!floatWnd) {
-        throw new Error(`issue-6103: annotation list window missing\n${listRaw}`);
-      }
-      await clickAt(floatWnd, 24, listY + Math.floor(itemDy / 2));
+      // a card of the sidebar's Annotations view, in its panel's coordinates
+      const panel = +(/ panel=(\d+)/.exec(listRaw)?.[1] ?? 0);
+      await clickAt(panel, +card![1]! + (+card![3]! >> 1), +card![2]! + (+card![4]! >> 1));
     }
 
     const withFile = await toolbarDump(client, "file attachment toolbar did not appear");

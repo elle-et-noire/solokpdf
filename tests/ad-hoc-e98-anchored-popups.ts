@@ -466,7 +466,6 @@ const CARD_CLASS = "SumatraAnnotTextPopup";
 const BAR_CLASS = "SumatraWgDefaultWinClass";
 const FIND_BAR_CLASS = "SumatraFindBar";
 const COMBO_CLASS = "ComboBox";
-const FILTER_CLASS = "SUMATRA_ANNOT_FILTER_WND";
 const VK_END = 0x23;
 const E110_LINE = "The quick brown fox jumps over the lazy dog";
 
@@ -1468,19 +1467,6 @@ export async function checkFloatingPopups(): Promise<void> {
         hide: "find",
         focus: { give: async () => void (await focusState(client, "find-edit")), name: "find-window" },
         esc: 1,
-      },
-      client,
-      frame,
-    );
-    await checkFloating(
-      {
-        name: "annotation list",
-        find: () => shownTop(pid, FILTER_CLASS, owned),
-        open: async () => {
-          await client.request(ControlCommand.TestInvokeCommand, ["CmdFindAnnotation"]);
-        },
-        hide: "filter",
-        focus: { give: async () => void (await focusState(client, "annot-filter")), name: "annot-filter" },
       },
       client,
       frame,

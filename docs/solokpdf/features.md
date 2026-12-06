@@ -146,7 +146,7 @@ Debug and prerelease builds also show Debug.
   `CmdToggleOutlineSearch` (Outline: Search), which a key can run from any
   view.
 - The sidebar is one panel (ADR-031). Its view icons and the Outline,
-  Thumbnails, Favorites, Signatures and Layers commands switch what it shows;
+  Thumbnails, Annotations, Favorites, Signatures and Layers commands switch what it shows;
   the command of the shown view closes it. Upstream stacks up to three panels.
   Settings saved with stacked panels open each document of the next session
   with one view: its own if shown, else the old bottom panel's. `ShowFavorites`,
@@ -203,8 +203,20 @@ Debug and prerelease builds also show Debug.
   like Esc, ends the placement. The other tools and their color drop-downs
   stay disabled until then, so a click can't act mid-placement.
 - Annotation context menus keep the clicked annotation as their target. The
-  annotation list offers **Go to Annotation Page** and shows how many selected
-  annotations will be deleted.
+  Annotations view offers **Go to Annotation Page** and **Copy Marked Text**
+  and shows how many selected annotations will be deleted.
+- Annotations are listed in the sidebar's Annotations view (ADR-038), as in
+  Zotero; upstream shows a floating Annotations window. One card per
+  annotation, in reading order, shows its color, type, page, marked text (up
+  to 3 lines) and comment. A click selects the annotation and goes to it; a
+  click on the comment (or F2) edits it in place: Enter or leaving commits,
+  Shift+Enter adds a line, Esc reverts, and Undo takes it back. The search
+  matches comments and marked text and keeps the filter syntax (`:a=`, `:t=`,
+  `:c+`); with two or more colors, color dots filter by color. Delete removes
+  the selected cards. **Find Annotation** shows the view and focuses its
+  search; with the search focused it hides the view. The view loads
+  annotations only while shown, and reads marked text from the background
+  text extraction.
 - In Merge PDF, the page menu acts on the selected pages. Blank space offers
   Add Files, Paste and Select All when available. If the result includes pages
   from an encrypted PDF, **Save** and **Save As** require an encrypted starting
@@ -427,7 +439,7 @@ ring, and the Find window's box native white in Light). Each outline is
 `EdgeColor` mixed toward the text until contrast 1.5 with its surface
 (`ThemeCtrlEdgeOn`; Nord's palette field was 1.41). Navigate Files in
 Folder's path editor, the Measure window's fields and tool drop-down, the
-Annotations window's filter and the annotation note editor (raised, as its bar)
+Annotations view's search and the annotation note editor (raised, as its bar)
 take it too (before: a native 1 px border). So do the drop-downs of Change
 Theme, eBook Settings, Page Grid, the PDF tools, Sign Document, Translate,
 Inverse Search, Save Image and Advanced Settings' value editor, which shows
@@ -450,7 +462,7 @@ and none of them picks a row or closes the list (before: Windows' list, white
 in Light, with a classic or darkmodelib scroll bar, then a classic bar's strip
 with only its thumb painted and arrows that were blank).
 The read-only boxes (the setting help of Configure Restricted Use and the
-command palette, the Annotations window's note) and the text viewers (PDF
+command palette) and the text viewers (PDF
 Info, the outline, errors, fonts, render and cache info) are framed and padded
 like a field on their surface, the palette's help aligned with its query
 (before: a square 1 px line, or a native frame at the window's edges). Render
@@ -478,8 +490,7 @@ boxes in Light, darkmodelib's in Dark). The Installer keeps Windows'.
 Configure Restricted Use's rows show the same box, and its buttons take the
 chrome's button look on the dialog (before: a 13 DIP outline with a drawn
 check, and gray filled buttons).
-So do the buttons of Measure and the floating annotation list (dialog
-surface), the manual's Back and Forward, AI Chat's PDF buttons (chrome) and
+So do the buttons of Measure (dialog surface), the manual's Back and Forward, AI Chat's PDF buttons (chrome) and
 the background-response notification's button (raised). The manual's row
 takes a new monitor's scale with its buttons (before: they kept the padding of
 the monitor it opened on). So does every dialog with these buttons: on a
@@ -933,7 +944,7 @@ doesn't take the focus: the popup gets it back when the window is activated
 (E142). Hovers (the
 toolbar drop-down, About hover and citation hover) go with
 the minimize, as they do when another window activates (E124). The floating
-find window, the annotation list and the window's other popups that don't sit
+find window and the window's other popups that don't sit
 next to a control follow the same rules: back where they were, with their focus,
 unless closed meanwhile (Esc closes the find window while minimized) (E140).
 So do the keyboard help, Merge PDF and the PDF tool dialogs, and the AI chat

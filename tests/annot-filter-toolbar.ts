@@ -1,10 +1,10 @@
 // Find Annotation (issue #6086): the annotation filter used to be a search box
-// on the main toolbar that crowded out the other buttons. It now lives only in
-// the floating Annotations window, which a button near the end of the annotation
-// tools opens and closes.
+// on the main toolbar that crowded out the other buttons. It now lives in the
+// sidebar's Annotations view (ADR-038; ng: the floating Annotations window),
+// which Find Annotation opens and closes.
 //
-// Covers: the toggle, the list and its keyboard nav, Esc, click / double-click,
-// multi-select and Delete.
+// Covers: the toggle, the list and its keyboard nav, Esc, click (ng: and
+// double-click), multi-select and Delete.
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -14,7 +14,6 @@ import {
   captureWindowToPng,
   clientToScreen,
   enumChildWindows,
-  findTopWindow,
   getClassName,
   getClientRect,
   getFocusedHwnd,
@@ -22,9 +21,7 @@ import {
   getMenuItemId,
   getMenuItemText,
   getPopupMenuHandle,
-  getWindowPid,
   isWindowVisible,
-  packCoords,
   sendMessage,
   sendText,
   sleep,
@@ -32,11 +29,7 @@ import {
   VK_DOWN,
   VK_ESCAPE,
   WM_KEYDOWN,
-  WM_LBUTTONDBLCLK,
-  WM_LBUTTONDOWN,
-  WM_LBUTTONUP,
   MK_CONTROL,
-  MK_LBUTTON,
 } from "./winapi";
 import {
   clickAt,
@@ -54,11 +47,11 @@ import {
 } from "./win-automation";
 
 const TOOLBAR_CLASS = "SUMATRA_VIRT_TOOLBAR";
-const FLOAT_CLASS = "SUMATRA_ANNOT_FILTER_WND";
 const CANVAS_CLASS = "SUMATRA_PDF_CANVAS";
 
 type FilterState = {
-  floatVisible: boolean;
+  // orig: the sidebar view; ng: the floating window
+  visible: boolean;
   nAll: number;
   nVisible: number;
   sel: number;
@@ -66,8 +59,9 @@ type FilterState = {
   discardEnabled: boolean;
   saveEnabled: boolean;
   nSel: number;
-  itemDy: number;
-  listY: number;
+  panel: number;
+  search: number;
+  cards: { x: number; y: number }[];
   raw: string;
 };
 
@@ -85,24 +79,28 @@ function makePdf(): string {
 }
 
 function parseFilter(dump: string): FilterState | null {
-  const m =
-    /annotFilter floatVisible=(\d+) floatRect=(-?\d+),(-?\d+),(\d+),(\d+) nAll=(\d+) nVisible=(\d+) sel=(-?\d+)/.exec(
-      dump,
-    );
+  const m = /annotFilter (?:float|sidebar)Visible=(\d+)(?: floatRect=\S+)? nAll=(\d+) nVisible=(\d+) sel=(-?\d+)/.exec(
+    dump,
+  );
   if (!m) {
     return null;
   }
   return {
-    floatVisible: m[1] === "1",
-    nAll: +m[6]!,
-    nVisible: +m[7]!,
-    sel: +m[8]!,
+    visible: m[1] === "1",
+    nAll: +m[2]!,
+    nVisible: +m[3]!,
+    sel: +m[4]!,
     deleteEnabled: /deleteEnabled=1/.test(dump),
     discardEnabled: /discardEnabled=1/.test(dump),
     saveEnabled: /saveEnabled=1/.test(dump),
     nSel: +(/nSel=(-?\d+)/.exec(dump)?.[1] ?? -1),
-    itemDy: +(/itemDy=(-?\d+)/.exec(dump)?.[1] ?? 0),
-    listY: +(/listY=(-?\d+)/.exec(dump)?.[1] ?? 0),
+    panel: +(/ panel=(\d+)/.exec(dump)?.[1] ?? 0),
+    search: +(/ search=(\d+)/.exec(dump)?.[1] ?? 0),
+    // card centers in the panel's client coordinates
+    cards: [...dump.matchAll(/^annotCard i=\d+ .* rect=(-?\d+),(-?\d+),(\d+),(\d+) /gm)].map((c) => ({
+      x: +c[1]! + (+c[3]! >> 1),
+      y: +c[2]! + (+c[4]! >> 1),
+    })),
     raw: dump,
   };
 }
@@ -169,18 +167,6 @@ async function waitFocusedClass(frame: number, want: string, what: string): Prom
   }
 }
 
-function floatEditHwnd(floatWnd: number): number {
-  let e = 0;
-  enumChildWindows(floatWnd, (hwnd) => {
-    if (getClassName(hwnd) === "Edit" && isWindowVisible(hwnd)) {
-      e = hwnd;
-      return false;
-    }
-    return true;
-  });
-  return e;
-}
-
 async function annotAction(client: ControlClient, args: (string | number)[]): Promise<string> {
   const res = await client.request(ControlCommand.TestAnnotFilter, args);
   const raw = String(res[1] ?? "");
@@ -237,7 +223,7 @@ async function ngAnnotFilter(client: ControlClient, frame: number): Promise<void
   }
 
   sendCommandSync(frame, cmdId("CmdFindAnnotation"));
-  let st = await waitFilter(client, (s) => s.floatVisible && s.nAll >= 2, 8000);
+  let st = await waitFilter(client, (s) => s.visible && s.nAll >= 2, 8000);
   if (st.discardEnabled || st.saveEnabled) {
     throw new Error(`annot-filter-toolbar: save/discard should be disabled with no changes\n${st.raw}`);
   }
@@ -253,10 +239,10 @@ async function ngAnnotFilter(client: ControlClient, frame: number): Promise<void
   await waitFilter(client, (s) => s.deleteEnabled);
 
   await annotAction(client, ["set", "unique"]);
-  await waitFilter(client, (s) => s.nVisible === 1 && s.floatVisible);
+  await waitFilter(client, (s) => s.nVisible === 1 && s.visible);
 
   await annotAction(client, ["key", VK_ESCAPE, 0]);
-  await waitFilter(client, (s) => s.nVisible >= 2 && s.floatVisible);
+  await waitFilter(client, (s) => s.nVisible >= 2 && s.visible);
   await annotAction(client, ["key", VK_ESCAPE, 0]);
   const left = Date.now() + 4000 * SLOW_BUILD_FACTOR;
   let state = "";
@@ -265,7 +251,7 @@ async function ngAnnotFilter(client: ControlClient, frame: number): Promise<void
     raw = await toolbarDump(client);
     state = await annotListState(client);
     const st = parseFilter(raw);
-    if (st?.floatVisible && /listFocused=0/.test(raw) && / edit=0/.test(state)) {
+    if (st?.visible && /listFocused=0/.test(raw) && / edit=0/.test(state)) {
       break;
     }
     if (Date.now() > left) {
@@ -286,7 +272,7 @@ async function ngAnnotFilter(client: ControlClient, frame: number): Promise<void
   await waitFilter(client, (s) => s.nAll === 0 && s.nSel === 0 && !s.deleteEnabled);
 
   sendCommandSync(frame, cmdId("CmdFindAnnotation"));
-  await waitFilter(client, (s) => !s.floatVisible);
+  await waitFilter(client, (s) => !s.visible);
 }
 
 export async function testit(): Promise<void> {
@@ -304,7 +290,6 @@ export async function testit(): Promise<void> {
       await ngAnnotFilter(client, frame);
       return;
     }
-    const pid = getWindowPid(frame);
     await prepareAnnotEditing(client);
 
     // the main toolbar no longer carries a filter box (#6086)
@@ -323,58 +308,45 @@ export async function testit(): Promise<void> {
     if (nEdits > 1) {
       throw new Error(`annot-filter-toolbar: toolbar still has a filter box (${nEdits} edits)`);
     }
-    if (findTopWindow(pid, FLOAT_CLASS)) {
+    if ((await waitFilter(client, () => true)).visible) {
       throw new Error("annot-filter-toolbar: annotation list opened without being asked for");
     }
 
-    // Find Annotation opens the floating list
+    // Find Annotation opens the sidebar's Annotations view with its search focused
     sendCommand(frame, cmdId("CmdFindAnnotation"));
-    let st = await waitFilter(client, (s) => s.floatVisible && s.nAll >= 2, 8000);
-    if (st.discardEnabled || st.saveEnabled) {
-      throw new Error(`annot-filter-toolbar: save/discard should be disabled with no changes\n${st.raw}`);
-    }
-    const floatWnd = findTopWindow(pid, FLOAT_CLASS);
-    if (!floatWnd || !isWindowVisible(floatWnd)) {
-      throw new Error("annot-filter-toolbar: floating annotation list window not visible");
-    }
-    captureWindowToPng(floatWnd, join(dir, "floating.png"));
-
-    const edit = floatEditHwnd(floatWnd);
-    if (!edit) {
-      throw new Error("annot-filter-toolbar: floating window has no Edit");
-    }
+    let st = await waitFilter(client, (s) => s.visible && s.nAll >= 2 && s.search !== 0, 8000);
+    const panel = st.panel;
+    const edit = st.search;
     const editRc = getClientRect(edit);
     await clickAt(edit, Math.floor(editRc.right / 2), Math.floor(editRc.bottom / 2), 200);
 
+    // Down moves into the cards; a click takes the keyboard back to the search
     sendMessage(edit, WM_KEYDOWN, VK_DOWN, 0);
     st = await waitFilter(client, (s) => s.sel >= 0);
     await waitPageSelected(client, "arrow did not select annotation on the page");
-    st = await waitFilter(client, (s) => s.deleteEnabled);
+    await clickAt(edit, Math.floor(editRc.right / 2), Math.floor(editRc.bottom / 2), 200);
 
     sendText(edit, "unique");
-    st = await waitFilter(client, (s) => s.nVisible === 1 && s.floatVisible);
+    st = await waitFilter(client, (s) => s.nVisible === 1 && s.visible);
 
     await pressEscape(edit);
-    st = await waitFilter(client, (s) => s.nVisible >= 2 && s.floatVisible);
+    st = await waitFilter(client, (s) => s.nVisible >= 2 && s.visible);
     await pressEscape(edit);
     await waitFocusedClass(frame, CANVAS_CLASS, "Esc with an empty filter did not focus the canvas");
 
-    // click and double-click in the list
-    st = await waitFilter(client, (s) => s.itemDy > 0);
-    const lp = packCoords(24, st.listY + Math.floor(st.itemDy / 2));
-    sendMessage(floatWnd, WM_LBUTTONDOWN, MK_LBUTTON, lp);
-    sendMessage(floatWnd, WM_LBUTTONUP, 0, lp);
+    // a click on a card selects the annotation on the page
+    st = await waitFilter(client, (s) => s.cards.length >= 2);
+    await clickAt(panel, st.cards[0]!.x, st.cards[0]!.y);
     st = await waitFilter(client, (s) => s.sel >= 0);
-    sendMessage(floatWnd, WM_LBUTTONDBLCLK, MK_LBUTTON, lp);
-    await waitPageSelected(client, "double-click did not select the annotation");
+    await waitPageSelected(client, "a click did not select the annotation");
 
-    st = await waitFilter(client, (s) => s.nSel >= 1 && s.deleteEnabled);
-    await clickAt(floatWnd, 24, st.listY + st.itemDy + Math.floor(st.itemDy / 2), 200, MK_CONTROL);
+    st = await waitFilter(client, (s) => s.nSel >= 1 && s.cards.length >= 2);
+    await clickAt(panel, st.cards[1]!.x, st.cards[1]!.y, 200, MK_CONTROL);
     st = await waitFilter(client, (s) => s.nSel >= 2);
     if (APP_NAME === "SolokPDF") {
-      const pt = clientToScreen(floatWnd, 24, st.listY + Math.floor(st.itemDy / 2));
-      openContextMenu(floatWnd, pt.x, pt.y);
-      const popup = await waitForContextMenu(2500, floatWnd);
+      const pt = clientToScreen(panel, st.cards[0]!.x, st.cards[0]!.y);
+      openContextMenu(panel, pt.x, pt.y);
+      const popup = await waitForContextMenu(2500, panel);
       const menu = getPopupMenuHandle(popup);
       const labels = Array.from({ length: getMenuItemCount(menu) }, (_, i) => getMenuItemText(menu, i));
       const del = labels.indexOf("Delete 2 annotations");
@@ -386,13 +358,15 @@ export async function testit(): Promise<void> {
         throw new Error(`annotation context menu has the wrong row actions: ${labels.join(", ")}`);
       }
     } else {
-      await pressKey(floatWnd, VK_DELETE, 400);
+      await pressKey(panel, VK_DELETE, 400);
     }
-    st = await waitFilter(client, (s) => s.nAll === 0 && s.nSel === 0 && !s.deleteEnabled);
+    st = await waitFilter(client, (s) => s.nAll === 0 && s.nSel === 0);
 
-    // Find Annotation again closes it
+    // Find Annotation focuses the search; with it focused, closes the view
     sendCommand(frame, cmdId("CmdFindAnnotation"));
-    st = await waitFilter(client, (s) => !s.floatVisible);
+    await waitFocusedClass(frame, "Edit", "Find Annotation did not focus the search");
+    sendCommand(frame, cmdId("CmdFindAnnotation"));
+    st = await waitFilter(client, (s) => !s.visible);
   } finally {
     client.close();
     await killAndWait(proc);

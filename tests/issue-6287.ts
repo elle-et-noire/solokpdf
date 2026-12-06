@@ -75,6 +75,10 @@ async function selectFirstRow(client: ControlClient, pid: number): Promise<void>
 }
 
 export async function testit(): Promise<void> {
+  if (!USE_NG) {
+    console.log("issue-6287: ng only (orig lists annotations in the sidebar, ADR-038)");
+    return;
+  }
   const dir = tmpPath("issue-6287");
   rmSync(dir, { recursive: true, force: true });
   const appdata = join(dir, "appdata");

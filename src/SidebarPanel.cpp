@@ -34,6 +34,7 @@
 #include "TableOfContents.h"
 #include "SignatureUI.h"
 #include "LayersUI.h"
+#include "AnnotFilterToolbar.h"
 #include "SidebarPanel.h"
 
 constexpr int kViewIconDx = 16;
@@ -55,6 +56,8 @@ static const char* ViewIcon(SidebarView v) {
             return gIconSidebarSignatures;
         case SidebarView::Layers:
             return gIconSidebarLayers;
+        case SidebarView::Annotations:
+            return gIconSidebarAnnotations;
         default:
             return gIconSidebarFavorites;
     }
@@ -70,6 +73,8 @@ static Str ViewName(SidebarView v) {
             return Tr("Signatures");
         case SidebarView::Layers:
             return Tr("Layers");
+        case SidebarView::Annotations:
+            return Tr("Annotations");
         default:
             return Tr("Favorites");
     }
@@ -86,14 +91,27 @@ static ILayout* ViewLayout(MainWindow* win, SidebarView v) {
             return SignaturesView(win);
         case SidebarView::Layers:
             return LayersView(win);
+        case SidebarView::Annotations:
+            return AnnotsViewLayout(win);
         default:
             return win->favViewLayout;
     }
 }
 
+// the header's order; the enum's is that of the saved names
+static const SidebarView kViewOrder[] = {
+    SidebarView::Bookmarks, SidebarView::Thumbnails, SidebarView::Annotations,
+    SidebarView::Favorites, SidebarView::Signatures, SidebarView::Layers,
+};
+static_assert(dimof(kViewOrder) == kSidebarViewCount);
+
 // views about the current document only: shown only for documents that have them
 static bool IsDocumentOnlyView(SidebarView v) {
-    return v == SidebarView::Signatures || v == SidebarView::Layers;
+    return v == SidebarView::Signatures || v == SidebarView::Layers || v == SidebarView::Annotations;
+}
+
+static bool PanelHostsAnnots(SidebarPanel* p) {
+    return p->hosted && p->hosted == AnnotsViewLayout(p->win);
 }
 
 // the virtual control a document-only view shows, if p hosts one
@@ -118,6 +136,9 @@ static int ViewControls(MainWindow* win, SidebarView v, ControlBase* out[2]) {
             out[0] = win->favFilterEdit;
             out[1] = win->favTreeView;
             return 2;
+        case SidebarView::Annotations:
+            out[0] = AnnotsSearchEdit(win);
+            return out[0] ? 1 : 0;
         default:
             return 0;
     }
@@ -133,6 +154,8 @@ bool IsSidebarViewAvailable(MainWindow* win, SidebarView v) {
             return TabHasSignatures(win->CurrentTab());
         case SidebarView::Layers:
             return TabHasLayers(win->CurrentTab());
+        case SidebarView::Annotations:
+            return AnnotsViewAvailable(win->CurrentTab());
         default:
             return !gPluginMode && CanAccessDisk();
     }
@@ -275,6 +298,10 @@ static void OnLayersClick(SidebarPanel* p, VirtMouseEvent*) {
     OnViewClick(p, SidebarView::Layers);
 }
 
+static void OnAnnotationsClick(SidebarPanel* p, VirtMouseEvent*) {
+    OnViewClick(p, SidebarView::Annotations);
+}
+
 static bool ShowsSearchBtn(SidebarPanel* p) {
     MainWindow* win = p->win;
     bool outline = p->view == SidebarView::Bookmarks && p->hosted;
@@ -384,10 +411,9 @@ static void ShowSidebarHeaderMenu(SidebarPanel* p, Point screen) {
         return;
     }
     if (p->kind != SidebarPanelKind::FavoritesTab) {
-        for (int i = 0; i < kSidebarViewCount; i++) {
-            SidebarView v = (SidebarView)i;
+        for (SidebarView v : kViewOrder) {
             if (IsSidebarViewAvailable(win, v)) {
-                int id = kSidebarFirstView + i;
+                int id = kSidebarFirstView + (int)v;
                 MenuAppendString(menu, ViewName(v), id);
                 MenuSetChecked(menu, id, v == view);
             }
@@ -467,6 +493,9 @@ void FocusSidebarPanel(SidebarPanel* p) {
     }
     if (p->view == SidebarView::Layers && p->root) {
         p->root->SetFocus(LayersView(win));
+    }
+    if (p->view == SidebarView::Annotations && p->root) {
+        p->root->SetFocus(AnnotsListView(win));
     }
 }
 
@@ -552,6 +581,9 @@ static LRESULT CALLBACK WndProcSidebarPanel(HWND hwnd, UINT msg, WPARAM wp, LPAR
         }
     }
     VirtCtrl* docView = HostedDocumentView(p);
+    if (!docView && PanelHostsAnnots(p)) {
+        docView = AnnotsListView(win);
+    }
     if ((msg == WM_SETFOCUS || msg == WM_KILLFOCUS) && p->root && docView) {
         p->root->SetFocus(msg == WM_SETFOCUS ? docView : nullptr);
     }
@@ -580,6 +612,8 @@ static LRESULT CALLBACK WndProcSidebarPanel(HWND hwnd, UINT msg, WPARAM wp, LPAR
                 ShowSelectedSignatureMenu(win);
             } else if (docView && p->view == SidebarView::Layers) {
                 ShowSelectedLayersMenu(win);
+            } else if (docView && p->view == SidebarView::Annotations) {
+                ShowSelectedAnnotsMenu(win);
             } else {
                 ShowSidebarHeaderMenu(p, HwndClientToScreen(hwnd, {header.x, header.Bottom()}));
             }
@@ -683,9 +717,11 @@ SidebarPanel* CreateSidebarPanel(MainWindow* win, SidebarPanelKind kind) {
     header->alignMain = MainAxisAlign::MainStart;
     header->alignCross = CrossAxisAlign::CrossCenter;
     using ClickFn = void (*)(SidebarPanel*, VirtMouseEvent*);
-    const ClickFn onClick[] = {OnBookmarksClick, OnThumbnailsClick, OnFavoritesClick, OnSignaturesClick, OnLayersClick};
+    const ClickFn onClick[] = {OnBookmarksClick,  OnThumbnailsClick, OnFavoritesClick,
+                               OnSignaturesClick, OnLayersClick,     OnAnnotationsClick};
     static_assert(dimof(onClick) == kSidebarViewCount);
-    for (int i = 0; i < kSidebarViewCount; i++) {
+    for (SidebarView v : kViewOrder) {
+        int i = (int)v;
         auto* b = new VirtIconButton();
         b->onClick = MkFunc1(onClick[i], p);
         b->SetIsVisible(kind != SidebarPanelKind::FavoritesTab);
@@ -801,6 +837,13 @@ void AttachSidebarViews(MainWindow* win) {
             LayersView(win)->SetFlag(vwfFocused, false);
         }
         UpdateLayersCtrl(win);
+    }
+    if (VirtCtrl* annots = AnnotsListView(win)) {
+        SidebarPanel* host = hostOf[(int)SidebarView::Annotations];
+        if (!SidebarPanelHasFocus(host)) {
+            annots->SetFlag(vwfFocused, false);
+        }
+        UpdateAnnotsView(win, host != nullptr);
     }
     for (SidebarPanel* p : panels) {
         UpdateViewIcons(p, DpiGetForHwnd(p->hwnd));

@@ -51,7 +51,7 @@ export async function testit(): Promise<void> {
     await prepareAnnotEditing(client);
     await client.request(ControlCommand.TestInvokeCommand, ["CmdFindAnnotation"]);
     const opened = await client.request(ControlCommand.TestAnnotFilter, []);
-    if (!/floatVisible=1/.test(String(opened[1] ?? ""))) {
+    if (!/(?:float|sidebar)Visible=1/.test(String(opened[1] ?? ""))) {
       throw new Error(`annot-filter-close-tab: the Annotations window did not open: ${String(opened[1] ?? "")}`);
     }
 

@@ -8114,6 +8114,7 @@ static void ApplySidebarDpiFonts(MainWindow* win, int dpi) {
     }
     SignaturesCtrlColorsAndDpi(win, dpi);
     LayersCtrlColorsAndDpi(win, dpi);
+    AnnotsViewColorsAndDpi(win, dpi);
     SigBarUpdate(win);
     if (win->tocFilterEdit) {
         win->tocFilterEdit->SetFont(appFont);
@@ -13171,7 +13172,7 @@ static LRESULT FrameOnCommand(MainWindow* win, HWND hwnd, UINT msg, WPARAM wp, L
             break;
 
         case CmdFindAnnotation:
-            ToggleFloatingAnnotList(win);
+            FindAnnotationInSidebar(win);
             break;
 
         case CmdToggleInverseSearch:

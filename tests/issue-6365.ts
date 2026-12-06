@@ -1,5 +1,6 @@
 // Test for https://github.com/sumatrapdfreader/sumatrapdf/issues/6365
-// Right-click on a row of the Annotations window shows Copy Comment / Edit /
+// Right-click on a row of the Annotations list (orig: a card of the sidebar
+// view, ADR-038; ng: the Annotations window) shows Copy Comment / Edit /
 // Delete; Copy Comment copies the note, Delete removes the annotation and Edit
 // starts editing its note.
 //
@@ -11,7 +12,6 @@ import { ControlCommand, type ControlClient } from "./control.ts";
 import { APP_NAME, assemblePdf, runStandalone, SLOW_BUILD_FACTOR, tmpPath, USE_NG } from "./util.ts";
 import {
   clientToScreen,
-  findTopWindow,
   getPopupMenuHandle,
   packCoords,
   postMessage,
@@ -36,7 +36,6 @@ import {
   prepareAnnotEditing,
 } from "./win-automation.ts";
 
-const FLOAT_CLASS = "SUMATRA_ANNOT_FILTER_WND";
 const NOTE = "first note";
 const MENU = ["Copy Comment", "Edit Note", "Delete Annotation"];
 
@@ -50,7 +49,17 @@ function makePdf(): string {
   ]);
 }
 
-type State = { raw: string; visible: boolean; nAll: number; itemDy: number; listX: number; listY: number };
+type State = {
+  raw: string;
+  visible: boolean;
+  nAll: number;
+  itemDy: number;
+  listX: number;
+  listY: number;
+  panel: number;
+  cards: { x: number; y: number }[];
+  commentEdit: boolean;
+};
 
 async function state(client: ControlClient): Promise<State> {
   const res = await client.request(ControlCommand.TestAnnotFilter, ["paint", 0, 0]);
@@ -58,15 +67,21 @@ async function state(client: ControlClient): Promise<State> {
   if (res[0] !== 0) {
     throw new Error(`issue-6365: TestAnnotFilter: ${raw.trim()}`);
   }
-  // orig: itemDy / listY in client pixels; ng: rowDy / listRect in dips
+  // orig: cards in the panel's client pixels; ng: rowDy / listRect in dips
   const rc = /listRect=(-?\d+),(-?\d+),/.exec(raw);
   return {
     raw,
-    visible: /floatVisible=1/.test(raw),
+    visible: /(?:float|sidebar)Visible=1/.test(raw),
     nAll: +(/nAll=(\d+)/.exec(raw)?.[1] ?? -1),
     itemDy: +(/(?:itemDy|rowDy)=(\d+)/.exec(raw)?.[1] ?? 0),
     listX: rc ? +rc[1]! : 0,
-    listY: rc ? +rc[2]! : +(/listY=(\d+)/.exec(raw)?.[1] ?? 0),
+    listY: rc ? +rc[2]! : 0,
+    panel: +(/ panel=(\d+)/.exec(raw)?.[1] ?? 0),
+    cards: [...raw.matchAll(/^annotCard i=\d+ .* rect=(-?\d+),(-?\d+),(\d+),(\d+) /gm)].map((c) => ({
+      x: +c[1]! + (+c[3]! >> 1),
+      y: +c[2]! + (+c[4]! >> 1),
+    })),
+    commentEdit: / commentEdit=[1-9]/.test(raw),
   };
 }
 
@@ -92,22 +107,18 @@ interface RowMenu {
   close(): void;
 }
 
-// orig: a Win32 menu (TrackPopupMenu) over the window's VirtListBox
-function origMenu(pid: number, client: ControlClient): RowMenu {
+// orig: a Win32 menu (TrackPopupMenu) over the sidebar's first card
+function origMenu(client: ControlClient): RowMenu {
   let popup = 0;
   return {
     async open() {
-      const s = await waitFor(client, "the list never laid out", (st) => st.itemDy > 0);
-      const hwnd = findTopWindow(pid, FLOAT_CLASS);
-      if (!hwnd) {
-        throw new Error("issue-6365: no Annotations window");
-      }
-      const y = s.listY + Math.floor(s.itemDy / 2);
-      const pt = clientToScreen(hwnd, 24, y);
+      const s = await waitFor(client, "the list never laid out", (st) => st.cards.length > 0);
+      const card = s.cards[0]!;
+      const pt = clientToScreen(s.panel, card.x, card.y);
       await moveTestCursor(pt.x, pt.y, client);
-      const lp = packCoords(24, y);
-      sendMessage(hwnd, WM_RBUTTONDOWN, MK_RBUTTON, lp);
-      postMessage(hwnd, WM_RBUTTONUP, 0, lp);
+      const lp = packCoords(card.x, card.y);
+      sendMessage(s.panel, WM_RBUTTONDOWN, MK_RBUTTON, lp);
+      postMessage(s.panel, WM_RBUTTONUP, 0, lp);
       popup = await waitForContextMenu(3000);
       if (!popup) {
         throw new Error("issue-6365: right-click on a row showed no menu");
@@ -190,7 +201,7 @@ export async function testit(): Promise<void> {
     if (s.nAll !== 2) {
       throw new Error(`issue-6365: nAll=${s.nAll}, want 2`);
     }
-    const menu = USE_NG ? ngMenu(client) : origMenu(proc.pid!, client);
+    const menu = USE_NG ? ngMenu(client) : origMenu(client);
 
     const labels = await menu.open();
     const expected = APP_NAME === "SolokPDF" ? ["Go to Annotation Page", ...MENU] : MENU;
@@ -211,9 +222,8 @@ export async function testit(): Promise<void> {
     await menu.open();
     if (!USE_NG) {
       await client.request(ControlCommand.TestAnnotFilter, ["set", "second"]);
-      const filtered = await state(client);
-      const list = findTopWindow(proc.pid!, FLOAT_CLASS);
-      await clickAt(list, 24, filtered.listY + Math.floor(filtered.itemDy / 2), 0, 0, client);
+      const filtered = await waitFor(client, "the search did not filter", (st) => st.cards.length === 1);
+      await clickAt(filtered.panel, filtered.cards[0]!.x, filtered.cards[0]!.y, 0, 0, client);
     }
     await menu.pick(remove);
     await waitFor(client, "Delete Annotation did not delete", (st) => st.nAll === 1);
@@ -229,6 +239,12 @@ export async function testit(): Promise<void> {
 
     await menu.open();
     await menu.pick(edit);
+    if (!USE_NG) {
+      // the card's comment is edited in place
+      await waitFor(client, "Edit Note did not edit the comment", (st) => st.commentEdit);
+      await client.quit();
+      return;
+    }
     const deadline = Date.now() + 3000 * SLOW_BUILD_FACTOR;
     for (;;) {
       const res = await client.request(ControlCommand.TestMarkupAnnots, []);

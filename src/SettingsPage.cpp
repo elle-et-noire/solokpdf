@@ -81,7 +81,6 @@ static const CatEntry kCatEntries[] = {
     {kCatWindow, "ReuseInstance"},
     {kCatWindow, "PreventSleepInFullscreen"},
     {kCatWindow, "WindowState"},
-    {kCatWindow, "AnnotationsWindowShowNote"},
     {kCatWindow, "Fullscreen."},
 
     {kCatToolbar, "Toolbar"},

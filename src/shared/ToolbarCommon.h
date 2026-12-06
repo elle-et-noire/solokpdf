@@ -57,6 +57,7 @@ Color AnnotColorForCmd(int cmdId);
 void SetAnnotPresetColor(int cmdId, Color col);
 bool CanCreateAnnotFromSelection(MainWindow* win, int cmdId);
 bool SameColorAndAlpha(Color a, Color b);
+TempStr AnnotColorNameTemp(Color col);
 
 extern ToolbarButtonInfo gLayoutButtons[kMaxLayoutButtons];
 extern bool gLayoutParsed;

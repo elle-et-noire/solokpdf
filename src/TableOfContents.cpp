@@ -44,6 +44,7 @@
 #include "SidebarTree.h"
 #include "SignatureUI.h"
 #include "LayersUI.h"
+#include "AnnotFilterToolbar.h"
 #include "TableOfContents.h"
 #include "TableOfContentsCommon.h"
 
@@ -1168,6 +1169,7 @@ void CreateToc(MainWindow* win) {
     win->pageThumbs->SetIsVisible(false);
     CreateSignaturesCtrl(win);
     CreateLayersCtrl(win);
+    CreateAnnotsView(win);
 
     UpdateTocColors(win);
     WatchWindowTheme(treeView->hwnd, MkFunc0(UpdateTocColors, win));
@@ -1187,6 +1189,7 @@ static void UpdateSidebarColors(MainWindow* win) {
     win->pageThumbs->SetColor(kColListBg, ThemeChromeColor());
     SignaturesCtrlColorsAndDpi(win, DpiGetForHwnd(win->hwndFrame));
     LayersCtrlColorsAndDpi(win, DpiGetForHwnd(win->hwndFrame));
+    AnnotsViewColorsAndDpi(win, DpiGetForHwnd(win->hwndFrame));
     SigBarUpdate(win);
     UpdateSidebarPanelsIcons(win);
 }

@@ -86,6 +86,10 @@ function lightness(r: number, g: number, b: number): number {
 }
 
 export async function testit(): Promise<void> {
+  if (!USE_NG) {
+    console.log("issue-6123: ng only (orig lists annotations in the sidebar, ADR-038)");
+    return;
+  }
   const dir = tmpPath("issue-6123");
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });

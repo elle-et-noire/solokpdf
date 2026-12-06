@@ -391,6 +391,47 @@ void SetAnnotPresetColor(int cmdId, Color col) {
     ScheduleSaveSettings();
 }
 
+// A palette color's name for tooltips and screen readers ("Yellow"), by hue:
+// the presets are picked to be told apart that way
+TempStr AnnotColorNameTemp(Color col) {
+    u8 r, g, b;
+    UnpackColor(col, r, g, b);
+    int mx = std::max({(int)r, (int)g, (int)b});
+    int mn = std::min({(int)r, (int)g, (int)b});
+    int chroma = mx - mn;
+    if (chroma < 32) {
+        if (mx < 64) {
+            return str::DupTemp(Tr("Black"));
+        }
+        return str::DupTemp(mx > 200 ? Tr("White") : Tr("Gray"));
+    }
+    float h = 0;
+    if (mx == r) {
+        h = 60.f * ((float)(g - b) / (float)chroma);
+    } else if (mx == g) {
+        h = 60.f * (2.f + ((float)(b - r) / (float)chroma));
+    } else {
+        h = 60.f * (4.f + ((float)(r - g) / (float)chroma));
+    }
+    if (h < 0) {
+        h += 360.f;
+    }
+    struct HueName {
+        float below;
+        Str name;
+    };
+    static const HueName names[] = {
+        {15, TrN("Red")},   {45, TrN("Orange")}, {70, TrN("Yellow")},  {170, TrN("Green")},
+        {190, TrN("Cyan")}, {260, TrN("Blue")},  {290, TrN("Purple")}, {345, TrN("Pink")},
+    };
+    for (const HueName& n : names) {
+        if (h < n.below) {
+            return str::DupTemp(trans::GetTranslation(n.name));
+        }
+    }
+    return str::DupTemp(Tr("Red"));
+}
+
 // whether the button's annotation can be made out of the text selected right now
 bool CanCreateAnnotFromSelection(MainWindow* win, int cmdId) {
     switch (cmdId) {

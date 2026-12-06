@@ -70,6 +70,10 @@ async function frameScreenRect(
 }
 
 export async function testit(): Promise<void> {
+  if (!USE_NG) {
+    console.log("annot-list-placement: ng only (orig lists annotations in the sidebar, ADR-038)");
+    return;
+  }
   const dir = tmpPath("annot-list-placement");
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });

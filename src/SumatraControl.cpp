@@ -1505,9 +1505,6 @@ static Str FocusWindowName(HWND hwnd, MainWindow* win) {
     if (str::Eq(Str(cls), StrL("SumatraAnnotEditToolbar"))) {
         return StrL("annot-toolbar");
     }
-    if (str::Eq(Str(cls), StrL("SUMATRA_ANNOT_FILTER_WND"))) {
-        return StrL("annot-filter");
-    }
     if (win && IsFindWindowVisible(win) && win->findEdit && IsChild(win->findEdit->hwnd, hwnd)) {
         return StrL("find-window");
     }
@@ -3626,6 +3623,10 @@ static void ExecuteControlRequest(ControlRequest* req) {
                 PaintAnnotFilterWindow(win);
             } else if (str::EqI(action, StrL("note"))) {
                 ToggleAnnotFilterNote(win);
+            } else {
+                i32 arg = -1;
+                IntArg(req, 1, arg);
+                AnnotFilterTestAction(win, action, arg, 0);
             }
             AppendTestResult(req, 0, AnnotFilterToolbarStateTemp(win));
             break;

@@ -823,8 +823,8 @@ static const StructInfo gRectFInfo = {
     false};
 static_assert(dimof(gRectFFields) == 4);
 
-static const char* gEnumFileStateSidebarView[] = {"",           "bookmarks", "thumbnails", "favorites",
-                                                  "signatures", "layers",    nullptr};
+static const char* gEnumFileStateSidebarView[] = {"",           "bookmarks", "thumbnails",  "favorites",
+                                                  "signatures", "layers",    "annotations", nullptr};
 static const char* gEnumFileStateDisplayMode[] = {
     "automatic",         "single page",          "facing", "book view", "continuous",
     "continuous facing", "continuous book view", nullptr};
@@ -884,15 +884,15 @@ StructInfo gFileStateInfo = {
     "determine which parts of the table of contents have been expanded\0path of the document\0data required to open a "
     "password protected document without having to ask for the password again\0data required to reopen a password "
     "protected PDF in PDFium\0what the sidebar shows: bookmarks (the outline, the default), thumbnails, favorites, "
-    "signatures or layers\0layout of pages\0zoom (in %) or one of those values: fit page, fit width, fit height, fit "
-    "content, fit visible\0Vim letter marks as page and zoom-independent scroll coordinates\0if given, overrides the "
-    "background color for this document\0if given, overrides the tab color for this document\0visibility of the PDF's "
-    "layers (optional content groups), if changed: 1 (shown) or 0 (hidden) for each layer, in document order\0unit "
-    "name for calibrated measurements\0calibrated measurement units per document coordinate; 0 uses points\0number of "
-    "times this document has been opened recently\0number of the last read page, or `bm:<bookmark>` for documents with "
-    "chapters (folds in ReparseIdx; see PagePosition.cpp)\0number of pages in the document when it was last open; 0 if "
-    "unknown. Used to show reading progress on the home page\0how far pages have been rotated as a multiple of 90 "
-    "degrees\0brightness of rendered pages, -100 to 100; 0 leaves them unchanged. Set with "
+    "signatures, layers or annotations\0layout of pages\0zoom (in %) or one of those values: fit page, fit width, fit "
+    "height, fit content, fit visible\0Vim letter marks as page and zoom-independent scroll coordinates\0if given, "
+    "overrides the background color for this document\0if given, overrides the tab color for this document\0visibility "
+    "of the PDF's layers (optional content groups), if changed: 1 (shown) or 0 (hidden) for each layer, in document "
+    "order\0unit name for calibrated measurements\0calibrated measurement units per document coordinate; 0 uses "
+    "points\0number of times this document has been opened recently\0number of the last read page, or `bm:<bookmark>` "
+    "for documents with chapters (folds in ReparseIdx; see PagePosition.cpp)\0number of pages in the document when it "
+    "was last open; 0 if unknown. Used to show reading progress on the home page\0how far pages have been rotated as a "
+    "multiple of 90 degrees\0brightness of rendered pages, -100 to 100; 0 leaves them unchanged. Set with "
     "CmdAdjustBrightness\0contrast of rendered pages, -100 to 100; 0 leaves them unchanged. Set with "
     "CmdAdjustContrast\0state of the window. 1 is normal, 2 is maximized, 3 is fullscreen, 4 is minimized\0width of "
     "the outline / favorites sidebar in screen pixels, as last resized\0how far this document has been scrolled (in x "
@@ -927,8 +927,8 @@ static_assert(dimof(gPointF_2_Fields) == 2);
 static const char* gEnumTabStateDisplayMode[] = {
     "automatic",         "single page",          "facing", "book view", "continuous",
     "continuous facing", "continuous book view", nullptr};
-static const char* gEnumTabStateSidebarView[] = {"",           "bookmarks", "thumbnails", "favorites",
-                                                 "signatures", "layers",    nullptr};
+static const char* gEnumTabStateSidebarView[] = {"",           "bookmarks", "thumbnails",  "favorites",
+                                                 "signatures", "layers",    "annotations", nullptr};
 static const FieldInfo gTabStateFields[] = {
     {offsetof(TabState, filePath), SettingType::String, 0},
     {offsetof(TabState, displayMode), SettingType::String, (intptr_t)"automatic", false, false,
@@ -950,8 +950,8 @@ const StructInfo gTabStateInfo = {
     "with chapters (see PagePosition.cpp)\0zoom (in %) or one of those values: fit page, fit width, fit height, fit "
     "content, fit visible\0how far pages have been rotated as a multiple of 90 degrees\0how far this document has been "
     "scrolled (in x and y direction)\0if true, the table of contents was shown when the document was closed\0what the "
-    "sidebar showed: bookmarks (the outline), thumbnails, favorites, signatures or layers\0which table of contents "
-    "items were expanded (see FileStates -> TocState)",
+    "sidebar showed: bookmarks (the outline), thumbnails, favorites, signatures, layers or annotations\0which table of "
+    "contents items were expanded (see FileStates -> TocState)",
     false};
 static_assert(dimof(gTabStateFields) == 9);
 

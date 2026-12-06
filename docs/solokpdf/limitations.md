@@ -442,7 +442,7 @@ between abort checks have no established duration bound.
   links take priority over overlapping comments. The markup diagnostic reads all
   pages. `issue-5329` passes on both engines after seeding the active settings
   file; annotation tooltips include authors when enabled (B26, B63).
-- Annotation lists (command palette, annotation list, a picked tool) load the editor only
+- Annotation lists (command palette, Annotations view, a picked tool) load the editor only
   when the open's byte scan finds an annotation other than links and widgets, or the editor
   is already loaded. Files of 32 MiB or more aren't scanned and still load it; so may an
   encrypted file with object streams (E68, `ad-hoc-pdfium-palette-editor`). The same gate

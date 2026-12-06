@@ -312,7 +312,7 @@ struct FileState {
     // applies to SolokPDF PDFium documents
     Str protectedPassword;
     // what the sidebar shows: bookmarks (the outline, the default),
-    // thumbnails, favorites, signatures or layers
+    // thumbnails, favorites, signatures, layers or annotations
     Str sidebarView;
     // how pages are laid out for this document. The string is the
     // persisted form of DisplayModel::displayMode, so it's parsed after
@@ -428,7 +428,7 @@ struct TabState {
     // closed
     bool showToc;
     // what the sidebar showed: bookmarks (the outline), thumbnails,
-    // favorites, signatures or layers
+    // favorites, signatures, layers or annotations
     Str sidebarView;
     // which table of contents items were expanded (see FileStates ->
     // TocState)

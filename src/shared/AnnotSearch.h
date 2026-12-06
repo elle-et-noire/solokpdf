@@ -38,7 +38,24 @@ struct AnnotMatchOpts {
 
 bool ParseAnnotSearch(Str filter, AnnotMatchOpts& optsOut);
 bool AnnotMatchesFields(Str author, Str contents, AnnotationType, const AnnotMatchOpts&);
+bool AnnotMatchesFieldsQuote(Str author, Str contents, Str quote, AnnotationType, const AnnotMatchOpts&);
 bool AnnotMatches(Annotation*, const AnnotMatchOpts&);
 void AnnotSearchContentWords(const AnnotMatchOpts&, StrVec& wordsOut);
 void AnnotSearchAddContentWord(AnnotMatchOpts&, Str word);
 void SetAnnotFilter(AnnotMatchOpts& filter, StrVec& filterWords, Str text);
+
+// The Annotations view's filter: the search box and the colors picked under it.
+struct AnnotListFilter {
+    AnnotMatchOpts match;
+    // words to highlight; the ":" conditions are not among them
+    StrVec words;
+    // empty: every color
+    Vec<Color> colors;
+};
+
+void SetAnnotListText(AnnotListFilter&, Str text);
+Color AnnotListColor(Annotation*);
+bool AnnotListHasColor(const AnnotListFilter&, Color);
+void ToggleAnnotListColor(AnnotListFilter&, Color);
+bool AnnotListMatches(const AnnotListFilter&, Annotation*, Str quote);
+void SortAnnotsByPosition(Vec<Annotation*>&);
