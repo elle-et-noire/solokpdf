@@ -393,8 +393,16 @@ async function checkClaudePages(mockDir: string): Promise<void> {
   const captured = join(root, "prompt.txt");
   const stopTrace = join(root, "claude-stop.jsonl");
   const log = join(root, "claude.log");
+  // Claude's Read misreports PDFs when it finds pdftoppm on PATH
+  const pdftoppm = join(root, "poppler");
+  mkdirSync(pdftoppm);
+  writeFileSync(join(pdftoppm, "pdftoppm.exe"), "");
+  const pathTrace = join(root, "path.txt");
+  const pathKey = Object.keys(process.env).find((key) => key.toLowerCase() === "path") ?? "PATH";
   const run = await launchControlled(["-appdata", root, "-log-to-file", log, doc], {
     env: {
+      [pathKey]: pdftoppm + delimiter + bin + delimiter + process.env[pathKey],
+      SOLOKPDF_PATH_TRACE: pathTrace,
       SOLOKPDF_TEST_AI_HOME: root,
       SOLOKPDF_TEST_CHAT_LOG: "1",
       SOLOKPDF_CITATION_PROMPT: captured,
@@ -440,6 +448,10 @@ async function checkClaudePages(mockDir: string): Promise<void> {
     const output = readFileSync(log, "utf8");
     if (!output.includes("--permission-mode auto") || !output.includes("AIChatConversations")) {
       throw new Error("Claude did not keep the selected mode and conversation working folder");
+    }
+    const childPath = readFileSync(pathTrace, "utf8").toLowerCase().split(delimiter);
+    if (childPath.includes(pdftoppm.toLowerCase()) || !childPath.includes(bin.toLowerCase())) {
+      throw new Error("Claude's PATH kept the pdftoppm folder or lost another one");
     }
     sendText(input, "hold claude turn");
     sendMessage(input, WM_KEYDOWN, VK_RETURN, 0);

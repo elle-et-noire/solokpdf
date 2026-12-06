@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <windows.h>
 
@@ -99,6 +100,15 @@ int main(int argc, char** argv) {
         return 0;
     }
     if (argc > 1 && strcmp(argv[1], "app-server") == 0) return app_server();
+    char pathTrace[MAX_PATH];
+    DWORD pathTraceLen = GetEnvironmentVariableA("SOLOKPDF_PATH_TRACE", pathTrace, sizeof(pathTrace));
+    if (pathTraceLen > 0 && pathTraceLen < sizeof(pathTrace)) {
+        FILE* out = fopen(pathTrace, "wb");
+        if (!out) return 1;
+        const char* path = getenv("PATH");
+        fputs(path ? path : "", out);
+        fclose(out);
+    }
     for (int i = 1; i < argc; i++) {
         if (!strstr(argv[i], "check approval flag")) continue;
         char path[MAX_PATH];

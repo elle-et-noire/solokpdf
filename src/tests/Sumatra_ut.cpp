@@ -557,6 +557,26 @@ static void AIChatStreamEndTest() {
     utassert(ctx.finished && len(sink.err) == 0);
 }
 
+// Claude's CLI must not find pdftoppm, under either name, in plain or quoted entries
+static void AIChatPathWithoutTest() {
+    TempStr root = path::JoinTemp(GetTempDirTemp(), fmt("solok-ut-path-%d", (int)GetCurrentProcessId()));
+    TempStr keep = path::JoinTemp(root, StrL("keep"));
+    TempStr exe = path::JoinTemp(root, StrL("exe"));
+    TempStr bare = path::JoinTemp(root, StrL("a;b"));
+    utassert(dir::CreateAll(keep) && dir::CreateAll(exe) && dir::CreateAll(bare));
+    defer {
+        dir::RemoveAll(root);
+    };
+    utassert(file::WriteFile(path::JoinTemp(exe, StrL("pdftoppm.exe")), StrL("")));
+    utassert(file::WriteFile(path::JoinTemp(bare, StrL("pdftoppm")), StrL("")));
+
+    TempStr path = fmt("%s;\"%s\";;%s\\;\"%s\\\";", keep, bare, exe, keep);
+    StrVec dropped;
+    TempStr res = AIChatPathWithoutTemp(path, StrL("pdftoppm"), &dropped);
+    utassert(str::Eq(res, fmt("%s;;\"%s\\\";", keep, keep)));
+    utassert(len(dropped) == 2 && str::Eq(dropped[0], bare) && str::Eq(dropped[1], fmt("%s\\", exe)));
+}
+
 static void SumatraPDF_UnitTests() {
     utassert(ThemeHighContrast_UnitTest());
     utassert(ThemeAllColors_UnitTest());
@@ -573,6 +593,7 @@ static void SumatraPDF_UnitTests() {
     GhostButtonDisabledTest();
     ControlSurfaceTest();
     AIChatStreamEndTest();
+    AIChatPathWithoutTest();
     DocPropertiesTest();
     parseCommandsTest();
     colorTest();

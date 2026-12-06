@@ -72,6 +72,9 @@ Debug and prerelease builds also show Debug.
   to a Custom AI question.
 - **Details…** shows the selected attachments, permissions, and CLI working
   folder. Each new conversation has its own working folder by default.
+- Claude Code runs without the `PATH` folders that hold `pdftoppm`: with it,
+  Claude's Read reports unencrypted PDFs as password-protected. Other tools in
+  those folders, such as TeX Live's, are unavailable to Claude.
 - With Codex or Claude Code, paste a screenshot or copied bitmap into the
   chat input with Ctrl+V. The attachment count appears above the input, where
   you can remove the last image. Each message accepts up to four pasted images,

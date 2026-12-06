@@ -292,6 +292,10 @@ struct ClaudeCodeProvider : AIChatProvider {
         generatesSessionId = true;
         // claude emits result before the process exits; don't wait for EOF
         terminateOnFinish = true;
+#if !defined(SUMATRA_NG)
+        // Claude's Read reports readable PDFs as password-protected when it renders them with pdftoppm
+        hiddenTool = StrL("pdftoppm");
+#endif
     }
 
     TempStr TitleTemp() override { return str::DupTemp(Tr("Claude chat")); }

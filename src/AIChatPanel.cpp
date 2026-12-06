@@ -1693,7 +1693,7 @@ bool RunAIChatSync(AIChatBackend backend, Str filePath, Str message, Str& outTex
     AIChatLog(p->logger, StrL(">>> cmd"), cmdLine);
 
     AIChatProcessLaunchResult launch;
-    if (!AIChatLaunchProcessWithStdoutPipe(cmdLine, dir, &launch)) {
+    if (!AIChatLaunchProcessWithStdoutPipe(cmdLine, dir, &launch, p)) {
         outErr = str::Dup(fmt("failed to launch %s", p->exeName));
         AIChatLog(p->logger, StrL("<<< error"), outErr);
         return false;
@@ -2244,7 +2244,7 @@ static void LaunchChatTurn(MainWindow* win, AIChatTabState* st, AIChatCmdArgs ar
     AIChatLog(p->logger, StrL(">>> cmd"), cmdLine);
 
     AIChatProcessLaunchResult launch;
-    if (!AIChatLaunchTurnProcess(cmdLine, args.dir, args.promptMode, &launch)) {
+    if (!AIChatLaunchTurnProcess(cmdLine, args.dir, args.promptMode, &launch, p)) {
         Str error = dir::Exists(args.dir) ? fmt("Failed to launch %s. Check the CLI installation.", p->name)
                                           : StrL("The working folder is unavailable. Choose a folder and retry.");
         AIChatPostUpdate(&writer->stream, AIChatUpdateType::Error, error);

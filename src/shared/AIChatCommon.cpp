@@ -1303,7 +1303,70 @@ void AIChatCloseProcess(HANDLE* processHandle, bool terminateIfRunning) {
     CloseHandle(h);
 }
 
-static bool AIChatLaunchWithPipe(Str cmdLine, Str cwd, HANDLE job, AIChatPromptMode mode,
+// PATH without the folders holding exe or exe.exe; quoted entries may contain ';'.
+// "C:\texlive\bin\windows;C:\bin" -> "C:\bin" for exe "pdftoppm"
+TempStr AIChatPathWithoutTemp(Str path, Str exe, StrVec* dropped) {
+    TempStr exeFile = fmt("%s.exe", exe);
+    str::Builder res(GetTempArena());
+    bool first = true;
+    int n = len(path);
+    for (int i = 0; i <= n; i++) {
+        int start = i;
+        bool quoted = false;
+        for (; i < n && (quoted || path.s[i] != ';'); i++) {
+            if (path.s[i] == '"') quoted = !quoted;
+        }
+        Str entry(path.s + start, i - start);
+
+        TempStr dir = str::DupTemp(entry);
+        dir.len -= str::RemoveCharsInPlace(dir, StrL("\""));
+        bool hasExe =
+            len(dir) > 0 && (file::Exists(path::JoinTemp(dir, exe)) || file::Exists(path::JoinTemp(dir, exeFile)));
+        if (hasExe) {
+            if (dropped) dropped->Append(dir);
+            continue;
+        }
+
+        if (!first) res.AppendChar(';');
+        res.Append(entry);
+        first = false;
+    }
+    return ToStrTemp(res);
+}
+
+// Our environment with p's hidden tool off PATH, as a CreateProcessW block;
+// null inherits ours unchanged.
+static WCHAR* AIChatEnvTemp(AIChatProvider* p) {
+    if (!p || len(p->hiddenTool) == 0) return nullptr;
+    WCHAR* env = GetEnvironmentStringsW();
+    if (!env) return nullptr;
+    defer {
+        FreeEnvironmentStringsW(env);
+    };
+
+    wstr::Builder block(GetTempArena());
+    StrVec dropped;
+    constexpr int kNameLen = 5;
+    for (WCHAR* var = env; *var; var += wcslen(var) + 1) {
+        WStr entry(var);
+        if (!wstr::StartsWithI(entry, WStrL(L"Path="))) {
+            block.Append(entry);
+            block.AppendChar(0);
+            continue;
+        }
+        Str path = ToUtf8Temp(WStr(entry.s + kNameLen, len(entry) - kNameLen));
+        block.Append(WStr(entry.s, kNameLen));
+        block.Append(ToWStrTemp(AIChatPathWithoutTemp(path, p->hiddenTool, &dropped)));
+        block.AppendChar(0);
+    }
+    block.AppendChar(0);
+
+    if (len(dropped) == 0) return nullptr;
+    AIChatLog(p->logger, StrL(">>> PATH without"), JoinTemp(&dropped, StrL(";")));
+    return block.TakeStr().s;
+}
+
+static bool AIChatLaunchWithPipe(Str cmdLine, Str cwd, HANDLE job, AIChatPromptMode mode, AIChatProvider* p,
                                  AIChatProcessLaunchResult* out) {
     if (!out || len(cmdLine) == 0) {
         return false;
@@ -1351,7 +1414,9 @@ static bool AIChatLaunchWithPipe(Str cmdLine, Str cwd, HANDLE job, AIChatPromptM
     WCHAR* dirW = cwd ? CWStrTemp(cwd) : nullptr;
 
     DWORD flags = job ? CREATE_NO_WINDOW | CREATE_SUSPENDED : CREATE_NO_WINDOW;
-    BOOL ok = CreateProcessW(nullptr, cmdLineW, nullptr, nullptr, TRUE, flags, nullptr, dirW, &si, &pi);
+    WCHAR* env = AIChatEnvTemp(p);
+    if (env) flags |= CREATE_UNICODE_ENVIRONMENT;
+    BOOL ok = CreateProcessW(nullptr, cmdLineW, nullptr, nullptr, TRUE, flags, env, dirW, &si, &pi);
     CloseHandle(hWritePipe);
 
     if (!ok) {
@@ -1378,14 +1443,19 @@ static bool AIChatLaunchWithPipe(Str cmdLine, Str cwd, HANDLE job, AIChatPromptM
     return true;
 }
 
-bool AIChatLaunchProcessWithStdoutPipe(Str cmdLine, Str cwd, AIChatProcessLaunchResult* out) {
-    return AIChatLaunchWithPipe(cmdLine, cwd, nullptr, AIChatPromptMode::Argument, out);
+bool AIChatLaunchProcessWithStdoutPipe(Str cmdLine, Str cwd, AIChatProcessLaunchResult* out, AIChatProvider* p) {
+    return AIChatLaunchWithPipe(cmdLine, cwd, nullptr, AIChatPromptMode::Argument, p, out);
 }
 
-bool AIChatLaunchTurnProcess(Str cmdLine, Str cwd, AIChatPromptMode mode, AIChatProcessLaunchResult* out) {
+bool AIChatLaunchProcessWithStdoutPipe(Str cmdLine, Str cwd, AIChatProcessLaunchResult* out) {
+    return AIChatLaunchProcessWithStdoutPipe(cmdLine, cwd, out, nullptr);
+}
+
+bool AIChatLaunchTurnProcess(Str cmdLine, Str cwd, AIChatPromptMode mode, AIChatProcessLaunchResult* out,
+                             AIChatProvider* p) {
     HANDLE job = CreateJobObjectW(nullptr, nullptr);
     if (!job) return false;
-    if (AIChatLaunchWithPipe(cmdLine, cwd, job, mode, out)) return true;
+    if (AIChatLaunchWithPipe(cmdLine, cwd, job, mode, p, out)) return true;
     CloseHandle(job);
     return false;
 }

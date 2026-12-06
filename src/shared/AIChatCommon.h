@@ -74,7 +74,11 @@ enum class AIChatJobState {
     Exited,
     Unknown
 };
-bool AIChatLaunchTurnProcess(Str cmdLine, Str cwd, AIChatPromptMode mode, AIChatProcessLaunchResult* out);
+struct AIChatProvider;
+bool AIChatLaunchTurnProcess(Str cmdLine, Str cwd, AIChatPromptMode mode, AIChatProcessLaunchResult* out,
+                             AIChatProvider* p = nullptr);
+bool AIChatLaunchProcessWithStdoutPipe(Str cmdLine, Str cwd, AIChatProcessLaunchResult* out, AIChatProvider* p);
+TempStr AIChatPathWithoutTemp(Str path, Str exe, StrVec* dropped);
 int AIChatReadTurnPipe(HANDLE pipe, HANDLE process, char* buf, int size);
 bool AIChatStopJob(void* job);
 AIChatJobState AIChatGetJobState(void* job);
@@ -206,6 +210,10 @@ struct AIChatProvider {
     // the provider signals completion before the process exits, so the
     // process is terminated on Finished instead of waited for
     bool terminateOnFinish = false;
+#if !defined(SUMATRA_NG)
+    // the CLI's PATH loses the folders holding this tool
+    Str hiddenTool;
+#endif
 
     virtual ~AIChatProvider() = default;
 
