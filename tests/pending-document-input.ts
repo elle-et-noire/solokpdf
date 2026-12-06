@@ -2,7 +2,14 @@ import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlCommand, withControlledSumatra, type ControlClient } from "./control.ts";
 import { assemblePdf, cmdId, EXE, runStandalone, SETTINGS_FILE, tmpPath, USE_NG } from "./util.ts";
-import { clickAt, findCanvas, FRAME_CLASS, sendCommand, sendCommandSync } from "./win-automation.ts";
+import {
+  clickAt,
+  findCanvas,
+  FRAME_CLASS,
+  sendCommand,
+  sendCommandSync,
+  prepareAnnotEditing,
+} from "./win-automation.ts";
 import {
   findTopWindow,
   findVisibleChildWindow,
@@ -170,7 +177,7 @@ async function checkPending(engine: string, input: Input, action: Action): Promi
       const frame = await waitForTopWindow(proc.pid!, FRAME_CLASS);
       sendCommandSync(frame, cmdId("CmdPrevTab"));
       await client.waitForRenderIdle();
-      if (!form) sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+      if (!form) await prepareAnnotEditing(client);
       const canvas = findCanvas(frame);
       if (action === "save-dirty") {
         if (form) await client.setFormField(1, 0, kDisk);

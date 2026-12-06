@@ -62,6 +62,7 @@ import {
   sendCommand,
   sendCommandSync,
   waitForContextMenu,
+  prepareAnnotEditing,
 } from "./win-automation.ts";
 
 const TOOLBAR_CLASS = "SUMATRA_VIRT_TOOLBAR";
@@ -864,9 +865,9 @@ export async function testit(): Promise<void> {
     const pid = proc.pid!;
     const toolbar = toolbarOf(frame);
     if (!USE_NG) await checkOpenButton(client, toolbar);
-    sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+    await prepareAnnotEditing(client);
 
-    const save = await waitAnnotButton(client, cmdId("CmdSaveAnnotations"), "no Save button on the Edit PDF toolbar");
+    const save = await waitAnnotButton(client, cmdId("CmdSaveAnnotations"), "no Save button on the annotation toolbar");
     if ((await annotButtons(client)).some((b) => b.cmd === cmdId("CmdSaveAnnotationsNewFile"))) {
       throw new Error("toolbar-hover-dropdown: Save to a new PDF is still its own toolbar button");
     }

@@ -26,7 +26,6 @@ struct VirtSplitter;
 struct HBox;
 struct Splitter;
 struct Tooltip;
-struct AnnotationHoverOverlay;
 struct AnnotTextPopup;
 struct TreeView;
 struct SelectionToolbar;
@@ -605,7 +604,6 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
     Str homeSearchQuery;
 
     bool isToolbarVisible = false;
-    bool pdfAnnotationsToolbarEnabled = false;
     AnnotPlacement annotPlacement;
     // overlay toolbar mode: the toolbar floats over the page (doesn't reserve
     // space) and is only revealed when the mouse is near the top
@@ -852,7 +850,6 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
     bool annotListFloatPosUserSet = false;
 
     // annotation details shown next to a hovered annotation in Edit PDF mode
-    AnnotationHoverOverlay* annotationHoverOverlay = nullptr;
 
     // read-only card with a clicked annotation's whole text
     AnnotTextPopup* annotTextPopup = nullptr;

@@ -36,6 +36,7 @@ import {
   launchControlled,
   pressKey,
   paletteRun,
+  prepareAnnotEditing,
 } from "./win-automation.ts";
 
 type Kind = "stamp" | "caret" | "file";
@@ -262,7 +263,7 @@ export async function testit(): Promise<void> {
   try {
     await client.waitForRenderIdle();
     const canvas = findCanvas(frame);
-    sendMessage(frame, WM_COMMAND, cmdId("CmdToggleEditPDF"), 0);
+    await prepareAnnotEditing(client);
 
     let n = await testKind(client, frame, canvas, "stamp", 0);
     n = await testKind(client, frame, canvas, "caret", n);

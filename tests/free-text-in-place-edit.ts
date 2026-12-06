@@ -34,7 +34,7 @@ import {
   findCanvas,
   killAndWait,
   launchControlled,
-  sendCommandSync,
+  prepareAnnotEditing,
 } from "./win-automation.ts";
 
 type Rect = { x: number; y: number; dx: number; dy: number };
@@ -212,7 +212,7 @@ export async function testit(): Promise<void> {
     await client.waitForRenderIdle();
     await client.setNotificationsEnabled(false);
     const canvas = findCanvas(frame);
-    sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+    await prepareAnnotEditing(client);
 
     let s = await editState(client);
     if (s.active) {

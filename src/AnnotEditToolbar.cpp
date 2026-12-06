@@ -2082,7 +2082,7 @@ void UpdateAnnotEditToolbar(MainWindow* win) {
     Annotation* annot = tab ? tab->selectedAnnotation : nullptr;
     AnnotEditToolbar* tb = win->annotEditToolbar;
     if (tb && tb->editingContents) {
-        if (!win->pdfAnnotationsToolbarEnabled || !AnnotationIsLive(annot) || annot != tb->annot) {
+        if (!AnnotationIsLive(annot) || annot != tb->annot) {
             RestoreCanvasFocus(tb);
             DestroyContentsEditor(tb);
         } else {
@@ -2096,7 +2096,7 @@ void UpdateAnnotEditToolbar(MainWindow* win) {
             return;
         }
     }
-    if (!win->pdfAnnotationsToolbarEnabled || !AnnotationIsLive(annot)) {
+    if (!AnnotationIsLive(annot)) {
         HideAnnotEditToolbar(win);
         return;
     }
@@ -2136,7 +2136,7 @@ void RepositionAnnotEditToolbar(MainWindow* win) {
         // layout can hide the row while pageOnScreen is empty; show it again
         // once the selected annot has canvas bounds (issue #6111)
         WindowTab* tab = win ? win->CurrentTab() : nullptr;
-        if (win && win->pdfAnnotationsToolbarEnabled && tab && tab->selectedAnnotation) {
+        if (win && tab && tab->selectedAnnotation) {
             UpdateAnnotEditToolbar(win);
         }
         return;
@@ -2309,273 +2309,6 @@ void DrawAnnotationListRow(Gfx* gfx, PlatformFont* font, Rect rc, Annotation* an
 
     gfx->FillRect(rcPage, colBg);
     gfx->DrawText(pageStr, rcPage, gfxTextEllipsis | gfxTextVCenter | gfxTextRight, font, colText);
-}
-
-constexpr const WCHAR* kAnnotationHoverOverlayClassName = L"SumatraAnnotationHoverOverlay";
-
-struct AnnotationHoverOverlay {
-    MainWindow* win = nullptr;
-    WindowTab* tab = nullptr;
-    Annotation* annot = nullptr;
-    VirtHost* host = nullptr;
-    PlatformFont* font = nullptr;
-    Size size;
-    Rect lastPlaced;
-    Rect anchorRect;
-    RectF annotBounds;
-    Str rowsDump;
-    int rowCount = 0;
-    bool isAbove = false;
-    // text markup: the mouse position (page coordinates) when the card
-    // appeared; the card is centered on it until it hides
-    bool hasMouseAnchor = false;
-    PointF mouseAnchor;
-};
-
-static void PaintAnnotationHoverOverlay(AnnotationHoverOverlay*, VirtHostPaintEvent* ev) {
-    int radius = DpiScale(6);
-    ev->gfx->FillRoundedRect(ev->clientRect, radius, AnnotationHoverBg(), ThemeEdgeColor());
-}
-
-static void AnnotationHoverNativeMsg(AnnotationHoverOverlay*, VirtHostNativeMsg* ev) {
-    if (ev->msg == WM_NCHITTEST) {
-        // This is an informational card, not a new interaction surface. Let
-        // mouse input continue to reach the annotation and canvas beneath it.
-        ev->didHandle = true;
-        ev->res = HTTRANSPARENT;
-    }
-}
-
-static AnnotationHoverOverlay* GetOrCreateAnnotationHoverOverlay(MainWindow* win) {
-    if (win->annotationHoverOverlay) {
-        return win->annotationHoverOverlay;
-    }
-    auto* overlay = new AnnotationHoverOverlay();
-    overlay->win = win;
-    overlay->font = GetAppFontForDpi(DpiGetForHwnd(win->hwndCanvas));
-
-    VirtHost::CreateArgs args;
-    args.parent = win->hwndFrame;
-    args.className = WStr(kAnnotationHoverOverlayClassName);
-    args.initialSize = {1, 1};
-    args.bgColor = AnnotationHoverBg();
-    args.isPopup = true;
-    args.floating = true;
-    args.visible = false;
-    args.noActivate = true;
-    args.userData = overlay;
-    overlay->host = VirtHost::Create(args);
-    if (!overlay->host) {
-        delete overlay;
-        return nullptr;
-    }
-    overlay->host->onPaintBackground = MkFunc1(PaintAnnotationHoverOverlay, overlay);
-    overlay->host->onNativeMsg = MkFunc1(AnnotationHoverNativeMsg, overlay);
-    WatchWindowTheme(overlay->host->native, MkFunc0(RefreshAnnotationHoverOverlay, win));
-    win->annotationHoverOverlay = overlay;
-    return overlay;
-}
-
-static void BuildAnnotationHoverOverlay(AnnotationHoverOverlay* overlay, Annotation* annot) {
-    AnnotationHoverRows rows;
-    CollectAnnotationHoverRows(annot, rows);
-
-    Color textColor = AnnotationHoverText();
-    Color labelColor = ThemeWindowDarkerTextColor();
-    auto* title = NewVirtText({
-        .s = AnnotationReadableNameTemp(Type(annot)),
-        .font = GetBoldPlatformFont(overlay->font),
-        .textColor = textColor,
-    });
-
-    auto* table = new Table();
-    table->SetSize(len(rows.labels), 2);
-    table->colGap = DpiScale(12);
-    table->rowGap = DpiScale(3);
-    for (int row = 0; row < len(rows.labels); row++) {
-        auto* label = NewVirtText({
-            .s = rows.labels[row],
-            .font = overlay->font,
-            .textColor = labelColor,
-        });
-        auto* value = NewVirtText({
-            .s = rows.values[row],
-            .font = overlay->font,
-            .textColor = textColor,
-            .ellipsis = !str::Eq(rows.keys[row], StrL("date")) && !str::Eq(rows.keys[row], StrL("rect")),
-        });
-        TableCell& labelCell = table->SetCell(row, 0, label);
-        labelCell.alignV = CrossAxisAlign::CrossCenter;
-        TableCell& valueCell = table->SetCell(row, 1, value);
-        valueCell.alignV = CrossAxisAlign::CrossCenter;
-    }
-
-    auto* column = new VBox();
-    column->alignCross = CrossAxisAlign::Stretch;
-    column->AddChild(title);
-    column->AddChild(new Spacer(0, DpiScale(5)));
-    column->AddChild(table);
-    auto* content = new Padding(column, DpiScaledInsets(8, 10));
-    overlay->size = overlay->host->SetLayoutSizedToContent(content);
-    overlay->host->ClipToRoundedRect(6, overlay->size);
-
-    str::Builder dump;
-    for (int i = 0; i < len(rows.keys); i++) {
-        dump.Append(fmt("row %s=%s\n", rows.keys[i], rows.values[i]));
-    }
-    str::ReplaceWithCopy(&overlay->rowsDump, ToStr(dump));
-    overlay->rowCount = len(rows.keys);
-    overlay->annot = annot;
-    overlay->tab = overlay->win->CurrentTab();
-    overlay->annotBounds = GetRect(annot);
-}
-
-static bool PositionAnnotationHoverOverlay(AnnotationHoverOverlay* overlay) {
-    MainWindow* win = overlay ? overlay->win : nullptr;
-    DisplayModel* dm = win ? win->AsFixed() : nullptr;
-    Annotation* annot = overlay ? overlay->annot : nullptr;
-    if (!dm || !annot || !dm->PageVisible(PageNo(annot))) {
-        return false;
-    }
-
-    Rect canvas = HwndClientRect(win->hwndCanvas);
-    Rect annotRect = dm->CvtToScreen(PageNo(annot), GetRect(annot));
-    overlay->anchorRect = annotRect;
-    if (canvas.Intersect(annotRect).IsEmpty()) {
-        return false;
-    }
-
-    int gap = DpiScale(6);
-    int width = overlay->size.dx;
-    int height = std::min(overlay->size.dy, canvas.dy);
-    int x = annotRect.x;
-    if (overlay->hasMouseAnchor) {
-        // a highlight can span many lines: center the card where the mouse entered it
-        x = dm->CvtToScreen(PageNo(annot), overlay->mouseAnchor).x - (width / 2);
-    }
-    int y = annotRect.y + annotRect.dy + gap;
-    overlay->isAbove = y + height > canvas.y + canvas.dy;
-    if (overlay->isAbove) {
-        y = annotRect.y - gap - height;
-    }
-
-    int maxX = canvas.x + canvas.dx - width;
-    x = std::max(canvas.x, std::min(x, maxX));
-    int maxY = canvas.y + canvas.dy - height;
-    y = std::max(canvas.y, std::min(y, maxY));
-
-    Point screen = HwndClientToScreen(win->hwndCanvas, Point(x, y));
-    Rect placed(screen.x, screen.y, width, height);
-    if (placed != overlay->lastPlaced) {
-        overlay->host->SetBounds(placed);
-        overlay->lastPlaced = placed;
-    }
-    return true;
-}
-
-void HideAnnotationHoverOverlay(MainWindow* win) {
-    AnnotationHoverOverlay* overlay = win ? win->annotationHoverOverlay : nullptr;
-    if (!overlay) {
-        return;
-    }
-    overlay->host->Show(false);
-    overlay->annot = nullptr;
-    overlay->tab = nullptr;
-    overlay->lastPlaced = {};
-    overlay->anchorRect = {};
-    overlay->hasMouseAnchor = false;
-    overlay->annotBounds = {};
-    overlay->rowCount = 0;
-    str::Free(overlay->rowsDump);
-    overlay->rowsDump = {};
-}
-
-void UpdateAnnotationHoverOverlay(MainWindow* win) {
-    Annotation* annot = win ? win->annotationUnderCursor : nullptr;
-    WindowTab* tab = win ? win->CurrentTab() : nullptr;
-    if (!win || !win->pdfAnnotationsToolbarEnabled || win->mouseAction != MouseAction::None ||
-        !AnnotationIsLive(annot) || (tab && annot == tab->selectedAnnotation)) {
-        HideAnnotationHoverOverlay(win);
-        return;
-    }
-    AnnotationHoverOverlay* overlay = GetOrCreateAnnotationHoverOverlay(win);
-    if (!overlay) {
-        return;
-    }
-    RectF bounds = GetRect(annot);
-    bool appearing = overlay->annot != annot || !IsCurrentTab(win, overlay->tab) || !overlay->host->IsVisible();
-    if (appearing) {
-        overlay->hasMouseAnchor = false;
-        Point cursor = GetCursorPosition();
-        DisplayModel* dm = win->AsFixed();
-        if (dm && AnnotationIsTextMarkup(annot->type)) {
-            cursor = HwndScreenToClient(win->hwndCanvas, cursor);
-            overlay->mouseAnchor = dm->CvtFromScreen(cursor, PageNo(annot));
-            overlay->hasMouseAnchor = true;
-        }
-    }
-    bool rebuild = appearing || !SameRectF(bounds, overlay->annotBounds);
-    if (rebuild) {
-        BuildAnnotationHoverOverlay(overlay, annot);
-    }
-    if (!PositionAnnotationHoverOverlay(overlay)) {
-        HideAnnotationHoverOverlay(win);
-        return;
-    }
-    overlay->host->Show(true);
-    // moves with the canvas, goes with it or its document
-    AnchorArgs anchorArgs;
-    anchorArgs.anchor = win->hwndCanvas;
-    anchorArgs.dismiss = MkFunc0(HideAnnotationHoverOverlay, win);
-    anchorArgs.minimize = AnchorMinimize::Dismiss;
-    anchorArgs.content = win->CanvasContent();
-    AnchorPopup(overlay->host->native, anchorArgs);
-    if (rebuild) {
-        overlay->host->Invalidate(false);
-    }
-}
-
-void RepositionAnnotationHoverOverlay(MainWindow* win) {
-    AnnotationHoverOverlay* overlay = win ? win->annotationHoverOverlay : nullptr;
-    if (!overlay || !overlay->host->IsVisible()) {
-        return;
-    }
-    UpdateAnnotationHoverOverlay(win);
-}
-
-void RefreshAnnotationHoverOverlay(MainWindow* win) {
-    AnnotationHoverOverlay* overlay = win ? win->annotationHoverOverlay : nullptr;
-    if (!overlay || !overlay->host->IsVisible()) {
-        return;
-    }
-    overlay->annot = nullptr;
-    UpdateAnnotationHoverOverlay(win);
-}
-
-void DeleteAnnotationHoverOverlay(MainWindow* win) {
-    AnnotationHoverOverlay* overlay = win ? win->annotationHoverOverlay : nullptr;
-    if (!overlay) {
-        return;
-    }
-    win->annotationHoverOverlay = nullptr;
-    str::Free(overlay->rowsDump);
-    delete overlay->host;
-    delete overlay;
-}
-
-TempStr AnnotationHoverOverlayStateTemp(MainWindow* win) {
-    AnnotationHoverOverlay* overlay = win ? win->annotationHoverOverlay : nullptr;
-    bool visible = overlay && overlay->host && HwndIsOnScreen(overlay->host->native);
-    if (!visible) {
-        return StrL("overlay visible=0\n");
-    }
-    Rect r = overlay->host->ScreenRect();
-    Rect a = overlay->anchorRect;
-    str::Builder out;
-    out.Append(fmt("overlay visible=1 rows=%d above=%d rect=%d,%d,%d,%d anchor=%d,%d,%d,%d\n", overlay->rowCount,
-                   overlay->isAbove ? 1 : 0, r.x, r.y, r.dx, r.dy, a.x, a.y, a.dx, a.dy));
-    out.Append(overlay->rowsDump);
-    return ToStrTemp(out);
 }
 
 static void SelectAnnotation(WindowTab* tab, Annotation* annot, const PointF* pagePt) {

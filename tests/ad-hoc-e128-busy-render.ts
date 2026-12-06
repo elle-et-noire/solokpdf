@@ -73,6 +73,7 @@ import {
   sendCommandSync,
   waitForContextMenu,
   waitForPalette,
+  prepareAnnotEditing,
 } from "./win-automation.ts";
 
 // a parked render that isn't canceled holds the page this long
@@ -259,7 +260,7 @@ async function checkAnnotEdits(engine: Engine, failures: string[]): Promise<void
   const { proc, client, frame } = await launch(engine, "annotation-edits", [{ file: "doc.pdf", pdf: makePdf() }]);
   try {
     await client.waitForRenderIdle();
-    sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+    await prepareAnnotEditing(client);
     const canvas = findCanvas(frame);
     const square = (await pageToCanvas(client))({ x: (SQUARE.x0 + SQUARE.x1) / 2, y: (SQUARE.y0 + SQUARE.y1) / 2 });
     await clickAt(canvas, square.x, square.y);

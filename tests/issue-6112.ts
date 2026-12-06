@@ -9,7 +9,7 @@ import { ControlClient, ControlCommand } from "./control.ts";
 import { IS_MAC } from "./host.ts";
 import { cmdId, runStandalone, tmpPath, USE_NG, makeBlankPdf, SETTINGS_FILE } from "./util.ts";
 import { captureWindowPixels, findTopWindow, packCoords, sendMessage, sleep, WM_COMMAND } from "./winapi.ts";
-import { findCanvas, killAndWait, launchControlled, sendCommandSync } from "./win-automation.ts";
+import { findCanvas, killAndWait, launchControlled, prepareAnnotEditing } from "./win-automation.ts";
 
 const TOOLBAR_CLASS = "SumatraAnnotEditToolbar";
 
@@ -101,7 +101,7 @@ export async function testit(): Promise<void> {
     await client.waitForRenderIdle();
     await client.setNotificationsEnabled(false);
     findCanvas(frame);
-    sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+    await prepareAnnotEditing(client);
 
     sendMessage(frame, WM_COMMAND, cmdId("CmdCreateAnnotFileAttachment"), packCoords(150, 300));
     await client.waitForRenderIdle();

@@ -2,8 +2,9 @@
 //
 // With EscToExit on, Esc while adding an annotation cancelled the placement,
 // and the next Esc closed the document. Esc is the cancel key the placement
-// notification advertises, so while the Edit PDF toolbar is up it must never
-// also quit.
+// notification advertises, so a press that cancels must never also quit.
+// SolokPDF has no Edit PDF mode (ADR-031): a press that cancels a placement or
+// deselects an annotation is spent, and the next one quits.
 //
 // Run: bun tests/issue-6118.ts [--no-build]
 
@@ -12,7 +13,15 @@ import { join } from "node:path";
 import { ControlClient, ControlCommand } from "./control";
 import { IS_MAC } from "./host";
 import { ROOT, cmdId, pollUntil, runStandalone, SETTINGS_FILE, tmpPath } from "./util";
-import { getFocusedHwnd, isWindowVisible, postMessage, WM_KEYDOWN } from "./winapi";
+import {
+  getFocusedHwnd,
+  isWindowVisible,
+  packCoords,
+  postMessage,
+  sendMessage,
+  WM_COMMAND,
+  WM_KEYDOWN,
+} from "./winapi";
 import { clickAt, findChildByClass, killAndWait, launchControlled, sendCommandSync } from "./win-automation";
 
 const VK_ESCAPE = 0x1b;
@@ -26,6 +35,11 @@ async function placementActive(client: ControlClient): Promise<boolean> {
     throw new Error(`issue-6118: could not read the placement state\n${raw}`);
   }
   return m[1] === "1";
+}
+
+async function annotSelected(client: ControlClient): Promise<boolean> {
+  const res = await client.request(ControlCommand.TestMarkupAnnots, []);
+  return /state selected=1/.test(String(res[1] ?? ""));
 }
 
 // Only WM_KEYDOWN: the app's own message loop calls TranslateMessage, which
@@ -45,12 +59,13 @@ export async function testit(): Promise<void> {
     ["UiLanguage = en", "CheckForUpdates = false", "RestoreSession = false", "EscToExit = true", ""].join("\n"),
   );
 
-  const { proc, client, frame } = await launchControlled(["-appdata", appData, pdf], { saveSettings: true });
+  // wide enough for every annotation tool on the toolbar row
+  const { proc, client, frame } = await launchControlled(["-appdata", appData, "-window-pos", "1280x700@0x0", pdf], {
+    saveSettings: true,
+  });
   try {
     await client.waitForRenderIdle();
     await client.setNotificationsEnabled(false);
-
-    sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
 
     // start placement from the toolbar button, the way a user does.
     // ng lays the annotation row out on the next frame, so the rect is 0,0 until then.
@@ -105,21 +120,34 @@ export async function testit(): Promise<void> {
       throw new Error("issue-6118: the Esc that cancelled the placement also closed the document");
     }
 
-    // the press after the cancel is the one that used to quit
-    pressEsc(focus);
-    await placementActive(client);
+    // a new annotation is selected; the Esc that deselects it doesn't quit
+    sendMessage(frame, WM_COMMAND, cmdId("CmdCreateAnnotText"), packCoords(150, 300));
+    await pollUntil(
+      () => annotSelected(client),
+      (selected) => selected,
+      { error: "issue-6118: the new annotation is not selected" },
+    );
+    pressEsc(getFocusedHwnd(frame));
+    await pollUntil(
+      () => annotSelected(client),
+      (selected) => !selected,
+      { error: "issue-6118: Esc did not deselect the annotation" },
+    );
+    // a round trip: the press's Esc char, if any, is handled by now
+    await annotSelected(client);
     if (!isWindowVisible(frame) || proc.exitCode !== null) {
-      throw new Error("issue-6118: Esc closed the document while the Edit PDF toolbar was up");
+      throw new Error("issue-6118: the Esc that deselected the annotation also closed the document");
     }
 
-    // EscToExit still works once Edit PDF is off
-    sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+    // with nothing left to cancel, EscToExit quits; discarded first, or the
+    // unsaved note would make closing ask (ADR-002)
+    sendCommandSync(frame, cmdId("CmdDiscardChanges"));
     pressEsc(getFocusedHwnd(frame));
     await pollUntil(
       () => isWindowVisible(frame),
       (visible) => !visible,
       {
-        error: "issue-6118: EscToExit stopped working outside Edit PDF mode",
+        error: "issue-6118: EscToExit stopped working",
       },
     );
   } finally {

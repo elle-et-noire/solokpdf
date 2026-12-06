@@ -547,7 +547,7 @@ bool CancelAnnotationPlacement(MainWindow* win) {
     if (group) {
         RemoveNotificationsForGroup(win, group);
     }
-    HideAnnotationHoverOverlay(win);
+    PlacementHideHover(win);
     ScheduleRepaint(win, 0);
     RestoreCanvasCursor(win);
     ToolbarUpdateStateForWindow(win, false);

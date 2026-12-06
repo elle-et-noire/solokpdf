@@ -1,4 +1,4 @@
-// With one free text selected in Edit PDF, double-clicking another free text
+// With one free text selected, double-clicking another free text
 // edits it in place. The first click only deselected and the double-click was
 // dropped, so the edit opened only on a second double-click.
 
@@ -25,7 +25,7 @@ import {
   WM_LBUTTONUP,
   WM_MOUSEMOVE,
 } from "./winapi.ts";
-import { moveTestCursor, findCanvas, killAndWait, launchControlled, sendCommandSync } from "./win-automation.ts";
+import { moveTestCursor, findCanvas, killAndWait, launchControlled, prepareAnnotEditing } from "./win-automation.ts";
 
 type Rect = { x: number; y: number; dx: number; dy: number };
 
@@ -133,7 +133,7 @@ export async function testit(): Promise<void> {
     await client.waitForRenderIdle();
     await client.setNotificationsEnabled(false);
     const canvas = findCanvas(frame);
-    sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+    await prepareAnnotEditing(client);
 
     const rc = getClientRect(canvas);
     const cx = Math.floor(rc.right / 2);

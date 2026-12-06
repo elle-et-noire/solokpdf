@@ -471,10 +471,13 @@ static MenuDef solokAnnotations[] = {
 };
 
 static MenuDef solokTools[] = {
-    {TrN("Command Palette"), CmdCommandPalette},      {TrN("Edit PDF"), CmdToggleEditPDF},
-    {TrN("Annotations"), (UINT_PTR)solokAnnotations}, {TrN("S&election"), (UINT_PTR)menuDefMainSelection},
-    {TrN("Read Aloud"), (UINT_PTR)menuDefReadAloud},  {TrN("PDF Operations"), (UINT_PTR)menuDefDocumentOperations},
-    {TrN("Measurement"), (UINT_PTR)solokMeasure},     {},
+    {TrN("Command Palette"), CmdCommandPalette},
+    {TrN("Annotations"), (UINT_PTR)solokAnnotations},
+    {TrN("S&election"), (UINT_PTR)menuDefMainSelection},
+    {TrN("Read Aloud"), (UINT_PTR)menuDefReadAloud},
+    {TrN("PDF Operations"), (UINT_PTR)menuDefDocumentOperations},
+    {TrN("Measurement"), (UINT_PTR)solokMeasure},
+    {},
 };
 
 static MenuDef solokSettings[] = {
@@ -1433,7 +1436,6 @@ static void MenuUpdateStateForWindow(MainWindow* win, HMENU menu) {
 #ifdef SOLOKPDF_PDFIUM
     MenuSetChecked(menu, CmdShowSignatures, IsSidebarViewShown(win, SidebarView::Signatures));
     MenuSetChecked(menu, CmdToggleLayers, IsSidebarViewShown(win, SidebarView::Layers));
-    MenuSetChecked(menu, CmdToggleEditPDF, win->pdfAnnotationsToolbarEnabled);
 #endif
     // CmdChangeScrollbar doesn't need a check mark - it opens a dialog
     MenuUpdateDisplayMode(win, menu);
@@ -1988,9 +1990,6 @@ void OnWindowContextMenu(MainWindow* win, int x, int y, CanvasMenuInput input) {
             if (pageEl) win->ctrl->HandleLink(pageEl->AsLink(), win->linkHandler);
             return;
         case kCanvasEditComment: {
-            if (!ResolveAnnotationTarget(engine, annotTarget)) return;
-            EnablePdfAnnotationsToolbar(win);
-            if (!IsMainWindowValidAndNotClosing(win) || win->AsFixed() != dm || win->CurrentTab() != tab) return;
             Annotation* annot = ResolveAnnotationTarget(engine, annotTarget);
             if (!annot) return;
             SetSelectedAnnotation(tab, annot);

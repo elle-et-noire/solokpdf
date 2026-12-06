@@ -13,7 +13,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlCommand, type ControlClient } from "./control.ts";
-import { APP_NAME, assemblePdf, cmdId, pollUntil, runStandalone, SETTINGS_FILE, tmpPath } from "./util.ts";
+import { APP_NAME, assemblePdf, pollUntil, runStandalone, SETTINGS_FILE, tmpPath } from "./util.ts";
 import {
   clientToScreen,
   getControlText,
@@ -43,8 +43,8 @@ import {
   launchControlled,
   moveTestCursor,
   openContextMenu,
-  sendCommandSync,
   waitForContextMenu,
+  prepareAnnotEditing,
 } from "./win-automation.ts";
 
 const HOLD_MS = 1000;
@@ -230,14 +230,14 @@ async function check(engine: Engine, failures: string[]): Promise<void> {
     });
 
     // the square's lookup is the editor's
-    await step("Edit PDF click", async () => {
-      sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+    await step("annotation click", async () => {
+      await prepareAnnotEditing(client);
       await client.waitForRenderIdle();
-      checkHeld(await holdLock(client, "hold-editor-lock"), "Edit PDF click");
+      checkHeld(await holdLock(client, "hold-editor-lock"), "annotation click");
       const sq = toCanvas({ x: (SQUARE.x0 + SQUARE.x1) / 2, y: (SQUARE.y0 + SQUARE.y1) / 2 });
       await clickAt(canvas, sq.x, sq.y, 0, 0, client);
       const state = /state selected=(\d)/.exec(await markupState(client));
-      sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+      await client.request(ControlCommand.TestMinimizeFrame, ["hide", "annotation"]);
       return state?.[1] === "1" ? null : `the square is not selected (${state?.[0]})`;
     });
 

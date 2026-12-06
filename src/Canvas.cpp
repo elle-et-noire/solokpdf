@@ -1156,8 +1156,8 @@ static void CitationHoverAt(MainWindow* win, DisplayModel* dm, Point pt) {
     }
 }
 
-// Hover effects of the mouse at canvas point pos: the annotation under it (Edit PDF
-// card) and the citation popup. A busy page keeps them as they are until the retry.
+// Hover effects of the mouse at canvas point pos: the annotation under it (its
+// mark) and the citation popup. A busy page keeps them as they are until the retry.
 static void HoverMoveAt(MainWindow* win, DisplayModel* dm, Point pos) {
     Annotation* prev = win->annotationUnderCursor;
     // no hover effects for anything but the annotation being edited
@@ -1173,7 +1173,6 @@ static void HoverMoveAt(MainWindow* win, DisplayModel* dm, Point pos) {
             ScheduleRepaint(win, 0);
         }
         RemoveNotificationsForGroup(win, kNotifAnnotation);
-        HideAnnotationHoverOverlay(win);
         return;
     }
     // the highlighter only selects text: annotations get no hover
@@ -1183,22 +1182,14 @@ static void HoverMoveAt(MainWindow* win, DisplayModel* dm, Point pos) {
         HoverMoveBusy(win);
         return;
     }
-    bool editPdf = win->pdfAnnotationsToolbarEnabled && !highlighter;
     if (annot != prev) {
-        if (editPdf) {
-            ScheduleRepaint(win, 0);
-        }
+        ScheduleRepaint(win, 0);
     }
     RemoveNotificationsForGroup(win, kNotifAnnotation);
     win->annotationUnderCursor = annot;
     // leaving the canvas clears the hover
     if (annot && HwndIsCursorOverWindow(win->hwndCanvas)) {
         CanvasTrackMouseLeave(win);
-    }
-    if (editPdf) {
-        UpdateAnnotationHoverOverlay(win);
-    } else {
-        HideAnnotationHoverOverlay(win);
     }
 
     CitationHoverAt(win, dm, pos);
@@ -1362,7 +1353,6 @@ static void OnMouseMove(MainWindow* win, int x, int y, WPARAM key) {
 
         case MouseAction::Scrolling: {
             win->annotationUnderCursor = nullptr;
-            HideAnnotationHoverOverlay(win);
             win->yScrollSpeed = (float)(y - win->dragStart.y) / kSelectSmoothScrollSlowDownFactor;
             win->xScrollSpeed = (float)(x - win->dragStart.x) / kSelectSmoothScrollSlowDownFactor;
             break;
@@ -1374,7 +1364,6 @@ static void OnMouseMove(MainWindow* win, int x, int y, WPARAM key) {
             [[fallthrough]];
         case MouseAction::Selecting: {
             win->annotationUnderCursor = nullptr;
-            HideAnnotationHoverOverlay(win);
             if (win->selectionDragEdge != SelectionDragEdge::None) {
                 // move / resize existing rectangular selection
                 UpdateRectangularSelectionEdit(win, x, y);
@@ -1558,6 +1547,21 @@ static bool MouseHasCtrl(WPARAM key) {
     return IsCtrlPressed() || bit::IsMaskSet(key, (WPARAM)MK_CONTROL);
 }
 
+// The annotation a click at pt selects. It wins over a link under it; Ctrl+click
+// follows the link instead (ADR-031). The highlighter only selects text.
+static Annotation* ClickedAnnotation(MainWindow* win, DisplayModel* dm, Point pt, WPARAM key) {
+    WindowTab* tab = win->CurrentTab();
+    if (!tab || IsPlacingHighlighterAnnotation(win)) {
+        return nullptr;
+    }
+    Annotation* annot = dm->GetAnnotationAtPos(pt, tab->selectedAnnotation);
+    if (!annot || !MouseHasCtrl(key) || gSettings->disableLinks) {
+        return annot;
+    }
+    IPageElement* el = dm->GetElementAtPos(pt, nullptr);
+    return el && el->Is(kindPageElementDest) ? nullptr : annot;
+}
+
 static void OpenOrSelectEditAnnotation(WindowTab* tab, Annotation* annot, Point clickPt) {
     if (!tab || !annot) {
         return;
@@ -1568,7 +1572,6 @@ static void OpenOrSelectEditAnnotation(WindowTab* tab, Annotation* annot, Point 
     } else {
         SetSelectedAnnotation(tab, annot);
     }
-    HideAnnotationHoverOverlay(tab->win);
 }
 
 static void OnMouseLeftButtonDown(MainWindow* win, int x, int y, WPARAM key) {
@@ -1632,8 +1635,8 @@ static void OnMouseLeftButtonDown(MainWindow* win, int x, int y, WPARAM key) {
         return;
     }
 
-    // Edit PDF with an annotation selected: a press anywhere but on that
-    // annotation or its resize handles only deselects it
+    // an annotation selected: a press anywhere but on that annotation or its
+    // resize handles only deselects it
     Annotation* locked = AnnotationLockingMouse(win);
     if (locked) {
         bool onHandle =
@@ -1725,16 +1728,13 @@ static void OnMouseLeftButtonDown(MainWindow* win, int x, int y, WPARAM key) {
         return;
     }
 
-    // the highlighter only selects text: a click never picks an annotation
-    Annotation* annot =
-        IsPlacingHighlighterAnnotation(win) ? nullptr : dm->GetAnnotationAtPos(pt, tab->selectedAnnotation);
-    if (MouseHasCtrl(key) && annot && tab) {
-        EnablePdfAnnotationsToolbar(win);
-    }
-    bool editPdf = win->pdfAnnotationsToolbarEnabled;
-    if (editPdf && annot && !AnnotationCanBeMoved(annot->type)) {
-        // highlight / underline / squiggly / strike-out sit on text. A plain
-        // click starts a selection (issue #6166); Ctrl+click still selects.
+    // a click on an annotation selects it, with no mode to enter (ADR-031).
+    // The highlighter only selects text: a click never picks an annotation
+    Annotation* annot = ClickedAnnotation(win, dm, pt, key);
+    if (annot && !AnnotationCanBeMoved(annot->type)) {
+        // highlight / underline / squiggly / strike-out sit on text. A drag
+        // selects the text (issue #6166), a plain click selects the annotation
+        // on button-up; Ctrl+click selects it now.
         bool clickThrough = AnnotationIsTextMarkup(annot->type) && !MouseHasCtrl(key);
         if (!clickThrough) {
             OpenOrSelectEditAnnotation(tab, annot, pt);
@@ -1743,12 +1743,6 @@ static void OnMouseLeftButtonDown(MainWindow* win, int x, int y, WPARAM key) {
         }
     }
     bool isMoveableAnnot = annot && AnnotationCanBeMoved(annot->type) && annot->type != AnnotationType::Widget;
-    // Selecting / dragging an annotation is Edit PDF (Ctrl+click turns that
-    // on above). A click outside that mode must stay a page click. An
-    // annotation already selected (just created) can still be dragged.
-    if (isMoveableAnnot && !editPdf && annot != tab->selectedAnnotation) {
-        isMoveableAnnot = false;
-    }
     if (isMoveableAnnot && annot != tab->selectedAnnotation) {
         // clicking a shape annotation selects it, so it can be moved /
         // resized right away. Only these: the text markup annotations
@@ -1996,39 +1990,18 @@ static void OnMouseLeftButtonUp(MainWindow* win, int x, int y, WPARAM key) {
     // and is stale when WM_MOUSEMOVE did not run (or returned early because
     // dragStartPending was still set from the create gesture). Using it
     // re-selected the new stamp when clicking empty page (issue #5933).
-    // the highlighter only selects text: a click never picks an annotation
-    Annotation* clickedAnnot = IsPlacingHighlighterAnnotation(win)
-                                   ? nullptr
-                                   : dm->GetAnnotationAtPos(pt, tab ? tab->selectedAnnotation : nullptr);
-    if (MouseHasCtrl(key) && clickedAnnot && tab) {
-        EnablePdfAnnotationsToolbar(win);
-    }
-    bool editPdf = win->pdfAnnotationsToolbarEnabled;
+    Annotation* clickedAnnot = tab ? ClickedAnnotation(win, dm, pt, key) : nullptr;
 
-    // In Edit PDF mode a click selects the annotation and shows its toolbar.
-    // Text markup clicks through on button-down so that a drag still selects
-    // the glyphs underneath (issue #6166), but a plain click ends up here.
-    if (clickedAnnot && tab && editPdf) {
+    // a click selects the annotation and shows its toolbar. Text markup clicks
+    // through on button-down so that a drag still selects the glyphs
+    // underneath (issue #6166), but a plain click ends up here.
+    if (clickedAnnot) {
         OpenOrSelectEditAnnotation(tab, clickedAnnot, pt);
         return;
     }
 
     IPageDestination* dest = link ? link->AsLink() : nullptr;
     Kind destKind = dest ? dest->GetKind() : nullptr;
-    // FileAttachment is also a dest; open it instead of the #4790 comment card.
-    bool openEmbedded = destKind == kindDestinationLaunchEmbedded;
-
-    // Outside Edit PDF mode a click on an annotation did nothing. Show its
-    // text, so a long comment can be read without the editing UI (issue #4790)
-    if (!openEmbedded && clickedAnnot && tab && !MouseHasCtrl(key) && AnnotationHasText(clickedAnnot)) {
-        if (ShowAnnotationTextPopup(win, clickedAnnot)) {
-            return;
-        }
-    }
-
-    if (clickedAnnot && tab && clickedAnnot == tab->selectedAnnotation) {
-        return;
-    }
 
     // clicking next to a selected annotation deselects it. Without this the
     // resize handles stayed up and the only ways out of "editing its size"
@@ -2803,7 +2776,7 @@ static bool gDrawOldStyleAnnotationRect = false;
 static void PaintHoveredAnnotationMark(MainWindow* win, HDC hdc, DisplayModel* dm) {
     WindowTab* tab = win ? win->CurrentTab() : nullptr;
     Annotation* annot = win ? win->annotationUnderCursor : nullptr;
-    if (!win || !win->pdfAnnotationsToolbarEnabled || !tab || !annot || annot == tab->selectedAnnotation) {
+    if (!win || !tab || !annot || annot == tab->selectedAnnotation) {
         return;
     }
     int pageNo = annot->pageNo;
@@ -3316,7 +3289,6 @@ static bool DrawDocument(MainWindow* win, HDC hdc, Rect rcArea) {
     WindowTab* tab = win->CurrentTab();
     PaintAnnotationPlacement(win, hdc, dm);
     PaintHoveredAnnotationMark(win, hdc, dm);
-    RepositionAnnotationHoverOverlay(win);
     RepositionAnnotationTextPopup(win);
     RepositionFreeTextInPlaceEdit(win);
     PaintCurrentEditAnnotationMark(tab, hdc, dm);
@@ -3525,7 +3497,7 @@ static LRESULT OnSetCursorMouseNone(MainWindow* win, HWND hwnd) {
     if (!IsPlacingHighlighterAnnotation(win) && !dm->TryAnnotationAtPosHover(pt, selected).Read(annot)) {
         return CursorHoverBusy(win);
     }
-    bool annotEditHover = annot && (win->pdfAnnotationsToolbarEnabled || selected);
+    bool annotEditHover = annot != nullptr;
 
     int pageNo = 0;
     IPageElement* pageEl = nullptr;
@@ -3543,9 +3515,9 @@ static LRESULT OnSetCursorMouseNone(MainWindow* win, HWND hwnd) {
         }
         return SetTextOrArrorCursor(dm, pt) ? TRUE : CursorHoverBusy(win);
     }
-    // The Edit PDF hover card and the text popup have the annotation's contents.
-    // Do not put the old one-line comment tooltip on top of them.
-    bool annotCardShown = win->pdfAnnotationsToolbarEnabled || IsAnnotationTextPopupShownFor(win, annot);
+    // The text popup has the annotation's contents. Do not put the old one-line
+    // comment tooltip on top of it.
+    bool annotCardShown = IsAnnotationTextPopupShownFor(win, annot);
     if (annotCardShown && annot && pageEl->Is(kindPageElementComment)) {
         win->DeleteToolTip();
         SetCursorCached(IDC_HAND);
@@ -4710,7 +4682,6 @@ static LRESULT WndProcCanvasFixedPageUI(MainWindow* win, HWND hwnd, UINT msg, WP
 
         case WM_MOUSELEAVE:
             win->annotationUnderCursor = nullptr;
-            HideAnnotationHoverOverlay(win);
             ReadingBarOnMouseLeave(win);
             ScheduleRepaint(win, 0);
             RefHoverOnCanvasMouseLeave(win->refHover, win->hwndCanvas, gSettings->citationHoverDelay);

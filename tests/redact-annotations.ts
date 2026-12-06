@@ -38,6 +38,7 @@ import {
   sendCommand,
   sendCommandSync,
   pressVKey,
+  prepareAnnotEditing,
 } from "./win-automation.ts";
 
 const VK_END = 0x23;
@@ -166,7 +167,7 @@ export async function testit(): Promise<void> {
     await client.waitForRenderIdle();
     await client.setNotificationsEnabled(false);
 
-    sendCommand(frame, cmdId("CmdToggleEditPDF"));
+    await prepareAnnotEditing(client);
     await sleep(200);
     await waitApplyButton(client, false, "Apply Redactions is on the toolbar with nothing marked");
 

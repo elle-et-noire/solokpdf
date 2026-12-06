@@ -5742,7 +5742,6 @@ void CloseTab(WindowTab* tab, bool quitIfLast) {
     // Tab switches already call HideFindBar via SaveCurrentWindowTab.
     if (IsCurrentTab(win, tab)) {
         HideFindBar(win);
-        HideAnnotationHoverOverlay(win);
         // cancel now, while win->ctrl still matches this tab: RemoveTab nulls
         // win->ctrl before LoadModelIntoTab cancels it, and the toolbar update
         // would then see the newly selected tab loaded but no win->ctrl
@@ -8118,7 +8117,6 @@ static void ApplyMainWindowDpiChromeRefresh(MainWindow* win, HWND hwnd) {
     logf("ApplyMainWindowDpiChromeRefresh: dpi=%d\n", dpi);
 
     HideSelectionToolbar(win);
-    HideAnnotationHoverOverlay(win);
     // the icon pixmaps are cached per size, so everything holding one has to
     // re-fetch it at the new DPI
     HomePageInvalidateLayoutCache();
@@ -8130,7 +8128,6 @@ static void ApplyMainWindowDpiChromeRefresh(MainWindow* win, HWND hwnd) {
         UpdateToolbarAfterThemeChange(w);
         RefreshSelectionToolbarIcons(w);
         RefreshAnnotEditToolbar(w);
-        RefreshAnnotationHoverOverlay(w);
     }
     for (MainWindow* w : gWindows) {
         DpiScope dpiScope(w->hwndFrame);
@@ -9011,10 +9008,15 @@ static bool FrameOnKeydown(MainWindow* win, WPARAM key, LPARAM lp) {
 
     if (VK_ESCAPE == key) {
         CancelDrag(win);
-        // and leave a selected annotation's edit mode (issue #5933)
+        // and leave a selected annotation's edit mode (issue #5933). That spends
+        // the press: its queued Esc char must not also reach EscToExit (ADR-031)
         WindowTab* tabEsc = win->CurrentTab();
         if (tabEsc && tabEsc->selectedAnnotation) {
             SetSelectedAnnotation(tabEsc, nullptr);
+            MSG msg;
+            if (PeekMessageW(&msg, nullptr, WM_CHAR, WM_CHAR, PM_NOREMOVE) && msg.wParam == VK_ESCAPE) {
+                PeekMessageW(&msg, msg.hwnd, WM_CHAR, WM_CHAR, PM_REMOVE);
+            }
         }
         return true;
     }
@@ -9136,10 +9138,9 @@ static void OnFrameKeyEsc(MainWindow* win) {
         ToggleFullScreen(win, win->InPresentation());
         return;
     }
-    // Esc is the cancel key while the Edit PDF toolbar is up ("Place text
-    // annotation. Esc to cancel"), so it must not also quit: the press after a
-    // cancelled placement was closing the document (issue #6118).
-    if (!win->pdfAnnotationsToolbarEnabled && gSettings->escToExit && CanCloseWindow(win)) {
+    // the presses above that cancel (a placement, a selection) don't also quit
+    // (issue #6118); with nothing left to cancel, Esc exits (ADR-031)
+    if (gSettings->escToExit && CanCloseWindow(win)) {
         CloseWindow(win, true, false);
         return;
     }
@@ -9651,7 +9652,7 @@ static void CopySelectionInTabToClipboard(WindowTab* tab) {
         CopySelectionToClipboard(tab->win);
         return;
     }
-    if (tab->win->pdfAnnotationsToolbarEnabled && CopyAnnotationToClipboard(tab->selectedAnnotation, false)) {
+    if (CopyAnnotationToClipboard(tab->selectedAnnotation, false)) {
         return;
     }
     if (tab->AsFixed()) {
@@ -11308,8 +11309,7 @@ static LRESULT FrameOnCommand(MainWindow* win, HWND hwnd, UINT msg, WPARAM wp, L
             // Ctrl+V pastes a copied annotation, but only while ours is the most
             // recent copy. An image copied in another app since then wins, or the
             // annotation would hijack Ctrl+V for the rest of the session.
-            bool pasteAnnot = win && win->pdfAnnotationsToolbarEnabled &&
-                              (CopiedAnnotationIsFresh() || !ClipboardHasFormat(CF_BITMAP));
+            bool pasteAnnot = win && (CopiedAnnotationIsFresh() || !ClipboardHasFormat(CF_BITMAP));
             if (pasteAnnot) {
                 lastCreatedAnnot = TryPasteCopiedAnnotation(win, tab, dm, lp);
                 if (lastCreatedAnnot) {
@@ -13008,13 +13008,7 @@ static LRESULT FrameOnCommand(MainWindow* win, HWND hwnd, UINT msg, WPARAM wp, L
             CycleThemeWithNotification(win, cmdId == CmdNextTheme ? 1 : -1);
             break;
 
-        case CmdToggleEditPDF:
-            TogglePdfAnnotationsToolbar(win);
-            break;
-
         case CmdFindAnnotation:
-            // the list belongs with the annotation tools, so bring those up too
-            EnablePdfAnnotationsToolbar(win);
             ToggleFloatingAnnotList(win);
             break;
 
@@ -13032,15 +13026,6 @@ static LRESULT FrameOnCommand(MainWindow* win, HWND hwnd, UINT msg, WPARAM wp, L
         return 0;
     }
     bool openEdit = GetCommandBoolArg(cmd, kCmdArgOpenEdit, false);
-    // CmdCreateAnnot* turns on Edit PDF only when the command has `openedit`
-    // (Shift+A / Shift+U). Paste and insert-image still enter the mode.
-    bool enterEditPdf = true;
-    if (cmdId >= CmdCreateAnnotFirst && cmdId <= CmdCreateAnnotLast) {
-        enterEditPdf = openEdit;
-    }
-    if (enterEditPdf) {
-        EnablePdfAnnotationsToolbar(win);
-    }
     // The text selection has done its job: it would sit on top of the markup
     // annotation it just made and keep the selection toolbar open over it.
     // Keyboard caret mode stays on, at the free end of that markup.
@@ -13056,9 +13041,12 @@ static LRESULT FrameOnCommand(MainWindow* win, HWND hwnd, UINT msg, WPARAM wp, L
     MainWindowRerender(win);
     ToolbarUpdateStateForWindow(win, true);
 
-    // in Edit PDF a new annotation is selected, so it can be moved, resized, or
-    // edited from the property row; outside it selection is only a blue border
-    if (win->pdfAnnotationsToolbarEnabled) {
+    // a new annotation is selected, so it can be moved, resized, or edited from
+    // the property row. Markup made from a text selection keeps the reader
+    // reading unless asked to edit (Shift+A) (ADR-031)
+    bool fromSelection =
+        cmdId >= CmdCreateAnnotFirst && cmdId <= CmdCreateAnnotLast && AnnotationIsTextMarkup(lastCreatedAnnot->type);
+    if (!fromSelection || openEdit) {
         SetSelectedAnnotation(tab, lastCreatedAnnot);
     }
     // a new free text annotation is a box of placeholder text: put the caret

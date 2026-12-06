@@ -30,7 +30,14 @@ import {
   WM_LBUTTONUP,
   WM_MOUSEMOVE,
 } from "./winapi.ts";
-import { moveTestCursor, killAndWait, launchControlled, sendCommand, sendCommandSync } from "./win-automation.ts";
+import {
+  moveTestCursor,
+  killAndWait,
+  launchControlled,
+  sendCommand,
+  sendCommandSync,
+  prepareAnnotEditing,
+} from "./win-automation.ts";
 
 type Rect = { x: number; y: number; dx: number; dy: number };
 type View = "bookmarks" | "thumbnails" | "favorites";
@@ -455,8 +462,8 @@ export async function testit(): Promise<void> {
       }
     }
 
-    // dragging a page doesn't move it, even in Edit PDF mode
-    sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+    // dragging a page doesn't move it, even with the annotations loaded
+    await prepareAnnotEditing(client);
     s = await sidebar(client);
     const from = pointIn(s, 2, 0.5, 0.5);
     const to = pointIn(s, 3, 0.9, 0.9);

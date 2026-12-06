@@ -1,4 +1,4 @@
-// Edit PDF mode: Ctrl+C (CmdCopySelection) copies the selected annotation
+// Ctrl+C (CmdCopySelection) copies the selected annotation
 // and Ctrl+V (CmdPasteClipboardImage) pastes it with top-left at the mouse.
 
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -6,7 +6,14 @@ import { join } from "node:path";
 import { ControlClient, ControlCommand } from "./control.ts";
 import { assemblePdf, cmdId, runStandalone, SETTINGS_FILE, tmpPath } from "./util.ts";
 import { getClientRect, packCoords, sendMessage, sleep, WM_COMMAND } from "./winapi.ts";
-import { clickAt, findCanvas, killAndWait, launchControlled, sendCommandSync } from "./win-automation.ts";
+import {
+  clickAt,
+  findCanvas,
+  killAndWait,
+  launchControlled,
+  sendCommandSync,
+  prepareAnnotEditing,
+} from "./win-automation.ts";
 
 type Square = { x: number; y: number; dx: number; dy: number; w: number; h: number };
 type MarkupState = { raw: string; selected: boolean; annotations: number; squares: Square[] };
@@ -121,7 +128,7 @@ export async function testit(): Promise<void> {
     await client.setNotificationsEnabled(false);
     const canvas = findCanvas(frame);
 
-    sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+    await prepareAnnotEditing(client);
 
     const selected = await selectSquare(client, canvas);
     let state = selected.state;

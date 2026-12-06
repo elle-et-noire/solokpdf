@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { ControlCommand, type ControlClient } from "./control.ts";
 import { assemblePdf, runStandalone, SLOW_BUILD_FACTOR, tmpPath, USE_NG } from "./util.ts";
 import { findTopWindow, getWindowRect, MK_LBUTTON, setWindowPos, sleep } from "./winapi.ts";
-import { clickAt, killAndWait, launchControlled } from "./win-automation.ts";
+import { clickAt, killAndWait, launchControlled, prepareAnnotEditing } from "./win-automation.ts";
 
 const FLOAT_CLASS = "SUMATRA_ANNOT_FILTER_WND";
 const NOTE =
@@ -82,7 +82,7 @@ export async function testit(): Promise<void> {
   try {
     await client.waitForRenderIdle();
     await client.setNotificationsEnabled(false);
-    await client.request(ControlCommand.TestInvokeCommand, ["CmdToggleEditPDF"]);
+    await prepareAnnotEditing(client);
     await client.request(ControlCommand.TestInvokeCommand, ["CmdFindAnnotation"]);
     let s = await waitFor(client, "the Annotations window never opened", (st) => st.visible && st.itemDy > 0);
     const hwnd = findTopWindow(proc.pid!, FLOAT_CLASS);

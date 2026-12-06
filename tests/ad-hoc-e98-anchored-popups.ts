@@ -12,14 +12,14 @@
 //
 // E110: popups their owner places from the canvas's content (find bar,
 // Automatically Scroll and read-aloud bars, selection toolbar, comment card,
-// Edit PDF annotation toolbar): frame moved -> moves along; sidebar shifts the
+// annotation toolbar): frame moved -> moves along; sidebar shifts the
 // canvas -> stays inside it and comes back with it; frame minimized -> gone,
 // back at its place on restore, whether Windows or the anchor layer hid it
 // (E121); hidden by its owner while minimized -> stays hidden (E124); another
 // tab -> gone. E138: closed by Esc while minimized -> stays closed.
 //
-// E124: hovers (toolbar drop-down, About hover, citation hover, Edit PDF hover
-// card) go with a minimize: they belong to the cursor.
+// E124: hovers (toolbar drop-down, About hover, citation hover) go with a
+// minimize: they belong to the cursor.
 //
 // E137: the annotation toolbar's contents edit is still open, with its text
 // and the focus, after a restore, whatever took the focus as the popups hid.
@@ -116,9 +116,13 @@ import {
   killAndWait,
   launchControlled,
   moveTestCursor,
+  choosePopupCommand,
+  openContextMenu,
+  prepareAnnotEditing,
   pressVKey,
   sendCommand,
   sendCommandSync,
+  waitForContextMenu,
 } from "./win-automation.ts";
 
 const TOOLBAR_CLASS = "SUMATRA_VIRT_TOOLBAR";
@@ -521,7 +525,6 @@ async function checkRefHover(): Promise<void> {
 export const SEL_CLASS = "SumatraSelectionToolbar";
 export const EDIT_CLASS = "SumatraAnnotEditToolbar";
 const CARD_CLASS = "SumatraAnnotTextPopup";
-const HOVER_CARD_CLASS = "SumatraAnnotationHoverOverlay";
 const BAR_CLASS = "SumatraWgDefaultWinClass";
 const FIND_BAR_CLASS = "SumatraFindBar";
 const COMBO_CLASS = "ComboBox";
@@ -1154,7 +1157,7 @@ async function checkAnnotClickAnchor(): Promise<void> {
     await client.waitForRenderIdle();
     run("CmdPrevTab");
     await client.waitForRenderIdle();
-    run("CmdToggleEditPDF");
+    await prepareAnnotEditing(client);
     const canvas = findCanvas(frame);
     const click = await annotPoint(client, "Highlight", 0.45);
     await clickAt(canvas, click.x, click.y, 0, 0, client);
@@ -1338,22 +1341,28 @@ export async function checkCanvasPopups(): Promise<void> {
       esc: 2,
     });
 
-    // a click on the square outside Edit PDF shows its comment
+    // the square's context menu shows its comment (a click selects it, ADR-031)
     await follows({
       name: "comment card",
       find: () => shownTop(pid, CARD_CLASS),
       open: async () => {
         const c = await annotPoint(client, "Square");
-        await clickAt(canvas, c.x, c.y, 0, 0, client);
+        const s = clientToScreen(canvas, c.x, c.y);
+        await moveTestCursor(s.x, s.y, client);
+        openContextMenu(canvas, s.x, s.y);
+        const popup = await waitForContextMenu(WAIT_MS);
+        check(
+          popup !== 0 && choosePopupCommand(popup, cmdId("CmdShowAnnotationText")),
+          "no Show Comment for the square",
+        );
       },
       sidebar: "closes",
       focus: "card",
       hide: "card",
     });
 
-    // in Edit PDF a click selects an annotation, even while a render holds the
-    // page (E123). The highlight's toolbar starts at the click, which it keeps (E121)
-    sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+    // a click selects an annotation, even while a render holds the page (E123).
+    // The highlight's toolbar starts at the click, which it keeps (E121)
     await follows({
       name: "annotation toolbar",
       find: () => shownTop(pid, EDIT_CLASS),
@@ -1365,20 +1374,6 @@ export async function checkCanvasPopups(): Promise<void> {
       hide: "annotation",
     });
     await checkContentsEdit(pid, client, frame, canvas);
-
-    // the cursor over the square shows its hover card
-    await checkHoverMinimized(
-      client,
-      "Edit PDF hover card",
-      () => shownTop(pid, HOVER_CARD_CLASS),
-      async () => {
-        const c = await annotPoint(client, "Square");
-        const s = clientToScreen(canvas, c.x, c.y);
-        await moveTestCursor(s.x, s.y, client);
-        sendMessage(canvas, WM_MOUSEMOVE, 0, packCoords(c.x, c.y));
-      },
-    );
-    sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
 
     const voices = /voices=(\d+)/.exec(String((await client.request(ControlCommand.TestReadAloudPlaybackBar, []))[1]));
     if (!voices || +voices[1]! === 0) {

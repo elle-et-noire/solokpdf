@@ -26,6 +26,7 @@ import {
   launchControlled,
   pressEscape,
   sendCommandSync,
+  prepareAnnotEditing,
 } from "./win-automation.ts";
 
 type Point = { x: number; y: number };
@@ -90,7 +91,7 @@ export async function testit(): Promise<void> {
     const cr = getClientRect(canvas);
     const cx = Math.floor(cr.right / 2);
     const cy = Math.floor(cr.bottom / 2);
-    sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+    await prepareAnnotEditing(client);
     await sleep(200);
     sendCommandSync(frame, cmdId("CmdCreateAnnotInk"));
     await sleep(200);

@@ -16,8 +16,8 @@ import {
   killAndWait,
   launchControlled,
   pressEscape,
-  sendCommandSync,
   paletteRun,
+  prepareAnnotEditing,
 } from "./win-automation.ts";
 
 type PlacementState = {
@@ -105,7 +105,7 @@ export async function testit(): Promise<void> {
     const canvasRect = getClientRect(canvas);
     const pagePoint = { x: Math.floor(canvasRect.right / 2), y: Math.floor(canvasRect.bottom / 2) };
 
-    sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+    await prepareAnnotEditing(client);
     // The annotation row is visible before gpui writes button bounds.
     const buttonDeadline = Date.now() + 5_000 * SLOW_BUILD_FACTOR;
     let textButton = { x: 0, y: 0, dx: 0, dy: 0 };

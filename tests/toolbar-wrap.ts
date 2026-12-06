@@ -1,7 +1,8 @@
 // SolokPDF's default toolbar fits at the reference width. Custom layouts
-// can wrap. The Edit PDF tools share the button row (ADR-027): toggling Edit
-// PDF keeps the toolbar's height and the document's top edge, and the tools
-// that don't fit go in an overflow drop-down. ng adds a row for them.
+// can wrap. The annotation tools share the button row (ADR-027, ADR-031): an
+// unsaved edit, which brings up Save, keeps the toolbar's height and the
+// document's top edge, and the tools that don't fit go in an overflow
+// drop-down. ng adds a row for them in Edit PDF.
 // SolokPDF's default follows Edge's PDF viewer (ADR-029): one row of three
 // groups, 40 DIP square cells with 32 DIP fills around 20 DIP icons.
 //
@@ -10,16 +11,26 @@
 import { join } from "node:path";
 import { type ControlClient, ControlCommand } from "./control.ts";
 import { APP_NAME, cmdId, pollUntil, ROOT, runStandalone, tmpPath, USE_NG, writeAppdata } from "./util.ts";
-import { clickAt, killAndWait, launchControlled } from "./win-automation.ts";
-import { captureWindowToPng, findChildWindow, getClientRect, getWindowRect, getWorkArea, sleep } from "./winapi.ts";
+import { clickAt, findCanvas, killAndWait, launchControlled } from "./win-automation.ts";
+import {
+  captureWindowToPng,
+  findChildWindow,
+  getClientRect,
+  getWindowRect,
+  getWorkArea,
+  packCoords,
+  sendMessage,
+  sleep,
+  WM_COMMAND,
+} from "./winapi.ts";
 
-// wide enough for one row with every Edit PDF tool at 125%, and too narrow for it
+// wide enough for one row with every annotation tool at 125%, and too narrow for it
 const kWideDx = 1280;
 const kNarrowDx = 430;
 const customLayout =
   "CmdOpenFile CmdPrint | PageInfo CmdGoToPrevPage CmdGoToNextPage | CmdNavigateBack CmdNavigateForward | " +
   "CmdZoomFitWidthAndContinuous CmdZoomFitPageAndSinglePage CmdRotateLeft CmdRotateRight CmdZoomOut CmdZoomIn | " +
-  "CmdFindFirst | CmdToggleEditPDF";
+  "CmdFindFirst";
 
 // the toolbar's height and the document's top edge
 async function toolbarDy(client: ControlClient): Promise<{ dy: number; top: number }> {
@@ -32,7 +43,7 @@ async function toolbarDy(client: ControlClient): Promise<{ dy: number; top: numb
   return { dy: +m[1]!, top: +canvas[1]! };
 }
 
-type Measured = { dy: number; editDy: number; top: number; editTop: number; more: boolean };
+type Measured = { dy: number; editDy: number; top: number; editTop: number; more: boolean; readingMore: boolean };
 
 type Rect = { x: number; y: number; right: number; bottom: number };
 
@@ -46,7 +57,7 @@ function buttonRect(raw: string, name: string): Rect | null {
 }
 
 // ADR-029: cells, fills and icons follow their DIP sizes, and the row holds
-// three groups: one at each edge and Edit PDF centered between them
+// three groups: one at each edge and the annotation tools centered between them
 function checkGroupedLayout(raw: string, hwnd: number): void {
   const m = /^metrics grouped=(\d) row=(\d+) fill=(\d+) icon=(\d+) dpi=(\d+)$/m.exec(raw);
   if (!m) throw new Error(`no toolbar metrics: ${raw}`);
@@ -59,7 +70,7 @@ function checkGroupedLayout(raw: string, hwnd: number): void {
   if (got !== want) throw new Error(`toolbar metrics at ${dpi} dpi: ${got}, want ${want}`);
 
   const names = ["CmdToggleSidebar", "CmdZoomOut", "CmdZoomIn", "CmdToggleZoom", "CmdGoToPrevPage"];
-  names.push("CmdGoToNextPage", "CmdToggleEditPDF", "CmdOpenFile", "CmdPrint", "CmdFindFirst");
+  names.push("CmdGoToNextPage", "CmdOpenFile", "CmdPrint", "CmdFindFirst");
   const rects = new Map<string, Rect>();
   for (const name of names) {
     const r = buttonRect(raw, name);
@@ -74,7 +85,9 @@ function checkGroupedLayout(raw: string, hwnd: number): void {
   );
   if (gaps.length !== 2) throw new Error(`want 2 group gaps: ${raw}`);
   const [[g1x, , g1r], [g2x, , g2r]] = gaps as [number[], number[]];
-  const edit = rects.get("CmdToggleEditPDF")!;
+  const tools = [...raw.matchAll(/^annotation-idx=\d+ cmd=\d+ hidden=0 enabled=\d rect=(\d+),\d+,(\d+),/gm)];
+  if (tools.length === 0) throw new Error(`no annotation tools on the wide toolbar: ${raw}`);
+  const edit = { x: Number(tools[0]![1]), right: Number(tools[tools.length - 1]![2]) };
   const rights = [...raw.matchAll(/^idx=\d+ cmd=\d+ hidden=0 rect=\d+,0,(\d+),/gm)].map((r) => Number(r[1]));
   const rowEnd = Math.max(...rights);
   if (rects.get("CmdToggleSidebar")!.x >= row / 2 || rowEnd <= getClientRect(hwnd).right - row / 2) {
@@ -84,11 +97,11 @@ function checkGroupedLayout(raw: string, hwnd: number): void {
     throw new Error(`the left or right group crosses a group gap: ${raw}`);
   }
   if (edit.x < g1r! || edit.right > g2x! || Math.abs(g1r! - g1x! - (g2r! - g2x!)) > 1) {
-    throw new Error(`Edit PDF is not centered between the groups: ${JSON.stringify({ g1x, g1r, edit, g2x, g2r })}`);
+    throw new Error(`the tools are not centered between the groups: ${JSON.stringify({ g1x, g1r, edit, g2x, g2r })}`);
   }
 }
 
-// A narrow window keeps the sidebar button, search and the Edit PDF tools'
+// A narrow window keeps the sidebar button, search and the annotation tools'
 // overflow button; the rest yield, the page arrows last (ADR-013)
 async function checkDefaultButtons(client: ControlClient, hwnd: number, wide: boolean): Promise<void> {
   const raw = String((await client.request(ControlCommand.TestToolbarButtons, []))[1]);
@@ -152,7 +165,13 @@ async function measure(dx: number, png: string, custom = false): Promise<Measure
       captureWindowToPng(hwnd, tmpPath(png));
     }
     if (APP_NAME === "SolokPDF" && !custom) await checkDefaultButtons(client, hwnd, dx > kNarrowDx);
-    await client.request(ControlCommand.TestInvokeCommand, ["CmdToggleEditPDF"]);
+    const readingMore = /^annotation-more visible=1 /m.test(
+      String((await client.request(ControlCommand.TestToolbarButtons, []))[1]),
+    );
+    // an unsaved edit brings up Save (ADR-031)
+    const canvas = findCanvas(frame);
+    const cr = getClientRect(canvas);
+    sendMessage(frame, WM_COMMAND, cmdId("CmdCreateAnnotText"), packCoords(cr.right >> 1, cr.bottom >> 1));
     await client.waitForRenderIdle();
     await sleep(200);
     const { dy: editDy, top: editTop } = await toolbarDy(client);
@@ -161,13 +180,15 @@ async function measure(dx: number, png: string, custom = false): Promise<Measure
     const more = !!moreRect;
     if (moreRect && !custom) {
       // its drop-down names the tools that didn't fit
+      const hidden = /^annotation-idx=\d+ cmd=([1-9]\d*) hidden=1 .* text=(.*?) tip=/m.exec(raw);
+      if (!hidden) throw new Error(`toolbar-wrap: the overflow button shows with every tool on the row: ${raw}`);
       const [, x, y, right, bottom] = moreRect.map(Number);
       await clickAt(hwnd, Math.floor((x! + right!) / 2), Math.floor((y! + bottom!) / 2), 0, 0, client);
-      const text = new RegExp(`^dropdown-item idx=\\d+ cmd=${cmdId("CmdCreateAnnotText")} .* text=Text$`, "m");
+      const item = new RegExp(`^dropdown-item idx=\\d+ cmd=${hidden[1]} `, "m");
       await pollUntil(
         async () => String((await client.request(ControlCommand.TestToolbarButtons, []))[1]),
-        (dump) => text.test(dump),
-        { error: "toolbar-wrap: the overflow drop-down does not list the Text tool" },
+        (dump) => item.test(dump),
+        { error: `toolbar-wrap: the overflow drop-down does not list ${hidden[2]}` },
       );
     }
     if (hwnd) {
@@ -182,7 +203,7 @@ async function measure(dx: number, png: string, custom = false): Promise<Measure
         throw new Error(`The annotation save button is clipped or lacks its destination: ${raw}`);
       }
     }
-    return { dy, editDy, top, editTop, more };
+    return { dy, editDy, top, editTop, more, readingMore };
   } finally {
     client.close();
     await killAndWait(proc);
@@ -200,7 +221,8 @@ export async function testit(): Promise<void> {
   if (APP_NAME === "SolokPDF") {
     if (narrow.dy !== row) throw new Error(`SolokPDF's default toolbar wraps (${row} -> ${narrow.dy})`);
     const custom = await measure(kNarrowDx, "toolbar-wrap-custom.png", true);
-    if (custom.dy < row * 2) throw new Error(`The custom toolbar did not wrap: ${JSON.stringify(custom)}`);
+    // its rows are shorter than the grouped one
+    if (custom.dy <= row) throw new Error(`The custom toolbar did not wrap: ${JSON.stringify(custom)}`);
     all.push(custom);
   } else if (narrow.dy < row * 2) {
     throw new Error(`toolbar-wrap: a narrow window should wrap the toolbar onto more rows (${row} -> ${narrow.dy})`);
@@ -213,10 +235,11 @@ export async function testit(): Promise<void> {
   }
   for (const m of all) {
     if (m.editDy !== m.dy || m.editTop !== m.top) {
-      throw new Error(`toolbar-wrap: Edit PDF moved the document: ${JSON.stringify(m)}`);
+      throw new Error(`toolbar-wrap: an unsaved edit moved the document: ${JSON.stringify(m)}`);
     }
   }
-  if (wide.more || !narrow.more) {
+  // while reading, the wide row fits every tool; the narrow one never does
+  if (wide.readingMore || !narrow.readingMore || !narrow.more) {
     throw new Error(
       `toolbar-wrap: the overflow button should show only when the tools don't fit: ${JSON.stringify(all)}`,
     );

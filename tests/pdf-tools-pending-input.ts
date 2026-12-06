@@ -28,6 +28,7 @@ import {
   sendCommandSync,
   waitForContextMenu,
   waitToolWindow,
+  prepareAnnotEditing,
 } from "./win-automation.ts";
 import {
   enumChildWindows,
@@ -86,7 +87,7 @@ async function checkTool(engine: string, input: Input, tool: "bake" | "extract",
     assert.equal(status, 0, String(info));
     assert.ok(String(info).startsWith(`engine=${kind} `), `Unexpected engine: ${info}`);
     const canvas = findCanvas(frame);
-    if (!form) sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+    if (!form) await prepareAnnotEditing(client);
     const editor = form
       ? await startInput(client, canvas, input)
       : await startAnnotInput(client, canvas, proc.pid, input);

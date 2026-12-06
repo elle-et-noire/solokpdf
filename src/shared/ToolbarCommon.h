@@ -66,7 +66,9 @@ ToolbarButtonInfo& GetToolbarButtonInfoByIdx(int idx);
 void EnsureAnnotPresetColor(int cmdId, Color col);
 
 // implemented by each app
+#if defined(SUMATRA_NG)
 void SetPdfAnnotationsToolbarEnabled(MainWindow* win, bool enabled);
+#endif
 
 // the "Edit PDF" row under the toolbar
 extern ToolbarButtonInfo gPdfAnnotationButtons[];

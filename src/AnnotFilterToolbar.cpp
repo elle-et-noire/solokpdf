@@ -1147,10 +1147,6 @@ void UpdateAnnotFilterToolbar(MainWindow* win) {
     if (f->floatWnd) {
         f->floatWnd->UpdateTheme();
     }
-    if (!win->pdfAnnotationsToolbarEnabled) {
-        HideAnnotFilterWindow(win);
-        return;
-    }
     Edit* e = ActiveEdit(f);
     bool filterFocused = e && e->IsFocused();
     VirtListBox* lb = ActiveList(f);

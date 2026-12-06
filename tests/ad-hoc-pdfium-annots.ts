@@ -15,6 +15,7 @@ import {
   pressEscape,
   sendCommand,
   sendCommandSync,
+  prepareAnnotEditing,
 } from "./win-automation.ts";
 import {
   captureWindowToPng,
@@ -131,7 +132,7 @@ export async function testit(): Promise<void> {
     await s.client.setNotificationsEnabled(false);
     await s.client.waitForRenderIdle();
     // MuPDF, which edits the annotations, opens the file when they're first needed
-    sendCommandSync(s.frame, cmdId("CmdToggleEditPDF"));
+    await prepareAnnotEditing(s.client);
     await waitAnnots(s.client, 1, "existing highlight");
 
     await selectFirstLine(s.client, s.frame);
@@ -273,7 +274,7 @@ async function testShapes(dir: string): Promise<void> {
     const cr = getClientRect(canvas);
     const cx = Math.floor(cr.right / 2);
     const cy = Math.floor(cr.bottom / 2);
-    sendCommandSync(s.frame, cmdId("CmdToggleEditPDF"));
+    await prepareAnnotEditing(s.client);
 
     // a command with a canvas point (as from the context menu) creates the default there
     const create = async (cmd: string, x: number, y: number, n: number) => {
@@ -402,7 +403,7 @@ async function testUndoPaste(dir: string): Promise<void> {
     const cr = getClientRect(canvas);
     const cx = Math.floor(cr.right / 2);
     const cy = Math.floor(cr.bottom / 2);
-    sendCommandSync(s.frame, cmdId("CmdToggleEditPDF"));
+    await prepareAnnotEditing(s.client);
     const command = (cmd: string, at?: Pt) =>
       sendMessage(s.frame, WM_COMMAND, cmdId(cmd), at ? packCoords(at.x, at.y) : 0);
 
@@ -537,7 +538,7 @@ async function testOtherTypes(dir: string): Promise<void> {
     const cr = getClientRect(canvas);
     const x = Math.floor(cr.right / 2) - 150;
     let y = Math.floor(cr.bottom / 2) - 250;
-    sendCommandSync(s.frame, cmdId("CmdToggleEditPDF"));
+    await prepareAnnotEditing(s.client);
 
     sendMessage(s.frame, WM_COMMAND, cmdId("CmdCreateAnnotFreeText"), packCoords(x, y));
     let box = 0;

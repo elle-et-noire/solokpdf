@@ -1,4 +1,4 @@
-// Edit PDF mode: Ctrl+X (CmdCutAnnotation) copies an annotation and marks it
+// Ctrl+X (CmdCutAnnotation) copies an annotation and marks it
 // for deletion; the original goes away when the copy is pasted, so the cut
 // annotation moves instead of being duplicated (issue #5222). A second paste
 // is a plain copy: only the first one consumes the cut, and the copy is dated
@@ -24,7 +24,6 @@ import {
   VK_ESCAPE,
   WM_COMMAND,
   WM_KEYDOWN,
-  WM_MOUSEMOVE,
   WM_RBUTTONDOWN,
   WM_RBUTTONUP,
   type MenuItem,
@@ -38,9 +37,9 @@ import {
   launchControlled,
   openContextMenu,
   openPopupSubmenu,
-  pressKey,
   sendCommandSync,
   waitForContextMenu,
+  prepareAnnotEditing,
 } from "./win-automation.ts";
 
 type Square = { x: number; y: number; dx: number; dy: number };
@@ -237,27 +236,14 @@ function findMenuItem(items: MenuItem[], text: string): MenuItem | null {
   return null;
 }
 
-// The hover card shows the annotation's date. It is not shown for the selected
-// annotation, so deselect first.
-async function hoverDate(client: ControlClient, frame: number, canvas: number, x: number, y: number): Promise<string> {
-  await pressKey(frame, VK_ESCAPE, 0);
-  await waitForDeselection(client);
-  const s = clientToScreen(canvas, x, y);
-  await moveTestCursor(s.x, s.y);
-  sendMessage(canvas, WM_MOUSEMOVE, 0, packCoords(x, y));
-  const deadline = Date.now() + 5_000;
-  for (;;) {
-    const raw = String((await client.request(ControlCommand.TestMarkupAnnots, []))[1] ?? "");
-    const m = /date=(\d{4})-\d{2}-\d{2}/.exec(raw);
-    if (m) {
-      return m[1]!;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`annot-cut-paste: no hover card date at ${x},${y}
-${raw}`);
-    }
-    await sleep(60);
+// The year of the square at x,y, from the date the comment card shows
+async function annotYear(client: ControlClient, x: number, y: number): Promise<string> {
+  const raw = String((await client.request(ControlCommand.TestMarkupAnnots, []))[1] ?? "");
+  for (const m of raw.matchAll(/type=Square[^\n]*screen=(-?\d+),(-?\d+),(\d+),(\d+)\nannotDate=(\d{4})/g)) {
+    const [sx, sy, sdx, sdy] = [+m[1]!, +m[2]!, +m[3]!, +m[4]!];
+    if (x >= sx && x < sx + sdx && y >= sy && y < sy + sdy) return m[5]!;
   }
+  throw new Error(`annot-cut-paste: no square with a date at ${x},${y}\n${raw}`);
 }
 
 // Ctrl+C / Ctrl+V are bound to CmdCopySelection / CmdPasteClipboardImage,
@@ -294,7 +280,7 @@ async function checkHighlightTarget(dir: string, appdata: string): Promise<void>
   const { proc, frame, client } = await launchControlled(["-appdata", appdata, "-zoom", "fit page", pdf]);
   try {
     await client.waitForRenderIdle();
-    sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+    await prepareAnnotEditing(client);
     const canvas = findCanvas(frame);
     const { state } = await selectSquare(client, canvas);
     const highlight = /type=Highlight[^\n]*\n[^\n]*\n[^\n]*\nscreen=(-?\d+),(-?\d+),(\d+),(\d+)/.exec(state.raw);
@@ -338,7 +324,7 @@ export async function testit(): Promise<void> {
     await client.setNotificationsEnabled(false);
     const canvas = findCanvas(frame);
 
-    sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+    await prepareAnnotEditing(client);
 
     const selected = await selectSquare(client, canvas);
     let state = selected.state;
@@ -416,13 +402,7 @@ export async function testit(): Promise<void> {
     const copy = state.squares.reduce((best, sq) =>
       Math.hypot(sq.x - paste2.x, sq.y - paste2.y) < Math.hypot(best.x - paste2.x, best.y - paste2.y) ? sq : best,
     );
-    const copyYear = await hoverDate(
-      client,
-      frame,
-      canvas,
-      copy.x + Math.floor(copy.dx / 2),
-      copy.y + Math.floor(copy.dy / 2),
-    );
+    const copyYear = await annotYear(client, copy.x + Math.floor(copy.dx / 2), copy.y + Math.floor(copy.dy / 2));
     const thisYear = String(new Date().getFullYear());
     if (copyYear !== thisYear) {
       throw new Error(`annot-cut-paste: pasted copy is dated ${copyYear}, want ${thisYear}`);

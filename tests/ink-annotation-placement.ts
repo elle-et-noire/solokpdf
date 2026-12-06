@@ -38,9 +38,9 @@ import {
   launchControlled,
   pressEscape,
   sendCommand,
-  sendCommandSync,
   paletteRun,
   ngInput,
+  prepareAnnotEditing,
 } from "./win-automation.ts";
 
 type Point = { x: number; y: number };
@@ -211,7 +211,7 @@ export async function testit(): Promise<void> {
     ];
     const outside = { x: 2, y: center.y };
 
-    sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+    await prepareAnnotEditing(client);
     // The annotation row reports a 0,0 rect until it lays out. A click there
     // is the frame origin and drops the document.
     const toolbarDump = await pollUntil(

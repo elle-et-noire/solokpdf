@@ -21,7 +21,7 @@ import {
   WM_CHAR,
   WM_COMMAND,
 } from "./winapi.ts";
-import { findCanvas, killAndWait, launchControlled, pressEscape, sendCommandSync } from "./win-automation.ts";
+import { findCanvas, killAndWait, launchControlled, pressEscape, prepareAnnotEditing } from "./win-automation.ts";
 
 type Rect = { x: number; y: number; dx: number; dy: number };
 
@@ -145,7 +145,7 @@ export async function testit(): Promise<void> {
     await client.waitForRenderIdle();
     await client.setNotificationsEnabled(false);
     const canvas = findCanvas(frame);
-    sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+    await prepareAnnotEditing(client);
 
     // creating a free text annotation opens the in-place editor on it
     sendMessage(frame, WM_COMMAND, cmdId("CmdCreateAnnotFreeText"), packCoords(120, 250));

@@ -82,6 +82,7 @@
 #include "AnnotTextPopup.h"
 #include "AnnotFilterToolbar.h"
 #include "Annotation.h"
+#include "PdfDate.h"
 #include "AnnotFilterToolbarCommon.h"
 #include "Menu.h"
 #include "EngineAll.h"
@@ -892,6 +893,8 @@ static TempStr MarkupAnnotsResultTemp(Str action, int x, int y, int* exitCodeOut
             if (isFreeText) {
                 out.Append(fmt("freeTextContents=%s\n", Contents(a)));
             }
+            // the date as the comment card shows it (issue #6288)
+            out.Append(fmt("annotDate=%s\n", FormatPdfDateLocalTimeTemp(ModificationDate(a))));
             // A closed polyline repeats its first vertex, so a test can tell an
             // open path from one closed with Ctrl+click (issue #6119). On its
             // own line: readers of the one above anchor at its end.
@@ -967,13 +970,11 @@ static TempStr MarkupAnnotsResultTemp(Str action, int x, int y, int* exitCodeOut
     out.Append(fmt("actionNotification=%s\n", actionNotif ? NotificationGetMessageTemp(actionNotif) : Str{}));
     bool hasNotification = GetNotificationForGroup(gWindows[0]->hwndCanvas, kNotifAnnotation) != nullptr;
     bool selectedHover = tab->selectedAnnotation && tab->selectedAnnotation == gWindows[0]->annotationUnderCursor;
-    out.Append(fmt("state selected=%d hover=%d editToolbar=%d notification=%d selectedHover=%d\n",
-                   tab->selectedAnnotation ? 1 : 0, gWindows[0]->annotationUnderCursor ? 1 : 0,
-                   gWindows[0]->pdfAnnotationsToolbarEnabled ? 1 : 0, hasNotification ? 1 : 0, selectedHover ? 1 : 0));
+    out.Append(fmt("state selected=%d hover=%d notification=%d selectedHover=%d\n", tab->selectedAnnotation ? 1 : 0,
+                   gWindows[0]->annotationUnderCursor ? 1 : 0, hasNotification ? 1 : 0, selectedHover ? 1 : 0));
     out.Append(AnnotEditToolbarStateTemp(gWindows[0]));
     out.Append(AnnotColorPopupStateTemp());
     out.Append(AnnotFilterToolbarStateTemp(gWindows[0]));
-    out.Append(AnnotationHoverOverlayStateTemp(gWindows[0]));
     out.Append(FreeTextInPlaceEditStateTemp(gWindows[0]));
     out.Append(AnnotationPlacementStateTemp(gWindows[0]));
     return finish({}, 0);

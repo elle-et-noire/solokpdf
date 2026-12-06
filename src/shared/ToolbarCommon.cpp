@@ -448,15 +448,17 @@ static ToolbarButtonInfo gToolbarButtons[] = {
     {gIconZoomIn, CmdZoomIn, TrN("Zoom In")},
     {nullptr, 0, {}}, // separator
     {gIconSearch, CmdFindFirst, TrN("Find")},
+#if defined(SUMATRA_NG)
     {nullptr, 0, {}}, // separator
     {gIconEditAnnotations, CmdToggleEditPDF, TrN("Edit PDF")},
+#endif
 };
 
 constexpr int kButtonsCount = dimof(gToolbarButtons);
 
 #if defined(SOLOKPDF_PDFIUM)
 // SolokPDF's default: Edge's PDF viewer, a left, a centered and a right group
-// (ADR-029). The Edit PDF tools follow Edit PDF in the center.
+// (ADR-029). The annotation tools are the center group (ADR-031).
 static ToolbarButtonInfo gSolokToolbarButtons[] = {
     {gIconSidebar, CmdToggleSidebar, TrN("Sidebar")},
     {nullptr, 0, {}},
@@ -471,7 +473,6 @@ static ToolbarButtonInfo gSolokToolbarButtons[] = {
     {gIconPageNext, CmdGoToNextPage, TrN("Next Page")},
     {nullptr, PageInfoId, {}},
     {nullptr, ToolbarGroupId, {}},
-    {gIconEditAnnotations, CmdToggleEditPDF, TrN("Edit PDF")},
     {nullptr, ToolbarGroupId, {}},
     {gIconFileOpen, CmdOpenFile, TrN("Open")},
     {gIconPrint, CmdPrint, TrN("Print")},
@@ -603,6 +604,7 @@ ToolbarButtonInfo& GetToolbarButtonInfoByIdx(int idx) {
     return gCustomButtons[idx - gLayoutButtonsCount];
 }
 
+#if defined(SUMATRA_NG)
 void TogglePdfAnnotationsToolbar(MainWindow* win) {
     if (!win) {
         return;
@@ -613,6 +615,7 @@ void TogglePdfAnnotationsToolbar(MainWindow* win) {
 void EnablePdfAnnotationsToolbar(MainWindow* win) {
     SetPdfAnnotationsToolbarEnabled(win, true);
 }
+#endif
 
 bool ShouldShowToolbar(MainWindow* win) {
     if (win->InPresentation() || win->isQuickLook) {

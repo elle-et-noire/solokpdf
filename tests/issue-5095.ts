@@ -30,7 +30,7 @@ const DEFAULT_LAYOUT =
 // SolokPDF's: three groups, pushed apart by Spacer (ADR-029)
 const SOLOK_LAYOUT =
   "CmdToggleSidebar | CmdZoomOut CmdZoomIn CmdToggleZoom | PageView CmdToggleReadAloud | " +
-  "CmdGoToPrevPage CmdGoToNextPage PageInfo Spacer CmdToggleEditPDF Spacer " +
+  "CmdGoToPrevPage CmdGoToNextPage PageInfo Spacer Spacer " +
   "CmdOpenFile CmdPrint | CmdFindFirst CmdToggleAIChat";
 
 function makePdf(): string {
@@ -119,8 +119,8 @@ export async function testit(): Promise<void> {
   const std = await readToolbar(appdata, pdf, cmds);
   const solok = APP_NAME === "SolokPDF";
   for (const name of cmds) {
-    // ADR-029 puts Edit PDF in the middle of SolokPDF's default toolbar
-    if (!solok && name === "CmdToggleEditPDF") {
+    // neither default toolbar has Edit PDF; SolokPDF has no such mode (ADR-031)
+    if (name === "CmdToggleEditPDF") {
       if (std.get(name)!.visible) throw new Error("Edit PDF is on the default toolbar");
       continue;
     }
@@ -141,8 +141,10 @@ export async function testit(): Promise<void> {
     }
   }
   for (const name of ["CmdFindFirst", "CmdGoToNextPage", "CmdGoToPrevPage", "CmdToggleEditPDF"]) {
-    if (!custom.get(name)!.visible) {
-      throw new Error(`${name} is missing although the layout lists it`);
+    // an old layout naming Edit PDF still loads; SolokPDF skips the button (ADR-031)
+    const want = !(solok && name === "CmdToggleEditPDF");
+    if (custom.get(name)!.visible !== want) {
+      throw new Error(`${name} is ${want ? "missing although the layout lists it" : "on the toolbar"}`);
     }
   }
   const find = custom.get("CmdFindFirst")!.idx;

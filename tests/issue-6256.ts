@@ -16,7 +16,7 @@ import { join } from "node:path";
 import { ControlClient, ControlCommand } from "./control.ts";
 import { assemblePdf, cmdId, runStandalone, tmpPath } from "./util.ts";
 import { packCoords, sendMessage, sleep, WM_COMMAND } from "./winapi.ts";
-import { killAndWait, launchControlled, sendCommand } from "./win-automation.ts";
+import { killAndWait, launchControlled, sendCommand, prepareAnnotEditing } from "./win-automation.ts";
 
 const FILLER_BYTES = 33 * 1024 * 1024;
 
@@ -80,7 +80,7 @@ export async function testit(): Promise<void> {
   try {
     await client.waitForRenderIdle();
     await client.setNotificationsEnabled(false);
-    sendCommand(frame, cmdId("CmdToggleEditPDF"));
+    await prepareAnnotEditing(client);
     await sleep(300);
 
     const before = await markup(client);

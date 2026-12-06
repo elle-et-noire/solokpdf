@@ -281,12 +281,16 @@ void AnnotChanged(WindowTab* tab) {
     UpdateAnnotFilterToolbar(tab->win);
 }
 
-// Edit the free text annotation under `pt`, if there is one and we are in
-// Edit PDF mode.
+// Edit the free text annotation under `pt`, if there is one (ng: in Edit PDF mode).
 bool StartFreeTextInPlaceEditAt(MainWindow* win, Point pt) {
-    if (!win || !win->pdfAnnotationsToolbarEnabled) {
+    if (!win) {
         return false;
     }
+#if defined(SUMATRA_NG)
+    if (!win->pdfAnnotationsToolbarEnabled) {
+        return false;
+    }
+#endif
     WindowTab* tab = win->CurrentTab();
     DisplayModel* dm = win->AsFixed();
     if (!tab || !dm) {
@@ -956,7 +960,9 @@ void DetachAnnotationFromUI(Annotation* annot) {
         }
         if (win->annotationUnderCursor == annot) {
             win->annotationUnderCursor = nullptr;
+#if defined(SUMATRA_NG)
             HideAnnotationHoverOverlay(win);
+#endif
         }
         HideAnnotationTextPopupFor(win, annot);
         int nTabs = win->TabCount();

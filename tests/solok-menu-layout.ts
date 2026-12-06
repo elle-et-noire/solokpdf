@@ -504,7 +504,7 @@ export async function testit(): Promise<void> {
       }
       if (i === 4) {
         check(ids[0] === cmdId("CmdCommandPalette"), "Tools begins with Command Palette");
-        check(ids.includes(cmdId("CmdToggleEditPDF")), "Tools offers Edit PDF");
+        check(!ids.includes(cmdId("CmdToggleEditPDF")), "Tools has no Edit PDF mode (ADR-031)");
         check(submenuWith(menu, cmdId("CmdAIChatWithCustomAPI")) === undefined, "AI providers are selected in chat");
         const operations = submenuWith(menu, cmdId("CmdPdfDeletePages"));
         const operationIds = operations === undefined ? [] : directIds(getSubMenu(menu, operations));

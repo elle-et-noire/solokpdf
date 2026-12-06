@@ -27,7 +27,14 @@ import {
   WM_RBUTTONUP,
 } from "./winapi.ts";
 import { canTestClipboard, clearTestClipboard, getTestClipboardText } from "./test-clipboard.ts";
-import { clickAt, killAndWait, launchControlled, moveTestCursor, waitForContextMenu } from "./win-automation.ts";
+import {
+  clickAt,
+  killAndWait,
+  launchControlled,
+  moveTestCursor,
+  waitForContextMenu,
+  prepareAnnotEditing,
+} from "./win-automation.ts";
 
 const FLOAT_CLASS = "SUMATRA_ANNOT_FILTER_WND";
 const NOTE = "first note";
@@ -177,7 +184,7 @@ export async function testit(): Promise<void> {
   try {
     await client.waitForRenderIdle();
     await client.setNotificationsEnabled(false);
-    await client.request(ControlCommand.TestInvokeCommand, ["CmdToggleEditPDF"]);
+    await prepareAnnotEditing(client);
     await client.request(ControlCommand.TestInvokeCommand, ["CmdFindAnnotation"]);
     const s = await waitFor(client, "the Annotations window never opened", (st) => st.visible && st.nAll >= 0);
     if (s.nAll !== 2) {

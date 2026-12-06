@@ -103,7 +103,7 @@ export async function testit(): Promise<void> {
     await client.setNotificationsEnabled(false);
 
     // `a`, then a command with its own color, then Shift+A (openedit) last:
-    // it opens Edit PDF and the Contents editor
+    // it selects the highlight and opens the Contents editor
     const commands = ["CmdCreateAnnotHighlight", "CmdCreateAnnotHighlight #00ff00", "CmdCreateAnnotHighlight openedit"];
     for (let i = 0; i < commands.length; i++) {
       await selectLineWithKeyboard(client, frame);

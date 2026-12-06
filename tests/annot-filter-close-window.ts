@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { ControlCommand } from "./control.ts";
 import { runStandalone, SLOW_BUILD_FACTOR, tmpPath } from "./util";
 import { sleep } from "./winapi";
-import { killAndWait, launchControlled, waitForExit } from "./win-automation";
+import { killAndWait, launchControlled, waitForExit, prepareAnnotEditing } from "./win-automation";
 
 function makePdf(): string {
   const objs: string[] = [];
@@ -53,7 +53,7 @@ export async function testit(): Promise<void> {
     // selected tab must not be last: DeleteVecMembers walks 0..n-1, and
     // CurrentTab() kept returning the already-deleted selected tab
     await client.request(ControlCommand.TestInvokeCommand, ["CmdPrevTab"]);
-    await client.request(ControlCommand.TestInvokeCommand, ["CmdToggleEditPDF"]);
+    await prepareAnnotEditing(client);
     await client.request(ControlCommand.TestInvokeCommand, ["CmdFindAnnotation"]);
     const opened = await client.request(ControlCommand.TestAnnotFilter, []);
     if (!/floatVisible=1/.test(String(opened[1] ?? ""))) {

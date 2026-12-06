@@ -1,9 +1,8 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlCommand } from "./control.ts";
-import { assemblePdf, cmdId, runStandalone, tmpPath, SETTINGS_FILE } from "./util.ts";
-import { clientToScreen, packCoords, sendMessage, sleep, WM_MOUSEMOVE } from "./winapi.ts";
-import { moveTestCursor, findCanvas, killAndWait, launchControlled, sendCommandSync } from "./win-automation.ts";
+import { assemblePdf, runStandalone, tmpPath, SETTINGS_FILE } from "./util.ts";
+import { killAndWait, launchControlled, prepareAnnotEditing } from "./win-automation.ts";
 
 const dates = ["2026-01-15T23:30:00Z", "2026-07-15T23:30:00Z"];
 
@@ -35,7 +34,7 @@ export async function testit(): Promise<void> {
   const appdata = join(dir, "appdata");
   mkdirSync(appdata, { recursive: true });
   writeFileSync(join(appdata, SETTINGS_FILE), "UiLanguage = en\nRestoreSession = false\nCheckForUpdates = false\n");
-  const { proc, client, frame } = await launchControlled([
+  const { proc, client } = await launchControlled([
     "-appdata",
     appdata,
     "-view",
@@ -47,34 +46,19 @@ export async function testit(): Promise<void> {
   try {
     await client.waitForRenderIdle();
     await client.setNotificationsEnabled(false);
-    const canvas = findCanvas(frame);
-    sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
-    const initial = String((await client.request(ControlCommand.TestMarkupAnnots, []))[1] ?? "");
-    const squares = [...initial.matchAll(/type=Square[^\n]*screen=(-?\d+),(-?\d+),(-?\d+),(-?\d+)/g)];
-    if (squares.length !== dates.length) {
-      throw new Error(`issue-6288: missing annotations\n${initial}`);
+    await prepareAnnotEditing(client);
+    // the dump carries each date as the comment card shows it
+    const raw = String((await client.request(ControlCommand.TestMarkupAnnots, []))[1] ?? "");
+    const shown = [...raw.matchAll(/type=Square[^\n]*\nannotDate=([^\r\n]+)/g)].map((m) => m[1]!.trim());
+    if (shown.length !== dates.length) {
+      throw new Error(`issue-6288: missing annotations\n${raw}`);
     }
-    for (const [i, square] of squares.entries()) {
-      const x = +square[1]! + Math.floor(+square[3]! / 2);
-      const y = +square[2]! + Math.floor(+square[4]! / 2);
-      const screen = clientToScreen(canvas, x, y);
-      await moveTestCursor(screen.x, screen.y);
-      sendMessage(canvas, WM_MOUSEMOVE, 0, packCoords(x, y));
+    for (const [i, actual] of shown.entries()) {
       const expected = localDate(dates[i]!);
-      const deadline = Date.now() + 5_000;
-      let raw = "";
-      for (;;) {
-        raw = String((await client.request(ControlCommand.TestMarkupAnnots, []))[1] ?? "");
-        const actual = /date=([^\r\n]+)/.exec(raw)?.[1]?.trim();
-        if (actual === expected) {
-          console.log(`issue-6288: ${dates[i]} -> ${actual}`);
-          break;
-        }
-        if (Date.now() > deadline) {
-          throw new Error(`issue-6288: date=${actual}, want ${expected}\n${raw}`);
-        }
-        await sleep(60);
+      if (actual !== expected) {
+        throw new Error(`issue-6288: date=${actual}, want ${expected}\n${raw}`);
       }
+      console.log(`issue-6288: ${dates[i]} -> ${actual}`);
     }
   } finally {
     await killAndWait(proc, client);

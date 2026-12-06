@@ -84,6 +84,7 @@ import {
   sendCommand,
   sendCommandSync,
   waitForPalette,
+  prepareAnnotEditing,
 } from "./win-automation.ts";
 
 const WAIT_MS = 3000;
@@ -317,7 +318,7 @@ export async function testit(): Promise<void> {
       }
     });
 
-    sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+    await prepareAnnotEditing(client);
     const openEdit = async (text: string) => {
       if (toolbar()) await hideByOwner(client, "annotation");
       await waitGone(toolbar, "annotation toolbar");
@@ -406,7 +407,7 @@ export async function testit(): Promise<void> {
         check(!(await inPlaceActive(client)), "the free text box is still open");
       });
     });
-    sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+    if (toolbar()) await hideByOwner(client, "annotation");
 
     await step("Advanced Settings edit: a click on the frame's caption", async () => {
       sendCommandSync(frame, cmdId("CmdAdvancedSettings"));

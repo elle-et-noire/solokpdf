@@ -4,8 +4,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlCommand } from "./control.ts";
 import { annotFixture, fixture, startAnnotInput, startInput } from "./pending-document-input.ts";
-import { cmdId, runStandalone, SETTINGS_FILE, SLOW_BUILD_FACTOR, tmpPath, USE_NG } from "./util.ts";
-import { findCanvas, killAndWait, launchControlled, sendCommandSync } from "./win-automation.ts";
+import { runStandalone, SETTINGS_FILE, SLOW_BUILD_FACTOR, tmpPath, USE_NG } from "./util.ts";
+import { findCanvas, killAndWait, launchControlled, prepareAnnotEditing } from "./win-automation.ts";
 import { enumWindows, getClassName, getWindowPid, getWindowText, isWindowVisible, postMessage } from "./winapi.ts";
 
 const kQuitTimeoutMs = 15000 * SLOW_BUILD_FACTOR;
@@ -35,7 +35,7 @@ async function checkQuit(engine: string, input: "FreeText" | "text"): Promise<vo
   });
   try {
     await client.waitForRenderIdle();
-    if (input === "FreeText") sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+    if (input === "FreeText") await prepareAnnotEditing(client);
     const canvas = findCanvas(frame);
     if (input === "text") await startInput(client, canvas, "text");
     else await startAnnotInput(client, canvas, proc.pid!, "FreeText");

@@ -51,6 +51,7 @@ import {
   countPreviewBlue,
   paletteRun,
   ngInput,
+  prepareAnnotEditing,
 } from "./win-automation.ts";
 
 type Point = { x: number; y: number };
@@ -211,7 +212,7 @@ export async function testit(): Promise<void> {
     await client.waitForRenderIdle();
     const canvas = findCanvas(frame);
 
-    sendMessage(frame, WM_COMMAND, cmdId("CmdToggleEditPDF"), 0);
+    await prepareAnnotEditing(client);
     // The annotation row is visible before gpui writes button bounds.
     let button = { x: 0, y: 0, dx: 0, dy: 0 };
     if (APP_NAME !== "SolokPDF") {

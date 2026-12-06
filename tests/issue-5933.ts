@@ -23,7 +23,7 @@ import {
   WM_RBUTTONDOWN,
   WM_RBUTTONUP,
 } from "./winapi.ts";
-import { moveTestCursor, findCanvas, killAndWait, launchControlled } from "./win-automation";
+import { moveTestCursor, findCanvas, killAndWait, launchControlled, prepareAnnotEditing } from "./win-automation";
 
 function hover(canvas: number, x: number, y: number) {
   sendMessage(canvas, WM_MOUSEMOVE, 0, packCoords(x, y));
@@ -153,8 +153,8 @@ export async function testit(): Promise<void> {
   try {
     await client.waitForRenderIdle();
     await client.setNotificationsEnabled(false);
-    // a new annotation is selected only in Edit PDF mode
-    await client.request(ControlCommand.TestInvokeCommand, ["CmdToggleEditPDF"]);
+    // a new annotation is selected (ADR-031)
+    await prepareAnnotEditing(client);
     await client.waitForRenderIdle();
     const canvas = findCanvas(frame);
     const cr = getClientRect(canvas);

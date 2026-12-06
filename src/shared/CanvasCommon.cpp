@@ -174,14 +174,19 @@ ResizeHandle GetResizeHandleAt(MainWindow* win, Point pt, Annotation* annot) {
     return ResizeHandle::None;
 }
 
-// Edit PDF with an annotation selected (its toolbar is up): the mouse works only
-// on that annotation, and a click anywhere else just deselects it
+// An annotation selected (its toolbar is up; ng: in Edit PDF): the mouse works
+// only on that annotation, and a click anywhere else just deselects it
 Annotation* AnnotationLockingMouse(MainWindow* win) {
     WindowTab* tab = win ? win->CurrentTab() : nullptr;
     Annotation* annot = tab ? tab->selectedAnnotation : nullptr;
-    if (!win || !win->pdfAnnotationsToolbarEnabled || !AnnotationIsLive(annot)) {
+    if (!win || !AnnotationIsLive(annot)) {
         return nullptr;
     }
+#if defined(SUMATRA_NG)
+    if (!win->pdfAnnotationsToolbarEnabled) {
+        return nullptr;
+    }
+#endif
     return annot;
 }
 

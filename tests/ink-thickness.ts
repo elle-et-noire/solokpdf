@@ -40,6 +40,7 @@ import {
   killAndWait,
   launchControlled,
   sendCommandSync,
+  prepareAnnotEditing,
 } from "./win-automation.ts";
 
 const MAIN_TOOLBAR_CLASS = "SUMATRA_VIRT_TOOLBAR";
@@ -236,14 +237,14 @@ export async function testit(): Promise<void> {
   try {
     await client.waitForRenderIdle();
     await client.setNotificationsEnabled(false);
-    sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+    await prepareAnnotEditing(client);
     const toolbar = findChildByClass(frame, MAIN_TOOLBAR_CLASS);
     const canvas = findCanvas(frame);
 
     const btn = await pollUntil(
       async () => annotButtonRect(await toolbarDump(client), cmdId("CmdCreateAnnotInk")),
       (b) => !!b && b.dx > 0 && b.dy > 0,
-      { error: "ink-thickness: no ink button on the Edit PDF toolbar" },
+      { error: "ink-thickness: no ink button on the annotation toolbar" },
     );
     let cx = 0;
     let cy = 0;

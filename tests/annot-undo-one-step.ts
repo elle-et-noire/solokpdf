@@ -28,7 +28,14 @@ import {
   WM_CHAR,
   WM_COMMAND,
 } from "./winapi.ts";
-import { clickAt, findCanvas, killAndWait, launchControlled, sendCommandSync } from "./win-automation.ts";
+import {
+  clickAt,
+  findCanvas,
+  killAndWait,
+  launchControlled,
+  sendCommandSync,
+  prepareAnnotEditing,
+} from "./win-automation.ts";
 
 type State = { raw: string; annotations: number; canUndo: boolean; modified: boolean; editActive: boolean };
 
@@ -143,7 +150,7 @@ function propertiesShown(raw: string): boolean {
   return /annotEditToolbar visible=1/.test(raw);
 }
 
-// Edit PDF refits the page, so the square can move between the read and the click.
+// The page can still settle, so the square can move between the read and the click.
 async function stableSquare(client: ControlClient): Promise<Rect> {
   await client.waitForRenderIdle();
   let prev = squareOf((await state(client)).raw);
@@ -245,7 +252,7 @@ async function testColorPick(): Promise<void> {
   const { proc, client, frame } = await launch("square", makeSquarePdf());
   try {
     const canvas = findCanvas(frame);
-    sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+    await prepareAnnotEditing(client);
     const aimed = await stableSquare(client);
     await clickSquare(canvas, aimed);
     let s = await state(client);

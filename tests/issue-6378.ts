@@ -19,7 +19,7 @@ import {
   WM_CHAR,
   WM_COMMAND,
 } from "./winapi.ts";
-import { findCanvas, killAndWait, launchControlled, sendCommandSync } from "./win-automation.ts";
+import { findCanvas, killAndWait, launchControlled, sendCommandSync, prepareAnnotEditing } from "./win-automation.ts";
 
 const EM_SETSEL = 0x00b1;
 const kCtrlBackChar = 0x7f;
@@ -121,7 +121,7 @@ export async function testit(): Promise<void> {
     check("find box", findEdit, "one", "");
 
     const canvas = findCanvas(frame);
-    sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+    await prepareAnnotEditing(client);
     sendMessage(frame, WM_COMMAND, cmdId("CmdCreateAnnotFreeText"), packCoords(120, 250));
     const box = await waitFor("free text in-place edit", () => inPlaceEdit(canvas));
     check("free text", box, "foo bar", "foo ");

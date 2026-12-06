@@ -311,7 +311,6 @@ const kTabClose = [
   "CmdDiscardChanges",
 ];
 const kEdit = [
-  "CmdToggleEditPDF",
   "CmdUndo",
   "CmdUndo",
   "CmdRedo",

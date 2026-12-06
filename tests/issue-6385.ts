@@ -10,7 +10,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlClient, ControlCommand } from "./control.ts";
-import { cmdId, makeBlankPdf, pollUntil, runStandalone, tmpPath, USE_NG, SETTINGS_FILE } from "./util.ts";
+import { makeBlankPdf, pollUntil, runStandalone, tmpPath, USE_NG, SETTINGS_FILE } from "./util.ts";
 import {
   captureWindowPixels,
   enumChildWindows,
@@ -28,7 +28,7 @@ import {
   WM_LBUTTONUP,
   WM_MOUSEMOVE,
 } from "./winapi.ts";
-import { clickAt, findCanvas, killAndWait, launchControlled, sendCommandSync } from "./win-automation.ts";
+import { clickAt, findCanvas, killAndWait, launchControlled, prepareAnnotEditing } from "./win-automation.ts";
 
 const CREATE = "CmdCreateAnnotFreeText textsize=6 bgcolor=#ff0000 borderwidth=0 alignment=center";
 const BORDER_MAX = 12;
@@ -187,7 +187,7 @@ export async function testit(): Promise<void> {
     await client.waitForRenderIdle();
     await client.setNotificationsEnabled(false);
     const canvas = findCanvas(frame);
-    sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+    await prepareAnnotEditing(client);
 
     // create a centered free text and close its in-place editor
     await client.request(ControlCommand.TestInvokeCommand, [CREATE, 150, 150]);

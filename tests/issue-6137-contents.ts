@@ -16,8 +16,8 @@ import {
   findChildByClass,
   killAndWait,
   launchControlled,
-  sendCommandSync,
   typeIntoInput,
+  prepareAnnotEditing,
 } from "./win-automation.ts";
 
 const TEXT = "kept-through-osk-focus";
@@ -78,7 +78,7 @@ export async function testit(): Promise<void> {
     await client.waitForRenderIdle();
     await client.setNotificationsEnabled(false);
     const canvas = findCanvas(frame);
-    sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+    await prepareAnnotEditing(client);
 
     sendMessage(frame, WM_COMMAND, cmdId("CmdCreateAnnotText"), packCoords(150, 300));
     await client.waitForRenderIdle();

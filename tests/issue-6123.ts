@@ -10,7 +10,7 @@ import { ControlClient, ControlCommand } from "./control.ts";
 import { IS_MAC } from "./host.ts";
 import { assemblePdf, cmdId, runStandalone, SLOW_BUILD_FACTOR, tmpPath, USE_NG, SETTINGS_FILE } from "./util.ts";
 import { captureWindowToPng, enumWindows, findTopWindow, getWindowPid, getWindowText, sleep } from "./winapi.ts";
-import { killAndWait, launchControlled, sendCommand } from "./win-automation.ts";
+import { killAndWait, launchControlled, sendCommand, prepareAnnotEditing } from "./win-automation.ts";
 
 const FLOAT_CLASS = "SUMATRA_ANNOT_FILTER_WND";
 // GetLightness units: muted text must stay this far from its fill (issue #6123)
@@ -110,7 +110,7 @@ export async function testit(): Promise<void> {
   try {
     await client.waitForRenderIdle();
     await client.setNotificationsEnabled(false);
-    sendCommand(frame, cmdId("CmdToggleEditPDF"));
+    await prepareAnnotEditing(client);
     await sleep(300);
     sendCommand(frame, cmdId("CmdFindAnnotation"));
     const pid = IS_MAC ? (proc.pid ?? 0) : getWindowPid(frame) || proc.pid!;

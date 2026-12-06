@@ -139,9 +139,8 @@ void SetPlacementCursor(MainWindow* win) {
 }
 
 // what placement asks of the window system; ng has its own
-void PlacementHideHover(MainWindow* win) {
-    HideAnnotationHoverOverlay(win);
-}
+// the Win32 app has no annotation hover card (ADR-031)
+void PlacementHideHover(MainWindow*) {}
 
 void PlacementFocusFrame(MainWindow* win) {
     HwndSetFocus(win->hwndFrame);
@@ -243,7 +242,6 @@ void StartAnnotationPlacement(MainWindow* win, int cmdId) {
         SetSelectedAnnotation(tab, nullptr);
     }
     win->annotationUnderCursor = nullptr;
-    HideAnnotationHoverOverlay(win);
     ScheduleRepaint(win, 0);
 
     // edit PDF toolbar buttons are disabled for the duration of the mode

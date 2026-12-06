@@ -1,6 +1,6 @@
 // #6166: after highlighting text, a drag on that highlight must start a text
-// selection so the marked words can be copied. In Edit PDF the new annotation
-// is selected; that used to eat the click.
+// selection so the marked words can be copied. A selected annotation used to
+// eat the click.
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -20,7 +20,14 @@ import {
   WM_LBUTTONUP,
   WM_MOUSEMOVE,
 } from "./winapi.ts";
-import { clickAt, findCanvas, killAndWait, launchControlled, sendCommandSync } from "./win-automation.ts";
+import {
+  clickAt,
+  findCanvas,
+  killAndWait,
+  launchControlled,
+  sendCommandSync,
+  prepareAnnotEditing,
+} from "./win-automation.ts";
 
 const WORD = "selectme";
 
@@ -38,7 +45,6 @@ function makePdf(): string {
 
 type Markup = {
   selected: boolean;
-  editToolbar: boolean;
   annotations: number;
   screen: { x: number; y: number; dx: number; dy: number } | null;
   raw: string;
@@ -47,7 +53,7 @@ type Markup = {
 async function markup(client: ControlClient): Promise<Markup> {
   const res = await client.request(ControlCommand.TestMarkupAnnots, []);
   const raw = String(res[1] ?? "");
-  const state = /state selected=(\d+) hover=\d+ editToolbar=(\d+)/.exec(raw);
+  const state = /state selected=(\d+)/.exec(raw);
   const count = /annotations=(\d+)/.exec(raw);
   const screen = /screen=(-?\d+),(-?\d+),(-?\d+),(-?\d+)/.exec(raw);
   if (res[0] !== 0 || !state || !count) {
@@ -55,7 +61,6 @@ async function markup(client: ControlClient): Promise<Markup> {
   }
   return {
     selected: state[1] === "1",
-    editToolbar: state[2] === "1",
     annotations: +count[1]!,
     screen: screen ? { x: +screen[1]!, y: +screen[2]!, dx: +screen[3]!, dy: +screen[4]! } : null,
     raw,
@@ -137,7 +142,7 @@ export async function testit(): Promise<void> {
     await client.waitForRenderIdle();
     await client.setNotificationsEnabled(false);
 
-    sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+    await prepareAnnotEditing(client);
     await selectLineWithKeyboard(client, frame);
     sendCommandSync(frame, cmdId("CmdCreateAnnotHighlight"));
 
@@ -145,13 +150,13 @@ export async function testit(): Promise<void> {
     let s: Markup | undefined;
     while (Date.now() < deadline) {
       s = await markup(client);
-      if (s.editToolbar && s.annotations === 1 && s.screen && s.screen.dx > 4) {
+      if (s.annotations === 1 && s.screen && s.screen.dx > 4) {
         break;
       }
       await sleep(40);
     }
-    if (!s || !s.editToolbar || s.annotations !== 1 || !s.screen || s.screen.dx <= 4) {
-      throw new Error(`issue-6166: highlight was not created in Edit PDF mode\n${s?.raw ?? ""}`);
+    if (!s || s.annotations !== 1 || !s.screen || s.screen.dx <= 4) {
+      throw new Error(`issue-6166: highlight was not created\n${s?.raw ?? ""}`);
     }
 
     const canvas = findCanvas(frame);
@@ -176,7 +181,7 @@ export async function testit(): Promise<void> {
     const hy = cr.screen ? cr.screen.y + Math.floor(cr.screen.dy / 2) : y;
     await clickAt(canvas, hx, hy, 200, MK_CONTROL);
     const afterCtrl = await markup(client);
-    if (!afterCtrl.selected || !afterCtrl.editToolbar) {
+    if (!afterCtrl.selected) {
       throw new Error(`issue-6166: Ctrl+click did not select the highlight\n${afterCtrl.raw}`);
     }
   } finally {

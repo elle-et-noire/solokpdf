@@ -1,4 +1,4 @@
-// Arrow keys nudge the selected annotation (Edit PDF): an arrow moves it by a
+// Arrow keys nudge the selected annotation: an arrow moves it by a
 // pixel on screen, without changing its size.
 //
 // Run: bun tests/annot-nudge.ts [--no-build]
@@ -7,9 +7,9 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlClient, ControlCommand } from "./control.ts";
 import { IS_MAC } from "./host.ts";
-import { assemblePdf, cmdId, runStandalone, tmpPath } from "./util.ts";
+import { assemblePdf, runStandalone, tmpPath } from "./util.ts";
 import { captureWindowPixels, postMessage, sleep, WM_KEYDOWN } from "./winapi.ts";
-import { clickAt, findCanvas, killAndWait, launchControlled, sendCommand } from "./win-automation.ts";
+import { clickAt, findCanvas, killAndWait, launchControlled, prepareAnnotEditing } from "./win-automation.ts";
 
 const VK_LEFT = 0x25;
 const VK_RIGHT = 0x27;
@@ -63,7 +63,7 @@ export async function testit(): Promise<void> {
     await client.waitForRenderIdle();
     await client.setNotificationsEnabled(false);
     const canvas = findCanvas(frame);
-    sendCommand(frame, cmdId("CmdToggleEditPDF"));
+    await prepareAnnotEditing(client);
     await sleep(300);
 
     let s = await square(client);

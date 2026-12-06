@@ -52,7 +52,7 @@ Annotation* VisibleAnnotAt(AnnotFilterToolbarBase* f, int idx) {
 }
 
 // right-click on a row: the same copy / edit / delete as on the page (#6365).
-// Edit needs the annotation toolbar, which only Edit PDF mode shows.
+// Edit needs the annotation toolbar, which ng shows only in Edit PDF mode.
 void AnnotListMenuItems(MainWindow* win, Annotation* annot, int nSel, Vec<AnnotListMenuItem>& out) {
     VecReset(out);
     if (!win || !annot) {
@@ -65,7 +65,11 @@ void AnnotListMenuItems(MainWindow* win, Annotation* annot, int nSel, Vec<AnnotL
     VecAppend(out, copy);
 
     AnnotationType type = Type(annot);
-    if (nSel == 1 && type != AnnotationType::Widget && win->pdfAnnotationsToolbarEnabled) {
+    bool canEdit = nSel == 1 && type != AnnotationType::Widget;
+#if defined(SUMATRA_NG)
+    canEdit = canEdit && win->pdfAnnotationsToolbarEnabled;
+#endif
+    if (canEdit) {
         AnnotListMenuItem edit;
         edit.id = AnnotListMenu::Edit;
         edit.title = type == AnnotationType::FreeText ? Tr("Edit text") : Tr("Edit Note");

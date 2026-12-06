@@ -389,10 +389,9 @@ import { testit as freeTextAnnotationPlacement } from "./free-text-annotation-pl
 import { testit as freeTextEditToolbar } from "./free-text-edit-toolbar.ts";
 import { testit as freeTextEditZoom } from "./free-text-edit-zoom.ts";
 import { testit as issue6198 } from "./issue-6198.ts";
-import { testit as createAnnotEntersEditMode } from "./create-annot-enters-edit-mode.ts";
 import { testit as issue6111 } from "./issue-6111.ts";
 import { testit as annotListPlacement } from "./annot-list-placement.ts";
-import { testit as exitEditPdfDeselects } from "./exit-edit-pdf-deselects.ts";
+import { testit as annotNoEditMode } from "./annot-no-edit-mode.ts";
 import { testit as freeTextInPlaceEdit } from "./free-text-in-place-edit.ts";
 import { testit as issue6387 } from "./issue-6387.ts";
 import { testit as freeTextEditMatchesRender } from "./free-text-edit-matches-render.ts";
@@ -796,7 +795,7 @@ export const tests: NamedTest[] = [
   ["issue-6402", issue6402],
   ["toolbar-hover-dropdown", toolbarHoverDropdown],
   ["session-restore-tab-state", sessionRestoreTabState],
-  ["exit-edit-pdf-deselects", exitEditPdfDeselects],
+  ["annot-no-edit-mode", annotNoEditMode],
   ["issue-5933", issue5933],
   ["issue-6117", issue6117],
   ["custom-zoom-dialog", customZoomDialog],
@@ -910,7 +909,6 @@ export const tests: NamedTest[] = [
   ["issue-6054", issue6054],
   ["text-annotation-placement", textAnnotationPlacement],
   ["issue-6198", issue6198],
-  ["create-annot-enters-edit-mode", createAnnotEntersEditMode],
   ["issue-6166", issue6166],
   ["issue-5771", issue5771],
   ["issue-6111", issue6111],

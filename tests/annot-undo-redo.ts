@@ -4,7 +4,7 @@
 // annotation plus a handful of properties, a resize drag rewrites it on every
 // mouse move, and both must come back with a single Undo.
 //
-// Also covers the button this state drives at the end of the Edit PDF
+// Also covers the button this state drives at the end of the annotation
 // tools: Save (Save to a new PDF and Discard live in its hover drop-down).
 // It is only enabled when there is something to save. Undo and Redo are in
 // the Edit menu, not on the toolbar (ADR-029).
@@ -32,6 +32,7 @@ import {
   killAndWait,
   launchControlled,
   sendCommandSync,
+  prepareAnnotEditing,
 } from "./win-automation.ts";
 
 type Square = { x: number; y: number; dx: number; dy: number };
@@ -175,7 +176,7 @@ async function redo(client: ControlClient, frame: number): Promise<State> {
 
 type Button = { idx: number; enabled: boolean; tip: string };
 
-// the Edit PDF toolbar buttons, by command name
+// the annotation toolbar buttons, by command name
 async function toolbarButtons(client: ControlClient): Promise<Map<string, Button>> {
   const raw = String((await client.request(ControlCommand.TestToolbarButtons, []))[1] ?? "");
   const res = new Map<string, Button>();
@@ -194,7 +195,7 @@ async function toolbarButtons(client: ControlClient): Promise<Map<string, Button
 function wantButton(btns: Map<string, Button>, name: string, enabled: boolean): Button {
   const b = btns.get(name);
   if (!b) {
-    throw new Error(`annot-undo-redo: ${name} is not on the Edit PDF toolbar`);
+    throw new Error(`annot-undo-redo: ${name} is not on the annotation toolbar`);
   }
   if (b.enabled !== enabled) {
     throw new Error(`annot-undo-redo: ${name} is ${b.enabled ? "enabled" : "disabled"}, want the opposite`);
@@ -237,7 +238,7 @@ export async function testit(): Promise<void> {
     if (!IS_MAC && !canvas) {
       throw new Error("annot-undo-redo: no canvas");
     }
-    await runCmd(client, frame, "CmdToggleEditPDF");
+    await prepareAnnotEditing(client);
     await client.waitForRenderIdle();
 
     let s = await state(client);

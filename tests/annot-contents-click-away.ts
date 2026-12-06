@@ -14,8 +14,8 @@ import {
   findChildByClass,
   killAndWait,
   launchControlled,
-  sendCommandSync,
   typeIntoInput,
+  prepareAnnotEditing,
 } from "./win-automation.ts";
 
 const TEXT = "kept-on-click-away";
@@ -77,7 +77,7 @@ export async function testit(): Promise<void> {
     await client.waitForRenderIdle();
     await client.setNotificationsEnabled(false);
     const canvas = findCanvas(frame);
-    sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+    await prepareAnnotEditing(client);
 
     // a text (sticky note) annotation: its Contents chip opens the edit box on
     // the property row, not the free text in-place editor

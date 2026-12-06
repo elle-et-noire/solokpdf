@@ -16,7 +16,14 @@ import {
   WM_LBUTTONUP,
   WM_MOUSEMOVE,
 } from "./winapi.ts";
-import { moveTestCursor, findCanvas, killAndWait, launchControlled, sendCommand } from "./win-automation.ts";
+import {
+  moveTestCursor,
+  findCanvas,
+  killAndWait,
+  launchControlled,
+  sendCommand,
+  prepareAnnotEditing,
+} from "./win-automation.ts";
 
 type Point = { x: number; y: number };
 
@@ -131,7 +138,7 @@ export async function testit(): Promise<void> {
       { x: center.x + 120, y: center.y + 50 },
     ];
 
-    sendCommand(frame, cmdId("CmdToggleEditPDF"));
+    await prepareAnnotEditing(client);
     sendCommand(frame, cmdId("CmdCreateAnnotInk"));
     await waitForInkActive(client);
     await drawStroke(canvas, first);

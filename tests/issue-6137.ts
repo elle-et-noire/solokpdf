@@ -28,7 +28,14 @@ import {
   WM_LBUTTONUP,
   WM_MOUSEMOVE,
 } from "./winapi.ts";
-import { moveTestCursor, findCanvas, killAndWait, launchControlled, sendCommandSync } from "./win-automation.ts";
+import {
+  moveTestCursor,
+  findCanvas,
+  killAndWait,
+  launchControlled,
+  sendCommandSync,
+  prepareAnnotEditing,
+} from "./win-automation.ts";
 
 type Point = { x: number; y: number };
 
@@ -176,7 +183,7 @@ export async function testit(): Promise<void> {
   try {
     await client.waitForRenderIdle();
     const canvas = findCanvas(frame);
-    sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+    await prepareAnnotEditing(client);
 
     // text selected before picking the highlighter is highlighted right away
     await selectLineWithKeyboard(client, frame);
@@ -204,7 +211,7 @@ export async function testit(): Promise<void> {
     }
 
     // the mode only selects text: resting on a highlight doesn't hover it, and
-    // Ctrl+click (which selects it in Edit PDF) doesn't pick it
+    // Ctrl+click (which selects it otherwise) doesn't pick it
     const hx = r.x + Math.floor(r.dx / 2);
     sendMessage(canvas, WM_MOUSEMOVE, 0, packCoords(hx, y));
     s = await state(client);

@@ -173,7 +173,6 @@ MainWindow::~MainWindow() {
     DeleteSelectionToolbar(this);
     DeleteAnnotEditToolbar(this);
     DeleteAnnotFilterToolbar(this);
-    DeleteAnnotationHoverOverlay(this);
     DeleteAnnotationTextPopup(this);
 
     delete linkHandler;
@@ -224,7 +223,6 @@ MainWindow::~MainWindow() {
 
 void ClearMouseState(MainWindow* win) {
     CancelAnnotationResizeRerender(win);
-    HideAnnotationHoverOverlay(win);
     // the comment card holds an Annotation* of the engine about to go
     HideAnnotationTextPopup(win);
     win->dragStartPending = false;

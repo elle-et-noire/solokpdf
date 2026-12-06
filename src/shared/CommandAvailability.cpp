@@ -458,6 +458,12 @@ CommandVisibility GetCommandVisibility(int cmdId, const AppCommandCtx& ctx, Comm
         return CommandVisibility::Hide;
     }
 #endif
+#if !defined(SUMATRA_NG)
+    // annotating has no mode to toggle; the command stays so old settings load (ADR-031)
+    if (cmdId == CmdToggleEditPDF) {
+        return CommandVisibility::Hide;
+    }
+#endif
 #if defined(SUMATRA_NG)
     if (cmdId >= CmdVimPrefixG && cmdId <= CmdToggleVimKeys) {
         return CommandVisibility::Hide;

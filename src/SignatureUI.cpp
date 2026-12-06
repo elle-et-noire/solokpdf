@@ -602,7 +602,7 @@ void ShowSignatureDialog(MainWindow* win, int entryIdx) {
 //--- the mark on a visible signature
 
 static bool MarksEnabled(MainWindow* win) {
-    return win->AsFixed() && !win->pdfAnnotationsToolbarEnabled;
+    return win->AsFixed() != nullptr;
 }
 
 static Rect SignatureScreenRect(DisplayModel* dm, const PdfSigEntry* e) {

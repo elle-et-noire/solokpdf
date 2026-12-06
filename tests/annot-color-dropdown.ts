@@ -1,9 +1,9 @@
 // The color chips of a selected annotation open the same color drop-down the
-// Edit PDF toolbar's markup buttons have, and the color they apply carries its
+// annotation toolbar's markup buttons have, and the color they apply carries its
 // own opacity, so an annotation with a color chip has no opacity chip.
 // A shape has two of those chips, and its interior can be left out entirely.
 //
-// Every Edit PDF toolbar button that creates a colored annotation has that
+// Every annotation toolbar button that creates a colored annotation has that
 // drop-down too, and picking a color there sets the color of the next one made.
 // Redact is the exception: its color is the box that covers the text.
 
@@ -46,6 +46,7 @@ import {
   parkCursorAway,
   pressKey,
   sendCommandSync,
+  prepareAnnotEditing,
 } from "./win-automation.ts";
 
 const TOOLBAR_CLASS = "SumatraAnnotEditToolbar";
@@ -324,7 +325,7 @@ async function testMarkup(): Promise<void> {
   try {
     await client.waitForRenderIdle();
     await client.setNotificationsEnabled(false);
-    sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+    await prepareAnnotEditing(client);
 
     // a highlight over the text of page 1, which leaves it selected
     await client.seedTextSelection(1);
@@ -390,7 +391,7 @@ async function testShape(): Promise<void> {
     await client.waitForRenderIdle();
     await client.setNotificationsEnabled(false);
     const canvas = findCanvas(frame);
-    sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+    await prepareAnnotEditing(client);
 
     const raw = await markupDump(client);
     const sq = parseRect(/type=Square[^\n]*screen=(-?\d+),(-?\d+),(\d+),(\d+)/.exec(raw));
@@ -482,7 +483,7 @@ const DEFAULT_COLORS: Record<string, string> = {
   CmdCreateAnnotFileAttachment: "#ffff00",
 };
 
-// The Edit PDF tools that don't fit go in the ⌄ drop-down, which has no color
+// The annotation tools that don't fit go in the ⌄ drop-down, which has no color
 // drop-downs: the whole work area's width has room for all of them
 function wideWindowArgs(): string[] {
   const wa = getWorkArea();
@@ -496,7 +497,7 @@ async function waitAnnotButton(client: ControlClient, cmd: number, name: string)
   return pollUntil(
     () => annotButtonRect(client, cmd),
     (b) => !!b && b.enabled && b.dx > 0 && b.dy > 0,
-    { error: `annot-color-dropdown: no enabled ${name} button on the Edit PDF toolbar` },
+    { error: `annot-color-dropdown: no enabled ${name} button on the annotation toolbar` },
   );
 }
 
@@ -602,7 +603,7 @@ async function testToolbarButtons(): Promise<void> {
   try {
     await client.waitForRenderIdle();
     await client.setNotificationsEnabled(false);
-    sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+    await prepareAnnotEditing(client);
     const toolbar = findChildByClass(frame, MAIN_TOOLBAR_CLASS);
 
     // none of them has a color set, so each one's default is marked as the one
@@ -790,7 +791,7 @@ async function testCurrentColorAdded(): Promise<void> {
   try {
     await client.waitForRenderIdle();
     await client.setNotificationsEnabled(false);
-    sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+    await prepareAnnotEditing(client);
     const toolbar = findChildByClass(frame, MAIN_TOOLBAR_CLASS);
 
     const cases = solok

@@ -263,7 +263,6 @@ export async function launchControlled(
     // Cancel a gesture left by the prior test, or the next click only resets it.
     sendMessage(sharedSession.frame, WM_KEYDOWN, VK_ESCAPE, 0);
     sendMessage(sharedSession.frame, WM_COMMAND, cmdId("CmdDiscardChanges"), 0);
-    sendMessage(sharedSession.frame, WM_COMMAND, cmdId("CmdToggleEditPDF"), 0);
     const command = `[Open("${path}", 0, 1, 0)]`;
     if (!sendCopyDataW(sharedSession.frame, 0x44646557, command)) {
       throw new Error("could not open the next document in the shared SumatraPDF process");
@@ -558,6 +557,12 @@ export async function pressKey(hwnd: number, vk: number, settleMs = 250): Promis
 export const pressEnter = (hwnd: number) => pressKey(hwnd, VK_RETURN, 400);
 export const pressTab = (hwnd: number) => pressKey(hwnd, VK_TAB, 300);
 export const pressEscape = (hwnd: number) => pressKey(hwnd, VK_ESCAPE, 250);
+
+// Annotating has no mode (ADR-031). Loads the current document's annotations,
+// as picking a tool does, so hover and the lists find them from now on.
+export async function prepareAnnotEditing(client: ControlClient): Promise<void> {
+  await client.request(ControlCommand.TestMarkupAnnots, ["", 0, 0]);
+}
 
 // Type text into an input control (e.g. the form-field editor) via WM_SETTEXT,
 // optionally committing with Enter. `control` is the edit hwnd itself.

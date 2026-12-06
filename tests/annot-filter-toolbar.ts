@@ -1,7 +1,7 @@
 // Find Annotation (issue #6086): the annotation filter used to be a search box
 // on the main toolbar that crowded out the other buttons. It now lives only in
-// the floating Annotations window, which a button near the end of the Edit PDF
-// toolbar opens and closes.
+// the floating Annotations window, which a button near the end of the annotation
+// tools opens and closes.
 //
 // Covers: the toggle, the list and its keyboard nav, Esc, click / double-click,
 // multi-select and Delete.
@@ -50,6 +50,7 @@ import {
   sendCommand,
   sendCommandSync,
   waitForContextMenu,
+  prepareAnnotEditing,
 } from "./win-automation";
 
 const TOOLBAR_CLASS = "SUMATRA_VIRT_TOOLBAR";
@@ -229,7 +230,7 @@ async function focusFilterEdit(client: ControlClient): Promise<void> {
 }
 
 async function ngAnnotFilter(client: ControlClient, frame: number): Promise<void> {
-  sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+  await prepareAnnotEditing(client);
   const closed = await toolbarDump(client);
   if (/annotFilter floatVisible=1/.test(closed)) {
     throw new Error(`annot-filter-toolbar: annotation list opened without being asked for\n${closed}`);
@@ -304,7 +305,7 @@ export async function testit(): Promise<void> {
       return;
     }
     const pid = getWindowPid(frame);
-    sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+    await prepareAnnotEditing(client);
 
     // the main toolbar no longer carries a filter box (#6086)
     const toolbar = findChildByClass(frame, TOOLBAR_CLASS);

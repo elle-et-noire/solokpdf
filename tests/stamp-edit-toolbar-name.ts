@@ -6,9 +6,9 @@
 
 import { writeFileSync } from "node:fs";
 import { ControlCommand } from "./control.ts";
-import { assemblePdf, cmdId, runStandalone, tmpPath, USE_NG } from "./util.ts";
+import { assemblePdf, runStandalone, tmpPath, USE_NG } from "./util.ts";
 import { findTopWindow, getWindowRect, isWindowVisible, sleep } from "./winapi.ts";
-import { clickAt, findCanvas, killAndWait, launchControlled, sendCommand } from "./win-automation.ts";
+import { clickAt, findCanvas, killAndWait, launchControlled, prepareAnnotEditing } from "./win-automation.ts";
 
 const TOOLBAR_CLASS = "SumatraAnnotEditToolbar";
 
@@ -29,7 +29,7 @@ async function toolbarDx(name: string): Promise<number> {
   try {
     await client.waitForRenderIdle();
     await client.setNotificationsEnabled(false);
-    sendCommand(frame, cmdId("CmdToggleEditPDF"));
+    await prepareAnnotEditing(client);
     await sleep(300);
     const res = await client.request(ControlCommand.TestMarkupAnnots, []);
     const m = /type=Stamp[^\n]*screen=(-?\d+),(-?\d+),(-?\d+),(-?\d+)/.exec(String(res[1] ?? ""));

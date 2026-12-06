@@ -12,7 +12,7 @@
 import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlClient, ControlCommand, uniquePipeName } from "./control.ts";
-import { cmdId, EXE, runStandalone, tmpPath } from "./util.ts";
+import { EXE, runStandalone, tmpPath } from "./util.ts";
 import {
   clientToScreen,
   getClientRect,
@@ -24,7 +24,7 @@ import {
   WM_LBUTTONUP,
   WM_MOUSEMOVE,
 } from "./winapi.ts";
-import { moveTestCursor, findCanvas, killAndWait, sendCommandSync, waitForFrame } from "./win-automation.ts";
+import { moveTestCursor, findCanvas, killAndWait, waitForFrame, prepareAnnotEditing } from "./win-automation.ts";
 
 const N_PAGES = 400;
 const ROUNDS = 4;
@@ -134,8 +134,8 @@ export async function testit(): Promise<void> {
       const canvas = findCanvas(frame);
       const cr = getClientRect(canvas);
       const mid = { x: Math.floor(cr.right / 2), y: Math.floor(cr.bottom / 2) };
-      // turning on Edit PDF mode starts the annotation-loading thread
-      sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+      // preparing annotation editing starts the annotation-loading thread
+      await prepareAnnotEditing(client);
       await sleep(500);
 
       // move the square back and forth while the pages keep loading

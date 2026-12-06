@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { ControlClient, ControlCommand } from "./control.ts";
 import { assemblePdf, cmdId, runStandalone, SLOW_BUILD_FACTOR, tmpPath, USE_NG, SETTINGS_FILE } from "./util.ts";
 import { findTopWindow, getWindowPid, packCoords, sendMessage, sleep, WM_COMMAND } from "./winapi.ts";
-import { clickAt, killAndWait, launchControlled, sendCommandSync } from "./win-automation.ts";
+import { clickAt, killAndWait, launchControlled, sendCommandSync, prepareAnnotEditing } from "./win-automation.ts";
 
 const FLOAT_CLASS = "SUMATRA_ANNOT_FILTER_WND";
 
@@ -68,7 +68,7 @@ export async function testit(): Promise<void> {
   try {
     await client.waitForRenderIdle();
     await client.setNotificationsEnabled(false);
-    sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+    await prepareAnnotEditing(client);
 
     sendCommandSync(frame, cmdId("CmdFindAnnotation"));
     const listDeadline = Date.now() + 5_000 * SLOW_BUILD_FACTOR;

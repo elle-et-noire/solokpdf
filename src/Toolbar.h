@@ -44,8 +44,6 @@ void UpdateToolbarState(MainWindow*);
 void UpdateToolbarAfterThemeChange(MainWindow*);
 Rect GetToolbarButtonScreenRect(MainWindow*, int cmdId);
 void ToolbarNoteDropdownClosed();
-void TogglePdfAnnotationsToolbar(MainWindow*);
-void EnablePdfAnnotationsToolbar(MainWindow*);
 int ToolbarIconSize();
 
 TempStr ToolbarButtonsResultTemp(int* exitCodeOut);
@@ -153,11 +151,11 @@ struct ToolbarVirt {
     // false: the command is removed for this document
     Vec<u8> annotationAvailable;
     bool annotationsShown = false;
-    // Edit PDF is on; SolokPDF shows the tools without it (ADR-029)
-    bool editingShown = false;
     // the tool the color button shows and sets the color of
     int colorToolCmdId = 0;
     VirtCtrl* annotationSep = nullptr;
+    // how many main buttons come before the tools in the row
+    int annotationToolsAt = 0;
     VirtCtrl* annotationMore = nullptr;
     // main buttons hidden to make room for the tools (FitAnnotationTools);
     // only YieldToAnnotTools() adds and RestoreYielded() removes, showing them

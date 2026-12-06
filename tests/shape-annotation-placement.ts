@@ -40,9 +40,9 @@ import {
   launchControlled,
   pressEscape,
   sendCommand,
-  sendCommandSync,
   countPreviewBlue,
   paletteRun,
+  prepareAnnotEditing,
 } from "./win-automation.ts";
 
 type Point = { x: number; y: number };
@@ -181,7 +181,7 @@ export async function testit(): Promise<void> {
     const circleEnd = { x: center.x + 70, y: center.y + 10 };
     const outside = { x: 2, y: center.y };
 
-    sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+    await prepareAnnotEditing(client);
     let squareButton = { x: 0, y: 0, dx: 0, dy: 0 };
     if (APP_NAME !== "SolokPDF") {
       const buttonDeadline = Date.now() + 5_000 * SLOW_BUILD_FACTOR;

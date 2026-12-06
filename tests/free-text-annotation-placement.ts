@@ -15,9 +15,9 @@ import {
   killAndWait,
   launchControlled,
   pressEscape,
-  sendCommandSync,
   paletteRun,
   waitForPalette,
+  prepareAnnotEditing,
 } from "./win-automation.ts";
 
 type Rect = { x: number; y: number; dx: number; dy: number };
@@ -121,7 +121,7 @@ export async function testit(): Promise<void> {
   try {
     await client.waitForRenderIdle();
     const canvas = findCanvas(frame);
-    sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+    await prepareAnnotEditing(client);
 
     const canvasRect = getClientRect(canvas);
     const pagePoint = { x: Math.floor(canvasRect.right / 2), y: Math.floor(canvasRect.bottom / 2) };

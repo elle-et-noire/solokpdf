@@ -3,7 +3,7 @@
 // there. The lookup then can't tell, so the hover looks again once the lock is
 // free, without another mouse move and without the UI thread waiting.
 // E122: the same for the I-beam over text, a form field's cursor, a plain-text
-// citation's popup and an annotation's Edit PDF hover.
+// citation's popup and an annotation's hover.
 //
 // A test hook holds the lock (PDFium's global lock, or MuPDF's document lock)
 // on another thread, as a render does, on both engines.
@@ -29,7 +29,14 @@ import {
   sendMessage,
   WM_MOUSEMOVE,
 } from "./winapi.ts";
-import { findCanvas, killAndWait, launchControlled, moveTestCursor, sendCommandSync } from "./win-automation.ts";
+import {
+  findCanvas,
+  killAndWait,
+  launchControlled,
+  moveTestCursor,
+  sendCommandSync,
+  prepareAnnotEditing,
+} from "./win-automation.ts";
 
 const TIP_CLASS = "tooltips_class32";
 const WM_SETCURSOR = 0x0020;
@@ -377,20 +384,20 @@ async function checkE122(engine: Engine, failures: string[]): Promise<void> {
       }
     });
 
-    // Edit PDF loads the editor: the annotation's lookup is the editor's
-    await step("Edit PDF annotation hover", async () => {
-      sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+    // once the editor is loaded, the annotation's lookup is the editor's
+    await step("annotation hover", async () => {
+      await prepareAnnotEditing(client);
       await client.waitForRenderIdle();
-      await arrowAt("Edit PDF annotation hover");
+      await arrowAt("annotation hover");
       const start = await holdLock(client, "mupdf");
-      await hoverAt(client, canvas, square.x, square.y, "Edit PDF annotation hover");
-      checkHeld(start, "Edit PDF annotation hover");
+      await hoverAt(client, canvas, square.x, square.y, "annotation hover");
+      checkHeld(start, "annotation hover");
       await pollUntil(
         async () => String((await client.request(ControlCommand.TestMarkupAnnots, []))[1] ?? ""),
         (raw) => /state selected=\d hover=1/.test(raw),
         { timeoutMs: WAIT_MS, error: "the annotation got no hover with no further input" },
       );
-      await waitCursor(client, "hand", "Edit PDF annotation hover");
+      await waitCursor(client, "hand", "annotation hover");
     });
   } finally {
     client.close();

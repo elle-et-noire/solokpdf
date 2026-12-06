@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { ControlCommand } from "./control.ts";
 import { runStandalone, tmpPath } from "./util";
 import { sleep } from "./winapi";
-import { killAndWait, launchControlled } from "./win-automation";
+import { killAndWait, launchControlled, prepareAnnotEditing } from "./win-automation";
 
 // two Text annotations, enough for the list to have rows to paint
 function makePdf(): string {
@@ -48,7 +48,7 @@ export async function testit(): Promise<void> {
   try {
     await client.waitForRenderIdle();
     await client.setNotificationsEnabled(false);
-    await client.request(ControlCommand.TestInvokeCommand, ["CmdToggleEditPDF"]);
+    await prepareAnnotEditing(client);
     await client.request(ControlCommand.TestInvokeCommand, ["CmdFindAnnotation"]);
     const opened = await client.request(ControlCommand.TestAnnotFilter, []);
     if (!/floatVisible=1/.test(String(opened[1] ?? ""))) {

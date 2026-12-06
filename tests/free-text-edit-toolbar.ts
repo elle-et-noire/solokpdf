@@ -1,4 +1,4 @@
-// Two things about editing a selected free text annotation in Edit PDF mode:
+// Two things about editing a selected free text annotation:
 // resizing only moves the outline (the annotation is rewritten once, on mouse
 // up, because re-laying out its text on every mouse move is slow), and the
 // property row ends with a Delete Annotation button.
@@ -25,7 +25,7 @@ import {
   findCanvas,
   killAndWait,
   launchControlled,
-  sendCommandSync,
+  prepareAnnotEditing,
 } from "./win-automation.ts";
 
 type Rect = { x: number; y: number; dx: number; dy: number };
@@ -123,7 +123,7 @@ export async function testit(): Promise<void> {
     await client.waitForRenderIdle();
     await client.setNotificationsEnabled(false);
     const canvas = findCanvas(frame);
-    sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+    await prepareAnnotEditing(client);
 
     // the point form creates immediately and selects the annotation
     sendMessage(frame, WM_COMMAND, cmdId("CmdCreateAnnotFreeText"), packCoords(150, 300));

@@ -6,7 +6,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlClient, ControlCommand } from "./control.ts";
-import { assemblePdf, cmdId, runStandalone, tmpPath, SETTINGS_FILE } from "./util.ts";
+import { assemblePdf, runStandalone, tmpPath, SETTINGS_FILE } from "./util.ts";
 import {
   clientToScreen,
   packCoords,
@@ -23,7 +23,7 @@ import {
   killAndWait,
   launchControlled,
   pressEscape,
-  sendCommandSync,
+  prepareAnnotEditing,
 } from "./win-automation.ts";
 
 type Sel = { rect: { x: number; y: number; dx: number; dy: number }; canResize: boolean; raw: string };
@@ -87,7 +87,7 @@ export async function testit(): Promise<void> {
     await client.waitForRenderIdle();
     await client.setNotificationsEnabled(false);
     const canvas = findCanvas(frame);
-    sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+    await prepareAnnotEditing(client);
 
     // the square tells us where the page is on screen; neither RichMedia nor
     // 3D is in the markup-annots dump

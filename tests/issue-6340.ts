@@ -17,7 +17,7 @@ import {
   SWP_NOACTIVATE,
   SWP_NOZORDER,
 } from "./winapi.ts";
-import { clickAt, killAndWait, launchControlled } from "./win-automation.ts";
+import { clickAt, killAndWait, launchControlled, prepareAnnotEditing } from "./win-automation.ts";
 
 const FLOAT_CLASS = "SUMATRA_ANNOT_FILTER_WND";
 const NOTE = "The reviewer asked for a shorter sentence here. ".repeat(20);
@@ -99,7 +99,7 @@ export async function testit(): Promise<void> {
   try {
     await client.waitForRenderIdle();
     await client.setNotificationsEnabled(false);
-    await client.request(ControlCommand.TestInvokeCommand, ["CmdToggleEditPDF"]);
+    await prepareAnnotEditing(client);
     await client.request(ControlCommand.TestInvokeCommand, ["CmdFindAnnotation"]);
     const opened = await waitFor(client, "the Annotations window never opened", (s) => s.visible && s.dx > 0);
     const before = opened.dx;

@@ -2,7 +2,15 @@ import { chmodSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, write
 import { join } from "node:path";
 import { ControlCommand, withControlledSumatra, type ControlClient } from "./control.ts";
 import { assemblePdf, cmdId, EXE, runStandalone, SETTINGS_FILE, tmpPath, USE_NG } from "./util.ts";
-import { clickAt, findCanvas, FRAME_CLASS, pressEscape, sendCommand, sendCommandSync } from "./win-automation.ts";
+import {
+  clickAt,
+  findCanvas,
+  FRAME_CLASS,
+  pressEscape,
+  sendCommand,
+  sendCommandSync,
+  prepareAnnotEditing,
+} from "./win-automation.ts";
 import {
   findTopWindow,
   findVisibleChildWindow,
@@ -163,7 +171,7 @@ async function checkAnnot(engine: string, type: AnnotType): Promise<void> {
       const frame = await waitForTopWindow(proc.pid!, FRAME_CLASS);
       sendCommandSync(frame, cmdId("CmdPrevTab"));
       await client.waitForRenderIdle();
-      sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+      await prepareAnnotEditing(client);
       const canvas = findCanvas(frame);
       for (const action of ["cancel", "commit"] as const) {
         const editor = await startAnnotInput(client, canvas, proc.pid!, type);

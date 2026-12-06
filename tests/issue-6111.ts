@@ -1,7 +1,8 @@
 // #6111: Shift+A (openedit) in fullscreen must still show the property row
 // so Contents can be edited. The row is a WS_POPUP; in fullscreen it must be
 // HWND_TOPMOST or it sits behind the caption-less frame.
-// #6196: plain `a` in fullscreen must not turn on Edit PDF, same as windowed.
+// #6196: plain `a` in fullscreen leaves the new highlight unselected, same as
+// windowed (ADR-031).
 //
 // Run: bun tests/issue-6111.ts [--no-build]
 
@@ -103,13 +104,13 @@ export async function testit(): Promise<void> {
     sendCommandSync(frame, cmdId("CmdToggleFullscreen"));
     await client.waitForRenderIdle();
 
-    // plain `a` behaves as in a window: no Edit PDF mode (issue #6196)
+    // plain `a` behaves as in a window: the highlight isn't selected (issue #6196)
     await selectLineWithKeyboard(client, frame);
     sendCommandSync(frame, cmdId("CmdCreateAnnotHighlight"));
     await client.waitForRenderIdle();
     const plain = await markupDump(client);
-    if (!/annotations=1\b/.test(plain) || !/ editToolbar=0/.test(plain)) {
-      throw new Error(`issue-6111: plain highlight in fullscreen turned on Edit PDF\n${plain}`);
+    if (!/annotations=1\b/.test(plain) || !/state selected=0/.test(plain)) {
+      throw new Error(`issue-6111: plain highlight in fullscreen was selected\n${plain}`);
     }
 
     // Shift+A (openedit) shows the property row and its Contents editor

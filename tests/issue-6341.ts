@@ -15,7 +15,7 @@ import {
   findChildByClass,
   killAndWait,
   launchControlled,
-  sendCommandSync,
+  prepareAnnotEditing,
 } from "./win-automation.ts";
 
 const TOOLBAR_CLASS = "SumatraAnnotEditToolbar";
@@ -164,7 +164,7 @@ export async function testit(): Promise<void> {
   try {
     await client.waitForRenderIdle();
     await client.setNotificationsEnabled(false);
-    sendCommandSync(frame, cmdId("CmdToggleEditPDF"));
+    await prepareAnnotEditing(client);
     sendMessage(frame, WM_COMMAND, cmdId("CmdCreateAnnotText"), packCoords(150, 300));
     await client.waitForRenderIdle();
 

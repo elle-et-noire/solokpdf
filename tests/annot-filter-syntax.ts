@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { ControlCommand } from "./control.ts";
 import { assemblePdf, runStandalone, SLOW_BUILD_FACTOR, tmpPath } from "./util.ts";
 import { sleep } from "./winapi.ts";
-import { killAndWait, launchControlled } from "./win-automation.ts";
+import { killAndWait, launchControlled, prepareAnnotEditing } from "./win-automation.ts";
 
 function makePdf(): string {
   const objs = [
@@ -43,7 +43,7 @@ export async function testit(): Promise<void> {
   try {
     await client.waitForRenderIdle();
     await client.setNotificationsEnabled(false);
-    await client.request(ControlCommand.TestInvokeCommand, ["CmdToggleEditPDF"]);
+    await prepareAnnotEditing(client);
     await client.request(ControlCommand.TestInvokeCommand, ["CmdFindAnnotation"]);
 
     const expectVisible = async (filter: string, want: number) => {
