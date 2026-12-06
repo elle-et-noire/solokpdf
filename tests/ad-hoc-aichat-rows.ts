@@ -1,16 +1,17 @@
 // AI Chat shows each attached PDF on one row and puts Send / Stop inside the
-// input, whose text wraps before the button. Screenshots (Light and Dark,
-// idle and working) go to the tests tmp dir (aichat-rows/).
+// input, whose text wraps before the button. The row controls have UI
+// Automation names, and more than four rows scroll. Screenshots (Light and
+// Dark, idle and working) go to the tests tmp dir (aichat-rows/).
 //
 // Run: bun tests/ad-hoc-aichat-rows.ts [--no-build]
 
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { addChatPdf, chatButton, chatPdfRows, clickChatButton, removeChatPdf } from "./ai-chat-ui.ts";
+import { addChatPdf, chatButton, chatPdfRange, chatPdfRows, clickChatButton, removeChatPdf } from "./ai-chat-ui.ts";
 import type { ControlClient } from "./control.ts";
 import { APP_NAME, cmdId, makeTopBottomPdf, pollUntil, runStandalone, tmpPath, USE_NG, writeAppdata } from "./util.ts";
-import { killAndWait, launchControlled, sendCommandSync } from "./win-automation.ts";
+import { killAndWait, launchControlled, sendCommandSync, uiaElements, type UiaElement } from "./win-automation.ts";
 import {
   captureWindowToPng,
   clientToScreen,
@@ -23,6 +24,7 @@ import {
   GWL_STYLE,
   isClientPointVisible,
   isWindowVisible,
+  packCoords,
   sendMessage,
   sendText,
   windowFromPoint,
@@ -30,6 +32,33 @@ import {
 
 const kTag = "aichat-rows";
 const EM_POSFROMCHAR = 0x00d6;
+const WM_MOUSEWHEEL = 0x020a;
+const WHEEL_DELTA = 120;
+// rows shown before the rest scroll (kChatRowsShown)
+const kRowsShown = 4;
+
+function hasUia(elems: UiaElement[], type: string, name: string, state = ""): void {
+  const found = elems.some((e) => e.type === type && e.name === name && e.state === state);
+  const list = elems.map((e) => `${e.type}|${e.name}|${e.state}`).join("\n");
+  assert.ok(found, `${kTag}: no UI Automation ${type} "${name}" (${state}) in:\n${list}`);
+}
+
+// screen readers get the PDF's name, its toggles with their state, ×, + and Send
+async function checkUiaNames(client: ControlClient, panel: number): Promise<void> {
+  const elems = uiaElements(panel);
+  hasUia(elems, "Text", "Alpha report.pdf");
+  hasUia(elems, "CheckBox", "Text", "On");
+  hasUia(elems, "CheckBox", "Page no.", "On");
+  hasUia(elems, "Button", "Remove Alpha report.pdf");
+  hasUia(elems, "Button", "Add PDF");
+  hasUia(elems, "Button", "Send");
+  // the page range is a native edit, named through the panel's UIA root
+  await chatPdfRange(client, panel, 0);
+  assert.ok(
+    elems.some((e) => e.name === "Pages"),
+    `${kTag}: no UI Automation element named Pages`,
+  );
+}
 
 function chatInput(frame: number): number {
   let input = 0;
@@ -108,6 +137,7 @@ async function checkTheme(theme: string, endpoint: string, held: string[], shots
     }
 
     await checkSendInInput(client, panel, input);
+    if (theme === "Light") await checkUiaNames(client, panel);
     assert.ok(captureWindowToPng(frame, join(shots, `${theme}-idle.png`)));
 
     sendText(input, `hold ${theme}`);
@@ -143,6 +173,59 @@ async function checkTheme(theme: string, endpoint: string, held: string[], shots
   }
 }
 
+// six PDFs: four rows show, the wheel scrolls to the rest
+async function checkRowsCap(endpoint: string): Promise<void> {
+  const appdata = writeAppdata(
+    `${kTag}-cap`,
+    `AIChatSidebarDx = 420\nRestoreSession = false\nCustomAI [\n BaseURL = ${endpoint}\n Model = fixture\n]\n`,
+  );
+  const pdfs = ["One", "Two", "Three", "Four", "Five", "Six"].map((n) => join(appdata, `${n}.pdf`));
+  for (const pdf of pdfs) writeFileSync(pdf, makeTopBottomPdf(2));
+  const { proc, client, frame } = await launchControlled(["-appdata", appdata, "-window-pos", "1100x720@0x0", ...pdfs]);
+  try {
+    await client.waitForRenderIdle();
+    await client.setNotificationsEnabled(false);
+    sendCommandSync(frame, cmdId("CmdAIChatWithCustomAPI"));
+    const input = await pollUntil(() => chatInput(frame), Boolean, { error: `${kTag}: no chat input` });
+    const panel = getParentWindow(input);
+    for (const pdf of pdfs) await addChatPdf(client, frame, panel, pdf);
+    await pollUntil(
+      () => chatPdfRows(client, panel),
+      (r) => r.length === pdfs.length,
+      { error: `${kTag}: six PDFs did not show six rows` },
+    );
+
+    const view = async () => {
+      const box = (await client.virtTree()).find((r) => r.hwnd === panel && r.kind === "scrollBox");
+      assert.ok(box, `${kTag}: the rows are not in a scroll box`);
+      return box.rect;
+    };
+    const shown = async () => {
+      const v = await view();
+      const rows = await chatPdfRows(client, panel);
+      return rows.filter((r) => r.name.rect.y >= v.y && r.name.rect.y + r.name.rect.dy <= v.y + v.dy);
+    };
+    const first = await shown();
+    assert.equal(first.length, kRowsShown, `${kTag}: ${first.length} rows show, not ${kRowsShown}`);
+    assert.equal(first[0]!.name.text, "One.pdf", `${kTag}: the rows don't start at the first PDF`);
+
+    // the wheel over the rows reaches the last one
+    const v = await view();
+    const at = clientToScreen(panel, v.x + (v.dx >> 1), v.y + (v.dy >> 1));
+    for (let i = 0; i < 4; i++) {
+      sendMessage(panel, WM_MOUSEWHEEL, BigInt((-WHEEL_DELTA & 0xffff) << 16), packCoords(at.x, at.y));
+    }
+    const last = await pollUntil(shown, (rows) => rows.at(-1)?.name.text === "Six.pdf", {
+      error: (rows) => `${kTag}: the wheel did not show the last row: ${rows.map((r) => r.name.text)}`,
+    });
+    assert.equal(last.length, kRowsShown, `${kTag}: scrolled, ${last.length} rows show`);
+  } finally {
+    await client.quit().catch(() => {});
+    client.close();
+    await killAndWait(proc);
+  }
+}
+
 export async function testit(): Promise<void> {
   if (process.platform !== "win32" || USE_NG || APP_NAME !== "SolokPDF") {
     console.log(`SKIP ${kTag}: SolokPDF Win32 only`);
@@ -171,6 +254,7 @@ export async function testit(): Promise<void> {
   mkdirSync(shots, { recursive: true });
   try {
     for (const theme of ["Light", "Dark"]) await checkTheme(theme, `http://127.0.0.1:${server.port}/v1`, held, shots);
+    await checkRowsCap(`http://127.0.0.1:${server.port}/v1`);
   } finally {
     server.stop(true);
   }

@@ -421,6 +421,10 @@ struct ScrollBox : VirtCtrl {
     Size contentSize;
     int lineDy = 16;
     bool syncScrollbar = true;
+    // > 0: the box is at most this tall and scrolls the rest
+    int maxDy = 0;
+    // after the content scrolled
+    Func0 onScroll;
 
     explicit ScrollBox(ILayout* child);
     ~ScrollBox() override;

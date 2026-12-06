@@ -344,11 +344,114 @@ void EnableVirtUia(VirtRoot* root, VirtUiaSource* src) {
 // PROPID_ACC_NAME from oleacc.h, which only declares it
 static const GUID kPropIdAccName = {0x608d3df8, 0x8128, 0x4aa7, {0xa4, 0x28, 0xf5, 0x5e, 0x49, 0x26, 0x72, 0x91}};
 
-// names a native control that has no label: an edit's text is its value, not its name
+// An edit's UIA element with a name: type, name and value; the window's host
+// provider gives the rest. Lives while the edit does
+struct EditUiaProvider : IRawElementProviderSimple, IValueProvider {
+    AtomicInt refs = 1;
+    // null once the edit is gone
+    HWND hwnd = nullptr;
+    Str name; // owned
+
+    ~EditUiaProvider() { str::Free(name); }
+
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID id, void** out) override {
+        static const QITAB qit[] = {
+            QITABENT(EditUiaProvider, IRawElementProviderSimple), QITABENT(EditUiaProvider, IValueProvider), {nullptr}};
+        return QISearch(this, qit, id, out);
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return AtomicIntInc(&refs); }
+    ULONG STDMETHODCALLTYPE Release() override {
+        return ComRelease(&refs, [this] { delete this; });
+    }
+
+    HRESULT STDMETHODCALLTYPE get_ProviderOptions(ProviderOptions* out) override { return UiaProviderOptions(out); }
+    HRESULT STDMETHODCALLTYPE GetPatternProvider(PATTERNID id, IUnknown** out) override {
+        if (!out) return E_POINTER;
+        *out = nullptr;
+        if (!hwnd) return UIA_E_ELEMENTNOTAVAILABLE;
+        if (id == UIA_ValuePatternId) {
+            *out = static_cast<IValueProvider*>(this);
+            AddRef();
+        }
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE GetPropertyValue(PROPERTYID id, VARIANT* out) override {
+        if (!out) return E_POINTER;
+        VariantInit(out);
+        if (!hwnd) return UIA_E_ELEMENTNOTAVAILABLE;
+        if (id == UIA_ControlTypePropertyId) {
+            out->vt = VT_I4;
+            out->lVal = UIA_EditControlTypeId;
+        } else if (id == UIA_NamePropertyId) {
+            return SetBstr(out, name);
+        } else if (id == UIA_IsKeyboardFocusablePropertyId) {
+            SetBool(out, true);
+        }
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE get_HostRawElementProvider(IRawElementProviderSimple** out) override {
+        return hwnd ? UiaHostProviderFromHwnd(hwnd, out) : UIA_E_ELEMENTNOTAVAILABLE;
+    }
+
+    HRESULT STDMETHODCALLTYPE SetValue(LPCWSTR v) override {
+        if (!hwnd) return UIA_E_ELEMENTNOTAVAILABLE;
+        if (!IsWindowEnabled(hwnd) || (GetWindowLongW(hwnd, GWL_STYLE) & ES_READONLY)) return UIA_E_ELEMENTNOTENABLED;
+        SetWindowTextW(hwnd, v);
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE get_Value(BSTR* out) override {
+        if (!out) return E_POINTER;
+        *out = nullptr;
+        if (!hwnd) return UIA_E_ELEMENTNOTAVAILABLE;
+        int n = GetWindowTextLengthW(hwnd);
+        *out = SysAllocStringLen(nullptr, n);
+        if (!*out) return E_OUTOFMEMORY;
+        GetWindowTextW(hwnd, *out, n + 1);
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE get_IsReadOnly(BOOL* out) override {
+        if (!out) return E_POINTER;
+        if (!hwnd) return UIA_E_ELEMENTNOTAVAILABLE;
+        *out = (GetWindowLongW(hwnd, GWL_STYLE) & ES_READONLY) != 0;
+        return S_OK;
+    }
+};
+
+constexpr UINT_PTR kEditUiaSubclassId = 0x56554941; // "VUIA"
+
+static LRESULT CALLBACK EditUiaProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR data) {
+    auto* provider = (EditUiaProvider*)data;
+    if (msg == WM_GETOBJECT && (LONG)lp == UiaRootObjectId) {
+        return UiaReturnRawElementProvider(hwnd, wp, lp, provider);
+    }
+    if (msg == WM_NCDESTROY) {
+        RemoveWindowSubclass(hwnd, EditUiaProc, kEditUiaSubclassId);
+        UiaReturnRawElementProvider(hwnd, 0, 0, nullptr);
+        provider->hwnd = nullptr;
+        provider->Release();
+    }
+    return DefSubclassProc(hwnd, msg, wp, lp);
+}
+
+// Names a control that has no label: an edit's text is its value, not its
+// name. UIA gets an edit's name from our provider, MSAA from Dynamic Annotation
+// (which doesn't reach clients once a WebView2 is up)
 void HwndSetUiaName(HWND hwnd, Str name) {
     if (!hwnd) {
         return;
     }
+    // other controls (a combo box) keep their proxies; only MSAA gets the name
+    DWORD_PTR data = 0;
+    bool isEdit = str::EqI(HwndGetClassName(hwnd), StrL("Edit"));
+    if (isEdit && GetWindowSubclass(hwnd, EditUiaProc, kEditUiaSubclassId, &data)) {
+        str::ReplaceWithCopy(&((EditUiaProvider*)data)->name, name);
+    } else if (isEdit) {
+        auto* provider = new EditUiaProvider();
+        provider->hwnd = hwnd;
+        provider->name = str::Dup(name);
+        SetWindowSubclass(hwnd, EditUiaProc, kEditUiaSubclassId, (DWORD_PTR)provider);
+    }
+
     IAccPropServices* props = nullptr;
     HRESULT hr = CoCreateInstance(__uuidof(CAccPropServices), nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&props));
     if (FAILED(hr) || !props) {

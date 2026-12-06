@@ -21,13 +21,15 @@ ADR-018 は、AI Chat の入力欄の上に本文・画像の選択、ページ�
 - PDF の追加は入力欄の下の `+` だけで行い、従来と同じメニューから選ぶ。PDF がなければ行を置かない。行は資料ごとに一行とし、幅が足りないときは行の中で折り返す。
 - 送信・停止は入力欄の右下に置くアイコンのボタンとし、本文はボタンの手前で折り返す。枠とフォーカスの表示はボタンを含む入力欄を囲む。ツールチップ、有効にできる条件、送信と停止が同じ位置を使うことは ADR-018 から引き継ぐ。
 - キーボードでは Tab で各切り替えと × に移り、Space で切り替える。
+- 行は四つまで示し、それより多いとホイールでスクロールする。Tab で移った行は見える位置に動かす。
+- 行の名前、切り替え、×、`+`、送信・停止は UI オートメーションの要素にし、名前と状態を示す。
 
 ## 影響
 
 - 添付したすべての PDF と送る項目を、切り替えずに確かめられる。
 - 送信・停止の行がなくなり、入力欄の下にはモデルなどの実行設定と `+` が並ぶ。
-- PDF が多いと行の分だけ会話欄が狭くなる。行の一覧はスクロールしない。
-- 行の部品は仮想の部品で、UI オートメーションの要素を持たない（ADR-033 と同じ）。
+- PDF が多くても会話欄は行四つ分より狭くならない。
+- 行の部品は仮想の部品のまま、ADR-033 と同じ仕組みで UI オートメーションに示す。
 - Custom AI の `IncludeCurrentPage` は追加時の既定として使い、画面の切り替えでは書き換えない。選ばれた一つの資料がなくなったためである。
 
 ## 検討した案
@@ -49,4 +51,5 @@ ADR-018 は、AI Chat の入力欄の上に本文・画像の選択、ページ�
 
 - 行の作成と更新、項目の表示と有効の条件。`NewChatSourceRow`、`UpdateChatSourceRow`。 [AIChatPanel.cpp](../../../src/AIChatPanel.cpp)
 - 入力欄の中の送信・停止。`PlaceSendInInput`、`CutSendHole`、`Edit::textReserveDx`。 [AIChatPanel.cpp](../../../src/AIChatPanel.cpp) · [Edit.cpp](../../../src/gui/win/Edit.cpp)
+- 2026-12-07 に行の上限とスクロール、UI オートメーションの名前を加えた。`CapChatSourceRows`、`ChatRowsWheel`、`ScrollBox::maxDy`、`EnableVirtUia`、`HwndSetUiaName`。 [AIChatPanel.cpp](../../../src/AIChatPanel.cpp) · [VirtCtrl.cpp](../../../src/gui/VirtCtrl.cpp) · [VirtUia.cpp](../../../src/VirtUia.cpp)
 - 利用者向けの説明。 [features.md の Windows menus](../features.md#windows-menus)

@@ -69,8 +69,9 @@ Debug and prerelease builds also show Debug.
   shows the accent fill when on; its tooltip reads, e.g., "Text: on". Path
   appears only with CLI providers and Image only with Codex and Claude Code.
   While Page no., Text or Image is on, a page range field sits before the
-  toggles; empty means the page shown when it was added. Tab reaches each
-  toggle and ×, and Space toggles. With a CLI provider, a new PDF sends only
+  toggles; empty means the page shown when it was added. Past four PDFs the
+  rows scroll with the wheel. Tab reaches each toggle and ×, and Space
+  toggles. Screen readers get each row's name, toggles, ×, + and Send/Stop. With a CLI provider, a new PDF sends only
   its **Path**; one with unsaved annotations or not on disk starts with
   **Page no.** and **Text** instead. Adding the same PDF again keeps its choices. If a selected
   PDF closes or changes, its name's tooltip says so; choose it again or remove

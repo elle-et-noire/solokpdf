@@ -169,6 +169,7 @@ export async function testit(): Promise<void> {
     await adv(client, "row=ShowLinks");
     const elems = uiaElements(dialog);
     assert.equal(msaaName(findChildByClass(dialog, "Edit")), "Search settings", `${kTag}: search box name`);
+    assertUia(elems, { type: "Edit", name: "Search settings", state: "" });
     assertUia(elems, { type: "ListItem", name: "Commonly used", state: "" });
     assertUia(elems, { type: "Button", name: "Open Settings File", state: "" });
     assertUia(elems, { type: "Button", name: "Help", state: "" });

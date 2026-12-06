@@ -50,6 +50,7 @@
 #include "PngOptimizer.h"
 #include "Notifications.h"
 #include "SvgIcons.h"
+#include "VirtUia.h"
 
 #include "AIChatCommon.h"
 #include "AIChatPanel.h"
@@ -355,6 +356,9 @@ static bool UpdateChatEditMode(MainWindow* win) {
 
 static void CutSendHole(MainWindow* win);
 
+static void CapChatSourceRows(MainWindow* win, int dx);
+static void ClipChatSourceEdits(MainWindow* win);
+
 static void LayoutAIChatBox(MainWindow* win) {
     if (!win->aiChatLayout) {
         return;
@@ -368,8 +372,12 @@ static void LayoutAIChatBox(MainWindow* win) {
     UpdateAIChatPanelTitle(win, rc.dx);
     win->aiChatModelCombo->maxDx = rc.dx;
     win->aiChatApprovalCombo->maxDx = rc.dx;
+    int rowsDx = win->aiChatSourceScroll->lastBounds.dx;
+    CapChatSourceRows(win, rowsDx > 0 ? rowsDx : rc.dx);
     LayoutTreeToSize(win->hwndAiChatBox, win->aiChatLayout, {rc.dx, rc.dy}, &win->aiChatRoot);
+    EnableVirtUia(win->aiChatRoot);
     CutSendHole(win);
+    ClipChatSourceEdits(win);
 
     // the webview is created lazily so it's not part of the layout; a flex
     // spacer reserves its area and we position it into the spacer's bounds
@@ -696,6 +704,7 @@ static void UpdateChatAction(MainWindow* win) {
     button->SetIsEnabled(IsWindowEnabled(win->aiChatInput->hwnd) && (working ? !stopping : hasDraft));
     if (str::Eq(label, button->name)) return;
     button->name = label;
+    button->SetUiaName(label);
     button->SetTooltip(working ? label : StrL("Send · Enter (Shift+Enter for a new line)"));
     DpiSetFromHwnd(win->hwndAiChatBox);
     StyleChatButton(button, working ? gIconAnnotSquare : gIconArrowUp);
@@ -1287,6 +1296,64 @@ static AIChatAttachment* RowSource(AIChatSourceRow* row) {
     return chat && row->idx < len(chat->attachments) ? &chat->attachments[row->idx] : nullptr;
 }
 
+// attached PDF rows shown before the rest scroll
+constexpr int kChatRowsShown = 4;
+
+// at most kChatRowsShown rows show, at the width they get; the rest scroll
+static void CapChatSourceRows(MainWindow* win, int dx) {
+    int dy = 0;
+    int shown = 0;
+    for (auto* row : win->aiChatSourceRows) {
+        if (shown == kChatRowsShown) break;
+        if (row->box->visibility != Visibility::Visible) continue;
+        dy += row->box->MinIntrinsicHeight(dx) + (shown > 0 ? win->aiChatSourceList->gap : 0);
+        shown++;
+    }
+    win->aiChatSourceScroll->maxDy = dy;
+}
+
+// The page boxes are windows, which the rows' scroll box doesn't clip: each
+// is cut to its part inside the box
+static void ClipChatSourceEdits(MainWindow* win) {
+    Rect view = win->aiChatSourceScroll->lastBounds;
+    for (auto* row : win->aiChatSourceRows) {
+        Rect r = row->range->lastBounds;
+        Rect shown = r.Intersect(view);
+        if (r.IsEmpty() || (shown.dx == r.dx && shown.dy == r.dy)) {
+            SetWindowRgn(row->range->hwnd, nullptr, TRUE);
+            continue;
+        }
+        HRGN rgn = shown.IsEmpty() ? CreateRectRgn(0, 0, 0, 0)
+                                   : CreateRectRgn(shown.x - r.x, shown.y - r.y, shown.x - r.x + shown.dx,
+                                                   shown.y - r.y + shown.dy);
+        SetWindowRgn(row->range->hwnd, rgn, TRUE);
+    }
+}
+
+// scrolls a row into view when it gets the focus or is added
+static void ShowChatSourceRow(AIChatSourceRow* row) {
+    ScrollBox* scroll = row->win->aiChatSourceScroll;
+    Rect view = scroll->lastBounds;
+    Rect box = row->box->lastBounds;
+    if (box.y < view.y) {
+        scroll->ScrollBy(box.y - view.y);
+    } else if (box.Bottom() > view.Bottom()) {
+        scroll->ScrollBy(box.Bottom() - view.Bottom());
+    }
+}
+
+// the wheel over the rows scrolls them; their controls don't take it
+static bool ChatRowsWheel(MainWindow* win, WPARAM wp, LPARAM lp) {
+    ScrollBox* scroll = win->aiChatSourceScroll;
+    if (!scroll || scroll->MaxScrollY() == 0) return false;
+    Point pt = HwndScreenToClient(win->hwndAiChatBox, {GET_X_LPARAM(lp), GET_Y_LPARAM(lp)});
+    if (!scroll->lastBounds.Contains(pt)) return false;
+    VirtMouseEvent ev{.target = scroll, .hit = scroll};
+    ev.wheelDelta = GET_WHEEL_DELTA_WPARAM(wp);
+    scroll->OnMouseWheel(&ev);
+    return ev.didHandle;
+}
+
 static TempStr SourceItemsTemp(const AIChatAttachment& source) {
     str::Builder items;
     if (source.includePath) items.Append(StrL("path "));
@@ -1411,6 +1478,7 @@ static AIChatSourceRow* NewChatSourceRow(MainWindow* win) {
     row->name = new ChatSourceName(Str{}, font);
     row->name->ellipsis = true;
     row->name->name = StrL("pdf-name");
+    row->name->uiaRole = VirtUiaRole::Text;
 
     Edit::CreateArgs args;
     args.parent = win->hwndAiChatBox;
@@ -1422,6 +1490,8 @@ static AIChatSourceRow* NewChatSourceRow(MainWindow* win) {
     row->range->idealDx = row->range->maxDx = PlatformFontMeasureText(font, StrL("000-000")).dx;
     SendMessageW(row->range->hwnd, EM_SETLIMITTEXT, kAIChatRangeChars, 0);
     row->range->onTextChanged = MkFunc0(SetChatSourceRange, row);
+    row->range->onFocus = MkFunc0(ShowChatSourceRow, row);
+    HwndSetUiaName(row->range->hwnd, StrL("Pages"));
     ApplyCtrlColors(row->range);
     DarkModeApplyToChildControls(win->hwndAiChatBox);
 
@@ -1432,6 +1502,8 @@ static AIChatSourceRow* NewChatSourceRow(MainWindow* win) {
     for (int i = 0; i < kChatSourceOptCount; i++) {
         auto* b = NewChatButton(kChatSourceOptLabels[i], MkFunc1(ToggleChatSourceOpt, row));
         b->id = i;
+        b->uiaRole = VirtUiaRole::Toggle;
+        b->SetUiaName(kChatSourceOptLabels[i]);
         row->opts[i] = b;
         row->box->AddChild(b);
     }
@@ -1495,6 +1567,7 @@ static void UpdateChatSourceRow(AIChatSourceRow* row, bool enabled) {
 
     Str name = path::GetBaseNameTemp(source->path);
     if (!str::Eq(row->name->s, name)) row->name->SetText(name);
+    row->remove->SetUiaName(fmt("Remove %s", name));
     Str issue = SourceIssueTemp(*source, tab);
     row->name->SetTooltip(issue ? fmt("%s\n%s", source->path, issue) : source->path);
 
@@ -2951,6 +3024,11 @@ VirtCtrl* AIChatVirtFocus(MainWindow* win) {
 // nullptr takes the virtual focus away
 void FocusAIChatVirt(MainWindow* win, VirtCtrl* w) {
     if (!win->aiChatRoot) return;
+    for (auto* row : win->aiChatSourceRows) {
+        bool inRow = w == row->name || w == row->remove;
+        for (auto* b : row->opts) inRow |= w == b;
+        if (inRow) ShowChatSourceRow(row);
+    }
     win->aiChatRoot->SetFocus(w);
     if (w) HwndSetFocus(win->hwndAiChatBox);
 }
@@ -3009,6 +3087,9 @@ static LRESULT CALLBACK WndProcAIChatBox(HWND hwnd, UINT msg, WPARAM wp, LPARAM 
         return res;
     }
 
+    if (msg == WM_MOUSEWHEEL && ChatRowsWheel(win, wp, lp)) {
+        return 0;
+    }
     // the panel header (label + close button) is a virtual control tree, so
     // this window paints it (background included) and hands it its input
     if (VirtHostOnMessage(hwnd, win->aiChatRoot, msg, wp, lp, res, ThemeChromeColor())) {
@@ -3514,6 +3595,9 @@ void CreateAIChatPanel(MainWindow* win) {
     win->aiChatAddSource->name = StrL("add-pdf");
     win->aiChatSourceList = new VBox();
     win->aiChatSourceList->alignCross = CrossAxisAlign::Stretch;
+    win->aiChatSourceScroll = new ScrollBox(win->aiChatSourceList);
+    win->aiChatSourceScroll->syncScrollbar = false;
+    win->aiChatSourceScroll->onScroll = MkFunc0(ClipChatSourceEdits, win);
 
     win->aiChatContextNotice = NewVirtText({.font = font, .ellipsis = true});
     win->aiChatContextNotice->SetIsVisible(false);
@@ -3527,6 +3611,7 @@ void CreateAIChatPanel(MainWindow* win) {
     win->aiChatEditLabel->SetIsVisible(false);
     win->aiChatDetailsBtn = NewChatButton(StrL("Details…"), MkFunc0(ShowChatDetails, win));
     win->aiChatActionBtn = NewChatButton(StrL("Send"), MkFunc0(RunChatAction, win));
+    win->aiChatActionBtn->SetUiaName(StrL("Send"));
     win->aiChatActionBtn->SetTooltip(StrL("Send · Enter (Shift+Enter for a new line)"));
 
     UINT_PTR inputSubclassId = NextSubclassId();
@@ -3552,7 +3637,7 @@ void CreateAIChatPanel(MainWindow* win) {
         vbox->AddChild(win->aiChatWebViewSlot, 1);
 
         // StyleChatControls() sets the gaps; the rows are added as PDFs are
-        vbox->AddChild(win->aiChatSourceList);
+        vbox->AddChild(win->aiChatSourceScroll);
         vbox->AddChild(win->aiChatContextNotice);
         auto* pasted = new HBox();
         pasted->AddChild(win->aiChatRemoveImage);
@@ -3757,6 +3842,7 @@ void DestroyAIChatPanel(MainWindow* win) {
     for (auto* row : win->aiChatSourceRows) delete row;
     VecReset(win->aiChatSourceRows);
     win->aiChatSourceList = nullptr;
+    win->aiChatSourceScroll = nullptr;
     win->aiChatAddSource = nullptr;
     win->aiChatSendSlot = nullptr;
     win->aiChatSendHole = {};

@@ -769,6 +769,24 @@ static void AppendVirtLine(str::Builder& out, Str cls, HWND hwnd, VirtCtrl* w) {
     out.AppendChar('\n');
 }
 
+static void AppendVirtCtrl(str::Builder& out, Str cls, HWND hwnd, VirtCtrl* w, int depth);
+
+// a scroll box holds a layout, not children: the controls in it
+static void AppendVirtLayout(str::Builder& out, Str cls, HWND hwnd, ILayout* l, int depth) {
+    if (!l || depth > 32) {
+        return;
+    }
+    VirtCtrl* w = l->AsVirtCtrl();
+    if (w) {
+        AppendVirtCtrl(out, cls, hwnd, w, depth);
+        return;
+    }
+    int n = l->LayoutChildCount();
+    for (int i = 0; i < n; i++) {
+        AppendVirtLayout(out, cls, hwnd, l->LayoutChildAt(i), depth + 1);
+    }
+}
+
 static void AppendVirtCtrl(str::Builder& out, Str cls, HWND hwnd, VirtCtrl* w, int depth) {
     if (!w || depth > 32 || !w->IsVisible()) {
         return;
@@ -777,8 +795,9 @@ static void AppendVirtCtrl(str::Builder& out, Str cls, HWND hwnd, VirtCtrl* w, i
     if (w->HasFlag(vwfPaintsOwnChildren)) {
         return;
     }
-    for (VirtCtrl* c : w->children) {
-        AppendVirtCtrl(out, cls, hwnd, c, depth + 1);
+    int n = w->LayoutChildCount();
+    for (int i = 0; i < n; i++) {
+        AppendVirtLayout(out, cls, hwnd, w->LayoutChildAt(i), depth + 1);
     }
 }
 
@@ -956,6 +975,12 @@ void CollectTabStops(ILayout* root, Vec<TabStop>& out) {
         CollectFocusable(w, focusable);
         for (VirtCtrl* f : focusable) {
             VecAppend(out, TabStop{nullptr, f});
+        }
+        // a scroll box holds a layout, not children: its stops are in there
+        if (len(w->children) == 0) {
+            for (int i = 0; i < w->LayoutChildCount(); i++) {
+                CollectTabStops(w->LayoutChildAt(i), out);
+            }
         }
         return;
     }
@@ -1620,6 +1645,9 @@ Size ScrollBox::Layout(Constraints bc) {
     if (bc.HasBoundedHeight()) {
         sz.dy = std::min(sz.dy, bc.max.dy);
     }
+    if (maxDy > 0) {
+        sz.dy = std::min(sz.dy, maxDy);
+    }
     return bc.Constrain(sz);
 }
 
@@ -1654,7 +1682,8 @@ void ScrollBox::Paint(VirtPaintCtx& ctx) {
 }
 
 int ScrollBox::MinIntrinsicHeight(int width) {
-    return child ? child->MinIntrinsicHeight(width) : 0;
+    int dy = child ? child->MinIntrinsicHeight(width) : 0;
+    return maxDy > 0 ? std::min(dy, maxDy) : dy;
 }
 
 int ScrollBox::MinIntrinsicWidth(int height) {
@@ -1662,7 +1691,11 @@ int ScrollBox::MinIntrinsicWidth(int height) {
 }
 
 Size ScrollBox::GetIdealSize() {
-    return contentSize;
+    Size sz = contentSize;
+    if (maxDy > 0) {
+        sz.dy = std::min(sz.dy, maxDy);
+    }
+    return sz;
 }
 
 int ScrollBox::LayoutChildCount() {
@@ -1693,6 +1726,9 @@ bool ScrollBox::ScrollTo(int y) {
     }
     UpdateScrollbar();
     Invalidate();
+    if (onScroll.IsValid()) {
+        onScroll.Call();
+    }
     return true;
 }
 

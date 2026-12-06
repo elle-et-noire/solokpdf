@@ -36,6 +36,7 @@ struct ILayout;
 struct Spacer;
 struct HwndSlot;
 struct VBox;
+struct ScrollBox;
 struct Padding;
 struct VirtCaptionButton;
 struct DropDown;
@@ -385,6 +386,8 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
     DropDown* aiChatApprovalCombo = nullptr;
     // one row per attached PDF; rows are reused, never deleted while the panel lives
     VBox* aiChatSourceList = nullptr;
+    // holds aiChatSourceList; shows at most kChatRowsShown rows and scrolls the rest
+    ScrollBox* aiChatSourceScroll = nullptr;
     Vec<AIChatSourceRow*> aiChatSourceRows;
     VirtIconButton* aiChatAddSource = nullptr;
     // Padding(send button) in the input's corner, and its cutout in the input's
