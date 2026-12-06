@@ -1,8 +1,13 @@
 import assert from "node:assert/strict";
+import { ptr } from "bun:ffi";
 import type { ControlClient, VirtCtrlInfo } from "./control.ts";
 import { pollUntil } from "./util.ts";
 import { choosePopupCommand, clickAt, moveTestCursor, waitForContextMenu } from "./win-automation.ts";
 import {
+  CB_GETCOUNT,
+  CB_GETLBTEXT,
+  CB_SETCURSEL,
+  CBN_SELCHANGE,
   clientToScreen,
   enumChildWindows,
   ES_MULTILINE,
@@ -23,6 +28,7 @@ import {
   postMessage,
   sendMessage,
   VK_ESCAPE,
+  WM_COMMAND,
   WM_KEYDOWN,
   WM_LBUTTONDOWN,
   WM_LBUTTONUP,
@@ -30,6 +36,41 @@ import {
 } from "./winapi.ts";
 
 const BM_CLICK = 0x00f5;
+const kNewSession = "+ New Session";
+
+function comboItems(combo: number): string[] {
+  return Array.from({ length: Number(sendMessage(combo, CB_GETCOUNT, 0, 0)) }, (_, i) => {
+    const value = Buffer.alloc(1024);
+    const count = Number(sendMessage(combo, CB_GETLBTEXT, i, ptr(value)));
+    return value.toString("utf16le", 0, count * 2);
+  });
+}
+
+function sessionCombo(panel: number): number {
+  let combo = 0;
+  enumChildWindows(panel, (hwnd) => {
+    if (getClassName(hwnd) !== "ComboBox" || comboItems(hwnd)[0] !== kNewSession) return true;
+    combo = hwnd;
+    return false;
+  });
+  if (!combo) throw new Error("Missing chat conversation dropdown");
+  return combo;
+}
+
+// the conversation dropdown's items after its "+ New Session" entry, and the selected one
+export function chatSessions(panel: number): { items: string[]; selected: string } {
+  const combo = sessionCombo(panel);
+  return { items: comboItems(combo).slice(1), selected: getControlText(combo) };
+}
+
+// picks a conversation by name, or "+ New Session"
+export function selectChatSession(panel: number, name: string): void {
+  const combo = sessionCombo(panel);
+  const idx = comboItems(combo).indexOf(name);
+  if (idx < 0) throw new Error("Missing conversation " + name);
+  sendMessage(combo, CB_SETCURSEL, idx, 0);
+  sendMessage(panel, WM_COMMAND, CBN_SELCHANGE << 16, combo);
+}
 
 export async function chatButton(client: ControlClient, panel: number, label: string) {
   const button = (await client.virtTree()).find(

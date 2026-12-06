@@ -120,6 +120,7 @@ struct AIChatTabState {
     Str workingDir;
     Vec<AIChatAttachment> attachments;
     str::Builder transcript;
+    bool transcriptEndsInText = false;
     StrVec citationSources;
     int restoredSources = 0;
     Vec<AIChatDraft> drafts;

@@ -3893,6 +3893,16 @@ static void ExecuteControlRequest(ControlRequest* req) {
                 AppendTestResult(req, 2, StrL("Chat WebView2 is not ready"));
                 break;
             }
+            if (str::Eq(StringArg(req, 0), StrL("eval-count"))) {
+                MainWindow* win = len(gWindows) > 0 ? gWindows[0] : nullptr;
+                WebviewWnd* view = win ? win->aiChatWebView : nullptr;
+                if (!view) {
+                    AppendTestResult(req, 2, StrL("no chat WebView"));
+                    break;
+                }
+                AppendTestResult(req, 0, fmt("%d", view->evalCount));
+                break;
+            }
 #endif
             if (str::Eq(StringArg(req, 0), StrL("background"))) {
                 // what the transcript shows until its page paints: rrggbb, or none

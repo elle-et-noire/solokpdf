@@ -108,11 +108,22 @@ static TempStr ChatDirectoryTemp(Str id) {
     return path::JoinTemp(GetAppDataDirTemp(), kChatStore, id);
 }
 
+// A streamed answer's deltas, a few characters each, extend one text event:
+// it is stored and resumed as one message, not thousands.
 void RecordChatEvent(AIChatTabState* chat, Str type, Str text, Str details) {
     if (!chat) return;
+    constexpr Str kTextEnd = StrL("\",\"details\":\"\"}");
+    bool isText = str::Eq(type, StrL("text")) && len(details) == 0;
+    if (isText && chat->transcriptEndsInText) {
+        chat->transcript.RemoveAt(len(chat->transcript) - len(kTextEnd), len(kTextEnd));
+        chat->transcript.Append(json::EscapeStrTemp(text));
+        chat->transcript.Append(kTextEnd);
+        return;
+    }
     if (len(chat->transcript) > 0) chat->transcript.AppendChar(',');
     chat->transcript.Append(fmt("{\"kind\":\"%s\",\"text\":\"%s\",\"details\":\"%s\"}", type, json::EscapeStrTemp(text),
                                 json::EscapeStrTemp(details)));
+    chat->transcriptEndsInText = isText;
 }
 
 static void SaveConversation(AIChatTabState* chat) {
@@ -159,6 +170,13 @@ static AIChatTabState* ReadConversation(Str path, Str id) {
     auto* chat = new AIChatTabState();
     chat->conversationId = str::Dup(id);
     Str kind, message;
+    // files saved before text events were merged hold one event per delta
+    str::Builder text;
+    auto flushText = [&]() {
+        if (len(text) == 0) return;
+        RestoreChatEvent(chat, StrL("text"), ToStr(text), {});
+        text.Reset();
+    };
     json::Reader reader(data);
     for (auto& value : reader) {
         auto* key = value.path;
@@ -176,9 +194,15 @@ static AIChatTabState* ReadConversation(Str path, Str id) {
         if (json::PathMatch(key, StrL("/apiMessages"))) chat->apiMessages.Append(value.value);
         if (json::PathMatch(key, StrL("/events"), StrL("*"), StrL("/kind"))) kind = value.value;
         if (json::PathMatch(key, StrL("/events"), StrL("*"), StrL("/text"))) message = value.value;
-        if (json::PathMatch(key, StrL("/events"), StrL("*"), StrL("/details")))
-            RestoreChatEvent(chat, kind, message, value.value);
+        if (!json::PathMatch(key, StrL("/events"), StrL("*"), StrL("/details"))) continue;
+        if (str::Eq(kind, StrL("text")) && len(value.value) == 0) {
+            text.Append(message);
+            continue;
+        }
+        flushText();
+        RestoreChatEvent(chat, kind, message, value.value);
     }
+    flushText();
     if (!reader.Ok() || !GetAIChatProvider(chat->provider)) {
         delete chat;
         return nullptr;
@@ -291,22 +315,18 @@ void UpdateAIChatScrollbar(MainWindow* win) {
     WebViewEval(win, js, false);
 }
 
+// The log from offset from, newline-separated JS commands, goes in one script:
+// replayChat renders each message once and scrolls once.
 static void ReplayChatLog(MainWindow* win, AIChatTabState* st, int from = 0) {
-    if (!st || len(st->chatLog) == 0) {
+    if (!st || len(st->chatLog) <= from) {
         return;
     }
     if (!win->aiChatWebView || !win->aiChatWebViewReady) {
         return;
     }
-    // the log is newline-separated JS commands
     Str log = ToStr(st->chatLog);
     Str rest(log.s + from, len(log) - from);
-    Str line;
-    while (str::NextLine(rest, line, rest)) {
-        if (len(line) > 0) {
-            win->aiChatWebView->Eval(str::DupTemp(line));
-        }
-    }
+    win->aiChatWebView->Eval(fmt("replayChat(() => {\n%s})", rest));
 }
 
 // --- Layout ---

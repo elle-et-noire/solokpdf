@@ -169,10 +169,13 @@ Run the conversation test through the hidden desktop in Debug and ASan. It
 uses a loopback API and generated PDFs to exercise sending from Home, restoring
 history, selecting fields for two PDFs, following citations and keeping a draft
 when a source closes. The Codex and Claude tests also exercise the CLI working
-folder and image transport with a mock executable.
+folder and image transport with a mock executable. The resume test opens a
+saved 200-turn conversation stored as streamed deltas and checks that it
+arrives in one script, in order, typeset and scrolled to the end.
 
 ```powershell
 bun tools/solokpdf/run-hidden.ts -- bun tests/ai-chat-conversations.ts --no-build
+bun tools/solokpdf/run-hidden.ts -- bun tests/ai-chat-resume.ts --no-build
 bun tools/solokpdf/run-hidden.ts -- bun tests/codex-provider.ts --no-build
 ```
 

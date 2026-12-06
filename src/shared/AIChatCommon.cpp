@@ -946,6 +946,9 @@ var chatProgress = document.getElementById('chat-progress');
 var chatProgressTimer;
 var currentBlock = null;
 var currentRaw = '';
+// a replayed log renders each message once, at its end, and scrolls once
+var chatReplaying = false;
+var currentStale = false;
 var chatViewId = 0;
 var pageSources = new Map();
 // attached PDFs by path, for citations that name a page by path
@@ -1474,11 +1477,28 @@ function appendText(text) {
     currentRaw = '';
   }
   currentRaw += text;
-  renderMessage(currentBlock, currentRaw, true);
+  currentStale = true;
+  if (!chatReplaying) renderCurrentBlock();
   restoreChatScroll(position);
 }
+function renderCurrentBlock() {
+  if (currentBlock && currentStale) renderMessage(currentBlock, currentRaw, true);
+  currentStale = false;
+}
 function flushBlock() {
+  renderCurrentBlock();
   currentBlock = null; currentRaw = '';
+}
+function replayChat(commands) {
+  var position = chatScrollPosition();
+  chatReplaying = true;
+  try {
+    commands();
+  } finally {
+    chatReplaying = false;
+    renderCurrentBlock();
+    restoreChatScroll(position);
+  }
 }
 function chatDuration(seconds) {
   var hours = Math.floor(seconds / 3600);
@@ -1516,17 +1536,20 @@ function finishChatTurn(label, seconds, time) {
 function clearChat(viewId = 0) {
   setChatProgress('');
   chatDiv.innerHTML = '';
+  currentStale = false;
   flushBlock();
   chatViewId = viewId;
   pageSources.clear();
   pdfSources.clear();
 }
 function chatScrollPosition() {
+  if (chatReplaying) return null;
   var view = document.scrollingElement;
   var remaining = view.scrollHeight - view.clientHeight - view.scrollTop;
   return remaining <= 1 ? null : view.scrollTop;
 }
 function restoreChatScroll(position) {
+  if (chatReplaying) return;
   var view = document.scrollingElement;
   view.scrollTop = position === null ? view.scrollHeight : position;
 }

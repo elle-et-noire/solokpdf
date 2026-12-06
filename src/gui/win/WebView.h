@@ -106,6 +106,8 @@ struct WebviewWnd : WindowBase {
     void Eval(Str js);
 #if IS_DEBUG
     bool EvalForTest(Str js, const Func1<Str>& done);
+    // scripts Eval() sent, for tests that count round trips
+    int evalCount = 0;
 #endif
     void SetHtml(Str html);
     void Init(Str js);

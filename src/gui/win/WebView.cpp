@@ -1563,6 +1563,9 @@ void WebviewWnd::Eval(Str js) {
     if (initFailed || len(js) == 0) {
         return;
     }
+#if IS_DEBUG
+    evalCount++;
+#endif
     if (!webview) {
         QueuePendingOp(PendingWebViewOp::Eval, js);
         return;
