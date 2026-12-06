@@ -548,7 +548,8 @@ static TempStr DpiResultTemp(Str action, int* exitCodeOut) {
     MainWindow* win = gWindows[0];
     int aiClose = 0;
     if (win->aiChatHeader && win->aiChatHeader->ChildrenCount() > 1) {
-        if (VirtCloseButton* b = AsVirtCloseButton(win->aiChatHeader->LayoutChildAt(1))) {
+        int last = win->aiChatHeader->ChildrenCount() - 1;
+        if (VirtCloseButton* b = AsVirtCloseButton(win->aiChatHeader->LayoutChildAt(last))) {
             aiClose = b->idealSize.dy;
         }
     }

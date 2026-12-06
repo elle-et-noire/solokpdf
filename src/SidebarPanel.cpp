@@ -37,7 +37,14 @@
 #include "SidebarPanel.h"
 
 constexpr int kViewIconDx = 16;
+#if defined(SOLOKPDF_PDFIUM)
+// icon tabs with room around the icon and soft corners, as Obsidian's (ADR-029)
+constexpr int kViewIconPad = 6;
+// the highlight's corners: a diameter, as FillRoundedRect takes it
+constexpr int kViewIconRound = 8;
+#else
 constexpr int kViewIconPad = 3;
+#endif
 
 static const char* ViewIcon(SidebarView v) {
     switch (v) {
@@ -581,6 +588,12 @@ static void UpdateViewIcons(SidebarPanel* p, int dpi) {
         SidebarView v = (SidebarView)i;
         Str svg = Str(ViewIcon(v));
         b->pixmap = GetCachedPixmapForSvg(svg, sz, sz);
+#if defined(SOLOKPDF_PDFIUM)
+        // muted at rest, in the text color when hovered (ADR-029)
+        b->pixmap = GetCachedPixmapForSvg(svg, sz, sz, ThemeMutedTextOn(ThemeChromeColor()));
+        b->pixmapHover = GetCachedPixmapForSvg(svg, sz, sz, ThemeWindowTextColor());
+        b->highlightRadius = DpiScaleByDpi(dpi, kViewIconRound);
+#endif
         b->pixmapDisabled = GetCachedPixmapForSvg(svg, sz, sz, ThemeWindowTextDisabledColor());
         Color selBg = ThemeSelectionBg(ThemeChromeColor());
         b->pixmapSelected =

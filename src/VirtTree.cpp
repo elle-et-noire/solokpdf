@@ -20,6 +20,12 @@
 #include "VirtTree.h"
 
 static constexpr u64 kTypeAheadTimeoutMs = 1000;
+// a row's height over its text; SolokPDF spaces rows as Obsidian does (ADR-029)
+#if defined(SOLOKPDF_PDFIUM)
+static constexpr int kRowPadDip = 10;
+#else
+static constexpr int kRowPadDip = 6;
+#endif
 
 struct VirtTree::Guard {
     VirtTree* tree;
@@ -480,7 +486,7 @@ bool VirtTree::Measure(int dpi) {
     DpiScope scope(host->native);
     if (dpi <= 0) dpi = DpiGetForHwnd(host->native);
     measureDpi = dpi;
-    state.rowDy = PlatformFontMeasureText(font, StrL("Ag")).dy + DpiScaleByDpi(dpi, 6);
+    state.rowDy = PlatformFontMeasureText(font, StrL("Ag")).dy + DpiScaleByDpi(dpi, kRowPadDip);
     VecReset(state.rowOffsets);
     metrics.Reset(len(state.nodes));
     return MeasureRows();
@@ -571,7 +577,7 @@ void VirtTree::LayoutRows(int viewport) {
     wrapWidth = viewport;
     state.rowOffsets[0] = 0;
     contentDx = 0;
-    int padding = DpiScaleByDpi(measureDpi, 6);
+    int padding = DpiScaleByDpi(measureDpi, kRowPadDip);
     // The drawing backend's line can be taller than gdi's, which rowDy is made
     // of: a one-line title keeps the row height every row has, more lines add
     // the backend's lines. Paint lets the last line into the bottom padding.
@@ -768,7 +774,16 @@ void VirtTree::Paint(VirtHostPaintEvent* ev) {
         if (!guard.tree || state.generation != generation || state.rowsGeneration != rowsGeneration ||
             measureGeneration != measure || !host->native)
             return;
+#if defined(SOLOKPDF_PDFIUM)
+        // a hovered or selected row is a soft rounded fill, apart from the next (ADR-029)
+        if (style.bgColor != bg) {
+            int inY = DpiScaleByDpi(measureDpi, 1);
+            Rect fill{row.x, row.y + inY, row.dx, row.dy - (2 * inY)};
+            ev->gfx->FillRoundedRect(fill, DpiScaleByDpi(measureDpi, 8), style.bgColor);
+        }
+#else
         if (style.bgColor != bg) ev->gfx->FillRect(row, style.bgColor);
+#endif
         if (style.markColor != kColorUnset) {
             // a pill at the leading edge, half a line tall (Fluent's list indicator)
             constexpr int kMarkDip = 3;
@@ -815,7 +830,7 @@ void VirtTree::Paint(VirtHostPaintEvent* ev) {
         u32 flags = rtl ? gfxTextRight | gfxTextRtl : gfxTextLeft;
         if (wrapText) {
             flags |= gfxTextWrap;
-            int pad = DpiScaleByDpi(measureDpi, 6) / 2;
+            int pad = DpiScaleByDpi(measureDpi, kRowPadDip) / 2;
             textRect.y += pad;
             textRect.dy -= pad;
         } else {
@@ -972,7 +987,7 @@ VirtTreeTestRow VirtTree::TestRow(int row) const {
         int textDy = gfx->MeasureWrappedHeight(state.model->Text(info.item), metrics.fonts[node], width);
         delete gfx;
         ReleaseDC(Hwnd(), dc);
-        int pad = DpiScaleByDpi(measureDpi, 6) / 2;
+        int pad = DpiScaleByDpi(measureDpi, kRowPadDip) / 2;
         info.overflow = textDy - (state.RowHeight(row) - pad);
     }
     return info;

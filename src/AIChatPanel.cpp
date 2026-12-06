@@ -565,10 +565,33 @@ static void StyleChatButton(VirtIconButton* button, const char* icon) {
     ApplyCtrlStyle(button, CtrlSurface::Chrome, DpiGet());
     button->pixmap = GetCachedPixmapForSvg(Str(icon), size, size, ThemeWindowTextColor(), bg);
     button->pixmapDisabled = GetCachedPixmapForSvg(Str(icon), size, size, ThemeWindowTextDisabledColor(), bg);
+#if defined(SOLOKPDF_PDFIUM)
+    // muted at rest, in the text color when hovered (ADR-029)
+    button->pixmapHover = button->pixmap;
+    button->pixmap = GetCachedPixmapForSvg(Str(icon), size, size, ThemeMutedTextOn(bg), bg);
+#endif
 }
+
+#if defined(SOLOKPDF_PDFIUM)
+static void StyleChatTab(VirtIconButton* tab) {
+    int size = RoundUp(DpiScale(16), 4);
+    Color selBg = ThemeSelectionBg(ThemeChromeColor());
+    tab->padding = DpiScaledInsets(6, 6);
+    tab->highlightRadius = DpiScale(8);
+    tab->pixmapSelected =
+        GetCachedPixmapForSvg(Str(gIconAIChat), size, size, ThemeSelectionText(selBg, ThemeWindowTextColor()), selBg);
+    tab->pixmap = tab->pixmapSelected;
+    tab->SetColor(kColIconBtnBgSelected, selBg);
+}
+#endif
 
 static void UpdateChatIcons(MainWindow* win) {
     DpiSetFromHwnd(win->hwndAiChatBox);
+#if defined(SOLOKPDF_PDFIUM)
+    if (auto* tab = win->aiChatHeader ? AsVirtIconButton(win->aiChatHeader->LayoutChildAt(0)) : nullptr) {
+        StyleChatTab(tab);
+    }
+#endif
     const char* rename = str::Eq(win->aiChatRenameBtn->name, kChatSaveName) ? gIconSave : gIconEditAnnotations;
     StyleChatButton(win->aiChatRenameBtn, rename);
     StyleChatButton(win->aiChatDetailsBtn, gIconHelpCircle);
@@ -3124,6 +3147,10 @@ void UpdateAIChatTheme(MainWindow* win) {
     }
     Color panelCol = ThemeChromeColor();
     Color txtCol = ThemeWindowTextColor();
+#if defined(SOLOKPDF_PDFIUM)
+    // a muted section header, as Obsidian's (ADR-029)
+    if (win->aiChatLabel) win->aiChatLabel->SetColor(kColText, ThemeMutedTextOn(panelCol));
+#endif
     if (win->aiChatAttachPage) win->aiChatAttachPage->SetColors(txtCol, panelCol);
     if (win->aiChatPageImages) win->aiChatPageImages->SetColors(txtCol, panelCol);
     // the panel is created after the frame-wide dark mode pass, so its
@@ -3164,6 +3191,19 @@ void CreateAIChatPanel(MainWindow* win) {
     auto header = NewLabelWithClose(win->hwndAiChatBox, labelFont, MkFunc0(CloseAIChatPanelFromLabel, win));
     win->aiChatLabel = header.label;
     win->aiChatHeader = header.box;
+#if defined(SOLOKPDF_PDFIUM)
+    // the panel's one icon tab, as the sidebar's views have (ADR-029)
+    {
+        auto* tab = new VirtIconButton();
+        tab->isSelected = true;
+        tab->SetFlag(vwfNoHitTest, true);
+        HBox* box = header.box;
+        box->AddChild(tab);
+        boxElementInfo e = box->children[len(box->children) - 1];
+        VecRemoveAt(box->children, len(box->children) - 1);
+        VecInsertAt(box->children, 0, e);
+    }
+#endif
 
     // session combo
     {
@@ -3434,7 +3474,8 @@ void UpdateAIChatDpi(MainWindow* win, int dpi) {
     StyleChatControls(win);
     UpdateChatIcons(win);
     if (win->aiChatHeader && win->aiChatHeader->ChildrenCount() > 1) {
-        ApplyLabelWithCloseDpi(win->aiChatLabel, AsVirtCloseButton(win->aiChatHeader->LayoutChildAt(1)), dpi);
+        int last = win->aiChatHeader->ChildrenCount() - 1;
+        ApplyLabelWithCloseDpi(win->aiChatLabel, AsVirtCloseButton(win->aiChatHeader->LayoutChildAt(last)), dpi);
     }
     RelayoutAIChatPanel(win);
     HwndInvalidate(win->hwndAiChatBox, true);
