@@ -46,6 +46,7 @@ bool AIChatTakesTab(MainWindow* win, HWND hwnd);
 void UpdateAIChatTheme(MainWindow* win);
 void UpdateAIChatDpi(MainWindow* win, int dpi);
 void RelayoutAIChatPanel(MainWindow* win);
+int AIChatMinDy(MainWindow* win, int dx);
 
 gpui::El* AIChatPanelBuild(MainWindow* win, gpui::Ctx* cx);
 void AIChatTick(MainWindow* win, int elapsedMs);

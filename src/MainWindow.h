@@ -406,7 +406,7 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
     VirtSplitter* aiChatSplitter = nullptr;
     // between the document and the AI chat panel under it
     VirtSplitter* aiChatBelowSplitter = nullptr;
-    // VBox(label, session combo, webview slot, input row, options row);
+    // Padding(VBox(label, session combo, webview slot, input row, options row));
     // owns those controls and lays them out in hwndAiChatBox
     ILayout* aiChatLayout = nullptr;
     // the webview is created lazily; this spacer reserves its area in the layout

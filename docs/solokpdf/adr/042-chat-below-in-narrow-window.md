@@ -19,7 +19,8 @@ SolokPDF Win32 の閲覧画面は、左にサイドバー、中央に本文、�
 AI Chat は、本文の 480 DIP と、AI Chat と表示中のサイドバーのそれぞれ 150 DIP が横に並ぶ間は本文の右に置く。並ばない窓では本文の下に、本文と同じ幅で置き、サイドバーは左に残す。窓を広げれば自動で右に戻す。
 
 - 右に戻すのは、窓の幅が下に移った境目より 48 DIP 広くなってからとする。境目の幅で配置が行き来しないためである。
-- 本文と下の AI Chat の間に横の分割線を置き、ドラッグで高さを変える。高さは設定 `AIChatPanelDy` に保存し、右に置くときの幅 `AIChatSidebarDx` とは別に保つ。AI Chat と本文は、それぞれ少なくとも 160 DIP の高さを残す。
+- 本文と下の AI Chat の間に横の分割線を置き、ドラッグで高さを変える。高さは設定 `AIChatPanelDy` に保存し、右に置くときの幅 `AIChatSidebarDx` とは別に保つ。AI Chat と本文は、それぞれ少なくとも 160 DIP の高さを残し、AI Chat にはその操作部品が収まる高さも残す。分割線は線を描かず、縦の分割線と同じくリサイズのカーソルとホバーの色で示す（[ADR-028 の決定](028-draw-chrome-as-canvas.md#決定)）。
+- AI Chat は右でも下でも、操作部品と窓や本文との間に、すべての辺で同じ余白を置く。
 - 配置を移すときは同じパネルを動かし、入力中の文、フォーカス、会話を保つ。会話を末尾まで読んでいれば、移した後も末尾を表示する。
 - サイドバーと AI Chat は幅を取り合わないため、後から開いたパネルを残してもう一方を隠す規則は廃止する。
 
@@ -43,12 +44,16 @@ AI Chat は、本文の 480 DIP と、AI Chat と表示中のサイドバーの�
 - 狭い窓で目次の幅を調整する規則。この ADR が AI Chat の部分を置き換えた。 [ADR-024 の決定](024-align-reader-controls.md#決定)
 - 閲覧画面を Zotero と Obsidian にそろえる方針。 [ADR-029 の決定](029-follow-zotero-and-obsidian.md#決定)
 - AI Chat のパネルの見出し。 [ADR-039 の決定](039-chat-panel-without-header.md#決定)
+- 分割線を線で描かない方針。 [ADR-028 の決定](028-draw-chrome-as-canvas.md#決定)
 
 ## 参照
 
 2026-12-07 に Win32 Debug 版を非表示デスクトップで Light、100%、Outline と AI Chat を開いた状態で幅 1300 と 760 px を撮影し、狭い幅で AI Chat が本文の下に、本文と同じ幅で置かれ、Outline が左に残ることを確かめた。次のテストが成功することを確かめた。 [side-panels-narrow.ts](../../../tests/side-panels-narrow.ts) · [ai-chat-narrow-wrap.ts](../../../tests/ai-chat-narrow-wrap.ts)
 
-- 配置の判定と大きさ。`ChatGoesBelow`、`ChatBelowDy`、`RelayoutFrame`、`OnAIChatBelowSplitterMove`。 [SumatraPDF.cpp](../../../src/SumatraPDF.cpp)
+同日の撮影で、下の AI Chat の部品が窓の右端に接し、最小の高さでは下の行が窓の下端で切れていたため、余白と最小の高さを加えた。[side-panels-narrow.ts](../../../tests/side-panels-narrow.ts) が余白、分割線のホバー、縮めても会話の末尾を保つことを確かめる。
+
+- 配置の判定と大きさ。`ChatGoesBelow`、`ChatBelowDy`、`ChatBelowMinDy`、`RelayoutFrame`、`OnAIChatBelowSplitterMove`。 [SumatraPDF.cpp](../../../src/SumatraPDF.cpp)
+- 余白 `StyleChatControls`、部品の高さ `AIChatMinDy`。 [AIChatPanel.cpp](../../../src/AIChatPanel.cpp)
 - 高さの保存 `AIChatUpdatePanelDy`、会話の末尾を保つ処理。 [AIChatCommon.cpp](../../../src/shared/AIChatCommon.cpp)
 - 設定 `AIChatPanelDy`。 [gen-settings.ts](../../../cmd/gen-settings.ts)
 - 現行仕様。 [features.md](../features.md)

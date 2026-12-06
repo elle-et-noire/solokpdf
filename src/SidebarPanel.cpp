@@ -641,18 +641,16 @@ static LRESULT CALLBACK WndProcSidebarPanel(HWND hwnd, UINT msg, WPARAM wp, LPAR
 
 // room around a view's search field and tree (DIP): the field reads as a
 // field, not a band across the sidebar, and rows don't touch its edges
-constexpr int kItemPadX = 6;
-
 ILayout* PadSidebarItem(ILayout* item, HWND parent) {
     int dpi = DpiGetForHwnd(parent);
-    int dx = DpiScaleByDpi(dpi, kItemPadX);
+    int dx = DpiScaleByDpi(dpi, kSidebarPadX);
     int dy = DpiScaleByDpi(dpi, kSidebarPadY);
     return new Padding(item, Insets{dy, dx, dy, dx});
 }
 
 ILayout* PadSidebarTree(ILayout* item, HWND parent) {
     int dpi = DpiGetForHwnd(parent);
-    int dx = DpiScaleByDpi(dpi, kItemPadX);
+    int dx = DpiScaleByDpi(dpi, kSidebarPadX);
     int dy = DpiScaleByDpi(dpi, kSidebarPadY);
     return new Padding(item, Insets{dy, dx, 0, dx});
 }

@@ -3404,6 +3404,14 @@ void RelayoutAIChatPanel(MainWindow* win) {
     }
 }
 
+// the height the panel's controls take at width dx, with no room for the transcript
+int AIChatMinDy(MainWindow* win, int dx) {
+    if (!win || !win->aiChatLayout) {
+        return 0;
+    }
+    return win->aiChatLayout->MinIntrinsicHeight(dx);
+}
+
 // --- Lazy WebView2 init ---
 
 static Color ChatPageBgColor(MainWindow* win) {
@@ -3779,6 +3787,9 @@ static void StyleChatControls(MainWindow* win) {
     PlatformFont* font = GetAppFontForDpi(dpi);
     ApplyCtrlStyle(win->aiChatRemoveImage, CtrlSurface::Chrome, font, dpi);
     SetLayoutGaps(win->aiChatLayout, DpiScaleByDpi(dpi, kCtrlGapDip), DpiScaleByDpi(dpi, kCtrlRowGapDip));
+    // the same on every side, beside the document or under it (ADR-042)
+    int pad = DpiScaleByDpi(dpi, kSidebarPadX);
+    ((Padding*)win->aiChatLayout)->insets = Insets{pad, pad, pad, pad};
 }
 
 void UpdateAIChatTheme(MainWindow* win) {
@@ -3979,7 +3990,8 @@ void CreateAIChatPanel(MainWindow* win) {
         actions->AddChild(win->aiChatApprovalCombo);
         actions->AddChild(win->aiChatPermissionNotice);
         vbox->AddChild(actions);
-        win->aiChatLayout = vbox;
+        // StyleChatControls() sets the room to the panel's edges
+        win->aiChatLayout = new Padding(vbox, Insets{});
     }
 
     // initialize provider-specific parts (default: Claude)

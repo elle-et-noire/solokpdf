@@ -7517,14 +7517,20 @@ static bool ChatGoesBelow(MainWindow* win, int frameDx, bool laySidebar) {
     return frameDx < need;
 }
 
-// the height chosen for the panel under the document; the document keeps kChatBelowMinDip
-static int ChatBelowDy(MainWindow* win, int contentDy) {
+// the least height of the panel under the document: kChatBelowMinDip, or
+// what its controls take at width dx, so none is cut off at the window's edge
+static int ChatBelowMinDy(MainWindow* win, int dx) {
+    return std::max(DpiScale(kChatBelowMinDip), AIChatMinDy(win, dx));
+}
+
+// the height chosen for the panel under the document, dx wide; the document keeps kChatBelowMinDip
+static int ChatBelowDy(MainWindow* win, int contentDy, int dx) {
     if (win->aiChatDy <= 0) {
         win->aiChatDy = contentDy * 2 / 5;
     }
-    int minDy = DpiScale(kChatBelowMinDip);
-    int maxDy = std::max(contentDy - kSplitterDx - std::min(minDy, contentDy / 2), 0);
-    return limitValue(win->aiChatDy, std::min(minDy, maxDy), maxDy);
+    int docMinDy = DpiScale(kChatBelowMinDip);
+    int maxDy = std::max(contentDy - kSplitterDx - std::min(docMinDy, contentDy / 2), 0);
+    return limitValue(win->aiChatDy, std::min(ChatBelowMinDy(win, dx), maxDy), maxDy);
 }
 
 void UpdateSidePanelButtons(MainWindow* win) {
@@ -7820,7 +7826,8 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
 
     win->sidebarSlot->dx = sidebarDxApplied;
     win->aiChatSlot->dx = aiChatDx;
-    win->aiChatBelowSlot->dy = chatBelow ? ChatBelowDy(win, contentDy) : 0;
+    int columnDx = rc.dx - (laySidebar ? sidebarDxApplied + kSplitterDx : 0);
+    win->aiChatBelowSlot->dy = chatBelow ? ChatBelowDy(win, contentDy, columnDx) : 0;
     if (win->frameLayout) {
         win->frameLayout->rtl = SidebarOnRightLayout();
     }
@@ -9354,8 +9361,7 @@ static void OnAIChatBelowSplitterMove(VirtSplitter::MoveEvent* ev) {
     Rect panel = win->aiChatBelowSlot->lastBounds;
     int y = HwndGetCursorPos(win->hwndFrame).y;
     int dy = panel.y + panel.dy - y - kSplitterDx;
-    int minDy = DpiScale(kChatBelowMinDip);
-    if (dy < minDy || y - doc.y < minDy) {
+    if (dy < ChatBelowMinDy(win, panel.dx) || y - doc.y < DpiScale(kChatBelowMinDip)) {
         ev->resizeAllowed = false;
         return;
     }
