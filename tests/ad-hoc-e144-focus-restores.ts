@@ -383,7 +383,7 @@ export async function testit(): Promise<void> {
       check((await advSettings(client, "state")).includes("editing=0"), "the value edit is still open");
     });
 
-    const advWnd = topWindow(pid, "Advanced Settings");
+    const advWnd = topWindow(pid, "Settings");
     await step("Advanced Settings edit: another app takes the focus, back with the dialog", async () => {
       check((await advSettings(client, "edit")).includes("editing=1"), "the value edit did not open");
       await focusState(client, "away");
@@ -432,7 +432,7 @@ export async function testit(): Promise<void> {
     // the loss closes the list; the posted close and the combo's end leave the focus there
     await step("Advanced Settings drop-down: another app takes the focus", async () => {
       await clickTop(client, advWnd);
-      const res = await client.request(ControlCommand.TestAdvSettingsRows, ["open-choice", 0]);
+      const res = await client.request(ControlCommand.TestAdvSettingsRows, ["open-choice", 1]);
       check(res[0] === 0, `the drop-down did not open: ${res[1]}`);
       await focusState(client, "away");
       checkAway(await settled(client), "after the loss");

@@ -16,21 +16,24 @@ export async function testit(): Promise<void> {
   const { proc, client, frame } = await launchControlled(["-appdata", dir], { saveSettings: true });
   try {
     sendCommand(frame, cmdId("CmdOptions"));
-    const dialog = await waitToolWindow(client, proc.pid!, "advanced-settings", { title: "Advanced Settings" });
+    const dialog = await waitToolWindow(client, proc.pid!, "advanced-settings", { title: "Settings" });
     if (!dialog) throw new Error("Settings dialog did not open");
 
+    // indexes in Commonly used (kCommonNames)
+    const HISTORY = 5;
+    const RESTORE = 6;
     const toggle = async (idx: number) => {
       const res = await client.request(ControlCommand.TestAdvSettingsRows, ["toggle-common", idx]);
       return String(res[1]);
     };
-    if (!(await toggle(7)).includes("RestoreSession=false"))
+    if (!(await toggle(RESTORE)).includes("RestoreSession=false"))
       throw new Error("Restore option changed while file history was disabled");
-    if (!(await toggle(6)).includes("RememberOpenedFiles=true")) throw new Error("File history did not enable");
-    if (!(await toggle(7)).includes("RestoreSession=true")) throw new Error("Restore option did not toggle");
-    if (!(await toggle(6)).includes("RememberOpenedFiles=false")) throw new Error("File history did not disable");
-    if (!(await toggle(7)).includes("RestoreSession=true"))
+    if (!(await toggle(HISTORY)).includes("RememberOpenedFiles=true")) throw new Error("File history did not enable");
+    if (!(await toggle(RESTORE)).includes("RestoreSession=true")) throw new Error("Restore option did not toggle");
+    if (!(await toggle(HISTORY)).includes("RememberOpenedFiles=false")) throw new Error("File history did not disable");
+    if (!(await toggle(RESTORE)).includes("RestoreSession=true"))
       throw new Error("Restore option changed while file history was disabled");
-    await toggle(6);
+    await toggle(HISTORY);
     await client.request(ControlCommand.TestAdvSettingsRows, ["close", 0]);
     await sleep(500);
 

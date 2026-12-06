@@ -659,7 +659,7 @@ struct CustomAIProvider : AIChatProvider {
         generatesSessionId = true;
     }
     TempStr TitleTemp() override { return str::DupTemp(gSettings->customAI.name); }
-    TempStr NotInstalledInstructionTemp() override { return StrL("Configure CustomAI in Advanced Settings."); }
+    TempStr NotInstalledInstructionTemp() override { return StrL("Configure CustomAI in Settings."); }
     bool IsInstalled() override { return true; }
     TempStr FindExecutableTemp() override { return {}; }
     void BuildModelsList(StrVec& models) override {

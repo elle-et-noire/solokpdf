@@ -27,6 +27,7 @@
 // fonts (px at 96 dpi)
 constexpr int kNameFontPx = 14;
 constexpr int kDescFontPx = 12;
+constexpr int kNoteFontPx = 11;
 constexpr int kValueFontPx = 13;
 constexpr int kTitleFontPx = 20;
 constexpr int kGroupFontPx = 14;
@@ -60,6 +61,14 @@ static PlatformFont* DescFont() {
 
 PlatformFont* PageValueFont() {
     return DlgUiFont(kValueFontPx);
+}
+
+static PlatformFont* NoteFont() {
+    return DlgUiFont(kNoteFontPx);
+}
+
+static Str RestartLabel() {
+    return Tr("Restart required");
 }
 
 static Str EditFileLabel() {
@@ -127,9 +136,12 @@ int MeasurePageRow(Gfx* gfx, const PageRow& row, const PageRowCtx& ctx, int widt
     Size ctrl = CtrlSize(gfx, item, ctx, width, &columnDx);
     int textDx = std::max(width - columnDx - Dip(ctx, kCtrlGapDx), 1);
     int dy = gfx->MeasureText(StrL("Ag"), NameFont()).dy;
-    Str desc = SettingDescTemp(item);
+    Str desc = SettingDescription(item);
     if (len(desc) > 0) {
         dy += Dip(ctx, kDescGapDy) + gfx->MeasureWrappedHeight(desc, DescFont(), textDx);
+    }
+    if (SettingNeedsRestart(item)) {
+        dy += Dip(ctx, kDescGapDy) + gfx->MeasureText(RestartLabel(), NoteFont()).dy;
     }
     Str error = ErrorFor(item, row, ctx);
     if (len(error) > 0) {
@@ -161,11 +173,17 @@ PageRowParts LayoutPageRow(Gfx* gfx, const PageRow& row, const PageRowCtx& ctx, 
     int nameDy = gfx->MeasureText(StrL("Ag"), NameFont()).dy;
     p.name = {text.x, text.y, text.dx, nameDy};
     int y = p.name.Bottom();
-    Str desc = SettingDescTemp(item);
+    Str desc = SettingDescription(item);
     if (len(desc) > 0) {
         y += Dip(ctx, kDescGapDy);
         int dy = gfx->MeasureWrappedHeight(desc, DescFont(), textDx);
         p.desc = {text.x, y, text.dx, dy};
+        y += dy;
+    }
+    if (SettingNeedsRestart(item)) {
+        y += Dip(ctx, kDescGapDy);
+        int dy = gfx->MeasureText(RestartLabel(), NoteFont()).dy;
+        p.restart = {text.x, y, text.dx, dy};
         y += dy;
     }
     Str error = ErrorFor(item, row, ctx);
@@ -284,7 +302,10 @@ void DrawPageRow(Gfx* gfx, const PageRow& row, const PageRowCtx& ctx, Rect rc, b
         gfx->DrawText(label, p.name, nameFlags, NameFont(), text);
     }
     if (!p.desc.IsEmpty()) {
-        gfx->DrawText(SettingDescTemp(item), p.desc, TextFlags(ctx, gfxTextWrap), DescFont(), ctx.muted);
+        gfx->DrawText(SettingDescription(item), p.desc, TextFlags(ctx, gfxTextWrap), DescFont(), ctx.muted);
+    }
+    if (!p.restart.IsEmpty()) {
+        gfx->DrawText(RestartLabel(), p.restart, TextFlags(ctx, gfxTextEllipsis), NoteFont(), ctx.muted);
     }
     if (!p.error.IsEmpty()) {
         Rect band = p.error;

@@ -35,13 +35,13 @@ export async function testit(): Promise<void> {
         let found = false;
         enumWindows((hwnd) => {
           if (hwnd === frame || getWindowPid(hwnd) !== proc.pid || !isWindowVisible(hwnd)) return true;
-          found = getWindowText(hwnd) === "Advanced Settings";
+          found = getWindowText(hwnd) === "Settings";
           return !found;
         });
         return found;
       },
       Boolean,
-      { error: "Advanced Settings did not open" },
+      { error: "Settings did not open" },
     );
     await sleep(300);
     const res = await client.request(ControlCommand.TestThemeWindows, ["text-trims"]);

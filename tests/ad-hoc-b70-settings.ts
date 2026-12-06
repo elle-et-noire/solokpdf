@@ -125,16 +125,19 @@ async function check(engine: string): Promise<void> {
     await client.request(ControlCommand.TestFocusState, ["page-edit"]);
     if (getClassName(getFocusedHwnd(frame)) !== "Edit") throw new Error("Page box was not focused");
     await pressSettings(client, proc.pid!, frame);
-    for (const name of ["CmdOptions", "CmdAdvancedSettings"]) {
+    // one palette entry opens Settings: CmdAdvancedSettings would repeat CmdOptions
+    for (const [name, vis] of [
+      ["CmdOptions", "vis=show"],
+      ["CmdAdvancedSettings", "vis=hide"],
+    ]) {
       const visibility = await client.request(ControlCommand.TestCommandVisibility, [name, "palette"]);
-      if (!String(visibility[1]).includes("vis=show"))
-        throw new Error(`${name} missing from palette: ${visibility[1]}`);
+      if (!String(visibility[1]).includes(vis)) throw new Error(`${name} palette ${visibility[1]}, want ${vis}`);
     }
     const binding = await client.request(ControlCommand.TestShortcutsDialog, ["resolve", "", "ctrl+,"]);
     if (binding[1] !== "CmdOptions") throw new Error(`Ctrl+, resolved to ${binding[1]}`);
     const pressed = await client.request(ControlCommand.TestShortcutsDialog, ["press", "", "ctrl+,"]);
     if (pressed[1] !== "CmdOptions") throw new Error(`Ctrl+, ran ${pressed[1]}`);
-    let dialog = await waitToolWindow(client, proc.pid!, "advanced-settings", { title: "Advanced Settings" });
+    let dialog = await waitToolWindow(client, proc.pid!, "advanced-settings", { title: "Settings" });
     if (!dialog) throw new Error("Settings screen did not open");
 
     const common = await adv(client, "common");
@@ -156,20 +159,20 @@ async function check(engine: string): Promise<void> {
     if (legacyCheck && (common + (await adv(client, "common-values"))).includes("CheckForUpdates")) {
       throw new Error("Settings exposes the update preference");
     }
-    if (!(await adv(client, "choices", 0)).includes("Page Aspect"))
+    if (!(await adv(client, "choices", 1)).includes("Page Aspect"))
       throw new Error("Layout choices missing Page Aspect");
-    if (!(await adv(client, "choices", 1)).includes("Fit Page")) throw new Error("Zoom choices missing Fit Page");
-    const editors = (await adv(client, "choices", 8)).trim().split("\n").filter(Boolean);
+    if (!(await adv(client, "choices", 2)).includes("Fit Page")) throw new Error("Zoom choices missing Fit Page");
+    const editors = (await adv(client, "choices", 12)).trim().split("\n").filter(Boolean);
     if (!editors.length) console.log("No detected inverse-search editor; detected-editor check skipped");
     if (editors.length && !(await adv(client, "common-values")).includes(`InverseSearchCmdLine=${editors[0]}\n`))
       throw new Error("Detected editor is not displayed before opening its dropdown");
     await adv(client, "test-editor");
     if (!(await adv(client, "common-values")).includes("InverseSearchCmdLine=test-detected-editor %f:%l\n"))
       throw new Error("Detected editor was not displayed");
-    if (!(await adv(client, "choices", 8)).startsWith("test-detected-editor %f:%l\n"))
+    if (!(await adv(client, "choices", 12)).startsWith("test-detected-editor %f:%l\n"))
       throw new Error("Detected editor was not offered");
     // a change applies and saves at once, with the detected editor shown for an empty command
-    if (!(await adv(client, "toggle-common", 2)).includes("ShowToc=false")) throw new Error("ShowToc did not toggle");
+    if (!(await adv(client, "toggle-common", 3)).includes("ShowToc=false")) throw new Error("ShowToc did not toggle");
     const preferences = await saved(settings, /InverseSearchCmdLine\s*=\s*test-detected-editor %f:%l/);
     if (!/^ShowToc\s*=\s*false$/m.test(preferences)) throw new Error("ShowToc was not saved at once");
     if (legacyCheck && !/^CheckForUpdates\s*=\s*true$/m.test(preferences)) {
@@ -178,7 +181,7 @@ async function check(engine: string): Promise<void> {
     await adv(client, "close");
     await sleep(100);
     await client.request(ControlCommand.TestInvokeCommand, ["CmdOptions"]);
-    dialog = await waitToolWindow(client, proc.pid!, "advanced-settings", { title: "Advanced Settings" });
+    dialog = await waitToolWindow(client, proc.pid!, "advanced-settings", { title: "Settings" });
     if (!dialog) throw new Error("Settings did not reopen");
     if (!(await adv(client, "common-values")).includes("ShowToc=false"))
       throw new Error("ShowToc did not stay changed after closing");
@@ -203,13 +206,13 @@ async function check(engine: string): Promise<void> {
       (v) => v.includes("ShowToc=true"),
       { error: "Settings context menu did not restore ShowToc" },
     );
-    if (!(await adv(client, "toggle-common", 3)).includes("RememberStatePerDocument=false"))
+    if (!(await adv(client, "toggle-common", 7)).includes("RememberStatePerDocument=false"))
       throw new Error("Per-document state did not toggle");
-    await adv(client, "toggle-common", 3);
-    await adv(client, "toggle-common", 9);
+    await adv(client, "toggle-common", 7);
+    await adv(client, "toggle-common", 11);
     if ((await adv(client, "common")).includes("InverseSearchCmdLine"))
       throw new Error("Inverse search stayed visible with TeX enhancements off");
-    await adv(client, "toggle-common", 9);
+    await adv(client, "toggle-common", 11);
     if (!(await adv(client, "common")).includes("InverseSearchCmdLine"))
       throw new Error("Inverse search did not return with TeX enhancements on");
 
@@ -235,24 +238,24 @@ async function check(engine: string): Promise<void> {
     await sleep(100);
     const vim = await client.request(ControlCommand.TestVimKeys, ["key", "Ctrl+,"]);
     if (vim[0] !== 0) throw new Error(`Vim Ctrl+, failed: ${vim[1]}`);
-    if (!(await waitToolWindow(client, proc.pid!, "advanced-settings", { title: "Advanced Settings" })))
+    if (!(await waitToolWindow(client, proc.pid!, "advanced-settings", { title: "Settings" })))
       throw new Error("Vim Ctrl+, did not open the settings screen");
     await adv(client, "esc");
     await sleep(100);
     const advanced = await client.request(ControlCommand.TestInvokeCommand, ["CmdAdvancedSettings"]);
     if (advanced[0] !== 0) throw new Error(`CmdAdvancedSettings failed: ${advanced[1]}`);
-    if (!(await waitToolWindow(client, proc.pid!, "advanced-settings", { title: "Advanced Settings" })))
+    if (!(await waitToolWindow(client, proc.pid!, "advanced-settings", { title: "Settings" })))
       throw new Error("CmdAdvancedSettings did not open the settings screen");
 
-    if (!(await adv(client, "toggle-common", 7)).includes("RestoreSession=true"))
+    if (!(await adv(client, "toggle-common", 6)).includes("RestoreSession=true"))
       throw new Error("RestoreSession did not toggle");
-    if (!(await adv(client, "toggle-common", 6)).includes("RememberOpenedFiles=false"))
+    if (!(await adv(client, "toggle-common", 5)).includes("RememberOpenedFiles=false"))
       throw new Error("RememberOpenedFiles did not toggle");
-    if (!(await adv(client, "toggle-common", 7)).includes("RestoreSession=true"))
+    if (!(await adv(client, "toggle-common", 6)).includes("RestoreSession=true"))
       throw new Error("Disabled RestoreSession changed");
-    if (!(await adv(client, "toggle-common", 3)).includes("RememberStatePerDocument=true"))
+    if (!(await adv(client, "toggle-common", 7)).includes("RememberStatePerDocument=true"))
       throw new Error("Disabled per-document state changed");
-    const disabled = await adv(client, "disabled-paths", 7);
+    const disabled = await adv(client, "disabled-paths", 6);
     if (
       disabled.trim().split("\n").length < 2 ||
       disabled
@@ -265,14 +268,14 @@ async function check(engine: string): Promise<void> {
     if (!(await adv(client, "type-zoom", 175)).includes("DefaultZoom=175")) throw new Error("Typed zoom did not apply");
     if (!(await adv(client, "type-zoom", 0)).includes("DefaultZoom=175"))
       throw new Error("Invalid zoom changed the value");
-    if (!(await adv(client, "choose-common", 0)).includes("DefaultDisplayMode=page aspect"))
+    if (!(await adv(client, "choose-common", 1)).includes("DefaultDisplayMode=page aspect"))
       throw new Error("Layout choice did not apply");
-    if (!(await adv(client, "choose-common", 1)).includes("DefaultZoom=fit width"))
+    if (!(await adv(client, "choose-common", 2)).includes("DefaultZoom=fit width"))
       throw new Error("Zoom choice did not apply");
     const values = await adv(client, "common-values");
     if (!values.includes("DefaultDisplayMode=Page Aspect\n") || !values.includes("DefaultZoom=Fit Width\n"))
       throw new Error(`Selected values do not match choices: ${values}`);
-    if (!(await adv(client, "choose-common", 8)).includes("InverseSearchCmdLine=test-editor %f:%l"))
+    if (!(await adv(client, "choose-common", 12)).includes("InverseSearchCmdLine=test-editor %f:%l"))
       throw new Error("Inverse search text did not apply");
     await adv(client, "close");
     const text = await saved(settings, /RememberOpenedFiles\s*=\s*false/);
@@ -320,7 +323,7 @@ async function checkTranslatedSettings(): Promise<void> {
         const match = /^(\S+) (\d+) (\d+)$/.exec(line);
         if (!match || Number(match[2]) > Number(match[3])) throw new Error(`Clipped German label at 150%: ${line}`);
       }
-      const choices = (await adv(client, "choices", 0)).split("\n");
+      const choices = (await adv(client, "choices", 1)).split("\n");
       const values = await adv(client, "common-values");
       if (!choices[5] || choices[5] === "Continuous Facing" || !values.includes(`DefaultDisplayMode=${choices[5]}\n`))
         throw new Error(`Translated selection differs from dropdown: ${values}`);
@@ -352,7 +355,7 @@ async function checkSolokSettings(): Promise<void> {
     String((await client.request(ControlCommand.TestThemeWindows, []))[1]).split("\n")[0]!;
   const open = async (cmd = "CmdOptions") => {
     sendCommand(frame, cmdId(cmd));
-    return waitToolWindow(client, proc.pid!, "advanced-settings", { title: "Advanced Settings" });
+    return waitToolWindow(client, proc.pid!, "advanced-settings", { title: "Settings" });
   };
   const close = async (dialog: number) => {
     await adv(client, "close");
@@ -378,9 +381,9 @@ async function checkSolokSettings(): Promise<void> {
     postMessage(dialog, WM_LBUTTONDOWN, MK_LBUTTON, packCoords(x, y));
     postMessage(dialog, WM_LBUTTONUP, 0, packCoords(x, y));
   };
-  const theme = 10;
-  const picker = 11;
-  const vim = 12;
+  const theme = 0;
+  const picker = 9;
+  const vim = 8;
   try {
     const original = await paletteColors();
     assert.deepEqual(await client.request(ControlCommand.TestShortcutsDialog, ["press", "", "Ctrl+F12"]), [

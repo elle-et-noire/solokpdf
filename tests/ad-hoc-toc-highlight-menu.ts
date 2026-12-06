@@ -271,7 +271,7 @@ async function checkLive(pdf: string) {
     await finishMenu(await menuItem(frame, header, headerX, 8, false, client), "escape");
 
     sendCommand(frame, cmdId("CmdAdvancedSettings"));
-    const dialog = await waitToolWindow(client, proc.pid!, "advanced-settings", { title: "Advanced Settings" });
+    const dialog = await waitToolWindow(client, proc.pid!, "advanced-settings", { title: "Settings" });
     const filter = findChildWindow(dialog, "Edit");
     assert.ok(filter, "settings search field missing");
     sendText(filter, kSetting);

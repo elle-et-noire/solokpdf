@@ -1136,7 +1136,7 @@ bool AdvancedSettingsWnd::Create(MainWindow* mainWin) {
 
     {
         CreateCustomArgs args;
-        args.title = Tr("Advanced Settings");
+        args.title = Tr("Settings");
         args.visible = false;
         args.style = WS_POPUPWINDOW | WS_CAPTION | WS_THICKFRAME;
         args.font = GetFont();
@@ -1429,10 +1429,11 @@ TempStr AdvSettingsRowsResultTemp(Str action, int arg, int* exitCodeOut) {
         HwndRepaintNow(wnd->hwnd);
         PageRowParts p = wnd->PartsOf(lbIdx);
         Rect r = wnd->rowList->ItemRect(lbIdx);
-        out.Append(fmt("category=%d ctrl=%d value=%s enabled=%d\n", SettingCategoryOf(item->name),
-                       (int)SettingCtrlFor(item), ItemValueTemp(wnd, item), SettingEnabled(item, wnd->items) ? 1 : 0));
-        Rect rects[] = {r, p.ctrl, p.name, p.desc};
-        const char* rectNames[] = {"rowRect", "ctrlRect", "nameRect", "descRect"};
+        out.Append(fmt("category=%d ctrl=%d value=%s enabled=%d restart=%d\n", SettingCategoryOf(item->name),
+                       (int)SettingCtrlFor(item), ItemValueTemp(wnd, item), SettingEnabled(item, wnd->items) ? 1 : 0,
+                       SettingNeedsRestart(item) ? 1 : 0));
+        Rect rects[] = {r, p.ctrl, p.name, p.desc, p.restart};
+        const char* rectNames[] = {"rowRect", "ctrlRect", "nameRect", "descRect", "restartRect"};
         for (int i = 0; i < dimofi(rects); i++) {
             Rect rc = rects[i];
             out.Append(fmt("%s=%d,%d,%d,%d ", Str(rectNames[i]), rc.x, rc.y, rc.dx, rc.dy));
@@ -1562,23 +1563,27 @@ TempStr AdvSettingsRowsResultTemp(Str action, int arg, int* exitCodeOut) {
     }
     // picks a choice: the last layout, the second zoom, a typed inverse search command
     if (str::Eq(action, StrL("choose-common"))) {
-        if (arg != 0 && arg != 1 && arg != 8) return finish(1);
         int lbIdx = ShowCommonRow(wnd, arg);
         if (lbIdx < 0) return finish(1);
         SettingItem* item = wnd->model->ItemAt(lbIdx);
+        SettingChoices kind = SettingChoicesFor(item);
+        if (kind != SettingChoices::Layout && kind != SettingChoices::Zoom && kind != SettingChoices::Inverse) {
+            return finish(1);
+        }
         wnd->BeginEditEnum(wnd->model->rows[lbIdx].itemIdx);
         if (!wnd->dropDownValue) return finish(1);
-        if (arg == 8) {
+        if (kind == SettingChoices::Inverse) {
             wnd->dropDownValue->SetText(StrL("test-editor %f:%l"));
         } else {
-            CbSetCurrentSelection(wnd->dropDownValue, arg == 0 ? 7 : 1);
+            CbSetCurrentSelection(wnd->dropDownValue, kind == SettingChoices::Layout ? 7 : 1);
         }
         wnd->CloseEnumEdit(true);
         out.Append(fmt("%s=%s\n", item->name, FormatSettingValueTemp(item)));
         return finish(0);
     }
     if (str::Eq(action, StrL("type-zoom"))) {
-        int lbIdx = ShowCommonRow(wnd, 1);
+        int itemIdx = FindItemByName(wnd, StrL("DefaultZoom"));
+        int lbIdx = itemIdx < 0 ? -1 : ShowItemRow(wnd, itemIdx, kCatCommon);
         if (lbIdx < 0) return finish(1);
         int idx = wnd->model->rows[lbIdx].itemIdx;
         wnd->BeginEditEnum(idx);

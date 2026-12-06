@@ -22,21 +22,23 @@
 
 // The commonly used settings, in order, with their own labels
 static const char* kCommonNames[] = {
+#ifdef SOLOKPDF_PDFIUM
+    "Theme",
+#endif
     "DefaultDisplayMode",
     "DefaultZoom",
     "ShowToc",
-    "RememberStatePerDocument",
     "UseTabs",
-    "CheckForUpdates",
     "RememberOpenedFiles",
     "RestoreSession",
-    "InverseSearchCmdLine",
-    "EnableTeXEnhancements",
+    "RememberStatePerDocument",
 #ifdef SOLOKPDF_PDFIUM
-    "Theme",
-    "FilePicker",
     "VimKeys",
+    "FilePicker",
 #endif
+    "CheckForUpdates",
+    "EnableTeXEnhancements",
+    "InverseSearchCmdLine",
 };
 
 struct CatEntry {
@@ -48,35 +50,35 @@ struct CatEntry {
 // every setting of that struct; whatever no entry names goes to Advanced.
 static const CatEntry kCatEntries[] = {
     {kCatAppearance, "Theme"},
-    {kCatAppearance, "Themes"},
-    {kCatAppearance, "DocumentColorsFollowTheme"},
-    {kCatAppearance, "UseSysColors"},
-    {kCatAppearance, "HelpTheme"},
     {kCatAppearance, "UIFontSize"},
-    {kCatAppearance, "TreeFontName"},
-    {kCatAppearance, "TreeFontSize"},
+    {kCatAppearance, "DocumentColorsFollowTheme"},
     {kCatAppearance, "ShowCaption"},
     {kCatAppearance, "FullPathInTitle"},
     {kCatAppearance, "Scrollbars"},
     {kCatAppearance, "ScrollbarInSinglePage"},
-    {kCatAppearance, "ShowDocumentFocusIndicator"},
     {kCatAppearance, "ShowLinks"},
     {kCatAppearance, "HighlightFormFields"},
+    {kCatAppearance, "TreeFontName"},
+    {kCatAppearance, "TreeFontSize"},
+    {kCatAppearance, "ShowDocumentFocusIndicator"},
+    {kCatAppearance, "UseSysColors"},
+    {kCatAppearance, "HelpTheme"},
     {kCatAppearance, "DisableAntiAlias"},
     {kCatAppearance, "EngineeringDrawingEnhance"},
     {kCatAppearance, "CustomScreenDPI"},
+    {kCatAppearance, "Themes"},
 
     {kCatWindow, "UseTabs"},
+    {kCatWindow, "ShowMenubar"},
+    {kCatWindow, "ShowMenubarWithTabs"},
     {kCatWindow, "TabWidth"},
     {kCatWindow, "TabsEqualWidth"},
     {kCatWindow, "ShowPageNumberInTabs"},
-    {kCatWindow, "ShowMenubar"},
-    {kCatWindow, "ShowMenubarWithTabs"},
-    {kCatWindow, "ReuseInstance"},
     {kCatWindow, "NoHomeTab"},
+    {kCatWindow, "ReuseInstance"},
+    {kCatWindow, "PreventSleepInFullscreen"},
     {kCatWindow, "WindowState"},
     {kCatWindow, "AnnotationsWindowShowNote"},
-    {kCatWindow, "PreventSleepInFullscreen"},
     {kCatWindow, "Fullscreen."},
 
     {kCatToolbar, "Toolbar"},
@@ -103,55 +105,56 @@ static const CatEntry kCatEntries[] = {
 
     {kCatReading, "DefaultDisplayMode"},
     {kCatReading, "DefaultZoom"},
-    {kCatReading, "ZoomLevels"},
-    {kCatReading, "ZoomIncrement"},
-    {kCatReading, "FitWidthPercent"},
     {kCatReading, "SmoothScroll"},
-    {kCatReading, "ScrollLineAmount"},
     {kCatReading, "MouseWheelTurnsPage"},
     {kCatReading, "InvertMouseWheel"},
-    {kCatReading, "FastScrollOverScrollbar"},
+    {kCatReading, "ScrollLineAmount"},
     {kCatReading, "ScrollEdgeTurnsPage"},
     {kCatReading, "ClickEdgeToTurnPage"},
     {kCatReading, "RememberViewOffsetOnPageTurn"},
+    {kCatReading, "ZoomIncrement"},
+    {kCatReading, "ZoomLevels"},
+    {kCatReading, "FitWidthPercent"},
+    {kCatReading, "FastScrollOverScrollbar"},
     {kCatReading, "PaddingAfterLastPage"},
     {kCatReading, "ContinuousScrollFollowsRotation"},
-    {kCatReading, "IgnoreDestinationZoom"},
-    {kCatReading, "HighlightLinkDestination"},
-    {kCatReading, "CitationHoverDelay"},
     {kCatReading, "DisableLinks"},
     {kCatReading, "DisableAutoLinks"},
     {kCatReading, "DisableLeftDragPan"},
+    {kCatReading, "IgnoreDestinationZoom"},
+    {kCatReading, "HighlightLinkDestination"},
+    {kCatReading, "CitationHoverDelay"},
     {kCatReading, "ShowAnnotationNotification"},
     {kCatReading, "ShowAnnotationAuthorInTooltip"},
     {kCatReading, "ShowFileNavigateHint"},
-    {kCatReading, "ReadingAutoScrollSpeed"},
-    {kCatReading, "ReadingAutoScrollMinutes"},
     {kCatReading, "ReadAloudVoiceId"},
     {kCatReading, "ReadAloudSpeed"},
+    {kCatReading, "ReadingAutoScrollSpeed"},
+    {kCatReading, "ReadingAutoScrollMinutes"},
     {kCatReading, "ReadingBar."},
 
-    {kCatKeyboard, "Shortcuts"},
     {kCatKeyboard, "VimKeys"},
+    {kCatKeyboard, "Shortcuts"},
     {kCatKeyboard, "EscToExit"},
     {kCatKeyboard, "KeyScrollLineAmount"},
     {kCatKeyboard, "TabsMru"},
     {kCatKeyboard, "CtrlTabSimple"},
 
     {kCatFiles, "RememberOpenedFiles"},
-    {kCatFiles, "RememberStatePerDocument"},
     {kCatFiles, "RestoreSession"},
-    {kCatFiles, "KeepMissingSessionTabs"},
-    {kCatFiles, "LazyLoading"},
+    {kCatFiles, "RememberStatePerDocument"},
     {kCatFiles, "ReloadModifiedDocuments"},
     {kCatFiles, "FilePicker"},
+    {kCatFiles, "CheckForUpdates"},
     {kCatFiles, "ShowStartPage"},
     {kCatFiles, "HomePageViewMode"},
     {kCatFiles, "HomePageSortByFrequentlyRead"},
     {kCatFiles, "ShowHomePageReadingProgress"},
-    {kCatFiles, "ShowChaptersInEbooks"},
-    {kCatFiles, "ThumbnailsType"},
     {kCatFiles, "ShowTips"},
+    {kCatFiles, "ThumbnailsType"},
+    {kCatFiles, "ShowChaptersInEbooks"},
+    {kCatFiles, "KeepMissingSessionTabs"},
+    {kCatFiles, "LazyLoading"},
     {kCatFiles, "DownloadDirectory"},
     {kCatFiles, "TemporaryFileShowNotification"},
     {kCatFiles, "TemporaryFileDestDir"},
@@ -160,7 +163,6 @@ static const CatEntry kCatEntries[] = {
     {kCatFiles, "NoCaj2pdfConverterDownload"},
     {kCatFiles, "DefaultPasswords"},
     {kCatFiles, "SaveMemory"},
-    {kCatFiles, "CheckForUpdates"},
 
     {kCatDocTypes, "FixedPageUI."},
     {kCatDocTypes, "EBookUI."},
@@ -356,33 +358,19 @@ TempStr SettingLabelTemp(Str name, int category) {
     return HumanizeTemp(SettingLeafName(name));
 }
 
-// "if true, show X" => "Show X". A list row drops the values its list shows:
-// "default zoom. valid values: fit page, ..." => "Default zoom"
-TempStr SettingDescTemp(SettingItem* item) {
-    Str s = item->comment;
-    Str ifTrue = StrL("if true, ");
-    if (str::StartsWithI(s, ifTrue)) {
-        s = Str(s.s + len(ifTrue), len(s) - len(ifTrue));
-    }
-    SettingCtrl ctrl = SettingCtrlFor(item);
-    if (ctrl == SettingCtrl::Choice || ctrl == SettingCtrl::EditableChoice) {
-        static const char* kValueLists[] = {"valid values:", "valid themes:", "values:"};
-        for (const char* marker : kValueLists) {
-            int i = str::IndexOfI(s, Str(marker));
-            if (i >= 0) {
-                s.len = i;
-            }
-        }
-        while (len(s) > 0 && (str::IsWs(s.s[len(s) - 1]) || s.s[len(s) - 1] == '.' || s.s[len(s) - 1] == ';')) {
-            s.len--;
+// the description under a setting's name, written for this screen in cmd/gen-settings.ts
+Str SettingDescription(SettingItem* item) {
+    return item->comment;
+}
+
+// the setting takes effect after a restart: cmd/gen-settings.ts .restart()
+bool SettingNeedsRestart(SettingItem* item) {
+    for (int i = 0; gSettingsNeedingRestart[i]; i++) {
+        if (str::Eq(item->name, Str(gSettingsNeedingRestart[i]))) {
+            return true;
         }
     }
-    str::TrimWsBoth(s);
-    TempStr res = str::DupTemp(s);
-    if (len(res) > 0 && res.s[0] >= 'a' && res.s[0] <= 'z') {
-        res.s[0] = (char)(res.s[0] - 'a' + 'A');
-    }
-    return res;
+    return false;
 }
 
 // the heading of the settings of one struct
@@ -624,6 +612,7 @@ void CollectPageItems(Vec<SettingItem*>& items, Vec<SettingSection*>& sections) 
         updates->fieldOffset = offsetof(Settings, checkForUpdates);
         updates->boolVal = gSettings->checkForUpdates;
         updates->defBool = true;
+        updates->comment = str::Dup(Tr("Check for a new version of the app when it starts."));
         VecAppend(items, updates);
     }
     CollectExternalIn(items, &gSettingsInfo, 0, {});

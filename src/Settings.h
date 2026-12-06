@@ -33,9 +33,8 @@ constexpr float kInvalidZoom = -99.0F;
 
 // NOLINTBEGIN(modernize-use-designated-initializers)
 
-// list of handlers for selected text, shown in context menu when text
-// selection is active. See [docs for more
-// information](https://www.sumatrapdfreader.org/docs/Customize-search-translation-services)
+// Web services the context menu offers for selected text, such as
+// search or translation.
 struct SelectionHandler {
     // url to invoke for the selection. ${selection} is the selected text,
     // ${userlang} the UI language (e.g. 'de'), ${selectionPosition} the
@@ -85,8 +84,7 @@ struct SelectionHandler {
     Str toolbarSvgIcon;
 };
 
-// predefined text inserted as a free text annotation from the context
-// menu or the command palette
+// Ready-made text to insert as a free text annotation.
 struct TextSnippet {
     // name shown in the context menu and the command palette
     Str name;
@@ -96,9 +94,7 @@ struct TextSnippet {
     Str key;
 };
 
-// list of additional external viewers for various file types. See [docs
-// for more
-// information](https://www.sumatrapdfreader.org/docs/Customize-external-viewers)
+// Other programs that can open the current document.
 struct ExternalViewer {
     // command line with which to call the external viewer, may contain %p
     // for page number and "%1" for the file name (add quotation marks
@@ -120,7 +116,7 @@ struct ExternalViewer {
     Str toolbarSvgIcon;
 };
 
-// custom keyboard shortcuts
+// Your own keyboard shortcuts.
 struct Shortcut {
     // command to run, e.g. CmdOpenFile. See [the list of
     // commands](https://www.sumatrapdfreader.org/docs/Commands)
@@ -138,7 +134,7 @@ struct Shortcut {
     int cmdId;
 };
 
-// color themes
+// Your own color themes.
 struct Theme {
     // name shown in the theme picker
     Str name;
@@ -463,48 +459,37 @@ struct SessionData {
 // customization options for CHM UI. UseFixedPageUI switches to the
 // PDF-style view; FontName applies to that view
 struct ChmUI {
-    // if true, the UI used for PDF documents will be used for CHM
-    // documents as well
+    // Show CHM help files with the page view used for PDFs.
     bool useFixedPageUI;
-    // font family for the CHM fixed-page view (e.g. Segoe UI, Georgia,
-    // Microsoft YaHei). empty uses EBookUI.FontName or the engine default.
-    // overrides fonts specified by the document; wrapping quotes are
-    // stripped
+    // Font for CHM text in the page view; empty uses the ebook font.
     Str fontName;
 };
 
 // these override the default settings in the Print dialog
 struct PrinterDefaults {
-    // default value for scaling (shrink, fit, none)
+    // How pages are scaled to the paper by default.
     Str printScale;
-    // default value for collate in the print dialog (default, collate,
-    // nocollate)
+    // Whether printed copies are collated by default.
     Str collate;
-    // resolution to assume for the document when printing at original size
-    // (e.g. 300 for a 300 dpi scan whose file doesn't say); 0 uses the
-    // resolution recorded in the file
+    // Resolution to assume when printing at original size; 0 uses the
+    // file's.
     float printDpi;
-    // default for the Print dialog's Rotate wide pages to fit the paper:
-    // if true, a page wider than it is tall is turned 90° to fill the
-    // paper
+    // Turn wide pages to fit the paper by default.
     bool autoRotate;
 };
 
 // customization options for how forward search results are shown (used
 // from LaTeX editors)
 struct ForwardSearch {
-    // if greater than 0, the forward search result is marked with a bar
-    // down the left side of the page instead of highlighting the matched
-    // text. The value is how far the bar sits from the left edge of the
-    // page, in document units
+    // Mark a forward search result with a bar this far from the page's
+    // left edge; 0 highlights the text instead.
     int highlightOffset;
-    // width of that bar in document units (only used when HighlightOffset
-    // is greater than 0)
+    // Width of the forward search bar.
     int highlightWidth;
-    // color used for the forward search highlight
+    // Color of the forward search highlight.
     ParsedColor highlightColor;
-    // if true, the highlight stays visible until the next mouse click
-    // instead of fading away after a few seconds
+    // Keep the forward search highlight until the next click instead of
+    // fading it out.
     bool highlightPermanent;
 };
 
@@ -513,193 +498,159 @@ struct Fullscreen {
     // legacy bool for fullscreen toolbar; if Fullscreen.Toolbar is empty,
     // derived as show/hide (internal; use Fullscreen.Toolbar instead)
     bool showToolbar;
-    // toolbar mode in fullscreen: show (pinned), hide (no toolbar),
-    // overlay (toolbar floats over the page, only shown when the mouse is
-    // near it). if empty, derived from Fullscreen.ShowToolbar
+    // Toolbar in fullscreen: shown, hidden, or floating over the page when
+    // the mouse is near.
     Str toolbar;
-    // if true, show the menu bar in fullscreen mode
+    // Show the menu bar in fullscreen.
     bool showMenubar;
-    // page layout in presentation (Ctrl+L) and windowed fullscreen
-    // (Shift+Ctrl+L / F11). empty keeps the current behavior: presentation
-    // uses single page, windowed fullscreen keeps the existing layout
+    // Page layout in presentation and fullscreen; empty keeps the usual
+    // one.
     Str displayMode;
 };
 
 // customization options for image files UI
 struct ImageUI {
-    // if given, sets the canvas background color for image files
+    // Background color around images; empty uses the theme.
     ParsedColor windowBgCol;
-    // default zoom for image files. valid values: fit page, fit width, fit
-    // height, fit content, fit visible, shrink to fit or percent like 100%
+    // Zoom used when an image opens.
     Str defaultZoom;
     // value of DefaultZoom for internal usage
     float defaultZoomFloat;
-    // if true, absolute zoom never makes a page wider than the window
-    // (each page is capped at Fit Width). Useful for image folders with
-    // mixed aspect ratios (issue #2197)
+    // Never zoom an image wider than the window.
     bool limitToWindowWidth;
-    // if true, absolute zoom never makes a page taller than the window
-    // (each page is capped at Fit Height)
+    // Never zoom an image taller than the window.
     bool limitToWindowHeight;
-    // if true, in facing and book view a landscape page (wider than tall)
-    // occupies the whole two-page row instead of pairing with the next
-    // page (issues #1324, #872)
+    // In facing and book view, show a landscape image across both columns.
     bool landscapeAsSpread;
 };
 
 // settings for the Claude Code chat sidebar
 struct ClaudeCode {
-    // Claude model alias for --model (e.g. sonnet, opus, haiku); uses opus
-    // if not in the model list
+    // Claude model to use, such as sonnet or opus.
     Str model;
-    // extra Claude model aliases for the dropdown, comma-separated;
-    // documented Claude Code aliases are always included
+    // More Claude models to offer in the model list, separated by commas.
     Str models;
-    // Claude effort level: 0=Low, 1=Medium, 2=High, 3=Max
+    // How much effort Claude spends on a reply.
     int effort;
-    // if true, pass --dangerously-skip-permissions to Claude Code
+    // Let Claude Code act without asking for permission.
     bool skipPermissions;
-    // permission mode for Claude Code chat
+    // What Claude Code may do without asking.
     Str permissionMode;
-    // background color of the Claude Code chat panel
+    // Background color of the Claude Code chat.
     ParsedColor bgColor;
 };
 
 // settings for the Grok Build chat sidebar
 struct GrokBuild {
-    // Grok model ID for --model (e.g. grok-4.5)
+    // Grok model to use, such as grok-4.5.
     Str model;
-    // extra Grok model IDs for the dropdown, comma-separated; used in
-    // addition to models reported by Grok
+    // More Grok models to offer in the model list, separated by commas.
     Str models;
-    // Grok effort level: 0=Low, 1=Medium, 2=High, 3=XHigh, 4=Max
+    // How much effort Grok spends on a reply.
     int effort;
-    // if true, pass --always-approve to Grok Build (auto-approve tool
-    // executions)
+    // Let Grok Build run tools without asking.
     bool alwaysApprove;
-    // background color of the Grok Build chat panel
+    // Background color of the Grok Build chat.
     ParsedColor bgColor;
 };
 
 // settings for the OpenAI Codex chat sidebar
 struct CodexBuild {
-    // Codex model ID for -m (e.g. gpt-5.5, gpt-5.4, o3)
+    // Codex model to use, such as gpt-5.5.
     Str model;
-    // Codex reasoning effort for the selected model; empty follows Codex
-    // configuration
+    // How much reasoning Codex spends on a reply; empty follows Codex's
+    // own configuration.
     Str effort;
-    // extra Codex model IDs for the dropdown, comma-separated; used in
-    // addition to models reported by Codex
+    // More Codex models to offer in the model list, separated by commas.
     Str models;
-    // Codex sandbox mode: 0=read-only, 1=workspace-write,
-    // 2=danger-full-access
+    // What Codex may change on your computer.
     int sandbox;
-    // if true, pass --dangerously-bypass-approvals-and-sandbox to Codex
+    // Let Codex run without approvals or a sandbox.
     bool skipSandbox;
-    // background color of the OpenAI Codex chat panel
+    // Background color of the OpenAI Codex chat.
     ParsedColor bgColor;
 };
 
 // settings for the Antigravity chat sidebar
 struct AntiGravity {
-    // Antigravity model ID for --model (e.g. gemini-3.8-flash-medium)
+    // Antigravity model to use, such as gemini-3.8-flash-medium.
     Str model;
-    // extra Antigravity model IDs for the dropdown, comma-separated
+    // More Antigravity models to offer in the model list, separated by
+    // commas.
     Str models;
-    // Antigravity effort level: 0=Low, 1=Medium, 2=High, 3=Max
+    // How much effort Antigravity spends on a reply.
     int effort;
-    // bypass Antigravity CLI permission prompts with
-    // --dangerously-skip-permissions
+    // Let Antigravity act without asking for permission.
     bool autoApprove;
-    // background color of the Antigravity chat panel
+    // Background color of the Antigravity chat.
     ParsedColor bgColor;
 };
 
 // settings for an OpenAI-compatible Chat Completions provider
 struct CustomAI {
-    // display name of the OpenAI-compatible chat provider
+    // Name shown for your own chat provider.
     Str name;
-    // OpenAI-compatible API base URL, such as https://api.deepseek.com/v1
+    // Address of the provider's API, such as https://api.deepseek.com/v1.
     Str baseURL;
-    // environment variable holding the API key; takes precedence over
-    // ApiKey
+    // Environment variable that holds the API key.
     Str apiKeyEnv;
     // API key; prefer ApiKeyEnv, which keeps it out of this file
     Str apiKey;
-    // model ID accepted by the provider
+    // Model to use, as the provider names it.
     Str model;
-    // additional model IDs, comma-separated
+    // More models to offer in the model list, separated by commas.
     Str models;
-    // select page text by default when adding a PDF to a Custom AI
-    // question
+    // Send a PDF's text by default when you add it to a chat with your own
+    // provider.
     bool includeCurrentPage;
-    // background color of the custom AI chat panel
+    // Background color of your own provider's chat.
     ParsedColor bgColor;
 };
 
 // appearance and editing of the AI chat sidebar, shared by all backends
 struct AIChat {
-    // if true, use Vim-style editing in the SolokPDF chat input
+    // Edit the chat input with Vim keys.
     bool vimEditing;
-    // font of the chat messages; empty uses Segoe UI
+    // Font of chat messages; empty uses Segoe UI.
     Str fontName;
-    // font size of the chat messages in pixels; 0 means the default (13)
+    // Font size of chat messages; 0 uses the default.
     int fontSize;
-    // line-height multiplier for chat text (e.g. 1.6); 0 means the default
-    // (1.5). values from 1 to 3 are accepted
+    // Line spacing of chat text, such as 1.6; 0 uses the default.
     float lineSpacing;
-    // space inside a message box in pixels; -1 means the default (8)
+    // Space inside a message box; -1 uses the default.
     int messagePadding;
-    // if true, your questions and the replies are shown in message boxes;
-    // if false, as plain text separated by lines
+    // Show your questions and the replies in boxes instead of as plain
+    // text between lines.
     bool bubbles;
 };
 
 // customization options for the ebook UI (EPUB, MOBI, FB2, PDB and
 // plain text)
 struct EBookUI {
-    // default font family for ebooks (e.g. Segoe UI, Georgia, Microsoft
-    // YaHei). empty uses the engine default (typically a serif). applied
-    // as user CSS with !important, which beats the document's own
-    // font-family even when it comes from an inline style attribute; leave
-    // empty to keep the publisher's fonts. wrapping quotes are stripped. a
-    // name that can't be loaded is reported with a notification when the
-    // document opens
+    // Font for ebook text; empty keeps the book's own fonts.
     Str fontName;
-    // font size in points; 0 means the default (8.0)
+    // Font size of ebook text; 0 uses the default.
     float fontSize;
-    // white space around the text, in points (not screen pixels), like
-    // LayoutDx. one number sets all four sides, two are top/bottom and
-    // left/right, four are top, right, bottom, left - the same order as in
-    // CSS. empty keeps the default (3 em above and below, 2 em left and
-    // right, so it follows the font size); 0 leaves no margin at all. each
-    // value can be up to 200
+    // White space around ebook text.
     Vec<float>* margin;
-    // line-height multiplier for ebook text (e.g. 1.5); 0 keeps the
-    // document or engine default. values from 0.5 to 5 are accepted
+    // Line spacing of ebook text, such as 1.5; 0 keeps the book's own.
     float lineSpacing;
-    // width of the page the ebook is laid out into, in points (not screen
-    // pixels); 0 means the default (420)
+    // Width of the page an ebook is laid out on; 0 uses the default.
     float layoutDx;
-    // height of the page the ebook is laid out into, in points (not screen
-    // pixels); 0 derives it from the window's shape when the document is
-    // opened, so Fit Width shows a whole page
+    // Height of the page an ebook is laid out on; 0 follows the window's
+    // shape.
     float layoutDy;
-    // if true, the CSS in the ebook is ignored and only CustomCSS applies
+    // Ignore the ebook's own styles and use only Custom CSS.
     bool ignoreDocumentCSS;
-    // additional CSS applied to ebooks; set IgnoreDocumentCSS = true if
-    // the document's own CSS overrides it
+    // Extra CSS applied to ebooks.
     Str customCSS;
-    // if given, sets the canvas background color for ebook documents
-    // (epub, mobi etc.)
+    // Background color around ebook pages; empty uses the theme.
     ParsedColor windowBgCol;
-    // default page layout for ebooks; empty uses the global
-    // DefaultDisplayMode
+    // Page layout for ebooks; empty uses the default layout.
     Str defaultDisplayMode;
 };
 
-// top, right, bottom and left margin (in that order) between window and
-// document
+// Space between the window's edges and the pages.
 struct WindowMargin {
     // space between the top of the window and the document, in pixels at
     // 100% display scaling
@@ -717,46 +668,28 @@ struct WindowMargin {
 
 // customization options for Comic Book UI
 struct ComicBookUI {
-    // top, right, bottom and left margin (in that order) between window
-    // and document
+    // Space between the window's edges and the pages.
     WindowMargin windowMargin;
-    // horizontal and vertical gap between pages (between columns in
-    // facing/book view, between rows in continuous view)
+    // Gap between pages.
     Size pageSpacing;
-    // if true, documents that don't state their own reading direction
-    // default to manga mode, i.e. right to left. A document that states a
-    // direction (PDF ViewerPreferences/Direction, or an EPUB with
-    // page-progression-direction) is shown the way it asks for
+    // Read right to left, as manga, unless the document says otherwise.
     bool cbxMangaMode;
-    // if given, sets the canvas background color for comic book files
+    // Background color around comic book pages; empty uses the theme.
     ParsedColor windowBgCol;
-    // if true, absolute zoom never makes a page wider than the window
-    // (each page is capped at Fit Width). Useful for comics/manga with
-    // double-page spreads that are much wider than regular pages (issue
-    // #2197)
+    // Never zoom a page wider than the window.
     bool limitToWindowWidth;
-    // if true, absolute zoom never makes a page taller than the window
-    // (each page is capped at Fit Height)
+    // Never zoom a page taller than the window.
     bool limitToWindowHeight;
-    // if true, in single-page layouts a page wider than it is tall (a
-    // double-page spread) is rotated so its long side follows the
-    // window's, and Fit Page shows it as large as the other pages. With
-    // the document rotated 90 degrees the spread shows upright (issue
-    // #6305)
+    // In single-page layouts, turn a double-page spread so it fills the
+    // window like the other pages.
     bool autoRotateWidePages;
-    // default page layout for comic books; empty uses the global
-    // DefaultDisplayMode
+    // Page layout for comic books; empty uses the default layout.
     Str defaultDisplayMode;
-    // default zoom for comic books; empty uses fit page. valid values: fit
-    // page, fit width, fit height, fit content, fit visible, shrink to fit
-    // or percent like 100%
+    // Zoom for comic books; empty uses Fit Page.
     Str defaultZoom;
     // value of DefaultZoom for internal usage
     float defaultZoomFloat;
-    // if true, in facing and book view a landscape page (wider than tall)
-    // occupies the whole two-page row instead of pairing with the next
-    // page. For comics that store double-page spreads as one image (issues
-    // #1324, #872)
+    // In facing and book view, show a landscape page across both columns.
     bool landscapeAsSpread;
 };
 
@@ -765,45 +698,36 @@ struct ComicBookUI {
 // Configure Page Grid is open, or Alt+drag, to resize cells with equal
 // width and height
 struct PageGrid {
-    // distance between major vertical grid lines, in PDF points (1/72
-    // inch)
+    // Distance between major vertical grid lines.
     float width;
-    // distance between major horizontal grid lines, in PDF points
+    // Distance between major horizontal grid lines.
     float height;
-    // minor lines per major cell
+    // Number of minor lines in each major grid cell.
     int subdivisions;
-    // horizontal origin offset from the left of the page, in PDF points
+    // How far the grid starts from the left edge of the page.
     float offsetX;
-    // vertical origin offset from the bottom of the page, in PDF points
+    // How far the grid starts from the bottom of the page.
     float offsetY;
-    // angle of the vertical grid lines from the rightward horizontal, in
-    // degrees. 90 is upright; 52 to 60 leans right for calligraphy
+    // Angle of the vertical grid lines in degrees; 90 is upright.
     float slant;
-    // color of the page grid overlay
+    // Color of the page grid.
     ParsedColor color;
-    // grid overlay style: dots (marks at intersections), dotted (dotted
-    // lines), or solid
+    // Draw the grid as dots at intersections, dotted lines or solid lines.
     Str style;
-    // units shown in the Configure Page Grid dialog: pt, in, mm, or cm
+    // Units used in the Configure Page Grid dialog.
     Str units;
 };
 
 // customization options for PDF, XPS, DjVu and PostScript UI
 struct FixedPageUI {
-    // if true, render document pages in grayscale. Toggle with
-    // CmdToggleGrayscale
+    // Show pages in grayscale.
     bool grayscale;
-    // top, right, bottom and left margin (in that order) between window
-    // and document
+    // Space between the window's edges and the pages.
     WindowMargin windowMargin;
-    // horizontal and vertical gap between pages (between columns in
-    // facing/book view, between rows in continuous view)
+    // Gap between pages.
     Size pageSpacing;
-    // experimental: instead of a single background color, fade through
-    // these colors from the top of the document to the bottom (stops are
-    // spread evenly, at most 3 colors). The shifting background is meant
-    // to give a subconscious sense of reading progress. Suggested values:
-    // #2828aa #28aa28 #aa2828
+    // Background colors that fade from the top of the document to the
+    // bottom.
     Vec<Str>* gradientColors;
     // measurement grid overlay (View > Page Grid). Spacing, slant and
     // style are saved; showing the grid is session-only. Drag a grid line
@@ -814,124 +738,90 @@ struct FixedPageUI {
 
 // default values for annotations in PDF documents
 struct Annotations {
-    // color of newly created highlight annotations. Use an #aarrggbb value
-    // to set default opacity (00 = transparent, FF = opaque); #rrggbb is
-    // fully opaque
+    // Color of new highlights.
     ParsedColor highlightColor;
-    // color of newly created underline annotations. #aarrggbb sets default
-    // opacity the same way as HighlightColor
+    // Color of new underlines.
     ParsedColor underlineColor;
-    // color of newly created squiggly underline annotations. #aarrggbb
-    // sets default opacity the same way as HighlightColor
+    // Color of new squiggly underlines.
     ParsedColor squigglyColor;
-    // color of newly created strike out annotations. #aarrggbb sets
-    // default opacity the same way as HighlightColor
+    // Color of new strike-outs.
     ParsedColor strikeOutColor;
-    // text color of newly created free text annotations
+    // Text color of new free text annotations.
     ParsedColor freeTextColor;
-    // background color of newly created free text annotations
+    // Background color of new free text annotations.
     ParsedColor freeTextBackgroundColor;
-    // opacity of free text annotation in percent (0-100); 0 - fully
-    // transparent (invisible), 50 - half transparent, 100 - fully opaque
+    // Opacity of new free text annotations, in percent.
     int freeTextOpacity;
-    // font size of free text annotations, in points
+    // Font size of new free text annotations.
     int freeTextSize;
-    // border width of free text annotations, in points
+    // Border width of new free text annotations.
     int freeTextBorderWidth;
-    // how text is aligned in newly created free text annotations (Text
-    // Alignment in the compact property row): left, center or right.
-    // Right-to-left scripts (Arabic, Hebrew, Persian) want right
+    // Text alignment in new free text annotations.
     Str freeTextAlignment;
-    // colors offered by the drop-down on the annotation toolbar's buttons,
-    // separated by space. Picking one sets the color of new annotations of
-    // that type. The color a button currently makes annotations in is
-    // added when it is missing
+    // Colors offered by the drop-downs of the annotation toolbar's
+    // buttons.
     Str presetColors;
-    // color of newly created text (sticky note) annotations
+    // Color of new sticky notes.
     ParsedColor textIconColor;
-    // color of newly created line annotations. If not set, the PDF
-    // engine's default (red) is used
+    // Color of new lines; empty uses red.
     ParsedColor lineColor;
-    // color of newly created polyline annotations. If not set, the PDF
-    // engine's default (red) is used
+    // Color of new polylines; empty uses red.
     ParsedColor polyLineColor;
-    // color of newly created square annotations. If not set, the PDF
-    // engine's default (red) is used
+    // Color of new rectangles; empty uses red.
     ParsedColor squareColor;
-    // color of newly created circle annotations. If not set, the PDF
-    // engine's default (red) is used
+    // Color of new ellipses; empty uses red.
     ParsedColor circleColor;
-    // color of newly created polygon annotations. If not set, the PDF
-    // engine's default (red) is used
+    // Color of new polygons; empty uses red.
     ParsedColor polygonColor;
-    // color of newly created ink annotations, as #aarrggbb: the alpha is
-    // how translucent the stroke is (00 = transparent, FF = opaque), so
-    // the color is exactly what ends up on the page
+    // Color of new ink drawings.
     ParsedColor inkColor;
-    // colors offered by the ink button's drop-down, separated by space.
-    // Use #aarrggbb values: the alpha is the stroke's opacity. The color
-    // ink currently draws in is added when it is missing
+    // Colors offered by the ink button's drop-down.
     Str inkColors;
-    // width of the stroke of new ink annotations, in points
+    // Stroke width of new ink drawings.
     int inkBorderWidth;
-    // color of newly created stamp annotations. If not set, the PDF
-    // engine's default (red) is used
+    // Color of new stamps; empty uses red.
     ParsedColor stampColor;
-    // color of newly created caret annotations. If not set, the PDF
-    // engine's default (red) is used
+    // Color of new caret marks; empty uses red.
     ParsedColor caretColor;
-    // color of newly created file attachment annotations. If not set, the
-    // PDF engine's default (red) is used
+    // Color of new file attachments; empty uses red.
     ParsedColor fileAttachmentColor;
-    // icon shown for text (sticky note) annotations: comment, help,
-    // insert, key, new paragraph, note or paragraph. If not set, note is
-    // used
+    // Icon of new sticky notes.
     Str textIconType;
-    // author recorded on newly created annotations. If not set, the
-    // Windows user name is used; set it to (none) to leave the author out
-    // entirely
+    // Author recorded on new annotations; empty uses your Windows user
+    // name.
     Str defaultAuthor;
-    // image (e.g. a transparent .png of your signature) that Sign With
-    // Image stamps on the page. If not set, or the file is missing, Sign
-    // With Image asks for an image
+    // Image that Sign With Image places on the page, such as a transparent
+    // PNG of your signature.
     Str signatureImage;
-    // font size of the card that shows an annotation's text when it is
-    // clicked, in pixels; 0 uses UIFontSize. Not scaled by the display
-    // scaling
+    // Font size of the card that shows an annotation's text; 0 uses the UI
+    // font size.
     int popupFontSize;
 };
 
 // reading bar (View menu): a horizontal band on the page to keep your
 // place. Highlight fills the band; Invert dims everything else
 struct ReadingBar {
-    // fill of the reading bar in highlight mode. #aarrggbb sets opacity
-    // (00 = transparent, FF = opaque); #rrggbb is fully opaque
+    // Color of the reading bar.
     ParsedColor background;
-    // if true, dim the page except the reading bar (screen mask); if
-    // false, draw a colored highlight band
+    // Dim the page except the reading bar instead of highlighting the bar.
     bool invert;
-    // height of the reading bar in pixels at 96 DPI; 0 uses a default of
-    // about three lines. dragging the top or bottom edge of the bar also
-    // changes this
+    // Height of the reading bar; 0 fits about three lines.
     int height;
 };
 
 // customization options for Markdown UI. If UseFixedPageUI is true,
 // MuPDF is used; otherwise WebView2 browser view is used when available
 struct MarkdownUI {
-    // if true, use MuPDF (cmark-gfm) to render markdown; if false, use
-    // WebView2 browser view when available
+    // Show Markdown as pages instead of in the browser view.
     bool useFixedPageUI;
-    // if true, preserve source line breaks in the Markdown browser view;
-    // false uses standard Markdown paragraph wrapping
+    // Keep the source's line breaks in the Markdown browser view.
     bool preserveLineBreaks;
 };
 
 // customization options for HTML UI. If UseFixedPageUI is true, MuPDF
 // is used; otherwise WebView2 browser view is used when available
 struct HtmlUI {
-    // if true, use MuPDF to render HTML; if false, use WebView2 browser
-    // view when available
+    // Show HTML files as pages instead of in the browser view.
     bool useFixedPageUI;
 };
 
@@ -941,15 +831,12 @@ struct Settings {
     // shows: favorites (the default), bookmarks (the outline) or
     // thumbnails
     Str sidebarBottomView;
-    // if true, a PDF without an outline gets one built from numbered
-    // headings in its text (Generate Outline command does it on demand)
+    // Build an outline from numbered headings for PDFs that have none.
     bool autoGenerateTOC;
-    // list of handlers for selected text, shown in context menu when text
-    // selection is active. See [docs for more
-    // information](https://www.sumatrapdfreader.org/docs/Customize-search-translation-services)
+    // Web services the context menu offers for selected text, such as
+    // search or translation.
     Vec<SelectionHandler*>* selectionHandlers;
-    // predefined text inserted as a free text annotation from the context
-    // menu or the command palette
+    // Ready-made text to insert as a free text annotation.
     Vec<TextSnippet*>* textSnippets;
     // if true, the Annotations window shows the selected annotation's note
     // under the list
@@ -961,13 +848,11 @@ struct Settings {
     Vec<float>* zoomLevels;
     // command id assigned to each entry of ZoomLevels
     Vec<int>* zoomLevelsCmdIds;
-    // list of additional external viewers for various file types. See
-    // [docs for more
-    // information](https://www.sumatrapdfreader.org/docs/Customize-external-viewers)
+    // Other programs that can open the current document.
     Vec<ExternalViewer*>* externalViewers;
-    // custom keyboard shortcuts
+    // Your own keyboard shortcuts.
     Vec<Shortcut*>* shortcuts;
-    // color themes
+    // Your own color themes.
     Vec<Theme*>* themes;
     // saved groups of tabs
     Vec<TabGroup*>* tabGroups;
@@ -987,45 +872,31 @@ struct Settings {
     // of DefaultDisplayModeEnum, so it's parsed after deserialization and
     // written back before serialization
     Str defaultDisplayMode;
-    // default zoom. valid values: fit page, fit width, fit height, fit
-    // content, fit visible or percent like 100%
+    // Zoom used when a document opens.
     Str defaultZoom;
-    // pattern used to launch the LaTeX editor when doing inverse search
+    // Command that opens your LaTeX editor at the line you double-click in
+    // the document.
     Str inverseSearchCmdLine;
-    // how the home page shows the document history: thumbnails (a grid of
-    // page previews) or list (one row per file)
+    // Show your history on Home as thumbnails or as a list.
     Str homePageViewMode;
-    // how the home page thumbnail is made from a document's first page:
-    // legacy (the top of the page, cropped to a 212x150 frame) or full
-    // (the whole page, scaled to fit a 150x212 frame). Changing it
-    // re-creates the thumbnails of the files that still exist in a
-    // background process
+    // Whether Home thumbnails show the top of the first page or the whole
+    // page.
     Str thumbnailsType;
-    // file open dialog used by Open File: empty or os (standard Windows
-    // file picker), or sumatrapdf (Navigate Files in Folder)
+    // Dialog used to open files: the Windows one or the built-in one.
     Str filePicker;
     // up to 13 custom colors for the background color picker, separated by
     // space (e.g. '#ff0000 #00ff00 #0000ff')
     Str customColors;
-    // toolbar mode: show (pinned), hide (no toolbar), overlay (toolbar
-    // floats over the page, sized to its natural width and centered, only
-    // shown when the mouse is near it). if empty, derived from ShowToolbar
+    // Show the toolbar, hide it, or let it float over the page when the
+    // mouse is near.
     Str toolbar;
-    // where the toolbar is placed: top or bottom (applies to both show and
-    // overlay modes)
+    // Put the toolbar at the top or bottom of the window.
     Str toolbarPosition;
-    // where Toggle Page Info (i) shows the page information: notification
-    // (or legacy), a tip over the document; bottom, a bar below the
-    // document with more about the file and the page; bottom-overlay, the
-    // same bar drawn over the bottom of the document
+    // Where Toggle Page Info (i) shows details about the page and file.
     Str pageInfoLocation;
-    // scrollbar mode: windows (standard Windows scrollbar), smart (overlay
-    // scrollbar with auto-hide), overlay (always visible overlay
-    // scrollbar), hidden (no scrollbars)
+    // Use standard scrollbars, scrollbars over the page, or none.
     Str scrollbars;
-    // voice id for Read Aloud text-to-speech; empty or unset means system
-    // default. Voice ids match those used internally by the Read Aloud
-    // Voice menu (WinRT voice id or SAPI token id)
+    // Voice used by Read Aloud; empty uses the system default.
     Str readAloudVoiceId;
     // the name of the theme to use. System follows the Windows light/dark
     // app mode and switches between LastLightTheme and LastDarkTheme.
@@ -1041,37 +912,18 @@ struct Settings {
     Str lastLightTheme;
     // the dark theme the light/dark toggle and the System theme switch to
     Str lastDarkTheme;
-    // color theme of the in-app manual (F1): app (follow the app's theme),
-    // light or dark. The switch in the manual's top-right corner changes
-    // it
+    // Colors of the manual (F1).
     Str helpTheme;
-    // how MuPDF-rendered documents (PDF, XPS, DjVu, EPUB, MOBI, FB2, CBZ,
-    // images, etc.) use theme colors for the page. Values: off (document's
-    // own colors); smart (recolor text and page background, keep
-    // photos/images as-is — best for dark reading; default); legacy (also
-    // recolor images; pre-3.7 invert-style). Does not change
-    // menus/toolbars — use Theme for UI chrome. The
-    // CmdSetDocumentColorsFollowTheme command sets all three values.
-    // Shift+I (Invert Colors) is separate: it swaps the page colors for
-    // the session whatever this is set to
+    // Recolor document pages to match the theme.
     Str documentColorsFollowTheme;
-    // the toolbar's built-in buttons, in the order you want them, e.g.
-    // CmdOpenFile CmdPrint PageInfo | CmdFindFirst. Leave a button out to
-    // hide it. | is a separator and PageInfo is the page number box. Empty
-    // (the default) means the standard layout. Buttons you added yourself
-    // (see Shortcuts) still come last
+    // Toolbar buttons and their order; empty uses the standard layout.
     Str toolbarCustomLayout;
-    // font name for outline and favorites tree views. automatic means
-    // Windows default
+    // Font of the Outline and Favorites lists.
     Str treeFontName;
-    // CAD/engineering PDF line rendering: off, auto (enhance if a CAD
-    // drawing is detected) or on
+    // Make thin lines in CAD drawings easier to see.
     Str engineeringDrawingEnhance;
-    // which built-in buttons the selection toolbar has and in what order,
-    // e.g. CmdCopySelection | CmdCreateAnnotHighlight. | or Separator
-    // inserts a separator. Leave a button out to hide it. Empty (the
-    // default) is the standard set. SelectionHandlers with
-    // SelectToolbarNameOrSvg still come last
+    // Buttons of the selection toolbar and their order; empty uses the
+    // standard set.
     Str selectionToolbarLayout;
     // remembered destination language for selection translation; empty
     // uses OS UI language
@@ -1089,12 +941,7 @@ struct Settings {
     // customization options for CHM UI. UseFixedPageUI switches to the
     // PDF-style view; FontName applies to that view
     ChmUI chmUI;
-    // which dialog Print (Ctrl+P) opens: empty or auto (the Windows 11
-    // dialog with print preview where it's available, the classic one
-    // everywhere else), modern (the Windows 11 dialog), or classic (the
-    // classic dialog, whose Preferences button opens the printer driver's
-    // own property sheet). modern falls back to the classic dialog when
-    // Windows can't show the modern one
+    // Which dialog Print (Ctrl+P) opens.
     Str printerUI;
     // these override the default settings in the Print dialog
     PrinterDefaults printerDefaults;
@@ -1130,41 +977,29 @@ struct Settings {
     // width of the favorites / outline sidebar in screen pixels, as last
     // resized (0 means the default)
     int sidebarDx;
-    // distance, in screen pixels at 96 DPI, scrolled by one mouse-wheel
-    // line or scrollbar arrow click; values below 1 use 16
+    // How far one mouse wheel line or scroll arrow click moves.
     int scrollLineAmount;
-    // distance, in screen pixels at 96 DPI, scrolled by one keyboard
-    // line-scroll command (j/k, Up/Down; Left/Right is not affected);
-    // values below 1 use ScrollLineAmount
+    // How far one press of Up, Down, j or k scrolls.
     int keyScrollLineAmount;
-    // how hard to free unused page and image caches to save RAM (0 to
-    // 100). 0 keeps them until an allocation fails; 100 drops them as soon
-    // as a page is off-screen
+    // How eagerly to free unused page images to save memory, from 0 to
+    // 100.
     int saveMemory;
-    // how long an internal-document link has to be hovered, in
-    // milliseconds, before a popup rendering the destination region
-    // (citation entry, figure, footnote) appears. -1 (the default)
-    // disables the popup; set a positive value like 300 to enable it
+    // Milliseconds to hover over an internal link before a popup shows its
+    // target; -1 turns the popup off.
     int citationHoverDelay;
-    // playback speed multiplier for Read Aloud text-to-speech (0.5 ..
-    // 3.0), 1 is normal speed; can also be changed from the Read Aloud
-    // playback bar
+    // Read Aloud speed, where 1 is normal.
     float readAloudSpeed;
-    // pixels per second for Automatically Scroll (View menu /
-    // Ctrl+Shift+H). 1 to 320; also changed from the auto-scroll bar and
-    // the arrow keys while scrolling
+    // Speed of Automatically Scroll, in pixels per second.
     float readingAutoScrollSpeed;
-    // Automatically Scroll pauses after scrolling this many minutes; 0
-    // scrolls until the end of the document
+    // Automatically Scroll pauses after this many minutes; 0 scrolls to
+    // the end.
     float readingAutoScrollMinutes;
     // reading bar (View menu): a horizontal band on the page to keep your
     // place. Highlight fills the band; Invert dims everything else
     ReadingBar readingBar;
-    // maximum width of a single tab, in pixels at 100% display scaling (at
-    // least 60)
+    // Maximum width of a tab.
     int tabWidth;
-    // if true, all tabs are equally wide. If false, a tab is as wide as
-    // its file name needs, up to TabWidth
+    // Make all tabs the same width.
     bool tabsEqualWidth;
     // from settings with stacked sidebar panels; ignored, the sidebar
     // shows one view
@@ -1172,30 +1007,23 @@ struct Settings {
     // from settings with stacked sidebar panels; ignored, the sidebar
     // shows one view
     int sidebarMiddleDy;
-    // size of the toolbar icons in pixels at 100% display scaling (8-64);
-    // the toolbar itself is a few pixels taller
+    // Size of the toolbar icons.
     int toolbarSize;
-    // font size for outline and favorites tree views, in pixels; 0 means
-    // the Windows default. Not scaled by the display scaling
+    // Font size of the Outline and Favorites lists; 0 uses the Windows
+    // default.
     int treeFontSize;
-    // overrides the font size used for menus, toolbar and dialogs, in
-    // pixels; 0 means the Windows default. Not scaled by the display
-    // scaling
+    // Font size of menus, toolbar and dialogs; 0 uses the Windows default.
     int uIFontSize;
-    // how much a single zoom in / zoom out step changes the zoom, as a
-    // percentage of the current zoom level. If 0 or negative, zooming
-    // steps through ZoomLevels instead
+    // Percentage by which one zoom step changes the zoom; 0 steps through
+    // the zoom levels.
     float zoomIncrement;
-    // Fit Width (and Fit Visible) fit the pages to this percentage of the
-    // window's width, centered: e.g. 40 to read in the middle of a wide
-    // screen. 20 to 100
+    // Fit Width uses this percentage of the window's width, centered.
     int fitWidthPercent;
     // width of the AI chat sidebar (0 = use default); shared by Claude
     // Code, Grok Build, and OpenAI Codex (internal)
     int aiChatSidebarDx;
-    // actual resolution of the main screen in DPI, used to show documents
-    // at their physical size; if 0 or negative, the resolution reported by
-    // Windows is used
+    // Your screen's real resolution, to show documents at their physical
+    // size; 0 uses the one Windows reports.
     int customScreenDPI;
     // default state of new windows (same as the last closed)
     int windowState;
@@ -1218,99 +1046,76 @@ struct Settings {
     Rect searchUIWindowPos;
     // position/size of the in-app Help: Manual window
     Rect helpWindowPos;
-    // if true, JavaScript in PDF documents is disabled (e.g. form-field
-    // calculations won't run)
+    // Don't run JavaScript in PDF documents, such as form calculations.
     bool disableJavaScript;
-    // if true, a PDF may load an image stored in a separate file
-    // referenced by name (an external image stream); the file must sit
-    // next to the PDF. Off by default for security (matches Acrobat)
+    // Let a PDF show images stored in separate files next to it.
     bool allowExternalImages;
-    // if true, show the SyncTeX inverse search command line in Settings ->
-    // Options, so a double-click in the document can jump to the matching
-    // line in a LaTeX editor
+    // Turn on inverse search, so a double-click in the document opens the
+    // source line in your LaTeX editor.
     bool enableTeXEnhancements;
-    // if true, Esc key closes SumatraPDF. In presentation or fullscreen
-    // mode, Esc leaves that mode first
+    // Close the window with Esc. In presentation or fullscreen, Esc first
+    // leaves that mode.
     bool escToExit;
-    // if true, use Vim-style document keyboard shortcuts
+    // Use Vim-style keyboard shortcuts in documents.
     bool vimKeys;
-    // if true, show the full path to the document in the title bar
+    // Show the document's full path in the title bar.
     bool fullPathInTitle;
-    // if true, restoring a session delays loading each document until its
-    // tab is selected
+    // When restoring a session, load each document only when its tab is
+    // first shown.
     bool lazyLoading;
-    // if true, doesn't open Home tab
+    // Don't show the Home tab.
     bool noHomeTab;
-    // if true, doesn't offer to download the caj2pdf converter. CAJ files
-    // open only if it's already downloaded
+    // Don't offer to download the converter that opens CAJ files.
     bool noCaj2pdfConverterDownload;
-    // if true, the home page lists documents by how often they've been
-    // opened (the pre-3.6 behavior); if false, the most recently opened
-    // come first
+    // List documents on Home by how often you open them, not by most
+    // recent.
     bool homePageSortByFrequentlyRead;
-    // if true, a document will be reloaded automatically whenever it's
-    // changed (currently doesn't work for documents shown in the ebook UI)
+    // Reload a document when its file changes.
     bool reloadModifiedDocuments;
-    // if true, opening a digitally signed PDF shows whether its signatures
-    // are valid
+    // When a PDF is digitally signed, show whether its signatures are
+    // valid.
     bool showSignatureStatus;
     // certificate files (DER or PEM) trusted as roots for OFD signatures
     Vec<Str>* ofdTrustedCertificates;
-    // if true, opening a file from a temporary folder (e.g. an Outlook
-    // attachment) shows a notification offering to copy it to a permanent
-    // folder. Closing that notification sets this to false
+    // When a file opens from a temporary folder, such as an email
+    // attachment, offer to copy it somewhere permanent.
     bool temporaryFileShowNotification;
-    // folder that files from a temporary folder are copied to. When empty
-    // or not a folder, Copy Temporary File to Permanent Folder asks for
-    // one and remembers it here
+    // Folder that files from temporary folders are copied to.
     Str temporaryFileDestDir;
-    // folder that Open from URL... saves downloaded files to. When empty,
-    // the dialog offers the Downloads folder and remembers the folder used
-    // here
+    // Folder where Open from URL saves downloaded files.
     Str downloadDirectory;
-    // if true and TemporaryFileDestDir is set, a file from a temporary
-    // folder is copied there when it opens, and opened from there
+    // Copy a file from a temporary folder to the permanent folder when it
+    // opens, and work on the copy.
     bool temporaryFileAutoMove;
-    // if true, keep a history of opened documents and their display
-    // settings (FileStates); closing a document doesn't remove it from the
-    // history. Also required for saving SessionData
+    // Keep a history of opened documents and how you viewed them.
     bool rememberOpenedFiles;
-    // if true, store display settings for each document separately (i.e.
-    // everything after UseDefaultState in FileStates)
+    // Remember the zoom, layout and position of each document separately.
     bool rememberStatePerDocument;
-    // if true, documents that were still open when the last window was
-    // closed (SessionData) are reopened at startup
+    // Reopen the documents that were open when you last closed the app.
     bool restoreSession;
-    // if true, a document of the restored session that no longer exists
-    // keeps its tab, which shows that the file is missing; if false, its
-    // tab is dropped at startup
+    // Keep the tab of a restored document whose file is gone, marked as
+    // missing.
     bool keepMissingSessionTabs;
-    // if true, open documents in the already running SumatraPDF instead of
-    // starting a new one
+    // Open documents in the running app instead of starting another one.
     bool reuseInstance;
-    // if true, show the menu bar (F9 toggles it; the choice is remembered
-    // across sessions)
+    // Show the menu bar.
     bool showMenubar;
-    // if true, show the menu bar when using tabs (useTabs = true)
+    // Show the menu bar when tabs are on.
     bool showMenubarWithTabs;
-    // if true, show tips on the home page
+    // Show tips on Home.
     bool showTips;
-    // if true, show the current page as n/N after the file name on tabs
+    // Show the current page, as n/N, after the file name on tabs.
     bool showPageNumberInTabs;
-    // if true, show reading progress (n/N, or chapter:page for ebooks) on
-    // home page thumbnails and list rows
+    // Show how far you've read on Home thumbnails and list rows.
     bool showHomePageReadingProgress;
-    // if true, a document with chapters (EPUB, MOBI) shows the current
-    // place as a chapter and a page within that chapter, in the toolbar,
-    // Go to Page and the page-info tip. if false, those show one page
-    // number for the whole document. the saved position stays a chapter
-    // bookmark either way, and next / previous page still cross chapters
+    // In books with chapters, show your place as a chapter and a page
+    // instead of one page number.
     bool showChaptersInEbooks;
     // legacy bool for toolbar; if Toolbar is empty, derived as show/hide
     // (internal; use Toolbar instead)
     bool showToolbar;
-    // if true, the find UI is a floating, movable window with a results
-    // list instead of the compact toolbar overlay
+    // Search in a movable window with a list of results instead of the
+    // find bar.
     bool searchUIFloating;
     // from settings with stacked sidebar panels: if true, documents of the
     // next session whose sidebar is hidden show SidebarBottomView; cleared
@@ -1319,161 +1124,109 @@ struct Settings {
     // from settings with stacked sidebar panels; ignored, the sidebar
     // shows one view
     bool showSidebarMiddle;
-    // if true, favorites within each file are sorted alphabetically by
-    // name (or page label); if false (the default), they are sorted by
-    // page number
+    // Sort each file's favorites by name instead of by page.
     bool sortFavoritesByName;
-    // if true, favorites within each file keep the order set in Edit
-    // Favorites and new ones are added at the end; set by moving a
-    // favorite there, cleared by Sort By Name
+    // Keep each file's favorites in the order you arrange them in Edit
+    // Favorites.
     bool favoritesManualOrder;
-    // if true, show the table of contents (Outline) sidebar when the
-    // document has one
+    // Show the Outline sidebar when a document has one.
     bool showToc;
-    // if true, every document with an outline opens with the Outline
-    // sidebar, even one that was closed with it hidden
+    // Open every document that has an outline with the Outline sidebar,
+    // even if you hid it.
     bool alwaysShowSidebar;
-    // if true, a document without an outline (and with more than one page)
-    // opens with the sidebar showing page thumbnails
+    // Show page thumbnails in the sidebar for documents without an
+    // outline.
     bool showThumbnailsIfNoToc;
-    // if true, put the outline / favorites sidebar on the right of the
-    // window (left is the default; right-to-left UI languages already put
-    // it on the right)
+    // Put the sidebar on the right side of the window.
     bool sidebarOnRight;
-    // if true, the outline / favorites sidebar takes no space: it slides
-    // over the document when the mouse reaches the window's edge and hides
-    // when the mouse leaves it
+    // Let the sidebar slide over the document when the mouse reaches the
+    // window's edge, instead of taking space.
     bool sidebarAutoHide;
-    // what showing / hiding the outline / favorites sidebar does to the
-    // window: empty or keep (the window keeps its size and position, the
-    // document area shrinks), or grow (the window grows by the sidebar
-    // width where the document can't spare it, and shrinks back on hide)
+    // Whether showing the sidebar keeps the window's size or makes the
+    // window wider.
     Str sidebarWindowSize;
-    // if true, draw a blue border around links in the document
+    // Draw a blue border around links.
     bool showLinks;
-    // if true, highlight empty fillable PDF form fields in pale blue so
-    // they are easy to find
+    // Highlight empty form fields in pale blue so they are easy to find.
     bool highlightFormFields;
-    // if true, a click (not a drag) on the left fifth of the page area
-    // goes to the previous page and a click on the right fifth goes to the
-    // next page (reversed in manga / right-to-left mode). Links,
-    // annotations and presentation-mode clicks are unchanged
+    // Click the left or right fifth of the page to go to the previous or
+    // next page.
     bool clickEdgeToTurnPage;
-    // if true, document links are ignored so you can select and read
-    // (useful for drawings with many links); if false, clicking a link
-    // follows it
+    // Ignore links in documents, so clicking selects text instead of
+    // following them.
     bool disableLinks;
-    // if true, dragging with the left mouse button where there is no text
-    // selects text instead of panning the page. Shift + left drag, right
-    // drag and the scrollbars still pan
+    // Dragging with the left button over empty space selects text instead
+    // of moving the page.
     bool disableLeftDragPan;
-    // if true, Space in File Explorer (or on the desktop) previews the
-    // selected file in a popup window, like macOS Quick Look. Esc or Space
-    // closes it; Left / Right open the previous / next file in the folder.
-    // Starts a small background helper at logon so it works even when
-    // SumatraPDF is not open
+    // Press Space in File Explorer to preview the selected file, like
+    // Quick Look on macOS.
     bool explorerQuickLook;
-    // if true, next/previous page keeps the same view position on the page
-    // instead of jumping to the top (useful when zoomed in on similarly
-    // sized pages)
+    // Keep your position on the page when turning pages instead of jumping
+    // to the top.
     bool rememberViewOffsetOnPageTurn;
-    // if true, one mouse-wheel notch goes to the next / previous page
-    // instead of scrolling; combine with RememberViewOffsetOnPageTurn to
-    // read zoomed-in pages without touching the keyboard. Alt + wheel
-    // still scrolls, Shift + wheel scrolls horizontally and Ctrl + wheel
-    // zooms
+    // One mouse wheel notch turns a page instead of scrolling.
     bool mouseWheelTurnsPage;
-    // if true, the mouse wheel scrolls (and turns pages) the other way, as
-    // natural scrolling does; Ctrl + wheel zoom is unchanged
+    // Reverse the mouse wheel's direction, as natural scrolling does.
     bool invertMouseWheel;
-    // if true, in single page / facing / book view, scrolling past the top
-    // or bottom of a zoomed-in page goes to the previous / next page; if
-    // false, scrolling stops at the edge and the page is changed only by
-    // the keyboard, toolbar or scrollbar. A page that fits the window has
-    // nothing to scroll, so a wheel notch turns it either way
+    // Scrolling past the top or bottom of a page goes to the previous or
+    // next page.
     bool scrollEdgeTurnsPage;
-    // if true, draw a focus ring around the document when it has keyboard
-    // focus (Tab to the page area)
+    // Draw a focus ring around the document when it has keyboard focus.
     bool showDocumentFocusIndicator;
-    // if true, show a tip when hovering an annotation (e.g. "Highlight
-    // annotation. Ctrl+click to edit.")
+    // Show a tip when the mouse is over an annotation.
     bool showAnnotationNotification;
-    // if true, at the end of a document show a hint to open the next file
-    // in the folder. Closing the hint sets it to false
+    // At the end of a document, offer to open the next file in the folder.
     bool showFileNavigateHint;
-    // if true, show the author at the bottom of an annotation tooltip as
-    // "Author: <author>"
+    // Show the author at the bottom of an annotation's tooltip.
     bool showAnnotationAuthorInTooltip;
-    // if true, show page numbers (labels) right-aligned on outline entries
+    // Show page numbers next to Outline entries.
     bool showTocPageNumbers;
-    // if true, long outline entries wrap to the sidebar's width instead of
-    // being cut off
+    // Wrap long Outline entries instead of cutting them off.
     bool tocWrapText;
-    // if true, mark every outline entry on the current page and its parent
-    // entries with a bar at its leading edge; if false, only the selected
-    // entry shows the current page
+    // Mark every Outline entry on the current page, and its parents, with
+    // a bar.
     bool tocHighlightAllMatches;
-    // if true, show a list of frequently read documents when no document
-    // is loaded
+    // Show your recent documents when no document is open.
     bool showStartPage;
-    // if true, show a scrollbar in single page mode as well
+    // Show a scrollbar in single page view too.
     bool scrollbarInSinglePage;
-    // if true, smooth mouse-wheel and arrow-key scrolling (exponential
-    // chase of the target; continuous input stays fluid)
+    // Scroll smoothly with the mouse wheel and arrow keys.
     bool smoothScroll;
-    // if true, continuous view has extra scroll room after the last page
-    // so you can scroll the end of the document to the top of the window
+    // Add room after the last page so the end of the document can scroll
+    // to the top of the window.
     bool paddingAfterLastPage;
-    // if true, continuous view stacks the next page where the bottom of a
-    // rotated page points: left after Rotate Right, right after Rotate
-    // Left, up after a half turn. Off, the next page stays below
+    // In continuous view, place the next page where the bottom of a
+    // rotated page points.
     bool continuousScrollFollowsRotation;
-    // if true, going to a destination (clicking an outline entry or a link
-    // inside the document) keeps the current zoom instead of applying the
-    // zoom the destination asks for; it still goes to the page and the
-    // position. Same as Adobe Reader's 'forbid the change of the current
-    // zoom factor during execution of Go to Destination actions'
+    // Keep the current zoom when following a link or Outline entry.
     bool ignoreDestinationZoom;
-    // if true, following an internal link or outline entry flashes a
-    // highlight at the destination so you can see where you landed (a
-    // bibliography entry, figure, or named destination). The color and
-    // fade match ForwardSearch. Off when the destination is only a page
-    // with no position
+    // Briefly highlight where an internal link or Outline entry takes you.
     bool highlightLinkDestination;
-    // if true, mouse wheel scrolling is faster when mouse is over a
-    // scrollbar
+    // Scroll faster with the mouse wheel when the mouse is over a
+    // scrollbar.
     bool fastScrollOverScrollbar;
-    // if true, prevents the screen from turning off when in fullscreen or
-    // presentation mode
+    // Keep the screen on in fullscreen and presentation.
     bool preventSleepInFullscreen;
-    // if true, the toolbar has a Read Aloud button (with a drop-down for
-    // voice, speed and what to read). Read Aloud is still reachable from
-    // the Read Aloud menu when this is false
+    // Show a Read Aloud button on the toolbar.
     bool toolbarShowReadAloud;
-    // if true, render MuPDF-based documents (PDF, XPS, DjVu, EPUB etc.)
-    // without anti-aliasing, giving sharper but jagged edges
+    // Draw pages without smoothing, for sharper but jagged edges.
     bool disableAntiAlias;
-    // if true, disables auto-linking of URLs and email addresses found in
-    // PDF text
+    // Don't turn web and email addresses in PDF text into links.
     bool disableAutoLinks;
-    // if true, use the Windows system colors for the document background
-    // and text. Overrides other color settings
+    // Use the Windows colors for the document's background and text.
     bool useSysColors;
-    // if true, documents are opened in tabs instead of new windows
+    // Open documents in tabs instead of separate windows.
     bool useTabs;
-    // show the caption; when hidden, hover at the top to reveal it. Toggle
-    // with Shift+F8
+    // Show the title bar; when hidden, point at the top of the window to
+    // reveal it.
     bool showCaption;
-    // if true, a small floating toolbar with selection actions (copy, read
-    // aloud, highlight etc.) pops up after selecting text. Set to false to
-    // disable it
+    // Show a small toolbar with actions like copy and highlight after you
+    // select text.
     bool selectionToolbar;
-    // if true, Ctrl+Tab and Ctrl+Shift+Tab show the tab switcher in most
-    // recently used order instead of tab-strip order
+    // Ctrl+Tab goes through tabs in the order you last used them.
     bool tabsMru;
-    // if true, Ctrl+Tab and Ctrl+Shift+Tab immediately switch to the next
-    // / previous tab in tab-strip order (the behavior before version 3.6)
-    // instead of showing the tab switcher
+    // Ctrl+Tab switches to the next tab at once instead of showing the tab
+    // switcher.
     bool ctrlTabSimple;
     // customization options for Markdown UI. If UseFixedPageUI is true,
     // MuPDF is used; otherwise WebView2 browser view is used when
@@ -1510,3 +1263,4 @@ extern const StructInfo gTabStateInfo;
 extern const StructInfo gSessionDataInfo;
 extern const StructInfo gSettingsInfo;
 extern const StructInfo gThemesInfo;
+extern const char* gSettingsNeedingRestart[];

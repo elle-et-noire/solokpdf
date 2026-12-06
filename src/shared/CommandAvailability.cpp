@@ -503,7 +503,8 @@ CommandVisibility GetCommandVisibility(int cmdId, const AppCommandCtx& ctx, Comm
         return CommandVisibility::Hide;
     }
     if (surface == CommandSurface::Palette &&
-        (baseCmdId == CmdOpenSettingsFile || baseCmdId == CmdConfigureRestrictedUse)) {
+        (baseCmdId == CmdOpenSettingsFile || baseCmdId == CmdConfigureRestrictedUse ||
+         baseCmdId == CmdAdvancedSettings)) {
         return CommandVisibility::Hide;
     }
 #endif

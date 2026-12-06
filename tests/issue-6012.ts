@@ -10,7 +10,7 @@ import { cmdId, runStandalone, USE_NG } from "./util.ts";
 import { killAndWait, launchControlled, sendCommandSync } from "./win-automation.ts";
 import { enumWindows, getClientRect, getWindowPid, getWindowText, sleep } from "./winapi.ts";
 
-const DLG_TITLE = "Advanced Settings";
+const DLG_TITLE = USE_NG ? "Advanced Settings" : "Settings";
 
 function findDialog(pid: number): number {
   let found = 0;

@@ -38,8 +38,8 @@ export async function testit(): Promise<void> {
   const { client, frame, proc } = await launchControlled(["-appdata", appdata]);
   try {
     sendCommandSync(frame, cmdId("CmdAdvancedSettings"));
-    const dialog = await waitToolWindow(client, proc.pid!, "advsettings", { title: "Advanced Settings" });
-    assert.ok(dialog, "Advanced Settings did not open");
+    const dialog = await waitToolWindow(client, proc.pid!, "advsettings", { title: "Settings" });
+    assert.ok(dialog, "Settings did not open");
     const geometry = async () => {
       const response = await client.request(ControlCommand.TestAdvSettingsRows, ["geom"]);
       const raw = String(response[1]);
@@ -64,7 +64,7 @@ export async function testit(): Promise<void> {
     moveWindow(dialog, settingsRect.left, settingsRect.top, settingsRect.right - settingsRect.left, 400);
     // Enabling TeX inserts the inverse-search setting into the same list.
     const texToggle = async () => {
-      const response = await client.request(ControlCommand.TestAdvSettingsRows, ["toggle-common", 9]);
+      const response = await client.request(ControlCommand.TestAdvSettingsRows, ["toggle-common", 11]);
       assert.match(String(response[1]), /EnableTeXEnhancements=/);
     };
     await texToggle();

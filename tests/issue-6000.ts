@@ -306,14 +306,14 @@ RememberOpenedFiles = false
     await sleep(50);
 
     sendCommand(frame, cmdId("CmdOptions"));
-    const settingsDlg = await waitToolWindow(client, proc.pid!, "advanced-settings", { title: "Advanced Settings" });
+    const settingsDlg = await waitToolWindow(client, proc.pid!, "advanced-settings", { title: "Settings" });
     if (!settingsDlg) throw new Error("issue-6000: Settings dialog did not open");
-    const opened = await client.request(ControlCommand.TestAdvSettingsRows, ["open-choice", 0]);
+    const opened = await client.request(ControlCommand.TestAdvSettingsRows, ["open-choice", 1]);
     if (opened[0] !== 0) throw new Error(`issue-6000: Layout choice did not open: ${opened[1]}`);
     let opts = { dlg: 0, combo: 0 };
     const optsDeadline = Date.now() + 5_000;
     while (Date.now() < optsDeadline) {
-      opts = findDialogCombo(proc.pid!, "Advanced Settings");
+      opts = findDialogCombo(proc.pid!, "Settings");
       if (opts.combo) {
         break;
       }

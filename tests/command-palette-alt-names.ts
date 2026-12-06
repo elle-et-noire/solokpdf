@@ -5,7 +5,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlClient } from "./control.ts";
 import { IS_MAC } from "./host.ts";
-import { ROOT, cmdId, runStandalone, tmpPath, SETTINGS_FILE } from "./util.ts";
+import { ROOT, cmdId, runStandalone, tmpPath, SETTINGS_FILE, USE_NG } from "./util.ts";
 import { sleep, VK_ESCAPE } from "./winapi.ts";
 import {
   killAndWait,
@@ -83,7 +83,8 @@ export async function testit(): Promise<void> {
     await client.waitForRenderIdle();
     const cases: [string, string[]][] = [
       ["CmdNavigateFilesInFolder", ["Browse Files In Folder...", "Navigate Files in Folder..."]],
-      ["CmdAdvancedSettings", ["Advanced Options...", "Advanced Settings..."]],
+      // SolokPDF's palette lists Settings once, as CmdOptions
+      ...(USE_NG ? [["CmdAdvancedSettings", ["Advanced Options...", "Advanced Settings..."]] as [string, string[]]] : []),
     ];
     for (const [cmd, texts] of cases) {
       const expected = cmdId(cmd);

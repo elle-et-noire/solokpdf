@@ -27,10 +27,8 @@ static const StructInfo gReadingBarInfo = {
     (u16)dimof(gReadingBarFields),
     gReadingBarFields,
     "Background\0Invert\0Height",
-    "fill of the reading bar in highlight mode. #aarrggbb sets opacity (00 = transparent, FF = opaque); #rrggbb is "
-    "fully opaque\0if true, dim the page except the reading bar (screen mask); if false, draw a colored highlight "
-    "band\0height of the reading bar in pixels at 96 DPI; 0 uses a default of about three lines. dragging the top or "
-    "bottom edge of the bar also changes this",
+    "Color of the reading bar.\0Dim the page except the reading bar instead of highlighting the bar.\0Height of the "
+    "reading bar; 0 fits about three lines.",
     false};
 static_assert(dimof(gReadingBarFields) == 3);
 
@@ -83,12 +81,11 @@ static const StructInfo gPageGridInfo = {
     (u16)dimof(gPageGridFields),
     gPageGridFields,
     "Width\0Height\0Subdivisions\0OffsetX\0OffsetY\0Slant\0Color\0Style\0Units",
-    "distance between major vertical grid lines, in PDF points (1/72 inch)\0distance between major horizontal grid "
-    "lines, in PDF points\0minor lines per major cell\0horizontal origin offset from the left of the page, in PDF "
-    "points\0vertical origin offset from the bottom of the page, in PDF points\0angle of the vertical grid lines from "
-    "the rightward horizontal, in degrees. 90 is upright; 52 to 60 leans right for calligraphy\0color of the page grid "
-    "overlay\0grid overlay style: dots (marks at intersections), dotted (dotted lines), or solid\0units shown in the "
-    "Configure Page Grid dialog: pt, in, mm, or cm",
+    "Distance between major vertical grid lines.\0Distance between major horizontal grid lines.\0Number of minor lines "
+    "in each major grid cell.\0How far the grid starts from the left edge of the page.\0How far the grid starts from "
+    "the bottom of the page.\0Angle of the vertical grid lines in degrees; 90 is upright.\0Color of the page "
+    "grid.\0Draw the grid as dots at intersections, dotted lines or solid lines.\0Units used in the Configure Page "
+    "Grid dialog.",
     false};
 static_assert(dimof(gPageGridFields) == 9);
 
@@ -104,14 +101,10 @@ static const StructInfo gFixedPageUIInfo = {
     (u16)dimof(gFixedPageUIFields),
     gFixedPageUIFields,
     "Grayscale\0WindowMargin\0PageSpacing\0GradientColors\0PageGrid",
-    "if true, render document pages in grayscale. Toggle with CmdToggleGrayscale\0top, right, bottom and left margin "
-    "(in that order) between window and document\0horizontal and vertical gap between pages (between columns in "
-    "facing/book view, between rows in continuous view)\0experimental: instead of a single background color, fade "
-    "through these colors from the top of the document to the bottom (stops are spread evenly, at most 3 colors). The "
-    "shifting background is meant to give a subconscious sense of reading progress. Suggested values: #2828aa #28aa28 "
-    "#aa2828\0measurement grid overlay (View > Page Grid). Spacing, slant and style are saved; showing the grid is "
-    "session-only. Drag a grid line while Configure Page Grid is open, or Alt+drag, to resize cells with equal width "
-    "and height",
+    "Show pages in grayscale.\0Space between the window's edges and the pages.\0Gap between pages.\0Background colors "
+    "that fade from the top of the document to the bottom.\0measurement grid overlay (View > Page Grid). Spacing, "
+    "slant and style are saved; showing the grid is session-only. Drag a grid line while Configure Page Grid is open, "
+    "or Alt+drag, to resize cells with equal width and height",
     false};
 static_assert(dimof(gFixedPageUIFields) == 5);
 
@@ -137,20 +130,11 @@ static const StructInfo gEBookUIInfo = {
     gEBookUIFields,
     "FontName\0FontSize\0Margin\0LineSpacing\0LayoutDx\0LayoutDy\0IgnoreDocumentCSS\0CustomCSS\0WindowBgCol\0DefaultDis"
     "playMode",
-    "default font family for ebooks (e.g. Segoe UI, Georgia, Microsoft YaHei). empty uses the engine default "
-    "(typically a serif). applied as user CSS with !important, which beats the document's own font-family even when it "
-    "comes from an inline style attribute; leave empty to keep the publisher's fonts. wrapping quotes are stripped. a "
-    "name that can't be loaded is reported with a notification when the document opens\0font size in points; 0 means "
-    "the default (8.0)\0white space around the text, in points (not screen pixels), like LayoutDx. one number sets all "
-    "four sides, two are top/bottom and left/right, four are top, right, bottom, left - the same order as in CSS. "
-    "empty keeps the default (3 em above and below, 2 em left and right, so it follows the font size); 0 leaves no "
-    "margin at all. each value can be up to 200\0line-height multiplier for ebook text (e.g. 1.5); 0 keeps the "
-    "document or engine default. values from 0.5 to 5 are accepted\0width of the page the ebook is laid out into, in "
-    "points (not screen pixels); 0 means the default (420)\0height of the page the ebook is laid out into, in points "
-    "(not screen pixels); 0 derives it from the window's shape when the document is opened, so Fit Width shows a whole "
-    "page\0if true, the CSS in the ebook is ignored and only CustomCSS applies\0additional CSS applied to ebooks; set "
-    "IgnoreDocumentCSS = true if the document's own CSS overrides it\0if given, sets the canvas background color for "
-    "ebook documents (epub, mobi etc.)\0default page layout for ebooks; empty uses the global DefaultDisplayMode",
+    "Font for ebook text; empty keeps the book's own fonts.\0Font size of ebook text; 0 uses the default.\0White space "
+    "around ebook text.\0Line spacing of ebook text, such as 1.5; 0 keeps the book's own.\0Width of the page an ebook "
+    "is laid out on; 0 uses the default.\0Height of the page an ebook is laid out on; 0 follows the window's "
+    "shape.\0Ignore the ebook's own styles and use only Custom CSS.\0Extra CSS applied to ebooks.\0Background color "
+    "around ebook pages; empty uses the theme.\0Page layout for ebooks; empty uses the default layout.",
     false};
 static_assert(dimof(gEBookUIFields) == 10);
 
@@ -207,20 +191,12 @@ static const StructInfo gComicBookUIInfo = {
     gComicBookUIFields,
     "WindowMargin\0PageSpacing\0CbxMangaMode\0WindowBgCol\0LimitToWindowWidth\0LimitToWindowHeight\0AutoRotateWidePages"
     "\0DefaultDisplayMode\0DefaultZoom\0LandscapeAsSpread",
-    "top, right, bottom and left margin (in that order) between window and document\0horizontal and vertical gap "
-    "between pages (between columns in facing/book view, between rows in continuous view)\0if true, documents that "
-    "don't state their own reading direction default to manga mode, i.e. right to left. A document that states a "
-    "direction (PDF ViewerPreferences/Direction, or an EPUB with page-progression-direction) is shown the way it asks "
-    "for\0if given, sets the canvas background color for comic book files\0if true, absolute zoom never makes a page "
-    "wider than the window (each page is capped at Fit Width). Useful for comics/manga with double-page spreads that "
-    "are much wider than regular pages (issue #2197)\0if true, absolute zoom never makes a page taller than the window "
-    "(each page is capped at Fit Height)\0if true, in single-page layouts a page wider than it is tall (a double-page "
-    "spread) is rotated so its long side follows the window's, and Fit Page shows it as large as the other pages. With "
-    "the document rotated 90 degrees the spread shows upright (issue #6305)\0default page layout for comic books; "
-    "empty uses the global DefaultDisplayMode\0default zoom for comic books; empty uses fit page. valid values: fit "
-    "page, fit width, fit height, fit content, fit visible, shrink to fit or percent like 100%\0if true, in facing and "
-    "book view a landscape page (wider than tall) occupies the whole two-page row instead of pairing with the next "
-    "page. For comics that store double-page spreads as one image (issues #1324, #872)",
+    "Space between the window's edges and the pages.\0Gap between pages.\0Read right to left, as manga, unless the "
+    "document says otherwise.\0Background color around comic book pages; empty uses the theme.\0Never zoom a page "
+    "wider than the window.\0Never zoom a page taller than the window.\0In single-page layouts, turn a double-page "
+    "spread so it fills the window like the other pages.\0Page layout for comic books; empty uses the default "
+    "layout.\0Zoom for comic books; empty uses Fit Page.\0In facing and book view, show a landscape page across both "
+    "columns.",
     false};
 static_assert(dimof(gComicBookUIFields) == 10);
 
@@ -236,12 +212,9 @@ static const StructInfo gImageUIInfo = {
     (u16)dimof(gImageUIFields),
     gImageUIFields,
     "WindowBgCol\0DefaultZoom\0LimitToWindowWidth\0LimitToWindowHeight\0LandscapeAsSpread",
-    "if given, sets the canvas background color for image files\0default zoom for image files. valid values: fit page, "
-    "fit width, fit height, fit content, fit visible, shrink to fit or percent like 100%\0if true, absolute zoom never "
-    "makes a page wider than the window (each page is capped at Fit Width). Useful for image folders with mixed aspect "
-    "ratios (issue #2197)\0if true, absolute zoom never makes a page taller than the window (each page is capped at "
-    "Fit Height)\0if true, in facing and book view a landscape page (wider than tall) occupies the whole two-page row "
-    "instead of pairing with the next page (issues #1324, #872)",
+    "Background color around images; empty uses the theme.\0Zoom used when an image opens.\0Never zoom an image wider "
+    "than the window.\0Never zoom an image taller than the window.\0In facing and book view, show a landscape image "
+    "across both columns.",
     false};
 static_assert(dimof(gImageUIFields) == 5);
 
@@ -249,41 +222,37 @@ static const FieldInfo gChmUIFields[] = {
     {offsetof(ChmUI, useFixedPageUI), SettingType::Bool, false},
     {offsetof(ChmUI, fontName), SettingType::String, 0},
 };
-static const StructInfo gChmUIInfo = {
-    sizeof(ChmUI),
-    (u16)dimof(gChmUIFields),
-    gChmUIFields,
-    "UseFixedPageUI\0FontName",
-    "if true, the UI used for PDF documents will be used for CHM documents as well\0font family for the CHM fixed-page "
-    "view (e.g. Segoe UI, Georgia, Microsoft YaHei). empty uses EBookUI.FontName or the engine default. overrides "
-    "fonts specified by the document; wrapping quotes are stripped",
-    false};
+static const StructInfo gChmUIInfo = {sizeof(ChmUI),
+                                      (u16)dimof(gChmUIFields),
+                                      gChmUIFields,
+                                      "UseFixedPageUI\0FontName",
+                                      "Show CHM help files with the page view used for PDFs.\0Font for CHM text in the "
+                                      "page view; empty uses the ebook font.",
+                                      false};
 static_assert(dimof(gChmUIFields) == 2);
 
 static const FieldInfo gMarkdownUIFields[] = {
     {offsetof(MarkdownUI, useFixedPageUI), SettingType::Bool, false},
     {offsetof(MarkdownUI, preserveLineBreaks), SettingType::Bool, false},
 };
-static const StructInfo gMarkdownUIInfo = {
-    sizeof(MarkdownUI),
-    (u16)dimof(gMarkdownUIFields),
-    gMarkdownUIFields,
-    "UseFixedPageUI\0PreserveLineBreaks",
-    "if true, use MuPDF (cmark-gfm) to render markdown; if false, use WebView2 browser view when available\0if true, "
-    "preserve source line breaks in the Markdown browser view; false uses standard Markdown paragraph wrapping",
-    false};
+static const StructInfo gMarkdownUIInfo = {sizeof(MarkdownUI),
+                                           (u16)dimof(gMarkdownUIFields),
+                                           gMarkdownUIFields,
+                                           "UseFixedPageUI\0PreserveLineBreaks",
+                                           "Show Markdown as pages instead of in the browser view.\0Keep the source's "
+                                           "line breaks in the Markdown browser view.",
+                                           false};
 static_assert(dimof(gMarkdownUIFields) == 2);
 
 static const FieldInfo gHtmlUIFields[] = {
     {offsetof(HtmlUI, useFixedPageUI), SettingType::Bool, false},
 };
-static const StructInfo gHtmlUIInfo = {
-    sizeof(HtmlUI),
-    (u16)dimof(gHtmlUIFields),
-    gHtmlUIFields,
-    "UseFixedPageUI",
-    "if true, use MuPDF to render HTML; if false, use WebView2 browser view when available",
-    false};
+static const StructInfo gHtmlUIInfo = {sizeof(HtmlUI),
+                                       (u16)dimof(gHtmlUIFields),
+                                       gHtmlUIFields,
+                                       "UseFixedPageUI",
+                                       "Show HTML files as pages instead of in the browser view.",
+                                       false};
 static_assert(dimof(gHtmlUIFields) == 1);
 
 static const char* gEnumClaudeCodePermissionMode[] = {"", "settings", "auto", "bypassPermissions", nullptr};
@@ -301,10 +270,9 @@ static const StructInfo gClaudeCodeInfo = {
     (u16)dimof(gClaudeCodeFields),
     gClaudeCodeFields,
     "Model\0Models\0Effort\0SkipPermissions\0PermissionMode\0BgColor",
-    "Claude model alias for --model (e.g. sonnet, opus, haiku); uses opus if not in the model list\0extra Claude model "
-    "aliases for the dropdown, comma-separated; documented Claude Code aliases are always included\0Claude effort "
-    "level: 0=Low, 1=Medium, 2=High, 3=Max\0if true, pass --dangerously-skip-permissions to Claude Code\0permission "
-    "mode for Claude Code chat\0background color of the Claude Code chat panel",
+    "Claude model to use, such as sonnet or opus.\0More Claude models to offer in the model list, separated by "
+    "commas.\0How much effort Claude spends on a reply.\0Let Claude Code act without asking for permission.\0What "
+    "Claude Code may do without asking.\0Background color of the Claude Code chat.",
     false};
 static_assert(dimof(gClaudeCodeFields) == 6);
 
@@ -320,9 +288,9 @@ static const StructInfo gGrokBuildInfo = {
     (u16)dimof(gGrokBuildFields),
     gGrokBuildFields,
     "Model\0Models\0Effort\0AlwaysApprove\0BgColor",
-    "Grok model ID for --model (e.g. grok-4.5)\0extra Grok model IDs for the dropdown, comma-separated; used in "
-    "addition to models reported by Grok\0Grok effort level: 0=Low, 1=Medium, 2=High, 3=XHigh, 4=Max\0if true, pass "
-    "--always-approve to Grok Build (auto-approve tool executions)\0background color of the Grok Build chat panel",
+    "Grok model to use, such as grok-4.5.\0More Grok models to offer in the model list, separated by commas.\0How much "
+    "effort Grok spends on a reply.\0Let Grok Build run tools without asking.\0Background color of the Grok Build "
+    "chat.",
     false};
 static_assert(dimof(gGrokBuildFields) == 5);
 
@@ -339,10 +307,9 @@ static const StructInfo gCodexBuildInfo = {
     (u16)dimof(gCodexBuildFields),
     gCodexBuildFields,
     "Model\0Effort\0Models\0Sandbox\0SkipSandbox\0BgColor",
-    "Codex model ID for -m (e.g. gpt-5.5, gpt-5.4, o3)\0Codex reasoning effort for the selected model; empty follows "
-    "Codex configuration\0extra Codex model IDs for the dropdown, comma-separated; used in addition to models reported "
-    "by Codex\0Codex sandbox mode: 0=read-only, 1=workspace-write, 2=danger-full-access\0if true, pass "
-    "--dangerously-bypass-approvals-and-sandbox to Codex\0background color of the OpenAI Codex chat panel",
+    "Codex model to use, such as gpt-5.5.\0How much reasoning Codex spends on a reply; empty follows Codex's own "
+    "configuration.\0More Codex models to offer in the model list, separated by commas.\0What Codex may change on your "
+    "computer.\0Let Codex run without approvals or a sandbox.\0Background color of the OpenAI Codex chat.",
     false};
 static_assert(dimof(gCodexBuildFields) == 6);
 
@@ -358,9 +325,9 @@ static const StructInfo gAntiGravityInfo = {
     (u16)dimof(gAntiGravityFields),
     gAntiGravityFields,
     "Model\0Models\0Effort\0AutoApprove\0BgColor",
-    "Antigravity model ID for --model (e.g. gemini-3.8-flash-medium)\0extra Antigravity model IDs for the dropdown, "
-    "comma-separated\0Antigravity effort level: 0=Low, 1=Medium, 2=High, 3=Max\0bypass Antigravity CLI permission "
-    "prompts with --dangerously-skip-permissions\0background color of the Antigravity chat panel",
+    "Antigravity model to use, such as gemini-3.8-flash-medium.\0More Antigravity models to offer in the model list, "
+    "separated by commas.\0How much effort Antigravity spends on a reply.\0Let Antigravity act without asking for "
+    "permission.\0Background color of the Antigravity chat.",
     false};
 static_assert(dimof(gAntiGravityFields) == 5);
 
@@ -379,11 +346,11 @@ static const StructInfo gCustomAIInfo = {
     (u16)dimof(gCustomAIFields),
     gCustomAIFields,
     "Name\0BaseURL\0ApiKeyEnv\0ApiKey\0Model\0Models\0IncludeCurrentPage\0BgColor",
-    "display name of the OpenAI-compatible chat provider\0OpenAI-compatible API base URL, such as "
-    "https://api.deepseek.com/v1\0environment variable holding the API key; takes precedence over ApiKey\0API key; "
-    "prefer ApiKeyEnv, which keeps it out of this file\0model ID accepted by the provider\0additional model IDs, "
-    "comma-separated\0select page text by default when adding a PDF to a Custom AI question\0background color of the "
-    "custom AI chat panel",
+    "Name shown for your own chat provider.\0Address of the provider's API, such as "
+    "https://api.deepseek.com/v1.\0Environment variable that holds the API key.\0API key; prefer ApiKeyEnv, which "
+    "keeps it out of this file\0Model to use, as the provider names it.\0More models to offer in the model list, "
+    "separated by commas.\0Send a PDF's text by default when you add it to a chat with your own provider.\0Background "
+    "color of your own provider's chat.",
     false};
 static_assert(dimof(gCustomAIFields) == 8);
 
@@ -400,11 +367,9 @@ static const StructInfo gAIChatInfo = {
     (u16)dimof(gAIChatFields),
     gAIChatFields,
     "VimEditing\0FontName\0FontSize\0LineSpacing\0MessagePadding\0Bubbles",
-    "if true, use Vim-style editing in the SolokPDF chat input\0font of the chat messages; empty uses Segoe UI\0font "
-    "size of the chat messages in pixels; 0 means the default (13)\0line-height multiplier for chat text (e.g. 1.6); 0 "
-    "means the default (1.5). values from 1 to 3 are accepted\0space inside a message box in pixels; -1 means the "
-    "default (8)\0if true, your questions and the replies are shown in message boxes; if false, as plain text "
-    "separated by lines",
+    "Edit the chat input with Vim keys.\0Font of chat messages; empty uses Segoe UI.\0Font size of chat messages; 0 "
+    "uses the default.\0Line spacing of chat text, such as 1.6; 0 uses the default.\0Space inside a message box; -1 "
+    "uses the default.\0Show your questions and the replies in boxes instead of as plain text between lines.",
     false};
 static_assert(dimof(gAIChatFields) == 6);
 
@@ -452,34 +417,18 @@ static const StructInfo gAnnotationsInfo = {
     "city\0FreeTextSize\0FreeTextBorderWidth\0FreeTextAlignment\0PresetColors\0TextIconColor\0LineColor\0PolyLineColor"
     "\0SquareColor\0CircleColor\0PolygonColor\0InkColor\0InkColors\0InkBorderWidth\0StampColor\0CaretColor\0FileAttachm"
     "entColor\0TextIconType\0DefaultAuthor\0SignatureImage\0PopupFontSize",
-    "color of newly created highlight annotations. Use an #aarrggbb value to set default opacity (00 = transparent, FF "
-    "= opaque); #rrggbb is fully opaque\0color of newly created underline annotations. #aarrggbb sets default opacity "
-    "the same way as HighlightColor\0color of newly created squiggly underline annotations. #aarrggbb sets default "
-    "opacity the same way as HighlightColor\0color of newly created strike out annotations. #aarrggbb sets default "
-    "opacity the same way as HighlightColor\0text color of newly created free text annotations\0background color of "
-    "newly created free text annotations\0opacity of free text annotation in percent (0-100); 0 - fully transparent "
-    "(invisible), 50 - half transparent, 100 - fully opaque\0font size of free text annotations, in points\0border "
-    "width of free text annotations, in points\0how text is aligned in newly created free text annotations (Text "
-    "Alignment in the compact property row): left, center or right. Right-to-left scripts (Arabic, Hebrew, Persian) "
-    "want right\0colors offered by the drop-down on the annotation toolbar's buttons, separated by space. Picking one "
-    "sets the color of new annotations of that type. The color a button currently makes annotations in is added when "
-    "it is missing\0color of newly created text (sticky note) annotations\0color of newly created line annotations. If "
-    "not set, the PDF engine's default (red) is used\0color of newly created polyline annotations. If not set, the PDF "
-    "engine's default (red) is used\0color of newly created square annotations. If not set, the PDF engine's default "
-    "(red) is used\0color of newly created circle annotations. If not set, the PDF engine's default (red) is "
-    "used\0color of newly created polygon annotations. If not set, the PDF engine's default (red) is used\0color of "
-    "newly created ink annotations, as #aarrggbb: the alpha is how translucent the stroke is (00 = transparent, FF = "
-    "opaque), so the color is exactly what ends up on the page\0colors offered by the ink button's drop-down, "
-    "separated by space. Use #aarrggbb values: the alpha is the stroke's opacity. The color ink currently draws in is "
-    "added when it is missing\0width of the stroke of new ink annotations, in points\0color of newly created stamp "
-    "annotations. If not set, the PDF engine's default (red) is used\0color of newly created caret annotations. If not "
-    "set, the PDF engine's default (red) is used\0color of newly created file attachment annotations. If not set, the "
-    "PDF engine's default (red) is used\0icon shown for text (sticky note) annotations: comment, help, insert, key, "
-    "new paragraph, note or paragraph. If not set, note is used\0author recorded on newly created annotations. If not "
-    "set, the Windows user name is used; set it to (none) to leave the author out entirely\0image (e.g. a transparent "
-    ".png of your signature) that Sign With Image stamps on the page. If not set, or the file is missing, Sign With "
-    "Image asks for an image\0font size of the card that shows an annotation's text when it is clicked, in pixels; 0 "
-    "uses UIFontSize. Not scaled by the display scaling",
+    "Color of new highlights.\0Color of new underlines.\0Color of new squiggly underlines.\0Color of new "
+    "strike-outs.\0Text color of new free text annotations.\0Background color of new free text annotations.\0Opacity "
+    "of new free text annotations, in percent.\0Font size of new free text annotations.\0Border width of new free text "
+    "annotations.\0Text alignment in new free text annotations.\0Colors offered by the drop-downs of the annotation "
+    "toolbar's buttons.\0Color of new sticky notes.\0Color of new lines; empty uses red.\0Color of new polylines; "
+    "empty uses red.\0Color of new rectangles; empty uses red.\0Color of new ellipses; empty uses red.\0Color of new "
+    "polygons; empty uses red.\0Color of new ink drawings.\0Colors offered by the ink button's drop-down.\0Stroke "
+    "width of new ink drawings.\0Color of new stamps; empty uses red.\0Color of new caret marks; empty uses "
+    "red.\0Color of new file attachments; empty uses red.\0Icon of new sticky notes.\0Author recorded on new "
+    "annotations; empty uses your Windows user name.\0Image that Sign With Image places on the page, such as a "
+    "transparent PNG of your signature.\0Font size of the card that shows an annotation's text; 0 uses the UI font "
+    "size.",
     false};
 static_assert(dimof(gAnnotationsFields) == 27);
 
@@ -516,11 +465,9 @@ static const StructInfo gForwardSearchInfo = {
     (u16)dimof(gForwardSearchFields),
     gForwardSearchFields,
     "HighlightOffset\0HighlightWidth\0HighlightColor\0HighlightPermanent",
-    "if greater than 0, the forward search result is marked with a bar down the left side of the page instead of "
-    "highlighting the matched text. The value is how far the bar sits from the left edge of the page, in document "
-    "units\0width of that bar in document units (only used when HighlightOffset is greater than 0)\0color used for the "
-    "forward search highlight\0if true, the highlight stays visible until the next mouse click instead of fading away "
-    "after a few seconds",
+    "Mark a forward search result with a bar this far from the page's left edge; 0 highlights the text instead.\0Width "
+    "of the forward search bar.\0Color of the forward search highlight.\0Keep the forward search highlight until the "
+    "next click instead of fading it out.",
     false};
 static_assert(dimof(gForwardSearchFields) == 4);
 
@@ -539,10 +486,8 @@ static const StructInfo gPrinterDefaultsInfo = {
     (u16)dimof(gPrinterDefaultsFields),
     gPrinterDefaultsFields,
     "PrintScale\0Collate\0PrintDpi\0AutoRotate",
-    "default value for scaling (shrink, fit, none)\0default value for collate in the print dialog (default, collate, "
-    "nocollate)\0resolution to assume for the document when printing at original size (e.g. 300 for a 300 dpi scan "
-    "whose file doesn't say); 0 uses the resolution recorded in the file\0default for the Print dialog's Rotate wide "
-    "pages to fit the paper: if true, a page wider than it is tall is turned 90° to fill the paper",
+    "How pages are scaled to the paper by default.\0Whether printed copies are collated by default.\0Resolution to "
+    "assume when printing at original size; 0 uses the file's.\0Turn wide pages to fit the paper by default.",
     false};
 static_assert(dimof(gPrinterDefaultsFields) == 4);
 
@@ -564,11 +509,8 @@ static const StructInfo gFullscreenInfo = {
     gFullscreenFields,
     "ShowToolbar\0Toolbar\0ShowMenubar\0DisplayMode",
     "legacy bool for fullscreen toolbar; if Fullscreen.Toolbar is empty, derived as show/hide (internal; use "
-    "Fullscreen.Toolbar instead)\0toolbar mode in fullscreen: show (pinned), hide (no toolbar), overlay (toolbar "
-    "floats over the page, only shown when the mouse is near it). if empty, derived from Fullscreen.ShowToolbar\0if "
-    "true, show the menu bar in fullscreen mode\0page layout in presentation (Ctrl+L) and windowed fullscreen "
-    "(Shift+Ctrl+L / F11). empty keeps the current behavior: presentation uses single page, windowed fullscreen keeps "
-    "the existing layout",
+    "Fullscreen.Toolbar instead)\0Toolbar in fullscreen: shown, hidden, or floating over the page when the mouse is "
+    "near.\0Show the menu bar in fullscreen.\0Page layout in presentation and fullscreen; empty keeps the usual one.",
     false};
 static_assert(dimof(gFullscreenFields) == 4);
 
@@ -1333,194 +1275,109 @@ const StructInfo gSettingsInfo = {
     "\0VersionToSkip\0WindowState\0WindowPos\0SearchUIWindowPos\0AnnotationsWindowShowNote\0HelpWindowPos\0FileStates\0"
     "SessionData\0ReopenOnce\0TimeOfLastUpdateCheck\0OpenCountWeek\0PropWinPos\0CheckForUpdates\0OnlineApiKey\0OnlineSe"
     "rver\0\0",
-    "\0\0default layout of pages. page aspect (3.7+): first open of a PDF, XPS, DjVu or PostScript file uses page 1 — "
-    "taller than wide is continuous + fit width, wider than tall is single page + fit page; a remembered FileState "
-    "still wins\0default zoom. valid values: fit page, fit width, fit height, fit content, fit visible or percent like "
-    "100%\0if true, JavaScript in PDF documents is disabled (e.g. form-field calculations won't run)\0if true, a PDF "
-    "may load an image stored in a separate file referenced by name (an external image stream); the file must sit next "
-    "to the PDF. Off by default for security (matches Acrobat)\0if true, show the SyncTeX inverse search command line "
-    "in Settings -> Options, so a double-click in the document can jump to the matching line in a LaTeX editor\0if "
-    "true, Esc key closes SumatraPDF. In presentation or fullscreen mode, Esc leaves that mode first\0if true, use "
-    "Vim-style document keyboard shortcuts\0if true, show the full path to the document in the title bar\0pattern used "
-    "to launch the LaTeX editor when doing inverse search\0if true, restoring a session delays loading each document "
-    "until its tab is selected\0if true, doesn't open Home tab\0if true, doesn't offer to download the caj2pdf "
-    "converter. CAJ files open only if it's already downloaded\0if true, the home page lists documents by how often "
-    "they've been opened (the pre-3.6 behavior); if false, the most recently opened come first\0how the home page "
-    "shows the document history: thumbnails (a grid of page previews) or list (one row per file)\0how the home page "
-    "thumbnail is made from a document's first page: legacy (the top of the page, cropped to a 212x150 frame) or full "
-    "(the whole page, scaled to fit a 150x212 frame). Changing it re-creates the thumbnails of the files that still "
-    "exist in a background process\0file open dialog used by Open File: empty or os (standard Windows file picker), or "
-    "sumatrapdf (Navigate Files in Folder)\0which dialog Print (Ctrl+P) opens: empty or auto (the Windows 11 dialog "
-    "with print preview where it's available, the classic one everywhere else), modern (the Windows 11 dialog), or "
-    "classic (the classic dialog, whose Preferences button opens the printer driver's own property sheet). modern "
-    "falls back to the classic dialog when Windows can't show the modern one\0if true, a document will be reloaded "
-    "automatically whenever it's changed (currently doesn't work for documents shown in the ebook UI)\0if true, "
-    "opening a digitally signed PDF shows whether its signatures are valid\0paths of certificate files (DER or PEM) "
-    "trusted as roots when checking OFD signatures, in addition to the Windows trusted root store (paths containing "
-    "spaces must be quoted)\0if true, opening a file from a temporary folder (e.g. an Outlook attachment) shows a "
-    "notification offering to copy it to a permanent folder. Closing that notification sets this to false\0folder that "
-    "files from a temporary folder are copied to. When empty or not a folder, Copy Temporary File to Permanent Folder "
-    "asks for one and remembers it here\0folder that Open from URL... saves downloaded files to. When empty, the "
-    "dialog offers the Downloads folder and remembers the folder used here\0if true and TemporaryFileDestDir is set, a "
-    "file from a temporary folder is copied there when it opens, and opened from there\0if true, keep a history of "
-    "opened documents and their display settings (FileStates); closing a document doesn't remove it from the history. "
-    "Also required for saving SessionData\0if true, store display settings for each document separately (i.e. "
-    "everything after UseDefaultState in FileStates)\0if true, documents that were still open when the last window was "
-    "closed (SessionData) are reopened at startup\0if true, a document of the restored session that no longer exists "
-    "keeps its tab, which shows that the file is missing; if false, its tab is dropped at startup\0if true, open "
-    "documents in the already running SumatraPDF instead of starting a new one\0if true, show the menu bar (F9 toggles "
-    "it; the choice is remembered across sessions)\0if true, show the menu bar when using tabs (useTabs = true)\0if "
-    "true, show the current page as n/N after the file name on tabs\0if true, show reading progress (n/N, or "
-    "chapter:page for ebooks) on home page thumbnails and list rows\0if true, a document with chapters (EPUB, MOBI) "
-    "shows the current place as a chapter and a page within that chapter, in the toolbar, Go to Page and the page-info "
-    "tip. if false, those show one page number for the whole document. the saved position stays a chapter bookmark "
-    "either way, and next / previous page still cross chapters\0if true, show tips on the home page\0up to 13 custom "
-    "colors for the background color picker, separated by space (e.g. '#ff0000 #00ff00 #0000ff')\0legacy bool for "
-    "toolbar; if Toolbar is empty, derived as show/hide (internal; use Toolbar instead)\0toolbar mode: show (pinned), "
-    "hide (no toolbar), overlay (toolbar floats over the page, sized to its natural width and centered, only shown "
-    "when the mouse is near it). if empty, derived from ShowToolbar\0where the toolbar is placed: top or bottom "
-    "(applies to both show and overlay modes)\0where Toggle Page Info (i) shows the page information: notification (or "
-    "legacy), a tip over the document; bottom, a bar below the document with more about the file and the page; "
-    "bottom-overlay, the same bar drawn over the bottom of the document\0if true, the find UI is a floating, movable "
-    "window with a results list instead of the compact toolbar overlay\0from settings with stacked sidebar panels: if "
-    "true, documents of the next session whose sidebar is hidden show SidebarBottomView; cleared when loaded\0from "
-    "settings with stacked sidebar panels: the view ShowFavorites shows: favorites (the default), bookmarks (the "
-    "outline) or thumbnails\0from settings with stacked sidebar panels; ignored, the sidebar shows one view\0if true, "
-    "favorites within each file are sorted alphabetically by name (or page label); if false (the default), they are "
-    "sorted by page number\0if true, favorites within each file keep the order set in Edit Favorites and new ones are "
-    "added at the end; set by moving a favorite there, cleared by Sort By Name\0if true, show the table of contents "
-    "(Outline) sidebar when the document has one\0if true, every document with an outline opens with the Outline "
-    "sidebar, even one that was closed with it hidden\0if true, a document without an outline (and with more than one "
-    "page) opens with the sidebar showing page thumbnails\0if true, put the outline / favorites sidebar on the right "
-    "of the window (left is the default; right-to-left UI languages already put it on the right)\0if true, the outline "
-    "/ favorites sidebar takes no space: it slides over the document when the mouse reaches the window's edge and "
-    "hides when the mouse leaves it\0what showing / hiding the outline / favorites sidebar does to the window: empty "
-    "or keep (the window keeps its size and position, the document area shrinks), or grow (the window grows by the "
-    "sidebar width where the document can't spare it, and shrinks back on hide)\0if true, draw a blue border around "
-    "links in the document\0if true, highlight empty fillable PDF form fields in pale blue so they are easy to "
-    "find\0if true, a click (not a drag) on the left fifth of the page area goes to the previous page and a click on "
-    "the right fifth goes to the next page (reversed in manga / right-to-left mode). Links, annotations and "
-    "presentation-mode clicks are unchanged\0if true, document links are ignored so you can select and read (useful "
-    "for drawings with many links); if false, clicking a link follows it\0if true, dragging with the left mouse button "
-    "where there is no text selects text instead of panning the page. Shift + left drag, right drag and the scrollbars "
-    "still pan\0if true, Space in File Explorer (or on the desktop) previews the selected file in a popup window, like "
-    "macOS Quick Look. Esc or Space closes it; Left / Right open the previous / next file in the folder. Starts a "
-    "small background helper at logon so it works even when SumatraPDF is not open\0if true, next/previous page keeps "
-    "the same view position on the page instead of jumping to the top (useful when zoomed in on similarly sized "
-    "pages)\0if true, one mouse-wheel notch goes to the next / previous page instead of scrolling; combine with "
-    "RememberViewOffsetOnPageTurn to read zoomed-in pages without touching the keyboard. Alt + wheel still scrolls, "
-    "Shift + wheel scrolls horizontally and Ctrl + wheel zooms\0if true, the mouse wheel scrolls (and turns pages) the "
-    "other way, as natural scrolling does; Ctrl + wheel zoom is unchanged\0if true, in single page / facing / book "
-    "view, scrolling past the top or bottom of a zoomed-in page goes to the previous / next page; if false, scrolling "
-    "stops at the edge and the page is changed only by the keyboard, toolbar or scrollbar. A page that fits the window "
-    "has nothing to scroll, so a wheel notch turns it either way\0if true, draw a focus ring around the document when "
-    "it has keyboard focus (Tab to the page area)\0if true, show a tip when hovering an annotation (e.g. \"Highlight "
-    "annotation. Ctrl+click to edit.\")\0if true, at the end of a document show a hint to open the next file in the "
-    "folder. Closing the hint sets it to false\0if true, show the author at the bottom of an annotation tooltip as "
-    "\"Author: <author>\"\0if true, show page numbers (labels) right-aligned on outline entries\0if true, long outline "
-    "entries wrap to the sidebar's width instead of being cut off\0if true, mark every outline entry on the current "
-    "page and its parent entries with a bar at its leading edge; if false, only the selected entry shows the current "
-    "page\0if true, a PDF without an outline gets one built from numbered headings in its text (Generate Outline "
-    "command does it on demand)\0if true, show a list of frequently read documents when no document is loaded\0width "
-    "of the favorites / outline sidebar in screen pixels, as last resized (0 means the default)\0scrollbar mode: "
-    "windows (standard Windows scrollbar), smart (overlay scrollbar with auto-hide), overlay (always visible overlay "
-    "scrollbar), hidden (no scrollbars)\0if true, show a scrollbar in single page mode as well\0if true, smooth "
-    "mouse-wheel and arrow-key scrolling (exponential chase of the target; continuous input stays fluid)\0distance, in "
-    "screen pixels at 96 DPI, scrolled by one mouse-wheel line or scrollbar arrow click; values below 1 use "
-    "16\0distance, in screen pixels at 96 DPI, scrolled by one keyboard line-scroll command (j/k, Up/Down; Left/Right "
-    "is not affected); values below 1 use ScrollLineAmount\0how hard to free unused page and image caches to save RAM "
-    "(0 to 100). 0 keeps them until an allocation fails; 100 drops them as soon as a page is off-screen\0if true, "
-    "continuous view has extra scroll room after the last page so you can scroll the end of the document to the top of "
-    "the window\0if true, continuous view stacks the next page where the bottom of a rotated page points: left after "
-    "Rotate Right, right after Rotate Left, up after a half turn. Off, the next page stays below\0if true, going to a "
-    "destination (clicking an outline entry or a link inside the document) keeps the current zoom instead of applying "
-    "the zoom the destination asks for; it still goes to the page and the position. Same as Adobe Reader's 'forbid the "
-    "change of the current zoom factor during execution of Go to Destination actions'\0if true, following an internal "
-    "link or outline entry flashes a highlight at the destination so you can see where you landed (a bibliography "
-    "entry, figure, or named destination). The color and fade match ForwardSearch. Off when the destination is only a "
-    "page with no position\0how long an internal-document link has to be hovered, in milliseconds, before a popup "
-    "rendering the destination region (citation entry, figure, footnote) appears. -1 (the default) disables the popup; "
-    "set a positive value like 300 to enable it\0voice id for Read Aloud text-to-speech; empty or unset means system "
-    "default. Voice ids match those used internally by the Read Aloud Voice menu (WinRT voice id or SAPI token "
-    "id)\0playback speed multiplier for Read Aloud text-to-speech (0.5 .. 3.0), 1 is normal speed; can also be changed "
-    "from the Read Aloud playback bar\0pixels per second for Automatically Scroll (View menu / Ctrl+Shift+H). 1 to "
-    "320; also changed from the auto-scroll bar and the arrow keys while scrolling\0Automatically Scroll pauses after "
-    "scrolling this many minutes; 0 scrolls until the end of the document\0reading bar (View menu): a horizontal band "
-    "on the page to keep your place. Highlight fills the band; Invert dims everything else\0if true, mouse wheel "
-    "scrolling is faster when mouse is over a scrollbar\0if true, prevents the screen from turning off when in "
-    "fullscreen or presentation mode\0maximum width of a single tab, in pixels at 100% display scaling (at least "
-    "60)\0if true, all tabs are equally wide. If false, a tab is as wide as its file name needs, up to TabWidth\0valid "
-    "themes: Light, Dark, Light Warm, Light Gray, Dark from 3.5, Charcoal, Solarized Light, Solarized Dark, Dracula, "
-    "Nebula, Greeny, Choco, Choco Navy, Purpy, Purpy Slate, One Dark, Monokai, Nord, GitHub Dark, Catppuccin Mocha, "
-    "Tokyo Night, Gruvbox, Night Owl, Ayu, Palenight, Catppuccin Latte, Catppuccin Frappe, Catppuccin Macchiato, "
-    "Gruvbox Light, Everforest Light, Rose Pine Dawn, Sepia, System\0color theme of the in-app manual (F1): app "
-    "(follow the app's theme), light or dark. The switch in the manual's top-right corner changes it\0the light theme "
-    "the light/dark toggle and the System theme switch to\0the dark theme the light/dark toggle and the System theme "
-    "switch to\0how MuPDF-rendered documents (PDF, XPS, DjVu, EPUB, MOBI, FB2, CBZ, images, etc.) use theme colors for "
-    "the page. Values: off (document's own colors); smart (recolor text and page background, keep photos/images as-is "
-    "— best for dark reading; default); legacy (also recolor images; pre-3.7 invert-style). Does not change "
-    "menus/toolbars — use Theme for UI chrome. The CmdSetDocumentColorsFollowTheme command sets all three values. "
-    "Shift+I (Invert Colors) is separate: it swaps the page colors for the session whatever this is set to\0from "
-    "settings with stacked sidebar panels; ignored, the sidebar shows one view\0from settings with stacked sidebar "
-    "panels; ignored, the sidebar shows one view\0the toolbar's built-in buttons, in the order you want them, e.g. "
-    "CmdOpenFile CmdPrint PageInfo | CmdFindFirst. Leave a button out to hide it. | is a separator and PageInfo is the "
-    "page number box. Empty (the default) means the standard layout. Buttons you added yourself (see Shortcuts) still "
-    "come last\0if true, the toolbar has a Read Aloud button (with a drop-down for voice, speed and what to read). "
-    "Read Aloud is still reachable from the Read Aloud menu when this is false\0size of the toolbar icons in pixels at "
-    "100% display scaling (8-64); the toolbar itself is a few pixels taller\0font name for outline and favorites tree "
-    "views. automatic means Windows default\0font size for outline and favorites tree views, in pixels; 0 means the "
-    "Windows default. Not scaled by the display scaling\0overrides the font size used for menus, toolbar and dialogs, "
-    "in pixels; 0 means the Windows default. Not scaled by the display scaling\0if true, render MuPDF-based documents "
-    "(PDF, XPS, DjVu, EPUB etc.) without anti-aliasing, giving sharper but jagged edges\0CAD/engineering PDF line "
-    "rendering: off, auto (enhance if a CAD drawing is detected) or on\0if true, disables auto-linking of URLs and "
-    "email addresses found in PDF text\0if true, use the Windows system colors for the document background and text. "
-    "Overrides other color settings\0if true, documents are opened in tabs instead of new windows\0show the caption; "
-    "when hidden, hover at the top to reveal it. Toggle with Shift+F8\0if true, a small floating toolbar with "
-    "selection actions (copy, read aloud, highlight etc.) pops up after selecting text. Set to false to disable "
-    "it\0which built-in buttons the selection toolbar has and in what order, e.g. CmdCopySelection | "
-    "CmdCreateAnnotHighlight. | or Separator inserts a separator. Leave a button out to hide it. Empty (the default) "
-    "is the standard set. SelectionHandlers with SelectToolbarNameOrSvg still come last\0if true, Ctrl+Tab and "
-    "Ctrl+Shift+Tab show the tab switcher in most recently used order instead of tab-strip order\0if true, Ctrl+Tab "
-    "and Ctrl+Shift+Tab immediately switch to the next / previous tab in tab-strip order (the behavior before version "
-    "3.6) instead of showing the tab switcher\0sequence of zoom levels when zooming in/out; values must lie between "
-    "8.33 and 1000000 (the largest one becomes the maximum zoom, which is 6400 by default)\0how much a single zoom in "
-    "/ zoom out step changes the zoom, as a percentage of the current zoom level. If 0 or negative, zooming steps "
-    "through ZoomLevels instead\0Fit Width (and Fit Visible) fit the pages to this percentage of the window's width, "
-    "centered: e.g. 40 to read in the middle of a wide screen. 20 to 100\0\0customization options for PDF, XPS, DjVu "
-    "and PostScript UI\0\0customization options for the ebook UI (EPUB, MOBI, FB2, PDB and plain "
-    "text)\0\0customization options for Comic Book UI\0\0customization options for image files UI\0\0customization "
-    "options for CHM UI. UseFixedPageUI switches to the PDF-style view; FontName applies to that view\0\0customization "
-    "options for Markdown UI. If UseFixedPageUI is true, MuPDF is used; otherwise WebView2 browser view is used when "
-    "available\0\0customization options for HTML UI. If UseFixedPageUI is true, MuPDF is used; otherwise WebView2 "
-    "browser view is used when available\0\0settings for the Claude Code chat sidebar\0\0settings for the Grok Build "
-    "chat sidebar\0\0settings for the OpenAI Codex chat sidebar\0\0settings for the Antigravity chat "
-    "sidebar\0\0settings for an OpenAI-compatible Chat Completions provider\0\0appearance and editing of the AI chat "
-    "sidebar, shared by all backends\0\0width of the AI chat sidebar (0 = use default); shared by Claude Code, Grok "
-    "Build, and OpenAI Codex (internal)\0\0remembered destination language for selection translation; empty uses OS UI "
-    "language\0remembered source language for selection translation; empty means Auto\0remembered engine for Translate "
-    "Selection: Google, DeepL, Grok Build, Claude Code, OpenAI Codex or Antigravity\0\0default values for annotations "
-    "in PDF documents\0\0list of additional external viewers for various file types. See [docs for more "
-    "information](https://www.sumatrapdfreader.org/docs/Customize-external-viewers)\0\0customization options for how "
-    "forward search results are shown (used from LaTeX editors)\0\0these override the default settings in the Print "
-    "dialog\0\0options for fullscreen mode\0\0list of handlers for selected text, shown in context menu when text "
-    "selection is active. See [docs for more "
-    "information](https://www.sumatrapdfreader.org/docs/Customize-search-translation-services)\0\0predefined text "
-    "inserted as a free text annotation from the context menu or the command palette\0\0custom keyboard "
-    "shortcuts\0\0color themes\0\0saved groups of tabs\0\0actual resolution of the main screen in DPI, used to show "
-    "documents at their physical size; if 0 or negative, the resolution reported by Windows is used\0\0You're not "
-    "expected to change those manually\0a whitespace separated list of passwords to try when opening a password "
-    "protected document (passwords containing spaces must be quoted)\0[ISO code](langs.html) of the current UI "
-    "language\0SumatraPDF won't offer to update to this version again\0default state of the window. 1 is normal, 2 is "
-    "maximized, 3 is fullscreen, 4 is minimized\0default position (x, y) and size (width, height) of the "
-    "window\0position/size of the floating find window (see SearchUIFloating)\0if true, the Annotations window shows "
-    "the selected annotation's note under the list\0position/size of the in-app Help: Manual window\0history of opened "
-    "files, most recently used first. A closed file stays here until it drops off the list or the history is "
-    "cleared\0windows and tabs still open when SumatraPDF was last closed; reopened at startup if RestoreSession is "
-    "true\0data required for reloading documents after an auto-update\0data required to determine when SumatraPDF last "
-    "checked for updates\0value required to determine recency for the OpenCount value in FileStates\0position of the "
-    "document properties window\0if true, check once a day whether an update is available\0API key for SumatraPDF Web. "
-    "Set from File / Link SumatraPDF Web. Do not share the settings file.\0an empty value means the public SumatraPDF "
-    "Web site. The dialog does not edit it.\0\0Settings below are not recognized by the current version",
+    "\0\0How pages are laid out when a document opens.\0Zoom used when a document opens.\0Don't run JavaScript in PDF "
+    "documents, such as form calculations.\0Let a PDF show images stored in separate files next to it.\0Turn on "
+    "inverse search, so a double-click in the document opens the source line in your LaTeX editor.\0Close the window "
+    "with Esc. In presentation or fullscreen, Esc first leaves that mode.\0Use Vim-style keyboard shortcuts in "
+    "documents.\0Show the document's full path in the title bar.\0Command that opens your LaTeX editor at the line you "
+    "double-click in the document.\0When restoring a session, load each document only when its tab is first "
+    "shown.\0Don't show the Home tab.\0Don't offer to download the converter that opens CAJ files.\0List documents on "
+    "Home by how often you open them, not by most recent.\0Show your history on Home as thumbnails or as a "
+    "list.\0Whether Home thumbnails show the top of the first page or the whole page.\0Dialog used to open files: the "
+    "Windows one or the built-in one.\0Which dialog Print (Ctrl+P) opens.\0Reload a document when its file "
+    "changes.\0When a PDF is digitally signed, show whether its signatures are valid.\0Extra certificates to trust "
+    "when checking OFD signatures.\0When a file opens from a temporary folder, such as an email attachment, offer to "
+    "copy it somewhere permanent.\0Folder that files from temporary folders are copied to.\0Folder where Open from URL "
+    "saves downloaded files.\0Copy a file from a temporary folder to the permanent folder when it opens, and work on "
+    "the copy.\0Keep a history of opened documents and how you viewed them.\0Remember the zoom, layout and position of "
+    "each document separately.\0Reopen the documents that were open when you last closed the app.\0Keep the tab of a "
+    "restored document whose file is gone, marked as missing.\0Open documents in the running app instead of starting "
+    "another one.\0Show the menu bar.\0Show the menu bar when tabs are on.\0Show the current page, as n/N, after the "
+    "file name on tabs.\0Show how far you've read on Home thumbnails and list rows.\0In books with chapters, show your "
+    "place as a chapter and a page instead of one page number.\0Show tips on Home.\0up to 13 custom colors for the "
+    "background color picker, separated by space (e.g. '#ff0000 #00ff00 #0000ff')\0legacy bool for toolbar; if Toolbar "
+    "is empty, derived as show/hide (internal; use Toolbar instead)\0Show the toolbar, hide it, or let it float over "
+    "the page when the mouse is near.\0Put the toolbar at the top or bottom of the window.\0Where Toggle Page Info (i) "
+    "shows details about the page and file.\0Search in a movable window with a list of results instead of the find "
+    "bar.\0from settings with stacked sidebar panels: if true, documents of the next session whose sidebar is hidden "
+    "show SidebarBottomView; cleared when loaded\0from settings with stacked sidebar panels: the view ShowFavorites "
+    "shows: favorites (the default), bookmarks (the outline) or thumbnails\0from settings with stacked sidebar panels; "
+    "ignored, the sidebar shows one view\0Sort each file's favorites by name instead of by page.\0Keep each file's "
+    "favorites in the order you arrange them in Edit Favorites.\0Show the Outline sidebar when a document has "
+    "one.\0Open every document that has an outline with the Outline sidebar, even if you hid it.\0Show page thumbnails "
+    "in the sidebar for documents without an outline.\0Put the sidebar on the right side of the window.\0Let the "
+    "sidebar slide over the document when the mouse reaches the window's edge, instead of taking space.\0Whether "
+    "showing the sidebar keeps the window's size or makes the window wider.\0Draw a blue border around "
+    "links.\0Highlight empty form fields in pale blue so they are easy to find.\0Click the left or right fifth of the "
+    "page to go to the previous or next page.\0Ignore links in documents, so clicking selects text instead of "
+    "following them.\0Dragging with the left button over empty space selects text instead of moving the page.\0Press "
+    "Space in File Explorer to preview the selected file, like Quick Look on macOS.\0Keep your position on the page "
+    "when turning pages instead of jumping to the top.\0One mouse wheel notch turns a page instead of "
+    "scrolling.\0Reverse the mouse wheel's direction, as natural scrolling does.\0Scrolling past the top or bottom of "
+    "a page goes to the previous or next page.\0Draw a focus ring around the document when it has keyboard "
+    "focus.\0Show a tip when the mouse is over an annotation.\0At the end of a document, offer to open the next file "
+    "in the folder.\0Show the author at the bottom of an annotation's tooltip.\0Show page numbers next to Outline "
+    "entries.\0Wrap long Outline entries instead of cutting them off.\0Mark every Outline entry on the current page, "
+    "and its parents, with a bar.\0Build an outline from numbered headings for PDFs that have none.\0Show your recent "
+    "documents when no document is open.\0width of the favorites / outline sidebar in screen pixels, as last resized "
+    "(0 means the default)\0Use standard scrollbars, scrollbars over the page, or none.\0Show a scrollbar in single "
+    "page view too.\0Scroll smoothly with the mouse wheel and arrow keys.\0How far one mouse wheel line or scroll "
+    "arrow click moves.\0How far one press of Up, Down, j or k scrolls.\0How eagerly to free unused page images to "
+    "save memory, from 0 to 100.\0Add room after the last page so the end of the document can scroll to the top of the "
+    "window.\0In continuous view, place the next page where the bottom of a rotated page points.\0Keep the current "
+    "zoom when following a link or Outline entry.\0Briefly highlight where an internal link or Outline entry takes "
+    "you.\0Milliseconds to hover over an internal link before a popup shows its target; -1 turns the popup off.\0Voice "
+    "used by Read Aloud; empty uses the system default.\0Read Aloud speed, where 1 is normal.\0Speed of Automatically "
+    "Scroll, in pixels per second.\0Automatically Scroll pauses after this many minutes; 0 scrolls to the "
+    "end.\0reading bar (View menu): a horizontal band on the page to keep your place. Highlight fills the band; Invert "
+    "dims everything else\0Scroll faster with the mouse wheel when the mouse is over a scrollbar.\0Keep the screen on "
+    "in fullscreen and presentation.\0Maximum width of a tab.\0Make all tabs the same width.\0Colors of the window, "
+    "menus and controls.\0Colors of the manual (F1).\0the light theme the light/dark toggle and the System theme "
+    "switch to\0the dark theme the light/dark toggle and the System theme switch to\0Recolor document pages to match "
+    "the theme.\0from settings with stacked sidebar panels; ignored, the sidebar shows one view\0from settings with "
+    "stacked sidebar panels; ignored, the sidebar shows one view\0Toolbar buttons and their order; empty uses the "
+    "standard layout.\0Show a Read Aloud button on the toolbar.\0Size of the toolbar icons.\0Font of the Outline and "
+    "Favorites lists.\0Font size of the Outline and Favorites lists; 0 uses the Windows default.\0Font size of menus, "
+    "toolbar and dialogs; 0 uses the Windows default.\0Draw pages without smoothing, for sharper but jagged "
+    "edges.\0Make thin lines in CAD drawings easier to see.\0Don't turn web and email addresses in PDF text into "
+    "links.\0Use the Windows colors for the document's background and text.\0Open documents in tabs instead of "
+    "separate windows.\0Show the title bar; when hidden, point at the top of the window to reveal it.\0Show a small "
+    "toolbar with actions like copy and highlight after you select text.\0Buttons of the selection toolbar and their "
+    "order; empty uses the standard set.\0Ctrl+Tab goes through tabs in the order you last used them.\0Ctrl+Tab "
+    "switches to the next tab at once instead of showing the tab switcher.\0Zoom levels that zooming in and out steps "
+    "through.\0Percentage by which one zoom step changes the zoom; 0 steps through the zoom levels.\0Fit Width uses "
+    "this percentage of the window's width, centered.\0\0customization options for PDF, XPS, DjVu and PostScript "
+    "UI\0\0customization options for the ebook UI (EPUB, MOBI, FB2, PDB and plain text)\0\0customization options for "
+    "Comic Book UI\0\0customization options for image files UI\0\0customization options for CHM UI. UseFixedPageUI "
+    "switches to the PDF-style view; FontName applies to that view\0\0customization options for Markdown UI. If "
+    "UseFixedPageUI is true, MuPDF is used; otherwise WebView2 browser view is used when available\0\0customization "
+    "options for HTML UI. If UseFixedPageUI is true, MuPDF is used; otherwise WebView2 browser view is used when "
+    "available\0\0settings for the Claude Code chat sidebar\0\0settings for the Grok Build chat sidebar\0\0settings "
+    "for the OpenAI Codex chat sidebar\0\0settings for the Antigravity chat sidebar\0\0settings for an "
+    "OpenAI-compatible Chat Completions provider\0\0appearance and editing of the AI chat sidebar, shared by all "
+    "backends\0\0width of the AI chat sidebar (0 = use default); shared by Claude Code, Grok Build, and OpenAI Codex "
+    "(internal)\0\0remembered destination language for selection translation; empty uses OS UI language\0remembered "
+    "source language for selection translation; empty means Auto\0remembered engine for Translate Selection: Google, "
+    "DeepL, Grok Build, Claude Code, OpenAI Codex or Antigravity\0\0default values for annotations in PDF "
+    "documents\0\0Other programs that can open the current document.\0\0customization options for how forward search "
+    "results are shown (used from LaTeX editors)\0\0these override the default settings in the Print dialog\0\0options "
+    "for fullscreen mode\0\0Web services the context menu offers for selected text, such as search or "
+    "translation.\0\0Ready-made text to insert as a free text annotation.\0\0Your own keyboard shortcuts.\0\0Your own "
+    "color themes.\0\0saved groups of tabs\0\0Your screen's real resolution, to show documents at their physical size; "
+    "0 uses the one Windows reports.\0\0You're not expected to change those manually\0a whitespace separated list of "
+    "passwords to try when opening a password protected document (passwords containing spaces must be quoted)\0[ISO "
+    "code](langs.html) of the current UI language\0SumatraPDF won't offer to update to this version again\0default "
+    "state of the window. 1 is normal, 2 is maximized, 3 is fullscreen, 4 is minimized\0default position (x, y) and "
+    "size (width, height) of the window\0position/size of the floating find window (see SearchUIFloating)\0if true, "
+    "the Annotations window shows the selected annotation's note under the list\0position/size of the in-app Help: "
+    "Manual window\0history of opened files, most recently used first. A closed file stays here until it drops off the "
+    "list or the history is cleared\0windows and tabs still open when SumatraPDF was last closed; reopened at startup "
+    "if RestoreSession is true\0data required for reloading documents after an auto-update\0data required to determine "
+    "when SumatraPDF last checked for updates\0value required to determine recency for the OpenCount value in "
+    "FileStates\0position of the document properties window\0if true, check once a day whether an update is "
+    "available\0API key for SumatraPDF Web. Set from File / Link SumatraPDF Web. Do not share the settings file.\0an "
+    "empty value means the public SumatraPDF Web site. The dialog does not edit it.\0\0Settings below are not "
+    "recognized by the current version",
     false};
 static_assert(dimof(gSettingsFields) == 195);
 static const FieldInfo gTheme_1_Fields[] = {
@@ -1593,5 +1450,6 @@ static const FieldInfo gThemesFields[] = {
 const StructInfo gThemesInfo = {sizeof(Themes), (u16)dimof(gThemesFields), gThemesFields, "Themes", "color themes",
                                 false};
 static_assert(dimof(gThemesFields) == 1);
+const char* gSettingsNeedingRestart[] = {"TreeFontName", "TreeFontSize", "UIFontSize", nullptr};
 
 // NOLINTEND(modernize-use-designated-initializers)

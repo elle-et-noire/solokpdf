@@ -744,7 +744,7 @@ export async function testit(): Promise<void> {
       if (theme === "Light") {
         const res = await client.request(ControlCommand.TestInvokeCommand, ["CmdAdvancedSettings"]);
         if (res[0] !== 0) throw new Error(`advanced settings failed: ${res[1]}`);
-        const dialog = await waitToolWindow(client, proc.pid!, "advanced-settings", { title: "Advanced Settings" });
+        const dialog = await waitToolWindow(client, proc.pid!, "advanced-settings", { title: "Settings" });
         const filter = await pollUntil(() => findChildWindow(dialog, "Edit"), Boolean, {
           error: "advanced settings filter missing",
         });
