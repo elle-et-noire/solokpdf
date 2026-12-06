@@ -164,6 +164,11 @@ static Accel gBuiltInAccelerators[] = {
     {{kCtrl | kShift | kVirt, VK_TAB}, CmdPrevTabSmart},
 #if defined(SOLOKPDF_PDFIUM)
     {{kVirt, VK_F1}, CmdToggleKeyboardHelp},
+    // the panels: Ctrl+Shift with letters no other default and no part of Windows uses
+    {{kShift | kCtrl | kVirt, 'O'}, CmdToggleOutlineSearch},
+    {{kShift | kCtrl | kVirt, 'F'}, CmdToggleFindWindow},
+    {{kShift | kCtrl | kVirt, 'B'}, CmdToggleSidebar},
+    {{kShift | kCtrl | kVirt, 'A'}, CmdToggleAIChat},
 #else
     {{kVirt, VK_F1}, CmdHelpOpenManual},
 #endif

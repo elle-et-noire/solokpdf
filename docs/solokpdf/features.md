@@ -177,8 +177,12 @@ Debug and prerelease builds also show Debug.
   hides it when empty, the keyboard returning to the outline; Esc in the
   outline hides it. Hiding clears the filter, and another view or document
   starts with it hidden. Upstream always showed the field. The magnifier runs
-  `CmdToggleOutlineSearch` (Outline: Search), which a key can run from any
-  view.
+  `CmdToggleOutlineSearch` (Outline: Search, Ctrl+Shift+O), which a key can
+  run from any view.
+- Default keys for the panels, free of other defaults and of Windows'
+  shortcuts: Ctrl+Shift+O Outline: Search, Ctrl+Shift+F Find: Toggle Find
+  Window, Ctrl+Shift+B Toggle Sidebar, Ctrl+Shift+A AI Chat. Upstream had
+  none for them.
 - The sidebar is one panel (ADR-031). Its view icons and the Outline,
   Thumbnails, Annotations, Favorites, Signatures and Layers commands switch what it shows;
   the command of the shown view closes it. Upstream stacks up to three panels.
