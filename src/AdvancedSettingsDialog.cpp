@@ -424,8 +424,8 @@ void AdvancedSettingsWnd::OnRowDoubleClicked() {
     if (!item || SettingCtrlFor(item) != SettingCtrl::Switch) {
         return;
     }
-    POINT p;
-    GetCursorPos(&p);
+    Point pt = GetCursorPosition();
+    POINT p = {pt.x, pt.y};
     ScreenToClient(hwnd, &p);
     OnRowClicked(lbIdx, {p.x, p.y});
 }
