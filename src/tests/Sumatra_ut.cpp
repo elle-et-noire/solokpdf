@@ -253,6 +253,11 @@ static void GhostButtonDisabledTest() {
             utassert(ContrastRatio(edge, surface) >= 3.f);
             utassert(selectionBg != ThemePressedColorOn(surface));
         }
+        // a control's outline shows on every surface it sits on (ADR-024)
+        for (CtrlSurface cs : {CtrlSurface::Chrome, CtrlSurface::Raised, CtrlSurface::Dialog}) {
+            const Color* cols = CtrlPalette(cs);
+            utassert(ContrastRatio(cols[kColCtrlEdge], cols[kColCtrlFill]) >= 1.49f);
+        }
         utassert(MarkdownSelectionCss_UnitTest());
         utassert(ContrastRatio(ThemeWindowDarkerTextColor(), ctlBg) >= std::min(4.5f, textRatio) - 0.05f);
         utassert(ContrastRatio(ThemeWindowTextDisabledColor(), ctlBg) >= std::min(3.f, textRatio) - 0.05f);

@@ -1683,22 +1683,25 @@ Color ThemeChromeFieldColor() {
 // the line between the chrome and the document
 constexpr float kMinChromeEdgeContrast = 1.5f;
 
-// EdgeColor, mixed toward the text color until it shows on the chrome by
-// kMinChromeEdgeContrast
-Color ThemeChromeEdgeColor() {
+// EdgeColor, mixed toward the text color until it shows on bg by
+// kMinChromeEdgeContrast: the outline of a control on that surface
+Color ThemeCtrlEdgeOn(Color bg) {
     Color edge = ThemeEdgeColor();
-    Color chrome = ThemeChromeColor();
-    if (gUseHighContrast || ContrastRatio(edge, chrome) >= kMinChromeEdgeContrast) {
+    if (gUseHighContrast || ContrastRatio(edge, bg) >= kMinChromeEdgeContrast) {
         return edge;
     }
     Color text = ThemeWindowTextColor();
     for (float t = kSelectionMixStep; t < 1.0f; t += kSelectionMixStep) {
         Color c = MixColors(edge, text, t);
-        if (ContrastRatio(c, chrome) >= kMinChromeEdgeContrast) {
+        if (ContrastRatio(c, bg) >= kMinChromeEdgeContrast) {
             return c;
         }
     }
     return text;
+}
+
+Color ThemeChromeEdgeColor() {
+    return ThemeCtrlEdgeOn(ThemeChromeColor());
 }
 
 // The selected tab joins the surface right below it: the toolbar's chrome, or

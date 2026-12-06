@@ -69,6 +69,7 @@ Color ThemeHoverColorOn(Color bg);
 Color ThemeChromeColor();
 Color ThemeChromeFieldColor();
 Color ThemeChromeEdgeColor();
+Color ThemeCtrlEdgeOn(Color bg);
 Color ThemeActiveTabColorOn(Color below);
 Color ThemeEdgeColor();
 Color ThemeAccentColor();

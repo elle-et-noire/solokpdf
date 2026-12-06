@@ -352,7 +352,9 @@ Files in Folder and the command palette, Keyboard Shortcuts' argument field, and
 the Find window's box and page field take that look on their window's surface:
 a dialog's color with its `EdgeColor` outline, the raised color in the command
 palette (upstream: borderless; before: a 1 px border without hover or focus
-ring, and the Find window's box native white in Light). Navigate Files in
+ring, and the Find window's box native white in Light). Each outline is
+`EdgeColor` mixed toward the text until contrast 1.5 with its surface
+(`ThemeCtrlEdgeOn`; Nord's palette field was 1.41). Navigate Files in
 Folder's path editor, the Measure window's fields and tool drop-down, the
 Annotations window's filter and the annotation note editor (raised, as its bar)
 take it too (before: a native 1 px border). So do the drop-downs of Change
