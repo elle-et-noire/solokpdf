@@ -385,9 +385,9 @@ static bool InitCodexChat(CodexChatPipe& pipe) {
            pipe.Send(StrL("{\"method\":\"initialized\"}\n"));
 }
 
-Str CodexSandboxName(int option, AIChatSource source) {
+Str CodexSandboxName(int option) {
     constexpr Str names[] = {StrL("read-only"), StrL("workspace-write"), StrL("danger-full-access")};
-    if (source == AIChatSource::Attachments || option < 0 || option >= (int)dimof(names)) return names[0];
+    if (option < 0 || option >= (int)dimof(names)) return names[0];
     return names[option];
 }
 

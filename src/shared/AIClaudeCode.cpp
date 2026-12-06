@@ -398,9 +398,6 @@ struct ClaudeCodeProvider : AIChatProvider {
         Str resume = args.sessionId;
 #if !defined(SUMATRA_NG)
         if (pageContext) prompt = StrL("--input-format stream-json");
-        if (args.permissions.tools == AIChatToolAccess::Disabled) {
-            permsFlag = StrL("--tools \"\" --disallowedTools \"*\" --strict-mcp-config");
-        }
         if (pageContext && !args.isNewSession && args.filePath) {
             Str other = args.pageContextOnly ? path::GetDirTemp(args.filePath) : AIChatPageWorkDirTemp(args.filePath);
             if (Str transcript = PageSessionPathTemp(resume, other)) resume = transcript;

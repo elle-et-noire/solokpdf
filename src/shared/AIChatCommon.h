@@ -139,19 +139,8 @@ enum class AIChatApproval {
 AIChatApproval GetClaudeChatPermission();
 void SetClaudeChatPermission(AIChatApproval);
 
-enum class AIChatSource {
-    Document,
-    Attachments,
-    Conversation
-};
-enum class AIChatToolAccess {
-    Enabled,
-    Disabled,
-    RequiresDocument
-};
 struct AIChatPermissions {
     AIChatApproval approval = AIChatApproval::Settings;
-    AIChatToolAccess tools = AIChatToolAccess::Enabled;
     Str sandbox;
 };
 
@@ -178,7 +167,7 @@ struct AIChatCmdArgs {
 };
 
 #if !defined(SUMATRA_NG)
-Str CodexSandboxName(int option, AIChatSource source);
+Str CodexSandboxName(int option);
 constexpr Str kCodexApprovalPolicy = StrL("never");
 
 enum class CodexChatResult {

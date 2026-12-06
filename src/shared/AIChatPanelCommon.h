@@ -7,7 +7,7 @@ bool AIChatPathIs(Str path, Str name);
 Str AIChatAssetData(Str path, Str* mime = nullptr);
 AIChatProvider* CurrentProvider(MainWindow* win);
 AIChatApproval GetAIChatApproval(AIChatProvider*);
-AIChatPermissions ResolveAIChatPermissions(AIChatProvider*, int option, AIChatSource);
+AIChatPermissions ResolveAIChatPermissions(AIChatProvider*, int option);
 #if defined(SUMATRA_NG)
 AIChatTabState* GetTabState(WindowTab* tab, int providerId);
 #else

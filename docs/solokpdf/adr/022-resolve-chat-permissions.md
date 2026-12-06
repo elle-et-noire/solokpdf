@@ -14,6 +14,8 @@ date: "2026-12-02"
 
 SolokPDF Win32 は、確定した選択、プロバイダー、会話の作業フォルダーを使って、送信前の表示と次の応答の起動条件を同じ判定から導く。入力欄のそばには CLI が提供する承認方式またはサンドボックスを置き、両方を使うプロバイダーの詳細には各値を示す。本文と画像の送信範囲は添付欄で示す。
 
+Codex の Sandbox は、添付の有無や内容にかかわらず、利用者が選んだ値をそのまま使う。SolokPDF が黙って別の値に替えることはしない。
+
 CLI に判断を委ねる選択はその旨を表示する。指定した値を示し、実際に有効になった値は CLI の報告から確認できたときに示す。SolokPDF が設定を制限する場合は送信前に理由を示す。CLI に新しい承認方式を指定する機能は、対応する非対話起動経路と利用できない場合の扱いを確認して提供する。Codex に承認方式の選択を追加する場合もサンドボックスとは独立させる。
 
 ## 影響
@@ -34,4 +36,5 @@ CLI に判断を委ねる選択はその旨を表示する。指定した値を�
 ## 参照
 
 - 2026-12-02 に権限の判定と呼び出しを照合した。`ResolveAIChatPermissions`、`ChatScopeTemp`、`SendAIChatMessage`。 [共通の判定](../../../src/shared/AIChatPanelCommon.cpp) · [Win32 の表示と送信](../../../src/AIChatPanel.cpp) · [模擬 CLI の回帰試験](../../../tests/codex-provider.ts)
+- 2026-12-07 に、PDF の本文だけを添付した送信で Codex の Sandbox を読み取り専用に替えていた分岐（`AIChatSource::Attachments`）を確認した。記録された理由はなく、`c12ec22e0` 以降は Win32 版で使われていなかったため取り除いた。`ResolveAIChatPermissions`、`CodexSandboxName`。 [共通の判定](../../../src/shared/AIChatPanelCommon.cpp) · [Codex](../../../src/shared/AICodexBuild.cpp)
 - 2026-12-02 に CLI ごとの承認方式と非対話実行の仕様を確認した。 [Claude Code](https://code.claude.com/docs/en/permission-modes) · [Grok Build](https://docs.x.ai/build/features/permissions) · [Antigravity](https://antigravity.google/docs/cli/headless/) · [Codex App Server](https://github.com/openai/codex/blob/main/codex-rs/app-server-protocol/schema/json/v2/ThreadStartParams.json)

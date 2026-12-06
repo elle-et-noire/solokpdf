@@ -1923,7 +1923,7 @@ bool RunAIChatSync(AIChatBackend backend, Str filePath, Str message, Str& outTex
     args.dir = dir;
     args.escapedInput = message;
     args.option = optionIdx;
-    args.permissions = ResolveAIChatPermissions(p, optionIdx, AIChatSource::Document);
+    args.permissions = ResolveAIChatPermissions(p, optionIdx);
     args.isNewSession = true;
     TempStr cmdLine = p->BuildCmdLineTemp(args);
 
@@ -2333,7 +2333,7 @@ static Str ChatScopeTemp(MainWindow* win, AIChatTabState* chat) {
     }
     if (auto* images = ChatDraftImages(chat)) result.Append(fmt("Pasted images: %d\n", len(images->pngs)));
     if (p->backend == AIChatBackend::CustomAPI) return str::DupTemp(ToStr(result));
-    auto permissions = ResolveAIChatPermissions(p, ChatOption(p), AIChatSource::Conversation);
+    auto permissions = ResolveAIChatPermissions(p, ChatOption(p));
     result.Append(fmt("Working folder: %s\n", chat->workingDir));
     if (permissions.sandbox) result.Append(fmt("Sandbox: %s\n", ChatSandboxLabel(permissions.sandbox)));
     if (p->backend == AIChatBackend::Codex) result.Append(fmt("Approval policy: %s\n", kCodexApprovalPolicy));
@@ -2787,7 +2787,7 @@ static void SendAIChatMessage(MainWindow* win) {
     args.model = model;
     args.option = ChatOption(p);
     args.effort = p->GetEffort();
-    args.permissions = ResolveAIChatPermissions(p, args.option, AIChatSource::Conversation);
+    args.permissions = ResolveAIChatPermissions(p, args.option);
     args.isNewSession = len(chat->sessionId) == 0;
     args.sessionId = args.isNewSession && p->generatesSessionId ? AIChatGenerateSessionIdTemp() : chat->sessionId;
     if (!custom) {

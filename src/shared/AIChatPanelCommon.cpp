@@ -83,18 +83,12 @@ AIChatApproval GetAIChatApproval(AIChatProvider* p) {
     return hasApproval && p->GetFlag() ? AIChatApproval::Bypass : AIChatApproval::Settings;
 }
 
-AIChatPermissions ResolveAIChatPermissions(AIChatProvider* p, int option, AIChatSource source) {
+// the Sandbox chosen applies to every send, whatever it attaches (ADR-022)
+AIChatPermissions ResolveAIChatPermissions(AIChatProvider* p, int option) {
     AIChatPermissions permissions;
     permissions.approval = GetAIChatApproval(p);
 #if !defined(SUMATRA_NG)
-    if (source == AIChatSource::Attachments && p->backend != AIChatBackend::CustomAPI &&
-        !AIChatUsesPageContext((int)p->backend)) {
-        permissions.tools = AIChatToolAccess::RequiresDocument;
-    } else if (p->backend == AIChatBackend::Codex) {
-        permissions.sandbox = CodexSandboxName(option, source);
-    } else if (source == AIChatSource::Attachments && p->backend == AIChatBackend::Claude) {
-        permissions.tools = AIChatToolAccess::Disabled;
-    }
+    if (p->backend == AIChatBackend::Codex) permissions.sandbox = CodexSandboxName(option);
 #endif
     return permissions;
 }
