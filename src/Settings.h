@@ -1152,6 +1152,9 @@ struct Settings {
     // Click the left or right fifth of the page to go to the previous or
     // next page.
     bool clickEdgeToTurnPage;
+    // In full screen and presentation, a click turns the page. Turn off to
+    // select text and follow links instead.
+    bool fullScreenClickTurnsPage;
     // Ignore links in documents, so clicking selects text instead of
     // following them.
     bool disableLinks;

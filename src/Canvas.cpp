@@ -1871,6 +1871,11 @@ static void OnMouseLeftButtonDown(MainWindow* win, int x, int y, WPARAM key) {
     }
 }
 
+// FullScreenClickTurnsPage off: Fullscreen and Presentation clicks act as in normal reading
+static bool ClickTurnsPage(MainWindow* win) {
+    return gSettings->fullScreenClickTurnsPage || !(win->IsFullScreen() || win->InPresentation());
+}
+
 static void OnMouseLeftButtonUp(MainWindow* win, int x, int y, WPARAM key) {
     if (win->measurementToolbar) {
         return;
@@ -2071,7 +2076,7 @@ static void OnMouseLeftButtonUp(MainWindow* win, int x, int y, WPARAM key) {
     // Click the left/right fifth of the canvas to turn the page (issue #1203).
     // Presentation mode has its own click-to-turn below. Manga (R2L) reverses
     // the sides so left still advances.
-    if (gSettings && gSettings->clickEdgeToTurnPage && tab && tab->ctrl &&
+    if (gSettings && gSettings->clickEdgeToTurnPage && ClickTurnsPage(win) && tab && tab->ctrl &&
         win->windowMode != WindowMode::Presentation) {
         Rect rc = HwndClientRect(win->hwndCanvas);
         if (rc.dx > 0) {
@@ -2096,7 +2101,7 @@ static void OnMouseLeftButtonUp(MainWindow* win, int x, int y, WPARAM key) {
         }
     }
 
-    if (win->windowMode == WindowMode::Presentation) {
+    if (win->windowMode == WindowMode::Presentation && ClickTurnsPage(win)) {
         /* in presentation mode, change pages on left/right-clicks */
         if ((key & MK_SHIFT)) {
             tab->ctrl->GoToPrevPage();
@@ -2318,7 +2323,7 @@ static void OnMouseRightButtonUp(MainWindow* win, int x, int y, WPARAM key) {
 
     if (didDragMouse) {
         /* pass */;
-    } else if (win->windowMode == WindowMode::Presentation) {
+    } else if (win->windowMode == WindowMode::Presentation && ClickTurnsPage(win)) {
         if ((key & MK_CONTROL)) {
             OnWindowContextMenu(win, x, y);
         } else if ((key & MK_SHIFT)) {
@@ -2337,7 +2342,7 @@ static void OnMouseRightButtonUp(MainWindow* win, int x, int y, WPARAM key) {
 }
 
 static void OnMouseRightButtonDblClick(MainWindow* win, int x, int y, WPARAM key) {
-    if (win->InPresentation() && !(key & ~MK_RBUTTON)) {
+    if (win->InPresentation() && ClickTurnsPage(win) && !(key & ~MK_RBUTTON)) {
         // in presentation mode, right clicks turn the page,
         // make two quick right clicks (AKA one double-click) turn two pages
         OnMouseRightButtonDown(win, x, y);

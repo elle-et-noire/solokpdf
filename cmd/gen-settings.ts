@@ -1618,6 +1618,16 @@ const globalPrefs: Field[] = [
       "A drag doesn't count. Reversed in manga / right-to-left mode. Links, annotations and presentation-mode clicks are unchanged.",
     )
     .ver("3.7"),
+  field(
+    "FullScreenClickTurnsPage",
+    Bool,
+    true,
+    "In full screen and presentation, a click turns the page. Turn off to select text and follow links instead.",
+  )
+    .docNote(
+      "Off: presentation's left and right clicks no longer turn pages, a right click opens the context menu, and ClickEdgeToTurnPage doesn't apply in full screen or presentation. Keys and the wheel still turn pages.",
+    )
+    .ver("3.7"),
   field("DisableLinks", Bool, false, "Ignore links in documents, so clicking selects text instead of following them.")
     .docNote("Useful for drawings with many links.")
     .ver("3.7"),
@@ -2243,6 +2253,7 @@ const globalPrefsLayout = [
   "ShowLinks",
   "HighlightFormFields",
   "ClickEdgeToTurnPage",
+  "FullScreenClickTurnsPage",
   "DisableLinks",
   "DisableLeftDragPan",
   "ExplorerQuickLook",

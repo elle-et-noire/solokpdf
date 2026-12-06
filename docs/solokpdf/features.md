@@ -1000,6 +1000,10 @@ and keyboard shortcuts remain available.
 external viewers and other entries. **Configure Restricted Use…** opens its
 own profile dialog. Both buttons are in the left pane, below the categories.
 
+**Full screen click turns page** (`FullScreenClickTurnsPage`, Reading and
+navigation, on by default) off makes clicks in Fullscreen and Presentation
+select text and follow links; keys and the wheel still turn pages.
+
 The app UI uses English. SolokPDF continues to read settings files with
 `UiLanguage`. Windows controls the language of its common dialogs.
 

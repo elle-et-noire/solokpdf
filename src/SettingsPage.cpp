@@ -111,6 +111,7 @@ static const CatEntry kCatEntries[] = {
     {kCatReading, "ScrollLineAmount"},
     {kCatReading, "ScrollEdgeTurnsPage"},
     {kCatReading, "ClickEdgeToTurnPage"},
+    {kCatReading, "FullScreenClickTurnsPage"},
     {kCatReading, "RememberViewOffsetOnPageTurn"},
     {kCatReading, "ZoomIncrement"},
     {kCatReading, "ZoomLevels"},

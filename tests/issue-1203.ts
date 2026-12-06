@@ -2,15 +2,17 @@
 //
 // ClickEdgeToTurnPage: a click (not a drag) on the left fifth of the canvas
 // goes to the previous page, the right fifth to the next page.
+// FullScreenClickTurnsPage = false: clicks in Fullscreen and Presentation keep
+// the page, edge clicks included; by default a Presentation click advances.
 //
 // Run:  bun tests/issue-1203.ts [--no-build]   (or via tests/run-almost-all.ts)
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlClient, ControlCommand, withControlledSumatra } from "./control.ts";
-import { clickAt, findCanvas, waitForFrame } from "./win-automation.ts";
+import { clickAt, findCanvas, sendCommandSync, waitForFrame } from "./win-automation.ts";
 import { getClientRect } from "./winapi.ts";
-import { SETTINGS_FILE, EXE, runStandalone, SLOW_BUILD_FACTOR, tmpPath } from "./util.ts";
+import { cmdId, SETTINGS_FILE, EXE, runStandalone, SLOW_BUILD_FACTOR, tmpPath } from "./util.ts";
 
 // This test is about geometry -- which fifth of the canvas a click lands in,
 // and which page the viewport then reports -- so it pins the window instead of
@@ -116,7 +118,7 @@ async function clickCanvasEdge(client: ControlClient, pid: number, side: "left" 
 async function clickEdgeUntilPage(
   client: ControlClient,
   pid: number,
-  side: "left" | "right",
+  side: "left" | "right" | "middle",
   want: number,
   label: string,
 ): Promise<void> {
@@ -129,6 +131,21 @@ async function clickEdgeUntilPage(
     }
   }
   throw new Error(`${label}: ${side}-edge click should go to page ${want}, got ${last}`);
+}
+
+async function setMode(client: ControlClient, pid: number, cmd: string): Promise<void> {
+  sendCommandSync((await waitForFrame(pid))!, cmdId(cmd));
+  await client.waitForRenderIdle();
+}
+
+// the click lands and is handled, yet the page stays
+async function clickKeepsPage(client: ControlClient, pid: number, side: "right" | "middle", label: string) {
+  const before = await queryPage(client);
+  await clickCanvasEdge(client, pid, side);
+  const after = await waitForPage(client, before + 1, 800 * SLOW_BUILD_FACTOR);
+  if (after !== before) {
+    throw new Error(`${label}: ${side} click turned page ${before} to ${after}`);
+  }
 }
 
 export async function testit(): Promise<void> {
@@ -157,6 +174,10 @@ export async function testit(): Promise<void> {
       if ((await queryPage(client)) !== 1) {
         throw new Error("issue-1203 on: middle click should stay on page 1");
       }
+
+      // FullScreenClickTurnsPage defaults to on: a Presentation click advances
+      await setMode(client, proc.pid!, "CmdTogglePresentationMode");
+      await clickEdgeUntilPage(client, proc.pid!, "middle", 2, "issue-1203 presentation");
     },
     [...WINDOW_POS, "-appdata", onDir, pdf],
   );
@@ -183,6 +204,36 @@ export async function testit(): Promise<void> {
       }
     },
     [...WINDOW_POS, "-appdata", offDir, pdf],
+  );
+
+  const keepDir = tmpPath("issue-1203-keep");
+  rmSync(keepDir, { recursive: true, force: true });
+  mkdirSync(keepDir, { recursive: true });
+  writeFileSync(
+    join(keepDir, SETTINGS_FILE),
+    `${SETTINGS_HEAD}ClickEdgeToTurnPage = true\nFullScreenClickTurnsPage = false\n`,
+  );
+
+  await withControlledSumatra(
+    EXE,
+    async (client, proc) => {
+      const label = "issue-1203 keep";
+      await client.setNotificationsEnabled(false);
+      await client.waitForRenderIdle();
+      await waitForPage(client, 1);
+
+      // outside full screen the edge still turns the page
+      await clickEdgeUntilPage(client, proc.pid!, "right", 2, label);
+
+      await setMode(client, proc.pid!, "CmdToggleFullscreen");
+      await clickKeepsPage(client, proc.pid!, "right", `${label} fullscreen`);
+      await setMode(client, proc.pid!, "CmdToggleFullscreen");
+
+      await setMode(client, proc.pid!, "CmdTogglePresentationMode");
+      await clickKeepsPage(client, proc.pid!, "middle", `${label} presentation`);
+      await clickKeepsPage(client, proc.pid!, "right", `${label} presentation`);
+    },
+    [...WINDOW_POS, "-appdata", keepDir, pdf],
   );
 }
 
