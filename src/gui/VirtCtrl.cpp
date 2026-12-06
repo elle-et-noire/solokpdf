@@ -1810,6 +1810,55 @@ int VirtListBox::GetItemHeight() {
     return measuredItemDy;
 }
 
+void VirtListBox::SetRowHeights(const Vec<int>& heights) {
+    VecReset(rowTops);
+    int y = 0;
+    for (int dy : heights) {
+        VecAppend(rowTops, y);
+        y += dy;
+    }
+    VecAppend(rowTops, y);
+    scrollY = ClampI(scrollY, 0, MaxScrollY());
+    Invalidate();
+}
+
+// SetRowHeights() applies until the model's row count changes
+bool VirtListBox::HasRowHeights() {
+    int n = ItemsCount();
+    return n > 0 && len(rowTops) == n + 1;
+}
+
+int VirtListBox::RowTop(int idx) {
+    return HasRowHeights() ? rowTops[idx] : idx * GetItemHeight();
+}
+
+int VirtListBox::RowDy(int idx) {
+    return HasRowHeights() ? rowTops[idx + 1] - rowTops[idx] : GetItemHeight();
+}
+
+int VirtListBox::ContentDy() {
+    return HasRowHeights() ? VecLast(rowTops) : ItemsCount() * GetItemHeight();
+}
+
+// the row at content offset y, clamped to the rows
+int VirtListBox::RowAtY(int y) {
+    int n = ItemsCount();
+    if (!HasRowHeights()) {
+        return ClampI(y / GetItemHeight(), 0, std::max(n - 1, 0));
+    }
+    int lo = 0;
+    int hi = n - 1;
+    while (lo < hi) {
+        int mid = (lo + hi + 1) / 2;
+        if (rowTops[mid] <= y) {
+            lo = mid;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    return lo;
+}
+
 int VirtListBox::ViewportDy() {
     int dy = bounds.dy - padding.top - padding.bottom;
     return dy > 0 ? dy : 0;
@@ -1819,7 +1868,7 @@ int VirtListBox::ViewportDy() {
 // the list reads as a rendering glitch, so the strip below the last whole row
 // is left empty and never scrolled into
 int VirtListBox::UsableDy() {
-    if (!wholeRows) {
+    if (!wholeRows || HasRowHeights()) {
         return ViewportDy();
     }
     int dy = GetItemHeight();
@@ -1828,7 +1877,7 @@ int VirtListBox::UsableDy() {
 }
 
 int VirtListBox::MaxScrollY() {
-    int res = (ItemsCount() * GetItemHeight()) - UsableDy();
+    int res = ContentDy() - UsableDy();
     return res > 0 ? res : 0;
 }
 
@@ -1875,7 +1924,7 @@ Rect VirtListBox::ThumbRectLocal() {
     if (sb.IsEmpty()) {
         return {};
     }
-    int contentDy = ItemsCount() * GetItemHeight();
+    int contentDy = ContentDy();
     int visibleDy = UsableDy();
     int minDy = DpiScaleByDpi(GetDpi(), 20);
     int thumbDy = Scale(sb.dy, visibleDy, contentDy);
@@ -1942,8 +1991,8 @@ void VirtListBox::EnsureVisible(int idx) {
         pendingVisibleIdx = idx;
         return;
     }
-    int dy = GetItemHeight();
-    int top = idx * dy;
+    int dy = RowDy(idx);
+    int top = RowTop(idx);
     if (top < scrollY) {
         ScrollTo(top);
         return;
@@ -2164,11 +2213,11 @@ int VirtListBox::ItemFromPoint(Point ptLocal) {
     if (!r.Contains(ptLocal)) {
         return -1;
     }
-    int idx = (ptLocal.y - r.y + scrollY) / GetItemHeight();
-    if (idx < 0 || idx >= ItemsCount()) {
+    int y = ptLocal.y - r.y + scrollY;
+    if (y < 0 || y >= ContentDy()) {
         return -1;
     }
-    return idx;
+    return RowAtY(y);
 }
 
 // what an owner draws into, and where an in-place editor goes
@@ -2178,9 +2227,8 @@ Rect VirtListBox::ItemRect(int idx) {
     }
     Rect content = ContentRectInWindow();
     content.dy = UsableDy();
-    int dy = GetItemHeight();
-    Rect r = {content.x, content.y + (idx * dy) - scrollY, content.dx - ScrollbarDx(), dy};
-    if (!wholeRows && r.Bottom() > content.y && r.y < content.Bottom()) {
+    Rect r = {content.x, content.y + RowTop(idx) - scrollY, content.dx - ScrollbarDx(), RowDy(idx)};
+    if ((!wholeRows || HasRowHeights()) && r.Bottom() > content.y && r.y < content.Bottom()) {
         return r; // shown, maybe cut by an edge
     }
     if (r.y < content.y || r.Bottom() > content.Bottom()) {
@@ -2208,10 +2256,8 @@ void VirtListBox::Paint(VirtPaintCtx& ctx) {
         items.dx -= ScrollbarDx();
         // whole rows only unless !wholeRows: the strip below the last one stays background
         items.dy = UsableDy();
-        int dy = GetItemHeight();
-        int first = scrollY / dy;
-        int last = (scrollY + items.dy - 1) / dy;
-        last = std::min(last, n - 1);
+        int first = RowAtY(scrollY);
+        int last = RowAtY(scrollY + items.dy - 1);
 
         // the selection stands out more while the list has the keyboard focus,
         // like a win32 listbox's
@@ -2223,7 +2269,7 @@ void VirtListBox::Paint(VirtPaintCtx& ctx) {
         // rows at the top and bottom of the viewport can be cut in half by it
         ctx.gfx->PushClip(clip);
         for (int i = first; i <= last; i++) {
-            Rect r = {items.x, items.y + (i * dy) - scrollY, items.dx, dy};
+            Rect r = {items.x, items.y + RowTop(i) - scrollY, items.dx, RowDy(i)};
             bool isSel = IsSelected(i);
             if (onDrawItem.IsValid()) {
                 DrawItemEvent ev;

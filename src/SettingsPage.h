@@ -1,0 +1,98 @@
+/* Copyright 2026 the SumatraPDF project authors (see AUTHORS file).
+   License: GPLv3 */
+
+// --- the settings screen's model: categories, rows, labels, choices, typed values and applying them ---
+//
+//   SettingsPage (this)     what is listed where, what a value means, apply and save
+//   SettingsPageDraw        a row's geometry and paint
+//   AdvancedSettingsDialog  the window, its controls, keys and in-place editors
+
+// the categories of the left list, in order
+enum SettingCategory {
+    kCatCommon,
+    kCatAppearance,
+    kCatWindow,
+    kCatToolbar,
+    kCatReading,
+    kCatKeyboard,
+    kCatFiles,
+    kCatDocTypes,
+    kCatAnnotations,
+    kCatPrinting,
+    kCatLatex,
+    kCatAIChat,
+    kCatAdvanced,
+    kCatCount,
+};
+
+// how a row's value is changed
+enum class SettingCtrl {
+    Switch,
+    Choice,
+    // a list that also takes typed text (zoom, inverse search)
+    EditableChoice,
+    Text,
+    Color,
+    // arrays and other values only the settings file edits
+    External,
+};
+
+// where a choice list's values come from
+enum class SettingChoices {
+    None,
+    Layout,
+    Zoom,
+    Inverse,
+    Theme,
+    Enum,
+};
+
+enum class PageRowKind {
+    Title,
+    Group,
+    Setting,
+};
+
+// a row of the right pane
+struct PageRow {
+    PageRowKind kind = PageRowKind::Setting;
+    int category = -1;
+    int itemIdx = -1;
+    // Group: the struct its settings are in ("ComicBookUI"), a view of an item's name
+    Str group;
+    // a separator above: a setting under another setting
+    bool lineAbove = false;
+};
+
+// the values a choice row offers, as shown and as stored
+struct SettingChoiceList {
+    SettingChoices kind = SettingChoices::None;
+    StrVec labels;
+    StrVec values;
+    Vec<float> zooms;
+    int sel = -1;
+};
+
+Str SettingCategoryName(int cat);
+int SettingCategoryOf(Str name);
+int CommonSettingCount();
+Str CommonSettingName(int i);
+TempStr SettingLabelTemp(Str name, int category);
+TempStr SettingDescTemp(SettingItem* item);
+TempStr SettingGroupTemp(Str group);
+SettingCtrl SettingCtrlFor(SettingItem* item);
+SettingChoices SettingChoicesFor(SettingItem* item);
+TempStr SettingValueLabelTemp(SettingItem* item, Str detected);
+TempStr SettingSummaryTemp(SettingItem* item);
+bool SettingEnabled(SettingItem* item, const Vec<SettingItem*>& items);
+void CollectPageItems(Vec<SettingItem*>& items, Vec<SettingSection*>& sections);
+void BuildCategoryRows(Vec<SettingItem*>& items, int cat, Vec<PageRow>& rows);
+void BuildSearchRows(Vec<SettingItem*>& items, const StrVec& words, Vec<PageRow>& rows);
+int FindPageRow(const Vec<PageRow>& rows, int itemIdx);
+int NextPageSettingRow(const Vec<PageRow>& rows, int row, int dir);
+void CollectSettingChoices(SettingItem* item, const StrVec& detectedEditors, SettingChoiceList& out);
+void PickSettingChoice(SettingItem* item, SettingChoiceList& list, int sel);
+bool ParseSettingText(SettingItem* item, Str text, SettingChoices kind, Str* reason);
+void FillDetectedEditor(Vec<SettingItem*>& items, const StrVec& detectedEditors);
+bool ApplySettingItems(Vec<SettingItem*>& items);
+void SyncSettingItem(SettingItem* item);

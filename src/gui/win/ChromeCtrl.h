@@ -28,6 +28,9 @@ constexpr int kCtrlLabelGapDip = 4;
 constexpr int kCtrlRadiusDip = 4;
 // a check box's or radio button's side
 constexpr int kCtrlCheckDip = 16;
+// an on/off switch: a pill track with a round knob
+constexpr int kCtrlSwitchDxDip = 36;
+constexpr int kCtrlSwitchDyDip = 20;
 
 struct CtrlMetrics {
     int dy = 0;
@@ -65,6 +68,12 @@ Color CtrlTextColor(CtrlSurface, CtrlLook, CtrlRole = CtrlRole::Field);
 void PaintCtrlFrame(Gfx*, Rect, CtrlSurface, CtrlRole, const CtrlMetrics&, CtrlLook, Color fill = kColorUnset);
 void PaintCtrlChevron(Gfx*, Rect, const CtrlMetrics&, Color);
 void PaintCtrlCheck(Gfx*, Rect box, CtrlSurface, const CtrlMetrics&, CtrlLook, CtrlCheck, CtrlMark);
+// which side a switch's "on" is: the end of the reading direction
+enum class CtrlFlow {
+    Ltr,
+    Rtl,
+};
+void PaintCtrlSwitch(Gfx*, Rect track, CtrlSurface, const CtrlMetrics&, CtrlLook, CtrlCheck, CtrlFlow = CtrlFlow::Ltr);
 u32 CtrlFrameKey(CtrlSurface, CtrlRole, const CtrlMetrics&, CtrlLook, Color fill, u32 extra);
 HDC CtrlFrameBuffer(ControlBase*, HDC, Size, u32 key, bool* repaint);
 // frames painted into a CtrlFrameBuffer so far, for tests

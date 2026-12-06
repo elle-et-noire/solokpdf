@@ -275,6 +275,8 @@ function sumatrapdf_files()
     "AddFavoriteDialog.*",
     "OpenFromUrlDialog.*",
     "AdvancedSettingsDialog.*",
+    "SettingsPage.*",
+    "SettingsPageDraw.*",
     "ShortcutsDialog.*",
     "PDFScriptDialog.*",
     "PDFScript.*",

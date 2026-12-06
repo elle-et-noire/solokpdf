@@ -1,12 +1,21 @@
 /* Copyright 2022 the SumatraPDF project authors (see AUTHORS file).
    License: GPLv3 */
 
-// A dialog for editing advanced settings, driven by the settings metadata
-// (gSettingsInfo). Shows a filterable list of settings; clicking a bool
-// toggles it, clicking an enum cycles its allowed values, clicking a string /
-// color / number setting edits it in-place (Enter confirms, Esc cancels).
-// Save writes the settings file and reloads it (so all derived state is
-// re-computed); Cancel abandons the changes.
+// The settings window, laid out like Obsidian's settings: categories under a
+// search box on the left, the category's settings on the right, one row each
+// with its control. Every committed change is applied and saved at once.
+//
+//   +--------------------+------------------------------------------+
+//   | [Search settings ] | Commonly used                            |
+//   | > Commonly used    |  Default layout             [Automatic v]|
+//   |   Appearance       |  muted description                       |
+//   |   ...              |------------------------------------------|
+//   |                    |  Use tabs                          (  o) |
+//   | [Open Settings File]                                          |
+//   +--------------------+------------------------------------------+
+//
+// SettingsPage.cpp has the model (categories, rows, values), SettingsPageDraw.cpp
+// draws a row; this file is the window, its editors and its keys.
 
 #include "base/Base.h"
 #include "base/File.h"
@@ -28,281 +37,145 @@
 #include "AppSettings.h"
 #include "AppTools.h"
 #include "DisplayMode.h"
-#include "FileHistory.h"
-#include "FileThumbnails.h"
 #include "DocController.h"
 #include "EngineBase.h"
 #include "MainWindow.h"
-#include "PdfDarkMode.h"
 #include "Theme.h"
 #include "DarkMode.h"
 #include "Version.h"
 #include "SumatraConfig.h"
 #include "SumatraPDF.h"
 #include "Translations.h"
-#include "FilterHighlightDraw.h"
+#include "FilterUtil.h"
 #include "SumatraDialogs.h"
 #include "RestrictedUseConfig.h"
-#include "UpdateCheck.h"
 #include "AdvancedSettingsDialogCommon.h"
+#include "SettingsPage.h"
+#include "SettingsPageDraw.h"
 
-// the dialog is drawn like the command palette: a bare filter line, 28 px
-// rows on an 8 px inset with a rounded selection, 16 px side padding
-constexpr int kAdvQueryFontPx = 15;
-constexpr int kAdvTextFontPx = 13;
-constexpr int kAdvMetaFontPx = 12;
-constexpr int kAdvHintFontPx = 11;
-constexpr int kAdvPadDx = 16;
-constexpr int kAdvGapDx = 8;
-constexpr int kAdvQueryPadDy = 6;
-constexpr int kAdvHelpPadDy = 8;
-constexpr int kAdvHelpGapDy = 3;
-constexpr int kAdvHelpLines = 4;
-constexpr int kAdvFaintShift = 25;
-constexpr int kAdvHeaderShiftDy = 4;
-constexpr int kAdvSwatchDx = 12;
-constexpr int kAdvDotDx = 6;
+// the left pane (DIP)
+constexpr int kSideFontPx = 13;
+constexpr int kSideDx = 220;
+constexpr int kSidePadDx = 12;
+constexpr int kSidePadDy = 12;
+constexpr int kSideGapDy = 8;
+constexpr int kCatRowDy = 30;
+// the settings pane (DIP)
+constexpr int kPagePadDx = 32;
+constexpr int kPagePadDy = 8;
+constexpr int kScrollStripDx = 6;
+// how far the wheel scrolls per notch step
+constexpr int kLineStepDy = 24;
+constexpr int kMinClientDx = 640;
+constexpr int kMinClientDy = 400;
 
-static const char* kCommonNames[] = {
-    "DefaultDisplayMode",
-    "DefaultZoom",
-    "ShowToc",
-    "RememberStatePerDocument",
-    "UseTabs",
-    "CheckForUpdates",
-    "RememberOpenedFiles",
-    "RestoreSession",
-    "InverseSearchCmdLine",
-    "EnableTeXEnhancements",
-#ifdef SOLOKPDF_PDFIUM
-    "Theme",
-    "FilePicker",
-    "VimKeys",
-#endif
-};
+struct AdvancedSettingsWnd;
 
-static Str CommonLabel(Str name) {
-    if (str::Eq(name, StrL("DefaultDisplayMode"))) return Tr("Default &Layout:");
-    if (str::Eq(name, StrL("DefaultZoom"))) return Tr("Default &Zoom:");
-    if (str::Eq(name, StrL("ShowToc"))) return Tr("Show the outline &sidebar when available");
-    if (str::Eq(name, StrL("RememberStatePerDocument"))) return Tr("&Remember these settings for each document");
-    if (str::Eq(name, StrL("UseTabs"))) return Tr("Use &tabs");
-    if (str::Eq(name, StrL("CheckForUpdates"))) return Tr("Automatically check for &updates");
-    if (str::Eq(name, StrL("RememberOpenedFiles"))) return Tr("Remember &opened files");
-    if (str::Eq(name, StrL("RestoreSession"))) return Tr("Reopen last &documents at startup");
-    if (str::Eq(name, StrL("InverseSearchCmdLine"))) return Tr("Set inverse search command line");
-    if (str::Eq(name, StrL("EnableTeXEnhancements"))) return Tr("Enable TeX enhancements");
-#ifdef SOLOKPDF_PDFIUM
-    if (str::Eq(name, StrL("Theme"))) return Tr("Theme");
-    if (str::Eq(name, StrL("FilePicker"))) return Tr("File picker");
-    if (str::Eq(name, StrL("VimKeys"))) return Tr("Vim-style keyboard shortcuts");
-#endif
-    return {};
-}
+struct ListBoxModelPage : ListBoxModel {
+    Vec<SettingItem*>* items = nullptr; // not owned
+    Vec<PageRow> rows;
 
-static TempStr CommonNameTemp(Str name) {
-    return str::ReplaceTemp(CommonLabel(name), StrL("&"), StrL(""));
-}
-
-static bool CommonItemEnabled(SettingItem* item, const Vec<SettingItem*>& items) {
-    Str name = item->name;
-    if (str::Eq(name, StrL("CheckForUpdates"))) {
-        return kUpdateCheckEnabled && HasPermission(Perm::InternetAccess);
-    }
-    if (!str::Eq(name, StrL("RememberStatePerDocument")) && !str::Eq(name, StrL("RestoreSession"))) {
-        return true;
-    }
-    for (SettingItem* other : items) {
-        if (str::Eq(other->name, StrL("RememberOpenedFiles"))) return other->boolVal;
-    }
-    return true;
-}
-
-enum class CommonEdit {
-    None,
-    Layout,
-    Zoom,
-    Inverse,
-    Theme,
-};
-
-static CommonEdit CommonEditFor(Str name) {
-    if (str::Eq(name, StrL("DefaultDisplayMode"))) return CommonEdit::Layout;
-    if (str::Eq(name, StrL("DefaultZoom"))) return CommonEdit::Zoom;
-    if (str::Eq(name, StrL("InverseSearchCmdLine"))) return CommonEdit::Inverse;
-#ifdef SOLOKPDF_PDFIUM
-    if (str::Eq(name, StrL("Theme"))) return CommonEdit::Theme;
-#endif
-    return CommonEdit::None;
-}
-
-static Str CommonLayoutLabel(int i) {
-    Str labels[] = {
-        Tr("Automatic"),         Tr("Single Page"),          Tr("Facing"),     Tr("Book View"), Tr("Continuous"),
-        Tr("Continuous Facing"), Tr("Continuous Book View"), Tr("Page Aspect")};
-    return labels[i];
-}
-
-static Str SettingChoiceLabel([[maybe_unused]] Str name, Str value) {
-#ifdef SOLOKPDF_PDFIUM
-    if (str::Eq(name, StrL("Theme")) && str::EqI(value, StrL("System"))) return Tr("Follow Windows");
-    if (str::Eq(name, StrL("FilePicker"))) {
-        return str::EqI(value, StrL("sumatrapdf")) ? Tr("Built-in file picker") : Tr("Windows file picker");
-    }
-#endif
-    return value;
-}
-
-static TempStr CommonValueTemp(SettingItem* item, Str detected) {
-    CommonEdit edit = CommonEditFor(item->name);
-    if (edit == CommonEdit::Layout) {
-        for (int i = 0; i < 8; i++) {
-            Str value = i == 7 ? StrL("page aspect") : DisplayModeToString((DisplayMode)i);
-            if (str::EqI(item->strVal, value)) return CommonLayoutLabel(i);
-        }
-    }
-    if (edit == CommonEdit::Zoom) return ZoomLevelStrExact(ZoomFromString(item->strVal, kZoomActualSize));
-    if (edit == CommonEdit::Inverse && len(item->strVal) == 0 && !item->changed) return detected;
-    if (item->type == SettingType::String) return SettingChoiceLabel(item->name, item->strVal);
-    return FormatSettingValueTemp(item);
-}
-
-static int CommonLabelWidth() {
-    int width = 0;
-    for (const char* name : kCommonNames) {
-        width = std::max(width, GfxMeasureText(DlgUiFont(kAdvTextFontPx), CommonNameTemp(Str(name))).dx);
-    }
-    return width;
-}
-
-struct ListBoxModelSettings : ListBoxModel {
-    Vec<SettingItem*>* items = nullptr;       // not owned
-    Vec<SettingSection*>* sections = nullptr; // not owned
-    Vec<SettingRow> rows;
-    int commonSectionIdx = -1;
-
-    ~ListBoxModelSettings() override = default;
     int ItemsCount() override { return len(rows); }
     Str Item(int i) override {
-        const SettingRow& row = rows[i];
-        if (row.itemIdx < 0) {
-            return (*sections)[row.sectionIdx]->name;
+        const PageRow& row = rows[i];
+        if (row.kind == PageRowKind::Title) {
+            return SettingCategoryName(row.category);
         }
-        if (row.sectionIdx == commonSectionIdx) {
-            return CommonNameTemp((*items)[row.itemIdx]->name);
+        if (row.kind == PageRowKind::Group) {
+            return SettingGroupTemp(row.group);
         }
-        return SettingRowName(*items, row);
+        return SettingLabelTemp((*items)[row.itemIdx]->name, row.category);
     }
-    // null for a section header
+    // null for a heading
     SettingItem* ItemAt(int i) {
-        if (i < 0 || i >= len(rows) || rows[i].itemIdx < 0) {
+        if (i < 0 || i >= len(rows) || rows[i].kind != PageRowKind::Setting) {
             return nullptr;
         }
         return (*items)[rows[i].itemIdx];
     }
 };
 
-// a header row takes no click
-struct AdvSettingsListBox : VirtListBox {
-    void OnAdvMouseDown(VirtMouseEvent* ev);
+// a click on a row's control changes it; headings take no click
+struct PageListBox : VirtListBox {
+    AdvancedSettingsWnd* wnd = nullptr;
+    void OnPageMouseDown(VirtMouseEvent* ev);
 };
-
-void AdvSettingsListBox::OnAdvMouseDown(VirtMouseEvent* ev) {
-    int idx = ItemFromPoint(ev->pt);
-    auto* m = (ListBoxModelSettings*)model;
-    if (idx >= 0 && m && !m->ItemAt(idx)) {
-        ev->didHandle = true;
-        return;
-    }
-    VirtListBox::OnMouseDown(ev);
-}
 
 struct AdvancedSettingsWnd : WindowBase {
     ~AdvancedSettingsWnd() override;
 
-    PlatformFont* fontBold = nullptr;
     MainWindow* win = nullptr;
 
-    // the list, the help strip, the hints and the buttons are virtual
-    // controls; the filter and the in-place editors are real HWNDs
-    Edit* editFilter = nullptr;
-    VirtText* countText = nullptr; // "212 settings" at the right end of the filter line
-    VirtListBox* listBox = nullptr;
-    ListBoxModelSettings* model = nullptr; // owned by listBox
-    int prevSel = -1;                      // where the selection came from, to step over a header
-    // the help strip: the selected setting's name, its default and its doc comment
-    VirtText* helpName = nullptr;
-    VirtText* helpDefault = nullptr;
-    VirtFixedLinesText* commentText = nullptr;
-    // the footer: the key hints for the edit state, "Unsaved changes: n" (collapsed at 0)
-    HBox* hintRow = nullptr;
-    int hintState = -1;
-    ILayout* unsavedRow = nullptr;
-    VirtCustom* unsavedDot = nullptr;
-    VirtText* unsavedText = nullptr;
-    Edit* editValue = nullptr;         // in-place value editor, created on demand
-    DropDown* dropDownValue = nullptr; // in-place enum editor, created on demand
-    Str dropDownOrigVal;               // value before the drop-down opened (owned), for Esc
-    int editItemIdx = -1;              // index into items of the setting being edited
-    // Create/show/focus of the in-place editor can re-enter CancelEditValue
-    // (filter EN_CHANGE, selection change) while the local editor pointer is
-    // still in use — that was a heap UAF (CloseEnumEdit delete). While set,
-    // CancelEditValue / CloseEnumEdit only mark pendingCancelEdit and return.
-    bool editCreating = false;
-    bool pendingCancelEdit = false;
-
-    // bottom buttons (layout-owned)
-    VirtButton* btnSave = nullptr;
-    VirtButton* btnCancel = nullptr;
+    Edit* editSearch = nullptr;
+    VirtListBox* catList = nullptr;
+    PageListBox* rowList = nullptr;
+    ListBoxModelPage* model = nullptr; // owned by rowList
     VirtButton* btnOpenSettingsFile = nullptr;
+    VirtButton* btnRestricted = nullptr;
     VirtButton* btnHelp = nullptr;
-
-    // filter tokens for list matching + match underlay paint (command-palette style)
-    StrVec filterWords;
-    Vec<u8> highlighted; // scratch for DrawMaybeHighlightedText
 
     Vec<SettingItem*> items;
     Vec<SettingSection*> sections;
-    int commonSectionIdx = -1;
-    int fullSectionIdx = -1;
-    int totalRows = 0;
-    Vec<float> zoomLevels;
-    StrVec commonChoices;
     StrVec detectedEditors;
-    CommonEdit commonEdit = CommonEdit::None;
+    int category = kCatCommon;
+    StrVec words;
+    Vec<u8> highlighted; // scratch for DrawMaybeHighlightedText
+    // the width the rows were measured for
+    int rowsDx = 0;
+    // where the row selection came from, to step over a heading
+    int prevSel = -1;
+
+    // the in-place editors over a row's control, created on demand
+    Edit* editValue = nullptr;
+    DropDown* dropDownValue = nullptr;
+    SettingChoiceList choices;
+    int editItemIdx = -1;
+    // Creating an editor pumps messages that can re-enter CancelEditValue; while
+    // set, it only marks pendingCancelEdit (freeing the editor mid-creation was a UAF)
+    bool editCreating = false;
+    bool pendingCancelEdit = false;
+    // our own apply reaches SyncAdvancedSettingsDialog() too
+    bool applying = false;
+
+    // why the last typed value was refused, shown under its row
+    int errorItemIdx = -1;
+    Str error; // owned
 
     bool Create(MainWindow* win);
     void OnKeyDown(KeyEvent* ev);
-    bool HandleEscapeKey(bool isEditingValue, bool isEditingEnum);
-    bool HandleTabKey(bool isEditingValue, bool isEditingEnum);
-    bool HandleEnterKey(bool isEditingValue, bool isEditingEnum);
-    bool HandleUpDownKey(const KeyEvent& ev);
     void OnSize(WindowBase::SizeEvent* ev);
     void OnGetMinMaxInfo(WindowBase::GetMinMaxInfoEvent* ev);
 
+    int Dip(int v);
+    PageRowCtx RowCtx();
+    Rect RowRect(Rect itemRect);
+    PageRowParts PartsOf(int lbIdx);
+    void MeasureRows();
+    void RebuildRows(ListViewport vp);
+    void SelectFirstSetting();
+    int SelectedItemIdx();
     void QueryChanged();
-    void CollectRows();
-    int CountChangedSettings() const;
-    void UpdateUnsavedRow();
-    void UpdateHints();
-    void RefreshPreviewColors(Color oldBg);
-    void NoteItemEdited(SettingItem* item);
-    void DrawListBoxItem(VirtListBox::DrawItemEvent* ev);
-    void ActivateItem(int lbIdx);
-    void OnItemDoubleClicked();
+    void OnCategoryChanged();
+    void ShowCategory(int cat);
+    void OnRowSelectionChanged();
+    void DrawRow(VirtListBox::DrawItemEvent* ev);
+    void OnRowClicked(int lbIdx, Point pt);
+    void OnRowDoubleClicked();
+    void ActivateRow(int lbIdx);
+    bool RestoreSelectedDefault();
+    void SetError(int idx, Str reason);
+    void ClearError();
+    void ApplyPending();
+    void SyncFromSettings();
 #ifdef SOLOKPDF_PDFIUM
-    void OnItemMenu(VirtMouseEvent*);
-    void ShowItemMenu(int idx, Point pt);
+    void OnRowMenu(VirtMouseEvent*);
+    void ShowRowMenu(int idx, Point pt);
 #endif
-    void OnSelectionChanged();
 
-    Rect ValueRectForItem(int idx); // in listBox client coords
-    CommonEdit EditorForRow(int rowIdx) const;
+    Rect EditorRect(int idx);
     void BeginEditValue(int idx);
-    bool RestoreSelectedDefault(bool isEditingValue, bool isEditingEnum);
-    void CommitEditValue();
+    bool CommitEditValue();
     void CancelEditValue();
-
     void BeginEditEnum(int idx);
     void OnEnumSelectionChanged();
     void OnEnumDropDownClosed();
@@ -313,337 +186,420 @@ struct AdvancedSettingsWnd : WindowBase {
     void RelayoutInPlaceEditor();
     void OnEditValueKillFocus();
     void PostedRefocusEditValue();
+    void FocusRows();
+    void CommitEditors();
+
+    bool HandleEscapeKey(bool isEditingValue, bool isEditingEnum);
+    bool HandleTabKey(bool backwards);
+    bool HandleEnterKey(HWND from, bool isEditingValue, bool isEditingEnum);
+    bool HandleUpDownKey(const KeyEvent& ev);
 
     void OnOpenSettingsFile(VirtMouseEvent* ev = nullptr);
     void OnRestrictedUse(VirtMouseEvent* ev);
     void OnHelp(VirtMouseEvent* ev = nullptr);
-    void OnCancel(VirtMouseEvent* ev = nullptr);
-    void OnSave(VirtMouseEvent* ev = nullptr);
-
-    void ApplyChangesAndSave();
 };
 
 static AdvancedSettingsWnd* gAdvancedSettingsWnd = nullptr;
 static void ShowRestrictedUseDialog(HWND owner);
 
 AdvancedSettingsWnd::~AdvancedSettingsWnd() {
-    // editFilter, listBox and commentText are added to the layout; VBox owns
-    // and deletes its children, and the base WindowBase::~WindowBase() deletes `layout`, so
-    // they must not be deleted here (doing so is a double-free). editValue and
-    // dropDownValue are created on demand and are not part of the layout, so
-    // they are freed explicitly.
-    // covers every way the dialog goes away (Save, Cancel, Esc, the close box).
-    // On Save the value is in gSettings by now, so dropping the preview
-    // renders the same thing; on every other path it undoes the preview.
-#ifdef SOLOKPDF_PDFIUM
-    EndThemePreview();
-#endif
-    EndPreviewSettingChange();
+    // the layout owns the lists, the search box and the buttons; the in-place
+    // editors are not part of it
     delete editValue;
     delete dropDownValue;
     DeleteVecMembers(items);
     DeleteVecMembers(sections);
-    str::Free(dropDownOrigVal);
+    str::Free(error);
 }
 
 static void ClearAdvancedSettingsWnd() {
     gAdvancedSettingsWnd = nullptr;
 }
 
+void PageListBox::OnPageMouseDown(VirtMouseEvent* ev) {
+    int idx = ItemFromPoint(ev->pt);
+    if (idx >= 0 && !wnd->model->ItemAt(idx)) {
+        ev->didHandle = true;
+        return;
+    }
+    VirtListBox::OnMouseDown(ev);
+    if (ev->button == 0 && idx >= 0) {
+        wnd->OnRowClicked(idx, ev->ptWindow);
+    }
+}
+
+int AdvancedSettingsWnd::Dip(int v) {
+    return DpiScaleByDpi(GetDpi(), v);
+}
+
+PageRowCtx AdvancedSettingsWnd::RowCtx() {
+    PageRowCtx ctx;
+    ctx.items = &items;
+    ctx.dpi = GetDpi();
+    ctx.rtl = IsUIRtl();
+    ctx.bg = ThemeWindowControlBackgroundColor();
+    ctx.text = ThemeWindowTextColor();
+    ctx.muted = ThemeMutedTextOn(ctx.bg);
+    ctx.errorBg = ThemeErrorBackgroundColor();
+    ctx.detected = len(detectedEditors) > 0 ? detectedEditors[0] : Str();
+    ctx.editItemIdx = editItemIdx;
+    ctx.errorItemIdx = errorItemIdx;
+    ctx.error = error;
+    ctx.words = &words;
+    return ctx;
+}
+
+// a row as measured: the list's row minus the strip kept for its scrollbar
+Rect AdvancedSettingsWnd::RowRect(Rect itemRect) {
+    Rect r = itemRect;
+    r.dx = std::min(r.dx, rowsDx);
+    return r;
+}
+
+PageRowParts AdvancedSettingsWnd::PartsOf(int lbIdx) {
+    Rect rc = rowList->ItemRect(lbIdx);
+    if (rc.IsEmpty() || !model->ItemAt(lbIdx)) {
+        return {};
+    }
+    HDC dc = GetDC(hwnd);
+    Gfx* gfx = GfxCreate(dc);
+    PageRowParts parts = LayoutPageRow(gfx, model->rows[lbIdx], RowCtx(), RowRect(rc));
+    delete gfx;
+    ReleaseDC(hwnd, dc);
+    return parts;
+}
+
+// each row is as tall as its wrapped description at the list's width
+void AdvancedSettingsWnd::MeasureRows() {
+    Rect content = rowList->ContentRectInWindow();
+    if (content.dx <= 0) {
+        return;
+    }
+    rowsDx = std::max(content.dx - Dip(kPagePadDx - kScrollStripDx), 1);
+    HDC dc = GetDC(hwnd);
+    Gfx* gfx = GfxCreate(dc);
+    PageRowCtx ctx = RowCtx();
+    Vec<int> heights;
+    for (const PageRow& row : model->rows) {
+        VecAppend(heights, MeasurePageRow(gfx, row, ctx, rowsDx));
+    }
+    delete gfx;
+    ReleaseDC(hwnd, dc);
+    int scrollY = rowList->scrollY;
+    rowList->SetRowHeights(heights);
+    rowList->ScrollTo(scrollY);
+}
+
+int AdvancedSettingsWnd::SelectedItemIdx() {
+    int sel = rowList->GetCurrentSelection();
+    return model->ItemAt(sel) ? model->rows[sel].itemIdx : -1;
+}
+
+// the rows of the category, or of every category matching the search
+void AdvancedSettingsWnd::RebuildRows(ListViewport vp) {
+    int selItem = SelectedItemIdx();
+    int scrollY = rowList->scrollY;
+    if (len(words) > 0) {
+        BuildSearchRows(items, words, model->rows);
+    } else {
+        BuildCategoryRows(items, category, model->rows);
+    }
+    rowList->SetModel(model, vp);
+    MeasureRows();
+    if (vp == ListViewport::Keep) {
+        rowList->ScrollTo(scrollY);
+    }
+    int sel = selItem >= 0 ? FindPageRow(model->rows, selItem) : -1;
+    rowList->SetCurrentSelection(sel);
+    prevSel = sel;
+    RelayoutInPlaceEditor();
+    rowList->Invalidate();
+}
+
+void AdvancedSettingsWnd::SelectFirstSetting() {
+    int sel = NextPageSettingRow(model->rows, -1, 1);
+    rowList->SetCurrentSelection(sel);
+    prevSel = sel;
+}
+
 void AdvancedSettingsWnd::QueryChanged() {
-    CancelEditValue();
-    Str filter = editFilter->GetTextTemp();
-    // split trims leading/trailing/internal runs of whitespace into words
-    filterWords.Reset();
-    SplitFilterToWords(filter, filterWords);
-    CollectRows();
-    listBox->SetModel(model); // resets selection to -1
-    prevSel = -1;
-    if (countText) {
-        countText->SetText(AdvSettingsCountTemp(CountSettingRows(model->rows), totalRows));
-        if (layout) {
-            DoLayout();
-        }
-    }
-    OnSelectionChanged();
+    CommitEditors();
+    words.Reset();
+    SplitFilterToWords(editSearch->GetTextTemp(), words);
+    // the results span the categories: none is selected
+    catList->SetCurrentSelection(len(words) > 0 ? -1 : category);
+    RebuildRows(ListViewport::Reset);
+    SelectFirstSetting();
 }
 
-void AdvancedSettingsWnd::CollectRows() {
-    CollectFilteredSettings(items, filterWords, model->rows);
-    bool texEnabled = gSettings->enableTeXEnhancements;
-    for (SettingItem* item : items) {
-        if (str::Eq(item->name, StrL("EnableTeXEnhancements"))) texEnabled = item->boolVal;
+void AdvancedSettingsWnd::ShowCategory(int cat) {
+    CommitEditors();
+    category = cat;
+    catList->SetCurrentSelection(cat);
+    // picking a category leaves the search
+    if (len(words) > 0) {
+        words.Reset();
+        editSearch->SetText({});
     }
-    int commonCount = 0;
-    for (int i = dimofi(kCommonNames) - 1; i >= 0; i--) {
-        Str name(kCommonNames[i]);
-        if (str::Eq(name, StrL("InverseSearchCmdLine")) && (!texEnabled || !CanAccessDisk())) continue;
-        int itemIdx = -1;
-        for (int j = 0; j < len(items); j++) {
-            if (str::Eq(items[j]->name, name)) {
-                itemIdx = j;
-                break;
-            }
-        }
-        if (itemIdx < 0) continue;
-        TempStr label = CommonNameTemp(name);
-        bool matches = len(filterWords) == 0 || FilterMatches(name, filterWords) || FilterMatches(label, filterWords);
-        if (!matches) continue;
-        if (FindSettingRow(model->rows, itemIdx) < 0) {
-            SettingRow raw;
-            raw.itemIdx = itemIdx;
-            raw.sectionIdx = items[itemIdx]->sectionIdx;
-            VecAppend(model->rows, raw);
-        }
-        SettingRow row;
-        row.itemIdx = itemIdx;
-        row.sectionIdx = commonSectionIdx;
-        VecInsertAt(model->rows, 0, row);
-        commonCount++;
-    }
-    if (commonCount > 0) {
-        SettingRow header;
-        header.sectionIdx = commonSectionIdx;
-        VecInsertAt(model->rows, 0, header);
-        if (len(model->rows) > commonCount + 1) {
-            header.sectionIdx = fullSectionIdx;
-            VecInsertAt(model->rows, commonCount + 1, header);
-        }
-    }
+    rowList->SetCurrentSelection(-1);
+    RebuildRows(ListViewport::Reset);
+    SelectFirstSetting();
 }
 
-// show the selected setting's name, default and doc comment in the help strip
-void AdvancedSettingsWnd::OnSelectionChanged() {
-    int lbSel = listBox->GetCurrentSelection();
-    // a header is not a row to land on: step over it the way the selection was going
-    if (lbSel >= 0 && !model->ItemAt(lbSel)) {
-        int dir = lbSel >= prevSel ? 1 : -1;
-        int next = NextSettingRow(model->rows, lbSel, dir);
+void AdvancedSettingsWnd::OnCategoryChanged() {
+    int sel = catList->GetCurrentSelection();
+    if (sel < 0 || (sel == category && len(words) == 0)) {
+        return;
+    }
+    ShowCategory(sel);
+}
+
+void AdvancedSettingsWnd::OnRowSelectionChanged() {
+    int sel = rowList->GetCurrentSelection();
+    // a heading is not a row to land on: step over it the way the selection was going
+    if (sel >= 0 && !model->ItemAt(sel)) {
+        int dir = sel >= prevSel ? 1 : -1;
+        int next = NextPageSettingRow(model->rows, sel, dir);
         if (next < 0) {
-            next = NextSettingRow(model->rows, lbSel, -dir);
+            next = NextPageSettingRow(model->rows, sel, -dir);
         }
-        listBox->SetCurrentSelection(next);
+        rowList->SetCurrentSelection(next);
         if (next >= 0) {
-            listBox->EnsureVisible(next);
+            rowList->EnsureVisible(next);
         }
-        lbSel = next;
-    }
-    prevSel = lbSel;
-    int selItemIdx = lbSel >= 0 ? model->rows[lbSel].itemIdx : -1;
-    // an in-place editor stays keyed to editItemIdx; when the selection moves to
-    // a different setting, dismiss the editor (keeping the value). Guarding on
-    // the index (rather than dismissing unconditionally) is important: creating
-    // an editor can synchronously re-enter here (focus change / CB_SHOWDROPDOWN)
-    // while the selection is still on the item being edited, and dismissing then
-    // would free the editor mid-construction.
-    if (editItemIdx >= 0 && editItemIdx != selItemIdx) {
-        CommitEditValue();
-        CloseEnumEdit(true);
-    }
-    if (!commentText) {
-        return;
-    }
-    SettingItem* item = model->ItemAt(lbSel);
-    commentText->SetText(item ? item->comment : Str(""));
-    helpName->SetText(item ? item->name : Str(""));
-    helpDefault->SetText(item ? Str(AdvSettingsDefaultTemp(item)) : Str(""));
-    if (layout) {
-        DoLayout(); // the default's width changed
-    }
-    HwndInvalidate(hwnd);
-}
-
-// Split a list-item row into non-overlapping name (left) and value (right)
-// columns so long names and long values (e.g. InverseSearchCmdLine) don't
-// draw on top of each other (#5804).
-static void AdvSettingsItemColumns(const Rect& rc, Rect& rcName, Rect& rcVal, bool common = false) {
-    int gap = DpiScale(10);
-    Rect text = DlgListTextRect(rc, DpiGet());
-    int totalW = text.dx;
-    if (totalW < 1) {
-        rcName = rc;
-        rcVal = rc;
-        return;
-    }
-    // Value column ~45% (min 100px); name gets the rest. Both are clipped with
-    // ellipsis when the dialog is narrow.
-    int minVal = DpiScale(100);
-    int valW = std::max(totalW * 45 / 100, minVal);
-    valW = std::min(valW, totalW * 3 / 5);
-    if (common) valW = std::min(valW, std::max(1, totalW - gap - CommonLabelWidth()));
-    int nameW = totalW - valW - gap;
-    if (nameW < DpiScale(72)) {
-        nameW = (totalW / 2) - (gap / 2);
-        valW = totalW - nameW - gap;
-    }
-    nameW = std::max(nameW, 1);
-    valW = std::max(valW, 1);
-
-    rcName = text;
-    rcName.dx = nameW;
-
-    rcVal = text;
-    rcVal.x = text.Right() - valW;
-    rcVal.dx = valW;
-}
-
-// a header row: the section's name with its comment fainter after it, set
-// low in the row so it reads as the title of the rows under it
-static void DrawSectionRow(Gfx* gfx, Rect rc, SettingSection* sec, Color colMuted, bool isRtl) {
-    PlatformFont* font = DlgUiFont(kAdvMetaFontPx);
-    int shift = DpiScale(kAdvHeaderShiftDy);
-    Rect r = DlgListTextRect(rc, DpiGet());
-    r.y += shift;
-    r.dy -= shift;
-    u32 flags = gfxTextVCenter | gfxTextEllipsis | (isRtl ? (gfxTextRight | gfxTextRtl) : gfxTextLeft);
-    int nameDx = std::min(gfx->MeasureText(sec->name, font).dx, r.dx);
-    Rect rName = r;
-    rName.dx = nameDx;
-    if (isRtl) {
-        rName.x = r.Right() - nameDx;
-    }
-    gfx->DrawText(sec->name, rName, flags, font, colMuted);
-    int gap = DpiScale(kAdvGapDx);
-    Rect rComment = r;
-    rComment.dx = r.dx - nameDx - gap;
-    if (!isRtl) {
-        rComment.x = rName.Right() + gap;
-    }
-    if (len(sec->comment) > 0 && rComment.dx > 0) {
-        gfx->DrawText(sec->comment, rComment, flags, font, AccentColor(colMuted, kAdvFaintShift));
-    }
-}
-
-void AdvancedSettingsWnd::DrawListBoxItem(VirtListBox::DrawItemEvent* ev) {
-    VirtListBox* lb = ev->listBox;
-    auto* m = (ListBoxModelSettings*)lb->model;
-    if (ev->itemIndex < 0 || ev->itemIndex >= len(m->rows)) {
-        return;
-    }
-    const SettingRow& row = m->rows[ev->itemIndex];
-
-    Gfx* gfx = ev->gfx;
-    Rect rc = ev->itemRect;
-
-    Color colBg = lb->GetColor(kColListBg);
-    Color colText = lb->GetColor(kColListText);
-    if (IsSpecialColor(colBg)) {
-        colBg = GetSysColor(COLOR_WINDOW);
-    }
-    if (IsSpecialColor(colText)) {
-        colText = GetSysColor(COLOR_WINDOWTEXT);
-    }
-    Color colMuted = ThemeWindowDarkerTextColor();
-    bool isRtl = HwndIsRtl(lb->GetHwnd());
-
-    if (row.itemIdx < 0) {
-        gfx->FillRect(rc, colBg);
-        DrawSectionRow(gfx, rc, (*m->sections)[row.sectionIdx], colMuted, isRtl);
-        return;
-    }
-    SettingItem* item = (*m->items)[row.itemIdx];
-    if (!CommonItemEnabled(item, *m->items)) {
-        colText = colMuted;
-    }
-    PaintDlgListRow(gfx, rc, DpiGet(), ev->selected, colBg, colText);
-
-    PlatformFont* font = lb->font;
-    Rect rcName{};
-    Rect rcVal{};
-    bool common = row.sectionIdx == m->commonSectionIdx;
-    AdvSettingsItemColumns(rc, rcName, rcVal, common);
-
-    // yellow/accent underlays on matched filter tokens (same as command palette)
-    u32 nameFmt = gfxTextEllipsis | gfxTextVCenter;
-    nameFmt |= isRtl ? (gfxTextRight | gfxTextRtl) : gfxTextLeft;
-    DrawMaybeHighlightedText(gfx, rcName, m->Item(ev->itemIndex), filterWords, highlighted, colBg, isRtl, false,
-                             nameFmt, font, colText);
-
-    // an in-place editor covers the value; only an edit's underline shows, a drop-down has its frame
-    if (row.itemIdx == editItemIdx) {
-        if (!dropDownValue) {
-            gfx->FillRect({rcVal.x, rcVal.Bottom() - 1, rcVal.dx, 1}, colText);
+        // scrolled to the top: show the category title with its first row
+        if (next >= 0 && dir < 0 && NextPageSettingRow(model->rows, next, -1) < 0) {
+            rowList->ScrollTo(0);
         }
+        sel = next;
+    }
+    prevSel = sel;
+    // an editor of another setting commits; creating one can re-enter here with
+    // the selection still on its row, which must not close it
+    int selItem = SelectedItemIdx();
+    if (editItemIdx >= 0 && editItemIdx != selItem) {
+        CommitEditors();
+    }
+    rowList->Invalidate();
+}
+
+void AdvancedSettingsWnd::DrawRow(VirtListBox::DrawItemEvent* ev) {
+    int i = ev->itemIndex;
+    if (i < 0 || i >= len(model->rows)) {
         return;
     }
+    // the selected row's control shows the keyboard focus while the keys are ours
+    bool keys = rowList->HasFlag(vwfFocused) || (editSearch && HwndThreadFocus() == editSearch->hwnd);
+    bool focused = ev->selected && keys && editItemIdx < 0;
+    DrawPageRow(ev->gfx, model->rows[i], RowCtx(), RowRect(ev->itemRect), focused, highlighted);
+}
 
-    // the value: muted when it is the default, the text color when not. A
-    // color setting gets a swatch, an unsaved edit a yellow dot, before it
-    Str detected = len(detectedEditors) > 0 ? detectedEditors[0] : Str{};
-    TempStr val =
-        common ? CommonValueTemp(item, detected) : SettingChoiceLabel(item->name, FormatSettingValueTemp(item));
-    Color valCol = ev->selected || SettingDiffersFromDefault(item) ? colText : colMuted;
-    int valDx = std::min(gfx->MeasureText(val, font).dx, rcVal.dx);
-    Rect r = rcVal;
-    r.dx = valDx;
-    if (!isRtl) {
-        r.x = rcVal.Right() - valDx;
-    }
-    gfx->DrawText(val, r, gfxTextEllipsis | gfxTextVCenter | (isRtl ? gfxTextLeft : gfxTextRight), font, valCol);
-
-    // the marks go on the name's side of the value
-    int gap = DpiScale(kAdvGapDx);
-    int x = isRtl ? r.Right() : r.x;
-    auto markRect = [&](int dx) -> Rect {
-        x += isRtl ? gap : -(gap + dx);
-        Rect res{x, rc.y + (rc.dy - dx) / 2, dx, dx};
-        if (isRtl) {
-            x += dx;
-        }
-        return res;
-    };
-    Color swatch;
-    if (item->type == SettingType::Color && ParseColor(&swatch, item->strVal)) {
-        Rect rs = markRect(DpiScale(kAdvSwatchDx));
-        gfx->FillRect(rs, swatch);
-        gfx->DrawRect(rs, ThemeEdgeColor());
-    }
-    if (item->changed) {
-        gfx->FillEllipse(markRect(DpiScale(kAdvDotDx)), ThemeAccentColor());
+void AdvancedSettingsWnd::FocusRows() {
+    if (hwnd && rowList) {
+        SetFocusTo(rowList);
+        rowList->Invalidate();
     }
 }
 
-// in-place editor sits in the value column (same split as DrawListBoxItem)
-// in window (dialog client) coords, which is where the in-place editors go
-Rect AdvancedSettingsWnd::ValueRectForItem(int idx) {
-    int lbIdx = FindSettingRow(model->rows, idx);
-    int selected = listBox->GetCurrentSelection();
+void AdvancedSettingsWnd::OnRowClicked(int lbIdx, Point pt) {
+    if (gAdvancedSettingsWnd != this || lbIdx >= len(model->rows) || !model->ItemAt(lbIdx)) {
+        return;
+    }
+    // a click on the row being typed in goes back to its text box
+    if (editValue && model->rows[lbIdx].itemIdx == editItemIdx) {
+        EditSetFocus(editValue);
+        return;
+    }
+    FocusRows();
+    PageRowParts parts = PartsOf(lbIdx);
+    if (parts.ctrl.Contains(pt)) {
+        ActivateRow(lbIdx);
+    }
+}
+
+// the second click of a fast double click on a switch
+void AdvancedSettingsWnd::OnRowDoubleClicked() {
+    int lbIdx = rowList->GetCurrentSelection();
+    SettingItem* item = model->ItemAt(lbIdx);
+    if (!item || SettingCtrlFor(item) != SettingCtrl::Switch) {
+        return;
+    }
+    POINT p;
+    GetCursorPos(&p);
+    ScreenToClient(hwnd, &p);
+    OnRowClicked(lbIdx, {p.x, p.y});
+}
+
+// change a setting the way its control does: flip a switch, open a list or a
+// text box, or open the settings file
+void AdvancedSettingsWnd::ActivateRow(int lbIdx) {
+    SettingItem* item = model->ItemAt(lbIdx);
+    if (!item || !SettingEnabled(item, items)) {
+        return;
+    }
+    int idx = model->rows[lbIdx].itemIdx;
+    switch (SettingCtrlFor(item)) {
+        case SettingCtrl::Switch:
+            item->boolVal = !item->boolVal;
+            SetItemChanged(item);
+            ApplyPending();
+            return;
+        case SettingCtrl::External:
+            OpenSettingsFileInEditor();
+            return;
+        case SettingCtrl::Choice:
+        case SettingCtrl::EditableChoice:
+            BeginEditEnum(idx);
+            return;
+        default:
+            BeginEditValue(idx);
+            return;
+    }
+}
+
+void AdvancedSettingsWnd::SetError(int idx, Str reason) {
+    errorItemIdx = idx;
+    str::ReplaceWithCopy(&error, reason);
+    MeasureRows();
+    RelayoutInPlaceEditor();
+    rowList->Invalidate();
+}
+
+void AdvancedSettingsWnd::ClearError() {
+    if (errorItemIdx < 0) {
+        return;
+    }
+    errorItemIdx = -1;
+    str::FreePtr(&error);
+    MeasureRows();
+    RelayoutInPlaceEditor();
+}
+
+// writes the changed values into the settings, applies and saves them
+void AdvancedSettingsWnd::ApplyPending() {
+    ClearError();
+    Color oldBg = ThemeWindowControlBackgroundColor();
+    // applying can activate the main window; a focus the user moved there stays
+    HWND focus = HwndThreadFocus();
+    bool hadFocus = focus && (focus == hwnd || IsChild(hwnd, focus));
+    FillDetectedEditor(items, detectedEditors);
+    applying = true;
+    bool didApply = ApplySettingItems(items);
+    applying = false;
+    if (gAdvancedSettingsWnd != this) {
+        return;
+    }
+    SyncFromSettings();
+    if (didApply && ThemeWindowControlBackgroundColor() != oldBg) {
+        UpdateTheme();
+        MeasureRows();
+        HwndInvalidate(hwnd);
+    }
+    if (hadFocus) {
+        KeepFocus();
+    }
+}
+
+// the rows show the settings as they are now: after an apply, the command
+// palette or the settings file changing them
+void AdvancedSettingsWnd::SyncFromSettings() {
+    for (int i = 0; i < len(items); i++) {
+        if (i != editItemIdx) {
+            SyncSettingItem(items[i]);
+        }
+    }
+    RebuildRows(ListViewport::Keep);
+}
+
+// Delete puts the selected setting's default back
+bool AdvancedSettingsWnd::RestoreSelectedDefault() {
+    int lbIdx = rowList->GetCurrentSelection();
+    SettingItem* item = model->ItemAt(lbIdx);
+    if (!item || !SettingEnabled(item, items) || SettingCtrlFor(item) == SettingCtrl::External) {
+        return false;
+    }
+    CommitEditors();
+    RestoreSettingDefault(item);
+    SetItemChanged(item);
+    ApplyPending();
+    return true;
+}
+
+#ifdef SOLOKPDF_PDFIUM
+enum SettingMenuAction {
+    kCopySetting = 1,
+    kEditSetting,
+    kResetSetting
+};
+
+void AdvancedSettingsWnd::ShowRowMenu(int idx, Point pt) {
+    SettingItem* item = model->ItemAt(idx);
+    if (!item || editCreating) return;
+    bool external = SettingCtrlFor(item) == SettingCtrl::External;
+    HWND owner = hwnd;
+    HMENU menu = CreatePopupMenu();
+    if (!external) {
+        AppendMenuW(menu, MF_STRING, kCopySetting, CWStrTemp(Tr("Copy Setting")));
+    }
+    if (SettingEnabled(item, items)) {
+        AppendMenuW(menu, MF_STRING, kEditSetting, CWStrTemp(Tr("Edit Setting")));
+        if (!external && SettingDiffersFromDefault(item)) {
+            AppendMenuW(menu, MF_STRING, kResetSetting, CWStrTemp(Tr("Restore Default Value")));
+        }
+    }
+    pt = HwndClientToScreen(owner, pt);
+    int cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, owner, nullptr);
+    DestroyMenu(menu);
+    if (!cmd || gAdvancedSettingsWnd != this || hwnd != owner || !IsWindow(owner)) return;
+    if (model->ItemAt(idx) != item) return;
+    if (cmd == kCopySetting) {
+        CopyTextToClipboard(fmt("%s = %s", item->name, FormatSettingValueTemp(item)));
+        return;
+    }
+    rowList->SetCurrentSelection(idx);
+    OnRowSelectionChanged();
+    if (cmd == kEditSetting) ActivateRow(idx);
+    if (cmd == kResetSetting) RestoreSelectedDefault();
+}
+
+void AdvancedSettingsWnd::OnRowMenu(VirtMouseEvent* ev) {
+    int idx = rowList->ItemFromPoint(ev->pt);
+    if (!model->ItemAt(idx)) return;
+    ev->didHandle = true;
+    ShowRowMenu(idx, ev->ptWindow);
+}
+#endif
+
+//--- in-place editors
+
+// where an editor covers the setting's control, in window coords
+Rect AdvancedSettingsWnd::EditorRect(int idx) {
+    int lbIdx = FindPageRow(model->rows, idx);
+    int selected = rowList->GetCurrentSelection();
     if (selected >= 0 && model->rows[selected].itemIdx == idx) {
         lbIdx = selected;
     }
     if (lbIdx < 0) {
         return {};
     }
-    Rect rc = listBox->ItemRect(lbIdx);
-    if (rc.IsEmpty()) {
-        return {};
-    }
-    Rect rcName{};
-    Rect rcVal{};
-    AdvSettingsItemColumns(rc, rcName, rcVal, model->rows[lbIdx].sectionIdx == commonSectionIdx);
-    return rcVal;
+    rowList->EnsureVisible(lbIdx);
+    return PartsOf(lbIdx).ctrl;
 }
 
 void AdvancedSettingsWnd::BeginEditValue(int idx) {
     CancelEditValue();
     SettingItem* item = items[idx];
-    Rect r = ValueRectForItem(idx);
+    Rect r = EditorRect(idx);
     if (r.IsEmpty()) {
         return;
     }
-
-    // the row draws the underline in the strip the edit leaves free
-    r.dy -= DpiScale(2);
     Edit::CreateArgs args;
     args.parent = hwnd;
-    args.isMultiLine = false;
-    args.withBorder = false;
-    args.font = listBox->font;
+    args.font = PageValueFont();
+    args.ctrlSurface = CtrlSurface::Dialog;
+    args.isRtl = IsUIRtl();
     args.text = FormatSettingValueTemp(item);
     auto* c = new Edit();
-    c->role = ControlRole::Selected;
-    ColorControl(c);
-    // Suppress re-entrant CancelEditValue while Create/show/focus pump messages.
     editCreating = true;
     pendingCancelEdit = false;
     HWND ok = c->Create(args);
@@ -662,8 +618,7 @@ void AdvancedSettingsWnd::BeginEditValue(int idx) {
     SetWindowPos(c->hwnd, HWND_TOP, r.x, r.y, r.dx, r.dy, SWP_SHOWWINDOW);
     EditSelectAll(c);
     EditSetFocus(c);
-    listBox->Invalidate();
-    UpdateHints();
+    rowList->Invalidate();
     editCreating = false;
     if (pendingCancelEdit) {
         pendingCancelEdit = false;
@@ -671,10 +626,9 @@ void AdvancedSettingsWnd::BeginEditValue(int idx) {
     }
 }
 
+// closes the text box without changing the setting
 void AdvancedSettingsWnd::CancelEditValue() {
     if (editCreating) {
-        // Called re-entrantly from Create/show/focus of BeginEdit*; finish
-        // construction first, then cancel (avoids UAF on the editor being built).
         pendingCancelEdit = true;
         return;
     }
@@ -685,47 +639,55 @@ void AdvancedSettingsWnd::CancelEditValue() {
     auto* tmp = editValue;
     editValue = nullptr;
     editItemIdx = -1;
-    // the focus in the edit goes to the list; one a click gave to another window stays
+    // the focus in the edit goes to the rows; one a click gave to another window stays
     if (HwndMoveFocus(hwnd, hwnd)) {
-        SetFocusTo(listBox);
+        FocusRows();
     }
     delete tmp;
-    listBox->Invalidate();
-    UpdateHints();
+    rowList->Invalidate();
 }
 
-// show a drop-down with the allowed values over the item's value rect
-CommonEdit AdvancedSettingsWnd::EditorForRow(int rowIdx) const {
-    SettingItem* item = model->ItemAt(rowIdx);
-    if (!item) {
-        return CommonEdit::None;
+// The typed text becomes the setting. A refused one keeps the old value, says
+// why under the row and returns false
+bool AdvancedSettingsWnd::CommitEditValue() {
+    if (!editValue || editCreating) {
+        return true;
     }
-    CommonEdit edit = CommonEditFor(item->name);
-    return model->rows[rowIdx].sectionIdx == commonSectionIdx || edit == CommonEdit::Theme ? edit : CommonEdit::None;
+    int idx = editItemIdx;
+    SettingItem* item = items[idx];
+    TempStr text = editValue->GetTextTemp();
+    Str reason;
+    bool ok = ParseSettingText(item, text, SettingChoices::None, &reason);
+    CancelEditValue();
+    if (!ok) {
+        SetError(idx, reason);
+        return false;
+    }
+    ApplyPending();
+    return true;
 }
 
 static Rect CenterDropDownIn(DropDown* dd, Rect r) {
     int dy = HwndWindowRect(dd->hwnd).dy;
-    r.y += std::max(r.dy - dy, 0) / 2;
+    r.y += (r.dy - dy) / 2;
     return r;
 }
 
 void AdvancedSettingsWnd::BeginEditEnum(int idx) {
     CancelEditValue();
     SettingItem* item = items[idx];
-    Rect r = ValueRectForItem(idx);
+    Rect r = EditorRect(idx);
     if (r.IsEmpty()) {
         return;
     }
+    CollectSettingChoices(item, detectedEditors, choices);
     DropDown::CreateArgs args;
     args.parent = hwnd;
-    args.font = GetFont();
-    commonEdit = EditorForRow(listBox->GetCurrentSelection());
-    args.isEditable = commonEdit == CommonEdit::Zoom || commonEdit == CommonEdit::Inverse;
+    args.font = PageValueFont();
+    args.isEditable = SettingCtrlFor(item) == SettingCtrl::EditableChoice;
     args.ctrlSurface = CtrlSurface::Dialog;
     auto* c = new DropDown();
-    // Suppress re-entrant CancelEditValue / CloseEnumEdit while Create and
-    // CB_SHOWDROPDOWN pump messages (filter EN_CHANGE was freeing c mid-flight).
+    // Create and CB_SHOWDROPDOWN pump messages that can re-enter CancelEditValue
     editCreating = true;
     pendingCancelEdit = false;
     HWND ok = c->Create(args);
@@ -738,62 +700,21 @@ void AdvancedSettingsWnd::BeginEditEnum(int idx) {
         }
         return;
     }
-    StrVec vals;
-    int currSel = -1;
-    commonChoices.Reset();
-    if (commonEdit == CommonEdit::Layout) {
-        for (int i = 0; i < 8; i++) {
-            Str value = i == 7 ? StrL("page aspect") : DisplayModeToString((DisplayMode)i);
-            commonChoices.Append(value);
-            vals.Append(CommonLayoutLabel(i));
-            if (str::EqI(item->strVal, value)) currSel = i;
-        }
-    } else if (commonEdit == CommonEdit::Zoom) {
-        CollectZoomLevels(zoomLevels, false);
-        float start = ZoomFromString(item->strVal, kZoomActualSize);
-        for (int i = 0; i < len(zoomLevels); i++) {
-            vals.Append(ZoomLevelStrExact(zoomLevels[i]));
-            if (zoomLevels[i] == start) currSel = i;
-        }
-    } else if (commonEdit == CommonEdit::Inverse) {
-        for (Str editor : detectedEditors) vals.Append(editor);
-        if (len(item->strVal) > 0 && vals.Find(item->strVal) < 0) vals.Append(item->strVal);
-        if (len(item->strVal) == 0 && !item->changed && len(vals) > 0) currSel = 0;
-    } else if (commonEdit == CommonEdit::Theme) {
-        commonChoices.Append(StrL("System"));
-        for (int i = 0; i < ThemeGetCount(); i++) {
-            Str theme = ThemeGetNameAt(i);
-            if (!str::EqI(theme, StrL("System"))) commonChoices.Append(theme);
-        }
-        for (int i = 0; i < len(commonChoices); i++) {
-            Str value = commonChoices[i];
-            vals.Append(SettingChoiceLabel(item->name, value));
-            if (str::EqI(item->strVal, value)) currSel = i;
-        }
-    } else {
-        for (int i = 0; item->enumValues[i]; i++) {
-            vals.Append(SettingChoiceLabel(item->name, Str(item->enumValues[i])));
-            if (str::EqI(item->strVal, Str(item->enumValues[i]))) currSel = i;
-        }
-#ifdef SOLOKPDF_PDFIUM
-        if (str::Eq(item->name, StrL("FilePicker")) && len(item->strVal) == 0) currSel = 0;
-#endif
+    c->SetItems(choices.labels);
+    if (choices.sel >= 0) {
+        CbSetCurrentSelection(c, choices.sel);
+    } else if (args.isEditable) {
+        c->SetText(SettingValueLabelTemp(item, len(detectedEditors) > 0 ? detectedEditors[0] : Str()));
     }
-    c->SetItems(vals);
-    if (currSel >= 0) CbSetCurrentSelection(c, currSel);
-    if (commonEdit == CommonEdit::Inverse && currSel < 0) c->SetText(item->strVal);
-    if (commonEdit == CommonEdit::Zoom && currSel < 0)
-        c->SetText(ZoomLevelStrExact(ZoomFromString(item->strVal, kZoomActualSize)));
     c->onSelectionChanged = MkMethod0<AdvancedSettingsWnd, &AdvancedSettingsWnd::OnEnumSelectionChanged>(this);
     c->onCloseUp = MkMethod0<AdvancedSettingsWnd, &AdvancedSettingsWnd::OnEnumDropDownClosed>(this);
     dropDownValue = c;
     editItemIdx = idx;
-    str::ReplaceWithCopy(&dropDownOrigVal, item->strVal);
     r = CenterDropDownIn(c, r);
     SetWindowPos(c->hwnd, HWND_TOP, r.x, r.y, r.dx, r.dy, SWP_SHOWWINDOW);
     HwndSetFocus(c->hwnd);
     SendMessageW(c->hwnd, CB_SHOWDROPDOWN, TRUE, 0);
-    UpdateHints();
+    rowList->Invalidate();
     editCreating = false;
     if (pendingCancelEdit) {
         pendingCancelEdit = false;
@@ -801,14 +722,18 @@ void AdvancedSettingsWnd::BeginEditEnum(int idx) {
     }
 }
 
-// Previewing a value (or the combo list closing) can activate the main window, or leave
-// no focus. Put the user back in this dialog, on the combo while its list is open; another
-// app or window the focus went to keeps it.
+// Closing the combo's list can activate the main window, or leave no focus. Put
+// the user back in this dialog, on an open editor; another app's focus stays
 bool AdvancedSettingsWnd::KeepFocus() {
     if (gAdvancedSettingsWnd != this || !hwnd || !IsMainWindowValid(win)) {
         return false;
     }
-    HWND to = dropDownValue && dropDownValue->hwnd ? dropDownValue->hwnd : hwnd;
+    HWND to = hwnd;
+    if (dropDownValue && dropDownValue->hwnd) {
+        to = dropDownValue->hwnd;
+    } else if (editValue && editValue->hwnd) {
+        to = editValue->hwnd;
+    }
     if (HwndThreadFocus() == to || (!HwndMoveFocus(win->hwndFrame, to) && !HwndMoveFocus(nullptr, to))) {
         return false;
     }
@@ -817,23 +742,24 @@ bool AdvancedSettingsWnd::KeepFocus() {
 }
 
 void AdvancedSettingsWnd::RelayoutInPlaceEditor() {
-    if (editItemIdx < 0) {
+    if (editItemIdx < 0 || editCreating) {
         return;
     }
-    Rect r = ValueRectForItem(editItemIdx);
+    int lbIdx = FindPageRow(model->rows, editItemIdx);
+    Rect r = lbIdx >= 0 ? PartsOf(lbIdx).ctrl : Rect();
+    HWND h = editValue ? editValue->hwnd : (dropDownValue ? dropDownValue->hwnd : nullptr);
+    if (!h) {
+        return;
+    }
+    // scrolled out of view: hidden until it's back
     if (r.IsEmpty()) {
+        ShowWindow(h, SW_HIDE);
         return;
     }
-    HWND h = nullptr;
-    if (editValue) {
-        h = editValue->hwnd;
-    } else if (dropDownValue) {
-        h = dropDownValue->hwnd;
+    if (dropDownValue) {
         r = CenterDropDownIn(dropDownValue, r);
     }
-    if (h) {
-        SetWindowPos(h, HWND_TOP, r.x, r.y, r.dx, r.dy, SWP_NOACTIVATE);
-    }
+    SetWindowPos(h, HWND_TOP, r.x, r.y, r.dx, r.dy, SWP_NOACTIVATE | SWP_SHOWWINDOW);
 }
 
 void AdvancedSettingsWnd::PostedRefocusEditValue() {
@@ -847,12 +773,14 @@ void AdvancedSettingsWnd::PostedRefocusEditValue() {
 // destroying the combo can activate the main window after we return
 void AdvancedSettingsWnd::PostedKeepFocus() {
     if (KeepFocus()) {
-        SetFocusTo(listBox);
+        FocusRows();
     }
 }
 
+// leaving the text box for another window commits it, like Enter; the
+// dialog's own controls commit it when they act (a row, a category, Tab)
 void AdvancedSettingsWnd::OnEditValueKillFocus() {
-    if (!editValue) {
+    if (!editValue || editCreating) {
         return;
     }
     HWND next = GetFocus();
@@ -870,42 +798,16 @@ void AdvancedSettingsWnd::OnEditValueKillFocus() {
     CommitEditValue();
 }
 
+// a pick with the mouse closes the list; dispose of the combo after its notification
 void AdvancedSettingsWnd::OnEnumSelectionChanged() {
-    if (!dropDownValue) {
-        return;
-    }
-    SettingItem* item = items[editItemIdx];
-    int sel = CbGetCurrentSelection(dropDownValue);
-    if (sel >= 0) {
-        Color oldBg = ThemeWindowControlBackgroundColor();
-        if (commonEdit == CommonEdit::Layout || commonEdit == CommonEdit::Theme) {
-            str::ReplaceWithCopy(&item->strVal, commonChoices[sel]);
-        } else if (commonEdit == CommonEdit::Zoom) {
-            float zoom = zoomLevels[sel];
-            if (zoom != 0) ZoomToString(&item->strVal, zoom, nullptr);
-        } else if (commonEdit == CommonEdit::Inverse) {
-            str::ReplaceWithCopy(&item->strVal, dropDownValue->items[sel]);
-        } else {
-            str::ReplaceWithCopy(&item->strVal, Str(item->enumValues[sel]));
-        }
-        NoteItemEdited(item);
-        // browsing the list with the arrow keys previews each value in turn
-        PreviewSettingChange(item);
-        RefreshPreviewColors(oldBg);
-        listBox->Invalidate();
-    }
     KeepFocus();
-    // selecting with the mouse closes the list: dispose of the control then.
-    // can't do it here (we're inside its notification), so check afterwards;
-    // during keyboard browsing the list stays open and the control stays up
     auto fn = MkMethod0<AdvancedSettingsWnd, &AdvancedSettingsWnd::CheckDropDownClosed>(this);
     uitask::Post(fn, "AdvSettingsCheckDropDownClosed");
 }
 
 void AdvancedSettingsWnd::OnEnumDropDownClosed() {
-    // CBN_CLOSEUP is when Windows hands activation to whoever it thinks
-    // owned the list (often the main window). Take it back now, not after
-    // a posted task that runs too late.
+    // CBN_CLOSEUP is when Windows hands activation to whoever it thinks owned
+    // the list (often the main window). Take it back now
     KeepFocus();
     auto fn = MkMethod0<AdvancedSettingsWnd, &AdvancedSettingsWnd::CheckDropDownClosed>(this);
     uitask::Post(fn, "AdvSettingsCheckDropDownClosed");
@@ -921,6 +823,7 @@ void AdvancedSettingsWnd::CheckDropDownClosed() {
     }
 }
 
+// keepValue: the picked or typed choice becomes the setting; otherwise nothing changes
 void AdvancedSettingsWnd::CloseEnumEdit(bool keepValue) {
     if (editCreating) {
         pendingCancelEdit = true;
@@ -929,217 +832,49 @@ void AdvancedSettingsWnd::CloseEnumEdit(bool keepValue) {
     if (!dropDownValue) {
         return;
     }
-    Color oldBg = ThemeWindowControlBackgroundColor();
     auto* tmp = dropDownValue;
     dropDownValue = nullptr;
-    SettingItem* item = items[editItemIdx];
-    if (keepValue && commonEdit == CommonEdit::Inverse) {
-        str::ReplaceWithCopy(&item->strVal, tmp->GetTextTemp());
-        NoteItemEdited(item);
-    } else if (keepValue && commonEdit == CommonEdit::Zoom && CbGetCurrentSelection(tmp) < 0) {
-        TempStr text = tmp->GetTextTemp();
-        float zoom = (float)atof(CStrTemp(text));
-        if (zoom != 0) ZoomToString(&item->strVal, limitValue(zoom, kZoomMin, kZoomMax), nullptr);
-        NoteItemEdited(item);
-    } else if (!keepValue) {
-        str::ReplaceWithCopy(&item->strVal, dropDownOrigVal);
-        NoteItemEdited(item);
-        PreviewSettingChange(item);
-    }
+    int idx = editItemIdx;
     editItemIdx = -1;
-    commonEdit = CommonEdit::None;
-    // the focus in the combo goes to the list; one elsewhere stays
+    SettingItem* item = items[idx];
+    Str reason;
+    bool ok = true;
+    if (keepValue) {
+        int sel = CbGetCurrentSelection(tmp);
+        TempStr text = tmp->GetTextTemp();
+        bool typed =
+            SettingCtrlFor(item) == SettingCtrl::EditableChoice && (sel < 0 || !str::Eq(text, choices.labels[sel]));
+        Str detected = len(detectedEditors) > 0 ? detectedEditors[0] : Str();
+        if (typed && !str::Eq(text, SettingValueLabelTemp(item, detected))) {
+            ok = ParseSettingText(item, text, choices.kind, &reason);
+        } else if (!typed && sel >= 0 && sel != choices.sel) {
+            PickSettingChoice(item, choices, sel);
+        }
+    }
+    // the focus in the combo goes to the rows; one elsewhere stays
     if (HwndMoveFocus(hwnd, hwnd)) {
-        SetFocusTo(listBox);
+        FocusRows();
     }
     delete tmp;
-    RefreshPreviewColors(oldBg);
-    listBox->Invalidate();
-    UpdateHints();
-    if (KeepFocus()) {
-        SetFocusTo(listBox);
+    if (!ok) {
+        SetError(idx, reason);
+    } else if (item->changed) {
+        ApplyPending();
     }
-    // destroying the combo can activate the main window after we return
+    rowList->Invalidate();
+    if (KeepFocus()) {
+        FocusRows();
+    }
     auto fn = MkMethod0<AdvancedSettingsWnd, &AdvancedSettingsWnd::PostedKeepFocus>(this);
     uitask::Post(fn, "AdvSettingsKeepFocus");
 }
 
-void AdvancedSettingsWnd::CommitEditValue() {
-    if (!editValue) {
-        return;
-    }
-    SettingItem* item = items[editItemIdx];
-    Str s = editValue->GetTextTemp();
-    switch (item->type) {
-        case SettingType::Int:
-            item->intVal = ParseInt(s);
-            break;
-        case SettingType::Float: {
-            float f = item->floatVal;
-            str::Parse(s, "%f", &f);
-            item->floatVal = f;
-            break;
-        }
-        default:
-            str::ReplaceWithCopy(&item->strVal, s);
-            break;
-    }
-    NoteItemEdited(item);
-    Color oldBg = ThemeWindowControlBackgroundColor();
-    PreviewSettingChange(item);
-    CancelEditValue();
-    RefreshPreviewColors(oldBg);
-    listBox->Invalidate();
+void AdvancedSettingsWnd::CommitEditors() {
+    CommitEditValue();
+    CloseEnumEdit(true);
 }
 
-// activate a setting: toggle a bool, or begin editing an enum / value. A single
-// click only selects (so a stray click doesn't change anything); activation
-// happens on double-click or Enter.
-void AdvancedSettingsWnd::ActivateItem(int lbIdx) {
-    SettingItem* item = model->ItemAt(lbIdx);
-    if (!item) {
-        return;
-    }
-    if (!CommonItemEnabled(item, items)) return;
-    if (item->type == SettingType::Bool) {
-        item->boolVal = !item->boolVal;
-        NoteItemEdited(item);
-        if (str::Eq(item->name, StrL("EnableTeXEnhancements"))) {
-            CollectRows();
-            listBox->SetModel(model, ListViewport::Keep);
-        }
-        listBox->Invalidate();
-        return;
-    }
-    int idx = model->rows[lbIdx].itemIdx;
-    if (item->enumValues || EditorForRow(lbIdx) != CommonEdit::None) {
-        BeginEditEnum(idx);
-        return;
-    }
-    BeginEditValue(idx);
-}
-
-void AdvancedSettingsWnd::OnItemDoubleClicked() {
-    ActivateItem(listBox->GetCurrentSelection());
-}
-
-#ifdef SOLOKPDF_PDFIUM
-enum SettingMenuAction {
-    kCopySetting = 1,
-    kEditSetting,
-    kResetSetting
-};
-
-void AdvancedSettingsWnd::ShowItemMenu(int idx, Point pt) {
-    SettingItem* item = model->ItemAt(idx);
-    if (!item || editCreating) return;
-    HWND owner = hwnd;
-    HMENU menu = CreatePopupMenu();
-    AppendMenuW(menu, MF_STRING, kCopySetting, CWStrTemp(Tr("Copy Setting")));
-    if (CommonItemEnabled(item, items)) {
-        AppendMenuW(menu, MF_STRING, kEditSetting, CWStrTemp(Tr("Edit Setting")));
-        if (SettingDiffersFromDefault(item)) {
-            AppendMenuW(menu, MF_STRING, kResetSetting, CWStrTemp(Tr("Restore Default Value")));
-        }
-    }
-    pt = HwndClientToScreen(owner, pt);
-    int cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, owner, nullptr);
-    DestroyMenu(menu);
-    if (!cmd || gAdvancedSettingsWnd != this || hwnd != owner || !IsWindow(owner)) return;
-    if (model->ItemAt(idx) != item) return;
-    if (cmd == kCopySetting) {
-        CopyTextToClipboard(fmt("%s = %s", item->name, FormatSettingValueTemp(item)));
-        return;
-    }
-    listBox->SetCurrentSelection(idx);
-    OnSelectionChanged();
-    if (cmd == kEditSetting) ActivateItem(idx);
-    if (cmd == kResetSetting) RestoreSelectedDefault(false, false);
-}
-
-void AdvancedSettingsWnd::OnItemMenu(VirtMouseEvent* ev) {
-    int idx = listBox->ItemFromPoint(ev->pt);
-    if (!model->ItemAt(idx)) return;
-    ev->didHandle = true;
-    ShowItemMenu(idx, ev->ptWindow);
-}
-#endif
-
-void AdvancedSettingsWnd::ApplyChangesAndSave() {
-    bool texEnabled = gSettings->enableTeXEnhancements;
-    for (SettingItem* item : items) {
-        if (str::Eq(item->name, StrL("EnableTeXEnhancements"))) texEnabled = item->boolVal;
-    }
-    if (texEnabled && CanAccessDisk()) {
-        for (SettingItem* item : items) {
-            if (!str::Eq(item->name, StrL("InverseSearchCmdLine")) || len(item->strVal) > 0 || item->changed) continue;
-            if (len(detectedEditors) > 0) {
-                str::ReplaceWithCopy(&item->strVal, detectedEditors[0]);
-                NoteItemEdited(item);
-            }
-        }
-    }
-    // snapshot settings that need explicit apply (tabs, menu bar ...) before we
-    // overwrite them, so we can act on what actually changed after the reload
-    SettingsApplyState before = GetSettingsApplyState();
-    bool didChange = false;
-    for (SettingItem* item : items) {
-        if (!item->changed) {
-            continue;
-        }
-        didChange = true;
-        u8* p = SettingFieldPtr(item->fieldOffset);
-        switch (item->type) {
-            case SettingType::Bool:
-                *(bool*)p = item->boolVal;
-                break;
-            case SettingType::Int:
-                *(int*)p = item->intVal;
-                break;
-            case SettingType::Float:
-                *(float*)p = item->floatVal;
-                break;
-            case SettingType::Compact:
-                ApplyCompactInts(item->compactInfo, p, item->strVal);
-                break;
-            case SettingType::Color: {
-                auto* parsed = (ParsedColor*)p;
-                str::ReplaceWithCopy(&parsed->s, item->strVal);
-                parsed->wasParsed = false;
-                parsed->parsedOk = false;
-                break;
-            }
-            default:
-                str::ReplaceWithCopy((Str*)p, item->strVal);
-                break;
-        }
-        // SaveSettings() re-generates these strings from their parsed
-        // representations, which would clobber the edit unless the parsed
-        // representation is updated as well
-        if (str::EqI(item->name, StrL("DefaultDisplayMode"))) {
-            gSettings->defaultDisplayModeEnum = DisplayModeFromString(item->strVal, DisplayMode::Automatic);
-        } else if (str::EqI(item->name, StrL("DefaultZoom"))) {
-            gSettings->defaultZoomFloat = ZoomFromString(item->strVal, kZoomActualSize);
-        } else if (str::EqI(item->name, StrL("ImageUI.DefaultZoom"))) {
-            gSettings->imageUI.defaultZoomFloat = ZoomFromString(item->strVal, 0);
-        } else if (str::EqI(item->name, StrL("ComicBookUI.DefaultZoom"))) {
-            gSettings->comicBookUI.defaultZoomFloat = ZoomFromString(item->strVal, 0);
-        }
-    }
-    if (!didChange) {
-        return;
-    }
-    if (!SettingsRememberOpenedFiles()) {
-        FileHistoryClear(true);
-        EmptyThumbnailCacheDirectory();
-    }
-    ApplySettingsChanges();
-    // apply changes that a reload doesn't pick up on its own (menu bar, tabs,
-    // anti-alias ...) and re-layout the open windows
-    before.useTabs = gSettings->useTabs;
-    ApplyChangedSettingsAndRelayout(before);
-    MaybeRedrawHomePage();
-}
+//--- buttons and keys
 
 // opens the settings file in the editor associated with .txt files
 void OpenSettingsFileInEditor() {
@@ -1162,125 +897,124 @@ void AdvancedSettingsWnd::OnHelp(VirtMouseEvent*) {
     SumatraLaunchBrowser(Str(kSettingsDocsUrl));
 }
 
-void AdvancedSettingsWnd::OnCancel(VirtMouseEvent*) {
-    ScheduleDelete();
-}
-
-void AdvancedSettingsWnd::OnSave(VirtMouseEvent*) {
-    CommitEditValue();
-    CloseEnumEdit(true);
-    // queue the dialog teardown first: ApplyChangesAndSave() may post a tabs
-    // transition that closes/recreates windows (including this dialog's owner),
-    // and uitask runs FIFO, so the delete must be enqueued before it
-    ScheduleDelete();
-    ApplyChangesAndSave();
-}
-
-// Esc cancels an in-place edit; it only closes the dialog when nothing is unsaved.
+// Esc reverts a text box or closes a list; with no editor it closes the window
 bool AdvancedSettingsWnd::HandleEscapeKey(bool isEditingValue, bool isEditingEnum) {
     if (isEditingValue) {
+        ClearError();
         CancelEditValue();
     } else if (isEditingEnum) {
         CloseEnumEdit(false);
-    } else if (CountChangedSettings() == 0) {
+    } else {
         ScheduleDelete();
     }
     return true;
 }
 
-bool AdvancedSettingsWnd::HandleTabKey(bool isEditingValue, bool isEditingEnum) {
-    // leave in-place editors before moving focus (Enter would commit too)
-    if (isEditingValue) {
-        CommitEditValue();
-    } else if (isEditingEnum) {
-        CloseEnumEdit(true);
+// Tab goes categories -> search -> settings -> buttons
+bool AdvancedSettingsWnd::HandleTabKey(bool backwards) {
+    bool inRows = editValue || dropDownValue;
+    CommitEditors();
+    if (gAdvancedSettingsWnd != this) {
+        return true;
     }
-    TabNavigate(IsShiftPressed());
+    VirtCtrl* virtStops[] = {catList, nullptr, rowList, btnOpenSettingsFile, btnRestricted, btnHelp};
+    int n = dimofi(virtStops);
+    VirtCtrl* focused = vroot ? vroot->focused : nullptr;
+    int cur = -1;
+    if (inRows) {
+        cur = 2;
+    } else if (HwndThreadFocus() == editSearch->hwnd) {
+        cur = 1;
+    }
+    for (int i = 0; i < n && cur < 0; i++) {
+        if (virtStops[i] && virtStops[i] == focused) cur = i;
+    }
+    int next = cur;
+    for (int step = 0; step < n; step++) {
+        if (next < 0) {
+            next = backwards ? n - 1 : 0;
+        } else {
+            next = (next + (backwards ? -1 : 1) + n) % n;
+        }
+        if (next == 1 || virtStops[next]) break;
+    }
+    if (next == 1) {
+        if (vroot) vroot->SetFocus(nullptr);
+        SetFocusTo(editSearch);
+        EditSelectAll(editSearch);
+    } else {
+        SetFocusTo(virtStops[next]);
+    }
+    rowList->Invalidate();
     return true;
 }
 
-bool AdvancedSettingsWnd::HandleEnterKey(bool isEditingValue, bool isEditingEnum) {
+bool AdvancedSettingsWnd::HandleEnterKey(HWND from, bool isEditingValue, bool isEditingEnum) {
     if (isEditingValue) {
-        CommitEditValue();
+        // a refused value keeps the box open with the text to fix
+        int idx = editItemIdx;
+        TempStr typed = str::DupTemp(editValue->GetTextTemp());
+        if (!CommitEditValue()) {
+            BeginEditValue(idx);
+        }
+        if (editValue && editItemIdx == idx && errorItemIdx == idx) {
+            editValue->SetText(typed);
+            EditSelectAll(editValue);
+        }
         return true;
     }
     if (isEditingEnum) {
         CloseEnumEdit(true);
         return true;
     }
-    // focused button: Enter = click (OnKeyDown would otherwise steal
-    // Enter for list-item activation)
+    VirtCtrl* focused = vroot ? vroot->focused : nullptr;
+    // Enter in the search box changes the selected match
+    bool fromSearch = from == editSearch->hwnd;
+    // a focused button: Enter clicks it
     LRESULT res = 0;
-    if (vroot && vroot->focused && VirtTreeOnMessage(hwnd, vroot, WM_KEYDOWN, VK_RETURN, 0, res)) {
+    if (!fromSearch && focused && focused != rowList && focused != catList &&
+        VirtTreeOnMessage(hwnd, vroot, WM_KEYDOWN, VK_RETURN, 0, res)) {
         return true;
     }
-    // Activate the selected row (bool: toggle true↔false; else edit).
-    // Do not require list focus: after filter/arrow navigation the
-    // selection can be valid while focus is still on the filter.
-    int lbIdx = listBox->GetCurrentSelection();
+    if (focused == catList && !fromSearch) {
+        FocusRows();
+        return true;
+    }
+    int lbIdx = rowList->GetCurrentSelection();
     if (lbIdx < 0) {
         return false;
     }
-    ActivateItem(lbIdx);
+    ActivateRow(lbIdx);
     return true;
 }
 
-// Delete puts the selected setting's default back; while a value is being
-// typed it edits that text instead
-bool AdvancedSettingsWnd::RestoreSelectedDefault(bool isEditingValue, bool isEditingEnum) {
-    if (isEditingValue) {
-        return false;
-    }
-    int lbIdx = listBox->GetCurrentSelection();
-    SettingItem* item = model->ItemAt(lbIdx);
-    if (!item) {
-        return false;
-    }
-    if (!CommonItemEnabled(item, items)) return false;
-    if (isEditingEnum) {
-        CloseEnumEdit(false);
-    }
-    Color oldBg = ThemeWindowControlBackgroundColor();
-    RestoreSettingDefault(item);
-    NoteItemEdited(item);
-    RefreshPreviewColors(oldBg);
-    listBox->Invalidate();
-    return true;
-}
-
-// up/down in the filter edit moves the list selection (wrapping)
+// up / down in the search box move the row selection
 bool AdvancedSettingsWnd::HandleUpDownKey(const KeyEvent& ev) {
-    int dir = 0;
-    if (ev.vkey == VK_UP) {
-        dir = -1;
-    } else if (ev.vkey == VK_DOWN) {
-        dir = 1;
-    }
-    if (dir == 0 || ev.hwnd != editFilter->hwnd) {
+    int dir = ev.vkey == VK_UP ? -1 : (ev.vkey == VK_DOWN ? 1 : 0);
+    if (dir == 0 || ev.hwnd != editSearch->hwnd) {
         return false;
     }
-    int n = listBox->ItemsCount();
-    if (n > 0) {
-        int sel = (listBox->GetCurrentSelection() + dir + n) % n;
-        listBox->SetCurrentSelection(sel);
-        OnSelectionChanged(); // programmatic selection: no LBN_SELCHANGE
+    int next = NextPageSettingRow(model->rows, rowList->GetCurrentSelection(), dir);
+    if (next >= 0) {
+        rowList->SetCurrentSelection(next);
+        rowList->EnsureVisible(next);
+        OnRowSelectionChanged();
     }
     return true;
 }
 
 void AdvancedSettingsWnd::OnKeyDown(KeyEvent* ev) {
-    // a single click only selects; activation (toggle / edit) is on double-click
-    // (OnItemDoubleClicked) or Enter
     bool isEditingValue = editValue && ev->hwnd == editValue->hwnd;
-    bool isEditingEnum = dropDownValue && ev->hwnd == dropDownValue->hwnd;
+    bool isEditingEnum = dropDownValue && (ev->hwnd == dropDownValue->hwnd || IsChild(dropDownValue->hwnd, ev->hwnd));
+    bool rowsFocused = ev->hwnd == hwnd && vroot && vroot->focused == rowList;
 #ifdef SOLOKPDF_PDFIUM
-    if (ev->hwnd == hwnd && !ev->isCtrl && !ev->isAlt && (ev->vkey == VK_APPS || (ev->vkey == VK_F10 && ev->isShift))) {
-        int idx = listBox->GetCurrentSelection();
+    if (rowsFocused && !ev->isCtrl && !ev->isAlt && (ev->vkey == VK_APPS || (ev->vkey == VK_F10 && ev->isShift))) {
+        int idx = rowList->GetCurrentSelection();
         if (idx >= 0) {
-            listBox->EnsureVisible(idx);
-            Rect row = listBox->ItemRect(idx);
+            rowList->EnsureVisible(idx);
+            Rect row = rowList->ItemRect(idx);
             ev->didHandle = true;
-            ShowItemMenu(idx, {row.x, row.Bottom()});
+            ShowRowMenu(idx, {row.x, row.Bottom()});
         }
         return;
     }
@@ -1289,16 +1023,24 @@ void AdvancedSettingsWnd::OnKeyDown(KeyEvent* ev) {
         ev->didHandle = HandleEscapeKey(isEditingValue, isEditingEnum);
         return;
     }
-    if (ev->vkey == VK_TAB) {
-        ev->didHandle = HandleTabKey(isEditingValue, isEditingEnum);
+    if (ev->vkey == VK_TAB && !ev->isCtrl && !ev->isAlt) {
+        ev->didHandle = HandleTabKey(ev->isShift);
         return;
     }
     if (ev->vkey == VK_RETURN) {
-        ev->didHandle = HandleEnterKey(isEditingValue, isEditingEnum);
+        ev->didHandle = HandleEnterKey(ev->hwnd, isEditingValue, isEditingEnum);
         return;
     }
-    if (ev->vkey == VK_DELETE) {
-        ev->didHandle = RestoreSelectedDefault(isEditingValue, isEditingEnum);
+    if (rowsFocused && ev->vkey == VK_SPACE) {
+        int lbIdx = rowList->GetCurrentSelection();
+        if (lbIdx >= 0) {
+            ActivateRow(lbIdx);
+        }
+        ev->didHandle = true;
+        return;
+    }
+    if (rowsFocused && ev->vkey == VK_DELETE) {
+        ev->didHandle = RestoreSelectedDefault();
         return;
     }
     if (HandleUpDownKey(*ev)) {
@@ -1306,13 +1048,17 @@ void AdvancedSettingsWnd::OnKeyDown(KeyEvent* ev) {
     }
 }
 
-// clicking the window's close box sends WM_CLOSE. We must schedule our own
-// teardown here: the framework's default WM_CLOSE handler calls WindowBase::Destroy(),
-// which removes the WindowBase from the hwnd->WindowBase list *before* DestroyWindow(), so the
-// following WM_DESTROY never reaches onDestroy - leaving gAdvancedSettingsWnd
-// dangling and blocking reopen. CloseEvent::didHandle defaults to true, so
-// returning from here skips that default Destroy().
+// Clicking the window's close box sends WM_CLOSE. We must schedule our own
+// teardown: the framework's default WM_CLOSE calls WindowBase::Destroy(), which
+// unregisters the WindowBase before DestroyWindow(), so WM_DESTROY never reaches
+// onDestroy and gAdvancedSettingsWnd would dangle. CloseEvent::didHandle
+// defaults to true, so returning skips that default Destroy()
 static void ScheduleAdvDelete() {
+    if (!gAdvancedSettingsWnd) {
+        return;
+    }
+    // a text box being typed in commits, like leaving it
+    gAdvancedSettingsWnd->CommitEditors();
     if (gAdvancedSettingsWnd) {
         gAdvancedSettingsWnd->ScheduleDelete();
     }
@@ -1323,19 +1069,18 @@ static void OnClose(WindowBase::CloseEvent* /*ev*/) {
 }
 
 static void OnDestroy(WindowBase::DestroyEvent* /*ev*/) {
-    ScheduleAdvDelete();
+    if (gAdvancedSettingsWnd) {
+        gAdvancedSettingsWnd->ScheduleDelete();
+    }
 }
 
-// last client size chosen by the user (or initial layout); reused when the
-// dialog is reopened in the same process so a widened window sticks (#5804)
+// the last client size, reused when the window is reopened in the same process
 static int gAdvSettingsLastClientDx = 0;
 static int gAdvSettingsLastClientDy = 0;
 
-// re-layout the controls when the (resizable) window is resized
 void AdvancedSettingsWnd::OnSize(WindowBase::SizeEvent* ev) {
-    // a WS_CAPTION/WS_THICKFRAME window gets WM_SIZE during CreateCustom,
-    // before the child controls exist; ignore layout until they're created
-    if (!layout || !listBox) {
+    // WM_SIZE arrives during CreateCustom, before the controls exist
+    if (!layout || !rowList) {
         return;
     }
     int dx = ev->size.dx;
@@ -1346,103 +1091,21 @@ void AdvancedSettingsWnd::OnSize(WindowBase::SizeEvent* ev) {
     gAdvSettingsLastClientDx = dx;
     gAdvSettingsLastClientDy = dy;
     DoLayout({dx, dy});
+    MeasureRows();
     RelayoutInPlaceEditor();
     HwndInvalidate(hwnd);
 }
 
 void AdvancedSettingsWnd::OnGetMinMaxInfo(WindowBase::GetMinMaxInfoEvent* ev) {
-    if (!ev->mmi) {
+    if (!ev->mmi || !hwnd) {
         return;
     }
-    int minClient = std::max(DpiScale(kAdvSettingsMinClientDx), CommonLabelWidth() + DpiScale(180));
-    int chromeX = 0;
-    if (hwnd) {
-        Rect wr = HwndWindowRect(hwnd);
-        Rect cr = HwndClientRect(hwnd);
-        if (cr.dx > 0 && wr.dx > cr.dx) {
-            chromeX = wr.dx - cr.dx;
-        }
-    }
-    ev->mmi->ptMinTrackSize.x = minClient + chromeX;
-}
-
-int AdvancedSettingsWnd::CountChangedSettings() const {
-    int n = 0;
-    for (SettingItem* item : items) {
-        if (item->changed) {
-            n++;
-        }
-    }
-    return n;
-}
-
-// "Unsaved changes: n" with a yellow dot sits in the footer before Cancel,
-// hidden until at least one value has been edited since the dialog opened
-void AdvancedSettingsWnd::UpdateUnsavedRow() {
-    if (!unsavedRow || !unsavedText) {
-        return;
-    }
-    int n = CountChangedSettings();
-    bool show = n > 0;
-    if (show) {
-        unsavedText->SetText(fmt(Tr("Unsaved changes: %d").s, n));
-    }
-    unsavedRow->SetVisibility(show ? Visibility::Visible : Visibility::Collapse);
-    unsavedText->SetIsVisible(show);
-    unsavedDot->SetIsVisible(show);
-    if (hwnd && layout) {
-        DoLayout();
-        HwndRepaintNow(hwnd);
-    }
-}
-
-// the footer's key hints follow what the keys do: change a value, confirm a
-// typed one, pick from the enum's list
-void AdvancedSettingsWnd::UpdateHints() {
-    if (!hintRow) {
-        return;
-    }
-    int state = editValue ? kAdvEditValue : (dropDownValue ? kAdvEditEnum : kAdvEditNone);
-    if (state == hintState) {
-        return;
-    }
-    hintState = state;
-    for (auto& c : hintRow->children) {
-        delete c.layout;
-    }
-    VecReset(hintRow->children);
-    AdvHint hints[kAdvMaxHints];
-    int n = AdvSettingsHints(state, hints);
-    for (int i = 0; i < n; i++) {
-        hintRow->AddChild(NewKeyHint(DlgUiFont(kAdvHintFontPx), hints[i].key, hints[i].desc, gColsRichTextMuted));
-    }
-    if (hwnd && layout) {
-        DoLayout();
-        HwndInvalidate(hwnd);
-    }
-}
-
-void AdvancedSettingsWnd::RefreshPreviewColors(Color oldBg) {
-    Color bg = ThemeWindowControlBackgroundColor();
-    if (oldBg == bg) {
-        return;
-    }
-    UpdateTheme();
-}
-
-void AdvancedSettingsWnd::NoteItemEdited(SettingItem* item) {
-    SetItemChanged(item);
-#ifdef SOLOKPDF_PDFIUM
-    if (str::Eq(item->name, StrL("Theme"))) {
-        if (item->changed) {
-            SetThemePreview(item->strVal);
-        } else {
-            EndThemePreview();
-        }
-        KeepFocus();
-    }
-#endif
-    UpdateUnsavedRow();
+    Rect wr = HwndWindowRect(hwnd);
+    Rect cr = HwndClientRect(hwnd);
+    int chromeX = cr.dx > 0 && wr.dx > cr.dx ? wr.dx - cr.dx : 0;
+    int chromeY = cr.dy > 0 && wr.dy > cr.dy ? wr.dy - cr.dy : 0;
+    ev->mmi->ptMinTrackSize.x = Dip(kMinClientDx) + chromeX;
+    ev->mmi->ptMinTrackSize.y = Dip(kMinClientDy) + chromeY;
 }
 
 // center the dialog over the main window frame
@@ -1456,32 +1119,19 @@ static void PositionDialog(HWND hwnd, HWND hwndRelative) {
     SetWindowPos(hwnd, nullptr, r2.x, r2.y, 0, 0, SWP_NOZORDER | SWP_NOSIZE | SWP_NOACTIVATE);
 }
 
-static void PaintUnsavedDot(VirtCustom*, VirtPaintCtx* ctx) {
-    ctx->gfx->FillEllipse(ctx->bounds, ThemeAccentColor());
+static VirtButton* NewSideButton(AdvancedSettingsWnd* w, Str text, VirtMouseHandler onClick) {
+    VirtButton* b = NewDlgButton(w->hwnd, text, DlgUiFont(kSideFontPx), CtrlButton::Secondary);
+    b->onClick = onClick;
+    return b;
 }
 
 bool AdvancedSettingsWnd::Create(MainWindow* mainWin) {
     win = mainWin;
-    // OnSize repositions in-place editors after DoLayout; skip the generic path
+    // OnSize measures the rows and moves the editors after DoLayout
     autoLayout = false;
-    CollectSettings(items, sections);
-    if (CanAccessDisk()) CollectInverseSearchCommands(detectedEditors, {});
-    auto* common = new SettingSection();
-    common->name = str::Dup(Tr("Commonly used"));
-    commonSectionIdx = len(sections);
-    VecAppend(sections, common);
-    auto* full = new SettingSection();
-    full->name = str::Dup(Tr("Advanced"));
-    fullSectionIdx = len(sections);
-    VecAppend(sections, full);
-    if (kUpdateCheckEnabled) {
-        auto* updates = new SettingItem();
-        updates->name = str::Dup(StrL("CheckForUpdates"));
-        updates->type = SettingType::Bool;
-        updates->fieldOffset = offsetof(Settings, checkForUpdates);
-        updates->boolVal = gSettings->checkForUpdates;
-        updates->defBool = true;
-        VecAppend(items, updates);
+    CollectPageItems(items, sections);
+    if (CanAccessDisk()) {
+        CollectInverseSearchCommands(detectedEditors, {});
     }
 
     {
@@ -1496,175 +1146,116 @@ bool AdvancedSettingsWnd::Create(MainWindow* mainWin) {
     if (!hwnd) {
         return false;
     }
-    fontBold = GetBoldPlatformFont(DlgUiFont(kAdvTextFontPx));
-
-    auto colBg = ThemeWindowControlBackgroundColor();
-    auto colTxt = ThemeWindowTextColor();
-    SetColors(colTxt, colBg);
+    SetColors(ThemeWindowTextColor(), ThemeWindowControlBackgroundColor());
     bool isRtl = IsUIRtl();
+    int dpi = GetDpi();
 
-    auto* vbox = new VBox();
-    vbox->alignMain = MainAxisAlign::MainStart;
-    vbox->alignCross = CrossAxisAlign::Stretch;
-
+    // the left pane: search, categories, the settings file and help
+    auto* side = new VBox();
+    side->alignMain = MainAxisAlign::MainStart;
+    side->alignCross = CrossAxisAlign::Stretch;
+    side->gap = Dip(kSideGapDy);
     {
-        auto* c = NewDlgBorderedEdit(hwnd, DlgUiFont(kAdvQueryFontPx), Tr("Filter settings"));
-        c->maxDx = 150;
-        c->onTextChanged = MkMethod0<AdvancedSettingsWnd, &AdvancedSettingsWnd::QueryChanged>(this);
-        editFilter = c;
+        editSearch = NewDlgBorderedEdit(hwnd, DlgUiFont(kSideFontPx), Tr("Search settings"));
+        editSearch->onTextChanged = MkMethod0<AdvancedSettingsWnd, &AdvancedSettingsWnd::QueryChanged>(this);
+        side->AddChild(editSearch);
 
-        auto* row = new HBox();
-        row->alignMain = MainAxisAlign::MainStart;
-        row->alignCross = CrossAxisAlign::CrossCenter;
-        row->gap = DpiScale(kAdvGapDx);
-        row->rtl = isRtl;
-        row->AddChild(c, 1);
-        countText = NewVirtText({.s = {}, .font = DlgUiFont(kAdvMetaFontPx), .role = TextRole::Muted, .isRtl = isRtl});
-        row->AddChild(countText);
-        vbox->AddChild(new Padding(row, DpiScaledInsets(kAdvQueryPadDy, kAdvPadDx)));
-        vbox->AddChild(new VirtLine());
-    }
+        catList = NewDlgList(dpi, DlgUiFont(kSideFontPx));
+        catList->itemDy = Dip(kCatRowDy);
+        catList->idealSizeDx = Dip(kSideDx);
+        auto* cats = new ListBoxModelStrings();
+        for (int cat = 0; cat < kCatCount; cat++) {
+            cats->strings.Append(SettingCategoryName(cat));
+        }
+        catList->SetModel(cats);
+        catList->SetCurrentSelection(kCatCommon);
+        catList->onSelectionChanged = MkMethod0<AdvancedSettingsWnd, &AdvancedSettingsWnd::OnCategoryChanged>(this);
+        side->AddChild(catList, 1);
 
-    {
-        auto* c = new AdvSettingsListBox();
-        StyleSettingsList(c, GetDpi(), DlgUiFont(kAdvTextFontPx));
-        c->onDrawItem =
-            MkMethod1<AdvancedSettingsWnd, VirtListBox::DrawItemEvent*, &AdvancedSettingsWnd::DrawListBoxItem>(this);
-        c->onMouseDown = MkMethod1<AdvSettingsListBox, VirtMouseEvent*, &AdvSettingsListBox::OnAdvMouseDown>(c);
-        listBox = c;
-        model = new ListBoxModelSettings();
-        model->items = &items;
-        model->sections = &sections;
-        model->commonSectionIdx = commonSectionIdx;
-        CollectRows();
-        totalRows = CountSettingRows(model->rows);
-        c->onSelectionChanged = MkMethod0<AdvancedSettingsWnd, &AdvancedSettingsWnd::OnSelectionChanged>(this);
-        c->onDoubleClick = MkMethod0<AdvancedSettingsWnd, &AdvancedSettingsWnd::OnItemDoubleClicked>(this);
+        auto onOpen = MkMethod1<AdvancedSettingsWnd, VirtMouseEvent*, &AdvancedSettingsWnd::OnOpenSettingsFile>(this);
+        btnOpenSettingsFile = NewSideButton(this, Tr("Open Settings File"), onOpen);
+        side->AddChild(btnOpenSettingsFile);
 #ifdef SOLOKPDF_PDFIUM
-        c->onContextMenu = MkMethod1<AdvancedSettingsWnd, VirtMouseEvent*, &AdvancedSettingsWnd::OnItemMenu>(this);
-#endif
-        c->SetModel(model);
-        vbox->AddChild(c, 1);
-    }
-    countText->SetText(AdvSettingsCountTemp(CountSettingRows(model->rows), totalRows));
-
-    // the help strip: the selected setting's name and default over its doc comment
-    {
-        vbox->AddChild(new VirtLine());
-        auto* head = new HBox();
-        head->alignMain = MainAxisAlign::MainStart;
-        head->alignCross = CrossAxisAlign::CrossCenter;
-        head->gap = DpiScale(kAdvPadDx);
-        head->rtl = isRtl;
-        helpName = NewVirtText({.s = {}, .font = fontBold, .isRtl = isRtl, .ellipsis = true});
-        head->AddChild(helpName, 1);
-        helpDefault =
-            NewVirtText({.s = {}, .font = DlgUiFont(kAdvMetaFontPx), .role = TextRole::Muted, .isRtl = isRtl});
-        head->AddChild(helpDefault);
-
-        auto* c = new VirtFixedLinesText();
-        c->font = DlgUiFont(kAdvTextFontPx);
-        c->nLines = kAdvHelpLines;
-        c->colorDefaults = gColsRichTextMuted;
-        commentText = c;
-
-        auto* box = new VBox();
-        box->alignMain = MainAxisAlign::MainStart;
-        box->alignCross = CrossAxisAlign::Stretch;
-        box->gap = DpiScale(kAdvHelpGapDy);
-        box->AddChild(head);
-        box->AddChild(c);
-        vbox->AddChild(new Padding(box, DpiScaledInsets(kAdvHelpPadDy, kAdvPadDx)));
-    }
-
-    // the footer: the key hints and the quiet actions on the left, the unsaved
-    // count, Cancel and Save on the right
-    {
-        auto* row = new HBox();
-        row->alignMain = MainAxisAlign::MainStart;
-        row->alignCross = CrossAxisAlign::CrossCenter;
-        row->rtl = isRtl;
-
-        hintRow = new HBox();
-        hintRow->alignMain = MainAxisAlign::MainStart;
-        hintRow->alignCross = CrossAxisAlign::CrossCenter;
-        hintRow->rtl = isRtl;
-        row->AddChild(hintRow);
-        UpdateHints();
-
-        HBox* actions = row;
-#ifdef SOLOKPDF_PDFIUM
-        actions = new HBox();
-        actions->gap = DpiScale(kAdvGapDx);
-#endif
-        PlatformFont* btnFont = DlgUiFont(kAdvTextFontPx);
-        btnOpenSettingsFile = NewDlgButton(hwnd, Tr("Open Settings File"), btnFont, CtrlButton::Secondary);
-        btnOpenSettingsFile->onClick =
-            MkMethod1<AdvancedSettingsWnd, VirtMouseEvent*, &AdvancedSettingsWnd::OnOpenSettingsFile>(this);
-        actions->AddChild(btnOpenSettingsFile);
-#ifdef SOLOKPDF_PDFIUM
-        auto* btnRestricted = NewDlgButton(hwnd, Tr("Configure Restricted Use..."), btnFont, CtrlButton::Secondary);
-        btnRestricted->onClick =
+        auto onRestricted =
             MkMethod1<AdvancedSettingsWnd, VirtMouseEvent*, &AdvancedSettingsWnd::OnRestrictedUse>(this);
-        actions->AddChild(btnRestricted);
+        btnRestricted = NewSideButton(this, Tr("Configure Restricted Use..."), onRestricted);
+        side->AddChild(btnRestricted);
 #endif
-        btnHelp = NewDlgButton(hwnd, Tr("Help"), btnFont, CtrlButton::Secondary);
-        btnHelp->onClick = MkMethod1<AdvancedSettingsWnd, VirtMouseEvent*, &AdvancedSettingsWnd::OnHelp>(this);
-        actions->AddChild(btnHelp);
-#ifdef SOLOKPDF_PDFIUM
-        vbox->AddChild(new Padding(actions, DpiScaledInsets(0, kAdvPadDx)));
-#endif
-
-        row->AddChild(new Spacer(0, 0), 1);
-
-        auto* unsaved = new HBox();
-        unsaved->alignMain = MainAxisAlign::MainStart;
-        unsaved->alignCross = CrossAxisAlign::CrossCenter;
-        unsaved->gap = DpiScale(kAdvGapDx);
-        unsaved->rtl = isRtl;
-        unsavedDot = new VirtCustom();
-        unsavedDot->idealSize = {DpiScale(kAdvDotDx), DpiScale(kAdvDotDx)};
-        unsavedDot->onPaint = MkFunc1(PaintUnsavedDot, unsavedDot);
-        unsavedDot->SetFlag(vwfNoHitTest, true);
-        unsavedDot->SetIsVisible(false);
-        unsaved->AddChild(unsavedDot);
-        unsavedText = NewVirtText({.s = {}, .font = DlgUiFont(kAdvMetaFontPx), .isRtl = isRtl});
-        unsavedText->SetIsVisible(false);
-        unsaved->AddChild(unsavedText);
-        unsaved->SetVisibility(Visibility::Collapse);
-        unsavedRow = unsaved;
-        row->AddChild(new Padding(unsaved, DpiScaledInsets(0, kAdvGapDx)));
-
-        btnCancel = NewDlgButton(hwnd, Tr("Cancel"), btnFont, CtrlButton::Secondary);
-        btnCancel->onClick = MkMethod1<AdvancedSettingsWnd, VirtMouseEvent*, &AdvancedSettingsWnd::OnCancel>(this);
-        btnSave = NewDlgButton(hwnd, Tr("Save"), btnFont, CtrlButton::Primary);
-        btnSave->onClick = MkMethod1<AdvancedSettingsWnd, VirtMouseEvent*, &AdvancedSettingsWnd::OnSave>(this);
-        vbox->AddChild(NewSettingsFooter(row, btnCancel, btnSave));
+        auto onHelp = MkMethod1<AdvancedSettingsWnd, VirtMouseEvent*, &AdvancedSettingsWnd::OnHelp>(this);
+        btnHelp = NewSideButton(this, Tr("Help"), onHelp);
+        side->AddChild(btnHelp);
     }
+
+    // the settings pane
+    {
+        auto* c = new PageListBox();
+        c->wnd = this;
+        c->dpi = dpi;
+        c->font = PageValueFont();
+        c->itemDy = Dip(kLineStepDy);
+        c->wholeRows = false;
+        c->showFocusRing = false;
+        int padStart = Dip(kPagePadDx);
+        int padEnd = Dip(kScrollStripDx);
+        c->padding = Insets{Dip(kPagePadDy), isRtl ? padStart : padEnd, Dip(kPagePadDy), isRtl ? padEnd : padStart};
+        c->onDrawItem =
+            MkMethod1<AdvancedSettingsWnd, VirtListBox::DrawItemEvent*, &AdvancedSettingsWnd::DrawRow>(this);
+        c->onMouseDown = MkMethod1<PageListBox, VirtMouseEvent*, &PageListBox::OnPageMouseDown>(c);
+        c->onSelectionChanged = MkMethod0<AdvancedSettingsWnd, &AdvancedSettingsWnd::OnRowSelectionChanged>(this);
+        c->onDoubleClick = MkMethod0<AdvancedSettingsWnd, &AdvancedSettingsWnd::OnRowDoubleClicked>(this);
+#ifdef SOLOKPDF_PDFIUM
+        c->onContextMenu = MkMethod1<AdvancedSettingsWnd, VirtMouseEvent*, &AdvancedSettingsWnd::OnRowMenu>(this);
+#endif
+        model = new ListBoxModelPage();
+        model->items = &items;
+        BuildCategoryRows(items, category, model->rows);
+        c->SetModel(model);
+        rowList = c;
+    }
+
+    auto* root = new HBox();
+    root->alignMain = MainAxisAlign::MainStart;
+    root->alignCross = CrossAxisAlign::Stretch;
+    root->rtl = isRtl;
+    root->AddChild(new Padding(new MinDxBox(side, Dip(kSideDx)), DpiScaledInsets(kSidePadDy, kSidePadDx)));
+    auto* line = new VirtLine();
+    line->isVertical = true;
+    root->AddChild(line);
+    root->AddChild(rowList, 1);
 
     DarkModeApplyToPopupWindow(hwnd);
-
-    layout = vbox;
+    layout = root;
 
     auto rc = HwndClientRect(win->hwndFrame);
-    // Default is wide enough that long setting names (e.g. InverseSearchCmdLine)
-    // and long values don't crowd each other; reuse last size if the user
-    // resized earlier this session (#5804), but never below kAdvSettingsMinClientDx.
-    int minDx = std::max(DpiScale(kAdvSettingsMinClientDx), CommonLabelWidth() + DpiScale(180));
-    int dy = gAdvSettingsLastClientDy > 0 ? gAdvSettingsLastClientDy : limitValue(rc.dy - 72, 480, 900);
-    int dx = gAdvSettingsLastClientDx > 0 ? gAdvSettingsLastClientDx : limitValue(rc.dx - 128, 760, 1100);
-    dx = std::max(dx, minDx);
+    int dx = gAdvSettingsLastClientDx > 0 ? gAdvSettingsLastClientDx : limitValue(rc.dx - 128, 860, 1100);
+    int dy = gAdvSettingsLastClientDy > 0 ? gAdvSettingsLastClientDy : limitValue(rc.dy - 72, 520, 900);
+    dx = std::max(dx, Dip(kMinClientDx));
+    dy = std::max(dy, Dip(kMinClientDy));
     LayoutAndSizeToContent(layout, dx, dy, hwnd);
     // pick up the virtual controls so we paint them and they get their input
     DoLayout();
     gAdvSettingsLastClientDx = HwndClientRect(hwnd).dx;
     gAdvSettingsLastClientDy = HwndClientRect(hwnd).dy;
+    RebuildRows(ListViewport::Reset);
+    SelectFirstSetting();
     PositionDialog(hwnd, win->hwndFrame);
 
     SetIsVisible(true);
-    EditSetFocus(editFilter);
+    SetFocusTo(catList);
     return true;
 }
+
+// the settings changed outside the window (the command palette, the settings
+// file) or by its own apply: the rows show them
+void SyncAdvancedSettingsDialog() {
+    AdvancedSettingsWnd* wnd = gAdvancedSettingsWnd;
+    if (!wnd || !wnd->hwnd || wnd->applying || !wnd->rowList) {
+        return;
+    }
+    wnd->SyncFromSettings();
+}
+
+//--- test hooks
 
 struct AdvSettingsRowRec {
     int idx;
@@ -1680,11 +1271,9 @@ static void RecordAdvSettingsRow(VirtListBox::DrawItemEvent* ev) {
     }
 }
 
-// The rects the list hands its row drawer. Asking VirtListBox for them
-// (ItemRect) would report what the layout intends, not what the paint does --
-// and the bug this is here for was a paint that disagreed with the layout. So
-// the real tree is painted into a scratch bitmap with the row drawer swapped
-// for a recorder.
+// The rects the list hands its row drawer, from painting the real tree into a
+// scratch bitmap with the row drawer swapped for a recorder: ItemRect() would
+// report what the layout intends, not what the paint does
 static void RecordAdvSettingsRows(AdvancedSettingsWnd* wnd, Vec<AdvSettingsRowRec>& out) {
     Rect client = HwndClientRect(wnd->hwnd);
     if (client.IsEmpty() || !wnd->vroot) {
@@ -1698,15 +1287,15 @@ static void RecordAdvSettingsRows(AdvancedSettingsWnd* wnd, Vec<AdvSettingsRowRe
     HBITMAP bmp = CreateCompatibleBitmap(hdcWin, client.dx, client.dy);
     if (memDC && bmp) {
         HGDIOBJ oldBmp = SelectObject(memDC, bmp);
-        auto prevDrawItem = wnd->listBox->onDrawItem;
+        auto prevDrawItem = wnd->rowList->onDrawItem;
         gAdvSettingsRowRec = &out;
-        wnd->listBox->onDrawItem = MkFunc1Void<VirtListBox::DrawItemEvent*>(RecordAdvSettingsRow);
+        wnd->rowList->onDrawItem = MkFunc1Void<VirtListBox::DrawItemEvent*>(RecordAdvSettingsRow);
         {
             Gfx* gfx = GfxCreate(memDC);
             wnd->vroot->Paint(gfx, client);
             delete gfx;
         }
-        wnd->listBox->onDrawItem = prevDrawItem;
+        wnd->rowList->onDrawItem = prevDrawItem;
         gAdvSettingsRowRec = nullptr;
         SelectObject(memDC, oldBmp);
     }
@@ -1719,12 +1308,71 @@ static void RecordAdvSettingsRows(AdvancedSettingsWnd* wnd, Vec<AdvSettingsRowRe
     ReleaseDC(wnd->hwnd, hdcWin);
 }
 
-// What the settings list actually draws: the list's content rect in dialog
-// client coords, the row height, and the rect of every row the paint touched.
-// `action` is "geom" to report, or "scroll" to first scroll by `arg` rows. Rows
-// are always whole and always tile the usable viewport; a test can check that
-// on the real pixels without hard-coding a layout that depends on window size,
-// dpi and theme. Used by tests/issue-5882.ts.
+static int FindItemByName(AdvancedSettingsWnd* wnd, Str name) {
+    for (int i = 0; i < len(wnd->items); i++) {
+        if (str::Eq(wnd->items[i]->name, name)) return i;
+    }
+    return -1;
+}
+
+// the row of a setting in the category that lists it, shown and selected as by a click
+static int ShowItemRow(AdvancedSettingsWnd* wnd, int itemIdx, int cat) {
+    if (wnd->category != cat || len(wnd->words) > 0) {
+        wnd->ShowCategory(cat);
+    }
+    int lbIdx = FindPageRow(wnd->model->rows, itemIdx);
+    if (lbIdx < 0) {
+        return -1;
+    }
+    wnd->rowList->SetCurrentSelection(lbIdx);
+    wnd->rowList->EnsureVisible(lbIdx);
+    wnd->OnRowSelectionChanged();
+    if (!wnd->editValue && !wnd->dropDownValue) {
+        wnd->FocusRows();
+    }
+    return lbIdx;
+}
+
+static int ShowCommonRow(AdvancedSettingsWnd* wnd, int arg) {
+    if (arg < 0 || arg >= CommonSettingCount()) {
+        return -1;
+    }
+    int itemIdx = FindItemByName(wnd, CommonSettingName(arg));
+    return itemIdx < 0 ? -1 : ShowItemRow(wnd, itemIdx, kCatCommon);
+}
+
+static TempStr ItemValueTemp(AdvancedSettingsWnd* wnd, SettingItem* item) {
+    if (SettingCtrlFor(item) == SettingCtrl::External) {
+        return SettingSummaryTemp(item);
+    }
+    (void)wnd;
+    return FormatSettingValueTemp(item);
+}
+
+// "name=value": what follows the '=' in an action like "search=zoom"
+static bool ActionArg(Str action, Str name, Str* argOut) {
+    if (!str::StartsWith(action, name) || len(action) <= len(name) || action.s[len(name)] != '=') {
+        return false;
+    }
+    *argOut = Str(action.s + len(name) + 1, len(action) - len(name) - 1);
+    return true;
+}
+
+static void AppendRows(AdvancedSettingsWnd* wnd, str::Builder& out) {
+    for (const PageRow& row : wnd->model->rows) {
+        if (row.kind == PageRowKind::Title) {
+            out.Append(fmt("# %s\n", SettingCategoryName(row.category)));
+        } else if (row.kind == PageRowKind::Group) {
+            out.Append(fmt("## %s\n", SettingGroupTemp(row.group)));
+        } else {
+            SettingItem* item = wnd->items[row.itemIdx];
+            out.Append(fmt("%s|%s\n", item->name, SettingLabelTemp(item->name, row.category)));
+        }
+    }
+}
+
+// Drives the window for tests: report its rows and values, change settings the
+// way the controls do, probe the drawn geometry
 TempStr AdvSettingsRowsResultTemp(Str action, int arg, int* exitCodeOut) {
     str::Builder out;
     auto finish = [&](int code) -> TempStr {
@@ -1735,10 +1383,12 @@ TempStr AdvSettingsRowsResultTemp(Str action, int arg, int* exitCodeOut) {
     };
 
     AdvancedSettingsWnd* wnd = gAdvancedSettingsWnd;
-    if (!wnd || !wnd->hwnd) {
+    if (!wnd || !wnd->hwnd || !wnd->rowList || wnd->rowList->bounds.IsEmpty()) {
         out.Append(StrL("NOTREADY no-dialog\n"));
         return finish(2);
     }
+    Str detected = len(wnd->detectedEditors) > 0 ? wnd->detectedEditors[0] : Str();
+    Str param;
     if (str::Eq(action, StrL("names"))) {
         for (SettingItem* item : wnd->items) {
             out.Append(item->name);
@@ -1746,22 +1396,106 @@ TempStr AdvSettingsRowsResultTemp(Str action, int arg, int* exitCodeOut) {
         }
         return finish(0);
     }
+    if (str::Eq(action, StrL("categories"))) {
+        for (int cat = 0; cat < kCatCount; cat++) {
+            out.Append(fmt("%d|%s\n", cat, SettingCategoryName(cat)));
+        }
+        return finish(0);
+    }
+    // the rows shown: "# title", "## group", "Name|label"
+    if (str::Eq(action, StrL("visible"))) {
+        AppendRows(wnd, out);
+        return finish(0);
+    }
+    if (str::Eq(action, StrL("category"))) {
+        if (arg < 0 || arg >= kCatCount) return finish(1);
+        wnd->ShowCategory(arg);
+        AppendRows(wnd, out);
+        return finish(0);
+    }
+    if (ActionArg(action, StrL("search"), &param)) {
+        wnd->editSearch->SetText(param);
+        wnd->QueryChanged();
+        AppendRows(wnd, out);
+        return finish(0);
+    }
+    // the category a setting is listed in, its row's parts and its value
+    if (ActionArg(action, StrL("row"), &param)) {
+        int idx = FindItemByName(wnd, param);
+        if (idx < 0) return finish(1);
+        SettingItem* item = wnd->items[idx];
+        int lbIdx = ShowItemRow(wnd, idx, SettingCategoryOf(item->name));
+        if (lbIdx < 0) return finish(1);
+        HwndRepaintNow(wnd->hwnd);
+        PageRowParts p = wnd->PartsOf(lbIdx);
+        Rect r = wnd->rowList->ItemRect(lbIdx);
+        out.Append(fmt("category=%d ctrl=%d value=%s enabled=%d\n", SettingCategoryOf(item->name),
+                       (int)SettingCtrlFor(item), ItemValueTemp(wnd, item), SettingEnabled(item, wnd->items) ? 1 : 0));
+        Rect rects[] = {r, p.ctrl, p.name, p.desc};
+        const char* rectNames[] = {"rowRect", "ctrlRect", "nameRect", "descRect"};
+        for (int i = 0; i < dimofi(rects); i++) {
+            Rect rc = rects[i];
+            out.Append(fmt("%s=%d,%d,%d,%d ", Str(rectNames[i]), rc.x, rc.y, rc.dx, rc.dy));
+        }
+        out.AppendChar('\n');
+        return finish(0);
+    }
+    // the pending value of a setting, which mirrors gSettings outside an edit
+    if (ActionArg(action, StrL("value"), &param)) {
+        int idx = FindItemByName(wnd, param);
+        if (idx < 0) return finish(1);
+        out.Append(fmt("%s=%s\n", param, ItemValueTemp(wnd, wnd->items[idx])));
+        return finish(0);
+    }
+    // changes a setting the way its control does: a switch flips, a list or a text box opens
+    if (ActionArg(action, StrL("activate"), &param)) {
+        int idx = FindItemByName(wnd, param);
+        if (idx < 0) return finish(1);
+        int lbIdx = ShowItemRow(wnd, idx, SettingCategoryOf(param));
+        if (lbIdx < 0) return finish(1);
+        wnd->ActivateRow(lbIdx);
+        out.Append(fmt("%s=%s editing=%d\n", param, ItemValueTemp(wnd, wnd->items[idx]),
+                       wnd->editValue || wnd->dropDownValue ? 1 : 0));
+        return finish(0);
+    }
+    // types into a setting's text box and presses Enter: "set=Name=text"
+    if (ActionArg(action, StrL("set"), &param)) {
+        int eq = str::IndexOfChar(param, '=');
+        if (eq < 0) return finish(1);
+        Str name(param.s, eq);
+        Str text(param.s + eq + 1, len(param) - eq - 1);
+        int idx = FindItemByName(wnd, name);
+        if (idx < 0) return finish(1);
+        if (ShowItemRow(wnd, idx, SettingCategoryOf(name)) < 0) return finish(1);
+        wnd->BeginEditValue(idx);
+        if (!wnd->editValue) return finish(1);
+        wnd->editValue->SetText(text);
+        KeyEvent ev;
+        ev.hwnd = wnd->editValue->hwnd;
+        ev.vkey = VK_RETURN;
+        wnd->OnKeyDown(&ev);
+        out.Append(fmt("%s=%s editing=%d error=%s\n", name, FormatSettingValueTemp(wnd->items[idx]),
+                       wnd->editValue ? 1 : 0, wnd->errorItemIdx == idx ? wnd->error : Str()));
+        return finish(0);
+    }
     if (str::Eq(action, StrL("common"))) {
-        out.Append(fmt("section=%s\n", wnd->sections[wnd->commonSectionIdx]->name));
-        for (const SettingRow& row : wnd->model->rows) {
-            if (row.itemIdx >= 0 && row.sectionIdx == wnd->commonSectionIdx) {
-                SettingItem* item = wnd->items[row.itemIdx];
-                out.Append(fmt("%s|%s\n", item->name, CommonNameTemp(item->name)));
-            }
+        out.Append(fmt("section=%s\n", SettingCategoryName(kCatCommon)));
+        Vec<PageRow> rows;
+        BuildCategoryRows(wnd->items, kCatCommon, rows);
+        for (const PageRow& row : rows) {
+            if (row.kind != PageRowKind::Setting) continue;
+            SettingItem* item = wnd->items[row.itemIdx];
+            out.Append(fmt("%s|%s\n", item->name, SettingLabelTemp(item->name, kCatCommon)));
         }
         return finish(0);
     }
     if (str::Eq(action, StrL("common-values"))) {
-        Str detected = len(wnd->detectedEditors) > 0 ? wnd->detectedEditors[0] : Str{};
-        for (const SettingRow& row : wnd->model->rows) {
-            if (row.itemIdx < 0 || row.sectionIdx != wnd->commonSectionIdx) continue;
+        Vec<PageRow> rows;
+        BuildCategoryRows(wnd->items, kCatCommon, rows);
+        for (const PageRow& row : rows) {
+            if (row.kind != PageRowKind::Setting) continue;
             SettingItem* item = wnd->items[row.itemIdx];
-            out.Append(fmt("%s=%s\n", item->name, CommonValueTemp(item, detected)));
+            out.Append(fmt("%s=%s\n", item->name, SettingValueLabelTemp(item, detected)));
         }
         return finish(0);
     }
@@ -1770,136 +1504,96 @@ TempStr AdvSettingsRowsResultTemp(Str action, int arg, int* exitCodeOut) {
         wnd->detectedEditors.Append(StrL("test-detected-editor %f:%l"));
         return finish(0);
     }
+    // the label's drawn width against the room its row gives it
     if (str::Eq(action, StrL("common-width"))) {
+        wnd->ShowCategory(kCatCommon);
         for (int i = 0; i < len(wnd->model->rows); i++) {
-            const SettingRow& row = wnd->model->rows[i];
-            if (row.itemIdx < 0 || row.sectionIdx != wnd->commonSectionIdx) continue;
-            wnd->listBox->EnsureVisible(i);
-            Rect name, value;
-            AdvSettingsItemColumns(wnd->listBox->ItemRect(i), name, value, true);
-            Str label = CommonNameTemp(wnd->items[row.itemIdx]->name);
-            out.Append(fmt("%s %d %d\n", wnd->items[row.itemIdx]->name, GfxMeasureText(wnd->listBox->font, label).dx,
-                           name.dx));
-        }
-        return finish(0);
-    }
-    if (str::Eq(action, StrL("visible"))) {
-        for (const SettingRow& row : wnd->model->rows) {
-            if (row.itemIdx < 0) continue;
-            SettingItem* item = wnd->items[row.itemIdx];
-            out.Append(fmt("%s|%s\n", item->name,
-                           row.sectionIdx == wnd->commonSectionIdx ? CommonNameTemp(item->name) : item->name));
+            SettingItem* item = wnd->model->ItemAt(i);
+            if (!item) continue;
+            wnd->rowList->EnsureVisible(i);
+            PageRowParts p = wnd->PartsOf(i);
+            TempStr label = SettingLabelTemp(item->name, kCatCommon);
+            out.Append(fmt("%s %d %d\n", item->name, GfxMeasureText(DlgUiFont(14), label).dx, p.name.dx));
         }
         return finish(0);
     }
     if (str::Eq(action, StrL("toggle-common"))) {
-        if (arg < 0 || arg >= dimofi(kCommonNames)) return finish(1);
-        for (int i = 0; i < len(wnd->model->rows); i++) {
-            const SettingRow& row = wnd->model->rows[i];
-            if (row.itemIdx < 0 || row.sectionIdx != wnd->commonSectionIdx ||
-                !str::Eq(wnd->items[row.itemIdx]->name, Str(kCommonNames[arg])))
-                continue;
-            SettingItem* item = wnd->items[row.itemIdx];
-            wnd->listBox->SetCurrentSelection(i);
-            wnd->ActivateItem(i);
-            out.Append(fmt("%s=%s\n", item->name, FormatSettingValueTemp(item)));
-            return finish(0);
-        }
-        return finish(1);
+        int lbIdx = ShowCommonRow(wnd, arg);
+        if (lbIdx < 0) return finish(1);
+        SettingItem* item = wnd->model->ItemAt(lbIdx);
+        wnd->ActivateRow(lbIdx);
+        out.Append(fmt("%s=%s\n", item->name, FormatSettingValueTemp(item)));
+        return finish(0);
     }
+    // a disabled row neither toggles nor restores
     if (str::Eq(action, StrL("disabled-paths"))) {
-        if (arg < 0 || arg >= dimofi(kCommonNames)) return finish(1);
-        for (int i = 0; i < len(wnd->model->rows); i++) {
-            const SettingRow& row = wnd->model->rows[i];
-            if (row.itemIdx < 0 || !str::Eq(wnd->items[row.itemIdx]->name, Str(kCommonNames[arg]))) continue;
-            SettingItem* item = wnd->items[row.itemIdx];
-            wnd->listBox->SetCurrentSelection(i);
-            wnd->ActivateItem(i);
-            bool restored = wnd->RestoreSelectedDefault(false, false);
+        if (arg < 0 || arg >= CommonSettingCount()) return finish(1);
+        int itemIdx = FindItemByName(wnd, CommonSettingName(arg));
+        if (itemIdx < 0) return finish(1);
+        SettingItem* item = wnd->items[itemIdx];
+        int cats[] = {kCatCommon, SettingCategoryOf(item->name)};
+        for (int cat : cats) {
+            int lbIdx = ShowItemRow(wnd, itemIdx, cat);
+            if (lbIdx < 0) continue;
+            wnd->ActivateRow(lbIdx);
+            bool restored = wnd->RestoreSelectedDefault();
             out.Append(fmt("%s=%s restored=%d\n", item->name, FormatSettingValueTemp(item), (int)restored));
         }
         return finish(0);
     }
     if (str::Eq(action, StrL("choices"))) {
-        if (arg < 0 || arg >= dimofi(kCommonNames)) return finish(1);
-        for (int i = 0; i < len(wnd->model->rows); i++) {
-            const SettingRow& row = wnd->model->rows[i];
-            if (row.itemIdx < 0 || row.sectionIdx != wnd->commonSectionIdx ||
-                !str::Eq(wnd->items[row.itemIdx]->name, Str(kCommonNames[arg])))
-                continue;
-            wnd->listBox->SetCurrentSelection(i);
-            wnd->BeginEditEnum(row.itemIdx);
-            if (!wnd->dropDownValue) return finish(1);
-            for (Str choice : wnd->dropDownValue->items) {
-                out.Append(choice);
-                out.AppendChar('\n');
-            }
-            wnd->CloseEnumEdit(false);
-            return finish(0);
+        int lbIdx = ShowCommonRow(wnd, arg);
+        if (lbIdx < 0) return finish(1);
+        wnd->BeginEditEnum(wnd->model->rows[lbIdx].itemIdx);
+        if (!wnd->dropDownValue) return finish(1);
+        for (Str choice : wnd->dropDownValue->items) {
+            out.Append(choice);
+            out.AppendChar('\n');
         }
-        return finish(1);
+        wnd->CloseEnumEdit(false);
+        return finish(0);
     }
     if (str::Eq(action, StrL("open-choice"))) {
-        if (arg < 0 || arg >= dimofi(kCommonNames)) return finish(1);
-        for (int i = 0; i < len(wnd->model->rows); i++) {
-            const SettingRow& row = wnd->model->rows[i];
-            if (row.itemIdx < 0 || row.sectionIdx != wnd->commonSectionIdx ||
-                !str::Eq(wnd->items[row.itemIdx]->name, Str(kCommonNames[arg])))
-                continue;
-            wnd->listBox->SetCurrentSelection(i);
-            wnd->listBox->EnsureVisible(i);
-            wnd->BeginEditEnum(row.itemIdx);
-            out.Append(StrL("opened=1\n"));
-            return finish(0);
-        }
-        return finish(1);
+        int lbIdx = ShowCommonRow(wnd, arg);
+        if (lbIdx < 0) return finish(1);
+        wnd->BeginEditEnum(wnd->model->rows[lbIdx].itemIdx);
+        out.Append(fmt("opened=%d\n", wnd->dropDownValue ? 1 : 0));
+        return finish(0);
     }
+    // picks a choice: the last layout, the second zoom, a typed inverse search command
     if (str::Eq(action, StrL("choose-common"))) {
         if (arg != 0 && arg != 1 && arg != 8) return finish(1);
-        for (int i = 0; i < len(wnd->model->rows); i++) {
-            const SettingRow& row = wnd->model->rows[i];
-            if (row.itemIdx < 0 || row.sectionIdx != wnd->commonSectionIdx ||
-                !str::Eq(wnd->items[row.itemIdx]->name, Str(kCommonNames[arg])))
-                continue;
-            SettingItem* item = wnd->items[row.itemIdx];
-            wnd->listBox->SetCurrentSelection(i);
-            wnd->listBox->EnsureVisible(i);
-            wnd->BeginEditEnum(row.itemIdx);
-            if (!wnd->dropDownValue) return finish(1);
-            if (arg == 8) {
-                wnd->dropDownValue->SetText(StrL("test-editor %f:%l"));
-            } else {
-                CbSetCurrentSelection(wnd->dropDownValue, arg == 0 ? 7 : 1);
-                wnd->OnEnumSelectionChanged();
-            }
-            wnd->CloseEnumEdit(true);
-            out.Append(fmt("%s=%s\n", item->name, FormatSettingValueTemp(item)));
-            return finish(0);
+        int lbIdx = ShowCommonRow(wnd, arg);
+        if (lbIdx < 0) return finish(1);
+        SettingItem* item = wnd->model->ItemAt(lbIdx);
+        wnd->BeginEditEnum(wnd->model->rows[lbIdx].itemIdx);
+        if (!wnd->dropDownValue) return finish(1);
+        if (arg == 8) {
+            wnd->dropDownValue->SetText(StrL("test-editor %f:%l"));
+        } else {
+            CbSetCurrentSelection(wnd->dropDownValue, arg == 0 ? 7 : 1);
         }
-        return finish(1);
+        wnd->CloseEnumEdit(true);
+        out.Append(fmt("%s=%s\n", item->name, FormatSettingValueTemp(item)));
+        return finish(0);
     }
     if (str::Eq(action, StrL("type-zoom"))) {
-        for (int i = 0; i < len(wnd->model->rows); i++) {
-            const SettingRow& row = wnd->model->rows[i];
-            if (row.itemIdx < 0 || row.sectionIdx != wnd->commonSectionIdx ||
-                !str::Eq(wnd->items[row.itemIdx]->name, StrL("DefaultZoom")))
-                continue;
-            wnd->listBox->SetCurrentSelection(i);
-            wnd->listBox->EnsureVisible(i);
-            wnd->BeginEditEnum(row.itemIdx);
-            if (!wnd->dropDownValue) return finish(1);
-            CbSetCurrentSelection(wnd->dropDownValue, -1);
-            wnd->dropDownValue->SetText(arg == 0 ? StrL("invalid") : fmt("%d", arg));
-            wnd->CloseEnumEdit(true);
-            out.Append(fmt("DefaultZoom=%s\n", FormatSettingValueTemp(wnd->items[row.itemIdx])));
-            return finish(0);
-        }
-        return finish(1);
+        int lbIdx = ShowCommonRow(wnd, 1);
+        if (lbIdx < 0) return finish(1);
+        int idx = wnd->model->rows[lbIdx].itemIdx;
+        wnd->BeginEditEnum(idx);
+        if (!wnd->dropDownValue) return finish(1);
+        CbSetCurrentSelection(wnd->dropDownValue, -1);
+        wnd->dropDownValue->SetText(arg == 0 ? StrL("invalid") : fmt("%d", arg));
+        wnd->CloseEnumEdit(true);
+        out.Append(fmt("DefaultZoom=%s error=%s\n", FormatSettingValueTemp(wnd->items[idx]),
+                       wnd->errorItemIdx == idx ? wnd->error : Str()));
+        return finish(0);
     }
     if (str::Eq(action, StrL("nondefault"))) {
         int n = 0;
         for (SettingItem* item : wnd->items) {
-            if (!SettingDiffersFromDefault(item)) {
+            if (SettingCtrlFor(item) == SettingCtrl::External || !SettingDiffersFromDefault(item)) {
                 continue;
             }
             n++;
@@ -1909,102 +1603,72 @@ TempStr AdvSettingsRowsResultTemp(Str action, int arg, int* exitCodeOut) {
         out.Append(fmt("count=%d\n", n));
         return finish(0);
     }
-    if (str::Eq(action, StrL("changed"))) {
-        int n = wnd->CountChangedSettings();
-        bool banner = wnd->unsavedRow && wnd->unsavedRow->GetVisibility() == Visibility::Visible;
-        out.Append(fmt("changed=%d banner=%d\n", n, banner ? 1 : 0));
-        return finish(0);
-    }
-    if (str::Eq(action, StrL("toggle"))) {
+    // flips the arg-th bool setting (in metadata order) the way its switch does
+    if (str::Eq(action, StrL("toggle")) || str::Eq(action, StrL("restore"))) {
         int nBool = 0;
-        SettingItem* target = nullptr;
-        for (SettingItem* item : wnd->items) {
-            if (item->type != SettingType::Bool) {
-                continue;
+        int itemIdx = -1;
+        for (int i = 0; i < len(wnd->items) && itemIdx < 0; i++) {
+            if (wnd->items[i]->type == SettingType::Bool && nBool++ == arg) {
+                itemIdx = i;
             }
-            if (nBool == arg) {
-                target = item;
-                break;
-            }
-            nBool++;
         }
-        if (!target) {
+        if (itemIdx < 0) {
             out.Append(StrL("ERROR no-bool\n"));
             return finish(1);
         }
-        target->boolVal = !target->boolVal;
-        wnd->NoteItemEdited(target);
-        if (wnd->listBox) {
-            wnd->listBox->Invalidate();
+        SettingItem* item = wnd->items[itemIdx];
+        int lbIdx = ShowItemRow(wnd, itemIdx, SettingCategoryOf(item->name));
+        if (lbIdx < 0) return finish(1);
+        if (str::Eq(action, StrL("toggle"))) {
+            wnd->ActivateRow(lbIdx);
+            out.Append(fmt("toggled=%s value=%d\n", item->name, item->boolVal ? 1 : 0));
+            return finish(0);
         }
-        int n = wnd->CountChangedSettings();
-        bool banner = wnd->unsavedRow && wnd->unsavedRow->GetVisibility() == Visibility::Visible;
-        out.Append(fmt("toggled=%s changed=%d banner=%d\n", target->name, n, banner ? 1 : 0));
+        bool restored = wnd->RestoreSelectedDefault();
+        out.Append(fmt("restored=%s value=%d\n", restored ? item->name : StrL(""), item->boolVal ? 1 : 0));
         return finish(0);
     }
-    // select the row of the arg-th bool setting (as "toggle" counts them) and
-    // press Delete on it
-    if (str::Eq(action, StrL("restore"))) {
-        int nBool = 0;
-        int lbIdx = -1;
-        for (int i = 0; i < len(wnd->items) && lbIdx < 0; i++) {
-            if (wnd->items[i]->type != SettingType::Bool || nBool++ != arg) {
-                continue;
-            }
-            lbIdx = wnd->model ? FindSettingRow(wnd->model->rows, i) : -1;
+    if (str::Eq(action, StrL("esc")) || str::Eq(action, StrL("close"))) {
+        if (str::Eq(action, StrL("close"))) {
+            ScheduleAdvDelete();
+        } else {
+            wnd->HandleEscapeKey(wnd->editValue != nullptr, wnd->dropDownValue != nullptr);
         }
-        if (lbIdx < 0) {
-            out.Append(StrL("ERROR no-bool\n"));
-            return finish(1);
-        }
-        wnd->listBox->SetCurrentSelection(lbIdx);
-        wnd->OnSelectionChanged();
-        bool restored = wnd->RestoreSelectedDefault(wnd->editValue != nullptr, wnd->dropDownValue != nullptr);
-        out.Append(fmt("restored=%s changed=%d\n", restored ? wnd->model->ItemAt(lbIdx)->name : StrL(""),
-                       wnd->CountChangedSettings()));
-        return finish(0);
-    }
-    if (str::Eq(action, StrL("esc"))) {
-        bool editingValue = wnd->editValue != nullptr;
-        bool editingEnum = wnd->dropDownValue != nullptr;
-        wnd->HandleEscapeKey(editingValue, editingEnum);
         bool closing = !gAdvancedSettingsWnd || gAdvancedSettingsWnd->deleteScheduled;
         out.Append(fmt("closed=%d\n", closing ? 1 : 0));
         return finish(0);
     }
-    if (str::Eq(action, StrL("save"))) {
-        wnd->OnSave(nullptr);
-        out.Append(StrL("saved=1\n"));
-        return finish(0);
-    }
-    if (str::Eq(action, StrL("cancel"))) {
-        wnd->OnCancel(nullptr);
-        out.Append(StrL("closed=1\n"));
-        return finish(0);
-    }
     if (str::Eq(action, StrL("state"))) {
-        out.Append(fmt("editing=%d\n", wnd->editValue ? 1 : 0));
+        out.Append(fmt("editing=%d category=%d search=%d error=%s\n", wnd->editValue ? 1 : 0, wnd->category,
+                       len(wnd->words), wnd->error));
         return finish(0);
     }
+    // opens the text box of the first text setting shown
     if (str::Eq(action, StrL("edit"))) {
-        int idx = -1;
-        if (wnd->model) {
-            int n = wnd->model->ItemsCount();
-            for (int i = 0; i < n; i++) {
-                SettingItem* item = wnd->model->ItemAt(i);
-                if (item && !item->enumValues && item->type != SettingType::Bool) {
-                    idx = wnd->model->rows[i].itemIdx;
-                    break;
-                }
+        for (int cat = 0; cat < kCatCount && !len(wnd->words); cat++) {
+            int shown = (wnd->category + cat) % kCatCount;
+            Vec<PageRow> rows;
+            BuildCategoryRows(wnd->items, shown, rows);
+            bool hasText = false;
+            for (const PageRow& row : rows) {
+                hasText |=
+                    row.kind == PageRowKind::Setting && SettingCtrlFor(wnd->items[row.itemIdx]) == SettingCtrl::Text;
+            }
+            if (hasText) {
+                if (shown != wnd->category) wnd->ShowCategory(shown);
+                break;
             }
         }
-        if (idx < 0) {
-            out.Append(StrL("ERROR no-edit-item\n"));
-            return finish(1);
+        for (int i = 0; i < len(wnd->model->rows); i++) {
+            SettingItem* item = wnd->model->ItemAt(i);
+            if (!item || SettingCtrlFor(item) != SettingCtrl::Text) continue;
+            wnd->rowList->SetCurrentSelection(i);
+            wnd->BeginEditValue(wnd->model->rows[i].itemIdx);
+            out.Append(fmt("editing=%d\n", wnd->editValue ? 1 : 0));
+            return finish(0);
         }
-        wnd->BeginEditValue(idx);
-        out.Append(fmt("editing=%d\n", wnd->editValue ? 1 : 0));
-        return finish(0);
+        out.Append(StrL("ERROR no-edit-item\n"));
+        return finish(1);
     }
     // "update-theme": a refresh path that only calls UpdateTheme()
     if (str::Eq(action, StrL("colors")) || str::Eq(action, StrL("update-theme"))) {
@@ -2012,22 +1676,23 @@ TempStr AdvSettingsRowsResultTemp(Str action, int arg, int* exitCodeOut) {
             wnd->UpdateTheme();
         }
         Color editBg = wnd->editValue ? wnd->editValue->bgColor : kColorUnset;
-        Color selected = ThemeSelectedColorOn(ThemeWindowControlBackgroundColor());
-        out.Append(fmt("editBg=%06x selected=%06x\n", (unsigned)editBg, (unsigned)selected));
+        Color field = CtrlPalette(CtrlSurface::Dialog)[kColCtrlFill];
+        out.Append(fmt("editBg=%06x field=%06x\n", (unsigned)editBg, (unsigned)field));
         return finish(0);
     }
-    // the theme changes under the open dialog, which refreshes as after a preview
+    // the theme changes under the open window, which follows it
     if (str::Eq(action, StrL("preview-light"))) {
         Color oldBg = ThemeWindowControlBackgroundColor();
         SetTheme(StrL("Light"));
-        wnd->RefreshPreviewColors(oldBg);
+        if (ThemeWindowControlBackgroundColor() != oldBg) {
+            wnd->UpdateTheme();
+        }
         return finish(0);
     }
     if (str::Eq(action, StrL("label-colors"))) {
-        Color comment = wnd->commentText->GetColor(kColRichText);
-        out.Append(fmt("count=%06x default=%06x comment=%06x muted=%06x\n",
-                       (unsigned)wnd->countText->GetColor(kColText), (unsigned)wnd->helpDefault->GetColor(kColText),
-                       (unsigned)comment, (unsigned)ThemeWindowDarkerTextColor()));
+        PageRowCtx ctx = wnd->RowCtx();
+        out.Append(fmt("text=%06x desc=%06x bg=%06x muted=%06x\n", (unsigned)ctx.text, (unsigned)ctx.muted,
+                       (unsigned)ctx.bg, (unsigned)ThemeWindowDarkerTextColor()));
         return finish(0);
     }
     if (str::Eq(action, StrL("killfocus"))) {
@@ -2046,39 +1711,22 @@ TempStr AdvSettingsRowsResultTemp(Str action, int arg, int* exitCodeOut) {
         out.Append(fmt("editing=%d\n", wnd->editValue ? 1 : 0));
         return finish(0);
     }
-    if (!wnd->listBox) {
-        out.Append(StrL("NOTREADY no-dialog\n"));
-        return finish(2);
-    }
-    VirtListBox* lb = wnd->listBox;
-    if (lb->bounds.IsEmpty()) {
-        out.Append(StrL("NOTREADY no-layout\n"));
-        return finish(2);
-    }
-    int itemDy = lb->GetItemHeight();
+    VirtListBox* lb = wnd->rowList;
     if (str::Eq(action, StrL("scroll"))) {
-        lb->ScrollBy(arg * itemDy);
+        lb->ScrollBy(arg * lb->GetItemHeight());
         HwndRepaintNow(wnd->hwnd);
     } else if (!str::Eq(action, StrL("geom"))) {
         out.Append(fmt("ERROR unknown-action action=%s\n", action));
         return finish(1);
     }
 
-    // the content rect is where the rows live; UsableDy() rounds it down to
-    // whole rows, so the strip below the last one is background and must stay
-    // that way however far the list is scrolled
+    // the content rect is where the rows live; rows cut by its edges are drawn
+    // clipped to it
     Rect cr = lb->ContentRectInWindow();
-    int editRow = -1;
-    int nRows = wnd->model && wnd->editItemIdx >= 0 ? len(wnd->model->rows) : 0;
-    for (int i = 0; i < nRows; i++) {
-        if (wnd->model->rows[i].itemIdx == wnd->editItemIdx) {
-            editRow = i;
-            break;
-        }
-    }
+    int editRow = wnd->editItemIdx >= 0 ? FindPageRow(wnd->model->rows, wnd->editItemIdx) : -1;
     out.Append(fmt("OK content=%d,%d,%d,%d itemDy=%d usableDy=%d scrollY=%d maxScrollY=%d items=%d editRow=%d\n", cr.x,
-                   cr.y, cr.dx, cr.dy, itemDy, lb->UsableDy(), lb->scrollY, lb->MaxScrollY(), lb->ItemsCount(),
-                   editRow));
+                   cr.y, cr.dx, cr.dy, lb->GetItemHeight(), lb->UsableDy(), lb->scrollY, lb->MaxScrollY(),
+                   lb->ItemsCount(), editRow));
     Vec<AdvSettingsRowRec> drawn;
     RecordAdvSettingsRows(wnd, drawn);
     for (const AdvSettingsRowRec& rec : drawn) {
@@ -2105,12 +1753,13 @@ void ShowAdvancedSettingsDialog(MainWindow* win) {
         MkMethod1<AdvancedSettingsWnd, WindowBase::GetMinMaxInfoEvent*, &AdvancedSettingsWnd::OnGetMinMaxInfo>(wnd);
     wnd->onKeyDown = MkMethod1<AdvancedSettingsWnd, KeyEvent*, &AdvancedSettingsWnd::OnKeyDown>(wnd);
     wnd->SetFont(GetAppFont());
+    gAdvancedSettingsWnd = wnd;
     bool ok = wnd->Create(win);
     if (!ok) {
+        gAdvancedSettingsWnd = nullptr;
         delete wnd;
         return;
     }
-    gAdvancedSettingsWnd = wnd;
 }
 
 struct RestrictedUseWnd;

@@ -228,6 +228,52 @@ void PaintCtrlCheck(Gfx* gfx, Rect box, CtrlSurface surface, const CtrlMetrics& 
     gfx->DrawLineAA(p2, p3, markCol, thick);
 }
 
+// A pill track with a knob: off is the field's edge and fill with the knob on
+// the start side, on is the accent with the knob on the end side (ADR-026)
+void PaintCtrlSwitch(Gfx* gfx, Rect track, CtrlSurface surface, const CtrlMetrics& m, CtrlLook look, CtrlCheck check,
+                     CtrlFlow flow) {
+    if (!gfx || track.IsEmpty()) {
+        return;
+    }
+    const Color* cols = CtrlPalette(surface);
+    bool on = check == CtrlCheck::On;
+    float radius = (float)track.dy / 2.0f;
+    Color edge = cols[kColCtrlEdge];
+    if (look.disabled) {
+        edge = cols[kColCtrlEdgeDisabled];
+    } else if (on) {
+        edge = cols[kColCtrlFocus];
+    } else if (look.hover) {
+        edge = cols[kColCtrlEdgeHover];
+    }
+    Color fill = on ? edge : cols[kColCtrlFill];
+    Color knob = edge;
+    if (on) {
+        knob = look.disabled ? cols[kColCtrlFill] : cols[kColCtrlOnAccent];
+    }
+
+    Rect inner = track;
+    if (look.focused && !look.disabled) {
+        // the ring around the track, apart from it by the surface
+        gfx->FillRoundShape(track, radius, cols[kColCtrlFocus]);
+        inner = Inset(track, m.ring);
+        gfx->FillRoundShape(inner, radius - (float)m.ring, cols[kColCtrlSurface]);
+        inner = Inset(inner, m.edge);
+    }
+    float innerRadius = (float)inner.dy / 2.0f;
+    gfx->FillRoundShape(inner, innerRadius, edge);
+    if (!on) {
+        Rect field = Inset(inner, m.edge);
+        gfx->FillRoundShape(field, std::max(innerRadius - (float)m.edge, 1.0f), fill);
+    }
+
+    int gap = std::max(inner.dy / 6, 2);
+    int d = inner.dy - 2 * gap;
+    bool atEnd = on == (flow == CtrlFlow::Ltr);
+    int x = atEnd ? inner.Right() - gap - d : inner.x + gap;
+    gfx->FillEllipse({x, inner.y + gap, d, d}, knob);
+}
+
 int gCtrlFramePaints = 0;
 
 u32 CtrlFrameKey(CtrlSurface surface, CtrlRole role, const CtrlMetrics& m, CtrlLook look, Color fill, u32 extra) {

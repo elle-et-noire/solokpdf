@@ -1,0 +1,1067 @@
+/* Copyright 2026 the SumatraPDF project authors (see AUTHORS file).
+   License: GPLv3 */
+
+#include "base/Base.h"
+#include "base/SettingsUtil.h"
+
+#include "Settings.h"
+#include "AppSettings.h"
+#include "AppTools.h"
+#include "DisplayMode.h"
+#include "FileHistory.h"
+#include "FileThumbnails.h"
+#include "Theme.h"
+#include "SumatraPDF.h"
+#include "Translations.h"
+#include "FilterUtil.h"
+#include "UpdateCheck.h"
+#include "AdvancedSettingsDialogCommon.h"
+#include "SettingsPage.h"
+
+//--- categories
+
+// The commonly used settings, in order, with their own labels
+static const char* kCommonNames[] = {
+    "DefaultDisplayMode",
+    "DefaultZoom",
+    "ShowToc",
+    "RememberStatePerDocument",
+    "UseTabs",
+    "CheckForUpdates",
+    "RememberOpenedFiles",
+    "RestoreSession",
+    "InverseSearchCmdLine",
+    "EnableTeXEnhancements",
+#ifdef SOLOKPDF_PDFIUM
+    "Theme",
+    "FilePicker",
+    "VimKeys",
+#endif
+};
+
+struct CatEntry {
+    int cat;
+    const char* name;
+};
+
+// Where each setting is listed, in the order shown. A name ending in '.' takes
+// every setting of that struct; whatever no entry names goes to Advanced.
+static const CatEntry kCatEntries[] = {
+    {kCatAppearance, "Theme"},
+    {kCatAppearance, "Themes"},
+    {kCatAppearance, "DocumentColorsFollowTheme"},
+    {kCatAppearance, "UseSysColors"},
+    {kCatAppearance, "HelpTheme"},
+    {kCatAppearance, "UIFontSize"},
+    {kCatAppearance, "TreeFontName"},
+    {kCatAppearance, "TreeFontSize"},
+    {kCatAppearance, "ShowCaption"},
+    {kCatAppearance, "FullPathInTitle"},
+    {kCatAppearance, "Scrollbars"},
+    {kCatAppearance, "ScrollbarInSinglePage"},
+    {kCatAppearance, "ShowDocumentFocusIndicator"},
+    {kCatAppearance, "ShowLinks"},
+    {kCatAppearance, "HighlightFormFields"},
+    {kCatAppearance, "DisableAntiAlias"},
+    {kCatAppearance, "EngineeringDrawingEnhance"},
+    {kCatAppearance, "CustomScreenDPI"},
+
+    {kCatWindow, "UseTabs"},
+    {kCatWindow, "TabWidth"},
+    {kCatWindow, "TabsEqualWidth"},
+    {kCatWindow, "ShowPageNumberInTabs"},
+    {kCatWindow, "ShowMenubar"},
+    {kCatWindow, "ShowMenubarWithTabs"},
+    {kCatWindow, "ReuseInstance"},
+    {kCatWindow, "NoHomeTab"},
+    {kCatWindow, "WindowState"},
+    {kCatWindow, "AnnotationsWindowShowNote"},
+    {kCatWindow, "PreventSleepInFullscreen"},
+    {kCatWindow, "Fullscreen."},
+
+    {kCatToolbar, "Toolbar"},
+    {kCatToolbar, "ToolbarPosition"},
+    {kCatToolbar, "ToolbarSize"},
+    {kCatToolbar, "ToolbarShowReadAloud"},
+    {kCatToolbar, "ToolbarCustomLayout"},
+    {kCatToolbar, "PageInfoLocation"},
+    {kCatToolbar, "SearchUIFloating"},
+    {kCatToolbar, "SelectionToolbar"},
+    {kCatToolbar, "SelectionToolbarLayout"},
+    {kCatToolbar, "ShowToc"},
+    {kCatToolbar, "AlwaysShowSidebar"},
+    {kCatToolbar, "ShowThumbnailsIfNoToc"},
+    {kCatToolbar, "SidebarOnRight"},
+    {kCatToolbar, "SidebarAutoHide"},
+    {kCatToolbar, "SidebarWindowSize"},
+    {kCatToolbar, "ShowTocPageNumbers"},
+    {kCatToolbar, "TocWrapText"},
+    {kCatToolbar, "TocHighlightAllMatches"},
+    {kCatToolbar, "AutoGenerateTOC"},
+    {kCatToolbar, "SortFavoritesByName"},
+    {kCatToolbar, "FavoritesManualOrder"},
+
+    {kCatReading, "DefaultDisplayMode"},
+    {kCatReading, "DefaultZoom"},
+    {kCatReading, "ZoomLevels"},
+    {kCatReading, "ZoomIncrement"},
+    {kCatReading, "FitWidthPercent"},
+    {kCatReading, "SmoothScroll"},
+    {kCatReading, "ScrollLineAmount"},
+    {kCatReading, "MouseWheelTurnsPage"},
+    {kCatReading, "InvertMouseWheel"},
+    {kCatReading, "FastScrollOverScrollbar"},
+    {kCatReading, "ScrollEdgeTurnsPage"},
+    {kCatReading, "ClickEdgeToTurnPage"},
+    {kCatReading, "RememberViewOffsetOnPageTurn"},
+    {kCatReading, "PaddingAfterLastPage"},
+    {kCatReading, "ContinuousScrollFollowsRotation"},
+    {kCatReading, "IgnoreDestinationZoom"},
+    {kCatReading, "HighlightLinkDestination"},
+    {kCatReading, "CitationHoverDelay"},
+    {kCatReading, "DisableLinks"},
+    {kCatReading, "DisableAutoLinks"},
+    {kCatReading, "DisableLeftDragPan"},
+    {kCatReading, "ShowAnnotationNotification"},
+    {kCatReading, "ShowAnnotationAuthorInTooltip"},
+    {kCatReading, "ShowFileNavigateHint"},
+    {kCatReading, "ReadingAutoScrollSpeed"},
+    {kCatReading, "ReadingAutoScrollMinutes"},
+    {kCatReading, "ReadAloudVoiceId"},
+    {kCatReading, "ReadAloudSpeed"},
+    {kCatReading, "ReadingBar."},
+
+    {kCatKeyboard, "Shortcuts"},
+    {kCatKeyboard, "VimKeys"},
+    {kCatKeyboard, "EscToExit"},
+    {kCatKeyboard, "KeyScrollLineAmount"},
+    {kCatKeyboard, "TabsMru"},
+    {kCatKeyboard, "CtrlTabSimple"},
+
+    {kCatFiles, "RememberOpenedFiles"},
+    {kCatFiles, "RememberStatePerDocument"},
+    {kCatFiles, "RestoreSession"},
+    {kCatFiles, "KeepMissingSessionTabs"},
+    {kCatFiles, "LazyLoading"},
+    {kCatFiles, "ReloadModifiedDocuments"},
+    {kCatFiles, "FilePicker"},
+    {kCatFiles, "ShowStartPage"},
+    {kCatFiles, "HomePageViewMode"},
+    {kCatFiles, "HomePageSortByFrequentlyRead"},
+    {kCatFiles, "ShowHomePageReadingProgress"},
+    {kCatFiles, "ShowChaptersInEbooks"},
+    {kCatFiles, "ThumbnailsType"},
+    {kCatFiles, "ShowTips"},
+    {kCatFiles, "DownloadDirectory"},
+    {kCatFiles, "TemporaryFileShowNotification"},
+    {kCatFiles, "TemporaryFileDestDir"},
+    {kCatFiles, "TemporaryFileAutoMove"},
+    {kCatFiles, "ExplorerQuickLook"},
+    {kCatFiles, "NoCaj2pdfConverterDownload"},
+    {kCatFiles, "DefaultPasswords"},
+    {kCatFiles, "SaveMemory"},
+    {kCatFiles, "CheckForUpdates"},
+
+    {kCatDocTypes, "FixedPageUI."},
+    {kCatDocTypes, "EBookUI."},
+    {kCatDocTypes, "ComicBookUI."},
+    {kCatDocTypes, "ImageUI."},
+    {kCatDocTypes, "ChmUI."},
+    {kCatDocTypes, "MarkdownUI."},
+    {kCatDocTypes, "HtmlUI."},
+
+    {kCatAnnotations, "TextSnippets"},
+    {kCatAnnotations, "Annotations."},
+
+    {kCatPrinting, "PrinterUI"},
+    {kCatPrinting, "PrinterDefaults."},
+
+    {kCatLatex, "EnableTeXEnhancements"},
+    {kCatLatex, "InverseSearchCmdLine"},
+    {kCatLatex, "ForwardSearch."},
+
+    {kCatAIChat, "AIChat."},
+    {kCatAIChat, "ClaudeCode."},
+    {kCatAIChat, "CodexBuild."},
+    {kCatAIChat, "GrokBuild."},
+    {kCatAIChat, "AntiGravity."},
+    {kCatAIChat, "CustomAI."},
+
+    {kCatAdvanced, "DisableJavaScript"},
+    {kCatAdvanced, "AllowExternalImages"},
+    {kCatAdvanced, "ShowSignatureStatus"},
+    {kCatAdvanced, "OfdTrustedCertificates"},
+    {kCatAdvanced, "ExternalViewers"},
+    {kCatAdvanced, "SelectionHandlers"},
+};
+
+// arrays only the settings file edits that are app state, not settings
+static const char* kHiddenArrays[] = {"FileStates", "SessionData", "TabGroups", "ReopenOnce", "ZoomLevelsCmdIds"};
+
+Str SettingCategoryName(int cat) {
+    switch (cat) {
+        case kCatCommon:
+            return Tr("Commonly used");
+        case kCatAppearance:
+            return Tr("Appearance");
+        case kCatWindow:
+            return Tr("Windows and tabs");
+        case kCatToolbar:
+            return Tr("Toolbar and sidebar");
+        case kCatReading:
+            return Tr("Reading and navigation");
+        case kCatKeyboard:
+            return Tr("Keyboard");
+        case kCatFiles:
+            return Tr("Files and history");
+        case kCatDocTypes:
+            return Tr("Document types");
+        case kCatAnnotations:
+            return Tr("Annotations");
+        case kCatPrinting:
+            return Tr("Printing");
+        case kCatLatex:
+            return Tr("LaTeX");
+        case kCatAIChat:
+            return Tr("AI chat");
+        default:
+            return Tr("Advanced");
+    }
+}
+
+static bool EntryMatches(const CatEntry& e, Str name) {
+    Str entry(e.name);
+    if (str::EndsWith(entry, StrL("."))) {
+        return str::StartsWith(name, entry);
+    }
+    return str::Eq(name, entry);
+}
+
+int SettingCategoryOf(Str name) {
+    for (const CatEntry& e : kCatEntries) {
+        if (EntryMatches(e, name)) {
+            return e.cat;
+        }
+    }
+    return kCatAdvanced;
+}
+
+int CommonSettingCount() {
+    return dimofi(kCommonNames);
+}
+
+Str CommonSettingName(int i) {
+    return Str(kCommonNames[i]);
+}
+
+//--- labels
+
+static Str CommonLabel(Str name) {
+    if (str::Eq(name, StrL("DefaultDisplayMode"))) return Tr("Default &Layout:");
+    if (str::Eq(name, StrL("DefaultZoom"))) return Tr("Default &Zoom:");
+    if (str::Eq(name, StrL("ShowToc"))) return Tr("Show the outline &sidebar when available");
+    if (str::Eq(name, StrL("RememberStatePerDocument"))) return Tr("&Remember these settings for each document");
+    if (str::Eq(name, StrL("UseTabs"))) return Tr("Use &tabs");
+    if (str::Eq(name, StrL("CheckForUpdates"))) return Tr("Automatically check for &updates");
+    if (str::Eq(name, StrL("RememberOpenedFiles"))) return Tr("Remember &opened files");
+    if (str::Eq(name, StrL("RestoreSession"))) return Tr("Reopen last &documents at startup");
+    if (str::Eq(name, StrL("InverseSearchCmdLine"))) return Tr("Set inverse search command line");
+    if (str::Eq(name, StrL("EnableTeXEnhancements"))) return Tr("Enable TeX enhancements");
+#ifdef SOLOKPDF_PDFIUM
+    if (str::Eq(name, StrL("Theme"))) return Tr("Theme");
+    if (str::Eq(name, StrL("FilePicker"))) return Tr("File picker");
+    if (str::Eq(name, StrL("VimKeys"))) return Tr("Vim-style keyboard shortcuts");
+#endif
+    return {};
+}
+
+// words of a setting name kept upper case, or spelled out
+static Str WordOverride(Str w) {
+    static const char* kWords[] = {
+        "toc",   "TOC", "ui",    "UI",  "dpi",    "DPI",  "css",    "CSS",        "url",       "URL",        "id",
+        "ID",    "pdf", "PDF",   "chm", "CHM",    "html", "HTML",   "mru",        "MRU",       "cbx",        "CBX",
+        "ofd",   "OFD", "ai",    "AI",  "api",    "API",  "tex",    "TeX",        "bg",        "background", "col",
+        "color", "dx",  "width", "dy",  "height", "sys",  "system", "javascript", "JavaScript"};
+    for (int i = 0; i + 1 < dimofi(kWords); i += 2) {
+        if (str::EqI(w, Str(kWords[i]))) {
+            return Str(kWords[i + 1]);
+        }
+    }
+    return {};
+}
+
+static bool IsUpper(char c) {
+    return c >= 'A' && c <= 'Z';
+}
+
+static bool IsLower(char c) {
+    return (c >= 'a' && c <= 'z') || str::IsDigit(c);
+}
+
+// "ShowTocPageNumbers" => "Show TOC page numbers"
+static TempStr HumanizeTemp(Str name) {
+    TempStr s = str::ReplaceTemp(name, StrL("TeX"), StrL("Tex"));
+    s = str::ReplaceTemp(s, StrL("JavaScript"), StrL("Javascript"));
+    str::Builder out;
+    int n = len(s);
+    int start = 0;
+    auto flush = [&](int end) {
+        if (end <= start) {
+            return;
+        }
+        Str w(s.s + start, end - start);
+        Str over = WordOverride(w);
+        if (len(out) > 0) {
+            out.AppendChar(' ');
+        }
+        if (over) {
+            out.Append(over);
+        } else if (len(w) > 1 && IsUpper(w.s[1])) {
+            out.Append(w); // an acronym
+        } else {
+            for (int i = 0; i < len(w); i++) {
+                char c = w.s[i];
+                out.AppendChar(i == 0 && len(out) > 0 && IsUpper(c) ? (char)(c - 'A' + 'a') : c);
+            }
+        }
+        start = end;
+    };
+    for (int i = 1; i < n; i++) {
+        char prev = s.s[i - 1];
+        char c = s.s[i];
+        bool next = i + 1 < n && IsLower(s.s[i + 1]) && !str::IsDigit(s.s[i + 1]);
+        if (IsUpper(c) && (IsLower(prev) || (IsUpper(prev) && next))) {
+            flush(i);
+        }
+    }
+    flush(n);
+    TempStr res = ToStrTemp(out);
+    if (len(res) > 0 && res.s[0] >= 'a' && res.s[0] <= 'z') {
+        res.s[0] = (char)(res.s[0] - 'a' + 'A');
+    }
+    return res;
+}
+
+// the label of a setting row: the common label there, the leaf name in words elsewhere
+TempStr SettingLabelTemp(Str name, int category) {
+    if (category == kCatCommon) {
+        TempStr label = str::ReplaceTemp(CommonLabel(name), StrL("&"), StrL(""));
+        if (str::EndsWith(label, StrL(":"))) {
+            label.len--;
+        }
+        if (len(label) > 0) {
+            return label;
+        }
+    }
+    return HumanizeTemp(SettingLeafName(name));
+}
+
+// "if true, show X" => "Show X". A list row drops the values its list shows:
+// "default zoom. valid values: fit page, ..." => "Default zoom"
+TempStr SettingDescTemp(SettingItem* item) {
+    Str s = item->comment;
+    Str ifTrue = StrL("if true, ");
+    if (str::StartsWithI(s, ifTrue)) {
+        s = Str(s.s + len(ifTrue), len(s) - len(ifTrue));
+    }
+    SettingCtrl ctrl = SettingCtrlFor(item);
+    if (ctrl == SettingCtrl::Choice || ctrl == SettingCtrl::EditableChoice) {
+        static const char* kValueLists[] = {"valid values:", "valid themes:", "values:"};
+        for (const char* marker : kValueLists) {
+            int i = str::IndexOfI(s, Str(marker));
+            if (i >= 0) {
+                s.len = i;
+            }
+        }
+        while (len(s) > 0 && (str::IsWs(s.s[len(s) - 1]) || s.s[len(s) - 1] == '.' || s.s[len(s) - 1] == ';')) {
+            s.len--;
+        }
+    }
+    str::TrimWsBoth(s);
+    TempStr res = str::DupTemp(s);
+    if (len(res) > 0 && res.s[0] >= 'a' && res.s[0] <= 'z') {
+        res.s[0] = (char)(res.s[0] - 'a' + 'A');
+    }
+    return res;
+}
+
+// the heading of the settings of one struct
+TempStr SettingGroupTemp(Str group) {
+    static const char* kGroups[] = {
+        "FixedPageUI",
+        "PDF and other fixed-page documents",
+        "FixedPageUI.PageGrid",
+        "Page grid",
+        "EBookUI",
+        "Ebooks",
+        "ComicBookUI",
+        "Comic books",
+        "ImageUI",
+        "Images",
+        "ChmUI",
+        "CHM help files",
+        "MarkdownUI",
+        "Markdown",
+        "HtmlUI",
+        "HTML",
+        "Annotations",
+        "Defaults for new annotations",
+        "PrinterDefaults",
+        "Print dialog defaults",
+        "ForwardSearch",
+        "Forward search",
+        "ReadingBar",
+        "Reading bar",
+        "Fullscreen",
+        "Fullscreen",
+        "AIChat",
+        "Chat panel",
+        "ClaudeCode",
+        "Claude Code",
+        "CodexBuild",
+        "OpenAI Codex",
+        "GrokBuild",
+        "Grok Build",
+        "AntiGravity",
+        "Antigravity",
+        "CustomAI",
+        "Custom provider",
+    };
+    for (int i = 0; i + 1 < dimofi(kGroups); i += 2) {
+        if (str::Eq(group, Str(kGroups[i]))) {
+            return str::DupTemp(Tr(Str(kGroups[i + 1])));
+        }
+    }
+    return HumanizeTemp(SettingLeafName(group));
+}
+
+//--- values
+
+static bool IsExternalType(SettingType t) {
+    switch (t) {
+        case SettingType::Array:
+        case SettingType::StringArray:
+        case SettingType::FloatArray:
+        case SettingType::IntArray:
+        case SettingType::ColorArray:
+            return true;
+        default:
+            return false;
+    }
+}
+
+SettingChoices SettingChoicesFor(SettingItem* item) {
+    Str name = item->name;
+    if (str::Eq(name, StrL("DefaultDisplayMode"))) return SettingChoices::Layout;
+    if (str::Eq(name, StrL("DefaultZoom"))) return SettingChoices::Zoom;
+    if (str::Eq(name, StrL("InverseSearchCmdLine"))) return SettingChoices::Inverse;
+#ifdef SOLOKPDF_PDFIUM
+    if (str::Eq(name, StrL("Theme"))) return SettingChoices::Theme;
+#endif
+    return item->enumValues ? SettingChoices::Enum : SettingChoices::None;
+}
+
+SettingCtrl SettingCtrlFor(SettingItem* item) {
+    if (IsExternalType(item->type)) {
+        return SettingCtrl::External;
+    }
+    if (item->type == SettingType::Bool) {
+        return SettingCtrl::Switch;
+    }
+    switch (SettingChoicesFor(item)) {
+        case SettingChoices::Zoom:
+        case SettingChoices::Inverse:
+            return SettingCtrl::EditableChoice;
+        case SettingChoices::None:
+            break;
+        default:
+            return SettingCtrl::Choice;
+    }
+    return item->type == SettingType::Color ? SettingCtrl::Color : SettingCtrl::Text;
+}
+
+static Str LayoutLabel(int i) {
+    Str labels[] = {
+        Tr("Automatic"),         Tr("Single Page"),          Tr("Facing"),     Tr("Book View"), Tr("Continuous"),
+        Tr("Continuous Facing"), Tr("Continuous Book View"), Tr("Page Aspect")};
+    return labels[i];
+}
+
+constexpr int kLayoutCount = 8;
+
+static Str LayoutValue(int i) {
+    return i == kLayoutCount - 1 ? StrL("page aspect") : DisplayModeToString((DisplayMode)i);
+}
+
+static Str ChoiceLabel([[maybe_unused]] Str name, Str value) {
+#ifdef SOLOKPDF_PDFIUM
+    if (str::Eq(name, StrL("Theme")) && str::EqI(value, StrL("System"))) return Tr("Follow Windows");
+    if (str::Eq(name, StrL("FilePicker"))) {
+        return str::EqI(value, StrL("sumatrapdf")) ? Tr("Built-in file picker") : Tr("Windows file picker");
+    }
+#endif
+    return value;
+}
+
+// what a row's control shows for the current value
+TempStr SettingValueLabelTemp(SettingItem* item, Str detected) {
+    SettingChoices kind = SettingChoicesFor(item);
+    if (kind == SettingChoices::Layout) {
+        for (int i = 0; i < kLayoutCount; i++) {
+            if (str::EqI(item->strVal, LayoutValue(i))) return str::DupTemp(LayoutLabel(i));
+        }
+    }
+    if (kind == SettingChoices::Zoom) {
+        return ZoomLevelStrExact(ZoomFromString(item->strVal, kZoomActualSize));
+    }
+    if (kind == SettingChoices::Inverse && len(item->strVal) == 0) {
+        return str::DupTemp(detected);
+    }
+    if (kind == SettingChoices::Enum && len(item->strVal) == 0 && !str::Eq(item->name, StrL("FilePicker"))) {
+        return str::DupTemp(Tr("Default"));
+    }
+    if (item->type == SettingType::String) {
+        return str::DupTemp(ChoiceLabel(item->name, item->strVal));
+    }
+    return FormatSettingValueTemp(item);
+}
+
+// "3 entries" for a value only the settings file edits
+TempStr SettingSummaryTemp(SettingItem* item) {
+    auto* v = *(VecNonTemplated**)SettingFieldPtr(item->fieldOffset);
+    int n = v ? v->len : 0;
+    if (n == 0) {
+        return str::DupTemp(Tr("None"));
+    }
+    if (n == 1) {
+        return str::DupTemp(Tr("1 entry"));
+    }
+    return fmt(Tr("%d entries").s, n);
+}
+
+static SettingItem* FindItem(const Vec<SettingItem*>& items, Str name) {
+    for (SettingItem* item : items) {
+        if (str::Eq(item->name, name)) return item;
+    }
+    return nullptr;
+}
+
+// the per-document state and the session need the history
+bool SettingEnabled(SettingItem* item, const Vec<SettingItem*>& items) {
+    if (IsExternalType(item->type)) {
+        return true;
+    }
+    Str name = item->name;
+    if (str::Eq(name, StrL("CheckForUpdates"))) {
+        return kUpdateCheckEnabled && HasPermission(Perm::InternetAccess);
+    }
+    if (!str::Eq(name, StrL("RememberStatePerDocument")) && !str::Eq(name, StrL("RestoreSession"))) {
+        return true;
+    }
+    SettingItem* history = FindItem(items, StrL("RememberOpenedFiles"));
+    return !history || history->boolVal;
+}
+
+// the inverse search command matters only with the TeX enhancements on
+static bool SettingVisible(SettingItem* item, const Vec<SettingItem*>& items) {
+    if (!str::Eq(item->name, StrL("InverseSearchCmdLine"))) {
+        return true;
+    }
+    SettingItem* tex = FindItem(items, StrL("EnableTeXEnhancements"));
+    bool texEnabled = tex ? tex->boolVal : gSettings->enableTeXEnhancements;
+    return texEnabled && CanAccessDisk();
+}
+
+//--- the items
+
+// the arrays and other values the settings file edits, shown with a summary
+static void CollectExternalIn(Vec<SettingItem*>& items, const StructInfo* info, int baseOffset, Str prefix) {
+    const char* fieldName = info->fieldNames;
+    const char* fieldComment = info->fieldComments;
+    for (u16 i = 0; i < info->fieldCount; i++) {
+        const FieldInfo& field = info->fields[i];
+        Str fname(fieldName);
+        fieldName += len(fname) + 1;
+        Str comment;
+        if (fieldComment) {
+            comment = Str(fieldComment);
+            fieldComment += len(comment) + 1;
+        }
+        if (field.internal || field.secret || field.offset == (size_t)-1) {
+            continue;
+        }
+        int offset = baseOffset + (int)field.offset;
+        TempStr path = len(prefix) > 0 ? fmt("%s.%s", prefix, fname) : str::DupTemp(fname);
+        if (field.type == SettingType::Struct) {
+            CollectExternalIn(items, (const StructInfo*)field.value, offset, path);
+            continue;
+        }
+        if (!IsExternalType(field.type)) {
+            continue;
+        }
+        bool hidden = false;
+        for (const char* h : kHiddenArrays) {
+            hidden |= str::Eq(path, Str(h));
+        }
+        if (hidden) {
+            continue;
+        }
+        auto* item = new SettingItem();
+        item->name = str::Dup(path);
+        item->comment = str::Dup(comment);
+        item->type = field.type;
+        item->fieldOffset = offset;
+        VecAppend(items, item);
+    }
+}
+
+void CollectPageItems(Vec<SettingItem*>& items, Vec<SettingSection*>& sections) {
+    CollectSettings(items, sections);
+    if (kUpdateCheckEnabled) {
+        auto* updates = new SettingItem();
+        updates->name = str::Dup(StrL("CheckForUpdates"));
+        updates->type = SettingType::Bool;
+        updates->fieldOffset = offsetof(Settings, checkForUpdates);
+        updates->boolVal = gSettings->checkForUpdates;
+        updates->defBool = true;
+        VecAppend(items, updates);
+    }
+    CollectExternalIn(items, &gSettingsInfo, 0, {});
+}
+
+//--- rows
+
+// "FixedPageUI.PageGrid.Width" => "FixedPageUI.PageGrid", empty at the top level
+static Str GroupOf(Str name) {
+    int dot = str::LastIndexOfChar(name, '.');
+    return dot < 0 ? Str() : Str(name.s, dot);
+}
+
+static void AppendRow(Vec<PageRow>& rows, PageRowKind kind, int cat, int itemIdx, Str group = {}) {
+    PageRow row;
+    row.kind = kind;
+    row.category = cat;
+    row.itemIdx = itemIdx;
+    row.group = group;
+    row.lineAbove = kind == PageRowKind::Setting && len(rows) > 0 && VecLast(rows).kind == PageRowKind::Setting;
+    VecAppend(rows, row);
+}
+
+static void AppendSetting(Vec<PageRow>& rows, Vec<SettingItem*>& items, int cat, int idx, Str& lastGroup) {
+    Str group = GroupOf(items[idx]->name);
+    if (len(group) > 0 && !str::Eq(group, lastGroup)) {
+        AppendRow(rows, PageRowKind::Group, cat, -1, group);
+    }
+    lastGroup = group;
+    AppendRow(rows, PageRowKind::Setting, cat, idx);
+}
+
+static int FindItemIdx(Vec<SettingItem*>& items, Str name) {
+    for (int i = 0; i < len(items); i++) {
+        if (str::Eq(items[i]->name, name)) return i;
+    }
+    return -1;
+}
+
+// the title, then the category's settings in the order kCatEntries lists them
+void BuildCategoryRows(Vec<SettingItem*>& items, int cat, Vec<PageRow>& rows) {
+    VecReset(rows);
+    AppendRow(rows, PageRowKind::Title, cat, -1);
+    Str lastGroup;
+    if (cat == kCatCommon) {
+        for (const char* name : kCommonNames) {
+            int idx = FindItemIdx(items, Str(name));
+            if (idx >= 0 && SettingVisible(items[idx], items)) {
+                AppendRow(rows, PageRowKind::Setting, cat, idx);
+            }
+        }
+        return;
+    }
+    Vec<u8> listed;
+    for (int i = 0; i < len(items); i++) {
+        VecAppend(listed, (u8)0);
+    }
+    for (const CatEntry& e : kCatEntries) {
+        if (e.cat != cat) {
+            continue;
+        }
+        Vec<int> matched;
+        for (int i = 0; i < len(items); i++) {
+            SettingItem* item = items[i];
+            if (listed[i] || !EntryMatches(e, item->name) || SettingCategoryOf(item->name) != cat) {
+                continue;
+            }
+            listed[i] = 1;
+            if (SettingVisible(item, items)) {
+                VecAppend(matched, i);
+            }
+        }
+        // a struct's settings stay under one heading: the arrays come after the others
+        for (int i = 0; i < len(matched); i++) {
+            if (matched[i] < 0) {
+                continue;
+            }
+            Str group = GroupOf(items[matched[i]]->name);
+            for (int j = i; j < len(matched); j++) {
+                if (matched[j] >= 0 && str::Eq(GroupOf(items[matched[j]]->name), group)) {
+                    AppendSetting(rows, items, cat, matched[j], lastGroup);
+                    matched[j] = -1;
+                }
+            }
+        }
+    }
+    if (cat != kCatAdvanced) {
+        return;
+    }
+    for (int i = 0; i < len(items); i++) {
+        if (!listed[i] && SettingCategoryOf(items[i]->name) == kCatAdvanced && SettingVisible(items[i], items)) {
+            AppendSetting(rows, items, cat, i, lastGroup);
+        }
+    }
+}
+
+static bool RowMatches(SettingItem* item, int cat, const StrVec& words) {
+    TempStr text = str::JoinTemp(item->name, StrL(" "), SettingLabelTemp(item->name, cat), StrL(" "), item->comment);
+    return FilterMatches(text, words);
+}
+
+// every category's matching settings under its title, and their struct headings
+void BuildSearchRows(Vec<SettingItem*>& items, const StrVec& words, Vec<PageRow>& rows) {
+    VecReset(rows);
+    Vec<PageRow> catRows;
+    for (int cat = 0; cat < kCatCount; cat++) {
+        BuildCategoryRows(items, cat, catRows);
+        Vec<PageRow> kept;
+        PageRow pendingGroup;
+        bool hasPendingGroup = false;
+        for (const PageRow& row : catRows) {
+            if (row.kind == PageRowKind::Group) {
+                pendingGroup = row;
+                hasPendingGroup = true;
+                continue;
+            }
+            if (row.kind != PageRowKind::Setting || !RowMatches(items[row.itemIdx], cat, words)) {
+                continue;
+            }
+            if (len(kept) == 0) {
+                AppendRow(kept, PageRowKind::Title, cat, -1);
+            }
+            if (hasPendingGroup) {
+                AppendRow(kept, PageRowKind::Group, cat, -1, pendingGroup.group);
+                hasPendingGroup = false;
+            }
+            AppendRow(kept, PageRowKind::Setting, cat, row.itemIdx);
+        }
+        for (const PageRow& row : kept) {
+            VecAppend(rows, row);
+        }
+    }
+}
+
+int FindPageRow(const Vec<PageRow>& rows, int itemIdx) {
+    for (int i = 0; i < len(rows); i++) {
+        if (rows[i].kind == PageRowKind::Setting && rows[i].itemIdx == itemIdx) return i;
+    }
+    return -1;
+}
+
+// the nearest setting row from `row` in direction `dir`; -1 when there is none
+int NextPageSettingRow(const Vec<PageRow>& rows, int row, int dir) {
+    for (int i = row + dir; i >= 0 && i < len(rows); i += dir) {
+        if (rows[i].kind == PageRowKind::Setting) return i;
+    }
+    return -1;
+}
+
+//--- changing values
+
+void CollectSettingChoices(SettingItem* item, const StrVec& detectedEditors, SettingChoiceList& out) {
+    out.kind = SettingChoicesFor(item);
+    out.labels.Reset();
+    out.values.Reset();
+    VecReset(out.zooms);
+    out.sel = -1;
+    switch (out.kind) {
+        case SettingChoices::Layout:
+            for (int i = 0; i < kLayoutCount; i++) {
+                out.values.Append(LayoutValue(i));
+                out.labels.Append(LayoutLabel(i));
+                if (str::EqI(item->strVal, LayoutValue(i))) out.sel = i;
+            }
+            break;
+        case SettingChoices::Zoom: {
+            CollectZoomLevels(out.zooms, false);
+            float start = ZoomFromString(item->strVal, kZoomActualSize);
+            for (int i = 0; i < len(out.zooms); i++) {
+                out.labels.Append(ZoomLevelStrExact(out.zooms[i]));
+                if (out.zooms[i] == start) out.sel = i;
+            }
+            break;
+        }
+        case SettingChoices::Inverse:
+            for (Str editor : detectedEditors) out.labels.Append(editor);
+            if (len(item->strVal) > 0 && out.labels.Find(item->strVal) < 0) out.labels.Append(item->strVal);
+            out.sel = len(item->strVal) == 0 ? (len(out.labels) > 0 ? 0 : -1) : out.labels.Find(item->strVal);
+            for (Str label : out.labels) out.values.Append(label);
+            break;
+        case SettingChoices::Theme:
+            out.values.Append(StrL("System"));
+            for (int i = 0; i < ThemeGetCount(); i++) {
+                Str theme = ThemeGetNameAt(i);
+                if (!str::EqI(theme, StrL("System"))) out.values.Append(theme);
+            }
+            for (int i = 0; i < len(out.values); i++) {
+                out.labels.Append(ChoiceLabel(item->name, out.values[i]));
+                if (str::EqI(item->strVal, out.values[i])) out.sel = i;
+            }
+            break;
+        case SettingChoices::Enum:
+            for (int i = 0; item->enumValues[i]; i++) {
+                Str value(item->enumValues[i]);
+                out.values.Append(value);
+                out.labels.Append(ChoiceLabel(item->name, value));
+                if (str::EqI(item->strVal, value)) out.sel = i;
+            }
+#ifdef SOLOKPDF_PDFIUM
+            if (str::Eq(item->name, StrL("FilePicker")) && len(item->strVal) == 0) out.sel = 0;
+#endif
+            break;
+        default:
+            break;
+    }
+}
+
+// the pending value becomes the picked choice
+void PickSettingChoice(SettingItem* item, SettingChoiceList& list, int sel) {
+    if (sel < 0 || sel >= len(list.labels)) {
+        return;
+    }
+    if (list.kind == SettingChoices::Zoom) {
+        ZoomToString(&item->strVal, list.zooms[sel], nullptr);
+    } else {
+        str::ReplaceWithCopy(&item->strVal, list.values[sel]);
+    }
+    SetItemChanged(item);
+}
+
+static bool ParseIntStrict(Str s, int* out) {
+    str::TrimWsBoth(s);
+    int i = 0;
+    if (i < len(s) && (s.s[i] == '-' || s.s[i] == '+')) i++;
+    if (i == len(s)) return false;
+    for (int j = i; j < len(s); j++) {
+        if (!str::IsDigit(s.s[j])) return false;
+    }
+    *out = ParseInt(s);
+    return true;
+}
+
+static bool ParseFloatStrict(Str s, float* out) {
+    str::TrimWsBoth(s);
+    if (len(s) == 0) return false;
+    char* z = CStrTemp(s);
+    char* end = nullptr;
+    double d = strtod(z, &end);
+    if (!end || *end != 0) return false;
+    *out = (float)d;
+    return true;
+}
+
+// Typed text into the pending value. On false the value is kept and `reason` says why.
+bool ParseSettingText(SettingItem* item, Str text, SettingChoices kind, Str* reason) {
+    if (kind == SettingChoices::Zoom) {
+        float zoom = ZoomFromString(text, 0);
+        if (zoom == 0) {
+            float typed = 0;
+            if (ParseFloatStrict(str::ReplaceTemp(text, StrL("%"), StrL("")), &typed) && typed > 0) {
+                zoom = limitValue(typed, kZoomMin, kZoomMax);
+            }
+        }
+        if (zoom == 0 || !IsValidZoom(zoom)) {
+            *reason = Tr("Enter a zoom level such as 125% or Fit Width.");
+            return false;
+        }
+        ZoomToString(&item->strVal, zoom, nullptr);
+        SetItemChanged(item);
+        return true;
+    }
+    switch (item->type) {
+        case SettingType::Int: {
+            int v = 0;
+            if (!ParseIntStrict(text, &v)) {
+                *reason = Tr("Enter a whole number.");
+                return false;
+            }
+            item->intVal = v;
+            break;
+        }
+        case SettingType::Float: {
+            float f = 0;
+            if (!ParseFloatStrict(text, &f)) {
+                *reason = Tr("Enter a number.");
+                return false;
+            }
+            item->floatVal = f;
+            break;
+        }
+        case SettingType::Compact: {
+            int n = 0;
+            Str rest = text;
+            while (Str word = str::NextWord(rest)) {
+                int v = 0;
+                if (!ParseIntStrict(word, &v)) {
+                    n = -1;
+                    break;
+                }
+                n++;
+            }
+            if (n != (int)item->compactInfo->fieldCount) {
+                *reason =
+                    Str(fmt(Tr("Enter %d whole numbers separated by spaces.").s, (int)item->compactInfo->fieldCount));
+                return false;
+            }
+            str::ReplaceWithCopy(&item->strVal, text);
+            break;
+        }
+        case SettingType::Color: {
+            Color c;
+            Str s = text;
+            str::TrimWsBoth(s);
+            if (len(s) > 0 && !ParseColor(&c, s)) {
+                *reason = Tr("Enter a color such as #ff8000.");
+                return false;
+            }
+            str::ReplaceWithCopy(&item->strVal, s);
+            break;
+        }
+        default:
+            str::ReplaceWithCopy(&item->strVal, text);
+            break;
+    }
+    SetItemChanged(item);
+    return true;
+}
+
+// an empty inverse search command takes the detected editor, as shown
+void FillDetectedEditor(Vec<SettingItem*>& items, const StrVec& detectedEditors) {
+    SettingItem* tex = FindItem(items, StrL("EnableTeXEnhancements"));
+    SettingItem* inverse = FindItem(items, StrL("InverseSearchCmdLine"));
+    bool texEnabled = tex ? tex->boolVal : gSettings->enableTeXEnhancements;
+    if (!inverse || !texEnabled || !CanAccessDisk() || len(inverse->strVal) > 0 || len(detectedEditors) == 0) {
+        return;
+    }
+    str::ReplaceWithCopy(&inverse->strVal, detectedEditors[0]);
+    SetItemChanged(inverse);
+}
+
+static void WriteSettingItem(SettingItem* item) {
+    u8* p = SettingFieldPtr(item->fieldOffset);
+    switch (item->type) {
+        case SettingType::Bool:
+            *(bool*)p = item->boolVal;
+            break;
+        case SettingType::Int:
+            *(int*)p = item->intVal;
+            break;
+        case SettingType::Float:
+            *(float*)p = item->floatVal;
+            break;
+        case SettingType::Compact:
+            ApplyCompactInts(item->compactInfo, p, item->strVal);
+            break;
+        case SettingType::Color: {
+            auto* parsed = (ParsedColor*)p;
+            str::ReplaceWithCopy(&parsed->s, item->strVal);
+            parsed->wasParsed = false;
+            parsed->parsedOk = false;
+            break;
+        }
+        default:
+            str::ReplaceWithCopy((Str*)p, item->strVal);
+            break;
+    }
+    // SaveSettings() writes these strings from their parsed form
+    if (str::EqI(item->name, StrL("DefaultDisplayMode"))) {
+        gSettings->defaultDisplayModeEnum = DisplayModeFromString(item->strVal, DisplayMode::Automatic);
+    } else if (str::EqI(item->name, StrL("DefaultZoom"))) {
+        gSettings->defaultZoomFloat = ZoomFromString(item->strVal, kZoomActualSize);
+    } else if (str::EqI(item->name, StrL("ImageUI.DefaultZoom"))) {
+        gSettings->imageUI.defaultZoomFloat = ZoomFromString(item->strVal, 0);
+    } else if (str::EqI(item->name, StrL("ComicBookUI.DefaultZoom"))) {
+        gSettings->comicBookUI.defaultZoomFloat = ZoomFromString(item->strVal, 0);
+    }
+}
+
+// Writes the changed values into the settings, applies them to the open windows
+// and saves the settings file. False when nothing changed.
+bool ApplySettingItems(Vec<SettingItem*>& items) {
+    SettingsApplyState before = GetSettingsApplyState();
+    bool didChange = false;
+    bool historyOff = false;
+    Str theme;
+    for (SettingItem* item : items) {
+        if (!item->changed || IsExternalType(item->type)) {
+            continue;
+        }
+        didChange = true;
+        WriteSettingItem(item);
+        historyOff |= str::Eq(item->name, StrL("RememberOpenedFiles")) && !item->boolVal;
+#ifdef SOLOKPDF_PDFIUM
+        if (str::Eq(item->name, StrL("Theme"))) theme = item->strVal;
+#endif
+    }
+    if (!didChange) {
+        str::Free(before.thumbnailsType);
+        str::Free(before.ebookLayout);
+        str::Free(before.aiChatStyle);
+        return false;
+    }
+    if (historyOff) {
+        FileHistoryClear(true);
+        EmptyThumbnailCacheDirectory();
+    }
+    if (theme) {
+        SetTheme(theme);
+    }
+    ApplySettingsChanges();
+    // what a settings reload doesn't pick up on its own: menu bar, tabs, anti-alias ...
+    before.useTabs = gSettings->useTabs;
+    ApplyChangedSettingsAndRelayout(before);
+    MaybeRedrawHomePage();
+    return true;
+}
+
+static TempStr CompactIntsTemp(const StructInfo* info, const u8* base) {
+    str::Builder b;
+    for (int i = 0; i < (int)info->fieldCount; i++) {
+        if (i > 0) b.AppendChar(' ');
+        b.Append(fmt("%d", *(const int*)(base + info->fields[i].offset)));
+    }
+    return ToStrTemp(b);
+}
+
+// the pending value is the setting's current one again
+void SyncSettingItem(SettingItem* item) {
+    if (IsExternalType(item->type)) {
+        return;
+    }
+    u8* p = SettingFieldPtr(item->fieldOffset);
+    switch (item->type) {
+        case SettingType::Bool:
+            item->boolVal = *(bool*)p;
+            break;
+        case SettingType::Int:
+            item->intVal = *(int*)p;
+            break;
+        case SettingType::Float:
+            item->floatVal = *(float*)p;
+            break;
+        case SettingType::Compact:
+            str::ReplaceWithCopy(&item->strVal, CompactIntsTemp(item->compactInfo, p));
+            break;
+        default:
+            str::ReplaceWithCopy(&item->strVal, *(Str*)p);
+            break;
+    }
+    item->changed = false;
+}

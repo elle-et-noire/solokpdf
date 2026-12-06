@@ -1,0 +1,300 @@
+/* Copyright 2026 the SumatraPDF project authors (see AUTHORS file).
+   License: GPLv3 */
+
+#include "base/Base.h"
+#include "base/SettingsUtil.h"
+#include "gui/Dpi.h"
+#include "base/Win.h"
+
+#include "gui/UIModels.h"
+#include "gui/Layout.h"
+#include "gui/win/WinGui.h"
+#include "gui/PlatformFont.h"
+#include "gui/Gfx.h"
+#include "gui/GuiColors.h"
+#include "gui/VirtCtrl.h"
+#include "gui/win/ChromeCtrl.h"
+
+#include "Settings.h"
+#include "Theme.h"
+#include "Translations.h"
+#include "FilterHighlightDraw.h"
+#include "SumatraDialogs.h"
+#include "AdvancedSettingsDialogCommon.h"
+#include "SettingsPage.h"
+#include "SettingsPageDraw.h"
+
+// fonts (px at 96 dpi)
+constexpr int kNameFontPx = 14;
+constexpr int kDescFontPx = 12;
+constexpr int kValueFontPx = 13;
+constexpr int kTitleFontPx = 20;
+constexpr int kGroupFontPx = 14;
+
+// spacing (DIP), roomy like Obsidian's
+constexpr int kRowPadDy = 14;
+constexpr int kDescGapDy = 3;
+constexpr int kErrorGapDy = 8;
+// the tinted band behind the reason a value was refused
+constexpr int kErrorPadDx = 6;
+constexpr int kErrorPadDy = 3;
+constexpr int kCtrlGapDx = 24;
+constexpr int kTitleTopDy = 8;
+constexpr int kTitleBottomDy = 10;
+constexpr int kGroupTopDy = 22;
+constexpr int kGroupBottomDy = 4;
+// a field's or list's width: a share of the row between these
+constexpr int kFieldMinDx = 140;
+constexpr int kFieldMaxDx = 240;
+constexpr int kFieldSharePct = 40;
+constexpr int kSummaryMaxDx = 160;
+constexpr int kSwatchDx = 14;
+
+static PlatformFont* NameFont() {
+    return DlgUiFont(kNameFontPx);
+}
+
+static PlatformFont* DescFont() {
+    return DlgUiFont(kDescFontPx);
+}
+
+PlatformFont* PageValueFont() {
+    return DlgUiFont(kValueFontPx);
+}
+
+static Str EditFileLabel() {
+    return Tr("Edit in settings file");
+}
+
+static int Dip(const PageRowCtx& ctx, int v) {
+    return DpiScaleByDpi(ctx.dpi, v);
+}
+
+static SettingItem* RowItem(const PageRow& row, const PageRowCtx& ctx) {
+    return row.kind == PageRowKind::Setting ? (*ctx.items)[row.itemIdx] : nullptr;
+}
+
+static CtrlRole RoleFor(SettingCtrl c) {
+    switch (c) {
+        case SettingCtrl::Choice:
+        case SettingCtrl::EditableChoice:
+            return CtrlRole::DropDown;
+        case SettingCtrl::External:
+            return CtrlRole::Button;
+        default:
+            return CtrlRole::Field;
+    }
+}
+
+// the control column's width and its control's size
+static Size CtrlSize(Gfx* gfx, SettingItem* item, const PageRowCtx& ctx, int width, int* columnDx) {
+    SettingCtrl c = SettingCtrlFor(item);
+    CtrlMetrics m = GetCtrlMetrics(RoleFor(c), PageValueFont(), ctx.dpi);
+    Size sz;
+    if (c == SettingCtrl::Switch) {
+        sz = {Dip(ctx, kCtrlSwitchDxDip), Dip(ctx, kCtrlSwitchDyDip)};
+        *columnDx = sz.dx;
+        return sz;
+    }
+    if (c == SettingCtrl::External) {
+        sz = {gfx->MeasureText(EditFileLabel(), PageValueFont()).dx + 2 * m.padX, m.dy};
+        int summaryDx =
+            std::min(gfx->MeasureText(SettingSummaryTemp(item), PageValueFont()).dx, Dip(ctx, kSummaryMaxDx));
+        *columnDx = sz.dx + Dip(ctx, kCtrlGapDx) / 2 + summaryDx;
+        return sz;
+    }
+    int dx = ClampI(width * kFieldSharePct / 100, Dip(ctx, kFieldMinDx), Dip(ctx, kFieldMaxDx));
+    sz = {dx, m.dy};
+    *columnDx = dx;
+    return sz;
+}
+
+static Str ErrorFor(SettingItem* item, const PageRow& row, const PageRowCtx& ctx) {
+    return row.itemIdx == ctx.errorItemIdx && item ? ctx.error : Str();
+}
+
+int MeasurePageRow(Gfx* gfx, const PageRow& row, const PageRowCtx& ctx, int width) {
+    if (row.kind == PageRowKind::Title) {
+        PlatformFont* font = GetBoldPlatformFont(DlgUiFont(kTitleFontPx));
+        return Dip(ctx, kTitleTopDy) + gfx->MeasureText(StrL("Ag"), font).dy + Dip(ctx, kTitleBottomDy);
+    }
+    if (row.kind == PageRowKind::Group) {
+        PlatformFont* font = GetBoldPlatformFont(DlgUiFont(kGroupFontPx));
+        return Dip(ctx, kGroupTopDy) + gfx->MeasureText(StrL("Ag"), font).dy + Dip(ctx, kGroupBottomDy);
+    }
+    SettingItem* item = RowItem(row, ctx);
+    int columnDx = 0;
+    Size ctrl = CtrlSize(gfx, item, ctx, width, &columnDx);
+    int textDx = std::max(width - columnDx - Dip(ctx, kCtrlGapDx), 1);
+    int dy = gfx->MeasureText(StrL("Ag"), NameFont()).dy;
+    Str desc = SettingDescTemp(item);
+    if (len(desc) > 0) {
+        dy += Dip(ctx, kDescGapDy) + gfx->MeasureWrappedHeight(desc, DescFont(), textDx);
+    }
+    Str error = ErrorFor(item, row, ctx);
+    if (len(error) > 0) {
+        dy += Dip(ctx, kErrorGapDy) + gfx->MeasureWrappedHeight(error, DescFont(), textDx);
+    }
+    dy = std::max(dy, ctrl.dy);
+    return dy + 2 * Dip(ctx, kRowPadDy);
+}
+
+// a part `dx` wide at the start (or end) of `r`, in reading order
+static Rect AtSide(Rect r, int dx, bool end, bool rtl) {
+    bool right = end != rtl;
+    return {right ? r.Right() - dx : r.x, r.y, dx, r.dy};
+}
+
+PageRowParts LayoutPageRow(Gfx* gfx, const PageRow& row, const PageRowCtx& ctx, Rect rc) {
+    PageRowParts p;
+    SettingItem* item = RowItem(row, ctx);
+    if (!item) {
+        return p;
+    }
+    int columnDx = 0;
+    Size ctrl = CtrlSize(gfx, item, ctx, rc.dx, &columnDx);
+    int textDx = std::max(rc.dx - columnDx - Dip(ctx, kCtrlGapDx), 1);
+    Rect inner = rc;
+    inner.SubTB(Dip(ctx, kRowPadDy), Dip(ctx, kRowPadDy));
+
+    Rect text = AtSide(inner, textDx, false, ctx.rtl);
+    int nameDy = gfx->MeasureText(StrL("Ag"), NameFont()).dy;
+    p.name = {text.x, text.y, text.dx, nameDy};
+    int y = p.name.Bottom();
+    Str desc = SettingDescTemp(item);
+    if (len(desc) > 0) {
+        y += Dip(ctx, kDescGapDy);
+        int dy = gfx->MeasureWrappedHeight(desc, DescFont(), textDx);
+        p.desc = {text.x, y, text.dx, dy};
+        y += dy;
+    }
+    Str error = ErrorFor(item, row, ctx);
+    if (len(error) > 0) {
+        y += Dip(ctx, kErrorGapDy);
+        p.error = {text.x, y, text.dx, gfx->MeasureWrappedHeight(error, DescFont(), textDx)};
+    }
+
+    Rect column = AtSide(inner, columnDx, true, ctx.rtl);
+    p.ctrl = AtSide(column, ctrl.dx, true, ctx.rtl);
+    p.ctrl.y = inner.y + (inner.dy - ctrl.dy) / 2;
+    p.ctrl.dy = ctrl.dy;
+    if (SettingCtrlFor(item) == SettingCtrl::External) {
+        int summaryDx = columnDx - ctrl.dx - Dip(ctx, kCtrlGapDx) / 2;
+        p.summary = AtSide(column, summaryDx, false, ctx.rtl);
+        p.summary.y = p.ctrl.y;
+        p.summary.dy = p.ctrl.dy;
+    }
+    return p;
+}
+
+static u32 TextFlags(const PageRowCtx& ctx, u32 extra) {
+    return extra | (ctx.rtl ? (gfxTextRight | gfxTextRtl) : gfxTextLeft);
+}
+
+static void DrawHeading(Gfx* gfx, const PageRow& row, const PageRowCtx& ctx, Rect rc) {
+    bool title = row.kind == PageRowKind::Title;
+    PlatformFont* font = GetBoldPlatformFont(DlgUiFont(title ? kTitleFontPx : kGroupFontPx));
+    Str s = title ? SettingCategoryName(row.category) : Str(SettingGroupTemp(row.group));
+    Rect r = rc;
+    r.SubTB(Dip(ctx, title ? kTitleTopDy : kGroupTopDy), Dip(ctx, title ? kTitleBottomDy : kGroupBottomDy));
+    gfx->DrawText(s, r, TextFlags(ctx, gfxTextVCenter | gfxTextEllipsis), font, ctx.text);
+}
+
+// the value inside a field or list frame, after a color's swatch
+static void DrawFieldValue(Gfx* gfx, SettingItem* item, const PageRowCtx& ctx, Rect r, const CtrlMetrics& m,
+                           CtrlLook look) {
+    r.SubLR(m.padX, m.padX);
+    if (m.chevronDx > 0) {
+        Rect chevron = AtSide(r, m.chevronDx, true, ctx.rtl);
+        PaintCtrlChevron(gfx, chevron, m, CtrlTextColor(CtrlSurface::Dialog, look));
+        r.dx -= m.chevronDx;
+        if (ctx.rtl) {
+            r.x += m.chevronDx;
+        }
+    }
+    Color swatch;
+    if (item->type == SettingType::Color && ParseColor(&swatch, item->strVal)) {
+        int d = Dip(ctx, kSwatchDx);
+        Rect box = AtSide(r, d, false, ctx.rtl);
+        box.y += (box.dy - d) / 2;
+        box.dy = d;
+        gfx->FillRect(box, swatch);
+        gfx->DrawRect(box, ThemeEdgeColor());
+        int used = d + m.padX;
+        r.dx -= used;
+        if (!ctx.rtl) {
+            r.x += used;
+        }
+    }
+    TempStr value = SettingValueLabelTemp(item, ctx.detected);
+    gfx->DrawText(value, r, TextFlags(ctx, gfxTextVCenter | gfxTextEllipsis), PageValueFont(),
+                  CtrlTextColor(CtrlSurface::Dialog, look));
+}
+
+static void DrawCtrl(Gfx* gfx, SettingItem* item, const PageRowCtx& ctx, const PageRowParts& p, CtrlLook look) {
+    SettingCtrl c = SettingCtrlFor(item);
+    CtrlRole role = RoleFor(c);
+    CtrlMetrics m = GetCtrlMetrics(role, PageValueFont(), ctx.dpi);
+    switch (c) {
+        case SettingCtrl::Switch: {
+            CtrlCheck check = item->boolVal ? CtrlCheck::On : CtrlCheck::Off;
+            PaintCtrlSwitch(gfx, p.ctrl, CtrlSurface::Dialog, m, look, check, ctx.rtl ? CtrlFlow::Rtl : CtrlFlow::Ltr);
+            return;
+        }
+        case SettingCtrl::External: {
+            // the summary sits against the button
+            u32 flags = gfxTextVCenter | gfxTextEllipsis | (ctx.rtl ? gfxTextRtl : gfxTextRight);
+            gfx->DrawText(SettingSummaryTemp(item), p.summary, flags, PageValueFont(), ctx.muted);
+            PaintCtrlFrame(gfx, p.ctrl, CtrlSurface::Dialog, role, m, look);
+            gfx->DrawText(EditFileLabel(), p.ctrl, gfxTextCenter | gfxTextVCenter, PageValueFont(),
+                          CtrlTextColor(CtrlSurface::Dialog, look, role));
+            return;
+        }
+        default:
+            // an in-place editor covers it
+            if (ctx.editItemIdx >= 0 && (*ctx.items)[ctx.editItemIdx] == item) {
+                return;
+            }
+            PaintCtrlFrame(gfx, p.ctrl, CtrlSurface::Dialog, role, m, look);
+            DrawFieldValue(gfx, item, ctx, p.ctrl, m, look);
+            return;
+    }
+}
+
+void DrawPageRow(Gfx* gfx, const PageRow& row, const PageRowCtx& ctx, Rect rc, bool focused, Vec<u8>& highlighted) {
+    gfx->FillRect(rc, ctx.bg);
+    if (row.kind != PageRowKind::Setting) {
+        DrawHeading(gfx, row, ctx, rc);
+        return;
+    }
+    SettingItem* item = RowItem(row, ctx);
+    if (row.lineAbove) {
+        gfx->FillRect({rc.x, rc.y, rc.dx, 1}, gColsLine[kColLineFg]);
+    }
+    PageRowParts p = LayoutPageRow(gfx, row, ctx, rc);
+    bool enabled = SettingEnabled(item, *ctx.items);
+    Color text = enabled ? ctx.text : ctx.muted;
+
+    TempStr label = SettingLabelTemp(item->name, row.category);
+    u32 nameFlags = TextFlags(ctx, gfxTextVCenter | gfxTextEllipsis);
+    if (ctx.words && len(*ctx.words) > 0) {
+        DrawMaybeHighlightedText(gfx, p.name, label, *ctx.words, highlighted, ctx.bg, ctx.rtl, false, nameFlags,
+                                 NameFont(), text);
+    } else {
+        gfx->DrawText(label, p.name, nameFlags, NameFont(), text);
+    }
+    if (!p.desc.IsEmpty()) {
+        gfx->DrawText(SettingDescTemp(item), p.desc, TextFlags(ctx, gfxTextWrap), DescFont(), ctx.muted);
+    }
+    if (!p.error.IsEmpty()) {
+        Rect band = p.error;
+        band.Inflate(Dip(ctx, kErrorPadDx), Dip(ctx, kErrorPadDy));
+        gfx->FillRoundedRect(band, Dip(ctx, kErrorPadDy), ctx.errorBg);
+        gfx->DrawText(ctx.error, p.error, TextFlags(ctx, gfxTextWrap), DescFont(), ctx.text);
+    }
+
+    CtrlLook look;
+    look.focused = focused;
+    look.disabled = !enabled;
+    DrawCtrl(gfx, item, ctx, p, look);
+}

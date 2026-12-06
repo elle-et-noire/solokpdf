@@ -3373,6 +3373,7 @@ void ReloadSettingsUpdateWindows(bool showToolbarBefore) {
         UpdateTocColors(win);
         UpdateFavColors(win);
     }
+    SyncAdvancedSettingsDialog();
 }
 
 void ReloadTab(WindowTab* tab) {

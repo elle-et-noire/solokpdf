@@ -17,6 +17,7 @@ void ShowAddFavoriteDialog(MainWindow* win, Str filePath, int pageNo, Str pageLa
 struct Favorite;
 void ShowEditFavoritesDialog(MainWindow* win, Favorite* selected = nullptr);
 void ShowAdvancedSettingsDialog(MainWindow* win);
+void SyncAdvancedSettingsDialog();
 void ShowShortcutsDialog(MainWindow* win);
 TempStr ShortcutsDialogTestTemp(Str action, Str command, Str key, Str argument, int* exitCodeOut);
 void ShowConfigureRestrictedUseDialog(MainWindow* win);

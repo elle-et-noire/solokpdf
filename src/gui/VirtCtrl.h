@@ -517,6 +517,8 @@ struct VirtListBox : VirtCtrl {
     void SetModel(ListBoxModel*, ListViewport = ListViewport::Reset);
     int ItemsCount();
     int GetItemHeight();
+    // rows of their own heights, one per item; empty: every row is GetItemHeight() tall
+    void SetRowHeights(const Vec<int>& heights);
     int GetCurrentSelection();
     // -1 clears the selection; doesn't call onSelectionChanged
     bool SetCurrentSelection(int);
@@ -558,6 +560,8 @@ struct VirtListBox : VirtCtrl {
     Vec<u8> selected;
     // EnsureVisible() called before the first layout; applied by SetBounds()
     int pendingVisibleIdx = -1;
+    // SetRowHeights(): the top of each row and, last, the bottom of the last one
+    Vec<int> rowTops;
     // where the thumb drag started, in window coords, and the scroll position
     // it started from
     int dragStartY = 0;
@@ -570,6 +574,11 @@ struct VirtListBox : VirtCtrl {
     Rect ContentRectLocal();
     Rect ItemsRectLocal();
     bool SelectAndNotify(int idx);
+    bool HasRowHeights();
+    int RowTop(int idx);
+    int RowDy(int idx);
+    int RowAtY(int y);
+    int ContentDy();
 };
 
 enum class SplitterType {
