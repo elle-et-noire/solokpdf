@@ -79,7 +79,12 @@ Debug and prerelease builds also show Debug.
   **Page no.** and **Text** instead. Adding the same PDF again keeps its choices. If a selected
   PDF closes or changes, its name's tooltip says so; choose it again or remove
   it. Chat keeps the draft. Clicking a citation takes you to the cited PDF and
-  page when that version is available.
+  page when that version is available. A PDF sent by path is told to cite
+  pages by path and page number, so those citations work too.
+- A reply's link to a local PDF (`file:///C:/…/x.pdf#page=3`, a Markdown link
+  to `C:\…\x.pdf`, `#nameddest=…`) or citation of one not attached opens it in
+  SolokPDF, switching to its tab if open, at that page. Other local files and
+  network paths stay text; nothing is run. A missing PDF shows an error.
 - Send (arrow) and Stop (square) sit inside the input at its bottom-right.
   The text wraps before the button.
 - `CustomAI.IncludeCurrentPage` selects **Text** by default when adding a PDF

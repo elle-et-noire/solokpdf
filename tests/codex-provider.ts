@@ -394,6 +394,7 @@ async function checkClaudePages(mockDir: string): Promise<void> {
   writeFileSync(join(pdftoppm, "pdftoppm.exe"), "");
   const pathTrace = join(root, "path.txt");
   const pathKey = Object.keys(process.env).find((key) => key.toLowerCase() === "path") ?? "PATH";
+  const links = pdfLinks(root, doc);
   const run = await launchControlled(["-appdata", root, "-log-to-file", log, doc], {
     env: {
       [pathKey]: pdftoppm + delimiter + bin + delimiter + process.env[pathKey],
@@ -402,6 +403,7 @@ async function checkClaudePages(mockDir: string): Promise<void> {
       SOLOKPDF_TEST_CHAT_LOG: "1",
       SOLOKPDF_CITATION_PROMPT: captured,
       SOLOKPDF_CITATION_REPLY: JSON.stringify("## Page source\n\nClaude answered"),
+      SOLOKPDF_LINK_REPLY: JSON.stringify(links.reply),
       SOLOKPDF_CLAUDE_STOP_TRACE: stopTrace,
     },
   });
@@ -454,10 +456,65 @@ async function checkClaudePages(mockDir: string): Promise<void> {
     await clickChatStop(run.client, input);
     await pollUntil(() => existsSync(stopTrace), Boolean);
     await waitForChatIdle(chat);
+    if (process.env.SOLOKPDF_TEST_WSL_PDF) return;
+
+    await addChatPdf(run.client, run.frame, panel, doc);
+    await checkPathOnly(run.client, panel, 0);
+    sendText(input, "check pdf links");
+    sendMessage(input, WM_KEYDOWN, VK_RETURN, 0);
+    await waitForAnswer(chat, "drive link");
+    await waitForChatIdle(chat);
+    if (!readFileSync(captured, "utf8").includes("page_number"))
+      throw new Error("Claude was not told how to cite a page read from the path");
+    await checkPdfLinks(run.client, chat, doc, links.other);
   } finally {
     run.client.close();
     await killAndWait(run.proc);
   }
+}
+
+// a reply citing a page of a Path-only PDF and linking to a PDF that isn't open
+function pdfLinks(root: string, doc: string): { reply: string; other: string } {
+  const other = join(root, "b.pdf");
+  const notes = join(root, "notes.txt");
+  writeFileSync(other, makeTopBottomPdf(3));
+  writeFileSync(notes, "");
+  const reply = [
+    `Read :codex-file-citation{path="${doc}" page_number="3"}`,
+    `[file link](file:///${other.replaceAll("\\", "/")}#page=2)`,
+    `[drive link](${other}#page=3)`,
+    `[notes](${notes})`,
+  ].join("\n\n");
+  return { reply, other };
+}
+
+async function expectTab(client: ControlClient, path: string, page: number): Promise<void> {
+  const expected = `path=${path} page=${page}`.toLowerCase();
+  await pollUntil(
+    async () => String((await client.request(ControlCommand.TestCurrentTab))[1]).toLowerCase(),
+    (tab) => tab === expected,
+    { error: (tab) => `Expected ${expected}, got ${tab}` },
+  );
+}
+
+async function checkPdfLinks(client: ControlClient, chat: ControlClient, doc: string, other: string): Promise<void> {
+  const reply = "[...document.querySelectorAll('.assistant')].at(-1)";
+  const shown = await evalChat<string[]>(
+    chat,
+    `[...${reply}.querySelectorAll('button:not(.message-copy)')].map((b) => b.className + ':' + b.textContent)`,
+  );
+  const expected = ["citation:a.pdf · page 3", "pdf-link:file link", "pdf-link:drive link"];
+  if (JSON.stringify(shown) !== JSON.stringify(expected))
+    throw new Error(`Reply links were not PDF buttons: ${JSON.stringify(shown)}`);
+  const click = (n: number) => evalChat(chat, `(${reply}.querySelectorAll('button')[${n}].click(), true)`);
+  await click(0);
+  await expectTab(client, doc, 3);
+  await click(1);
+  await expectTab(client, other, 2);
+  await client.selectTab(0);
+  await click(2);
+  await expectTab(client, other, 3);
+  if ((await client.selectTab()).count !== 2) throw new Error("A link to an open PDF opened another tab");
 }
 
 async function checkFolderChats(mockDir: string): Promise<void> {

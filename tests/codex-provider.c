@@ -171,11 +171,13 @@ int main(int argc, char** argv) {
             "\"errors\":[\"The selected model cannot read images\"]}");
         return 1;
     }
-    if (strstr(prompt, "check page citations")) {
+    int links = strstr(prompt, "check pdf links") != NULL;
+    if (links || strstr(prompt, "check page citations")) {
         char file[MAX_PATH];
         char reply[4096];
+        const char* replyVar = links ? "SOLOKPDF_LINK_REPLY" : "SOLOKPDF_CITATION_REPLY";
         DWORD fileLen = GetEnvironmentVariableA("SOLOKPDF_CITATION_PROMPT", file, sizeof(file));
-        DWORD replyLen = GetEnvironmentVariableA("SOLOKPDF_CITATION_REPLY", reply, sizeof(reply));
+        DWORD replyLen = GetEnvironmentVariableA(replyVar, reply, sizeof(reply));
         if (fileLen == 0 || fileLen >= sizeof(file) || replyLen == 0 || replyLen >= sizeof(reply)) return 1;
         FILE* out = fopen(file, "wb");
         if (!out) return 1;

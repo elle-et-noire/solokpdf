@@ -921,7 +921,7 @@ li > p { margin: 0; }
 blockquote { margin: 0 0 0.6em 0; padding: 2px 0 2px 10px; border-left: 3px solid var(--border); color: var(--muted); }
 hr { border: none; border-top: 1px solid var(--border); margin: 0.8em 0; }
 a { color: var(--link); }
-.citation { color: var(--link); font: inherit; padding: 0; border: 0; background: none;
+.citation, .pdf-link { color: var(--link); font: inherit; padding: 0; border: 0; background: none;
   cursor: pointer; text-decoration: underline; overflow-wrap: anywhere; }
 pre { background: var(--code-bg); padding: 8px; border-radius: 6px; overflow-x: auto; margin: 0 0 0.6em 0;
   font-size: 0.92em; line-height: 1.4; }
@@ -941,6 +941,8 @@ var currentBlock = null;
 var currentRaw = '';
 var chatViewId = 0;
 var pageSources = new Map();
+// attached PDFs by path, for citations that name a page by path
+var pdfSources = new Map();
 // raw HTML stays text; bare URLs become links, like GitHub
 var md = typeof markdownit === 'function' ? markdownit({ linkify: true, breaks: true }) : null;
 var extensions = globalThis.chatMarkdown;
@@ -972,6 +974,17 @@ if (md) {
     var index = env.citations.push(tokens[i].content) - 1;
     return '<span data-citation="' + index + '"></span>';
   };
+  // let file: links reach the sanitizer, which keeps only local PDFs
+  var validateLink = md.validateLink;
+  md.validateLink = (url) => validateLink(url) || /^file:/i.test(url.trim());
+  // a Windows path keeps its backslashes: C:\Users\me\.cache is not an escaped '.'
+  var parseLinkDestination = md.helpers.parseLinkDestination;
+  md.helpers.parseLinkDestination = (str, start, max) => {
+    var result = parseLinkDestination(str, start, max);
+    var raw = str.slice(start, result.pos);
+    if (result.ok && /^<?[A-Za-z]:\\/.test(raw)) result.str = raw.replace(/^<([^]*)>$/, '$1');
+    return result;
+  };
 }
 function applyChatTheme(css, plain) {
   var position = chatScrollPosition();
@@ -984,8 +997,42 @@ function addPageSource(sources) {
   for (var source of sources) {
     if (typeof source.id === 'string' && Number.isSafeInteger(source.page) && source.page > 0) {
       pageSources.set(source.id, source);
+      if (typeof source.path === 'string' && source.path) pdfSources.set(pathKey(source.path), source);
     }
   }
+}
+function pathKey(path) {
+  return path.replace(/\//g, '\\').toLowerCase();
+}
+// A drive path to a .pdf from a file: URL or a bare path, with #page=N, #nameddest=D or #D.
+// Network paths are refused: checking one would send credentials to its server.
+function localPdf(href) {
+  var hash = href.indexOf('#');
+  var path = hash < 0 ? href : href.slice(0, hash);
+  var fragment = hash < 0 ? '' : href.slice(hash + 1);
+  try {
+    path = decodeURIComponent(path.replace(/^file:\/*/i, '')).replace(/\//g, '\\');
+  } catch (_) {
+    return null;
+  }
+  if (!/^[A-Za-z]:\\[^:]*\.pdf$/i.test(path)) return null;
+  var target = { path, page: 0, dest: '' };
+  var decode = (s) => { try { return decodeURIComponent(s); } catch (_) { return s; } };
+  if (fragment && !/[=&]/.test(fragment)) target.dest = decode(fragment);
+  for (var param of fragment.split('&')) {
+    var [key, value = ''] = param.split('=', 2);
+    if (key.toLowerCase() === 'page' && /^\d{1,9}$/.test(value)) target.page = Number(value);
+    if (key.toLowerCase() === 'nameddest') target.dest = decode(value);
+  }
+  return target;
+}
+function linkButton(className, method, target, page, dest) {
+  var button = document.createElement('button');
+  button.type = 'button';
+  button.className = className;
+  var viewId = chatViewId;
+  button.addEventListener('click', () => window.__sumatra__.notify(method, viewId, target, page, dest));
+  return button;
 }
 function citationNode(attributes) {
   var fields = Object.create(null);
@@ -993,16 +1040,32 @@ function citationNode(attributes) {
     fields[field[1]] = field[2] === undefined ? field[3] : field[2].replace(/\\"/g, '"');
   }
   var source = pageSources.get(fields.source);
-  if (!source) {
-    var name = (fields.path || '').split(/[\\/]/).filter(Boolean).pop() || 'Source';
-    return document.createTextNode(fields.page_number ? name + ' · page ' + fields.page_number : name);
+  var path = fields.path || '';
+  var page = /^\d{1,9}$/.test(fields.page_number || '') ? Number(fields.page_number) : 0;
+  var attached = !source && path ? pdfSources.get(pathKey(path)) : null;
+  var local = !source && !attached && path ? localPdf(path) : null;
+  var name = (attached ? attached.document : path.split(/[\\/]/).filter(Boolean).pop()) || 'Source';
+  var label = page ? name + ' · page ' + page : name;
+  var button;
+  if (source) {
+    button = linkButton('citation', 'openChatCitation', source.id, 0, '');
+    label = source.document + ' · page ' + source.page;
+  } else if (attached) {
+    button = linkButton('citation', 'openChatCitation', attached.id, page, '');
+    if (!page) label = name + ' · page ' + attached.page;
+  } else if (local) {
+    button = linkButton('citation', 'openChatLink', local.path, page, '');
+  } else {
+    return document.createTextNode(label);
   }
-  var button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'citation';
-  button.textContent = source.document + ' · page ' + source.page;
-  var viewId = chatViewId;
-  button.addEventListener('click', () => window.__sumatra__.notify('openChatCitation', viewId, source.id));
+  button.textContent = label;
+  return button;
+}
+// a link to a local PDF opens it in the app; anything else local stays text
+function pdfLinkNode(link, local) {
+  var button = linkButton('pdf-link', 'openChatLink', local.path, local.page, local.dest);
+  button.title = local.path;
+  button.append(...link.childNodes);
   return button;
 }
 function addCopyButton(message, body) {
@@ -1035,6 +1098,7 @@ function addUser(text) {
   var position = chatScrollPosition();
   flushBlock();
   pageSources.clear();
+  pdfSources.clear();
   var d = document.createElement('div');
   d.className = 'user';
   var body = document.createElement('div');
@@ -1110,6 +1174,11 @@ function sanitizedMarkdown(markdown, readCitations) {
       if (!keep) {
         el.removeAttribute(attr.name);
       }
+    }
+    var local = chatViewId && el.tagName === 'A' && localPdf(el.getAttribute('href') || '');
+    if (local) {
+      el.replaceWith(pdfLinkNode(el, local));
+      continue;
     }
     if (el.tagName === 'A' && el.hasAttribute('href')) {
       try {
@@ -1190,6 +1259,7 @@ function clearChat(viewId = 0) {
   flushBlock();
   chatViewId = viewId;
   pageSources.clear();
+  pdfSources.clear();
 }
 function chatScrollPosition() {
   var view = document.scrollingElement;
