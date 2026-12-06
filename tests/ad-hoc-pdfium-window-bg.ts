@@ -4,7 +4,8 @@ import { assemblePdf, loadPng, makePng, runStandalone, SETTINGS_FILE, tmpPath, U
 import { findCanvas, killAndWait, launchControlled } from "./win-automation.ts";
 import { captureWindowToPng, setProcessDpiAware } from "./winapi.ts";
 
-const background = [0xf2, 0xf2, 0xf2];
+// Light's background (ADR-028)
+const background = [0xff, 0xff, 0xff];
 
 async function sample(engine: string): Promise<number> {
   const dir = tmpPath(`pdfium-window-bg-${engine}`);

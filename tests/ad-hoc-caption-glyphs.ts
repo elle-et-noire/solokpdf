@@ -4,7 +4,7 @@
 // arrow shows per unit of stroke, at 100/150/200%. Upstream's hamburger was rect.dy / 8 px
 // thick, and the earlier crisp minimize line and "+" were solid 1-2 px bars.
 import { ControlCommand } from "./control.ts";
-import { cmdId, makeTextPdf, runStandalone, tmpPath, writeAppdata } from "./util.ts";
+import { cmdId, makeBlankPdf, runStandalone, tmpPath, writeAppdata } from "./util.ts";
 import { writeFileSync } from "node:fs";
 import { killAndWait, launchControlled } from "./win-automation.ts";
 import { captureWindowPixels, findChildWindow, sendMessage, sleep } from "./winapi.ts";
@@ -108,8 +108,9 @@ async function checkScale(pct: number, pdf: string): Promise<void> {
 }
 
 export async function testit(): Promise<void> {
+  // two pages: on page 1 the next-page arrow is enabled, in the text color like the glyphs
   const pdf = tmpPath("caption-glyphs.pdf");
-  writeFileSync(pdf, makeTextPdf("caption glyphs"));
+  writeFileSync(pdf, makeBlankPdf(2), "latin1");
   const errors: string[] = [];
   for (const pct of kScales) {
     await checkScale(pct, pdf).catch((e) => errors.push(`${pct}%: ${e instanceof Error ? e.message : e}`));
