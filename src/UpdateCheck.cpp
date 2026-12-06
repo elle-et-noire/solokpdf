@@ -318,9 +318,6 @@ static void ShowUpdateAvailableNotification(MainWindow* win, UpdateInfo* updateI
     args.warning = true; // yellowish background so it stands out
     args.groupId = kNotifUpdateAvailable;
     args.timeoutMs = 0; // persist until the user clicks the link or closes it
-    args.corner = NotifCorner::BottomLeft;
-    args.xMargin = 2;
-    args.yMargin = 2;
     ShowNotification(args);
 }
 
@@ -353,9 +350,6 @@ void DownloadAndInstallPendingUpdate(MainWindow* win) {
     nargs.warning = true;
     nargs.groupId = kNotifUpdateCheckInProgress;
     nargs.timeoutMs = 0;
-    nargs.corner = NotifCorner::BottomLeft;
-    nargs.xMargin = 2;
-    nargs.yMargin = 2;
     ShowNotification(nargs);
 
     gUpdateCheckInProgress = true;

@@ -235,7 +235,6 @@ void InvokeSelectionToolbarCommand(MainWindow* win, int cmdId) {
     args.win = win;
     args.groupId = kNotifCopiedToClipboard;
     args.timeoutMs = kCopiedNotifTimeoutMs;
-    args.corner = NotifCorner::BottomLeft;
     args.msg = Tr("Copied to clipboard");
     RemoveNotificationsForGroup(win, kNotifCopiedToClipboard);
     ShowNotification(args);

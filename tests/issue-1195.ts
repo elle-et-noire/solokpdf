@@ -79,8 +79,7 @@ async function openAtZoom(
     { saveSettings: true },
   );
   try {
-    // the "Zoom: N%" notification is drawn over the top-left of the page, which
-    // is exactly where the black square is, and it lingers ~2s. Turning
+    // the "Zoom: N%" notification is drawn over the page and lingers ~2s. Turning
     // notifications off (which also takes down the one -zoom already showed)
     // is what makes the pixel measurements below immediate instead of a wait.
     await client.setNotificationsEnabled(false);

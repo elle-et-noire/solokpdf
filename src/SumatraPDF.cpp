@@ -2492,9 +2492,6 @@ static void ReplaceDocumentInCurrentTab(LoadArgs* args, DocController* ctrl, Fil
         nargs.msg = msg;
         nargs.plainText = true; // `unsupported` is a document property
         nargs.tab = tab;        // only show while this tab is active
-        nargs.corner = NotifCorner::BottomRight;
-        nargs.xMargin = 2;
-        nargs.yMargin = 2;
         ShowNotification(nargs);
     }
 
@@ -2515,9 +2512,6 @@ static void ReplaceDocumentInCurrentTab(LoadArgs* args, DocController* ctrl, Fil
         // Bind to the tab that just loaded (not whatever is current after a
         // later multi-file finish steals the UI).
         nargs.tab = tab;
-        nargs.corner = NotifCorner::BottomRight;
-        nargs.xMargin = 2;
-        nargs.yMargin = 2;
         ShowNotification(nargs);
     }
 
@@ -2537,9 +2531,6 @@ static void ReplaceDocumentInCurrentTab(LoadArgs* args, DocController* ctrl, Fil
         nargs.msg = msg;
         nargs.plainText = true; // the font name comes from the settings file
         nargs.tab = tab;
-        nargs.corner = NotifCorner::BottomRight;
-        nargs.xMargin = 2;
-        nargs.yMargin = 2;
         ShowNotification(nargs);
     }
 
@@ -6481,7 +6472,6 @@ static void MaybeShowTemporaryFileNotification(MainWindow* win, WindowTab* tab) 
     args.win = win;
     args.groupId = kNotifTemporaryFile;
     args.tab = tab;
-    args.corner = NotifCorner::BottomLeft;
     args.timeoutMs = kNotifNoTimeout;
     args.msg = fmt("%s ([%s](Help/Handling-temporary-files)). [%s](CmdCopyTemporaryFileToNonTemporary)",
                    Tr("File from a temporary folder"), Tr("learn more"), Tr("Copy to a permanent folder"));
@@ -7107,7 +7097,6 @@ static void ShowNoFileToOpenNotif(MainWindow* win, bool forward) {
     NotificationCreateArgs nargs;
     nargs.win = win;
     nargs.timeoutMs = kNotifDefaultTimeOut;
-    nargs.corner = NotifCorner::BottomRight;
     Str tip = forward ? Tr("Last file in folder.") : Tr("First file in folder.");
     nargs.msg = fmt("%s [%s](CmdNavigateFilesInFolder)", tip, Tr("Navigate"));
     ShowNotification(nargs);
@@ -7143,7 +7132,6 @@ static void MaybeShowNextFileScrollHint(MainWindow* win) {
     NotificationCreateArgs args;
     args.win = win;
     args.groupId = kNotifNextFileHint;
-    args.corner = NotifCorner::BottomRight;
     args.timeoutMs = kNotifNoTimeout;
     args.tab = win->CurrentTab();
     args.richMsg = rich;

@@ -42,16 +42,14 @@ constexpr const int kNotifDefaultTimeOut = 1000 * 3; // 3 seconds
 constexpr const int kNotif5SecsTimeOut = 1000 * 5;
 constexpr const int kNotifNoTimeout = 0;
 
-// where on the canvas the notification is anchored. The corner variants stack
-// multiple notifications toward the opposite edge. BottomBar is different: it
-// spans the full canvas width along the bottom with centered text, for a status
-// hint (e.g. the F7 keyboard-selection help).
+// where on the canvas the notification is anchored. Notifications stack
+// downward from the document area's top-right, as in Obsidian, clear of the
+// toolbar and the AI chat input. BottomBar spans the full canvas width along the
+// bottom with centered text, for progress and a status hint (e.g. the F7
+// keyboard-selection help).
 // fixed underlying type so it can be forward-declared (e.g. in SumatraPDF.h)
 enum class NotifCorner : int {
-    TopLeft, // default; how notifications were always positioned
-    TopRight,
-    BottomLeft,
-    BottomRight,
+    TopRight, // default
     BottomBar,
     Count, // number of positions; used to size per-position stacking state
 };
@@ -71,9 +69,7 @@ struct NotificationCreateArgs {
     int timeoutMs = 0;    // if 0 => persists until closed manually
     int delayInMs = 0;    // if > 0 => create hidden, show after delay
     float shrinkLimit = 1.0f;
-    NotifCorner corner = NotifCorner::TopLeft;
-    int xMargin = kNotifDefaultMargin; // distance from the left/right edge
-    int yMargin = kNotifDefaultMargin; // distance from the top/bottom edge
+    NotifCorner corner = NotifCorner::TopRight;
     Str msg;
     // if true, `msg` is shown verbatim: the tip markup ([text](CmdFoo),
     // **bold**, (Key/..), (Kbd/..)) is not parsed. Required for any message

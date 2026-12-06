@@ -1801,7 +1801,6 @@ static void UpdateBackgroundChat(MainWindow* win) {
     RemoveNotificationsForGroup(win, kNotifBackgroundChat);
     NotificationCreateArgs args;
     SetNotifWindow(args, win);
-    args.corner = NotifCorner::TopRight;
     args.groupId = kNotifBackgroundChat;
     args.msg = text;
     args.plainText = true;

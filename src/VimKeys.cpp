@@ -70,7 +70,6 @@ static void ShowPendingKeys(MainWindow* win) {
     } else {
         args.msg = fmt("%d", keys.count);
     }
-    args.corner = NotifCorner::BottomRight;
     ShowNotification(args);
 }
 

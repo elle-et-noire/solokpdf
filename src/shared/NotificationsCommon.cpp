@@ -42,7 +42,6 @@ void ShowLazyLayoutNotif(DisplayModel* dm, Str msg) {
         args.win = win;
         args.groupId = kNotifLazyLayout;
         args.timeoutMs = kNotif5SecsTimeOut;
-        args.corner = NotifCorner::BottomLeft;
         args.msg = msg;
         ShowNotification(args);
         return;
@@ -78,7 +77,6 @@ void ShowChapterLayoutNotif(DisplayModel* dm, Str msg, bool finished) {
     args.win = found;
     args.groupId = kNotifChapterLayout;
     args.timeoutMs = timeout;
-    args.corner = NotifCorner::BottomLeft;
     args.msg = msg;
     args.plainText = true;
     args.tab = tab;
@@ -112,7 +110,6 @@ static void ShowFontDownloadNotif(const FontDownloadMsg& m, bool repaintNow) {
     NotificationCreateArgs args;
     args.win = win;
     args.groupId = kNotifFontDownload;
-    args.corner = NotifCorner::BottomLeft;
     args.plainText = true;
 
     if (m.ev == FontDownloadEvent::Progress) {

@@ -124,10 +124,8 @@ struct NotificationWnd : WindowBase {
     // ShowNotificationsForActiveTab)
     WindowTab* tab = nullptr;
 
-    // which canvas corner to anchor to, and distance from the edges
-    NotifCorner corner = NotifCorner::TopLeft;
-    int xMargin = kNotifDefaultMargin;
-    int yMargin = kNotifDefaultMargin;
+    // which canvas corner to anchor to
+    NotifCorner corner = NotifCorner::TopRight;
 
     // to reduce flicker, we might ask the window to shrink the size less often
     // (notifcation windows are only shrunken if by less than factor shrinkLimit)
@@ -194,6 +192,10 @@ void RelayoutNotifications(HWND hwndCanvas) {
     }
     int dyPadding = DpiScale(kPadding);
     bool isRtl = IsUIRtl();
+    // clear of an overlay scrollbar, which is drawn inside the canvas
+    MainWindow* win = FindMainWindowByHwnd(hwndCanvas);
+    int scrollDx =
+        win && win->overlayScrollV && ScrollbarsUseOverlay() ? OverlayScrollbarThickness(win->overlayScrollV) : 0;
     // running vertical offset per position so multiple notifications in the same
     // spot stack toward the opposite edge
     int yOffset[(int)NotifCorner::Count] = {};
@@ -212,8 +214,8 @@ void RelayoutNotifications(HWND hwndCanvas) {
             // explicitly hidden (e.g. tied to a non-active tab)
             continue;
         }
-        int xMargin = DpiScale(wnd->xMargin);
-        int yMargin = DpiScale(wnd->yMargin);
+        int xMargin = DpiScale(kNotifDefaultMargin) + scrollDx;
+        int yMargin = DpiScale(kNotifDefaultMargin);
         // close ✕ is sized at create; re-apply if DPI changed while it was up
         int closeDx = DpiScale(16);
         if (wnd->closeCtrl && wnd->closeCtrl->idealSize.dx != closeDx) {
@@ -238,11 +240,9 @@ void RelayoutNotifications(HWND hwndCanvas) {
             rect = HwndWindowRect(wnd->hwnd);
         }
 
-        bool atRight = (corner == NotifCorner::TopRight) || (corner == NotifCorner::BottomRight);
-        bool atBottom = isBar || (corner == NotifCorner::BottomLeft) || (corner == NotifCorner::BottomRight);
-        if (isRtl && !isBar) {
-            atRight = !atRight; // mirror horizontally for right-to-left UI (a full-width bar is symmetric)
-        }
+        // mirrored for right-to-left UI (a full-width bar is symmetric)
+        bool atRight = !isBar && !isRtl;
+        bool atBottom = isBar;
         // the bottom bar spans the full width, so it always sits flush at the
         // left edge; Layout() sized it to the canvas width
         int x = xMargin;
@@ -410,8 +410,6 @@ HWND NotificationWnd::Create(const NotificationCreateArgs& args) {
     timeoutMs = args.timeoutMs;
     tab = args.tab;
     corner = args.corner;
-    xMargin = args.xMargin;
-    yMargin = args.yMargin;
     plainText = args.plainText;
     // `content` replaces the message entirely, so a richMsg would never be shown
     ReportIf(args.richMsg && args.content);

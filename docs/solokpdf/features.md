@@ -77,6 +77,11 @@ Debug and prerelease builds also show Debug.
   selected annotation), the find bar's ✕ (`CmdCloseFindBar`) and Settings'
   **Configure Restricted Use...** and **Help** (`CmdSettingsHelp`).
   `CmdCloseNotification` closes the top notification.
+- Notifications stack down from the top-right of the document area, as in
+  Obsidian, clear of the toolbar, the AI chat input and an overlay scrollbar
+  (mirrored for right-to-left UI). Upstream used the top-left, bottom-left or
+  bottom-right corner per kind. Progress and status bars stay along the
+  bottom edge.
 - A conversation without a sent question shows in the drop-down only while
   a panel shows it, as "New conversation", and is not saved. Leaving it
   discards it with its draft and PDFs; **New conversation** on it keeps it.
