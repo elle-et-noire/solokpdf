@@ -646,7 +646,6 @@ static double SnapCeil(double v) {
     return ceil(v - kPixelSnap);
 }
 
-// The form fill module only draws widgets for us; it gets no-op versions of the callbacks it requires.
 // themed page colors that spare photos (DocumentColorsFollowTheme = smart)
 static bool KeepsImageColors(const RenderPageArgs& args) {
     return args.darkProfile && args.darkProfile->mode == PageColorMode::PreserveImages;
@@ -664,6 +663,7 @@ static FS_MATRIX ConcatMatrix(const FS_MATRIX& a, const FS_MATRIX& b) {
     return r;
 }
 
+// The form fill module only draws widgets for us; it gets no-op versions of the callbacks it requires.
 static void FormInvalidate(FPDF_FORMFILLINFO*, FPDF_PAGE, double, double, double, double) {}
 
 static void FormSetCursor(FPDF_FORMFILLINFO*, int) {}
@@ -1730,7 +1730,6 @@ class EnginePdfium : public EngineBase {
         return result;
     }
 
-    // Plain-text URLs, e-mails and DOIs, skipping those covered by a link annotation (like EngineMupdf).
     void AddAutoLinks(FPDF_PAGE page, int pageNo, PdfiumPage* info) {
         PageText text = ReadPageText(page, info);
         StrVec urls;
@@ -1755,7 +1754,6 @@ class EnginePdfium : public EngineBase {
         }
     }
 
-    // A GoToR file link from PDFium with the same rect as a MuPDF one.
     PageDestinationFile* FileLinkAt(PdfiumPage* info, RectF rect) {
         constexpr float kEps = 0.01f;
         for (auto* el : info->links) {
@@ -2094,7 +2092,6 @@ class EnginePdfium : public EngineBase {
   public:
     bool IsDataBacked() const { return dataBacked; }
 
-    // The measuring tool snaps to the end and corner points of the displayed vector paths.
     bool PagePathPoints(int pageNo, Vec<PointF>& out) {
         if (EngineBase* redacted = RedactedEditor(pageNo)) {
             return EngineMupdfPagePathPoints(redacted, LocFromPageNo(pageNo), out);
@@ -2450,7 +2447,6 @@ class EnginePdfium : public EngineBase {
         return pageNo > 0 ? pageNo : EngineBase::GetPageByLabel(label);
     }
 
-    // Hands a clone the password that opened this document.
     struct PasswordCloner : PasswordUI {
         Str password;
         explicit PasswordCloner(Str pwd) : password(pwd) {}
@@ -3229,7 +3225,7 @@ class EnginePdfium : public EngineBase {
         pixmap->hasAlpha = args.transparentBackdrop;
         profile.Mark(StrL("setup"));
 
-        // white or transparent backdrop, filled without the lock
+        // filled without the lock
         memset(pixmap->data, args.transparentBackdrop ? 0 : 0xff, (size_t)pixmap->stride * pixmap->height);
         if (!args.transparentBackdrop && KeepsImageColors(args)) {
             Color bg = args.darkProfile->pageBackground;

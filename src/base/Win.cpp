@@ -2045,7 +2045,6 @@ Point HwndGetCursorPos(HWND hwnd) {
     return HwndScreenToClient(hwnd, GetCursorPosition());
 }
 
-// Where the cursor was for the message being handled (GetMessagePos()).
 Point GetMessageCursorPosition() {
     if (hasTestCursor) {
         return testCursor;
@@ -2196,7 +2195,6 @@ bool ArmMouseLeave(HWND hwnd) {
     return ArmLeave(hwnd);
 }
 
-// ArmMouseLeave() unless leave is already tracked. Returns true if it armed.
 bool TrackMouseLeave(HWND hwnd) {
     if (IsLeaveArmed(hwnd)) {
         return false;
@@ -2301,7 +2299,6 @@ static bool Anchored(OwnedPopup* ap) {
     return ap->args.anchor != nullptr;
 }
 
-// the frame that owns a popup, if any
 static HWND PopupFrame(HWND popup) {
     HWND frame = HwndRootOwner(popup);
     return frame != popup ? frame : nullptr;
@@ -2352,7 +2349,6 @@ static void HidePopup(HWND popup) {
     SetWindowPos(popup, nullptr, 0, 0, 0, 0, flags);
 }
 
-// at its place, or at `at`
 static void ShowPopup(HWND popup, const Point* at) {
     uint flags = SWP_SHOWWINDOW | SWP_NOACTIVATE | SWP_NOSIZE | SWP_NOZORDER | (at ? 0 : SWP_NOMOVE);
     Point pt = at ? *at : Point{};
@@ -2670,7 +2666,6 @@ void HwndRefocusWhenActive(HWND to) {
     SyncFocusHooks();
 }
 
-// not shown again with its frame
 static void ForgetMinimized(OwnedPopup* ap) {
     if (ap->minimized) {
         SetMinimized(ap, false);
@@ -2727,7 +2722,6 @@ static void SyncAnchoredPopup(OwnedPopup* ap) {
         DismissAnchoredPopup(ap);
         return;
     }
-    // as for a free popup
     if (withFrame) {
         if (IsWindowVisible(ap->popup)) {
             NoteMinimized(ap);
@@ -2778,7 +2772,6 @@ static void SyncAnchoredPopup(OwnedPopup* ap) {
 
 static LRESULT CALLBACK OwnedPopupProc(HWND, UINT, WPARAM, LPARAM, UINT_PTR, DWORD_PTR);
 
-// a free popup again
 static void UnanchorPopup(OwnedPopup* ap) {
     ClearChain(ap);
     ap->args = {};
@@ -2960,7 +2953,6 @@ static void NotePopupHidden(HWND hwnd) {
     }
 }
 
-// ShowWindow() for the app's code (Base.h)
 BOOL HwndShowWindow(HWND hwnd, int cmd) {
     if (cmd == SW_HIDE) {
         NotePopupHidden(hwnd);
@@ -2968,7 +2960,6 @@ BOOL HwndShowWindow(HWND hwnd, int cmd) {
     return ShowWindow(hwnd, cmd);
 }
 
-// ShowWindowAsync() for the app's code (Base.h)
 BOOL HwndShowWindowAsync(HWND hwnd, int cmd) {
     if (cmd == SW_HIDE) {
         NotePopupHidden(hwnd);
@@ -2976,7 +2967,6 @@ BOOL HwndShowWindowAsync(HWND hwnd, int cmd) {
     return ShowWindowAsync(hwnd, cmd);
 }
 
-// SetWindowPos() for the app's code (Base.h)
 BOOL HwndSetWindowPos(HWND hwnd, HWND after, int x, int y, int dx, int dy, UINT flags) {
     if (flags & SWP_HIDEWINDOW) {
         NotePopupHidden(hwnd);

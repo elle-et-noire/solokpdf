@@ -63,7 +63,6 @@ static void StrokeSeam(Gdiplus::Graphics& g, float scale) {
     g.DrawPath(&pen, &path);
 }
 
-// white coverage of what draw() paints, antialiased, at size x size
 template <typename Fn>
 static bool DrawCoverage(Gdiplus::Bitmap& bmp, Fn draw) {
     Gdiplus::Graphics g(&bmp);
