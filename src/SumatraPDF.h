@@ -346,6 +346,12 @@ struct SettingsApplyState {
     bool htmlUseFixedPageUI = false;
     bool fullPathInTitle = false;
     bool explorerQuickLook = false;
+    bool reloadModifiedDocuments = false;
+    bool noHomeTab = false;
+    bool autoGenerateTOC = false;
+    bool disableJavaScript = false;
+    // EngineeringDrawingEnhanceMode
+    int cadEnhanceMode = 0;
     // owned copy of the ebook layout inputs; ApplyChangedSettingsAndRelayout frees it
     Str ebookLayout;
     // owned copy of the AI chat look (AIChat section, BgColor); freed the same way

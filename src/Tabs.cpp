@@ -717,6 +717,52 @@ void GoToHomeTab(MainWindow* win) {
     HomePageTakeFocus(win);
 }
 
+// Pins or unpins the Home tab of a Home tab only window; NoHomeTab decides which
+static void SetHomeTabPinned(WindowTab* tab, bool pinned) {
+    MainWindow* win = tab->win;
+    tab->isExtraHome = !pinned;
+    win->tabsCtrl->GetTab(win->GetTabIdx(tab))->isPinned = pinned;
+    win->tabsCtrl->LayoutTabs();
+    UpdateTabWidth(win);
+}
+
+// NoHomeTab changed: add the pinned Home tab or close it. A window that has only
+// a Home tab keeps it, made ordinary or pinned
+void ApplyNoHomeTab(MainWindow* win) {
+    if (!win || !win->tabsCtrl || !SettingsUseTabs()) {
+        return;
+    }
+    WindowTab* first = win->TabCount() > 0 ? win->GetTab(0) : nullptr;
+    if (gSettings->noHomeTab) {
+        if (!first || !first->IsPinnedHomeTab()) {
+            return;
+        }
+        if (win->TabCount() == 1) {
+            SetHomeTabPinned(first, false);
+            return;
+        }
+        CloseTab(first, false);
+        return;
+    }
+
+    if (!first) {
+        GoToHomeTab(win);
+        return;
+    }
+    if (first->IsAboutTab()) {
+        SetHomeTabPinned(first, true);
+        return;
+    }
+    // InsertTab without an update keeps the selection index: point it back at the current tab
+    WindowTab* curr = win->CurrentTab();
+    InsertHomeTab(win, 0, HomeTabKind::Pinned, true);
+    win->tabsCtrl->LayoutTabs();
+    if (curr) {
+        win->tabsCtrl->SetSelected(win->GetTabIdx(curr));
+    }
+    UpdateTabWidth(win);
+}
+
 // the "+" button: another Home tab after the last one. It stays out of the
 // session, which only stores documents
 void AddExtraHomeTab(MainWindow* win) {

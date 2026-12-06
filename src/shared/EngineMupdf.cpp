@@ -14357,18 +14357,25 @@ bool EngineMupdfCadEnhanceActive(EngineBase* engine) {
     return epdf && epdf->pdfdoc && epdf->CadEnhanceActive();
 }
 
+// the CAD detection a document loaded with EngineeringDrawingEnhance off skipped
+void EngineMupdfDetectCad(EngineBase* engine) {
+    EngineMupdf* epdf = AsEngineMupdf(engine);
+    if (!epdf || !epdf->pdfdoc || epdf->cadDetectDone) {
+        return;
+    }
+    // lock order: renderLock before docLock (see EngineMupdf.h)
+    ScopedMutex render(&epdf->renderLock);
+    ScopedRecursiveMutex doc(&epdf->docLock);
+    epdf->RunCadDetection();
+}
+
 // toggle CAD/engineering-drawing line enhancement for this document
 void EngineMupdfToggleCadEnhance(EngineBase* engine) {
     EngineMupdf* epdf = AsEngineMupdf(engine);
     if (!epdf || !epdf->pdfdoc) {
         return;
     }
-    if (!epdf->cadDetectDone) {
-        // lock order: renderLock before docLock (see EngineMupdf.h)
-        ScopedMutex render(&epdf->renderLock);
-        ScopedRecursiveMutex doc(&epdf->docLock);
-        epdf->RunCadDetection();
-    }
+    EngineMupdfDetectCad(engine);
     epdf->ToggleCadEnhanceOverride();
 }
 

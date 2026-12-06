@@ -384,6 +384,7 @@ enum class AnnotAuthorVisibility {
 void EngineMupdfSetAnnotAuthorInTooltip(AnnotAuthorVisibility);
 bool AnnotAuthorInTooltip();
 void EngineMupdfToggleCadEnhance(EngineBase* engine);
+void EngineMupdfDetectCad(EngineBase* engine);
 bool EngineMupdfCadEnhanceActive(EngineBase* engine);
 void EngineMupdfInvalidateDarkMode(EngineBase* engine);
 

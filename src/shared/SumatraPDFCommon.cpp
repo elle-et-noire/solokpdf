@@ -29,6 +29,7 @@
 #include "EngineBase.h"
 #include "EngineAll.h"
 #include "PdfDarkMode.h"
+#include "PdfCad.h"
 #include "Annotation.h"
 #include "FormFields.h"
 #include "PdfTools.h"
@@ -2125,26 +2126,32 @@ bool IsManualDocHtmlPage(Str path) {
     return true;
 }
 
+// theme.js's name of the HelpTheme setting; it calls "app" "system"
+static Str ManualThemePref() {
+    Str pref = HelpThemePref();
+    return str::Eq(pref, StrL("app")) ? StrL("system") : pref;
+}
+
+static Str ManualAppScheme() {
+    return IsLightColor(ThemeWindowBackgroundColor()) ? StrL("light") : StrL("dark");
+}
+
+// the window's colors for manual.css when the manual follows the app
+static TempStr ManualAppColorsCssTemp() {
+    TempStr bg = SerializeColorTemp(ThemeWindowBackgroundColor());
+    TempStr fg = SerializeColorTemp(ThemeWindowTextColor());
+    return fmt("html[data-theme-pref='system']{--bg-primary:%s;--bg-elevated:%s;--text-primary:%s;--link-color:%s}", bg,
+               bg, fg, fg);
+}
+
 // The manual's theme switch (docs/theme.js) has a third option that follows the
 // app: announce the app's scheme and the HelpTheme setting before the script
 // runs, and hand the exact window colors to manual.css so "app" mode matches
 // the native window.
 Str ManualInjectThemeCss(Str html) {
-    TempStr bg = SerializeColorTemp(ThemeWindowBackgroundColor());
-    TempStr fg = SerializeColorTemp(ThemeWindowTextColor());
-    Str scheme = IsLightColor(ThemeWindowBackgroundColor()) ? StrL("light") : StrL("dark");
-    // theme.js calls the follow-the-app option "system"
-    Str pref = HelpThemePref();
-    if (str::Eq(pref, StrL("app"))) {
-        pref = StrL("system");
-    }
-    TempStr script =
-        fmt("<script>window.SumatraAppTheme=\"%s\";window.SumatraManualTheme=\"%s\"</script>", scheme, pref);
-    TempStr css =
-        fmt("<style id=\"sumatra-manual-theme\">"
-            "html[data-theme-pref=\"system\"]{--bg-primary:%s;--bg-elevated:%s;--text-primary:%s;--link-color:%s}"
-            "</style>",
-            bg, bg, fg, fg);
+    TempStr script = fmt("<script>window.SumatraAppTheme=\"%s\";window.SumatraManualTheme=\"%s\"</script>",
+                         ManualAppScheme(), ManualThemePref());
+    TempStr css = fmt("<style id=\"sumatra-manual-theme\">%s</style>", ManualAppColorsCssTemp());
 
     int scriptAt = str::IndexOfI(html, StrL("<head>"));
     scriptAt = scriptAt < 0 ? 0 : scriptAt + len(StrL("<head>"));
@@ -2160,6 +2167,17 @@ Str ManualInjectThemeCss(Str html) {
     result.Append(css);
     result.Append(Str(html.s + cssAt, len(html) - cssAt));
     return result.TakeStr();
+}
+
+// what ManualInjectThemeCss put in the page, for an open manual after HelpTheme
+// or the app's theme changed
+TempStr ManualRethemeJsTemp() {
+    Str pref = ManualThemePref();
+    return fmt(
+        "(function(){window.SumatraAppTheme=\"%s\";window.SumatraManualTheme=\"%s\";"
+        "var s=document.getElementById(\"sumatra-manual-theme\");if(s)s.textContent=\"%s\";"
+        "if(window.SumatraTheme)SumatraTheme.apply(\"%s\")})()",
+        ManualAppScheme(), pref, ManualAppColorsCssTemp(), pref);
 }
 
 TempStr DocURIToWebUrlTemp(Str docURI) {
@@ -3642,6 +3660,11 @@ SettingsApplyState GetSettingsApplyState() {
     s.htmlUseFixedPageUI = p->htmlUI.useFixedPageUI;
     s.fullPathInTitle = p->fullPathInTitle;
     s.explorerQuickLook = p->explorerQuickLook;
+    s.reloadModifiedDocuments = p->reloadModifiedDocuments;
+    s.noHomeTab = p->noHomeTab;
+    s.autoGenerateTOC = p->autoGenerateTOC;
+    s.disableJavaScript = p->disableJavaScript;
+    s.cadEnhanceMode = (int)GetEngineeringDrawingEnhanceMode();
     s.ebookLayout = EbookLayoutSnapshot();
     s.aiChatStyle = AIChatStyleSnapshot();
     s.thumbnailsType = str::Dup(p->thumbnailsType);

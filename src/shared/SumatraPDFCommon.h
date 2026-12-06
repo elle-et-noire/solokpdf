@@ -127,6 +127,7 @@ bool SaveTrimmedPages(MainWindow* win, Str dstPath);
 void ToggleReadColumns(MainWindow* win);
 bool IsManualDocHtmlPage(Str path);
 Str ManualInjectThemeCss(Str html);
+TempStr ManualRethemeJsTemp();
 TempStr DocURIToWebUrlTemp(Str docURI);
 bool SetPointToVisiblePage(DisplayModel* dm, Point& pt, int& pageNo);
 

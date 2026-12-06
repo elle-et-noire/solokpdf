@@ -51,6 +51,7 @@
 #include "LayersUI.h"
 #include "PageInfoBar.h"
 #include "PdfDarkMode.h"
+#include "PdfCad.h"
 #include "Annotation.h"
 #include "FormFields.h"
 #include "PdfTools.h"
@@ -267,6 +268,32 @@ static void CloseDocumentInCurrentTab(MainWindow* /*win*/, bool keepUIEnabled, b
 static void SetFrameTitleForTab(WindowTab* tab, bool needRefresh);
 static void OnSidebarSplitterMove(VirtSplitter::MoveEvent* /*ev*/);
 static void UpdateKeepAwake();
+static void RethemeManual();
+
+// a host app's cache extract or our copy of it, not the user's file (issue #4705)
+static bool IsTransientPath(Str path) {
+    return IsOpenCachePath(path) || path::IsEphemeralHostFile(path);
+}
+
+// Watches the tab's file while ReloadModifiedDocuments is on; also when it changes
+static void UpdateTabWatcher(WindowTab* tab) {
+    bool want = gSettings->reloadModifiedDocuments && len(tab->filePath) > 0 && !IsTransientPath(tab->filePath);
+    if (want == (tab->watcher != nullptr)) {
+        return;
+    }
+    if (!want) {
+        FileWatcherUnsubscribe(tab->watcher);
+        tab->watcher = nullptr;
+        return;
+    }
+    auto fn = MkFunc0(ScheduleReloadTab, tab);
+    // was gSettings->enableTeXEnhancements because people complained
+    // about network traffic. but then people complained it stopped working
+    // we'll now recommend ReloadModifiedDocuments = false for those
+    // who complain
+    bool enableManualCheck = true;
+    tab->watcher = FileWatcherSubscribe(tab->filePath, fn, enableManualCheck);
+}
 
 // the per-document settings to hand to a load running off the UI thread
 static FileEBookUI* CopyFileEBookUIForPath(Str filePath) {
@@ -3362,6 +3389,7 @@ void UpdateAfterThemeChange() {
         RedrawWindow(win->hwndFrame, nullptr, nullptr, flags);
     }
     UpdateDocumentColors();
+    RethemeManual();
 }
 
 void ReloadSettingsUpdateWindows(bool /*showToolbarBefore*/) {
@@ -3768,21 +3796,13 @@ MainWindow* LoadDocumentFinish(LoadArgs* args) {
     // Host-app cache extracts (OneNote, Outlook) and our copies of them are
     // not the user's file: don't watch, don't remember, don't pin the original
     // via Recent / thumbnails (issue #4705).
-    bool transient = IsOpenCachePath(fullPath) || path::IsEphemeralHostFile(fullPath);
+    bool transient = IsTransientPath(fullPath);
     if (args->skipHistory && win->CurrentTab()) {
         win->CurrentTab()->skipHistory = true;
     }
     bool skipHistory = transient || args->skipHistory || (win->CurrentTab() && win->CurrentTab()->skipHistory);
 
-    if (gSettings->reloadModifiedDocuments && !transient) {
-        auto fn = MkFunc0(ScheduleReloadTab, currTab);
-        // was gSettings->enableTeXEnhancements because people complained
-        // about network traffic. but then people complained it stopped working
-        // we'll now recommend ReloadModifiedDocuments = false for those
-        // who complain
-        bool enableManualCheck = true;
-        currTab->watcher = FileWatcherSubscribe(path, fn, enableManualCheck);
-    }
+    UpdateTabWatcher(currTab);
 
     if (SettingsRememberOpenedFiles() && !skipHistory) {
         ReportIf(!str::Eq(fullPath, path));
@@ -9956,6 +9976,37 @@ void ApplyMenuBarVisibility(MainWindow* win) {
     }
 }
 
+// AutoGenerateTOC and EngineeringDrawingEnhance in documents already open
+static void ApplyDocumentSettings(const SettingsApplyState& before) {
+    bool tocOn = !before.autoGenerateTOC && gSettings->autoGenerateTOC;
+    auto cadMode = GetEngineeringDrawingEnhanceMode();
+    bool cadChanged = before.cadEnhanceMode != (int)cadMode;
+    if (!tocOn && !cadChanged) {
+        return;
+    }
+    for (MainWindow* w : gWindows) {
+        for (WindowTab* tab : w->Tabs()) {
+            DisplayModel* dm = tab->AsFixed();
+            if (!dm) {
+                continue;
+            }
+            // as at load: an outline from the headings of a PDF that has none
+            if (tocOn) {
+                dm->StartHeadingToc(HeadingTocStart::IfEnabled);
+            }
+            if (cadChanged) {
+                if (cadMode != EngineeringDrawingEnhanceMode::Off) {
+                    EngineMupdfDetectCad(dm->GetEngine());
+                }
+                gRenderCache->InvalidateAll(dm);
+            }
+        }
+    }
+    if (cadChanged) {
+        RerenderFixedPage();
+    }
+}
+
 void ApplyChangedSettingsAndRelayout(const SettingsApplyState& before) {
     Settings* p = gSettings;
 
@@ -9997,6 +10048,24 @@ void ApplyChangedSettingsAndRelayout(const SettingsApplyState& before) {
         }
     }
     UpdateKeepAwake();
+
+    if (before.reloadModifiedDocuments != p->reloadModifiedDocuments) {
+        for (MainWindow* w : gWindows) {
+            for (WindowTab* tab : w->Tabs()) {
+                // a lazy tab not loaded yet subscribes when it loads
+                if (tab->IsDocLoaded() || !p->reloadModifiedDocuments) {
+                    UpdateTabWatcher(tab);
+                }
+            }
+        }
+    }
+    if (before.noHomeTab != p->noHomeTab) {
+        for (MainWindow* w : gWindows) {
+            ApplyNoHomeTab(w);
+        }
+    }
+    ApplyDocumentSettings(before);
+    RethemeManual();
 
     if (before.explorerQuickLook != p->explorerQuickLook) {
         ExplorerQuickLookApplyFromSettings();
@@ -10354,6 +10423,13 @@ static void OnDestroyManualBrowserWindow(WindowBase::DestroyEvent* ev) {
 
 static bool IsManualBrowserWindowOpen() {
     return gManualBrowserWindow && gManualBrowserWindow->hwnd && IsWindow(gManualBrowserWindow->hwnd);
+}
+
+// an open manual follows HelpTheme and the app's theme
+static void RethemeManual() {
+    if (IsManualBrowserWindowOpen()) {
+        gManualBrowserWindow->webView->Eval(ManualRethemeJsTemp());
+    }
 }
 
 static void DiscardManualBrowserWindowIfClosed() {

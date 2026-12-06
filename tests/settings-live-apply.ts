@@ -1,6 +1,6 @@
 // Settings changed in the Settings window apply to every open tab at once
 // (ADR-033): FullPathInTitle renames the frame and every tab, the one in the
-// background too.
+// background too; ReloadModifiedDocuments stops and starts watching open files.
 //
 // Run: bun tests/settings-live-apply.ts [--no-build]
 
@@ -12,6 +12,8 @@ import { killAndWait, launchControlled, sendCommand, waitToolWindow } from "./wi
 import { getWindowText } from "./winapi.ts";
 
 const kTag = "settings-live-apply";
+// a reload takes two 500 ms auto-reload ticks after the change notification
+const kNoReloadWaitMs = 2500;
 
 async function adv(client: ControlClient, action: string): Promise<string> {
   const res = await pollUntil(
@@ -56,6 +58,21 @@ export async function testit(): Promise<void> {
     if (!getWindowText(frame).startsWith(b)) {
       throw new Error(`${kTag}: frame title is "${getWindowText(frame)}" (tabs: ${after.join(", ")})`);
     }
+
+    // ReloadModifiedDocuments off: a change on disk leaves the open document alone
+    await adv(client, "activate=ReloadModifiedDocuments");
+    writeFileSync(b, makeTopBottomPdf(2));
+    await Bun.sleep(kNoReloadWaitMs);
+    const off = await client.chapterInfo();
+    if (off.pageCount !== 1) throw new Error(`${kTag}: reloaded with ReloadModifiedDocuments off`);
+    // on again: the open document is watched
+    await adv(client, "activate=ReloadModifiedDocuments");
+    writeFileSync(b, makeTopBottomPdf(3));
+    await pollUntil(
+      () => client.chapterInfo(),
+      (i) => i.pageCount === 3,
+      { error: (i) => `${kTag}: not reloaded after ReloadModifiedDocuments on (pages: ${i.pageCount})` },
+    );
     console.log(`${kTag}: OK`);
   } finally {
     await client.quit().catch(() => {});
