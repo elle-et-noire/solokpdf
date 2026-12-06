@@ -439,9 +439,20 @@ async function checkRefHover(): Promise<void> {
       await whileFrameMoved(frame, () => waitAt(find, moved(before, MOVE_DX, MOVE_DY), "citation popup, frame moved"));
       await waitAt(find, before, "citation popup after the frame moved back");
     });
+    // A mouse move off the link cancels a pending show. Windows can send one to the
+    // canvas under the real pointer (CI) after the restore, so ask again until it shows
     await checkHoverMinimized(client, "citation hover", find, async () => {
-      const again = await client.request(ControlCommand.TestRefHover, at);
-      check(again[0] === 0, `could not show the citation popup: ${again[1]}`);
+      await pollUntil(
+        async () => {
+          if (find()) return true;
+          const again = await client.request(ControlCommand.TestRefHover, at);
+          check(again[0] === 0, `could not show the citation popup: ${again[1]}`);
+          await sleep(300);
+          return find() !== 0;
+        },
+        Boolean,
+        { timeoutMs: WAIT_MS, error: () => `citation hover: not shown (${describeTips(gPid)})` },
+      );
     });
   } finally {
     client.close();
@@ -2006,6 +2017,11 @@ export async function testit(): Promise<void> {
   }
   if (process.argv.includes("--find-replacement-only")) {
     await checkFindReplacement();
+    return;
+  }
+  if (process.argv.includes("--ref-hover-only")) {
+    await step("citation hover", checkRefHover);
+    check(failures.length === 0, failures.join("\n"));
     return;
   }
   if (process.argv.includes("--annotation-anchor-only")) {

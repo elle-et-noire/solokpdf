@@ -1475,6 +1475,11 @@ static Str FocusWindowName(HWND hwnd, MainWindow* win) {
     if (win && win->pageEdit && hwnd == win->pageEdit->hwnd) {
         return StrL("page-box");
     }
+    // a virtual control of the AI chat panel, by its name ("chat:Send")
+    VirtCtrl* chatFocus = win && hwnd == win->hwndAiChatBox ? AIChatVirtFocus(win) : nullptr;
+    if (chatFocus) {
+        return fmt("chat:%s", chatFocus->name);
+    }
     HWND root = HwndRootOwner(hwnd);
     if (win && root != win->hwndFrame && FindMainWindowByHwnd(root)) {
         return StrL("other-window");

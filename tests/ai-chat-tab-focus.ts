@@ -33,6 +33,12 @@ function chatInput(frame: number): number {
   return input;
 }
 
+// "chat:Send" for a control of the panel, see FocusWindowName()
+async function focusName(client: ControlClient): Promise<string> {
+  const res = await client.request(ControlCommand.TestFocusState, [""]);
+  return /focus=(\S+)/.exec(String(res[1]))?.[1] ?? "";
+}
+
 // posted, so the key takes the message loop's path, as a typed one does
 async function tab(client: ControlClient, from: number, back: boolean): Promise<void> {
   if (back) await client.request(ControlCommand.TestFocusState, ["shift-down"]);
@@ -63,15 +69,24 @@ export async function testit(): Promise<void> {
     const typed = Number(sendMessage(input, WM_GETTEXTLENGTH, 0, 0));
     if (typed !== 0) throw new Error(`Tab typed into the chat input (${typed} chars)`);
     if (next === input || !next) throw new Error(`Tab kept the focus in the chat input (focus=${next})`);
+    const nextName = await focusName(client);
 
     await tab(client, next, true);
     if (getFocusedHwnd(frame) !== input) {
       throw new Error(`Shift+Tab did not return to the chat input (focus=${getFocusedHwnd(frame)})`);
     }
+    // Shift+Tab leaves the input for the control before it; the panel's own
+    // controls share one window, so the virtual focus tells them apart
     await tab(client, input, true);
     const prev = getFocusedHwnd(frame);
-    if (prev === input || prev === next) throw new Error(`Shift+Tab did not move back (focus=${prev})`);
-    console.log(`ai-chat-tab-focus: OK (next=${getClassName(next)} prev=${prev ? getClassName(prev) : "-"})`);
+    const prevName = await focusName(client);
+    if (prev === input || !prev) throw new Error(`Shift+Tab did not move back (focus=${prevName})`);
+    if (prevName === nextName) throw new Error(`Shift+Tab went where Tab did (${prevName})`);
+    await tab(client, prev, false);
+    if (getFocusedHwnd(frame) !== input) {
+      throw new Error(`Tab from ${prevName} did not return to the chat input (focus=${await focusName(client)})`);
+    }
+    console.log(`ai-chat-tab-focus: OK (next=${nextName} prev=${prevName})`);
   } finally {
     client.close();
     await killAndWait(proc);
