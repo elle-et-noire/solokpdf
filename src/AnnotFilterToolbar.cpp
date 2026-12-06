@@ -137,8 +137,8 @@ struct AnnotColorDots : VirtCtrl {
 struct AnnotFilterToolbar : AnnotFilterToolbarBase {
     Edit* searchEdit = nullptr;
     AnnotColorDots* dots = nullptr;
+    // owns the cards' model
     AnnotCardsList* list = nullptr;
-    AnnotCardsModel* model = nullptr;
     ILayout* dotsRow = nullptr;
     VBox* layout = nullptr;
     AnnotListFilter filter;
@@ -431,7 +431,7 @@ static void ApplyFilter(AnnotFilterToolbar* f, ListViewport viewport) {
             VecAppend(f->visibleAnnots, card->annot);
         }
     }
-    lb->SetModel(f->model, viewport);
+    lb->SetModel(lb->model, viewport);
     Annotation* sel = SelectedAnnot(f);
     if (sel && !VecContains(keepSel, sel)) {
         VecReset(keepSel);
@@ -1203,13 +1203,13 @@ void CreateAnnotsView(MainWindow* win) {
     f->dots->f = f;
     f->dots->SetIsVisible(false);
 
-    f->model = new AnnotCardsModel();
-    f->model->f = f;
+    auto* model = new AnnotCardsModel();
+    model->f = f;
     auto* lb = new AnnotCardsList();
     lb->f = f;
     lb->multiSelect = true;
     lb->wholeRows = false;
-    lb->SetModel(f->model);
+    lb->SetModel(model);
     lb->onDrawItem = MkMethod1<AnnotCardsList, VirtListBox::DrawItemEvent*, &AnnotCardsList::DrawCard>(lb);
     lb->onMouseDown = MkMethod1<AnnotCardsList, VirtMouseEvent*, &AnnotCardsList::OnCardsMouseDown>(lb);
     lb->onMouseWheel = MkMethod1<AnnotCardsList, VirtMouseEvent*, &AnnotCardsList::OnCardsWheel>(lb);
@@ -1378,7 +1378,7 @@ void ClearAnnotFilterAnnotations(MainWindow* win) {
     FreeCards(f);
     f->loadedTab = nullptr;
     f->stale = true;
-    f->list->SetModel(f->model);
+    f->list->SetModel(f->list->model);
     f->list->Invalidate();
     PostForWindow(win, PostedRefreshAnnots, "RefreshAnnotFilterAnnots");
 }
@@ -1409,9 +1409,8 @@ void DeleteAnnotFilterToolbar(MainWindow* win) {
         delete edit;
     }
     FreeCards(f);
-    // the layout owns the search box, the dots and the list
+    // the layout owns the search box, the dots and the list, which owns the model
     delete f->layout;
-    delete f->model;
     win->annotFilterToolbar = nullptr;
     delete f;
 }

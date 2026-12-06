@@ -1,7 +1,8 @@
 // The Annotations sidebar view (ADR-038): cards in reading order with the
 // marked text, a click selects and goes to the annotation, a comment is edited
 // in place and Undo takes it back, the colors and the search filter the cards,
-// and deleting one updates the list. Screenshots go to tests/tmp/annot-sidebar/.
+// deleting one updates the list, and quitting with two documents doesn't
+// crash. Screenshots go to tests/tmp/annot-sidebar/.
 //
 // Run: bun tests/annot-sidebar.ts [--no-build]
 
@@ -18,7 +19,11 @@ import {
   pressEscape,
   pressKey,
   sendCommandSync,
+  takeStderr,
+  waitForExit,
 } from "./win-automation.ts";
+
+const kExitTimeoutMs = 20_000;
 
 // page 1: two lines of text, each marked; the lower one comes first in /Annots
 // to check the cards follow the page, not the file. Page 2: a note.
@@ -125,6 +130,28 @@ async function setSearch(client: ControlClient, text: string, want: number): Pro
 
 const center = (r: Rect) => ({ x: r.x + (r.dx >> 1), y: r.y + (r.dy >> 1) });
 
+// two documents with the view shown: quitting frees the view once
+async function checkQuit(pdf: string, dir: string): Promise<void> {
+  const second = join(dir, "second.pdf");
+  writeFileSync(second, makePdf(), "latin1");
+  const { proc, client, frame } = await launchControlled([pdf, second]);
+  try {
+    await client.waitForRenderIdle();
+    sendCommandSync(frame, cmdId("CmdFindAnnotation"));
+    await waitFor(client, "the view did not open for the quit", (st) => st.visible && st.nAll === 3);
+    await client.quit();
+    if (!(await waitForExit(proc, kExitTimeoutMs))) {
+      throw new Error("annot-sidebar: quit hung");
+    }
+    if ((await proc.exited) !== 0) {
+      throw new Error(`annot-sidebar: quit crashed: ${await takeStderr(proc)}`);
+    }
+  } finally {
+    client.close();
+    await killAndWait(proc);
+  }
+}
+
 export async function testit(): Promise<void> {
   const dir = tmpPath("annot-sidebar");
   rmSync(dir, { recursive: true, force: true });
@@ -230,6 +257,8 @@ export async function testit(): Promise<void> {
     client.close();
     await killAndWait(proc);
   }
+
+  await checkQuit(pdf, dir);
 }
 
 if (import.meta.main) {
