@@ -781,7 +781,7 @@ annotation colors keep their own colors.
 | Solarized Light      | #268bd2       | #c3d9de             |
 | Solarized Dark       | #268bd2       | #09415a             |
 | Dracula              | #bd93f9       | #413c57             |
-| Nebula               | #91ddff       | #232d44             |
+| Nebula               | #a99cff       | #2c284b             |
 | Greeny               | #b8d88a       | #627742             |
 | Choco                | #c8864a       | #4a2812             |
 | Choco Navy           | #5fa8d3       | #193447             |
