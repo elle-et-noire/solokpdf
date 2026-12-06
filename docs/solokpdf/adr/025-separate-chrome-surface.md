@@ -1,6 +1,6 @@
 ---
 id: "025"
-status: Accepted
+status: Superseded
 date: "2026-12-05"
 ---
 
@@ -34,6 +34,7 @@ SolokPDF Win32 は、ツールバー、サイドバー、選択中のタブ、�
 
 ## 関連 ADR
 
+- この判断を置き換えた判断。 [ADR-028 操作面を本文と同じ色で描く](028-draw-chrome-as-canvas.md)
 - 操作面に置く部品の寸法とアイコン。 [ADR-024 の決定](024-align-reader-controls.md#決定)
 - 操作面の上で選択と使用中の状態を示す色。 [ADR-026 の決定](026-mark-states-with-accent.md#決定)
 

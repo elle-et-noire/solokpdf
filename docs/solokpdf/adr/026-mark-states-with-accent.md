@@ -39,7 +39,7 @@ SolokPDF Win32 は、選択行、押し込まれたボタン、ホバーを、�
 ## 関連 ADR
 
 - 状態を見分けられる表示の基準。 [ADR-024 の決定](024-align-reader-controls.md#決定)
-- 選択とホバーを載せる操作面の色。 [ADR-025 の決定](025-separate-chrome-surface.md#決定)
+- 選択とホバーを載せる操作面の色。 [ADR-028 の決定](028-draw-chrome-as-canvas.md#決定)
 
 ## 参照
 

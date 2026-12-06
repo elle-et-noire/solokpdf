@@ -37,7 +37,7 @@ PDF 閲覧時のツールバー、検索バー、サイドバー、AI Chat パ�
 - 操作の順序とまとまり、狭い画面での優先順位。 [ADR-013 の決定](013-group-controls-by-task.md#決定)
 - 設定画面での入力欄と一覧の表示基準。 [ADR-019 の決定](019-share-settings-dialog-controls.md#決定)
 - チャット入力の Vim 編集。 [ADR-021 の決定](021-separate-chat-vim-editing.md#決定)
-- 操作面の色と境界。 [ADR-025 の決定](025-separate-chrome-surface.md#決定)
+- 操作面の色。 [ADR-028 の決定](028-draw-chrome-as-canvas.md#決定)
 - 選択と使用中の状態の色。 [ADR-026 の決定](026-mark-states-with-accent.md#決定)
 
 ## 参照
