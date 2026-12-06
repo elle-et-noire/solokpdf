@@ -52,13 +52,18 @@ function cellInk(tree: number, row: number, rowDy: number, dpi: number): Ink {
     return [c.data[i + 2]!, c.data[i + 1]!, c.data[i]!];
   };
   const y0 = row * rowDy;
-  const bg = px(1, y0 + 1);
+  const x0 = Math.ceil((kMarkDip * dpi) / 96) + 1;
+  // the row's left middle: inside a selected row's rounded fill, clear of its corners
+  const bg = px(x0, y0 + Math.floor(rowDy / 2));
+  // the empty panel below the rows, which shows past the fill's rounded corners
+  const panel = px(c.w - 1, c.h - 1);
   const ink: Ink = { xs: [], ys: [], strength: 0 };
   for (let y = y0; y < y0 + rowDy; y++) {
     // stop short of the text's ClearType fringe
-    for (let x = Math.ceil((kMarkDip * dpi) / 96) + 1; x < rowDy - kTextGap; x++) {
+    for (let x = x0; x < rowDy - kTextGap; x++) {
       const p = px(x, y);
-      const delta = Math.max(...p.map((v, k) => Math.abs(v - bg[k]!)));
+      const off = (ref: number[]) => Math.max(...p.map((v, k) => Math.abs(v - ref[k]!)));
+      const delta = Math.min(off(bg), off(panel));
       ink.strength = Math.max(ink.strength, delta);
       if (delta > kInkDelta) {
         ink.xs.push(x);
