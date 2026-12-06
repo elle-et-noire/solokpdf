@@ -951,6 +951,7 @@ static void StartCommentEdit(AnnotFilterToolbar* f, int idx) {
         return;
     }
     f->commentEdit = edit;
+    HwndSetUiaName(edit->hwnd, Tr("Comment"));
     f->editTarget = CaptureAnnotationTarget(card->annot);
     f->editClosing = false;
     ApplyCtrlColors(edit);
@@ -1209,6 +1210,7 @@ void CreateAnnotsView(MainWindow* win) {
     lb->f = f;
     lb->multiSelect = true;
     lb->wholeRows = false;
+    lb->SetUiaName(Tr("Annotations"));
     lb->SetModel(model);
     lb->onDrawItem = MkMethod1<AnnotCardsList, VirtListBox::DrawItemEvent*, &AnnotCardsList::DrawCard>(lb);
     lb->onMouseDown = MkMethod1<AnnotCardsList, VirtMouseEvent*, &AnnotCardsList::OnCardsMouseDown>(lb);

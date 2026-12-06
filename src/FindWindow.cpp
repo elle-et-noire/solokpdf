@@ -215,6 +215,7 @@ void FindWindowWnd::CreateButtons() {
         b->padding = Insets{pad, pad, pad, pad};
         b->SetTooltip(FindWindowButtonTooltip(cmds[i]));
         b->onClick = MkFunc1(FindWindowButtonClicked, this);
+        b->isToggle = cmds[i] == CmdFindToggleMatchCase || cmds[i] == CmdFindToggleMatchWholeWord;
         btns[i] = b;
     }
     UpdateButtonIcons();

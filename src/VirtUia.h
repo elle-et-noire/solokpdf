@@ -42,6 +42,6 @@ struct VirtUiaSource {
     virtual void Activate(const VirtUiaNode& node);
 };
 
+void InitVirtUia();
 void EnableVirtUia(VirtRoot* root, VirtUiaSource* src = nullptr);
 void CollectVirtUiaNodes(VirtUiaSource* src, Vec<VirtUiaNode>& out);
-void HwndSetUiaName(HWND hwnd, Str name);

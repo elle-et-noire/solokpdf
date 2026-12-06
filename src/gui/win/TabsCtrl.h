@@ -113,6 +113,8 @@ struct TabsCtrl : VirtCtrl {
     Vec<TabCtrl*> tabCtrls;
     // the "+" after the tabs, always there
     TabsPlusBtn* plusBtn = nullptr;
+    // its tooltip and UI Automation name; not owned
+    Str plusTip;
     int selectedIdx = -1;
 
     // tracking state of which tab is highlighted etc.

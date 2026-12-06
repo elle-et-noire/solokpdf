@@ -151,7 +151,12 @@ static void SetPdfAnnotationButtonEnabledByIdx(MainWindow* win, int idx, bool is
 
 static void SetPdfAnnotationButtonSelectedByIdx(MainWindow* win, int idx, bool isSelected) {
     auto* ib = AsVirtIconButton(PdfAnnotationToolbarItemAt(win, idx));
-    if (!ib || ib->isSelected == isSelected) {
+    if (!ib) {
+        return;
+    }
+    // a button with a selected state is a toggle for screen readers
+    ib->isToggle = true;
+    if (ib->isSelected == isSelected) {
         return;
     }
     ib->isSelected = isSelected;
@@ -236,7 +241,11 @@ static void SetToolbarButtonCheckedByIdx(MainWindow* win, int idx, bool isChecke
     // a custom button with ToolbarText is a VirtButton, which has no
     // checked state (and is not a VirtIconButton)
     auto* ib = AsVirtIconButton(ToolbarItemAt(win, idx));
-    if (!ib || ib->isSelected == isChecked) {
+    if (!ib) {
+        return;
+    }
+    ib->isToggle = true;
+    if (ib->isSelected == isChecked) {
         return;
     }
     ib->isSelected = isChecked;
@@ -3393,6 +3402,7 @@ static void BuildToolbarLayout(MainWindow* win) {
             Edit* chapterEdit = ToolbarCreateLocationEdit(win, tb->platformFont);
             chapterEdit->SetVisibility(Visibility::Collapse);
             win->chapterEdit = chapterEdit;
+            HwndSetUiaName(chapterEdit->hwnd, Tr("Chapter"));
             box->AddChild(chapterEdit);
 
             auto* chapterTotal = new VirtText(StrL(" "), tb->platformFont);
@@ -3416,6 +3426,7 @@ static void BuildToolbarLayout(MainWindow* win) {
 
             Edit* pageEdit = ToolbarCreateLocationEdit(win, tb->platformFont);
             win->pageEdit = pageEdit;
+            HwndSetUiaName(pageEdit->hwnd, Tr("Page"));
             box->AddChild(pageEdit);
 
             auto* total = new VirtText(StrL(" "), tb->platformFont);

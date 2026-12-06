@@ -83,6 +83,9 @@ struct TabCtrl : VirtCtrl {
     Size GetIdealSize() override;
     void SetBounds(Rect) override;
     void Paint(VirtPaintCtx&) override;
+    Str UiaName() override;
+    bool UiaIsOn() override;
+    void UiaActivate() override;
     void OnMouseDown(VirtMouseEvent*);
     void OnMouseUp(VirtMouseEvent*);
     void OnGetTooltip(VirtTooltipEvent*);
@@ -96,6 +99,7 @@ TabCtrl::TabCtrl() {
     onMouseDown = MkMethod1<TabCtrl, VirtMouseEvent*, &TabCtrl::OnMouseDown>(this);
     onMouseUp = MkMethod1<TabCtrl, VirtMouseEvent*, &TabCtrl::OnMouseUp>(this);
     onGetTooltip = MkMethod1<TabCtrl, VirtTooltipEvent*, &TabCtrl::OnGetTooltip>(this);
+    uiaRole = VirtUiaRole::TabItem;
     closeBtn = new VirtCloseButton();
     closeBtn->onClick = MkMethod1<TabCtrl, VirtMouseEvent*, &TabCtrl::OnCloseClick>(this);
     closeBtn->visibility = Visibility::Collapse;
@@ -376,6 +380,14 @@ void TabCtrl::OnCloseClick(VirtMouseEvent*) {
     tabsCtrl->CloseTab(Idx());
 }
 
+Str TabCtrl::UiaName() {
+    return ti ? ti->text : Str();
+}
+
+bool TabCtrl::UiaIsOn() {
+    return IsSelected();
+}
+
 //--- TabsPlusBtn: the "+" after the tabs
 
 struct TabsPlusBtn : VirtCtrl {
@@ -571,6 +583,7 @@ void TabsCtrl::RebuildTabCtrls() {
     }
     plusBtn = new TabsPlusBtn();
     plusBtn->tabsCtrl = this;
+    plusBtn->SetTooltip(plusTip);
     AddChild(plusBtn);
 }
 
@@ -956,6 +969,16 @@ void TabsCtrl::OnTabMouseDown(TabCtrl* tab, VirtMouseEvent& ev) {
     SetCapture(hwnd);
 }
 
+// UI Automation's Select: a click without the drag that follows it
+void TabCtrl::UiaActivate() {
+    int idx = Idx();
+    if (idx < 0 || idx == tabsCtrl->selectedIdx || TriggerSelectionChanging(tabsCtrl)) {
+        return;
+    }
+    tabsCtrl->SetSelected(idx);
+    TriggerSelectionChanged(tabsCtrl);
+}
+
 void TabsCtrl::CloseTab(int idx) {
     if (!IsValidIdx(idx)) {
         return;
@@ -982,6 +1005,13 @@ LRESULT TabsCtrl::WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         HWND frame = GetAncestor(hwnd, GA_ROOT);
         if (frame && HwndGetForeground() == frame) {
             return MA_NOACTIVATE;
+        }
+    }
+    if (msg == WM_GETOBJECT) {
+        // the tabs and their ✕ are UI Automation elements (VirtUia.cpp)
+        LRESULT res = 0;
+        if (VirtTreeOnMessage(hwnd, vroot, msg, wp, lp, res)) {
+            return res;
         }
     }
     Point mousePos = {GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};

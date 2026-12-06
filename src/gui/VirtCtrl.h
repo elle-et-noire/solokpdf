@@ -41,9 +41,11 @@ enum VirtFlags : u32 {
     vwfSkipTabStop = 1 << 9,
 };
 
-// what UI Automation shows a virtual control as (VirtUia.cpp); None hides it
+// what UI Automation shows a virtual control as (VirtUia.cpp). None: a
+// clickable control is a Button, else no element; Hidden: never an element
 enum class VirtUiaRole : u8 {
     None,
+    Hidden,
     Button,
     Toggle,
     List,
@@ -51,6 +53,8 @@ enum class VirtUiaRole : u8 {
     ComboBox,
     Edit,
     Text,
+    Tab,
+    TabItem,
 };
 
 struct VirtUiaSource;
@@ -194,6 +198,12 @@ struct VirtCtrl : ILayout {
     virtual bool HitTest(Point ptLocal);
     // scroll containers return how much their content is scrolled
     virtual Point ScrollOffset();
+
+    // UI Automation (VirtUia.cpp): a name that changes with the control's
+    // content, a toggle's or item's on state, and what Invoke / Select does
+    virtual Str UiaName();
+    virtual bool UiaIsOn();
+    virtual void UiaActivate();
 
     // dispatch to on* handlers; return true to consume (stop bubbling)
     bool OnMouseDown(VirtMouseEvent&);
@@ -815,6 +825,8 @@ struct VirtIconButton : VirtCtrl {
     Pixmap* pixmapHover = nullptr;
     // a toggle button (match case, ...) draws bgColorSelected while on
     bool isSelected = false;
+    // isSelected is an on / off state: UI Automation shows a toggle
+    bool isToggle = false;
     // split button: a chevron on the right; click there fires onDropdown
     bool hasDropdown = false;
     // which half of a split button is hovered (action vs dropdown)
@@ -831,6 +843,7 @@ struct VirtIconButton : VirtCtrl {
 
     int DropdownDx() const;
     Size GetIdealSize() override;
+    bool UiaIsOn() override;
     void Paint(VirtPaintCtx&) override;
     void OnMouseEnter();
     void OnMouseLeave();

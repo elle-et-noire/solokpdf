@@ -726,11 +726,23 @@ bool EditIsModified(HWND hwnd) {
     return hwnd && Edit_GetModify(hwnd);
 }
 
+// set by the app (VirtUia.cpp), which provides the UI Automation elements
+void (*gHwndSetUiaName)(HWND, Str) = nullptr;
+
+// the name screen readers say for a control with no label
+void HwndSetUiaName(HWND hwnd, Str name) {
+    if (gHwndSetUiaName) {
+        gHwndSetUiaName(hwnd, name);
+    }
+}
+
+// the cue banner says what the field is for, so it is the field's name too
 void EditSetCueText(HWND hwnd, Str s) {
     if (!hwnd) {
         return;
     }
     Edit_SetCueBannerText(hwnd, CWStrTemp(s));
+    HwndSetUiaName(hwnd, s);
 }
 
 void EditSetMargins(HWND hwnd, int left, int right) {
@@ -856,6 +868,7 @@ void CbSetCueBanner(HWND hwnd, Str s) {
         return;
     }
     SendMessageW(hwnd, CB_SETCUEBANNER, 0, (LPARAM)CWStrTemp(s));
+    HwndSetUiaName(hwnd, s);
 }
 
 // how many items the drop-down list shows before it scrolls

@@ -142,6 +142,8 @@ void HwndScheduleRepaint(HWND hwnd);
 
 HWND HwndGetParent(HWND hwnd);
 TempStr HwndGetClassName(HWND hwnd);
+void HwndSetUiaName(HWND hwnd, Str name);
+extern void (*gHwndSetUiaName)(HWND, Str);
 void HwndDestroyWindowSafe(HWND* hwnd);
 void HwndSendCommand(HWND hwnd, int cmdId, LPARAM lp = 0);
 void HwndPostCommand(HWND hwnd, int cmdId, LPARAM lp = 0);

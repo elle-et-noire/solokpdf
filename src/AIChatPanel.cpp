@@ -3760,6 +3760,14 @@ static void SetPanelProvider(MainWindow* win, int providerId) {
     }
     if (win->aiChatOptionCombo) {
         win->aiChatOptionCombo->SetItemsSeqStrings(p->optionItems);
+        // the effort, sandbox or API it picks, by provider
+        Str what = Tr("Reasoning effort");
+        if (p->backend == AIChatBackend::Codex) {
+            what = Tr("Sandbox");
+        } else if (p->backend == AIChatBackend::CustomAPI) {
+            what = Tr("API");
+        }
+        HwndSetUiaName(win->aiChatOptionCombo->hwnd, what);
     }
     ApplyAIChatSettingsToUI(win);
     UpdateChatPageTheme(win);
@@ -3837,6 +3845,7 @@ void CreateAIChatPanel(MainWindow* win) {
         args.ctrlSurface = CtrlSurface::Chrome;
         win->aiChatSessionCombo = new DropDown();
         win->aiChatSessionCombo->Create(args);
+        HwndSetUiaName(win->aiChatSessionCombo->hwnd, Tr("Conversation"));
         win->aiChatSessionCombo->onSelectionChanged = MkFunc0(OnSessionComboChange, win);
     }
     {
@@ -3862,6 +3871,7 @@ void CreateAIChatPanel(MainWindow* win) {
         args.ctrlSurface = CtrlSurface::Chrome;
         win->aiChatProviderCombo = new DropDown();
         win->aiChatProviderCombo->Create(args);
+        HwndSetUiaName(win->aiChatProviderCombo->hwnd, Tr("AI provider"));
         win->aiChatProviderCombo->onSelectionChanged = MkFunc0(OnChatProviderChange, win);
         win->aiChatProviderCombo->onCloseUp = MkFunc0(SelectChatProvider, win);
         StrVec providers;
@@ -3882,10 +3892,12 @@ void CreateAIChatPanel(MainWindow* win) {
         args.ctrlSurface = CtrlSurface::Chrome;
         win->aiChatModelCombo = new DropDown();
         win->aiChatModelCombo->Create(args);
+        HwndSetUiaName(win->aiChatModelCombo->hwnd, Tr("Model"));
         win->aiChatModelCombo->onSelectionChanged = MkFunc0(OnChatModelChange, win);
 
         win->aiChatEffortCombo = new DropDown();
         win->aiChatEffortCombo->Create(args);
+        HwndSetUiaName(win->aiChatEffortCombo->hwnd, Tr("Reasoning effort"));
         win->aiChatEffortCombo->SetIsVisible(false);
         win->aiChatEffortCombo->onSelectionChanged = MkFunc0(OnCodexEffortChange, win);
     }
@@ -3904,6 +3916,7 @@ void CreateAIChatPanel(MainWindow* win) {
 
         win->aiChatApprovalCombo = new DropDown();
         win->aiChatApprovalCombo->Create(args);
+        HwndSetUiaName(win->aiChatApprovalCombo->hwnd, Tr("Approval"));
         win->aiChatApprovalCombo->onSelectionChanged = MkFunc0(OnChatApprovalChange, win);
         win->aiChatApprovalCombo->onCloseUp = MkFunc0(OnChatApprovalChange, win);
     }

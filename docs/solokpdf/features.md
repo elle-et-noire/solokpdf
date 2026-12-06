@@ -1024,6 +1024,15 @@ palette or Navigate Files closing. A contents or Advanced Settings value edit
 whose focus another app took gets it back once its window (the dialog, for
 Advanced Settings) is active again, as after a minimize (E146).
 
+## Screen readers
+
+Every control a screen reader can reach has a UI Automation name (ADR-043): toolbar buttons
+(toggles say on or off), the sidebar header's view buttons and Outline search, tabs (selected
+or not) and the + (tooltip New Tab), the find bar, notifications and their ✕, the selection
+toolbar, the Annotations list and cards, Home and AI Chat. A drawn control is named by its text
+or tooltip; a text field or drop-down by its placeholder, else by what it holds (Page, Model).
+Names keep the tooltip's shortcut (`Open (Ctrl + O)`). `uia-names` checks this.
+
 ## Count prefix
 
 `KeyScrollLineAmount` sets the vertical keyboard line step (default 48 px at

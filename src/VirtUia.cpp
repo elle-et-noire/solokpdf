@@ -11,10 +11,12 @@
 #include "gui/Gfx.h"
 #include "gui/VirtCtrl.h"
 #include "uia/Common.h"
+#include "Translations.h"
 #include "VirtUia.h"
 
 extern bool (*gVirtUiaGetObject)(VirtRoot*, WPARAM, LPARAM, LRESULT&);
 extern void (*gVirtUiaFree)(VirtRoot*);
+static void HwndSetUiaNameImpl(HWND hwnd, Str name);
 
 struct VirtUiaRootProvider : IRawElementProviderSimple, IRawElementProviderFragment, IRawElementProviderFragmentRoot {
     AtomicInt refs = 1;
@@ -159,6 +161,10 @@ static int ControlTypeOf(VirtUiaRole role) {
             return UIA_EditControlTypeId;
         case VirtUiaRole::Text:
             return UIA_TextControlTypeId;
+        case VirtUiaRole::Tab:
+            return UIA_TabControlTypeId;
+        case VirtUiaRole::TabItem:
+            return UIA_TabItemControlTypeId;
         default:
             return UIA_ButtonControlTypeId;
     }
@@ -168,14 +174,41 @@ static int ControlTypeOf(VirtUiaRole role) {
 
 // the name a control shows or says: set for UIA, its text, else its tooltip
 static Str CtrlName(VirtCtrl* w) {
-    if (len(w->uiaName) > 0) {
-        return w->uiaName;
+    Str name = w->UiaName();
+    if (len(name) > 0) {
+        return name;
     }
     VirtText* text = AsVirtText(w);
     if (text && len(text->s) > 0) {
         return text->s;
     }
-    return w->tooltip;
+    if (len(w->tooltip) > 0) {
+        return w->tooltip;
+    }
+    if (w->onGetTooltip.IsValid()) {
+        VirtTooltipEvent ev{.w = w};
+        w->onGetTooltip.Call(&ev);
+        if (len(ev.tip) > 0) {
+            return ev.tip;
+        }
+    }
+    // a ✕ says what it does
+    return AsVirtCloseButton(w) ? Tr("Close") : Str();
+}
+
+// the element a control is: its role, a toggle, else a button when a click does something
+static VirtUiaRole CtrlRole(VirtCtrl* w) {
+    VirtIconButton* ib = AsVirtIconButton(w);
+    if (w->uiaRole == VirtUiaRole::Hidden) {
+        return VirtUiaRole::None;
+    }
+    if (ib && ib->isToggle) {
+        return VirtUiaRole::Toggle;
+    }
+    if (w->uiaRole != VirtUiaRole::None) {
+        return w->uiaRole;
+    }
+    return w->onClick.IsValid() ? VirtUiaRole::Button : VirtUiaRole::None;
 }
 
 // part of the window a control is seen in: a scrolled box cuts it
@@ -191,17 +224,17 @@ static void CollectCtrl(VirtUiaSource* src, VirtCtrl* w, int parent, Rect clip, 
     }
 
     int self = parent;
-    if (w->uiaRole != VirtUiaRole::None) {
+    VirtUiaRole role = CtrlRole(w);
+    if (role != VirtUiaRole::None) {
         VirtUiaNode n;
-        n.role = w->uiaRole;
+        n.role = role;
         n.ctrl = w;
         n.parent = parent;
         n.name = CtrlName(w);
         n.rect = r;
         n.enabled = w->IsEnabled();
         n.focused = src->root->focused == w && ::GetFocus() == src->root->hwnd;
-        VirtIconButton* ib = AsVirtIconButton(w);
-        n.on = ib && ib->isSelected;
+        n.on = w->UiaIsOn();
         self = len(out);
         VecAppend(out, n);
         if (n.role == VirtUiaRole::List) {
@@ -301,17 +334,14 @@ void VirtUiaSource::Activate(const VirtUiaNode& node) {
         }
         return;
     }
-    if (!w->onClick.IsValid()) {
-        return;
-    }
-    VirtMouseEvent click{.target = w, .hit = w};
-    w->onClick.Call(&click);
+    w->UiaActivate();
 }
 
 static bool VirtUiaGetObject(VirtRoot* root, WPARAM wp, LPARAM lp, LRESULT& res) {
     if ((LONG)lp != UiaRootObjectId) {
         return false;
     }
+    EnableVirtUia(root);
     VirtUiaSource* src = root->uia;
     if (!src->provider) {
         src->provider = new VirtUiaRootProvider();
@@ -326,14 +356,20 @@ static void VirtUiaFree(VirtRoot* root) {
     delete root->uia;
 }
 
-// makes the root's controls UI Automation elements; the root owns `src`
+// every VirtRoot's controls are UI Automation elements, from the first request on
+void InitVirtUia() {
+    gVirtUiaGetObject = VirtUiaGetObject;
+    gVirtUiaFree = VirtUiaFree;
+    gHwndSetUiaName = HwndSetUiaNameImpl;
+}
+
+// gives the root's controls their elements from `src`, which the root owns
 void EnableVirtUia(VirtRoot* root, VirtUiaSource* src) {
     if (!root || root->uia) {
         delete src;
         return;
     }
-    gVirtUiaGetObject = VirtUiaGetObject;
-    gVirtUiaFree = VirtUiaFree;
+    InitVirtUia();
     if (!src) {
         src = new VirtUiaSource();
     }
@@ -344,19 +380,23 @@ void EnableVirtUia(VirtRoot* root, VirtUiaSource* src) {
 // PROPID_ACC_NAME from oleacc.h, which only declares it
 static const GUID kPropIdAccName = {0x608d3df8, 0x8128, 0x4aa7, {0xa4, 0x28, 0xf5, 0x5e, 0x49, 0x26, 0x72, 0x91}};
 
-// An edit's UIA element with a name: type, name and value; the window's host
-// provider gives the rest. Lives while the edit does
-struct EditUiaProvider : IRawElementProviderSimple, IValueProvider {
+// A native edit's or combo box's UIA element with a name: type, name, value
+// and a combo box's drop-down; the window's host provider gives the rest.
+// Lives while the control does
+struct NativeUiaProvider : IRawElementProviderSimple, IValueProvider, IExpandCollapseProvider {
     AtomicInt refs = 1;
-    // null once the edit is gone
+    // null once the control is gone
     HWND hwnd = nullptr;
+    bool isCombo = false;
     Str name; // owned
 
-    ~EditUiaProvider() { str::Free(name); }
+    ~NativeUiaProvider() { str::Free(name); }
 
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID id, void** out) override {
-        static const QITAB qit[] = {
-            QITABENT(EditUiaProvider, IRawElementProviderSimple), QITABENT(EditUiaProvider, IValueProvider), {nullptr}};
+        static const QITAB qit[] = {QITABENT(NativeUiaProvider, IRawElementProviderSimple),
+                                    QITABENT(NativeUiaProvider, IValueProvider),
+                                    QITABENT(NativeUiaProvider, IExpandCollapseProvider),
+                                    {nullptr}};
         return QISearch(this, qit, id, out);
     }
     ULONG STDMETHODCALLTYPE AddRef() override { return AtomicIntInc(&refs); }
@@ -371,8 +411,10 @@ struct EditUiaProvider : IRawElementProviderSimple, IValueProvider {
         if (!hwnd) return UIA_E_ELEMENTNOTAVAILABLE;
         if (id == UIA_ValuePatternId) {
             *out = static_cast<IValueProvider*>(this);
-            AddRef();
+        } else if (id == UIA_ExpandCollapsePatternId && isCombo) {
+            *out = static_cast<IExpandCollapseProvider*>(this);
         }
+        if (*out) AddRef();
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE GetPropertyValue(PROPERTYID id, VARIANT* out) override {
@@ -381,7 +423,7 @@ struct EditUiaProvider : IRawElementProviderSimple, IValueProvider {
         if (!hwnd) return UIA_E_ELEMENTNOTAVAILABLE;
         if (id == UIA_ControlTypePropertyId) {
             out->vt = VT_I4;
-            out->lVal = UIA_EditControlTypeId;
+            out->lVal = isCombo ? UIA_ComboBoxControlTypeId : UIA_EditControlTypeId;
         } else if (id == UIA_NamePropertyId) {
             return SetBstr(out, name);
         } else if (id == UIA_IsKeyboardFocusablePropertyId) {
@@ -393,9 +435,12 @@ struct EditUiaProvider : IRawElementProviderSimple, IValueProvider {
         return hwnd ? UiaHostProviderFromHwnd(hwnd, out) : UIA_E_ELEMENTNOTAVAILABLE;
     }
 
+    // IValueProvider: a combo box's value is its selection, changed through its list
     HRESULT STDMETHODCALLTYPE SetValue(LPCWSTR v) override {
         if (!hwnd) return UIA_E_ELEMENTNOTAVAILABLE;
-        if (!IsWindowEnabled(hwnd) || (GetWindowLongW(hwnd, GWL_STYLE) & ES_READONLY)) return UIA_E_ELEMENTNOTENABLED;
+        BOOL readOnly = TRUE;
+        get_IsReadOnly(&readOnly);
+        if (!IsWindowEnabled(hwnd) || readOnly) return UIA_E_ELEMENTNOTENABLED;
         SetWindowTextW(hwnd, v);
         return S_OK;
     }
@@ -412,20 +457,36 @@ struct EditUiaProvider : IRawElementProviderSimple, IValueProvider {
     HRESULT STDMETHODCALLTYPE get_IsReadOnly(BOOL* out) override {
         if (!out) return E_POINTER;
         if (!hwnd) return UIA_E_ELEMENTNOTAVAILABLE;
-        *out = (GetWindowLongW(hwnd, GWL_STYLE) & ES_READONLY) != 0;
+        *out = isCombo || (GetWindowLongW(hwnd, GWL_STYLE) & ES_READONLY) != 0;
+        return S_OK;
+    }
+
+    // IExpandCollapseProvider: a combo box's drop-down list
+    HRESULT STDMETHODCALLTYPE Expand() override { return ShowDropDown(TRUE); }
+    HRESULT STDMETHODCALLTYPE Collapse() override { return ShowDropDown(FALSE); }
+    HRESULT STDMETHODCALLTYPE get_ExpandCollapseState(ExpandCollapseState* out) override {
+        if (!out) return E_POINTER;
+        if (!hwnd) return UIA_E_ELEMENTNOTAVAILABLE;
+        bool open = SendMessageW(hwnd, CB_GETDROPPEDSTATE, 0, 0) != 0;
+        *out = open ? ExpandCollapseState_Expanded : ExpandCollapseState_Collapsed;
+        return S_OK;
+    }
+    HRESULT ShowDropDown(BOOL show) {
+        if (!hwnd) return UIA_E_ELEMENTNOTAVAILABLE;
+        SendMessageW(hwnd, CB_SHOWDROPDOWN, show, 0);
         return S_OK;
     }
 };
 
-constexpr UINT_PTR kEditUiaSubclassId = 0x56554941; // "VUIA"
+constexpr UINT_PTR kNativeUiaSubclassId = 0x56554941; // "VUIA"
 
-static LRESULT CALLBACK EditUiaProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR data) {
-    auto* provider = (EditUiaProvider*)data;
+static LRESULT CALLBACK NativeUiaProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR data) {
+    auto* provider = (NativeUiaProvider*)data;
     if (msg == WM_GETOBJECT && (LONG)lp == UiaRootObjectId) {
         return UiaReturnRawElementProvider(hwnd, wp, lp, provider);
     }
     if (msg == WM_NCDESTROY) {
-        RemoveWindowSubclass(hwnd, EditUiaProc, kEditUiaSubclassId);
+        RemoveWindowSubclass(hwnd, NativeUiaProc, kNativeUiaSubclassId);
         UiaReturnRawElementProvider(hwnd, 0, 0, nullptr);
         provider->hwnd = nullptr;
         provider->Release();
@@ -433,24 +494,38 @@ static LRESULT CALLBACK EditUiaProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, U
     return DefSubclassProc(hwnd, msg, wp, lp);
 }
 
+static void SetNativeUiaName(HWND hwnd, Str name, bool isCombo) {
+    DWORD_PTR data = 0;
+    if (GetWindowSubclass(hwnd, NativeUiaProc, kNativeUiaSubclassId, &data)) {
+        str::ReplaceWithCopy(&((NativeUiaProvider*)data)->name, name);
+        return;
+    }
+    auto* provider = new NativeUiaProvider();
+    provider->hwnd = hwnd;
+    provider->isCombo = isCombo;
+    provider->name = str::Dup(name);
+    SetWindowSubclass(hwnd, NativeUiaProc, kNativeUiaSubclassId, (DWORD_PTR)provider);
+}
+
 // Names a control that has no label: an edit's text is its value, not its
-// name. UIA gets an edit's name from our provider, MSAA from Dynamic Annotation.
+// name. UIA gets an edit's or combo box's name from our provider (an editable
+// combo box's edit too), MSAA from Dynamic Annotation.
 // UIA clients stopped seeing the annotated name in a process with a WebView2;
 // that WebView2 is the cause is an inference, not verified.
-void HwndSetUiaName(HWND hwnd, Str name) {
+static void HwndSetUiaNameImpl(HWND hwnd, Str name) {
     if (!hwnd) {
         return;
     }
-    // other controls (a combo box) keep their proxies; only MSAA gets the name
-    DWORD_PTR data = 0;
-    bool isEdit = str::EqI(HwndGetClassName(hwnd), StrL("Edit"));
-    if (isEdit && GetWindowSubclass(hwnd, EditUiaProc, kEditUiaSubclassId, &data)) {
-        str::ReplaceWithCopy(&((EditUiaProvider*)data)->name, name);
-    } else if (isEdit) {
-        auto* provider = new EditUiaProvider();
-        provider->hwnd = hwnd;
-        provider->name = str::Dup(name);
-        SetWindowSubclass(hwnd, EditUiaProc, kEditUiaSubclassId, (DWORD_PTR)provider);
+    Str cls = HwndGetClassName(hwnd);
+    bool isCombo = str::EqI(cls, StrL("ComboBox"));
+    if (isCombo) {
+        COMBOBOXINFO info{.cbSize = sizeof(COMBOBOXINFO)};
+        if (GetComboBoxInfo(hwnd, &info) && info.hwndItem && info.hwndItem != hwnd) {
+            SetNativeUiaName(info.hwndItem, name, false);
+        }
+    }
+    if (isCombo || str::EqI(cls, StrL("Edit"))) {
+        SetNativeUiaName(hwnd, name, isCombo);
     }
 
     IAccPropServices* props = nullptr;
@@ -602,7 +677,7 @@ HRESULT STDMETHODCALLTYPE VirtUiaElem::GetPatternProvider(PATTERNID id, IUnknown
         *out = static_cast<IToggleProvider*>(this);
     } else if (id == UIA_ValuePatternId && (role == VirtUiaRole::ComboBox || role == VirtUiaRole::Edit)) {
         *out = static_cast<IValueProvider*>(this);
-    } else if (id == UIA_SelectionItemPatternId && role == VirtUiaRole::ListItem) {
+    } else if (id == UIA_SelectionItemPatternId && (role == VirtUiaRole::ListItem || role == VirtUiaRole::TabItem)) {
         *out = static_cast<ISelectionItemProvider*>(this);
     }
     if (*out) AddRef();
@@ -633,7 +708,7 @@ HRESULT STDMETHODCALLTYPE VirtUiaElem::GetPropertyValue(PROPERTYID id, VARIANT* 
             }
             break;
         case UIA_SelectionItemIsSelectedPropertyId:
-            if (n.role == VirtUiaRole::ListItem) SetBool(out, n.on);
+            if (n.role == VirtUiaRole::ListItem || n.role == VirtUiaRole::TabItem) SetBool(out, n.on);
             break;
         case UIA_IsEnabledPropertyId:
             SetBool(out, n.enabled);

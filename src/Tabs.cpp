@@ -610,6 +610,9 @@ void CreateTabbar(MainWindow* win) {
     tabsCtrl->onContextMenu = MkFunc1(TabsContextMenu, tabsCtrl);
     tabsCtrl->onTabMigration = MkFunc1(MainWindowTabMigration, win);
     tabsCtrl->onPlusClick = MkFunc0<MainWindow>(OnTabsPlusClick, win);
+    tabsCtrl->uiaRole = VirtUiaRole::Tab;
+    tabsCtrl->SetUiaName(Tr("Tabs"));
+    tabsCtrl->plusTip = Tr("New Tab");
     tabsCtrl->Create(args);
     win->tabsCtrl = tabsCtrl;
     win->tabSelectionHistory = new Vec<WindowTab*>();

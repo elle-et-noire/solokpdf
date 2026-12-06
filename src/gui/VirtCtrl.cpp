@@ -195,6 +195,24 @@ Point VirtCtrl::ScrollOffset() {
     return {0, 0};
 }
 
+// the name set for UI Automation; VirtUia.cpp falls back to the text, then the tooltip
+Str VirtCtrl::UiaName() {
+    return uiaName;
+}
+
+bool VirtCtrl::UiaIsOn() {
+    return false;
+}
+
+// UI Automation's Invoke / Toggle: what a click does
+void VirtCtrl::UiaActivate() {
+    if (!onClick.IsValid()) {
+        return;
+    }
+    VirtMouseEvent click{.target = this, .hit = this};
+    onClick.Call(&click);
+}
+
 // Hit-test the ILayout subtree at ptWindow. Topmost (last) child wins.
 // Walks LayoutChildAt so containers like Table are included (AboutCtrl).
 // vhfIncludeDisabled also matches disabled-but-visible VirtCtrls so gray
@@ -3239,6 +3257,10 @@ VirtIconButton::VirtIconButton() {
     nColors = kColIconBtnCount;
 }
 
+bool VirtIconButton::UiaIsOn() {
+    return isSelected;
+}
+
 int VirtIconButton::DropdownDx() const {
     return hasDropdown ? DpiScale(12) : 0;
 }
@@ -4052,7 +4074,7 @@ bool VirtTreeOnMessage(HWND hwnd, VirtRoot* root, UINT msg, WPARAM wp, LPARAM lp
         return false;
     }
     if (msg == WM_GETOBJECT) {
-        return root->uia && gVirtUiaGetObject && gVirtUiaGetObject(root, wp, lp, res);
+        return gVirtUiaGetObject && gVirtUiaGetObject(root, wp, lp, res);
     }
     if (msg == WM_SETCURSOR) {
         Point pt = HwndGetCursorPos(hwnd);

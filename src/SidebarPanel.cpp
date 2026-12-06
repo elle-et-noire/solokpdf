@@ -679,6 +679,7 @@ static void UpdateViewIcons(SidebarPanel* p, int dpi) {
         SidebarView v = (SidebarView)i;
         StyleHeaderIcon(b, Str(ViewIcon(v)), dpi);
         b->isSelected = p->view == v && p->hosted;
+        b->isToggle = true;
         b->SetIsEnabled(IsSidebarViewAvailable(p->win, v));
         if (IsDocumentOnlyView(v)) {
             // only where it can be shown: other documents have no use for it
@@ -689,6 +690,7 @@ static void UpdateViewIcons(SidebarPanel* p, int dpi) {
     VirtIconButton* search = p->searchBtn;
     StyleHeaderIcon(search, Str(gIconSearch), dpi);
     search->isSelected = p->win->tocSearchShown;
+    search->isToggle = true;
     search->SetIsVisible(ShowsSearchBtn(p));
     search->Invalidate();
     p->headerStrut->dy = ChromeIconPx(dpi);

@@ -128,6 +128,7 @@ import { testit as sidebarOutlineSearch } from "./sidebar-outline-search.ts";
 import { testit as annotSidebar } from "./annot-sidebar.ts";
 import { testit as settingsLiveApply } from "./settings-live-apply.ts";
 import { testit as aiChatNarrowWrap } from "./ai-chat-narrow-wrap.ts";
+import { testit as uiaNames } from "./uia-names.ts";
 import { testit as aiChatTabFocus } from "./ai-chat-tab-focus.ts";
 import { testit as aiChatCodexAccess } from "./ai-chat-codex-access.ts";
 import { testit as aiChatPageText } from "./ai-chat-page-text.ts";
@@ -155,6 +156,7 @@ const tests: NamedTest[] = [
   ["annot-sidebar", annotSidebar],
   ["settings-live-apply", settingsLiveApply],
   ["ai-chat-narrow-wrap", aiChatNarrowWrap],
+  ["uia-names", uiaNames],
   ["ai-chat-tab-focus", aiChatTabFocus],
   ["ai-chat-codex-access", aiChatCodexAccess],
   ["ai-chat-page-text", aiChatPageText],

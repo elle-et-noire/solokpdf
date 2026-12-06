@@ -178,6 +178,7 @@ void FindBarWnd::CreateButtons() {
         b->padding = IconButtonPadding(DpiGet());
         b->SetTooltip(FindBarButtonTooltip(cmds[i]));
         b->onClick = MkFunc1(FindBarButtonClicked, this);
+        b->isToggle = cmds[i] == CmdFindToggleMatchCase || cmds[i] == CmdFindToggleMatchWholeWord;
         btns[i] = b;
     }
     UpdateButtonIcons();

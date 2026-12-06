@@ -121,6 +121,7 @@
 #include "FindWindow.h"
 #include "Translations.h"
 #include "uia/Provider.h"
+#include "VirtUia.h"
 #include "SumatraConfig.h"
 #include "AIChatCommon.h"
 #include "AIChatPanel.h"
@@ -17309,6 +17310,7 @@ int APIENTRY WinMain(_In_ HINSTANCE /*hInstance*/, _In_opt_ HINSTANCE /*hPrevIns
         logf("WinMain: OleInitialize() failed with 0x%08x\n", (uint)ole.hr);
     }
     InitAllCommonControls();
+    InitVirtUia();
     AutoGdiPlusShutdown gdiPlus(true);
 
     // when running a command-line tool (e.g. `info file.pdf`), keep logging off
