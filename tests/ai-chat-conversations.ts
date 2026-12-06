@@ -3,7 +3,17 @@ import { readFileSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { addChatPdf, clickChatSourceButton } from "./ai-chat-ui.ts";
 import { type ControlClient, ControlCommand, withControlledSumatra } from "./control.ts";
-import { APP_NAME, cmdId, EXE, makeTopBottomPdf, pollUntil, runStandalone, USE_NG, writeAppdata } from "./util.ts";
+import {
+  APP_NAME,
+  cmdId,
+  EXE,
+  makeTopBottomPdf,
+  pollUntil,
+  runStandalone,
+  SLOW_BUILD_FACTOR,
+  USE_NG,
+  writeAppdata,
+} from "./util.ts";
 import { canActivateTestFrame, clickAt, FRAME_CLASS, sendCommandSync } from "./win-automation.ts";
 import {
   enumChildWindows,
@@ -32,6 +42,8 @@ import {
 const BM_CLICK = 0x00f5;
 const EM_SETSEL = 0x00b1;
 const IDOK = 1;
+// a fresh -appdata makes WebView2 create its profile, which took over 8 s on a hosted runner
+const kWebViewStartMs = 30000;
 
 function visibleChild(parent: number, match: (hwnd: number) => boolean): number {
   let result = 0;
@@ -53,9 +65,7 @@ async function openChat(client: ControlClient, frame: number): Promise<number> {
   await pollUntil(
     () => chatResult(client, "document.querySelector('#chat') !== null"),
     (v) => v === true,
-    {
-      error: "Chat WebView did not initialize",
-    },
+    { timeoutMs: kWebViewStartMs * SLOW_BUILD_FACTOR, error: "Chat WebView did not initialize" },
   );
   return input;
 }
