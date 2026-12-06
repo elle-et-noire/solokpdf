@@ -783,7 +783,7 @@ annotation colors keep their own colors.
 | Dracula              | #bd93f9       | #413c57             |
 | Nebula               | #91ddff       | #232d44             |
 | Greeny               | #a2e53b       | #5e7a34             |
-| Choco                | #6c6cf0       | #3c2a44             |
+| Choco                | #c8864a       | #4a2812             |
 | Choco Navy           | #5fa8d3       | #193447             |
 | Purpy                | #c792ea       | #462f50             |
 | Purpy Slate          | #c792ea       | #3c354b             |
