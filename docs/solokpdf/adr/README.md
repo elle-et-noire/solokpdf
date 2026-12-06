@@ -42,6 +42,7 @@ SolokPDF Win32 版のエンジンの役割分担、文書の所有権、互換�
 | [ADR-033 設定画面を分類と行で示し、変更をその場で適用する](033-apply-settings-at-once.md)      | Accepted   |
 | [ADR-034 Claude Code を pdftoppm のない PATH で起動する](034-hide-pdftoppm-from-claude.md)     | Accepted   |
 | [ADR-035 文書の目次を Outline と呼ぶ](035-name-toc-outline.md)                                 | Accepted   |
+| [ADR-036 AI Chat の資料を 1 PDF 1 行で示し、送信を入力欄に置く](036-chat-pdf-rows.md)          | Accepted   |
 
 既存判断の根拠、見送り理由、検証結果と残件は[設計判断の棚卸し](inventory.md)を参照してください。
 
