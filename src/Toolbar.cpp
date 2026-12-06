@@ -332,21 +332,18 @@ static bool FitAnnotationTools(MainWindow*, int rowDx);
 static int ToolbarRowDx(int dx);
 static bool IsAnnotColorCmd(int cmdId);
 
-// The tools show whenever the document can take annotations (ADR-030, ADR-031)
 static void SetPdfAnnotationsToolbarVisible(MainWindow* win, bool visible) {
     ToolbarVirt* tb = win ? win->toolbarVirt : nullptr;
     if (!tb || !tb->buttonRow || tb->annotationsShown == visible) {
         return;
     }
     tb->annotationsShown = visible;
-    // fits the tools in the row; the height stays
     ToolbarSetHeight(win, ToolbarDyForWidth(win, HwndClientRect(win->hwndToolbar).dx));
     tb->host->Relayout();
     tb->host->Invalidate(true);
     ScheduleUiUpdate(win, kUiForceRelayout | kUiToolbarDirty);
 }
 
-// Home shows only the buttons that work without a document (ADR-027)
 static bool IsHomeToolbar(MainWindow* win) {
     return !win->IsDocLoaded() && (!win->CurrentTab() || win->IsCurrentTabAbout());
 }
@@ -407,9 +404,8 @@ void ToolbarUpdateStateForWindow(MainWindow* win, bool setButtonsVisibility) {
     }
 
     bool showPdfAnnotationsToolbar = ctx->supportsAnnots && !home;
-    // A placement mode (ink, shape, highlighter...) owns the page until it
-    // ends. Its tool shows selected and ends it (ADR-026). The other tools and
-    // their color drop-downs would act mid-mode, so they stay disabled.
+    // During a placement only its own tool stays enabled (ADR-026): the other
+    // tools and their color drop-downs would act mid-placement.
     int placingCmdId = IsPlacingAnnotation(win) ? OriginalCommandId(win->annotPlacement.cmdId) : 0;
     if (win->toolbarVirt && IsAnnotColorCmd(placingCmdId)) {
         win->toolbarVirt->colorToolCmdId = placingCmdId;
@@ -426,13 +422,12 @@ void ToolbarUpdateStateForWindow(MainWindow* win, bool setButtonsVisibility) {
             v = GetCommandVisibility(bi.cmdId, *ctx, CommandSurface::Toolbar);
         }
         bool remove = CommandShouldRemove(v);
-        // Save shows while there are edits to save (ADR-002, ADR-031)
+        // ADR-031
         if (bi.cmdId == CmdSaveAnnotations && !ctx->hasUnsavedAnnotations) {
             remove = true;
         }
         annotVisibilityChanged |= SetPdfAnnotationButtonHiddenByIdx(win, i, remove);
         bool placing = placingCmdId != 0 && OriginalCommandId(bi.cmdId) == placingCmdId;
-        // the color button follows the tool being placed
         bool colorOfPlacing = colorButton && win->toolbarVirt && win->toolbarVirt->colorToolCmdId == placingCmdId;
         bool modeAllows = placingCmdId == 0 || placing || colorOfPlacing;
         bool enabled = showPdfAnnotationsToolbar && modeAllows && !CommandShouldDisable(v) && !remove;
@@ -527,10 +522,8 @@ void ToolbarUpdateStateForWindow(MainWindow* win, bool setButtonsVisibility) {
     // lays the row out, so only once the main buttons have their visibility
     SetPdfAnnotationsToolbarVisible(win, showPdfAnnotationsToolbar);
     UpdateSidePanelButtons(win);
-    // the search button stays pressed while its flyout is open (ADR-029)
     SetToolbarButtonCheckedState(win, CmdFindFirst, IsFindBarVisible(win));
 
-    // the tool being placed takes the first place in the row
     if (win->hwndToolbar && FitAnnotationTools(win, ToolbarRowDx(HwndClientRect(win->hwndToolbar).dx))) {
         annotVisibilityChanged = true;
     }
@@ -675,8 +668,7 @@ static bool OverlayToolbarShouldShowForCursor(MainWindow* win) {
     Rect band(canvas.x, bandY, canvas.dx, tb.dy + my);
     bool inBand = band.Contains(Point(ptFrame.x, ptFrame.y));
 
-    // also keep shown while the cursor is over the toolbar window itself, or
-    // its drop-down, which goes when the toolbar hides
+    // its drop-down goes when the toolbar hides
     return inBand || ToolbarHost(win)->ContainsScreenPoint(pt) || ToolbarHoverDropdownContainsScreenPoint(win, pt);
 }
 
@@ -845,7 +837,6 @@ void UpdateToolbarPageText(MainWindow* win, int pageCount, bool updateOnly) {
     bool hasChapters = ShowChapterUi(win->ctrl);
     if (tb->pageLabel) {
         Str label = hasChapters ? Tr("Chapter:") : Tr("Page:");
-        // the grouped layout shows the page box and its total
         if (tb->grouped && !hasChapters) {
             label = StrL("");
         }
@@ -928,7 +919,6 @@ static void ApplyToolbarItemColors(VirtCtrl* w) {
     }
 }
 
-// the icon muted at rest, in the text color when hovered (ADR-029)
 static void SetToolbarIconPixmaps(VirtIconButton* ib, Str svg, int sz) {
     Color bg = TbBgColor();
     Color selBg = ThemeSelectionBg(bg);
@@ -938,8 +928,7 @@ static void SetToolbarIconPixmaps(VirtIconButton* ib, Str svg, int sz) {
     ib->pixmapSelected = GetCachedPixmapForSvg(svg, sz, sz, ThemeSelectionText(selBg, TbTextColor()), selBg);
 }
 
-// margin (DIP) between a button's hover / toggled fill and the bar's edges
-// and its neighbors, and the fill's corner diameter
+// insets (DIP) of a button's hover / toggled fill
 constexpr int kTbHighlightInsetX = 2;
 constexpr int kTbHighlightInsetY = 4;
 // a diameter, as FillRoundedRect takes it: the chrome's corners
@@ -949,7 +938,6 @@ static void ApplyToolbarItemShape(ToolbarVirt* tb, VirtCtrl* w) {
     int dx = DpiScale(kTbHighlightInsetX);
     int dy = DpiScale(kTbHighlightInsetY);
     if (tb->grouped) {
-        // the fill centered in its square cell
         dx = (tb->rowDy - tb->fillDx) / 2;
         dy = dx;
     }
@@ -1114,7 +1102,6 @@ TempStr ToolbarButtonsResultTemp(int* exitCodeOut) {
         }
     }
     out.Append(fmt("buttons=%d tooltipTools=%d\n", n, nTools));
-    // the grouped layout's metrics (ADR-029): cell (= row) and fill sides, icon size
     out.Append(fmt("metrics grouped=%d row=%d fill=%d icon=%d dpi=%d\n", tb->grouped ? 1 : 0, tb->rowDy, tb->fillDx,
                    tb->iconSize, DpiGetForHwnd(win->hwndToolbar)));
     int toolIdx = 0;
@@ -1201,8 +1188,6 @@ static bool IsAnnotTool(int cmdId) {
     return false;
 }
 
-// Picking a tool starts annotating: the editor loads now, and the color
-// button shows the tool's color from then on (ADR-029, ADR-031)
 static void PickAnnotTool(MainWindow* win, int cmdId) {
     if (!IsAnnotTool(cmdId)) {
         return;
@@ -1232,8 +1217,7 @@ static void OnToolbarButtonClicked(MainWindow* win, VirtMouseEvent* ev) {
         ev->didHandle = w->IsEnabled() && ShowToolbarButtonDropdown(win, cmdId);
         return;
     }
-    // during a placement mode only its own tool is enabled: clicking it ends
-    // the mode, as Esc does
+    // clicking the tool being placed ends the placement, as Esc does
     ToolbarVirt* tbv = win->toolbarVirt;
     if (tbv && IsPlacingAnnotation(win) && VecContains(tbv->annotationItems, w)) {
         if (ev->button != 1 && w->IsEnabled()) {
@@ -1283,7 +1267,7 @@ struct ToolbarHoverRow : VirtCtrl {
     Str shortcut;             // owned; empty when the command has no key
     PlatformFont* font = nullptr;
     int iconSize = 0;
-    // the one in use, e.g. the page layout: selected (ADR-026)
+    // the one in use, e.g. the page layout
     bool isCurrent = false;
 
     ToolbarHoverRow() = default;
@@ -1783,7 +1767,6 @@ static void OpenHoverDropdown(MainWindow* win, int cmdId) {
     tb->hoverPendingCmdId = 0;
     NoteHoverButtonMove(tb);
     host->SetPos(r, true);
-    // follows the toolbar when the frame moves, goes when the toolbar hides
     AnchorArgs anchorArgs;
     anchorArgs.anchor = tb->host->native;
     anchorArgs.dismiss = MkFunc0(HideToolbarHoverDropdown, win);
@@ -2054,8 +2037,6 @@ static void BuildSaveHoverMenu(MainWindow* win, ToolbarHoverBuildEvent* ev) {
 }
 
 #if defined(SOLOKPDF_PDFIUM)
-// The page view button's drop-down: the page layouts, the one in use marked,
-// and rotation
 static void BuildPageViewHoverMenu(MainWindow* win, ToolbarHoverBuildEvent* ev) {
     DocController* ctrl = win ? win->ctrl : nullptr;
     if (!ctrl) {
@@ -2168,8 +2149,6 @@ struct ToolbarColorSwatch : VirtCtrl {
     }
 };
 
-// The annotation tools' color button (ADR-029): a disc of the color the tool in
-// use makes annotations in. Its drop-down sets that color.
 struct ToolbarColorButton : VirtIconButton {
     MainWindow* win = nullptr;
 
@@ -2187,7 +2166,6 @@ struct ToolbarColorButton : VirtIconButton {
         int d = (iconPx * 3) / 4;
         Rect r = ctx.content;
         Rect disc{r.x + ((r.dx - d) / 2), r.y + ((r.dy - d) / 2), d, d};
-        // disabled, it's drawn in the disabled color, as the other icons are
         if (!enabled) {
             ctx.gfx->FillEllipse(disc, TbDisabledColor());
             return;
@@ -2209,7 +2187,6 @@ static void OnAnnotColorClicked(MainWindow* win, VirtMouseEvent* ev) {
     }
     SetAnnotPresetColor(sw->id, sw->col);
     if (ToolbarVirt* tb = win->toolbarVirt) {
-        // the color button shows the color just picked
         tb->colorToolCmdId = sw->id;
         tb->host->Invalidate(true);
     }
@@ -2528,7 +2505,6 @@ static void BuildAnnotColorsHoverMenu(MainWindow* win, ToolbarHoverBuildEvent* e
     if (!tb) {
         return;
     }
-    // the color button sets the color of the tool in use (ADR-029)
     int cmdId = ev->cmdId == AnnotColorMenuId ? tb->colorToolCmdId : ev->cmdId;
     if (!AnnotPresetColorSetting(cmdId)) {
         return;
@@ -2869,7 +2845,6 @@ static void PaintToolbarSeparator(VirtCustom* sep, VirtPaintCtx* ctx) {
     ctx->gfx->FillRect(line, TbEdgeColor());
 }
 
-// in the grouped layout a separator is a thin line, else a gap
 static VirtCtrl* MakeToolbarSeparator(ToolbarVirt* tb) {
     auto* sep = new VirtCustom();
     sep->idealSize = {DpiScale(12), tb->rowDy};
@@ -3022,7 +2997,6 @@ static void YieldToAnnotTools(ToolbarVirt* tb, VirtCtrl* w) {
     SetShown(w, false);
 }
 
-// shows the yielded buttons from the idx-th on as they were
 static void RestoreYielded(ToolbarVirt* tb, int idx) {
     for (int i = idx; i < len(tb->yieldedItems); i++) {
         const ToolbarYielded& y = tb->yieldedItems[i];
@@ -3067,8 +3041,7 @@ static void TidyYieldedSeparators(ToolbarVirt* tb) {
     }
 }
 
-// hides the next main buttons in kYieldToAnnotTools (kYieldGrouped); false
-// when none are left
+// false when none are left
 static bool YieldNextMainButtons(ToolbarVirt* tb, int& next) {
     const YieldPair* pairs = tb->grouped ? kYieldGrouped : kYieldToAnnotTools;
     int n = tb->grouped ? dimofi(kYieldGrouped) : dimofi(kYieldToAnnotTools);
@@ -3092,11 +3065,9 @@ static bool YieldNextMainButtons(ToolbarVirt* tb, int& next) {
     return false;
 }
 
-// The tools take what the main buttons leave of their last row, by
-// AnnotToolRank(); the overflow button offers the rest. Main buttons in
-// kYieldToAnnotTools make room for it, and for the tool in use or Save before
-// any other tool gives way (ADR-031). The row never grows, so the document
-// doesn't move. Returns true if any visibility changed.
+// Main buttons in kYieldToAnnotTools make room for the overflow button, and
+// for the tool in use or Save before any other tool gives way (ADR-031). The
+// row never grows, so the document doesn't move.
 static bool FitAnnotationTools(MainWindow* win, int rowDx) {
     ToolbarVirt* tb = win ? win->toolbarVirt : nullptr;
     if (!tb || !tb->buttonRow || !tb->annotationSep || !tb->annotationMore) {
@@ -3130,7 +3101,6 @@ static bool FitAnnotationTools(MainWindow* win, int rowDx) {
         }
     }
 
-    // the available tools, by rank
     Vec<int> order;
     for (int i = 0; i < len(tb->annotationItems); i++) {
         if (!HasToolbarButtonContent(gPdfAnnotationButtons[i]) || !tb->annotationAvailable[i]) {
@@ -3150,8 +3120,7 @@ static bool FitAnnotationTools(MainWindow* win, int rowDx) {
             ShowAnnotSeparators(tb);
             return row->MinIntrinsicHeight(rowDx) <= dy;
         };
-        // yields main buttons until the row fits; if they can't make it fit,
-        // none of them yield
+        // if yielding can't make the row fit, nothing yields
         auto yieldUntilFits = [&]() {
             int from = len(tb->yieldedItems);
             int fromYield = nextYield;
@@ -3189,7 +3158,6 @@ static bool FitAnnotationTools(MainWindow* win, int rowDx) {
             SetShown(tb->annotationMore, false);
             return false;
         };
-        // the tools from order[from] on, by rank, in the room the main buttons leave
         auto fillByRank = [&](int from) {
             SetShown(tb->annotationSep, ContentBeforeTools(tb));
             showTools(from, true);
@@ -3236,7 +3204,6 @@ static bool FitAnnotationTools(MainWindow* win, int rowDx) {
     return changed;
 }
 
-// the tools that didn't fit in the row, by name
 static void BuildAnnotMoreHoverMenu(MainWindow* win, ToolbarHoverBuildEvent* ev) {
     ToolbarVirt* tb = win ? win->toolbarVirt : nullptr;
     if (!tb) {
@@ -3281,13 +3248,11 @@ static void BuildToolbarLayout(MainWindow* win) {
     int pageGap = DpiScale(kTextPaddingRight) + DpiScale(kButtonSpacingX);
     int labelGap = DpiScale(kCtrlLabelGapDip);
     tb->rowDy = ToolbarRowDy(tb->iconSize);
-    // a layout with group spacers, like SolokPDF's default, is grouped (ADR-029)
     tb->grouped = false;
     for (int i = 0; i < gLayoutButtonsCount; i++) {
         tb->grouped |= gLayoutButtons[i].cmdId == ToolbarGroupId;
     }
     if (tb->grouped) {
-        // square cells, the icon centered (ADR-029)
         tb->fillDx = std::max(DpiScale(kTbFillDip), tb->iconSize + (2 * DpiScale(kTbFillPadDip)));
         tb->rowDy = tb->fillDx + DpiScale(kTbCellGapDip);
         cyPad = (tb->rowDy - tb->iconSize) / 2;
@@ -3301,8 +3266,7 @@ static void BuildToolbarLayout(MainWindow* win) {
     box->rtl = IsUIRtl();
     tb->buttonRow = box;
 
-    // the annotation tools follow in the same row (ADR-027): at the end of the
-    // center group, else of the row. FitAnnotationTools() shows the ones that fit
+    // FitAnnotationTools() shows the ones that fit
     auto addAnnotationTools = [&]() {
         tb->annotationToolsAt = len(tb->items);
         tb->annotationSep = MakeToolbarSeparator(tb);
@@ -3622,13 +3586,11 @@ void ToolbarPostCommand(MainWindow* win, int cmdId) {
     HwndPostCommand(win->hwndFrame, cmdId, commandPoint);
 }
 
-// the button row's width in a toolbar dx wide: less the Padding around it
 static int ToolbarRowDx(int dx) {
     return std::max(dx - 2 * DpiScale(kToolbarRowPadX), 1);
 }
 
-// Height of the toolbar dx wide: as many rows as the main buttons wrap onto.
-// Fits the annotation tools in that width too: they never add a row.
+// Fits the annotation tools too: they never add a row.
 int ToolbarDyForWidth(MainWindow* win, int dx) {
     ToolbarVirt* tb = win ? win->toolbarVirt : nullptr;
     if (!tb || !tb->buttonRow || dx <= 0) {
@@ -3722,7 +3684,6 @@ static void OnLocationEditChar(MainWindow* win, Edit::CharEvent* ev) {
     }
 }
 
-// the chrome's field (ADR-024), as the bookmarks' search box
 static Edit* ToolbarCreateLocationEdit(MainWindow* win, PlatformFont* font) {
     Edit::CreateArgs args;
     args.parent = win->hwndToolbar;

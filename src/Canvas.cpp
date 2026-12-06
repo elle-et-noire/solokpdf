@@ -1132,13 +1132,11 @@ static void HoverRetryLater(MainWindow* win) {
     SetTimer(win->hwndCanvas, kHoverRetryTimerID, kHoverRetryDelayMs, nullptr);
 }
 
-// the mouse-move hover met a busy page: it runs again at the cursor
 static void HoverMoveBusy(MainWindow* win) {
     win->hoverRetry.move = true;
     HoverRetryLater(win);
 }
 
-// The citation popup for canvas point pt, as the mouse moving there does.
 static void CitationHoverAt(MainWindow* win, DisplayModel* dm, Point pt) {
     int pageNo = -1;
     IPageElement* el = nullptr;
@@ -1156,11 +1154,9 @@ static void CitationHoverAt(MainWindow* win, DisplayModel* dm, Point pt) {
     }
 }
 
-// Hover effects of the mouse at canvas point pos: the annotation under it (its
-// mark) and the citation popup. A busy page keeps them as they are until the retry.
+// A busy page keeps the hover effects until the retry.
 static void HoverMoveAt(MainWindow* win, DisplayModel* dm, Point pos) {
     HoveredAnnotation prev = win->annotationUnderCursor;
-    // an annotation selected: hover marks only annotations
     Annotation* locked = AnnotationLockingMouse(win);
     if (locked) {
         Annotation* hit = nullptr;
@@ -1191,7 +1187,6 @@ static void HoverMoveAt(MainWindow* win, DisplayModel* dm, Point pos) {
     win->annotationUnderCursor = hover.annot;
     win->annotationUnderCursor.boundsPage = hover.pageNo;
     win->annotationUnderCursor.bounds = hover.bounds;
-    // leaving the canvas clears the hover
     if ((hover.annot || hover.pageNo > 0) && HwndIsCursorOverWindow(win->hwndCanvas)) {
         CanvasTrackMouseLeave(win);
     }
@@ -1199,8 +1194,7 @@ static void HoverMoveAt(MainWindow* win, DisplayModel* dm, Point pos) {
     CitationHoverAt(win, dm, pos);
 }
 
-// Opens the citation popup for the link at canvas point pt at once, as hovering
-// it does (TestRefHover). False: no internal link there.
+// False: no internal link there.
 bool ShowCitationAt(MainWindow* win, Point pt) {
     DisplayModel* dm = win->AsFixed();
     if (!dm) {
@@ -1738,8 +1732,6 @@ static void OnMouseLeftButtonDown(MainWindow* win, int x, int y, WPARAM key) {
         return;
     }
 
-    // a click on an annotation selects it, with no mode to enter (ADR-031).
-    // The highlighter only selects text: a click never picks an annotation
     Annotation* annot = ClickedAnnotation(win, dm, pt, key);
     if (annot && !AnnotationCanBeMoved(annot->type)) {
         // highlight / underline / squiggly / strike-out sit on text. A drag
@@ -3015,9 +3007,7 @@ static void InvalidateBarShadow(MainWindow* win, BarShadow* shadow) {
     InvalidateRect(win->hwndCanvas, &rc, FALSE);
 }
 
-// The bar moved to card (canvas coordinates; empty: hidden): repaint where its
-// shadow was and where it goes. Canvas coordinates don't change when the
-// frame moves, so dragging the window repaints nothing.
+// card is in canvas coordinates (empty: hidden), so a frame move repaints nothing
 void SetBarShadow(MainWindow* win, BarShadow* shadow, Rect card, int cornerRadius) {
     if (shadow->card == card && shadow->cornerRadius == cornerRadius) {
         return;
@@ -3036,7 +3026,6 @@ void PaintBarShadow(MainWindow* win, HDC hdc, BarShadow* shadow) {
     int dpi = DpiGetForHwnd(win->hwndCanvas);
     bool dark = !IsLightColor(ThemeCanvasColor());
     DropShadow style = BarShadowStyle(dpi, dark, shadow->cornerRadius);
-    // the pixmap depends on the card's size and corners, the DPI and the theme
     int key = (((dpi * 256) + shadow->cornerRadius) * 2) + (dark ? 1 : 0);
     Size size(shadow->card.dx, shadow->card.dy);
     if (!shadow->pixmap || shadow->pixmapCard != size || shadow->pixmapStyle != key) {
@@ -3661,7 +3650,6 @@ static void RefreshLinkHints(MainWindow* win) {
     ScheduleRepaint(win, 0);
 }
 
-// The lookups that met a busy page run again; one still busy asks for another retry.
 // The cursor's hovers only while it rests on the canvas, as Windows sends them.
 static void OnHoverRetry(MainWindow* win) {
     KillTimer(win->hwndCanvas, kHoverRetryTimerID);

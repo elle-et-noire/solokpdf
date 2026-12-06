@@ -123,7 +123,6 @@ static const Str kHomeBrandFont = StrL("Segoe UI Semibold");
 constexpr int kHomeBrandFontSize = 15;
 // the "Open..." link; full and cached layouts must agree
 constexpr int kHomeOpenFontSize = 13;
-// what the Open control's box takes around its icon and text
 constexpr int kHomeOpenPad = 8;
 constexpr int kHomeBrandStripeDx = 3;
 constexpr int kHomeBrandStripeDy = 16;
@@ -763,7 +762,6 @@ void ShowAboutWindow(MainWindow* win) {
     }
 
     auto* wnd = new AboutWnd();
-    // painted in the main window's background (DrawAbout)
     wnd->surface = WinSurface::Main;
     wnd->onWndProc = MkFunc1Void(AboutOnWndProc);
     CreateCustomArgs args;
@@ -854,7 +852,6 @@ constexpr int kThumbsBorderDx = 1;
 #define kThumbsProgressDy DpiScale(3)
 // the selection ring sits this far outside the page
 #define kThumbsSelectionGap DpiScale(4)
-// the hover tile reaches this far around the cell and caption
 #define kThumbsHoverPad DpiScale(8)
 #define kThumbsBottomBoxDy DpiScale(50)
 #define kHomeListThumbDx DpiScale(30)
@@ -1039,8 +1036,7 @@ struct HomeEntryCtrl : VirtCtrl {
 // keep keyboard selection in sync
 struct HomeEntriesCtrl : VirtCtrl {
     MainWindow* win = nullptr;
-    // entry the mouse is on, -1 for none. Drives the ✕ button and the hover
-    // fill; the keyboard selection does not follow it
+    // entry the mouse is on, -1 for none; the keyboard selection does not follow it
     int activeIdx = -1;
     const StrVec* filterWords = nullptr;
     Vec<u8>* highlighted = nullptr;
@@ -1887,13 +1883,11 @@ static void DrawHomeSelectionOutline(Gfx* gfx, const Rect& r, int radius) {
     DrawSelectionOutline(gfx, r, radius, DpiScale(2), ThemeSelectionEdgeOn(ThemeMainWindowBackgroundColor()));
 }
 
-// a selected entry's text takes the selection text color, as in the bookmarks
 static Color HomeEntryTextColor(Color fill, bool isSelected) {
     Color text = ThemeWindowTextColor();
     return isSelected ? ThemeSelectionText(fill, text) : text;
 }
 
-// muted text (path, page count), unless the selection changed the text color
 static Color HomeEntryMutedColor(Color fill, bool isSelected) {
     Color text = HomeEntryTextColor(fill, isSelected);
     return text == ThemeWindowTextColor() ? ThemeWindowDarkerTextColor() : text;
@@ -1934,7 +1928,6 @@ static bool HomeSearchHasFocus(MainWindow* win) {
     return win && win->homeSearch && GetFocus() == win->homeSearch->hwnd;
 }
 
-// entry under the mouse, -1 for none
 static int HomeHoverIdx(MainWindow* win) {
     HomeEntriesCtrl* entries = HomeEntries(win);
     return entries ? entries->activeIdx : -1;
@@ -2140,8 +2133,6 @@ TempStr HomeSelectionForWindowTemp(int* exitCodeOut, int winIdx) {
     Rect tipText = c.hasTip ? c.rcTipText : Rect{};
     TempStr header = fmt("vbar=%d logo=%s open=%s views=%s tipText=%s", HomeVScrollShown(win) ? 1 : 0,
                          RectCsvTemp(c.rcLogo), RectCsvTemp(open), RectCsvTemp(views), RectCsvTemp(tipText));
-    // whether the selected entry's outline is drawn, the entry under the mouse
-    // and the selected entry's outline rect in either view
     bool hasSel = sel >= 0 && sel < len(c.thumbs);
     int selShown = hasSel && !searchFocus ? 1 : 0;
     Rect selRect = hasSel ? HomeSelectionOutlineRect(c.thumbs[sel]) : Rect{};
@@ -2724,7 +2715,6 @@ static void ShowHomeAboutHover(MainWindow* win) {
     Rect pos{logoScreen.x + ((logoScreen.dx - box.dx) / 2), logoScreen.Bottom(), box.dx, box.dy};
     pos = ShiftRectToWorkArea(pos, win->hwndCanvas, true);
     host->SetPos(pos, true);
-    // moves with the canvas, goes with it or with Home
     AnchorArgs anchorArgs;
     anchorArgs.anchor = win->hwndCanvas;
     anchorArgs.dismiss = MkFunc0(HideHomeAboutHover, win);
@@ -2996,8 +2986,8 @@ static void HomePageSyncChrome(HomePageLayout& l) {
     od->text->SetBounds(l.openDoc->lastBounds);
 }
 
-// Hovered thumbnail's tile: its cell and caption, wide enough to hold the
-// selection ring. The page image is drawn over it, so it is never tinted.
+// Wide enough to hold the selection ring. The page image is drawn over it,
+// so it is never tinted.
 static Rect HomeHoverTileRect(const ThumbnailLayout& t) {
     Rect r = t.rcCell.Union(t.rcText);
     // less below, so it stays clear of the next row's tile
@@ -3021,9 +3011,8 @@ static void DrawHomePageLayout(HomePageLayout& l) {
     int selIdx = win->homePageSelIdx;
     bool showSel = !HomePageIsListView() && !HomeSearchHasFocus(win) && selIdx >= 0 && selIdx < nThumbs;
 
-    // hovered and selected thumbnails: a tile under the page and caption in
-    // the hover or selection color, clipped like the selection outline (issue
-    // #5978). Selected and hovered shows the selection.
+    // tiles are clipped like the selection outline (issue #5978); selected wins
+    // over hovered
     HomeEntriesCtrl* entries = HomeEntries(win);
     int hoverIdx = entries ? entries->activeIdx : -1;
     bool showHover = !HomePageIsListView() && hoverIdx >= 0 && hoverIdx < nThumbs && !(showSel && hoverIdx == selIdx);
@@ -3278,7 +3267,6 @@ static void HomeSelectFromSearchReturnCol(MainWindow* win) {
     win->homePageSelIdx = col;
 }
 
-// Update cached rectangles before measuring the selected entry's visibility.
 static void HomeSyncLayoutCacheScroll(MainWindow* win) {
     auto& c = HomeLayout(win);
     if (!c.valid || !win) {
@@ -3396,7 +3384,6 @@ Str HomePageFilePathAtTemp(MainWindow* win, int x, int y) {
     return str::DupTemp(e->filePath);
 }
 
-// Mouse over a file entry: update the highlight and buttons.
 bool HomePageOnHover(MainWindow* win, int x, int y) {
     HomeEntriesCtrl* entries = HomeEntries(win);
     if (!entries) {
@@ -3413,7 +3400,6 @@ bool HomePageOnHover(MainWindow* win, int x, int y) {
     return true;
 }
 
-// A right-click on a file entry selects it, as a left click does.
 void HomePageSelectAt(MainWindow* win, int x, int y) {
     if (!HomePageOnHover(win, x, y)) {
         return;

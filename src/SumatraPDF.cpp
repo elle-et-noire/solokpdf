@@ -2538,7 +2538,6 @@ static bool IsSameDocument(MainWindow* win, WindowTab* tab, DocController* ctrl,
            tab->ctrl == ctrl && tab->GetEngine() == engine;
 }
 
-// Keep the pending-input check and commit order in one place.
 static const struct TabInput {
     bool (*active)(MainWindow*);
     void (*commit)(MainWindow*);
@@ -2894,7 +2893,6 @@ static void CreateFrameLayout(MainWindow* win) {
     FrameSyncSplitters(win);
 }
 
-// the side panels' splitters take the panels' color
 static void UpdateChromeSplitters(MainWindow* win) {
     Color bg = ThemeChromeColor();
     Color hover = ThemeHoverColorOn(bg);
@@ -5182,7 +5180,6 @@ static void CloseDocumentInCurrentTab(MainWindow* win, bool keepUIEnabled, bool 
     }
 
     if (!keepUIEnabled) {
-        // the window is Home now: its sidebar shows Favorites or nothing
         ApplySidebarPanels(win);
         ToolbarUpdateStateForWindow(win, true);
         UpdateToolbarPageText(win, 0);
@@ -6034,7 +6031,6 @@ void CloseWindow(MainWindow* win, bool quitIfLast, bool forceClose) {
             return;
         }
     }
-    // Favorites shown with the last document stay shown on Home
     if (lastWindow && !quitIfLast && IsSidebarViewShown(win, SidebarView::Favorites)) {
         win->homeSidebarVisible = true;
     }
@@ -6188,7 +6184,6 @@ static void SaveCurrentFileAs(MainWindow* win) {
     // picks a reasonable default (in particular, we don't want this
     // in plugin mode, which is likely the main reason for saving as...)
 
-    // The modal reentry test uses the Explorer-style file dialog protocol.
     if (gForTesting && GetEnvironmentVariableW(L"SOLOKPDF_TEST_EXPLORER_DIALOG", nullptr, 0) > 0) {
         ofn.Flags |= OFN_EXPLORER | OFN_ENABLEHOOK;
         ofn.lpfnHook = TestSaveDialogHook;
@@ -7453,7 +7448,6 @@ static int SidePanelMinDx() {
     return DpiScale(kSidebarMinDx);
 }
 
-// what the side panels have next to the document's minimum
 static int SidePanelsRoom(int frameDx) {
     return std::max(frameDx - MinDocCanvasDx(frameDx) - 2 * kSplitterDx, 0);
 }
@@ -7478,7 +7472,6 @@ SidePanel SidePanelGivingWay(MainWindow* win, int frameDx) {
     return ui.sidePanelLast == SidePanel::AiChat ? SidePanel::Sidebar : SidePanel::AiChat;
 }
 
-// the toolbar's sidebar and AI Chat buttons show whether those are open (ADR-029)
 void UpdateSidePanelButtons(MainWindow* win) {
     const MainWindow::UIState& ui = win->uiState;
     WindowTab* cur = win->CurrentTab();
@@ -7575,7 +7568,6 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
         SidePanel givesWay = SidePanelGivingWay(win, rc.dx);
         bool sideVis = !favAsTab && ui.sidebarVisible && givesWay != SidePanel::Sidebar;
         bool aiVis = !favAsTab && ui.aiChatVisible && givesWay != SidePanel::AiChat;
-        // a floating sidebar has no splitter and shows only when revealed
         bool floats = SidebarFloats(win);
         bool panelShown = !floats || win->sidebarOverlayShown;
         win->sidebarSplitter->SetIsVisible(sideVis && !floats);
@@ -8164,7 +8156,6 @@ static void ApplyMainWindowDpiChromeRefresh(MainWindow* win, HWND hwnd) {
     win->uiState.layout = {};
     RelayoutFrame(win, true, -1);
     RelayoutCaption(win);
-    // on the recreated toolbar's search icon
     FindBarReposition(win);
 
     MainWindowRerender(win, true);
@@ -8849,13 +8840,12 @@ void ExitFullScreen(MainWindow* win) {
     EndFrameRedrawSuppression(win);
 }
 
-// one stop of the frame's Tab ring: a window, or a virtual control in one
 struct FrameFocusStop {
     HWND hwnd = nullptr;
     VirtCtrl* vwnd = nullptr;
 };
 
-// the stop that has the focus, -1 if none; a combo's inner edit counts as the combo
+// a combo's inner edit counts as the combo
 static int FocusedStopIdx(MainWindow* win, Vec<FrameFocusStop>& ring) {
     HWND focus = GetFocus();
     VirtCtrl* virtFocus = AIChatVirtFocus(win);
@@ -8903,7 +8893,6 @@ void AdvanceFocus(MainWindow* win) {
         VecAppend(ring, ts.vwnd ? FrameFocusStop{win->hwndAiChatBox, ts.vwnd} : FrameFocusStop{ts.ctrl->hwnd});
     }
 
-    // not in the ring: start at the beginning
     int n = len(ring);
     int i = FocusedStopIdx(win, ring);
     if (i < 0) {
@@ -9411,10 +9400,8 @@ static void AdjustFrameForSidebar(MainWindow* win, bool show) {
     MoveFrameForSidebar(hwnd, wr);
 }
 
-// Records whether the sidebar is to show and schedules the deferred update,
-// which shows/hides it and relayouts (see FrameUpdateUi). The sidebar shows the
-// current tab's view (WindowTab::sidebarView); one the document can't show
-// (bookmarks of a PDF without any) stays hidden but remembered
+// Deferred: FrameUpdateUi shows/hides the sidebar. A view the document can't
+// show (bookmarks of a PDF without any) stays hidden but remembered
 void SetTocVisibility(MainWindow* win, bool visible, SidebarResizeFrame resizeFrame) {
     WindowTab* tab = win->CurrentTab();
     SidebarPanel* panel = win->sidebarPanel;
@@ -9427,7 +9414,6 @@ void SetTocVisibility(MainWindow* win, bool visible, SidebarResizeFrame resizeFr
     bool available = IsSidebarViewAvailable(win, view);
     visible = visible && available && !win->InBlankPresentation();
 
-    // the bookmarks tree is loaded when the sidebar shows it
     if (visible && view == SidebarView::Bookmarks) {
         LoadTocTree(win);
         visible = win->tocLoaded;
@@ -9944,7 +9930,6 @@ void ApplyMenuBarVisibility(MainWindow* win) {
     }
 }
 
-// Apply settings that need work beyond the window refresh.
 void ApplyChangedSettingsAndRelayout(const SettingsApplyState& before) {
     Settings* p = gSettings;
 
@@ -13275,7 +13260,6 @@ static void DrawCaptionIcon(MainWindow* win, HDC hdc, const char* svg, Rect rc, 
     delete gfx;
 }
 
-// muted at rest, as the toolbar's icons (ADR-029)
 static Color CaptionIconColor(Color bg, bool hot) {
     Color rest = ThemeMutedTextOn(bg);
 #if !defined(SOLOKPDF_PDFIUM)
@@ -13371,7 +13355,6 @@ static void DrawCaptionButton(MainWindow* win, HDC hdc, ButtonInfo* bi) {
         if (win->isMenuOpen) {
             stateId = CBS_PUSHED;
         }
-        // same hover / pressed colors as the caption buttons beside it
         Color bgc = ThemeTabStripColor();
         if (CBS_PUSHED == stateId) {
             bgc = ThemePressedColorOn(bgc);
@@ -13954,7 +13937,6 @@ static HWND SidebarOverlayEdge(MainWindow* win) {
     return win->hwndSidebarOverlayEdge;
 }
 
-// places the panel in the floating sidebar's column, or hides it
 static void PlaceSidebarOverlay(MainWindow* win) {
     Rect col = win->sidebarOverlayRc;
     HWND edge = SidebarOverlayEdge(win);
