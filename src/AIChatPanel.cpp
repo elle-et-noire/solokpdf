@@ -1508,7 +1508,8 @@ static AIChatSourceRow* NewChatSourceRow(MainWindow* win) {
     SendMessageW(row->range->hwnd, EM_SETLIMITTEXT, kAIChatRangeChars, 0);
     row->range->onTextChanged = MkFunc0(SetChatSourceRange, row);
     row->range->onFocus = MkFunc0(ShowChatSourceRow, row);
-    HwndSetUiaName(row->range->hwnd, StrL("Pages"));
+    // the placeholder is the default page, so it can't name the field
+    EditSetUiaName(row->range, StrL("Pages"));
     ApplyCtrlColors(row->range);
     DarkModeApplyToChildControls(win->hwndAiChatBox);
 

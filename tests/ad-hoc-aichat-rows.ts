@@ -55,9 +55,10 @@ async function checkUiaNames(client: ControlClient, panel: number): Promise<void
   hasUia(elems, "Button", "Send");
   // the page range is a native edit, named through the panel's UIA root
   await chatPdfRange(client, panel, 0);
+  const list = elems.map((e) => `${e.type}|${e.name}|${e.state}`).join("\n");
   assert.ok(
     elems.some((e) => e.name === "Pages"),
-    `${kTag}: no UI Automation element named Pages`,
+    `${kTag}: no UI Automation element named Pages in:\n${list}`,
   );
 }
 

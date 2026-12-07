@@ -761,6 +761,7 @@ int EditGetTextLen(Edit*);
 void EditSetModified(Edit*, bool);
 bool EditIsModified(Edit*);
 void EditSetCueText(Edit*, Str);
+void EditSetUiaName(Edit*, Str);
 void EditSetMargins(Edit*, int left, int right);
 void EditSetNumbersOnly(Edit*, bool);
 void EditSetPasswordVisible(Edit*, bool);
@@ -842,6 +843,8 @@ struct Edit : ControlBase {
     bool selectAllOnFocus = false;
     bool delaySelectAll = false;
     Str cueText;
+    // the name screen readers say when the placeholder is a value, not a label
+    Str uiaName;
     Color cueColor = kColorUnset;
     // when set, shown instead of the edit's own I-beam (see SetCursorId)
     LPWSTR cursorId = nullptr;

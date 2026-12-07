@@ -61,6 +61,18 @@ void EditSetCueText(Edit* e, Str s) {
     }
     str::ReplaceWithCopy(&e->cueText, s);
     EditSetCueText(HwndOf(e), e->cueText);
+    if (len(e->uiaName) > 0) {
+        HwndSetUiaName(HwndOf(e), e->uiaName);
+    }
+}
+
+// names the field for screen readers; later placeholders don't rename it
+void EditSetUiaName(Edit* e, Str name) {
+    if (!e) {
+        return;
+    }
+    str::ReplaceWithCopy(&e->uiaName, name);
+    HwndSetUiaName(HwndOf(e), e->uiaName);
 }
 
 void EditSetMargins(Edit* e, int left, int right) {
@@ -124,6 +136,7 @@ Edit::Edit() {
 
 Edit::~Edit() {
     str::Free(cueText);
+    str::Free(uiaName);
     // DeleteObject(bgBrush);
 }
 
