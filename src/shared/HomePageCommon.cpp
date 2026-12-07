@@ -352,7 +352,7 @@ You can [merge PDFs](Help/Merge-PDFs) and [reorder pages](Help/Reorder-PDF-pages
 You can [split a PDF](Help/Split-a-PDF).
 You can [redact a PDF](Help/Redact-a-PDF).
 You can [present a PDF](Help/Present-a-PDF) full screen.
-You can [use SumatraPDF with LaTeX](Help/LaTeX-integration) for forward and inverse search.
+You can [use SolokPDF with LaTeX](Help/LaTeX-integration) for forward and inverse search.
 You can [read comics and manga](Help/Comics-and-manga) right to left.
 You can [bookmark pages as favorites](Help/Managing-favorites).
 You can [chat with AI about a document](Help/AI-Chat-with-document).
