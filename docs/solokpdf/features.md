@@ -232,8 +232,8 @@ Debug and prerelease builds also show Debug.
   group markup and notes, then a color button: a disc of the color the tool
   in use makes annotations in, whose drop-down sets it. Save shows while
   there are edits to save, and its tooltip names the document it writes to.
-  Undo and Redo are in the Edit menu, not on the toolbar. Tools that don't
-  fit go in a ⌄ drop-down, Save and the most used first. The tools take only
+  Undo and Redo are Ctrl+Z and Ctrl+Shift+Z and in the command palette,
+  not on the toolbar. Tools that don't fit go in a ⌄ drop-down, Save and the most used first. The tools take only
   the room the main buttons leave, except for the ⌄, which a main button
   makes room for when any tool is hidden, and for the tool being placed or,
   with none, Save, which main buttons give way to in ADR-013's order before
