@@ -231,11 +231,24 @@ static void LoadConversations() {
     }
 }
 
+// the input of the last dropped unsent conversation, for the next new one
+static AIChatDraft gUnsentDraft;
+
+static void FreeUnsentDraft() {
+    str::Free(gUnsentDraft.text);
+    delete gUnsentDraft.images;
+    gUnsentDraft = {};
+}
+
 static AIChatTabState* NewConversation(int provider) {
     auto* chat = new AIChatTabState();
     chat->provider = provider;
     chat->conversationId = str::Dup(AIChatGenerateSessionIdTemp());
     chat->workingDir = str::Dup(ChatDirectoryTemp(chat->conversationId));
+    if (gUnsentDraft.text || gUnsentDraft.images) {
+        VecAppend(chat->drafts, gUnsentDraft);
+        gUnsentDraft = {};
+    }
     VecAppend(gChatConversations, chat);
     return chat;
 }
@@ -257,6 +270,7 @@ void ShutdownAIChatForMainWindow(MainWindow* win) {
     }
     VecReset(gChatConversations);
     gChatConversationsLoaded = false;
+    FreeUnsentDraft();
 }
 
 // The chat page with its theme in place: the WebView shows on load, before the
@@ -424,12 +438,21 @@ static bool IsUnsentChat(AIChatTabState* chat) {
     return chat && !ChatIsWorking(chat) && !ChatHasQuestion(chat);
 }
 
-// An unsent conversation, its draft and PDFs included, ends when no panel
-// shows it, so empty conversations never pile up (ADR-023).
+// An unsent conversation, its PDFs included, ends when no panel shows it, so
+// empty conversations never pile up; its input goes to the next new one (ADR-023).
 static void DropUnsentChat(AIChatTabState* chat) {
     if (!IsUnsentChat(chat)) return;
     for (auto* win : gWindows) {
         if (CurrentChat(win) == chat) return;
+    }
+    for (auto& draft : chat->drafts) {
+        if (len(draft.text) == 0 && !draft.images) continue;
+        FreeUnsentDraft();
+        gUnsentDraft.text = draft.text;
+        gUnsentDraft.images = draft.images;
+        draft.text = {};
+        draft.images = nullptr;
+        break;
     }
     VecRemove(gChatConversations, chat);
     chat->CloseProcess(AIChatTabState::ProcessClose::Terminate);

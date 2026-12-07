@@ -163,14 +163,20 @@ export async function testit(): Promise<void> {
           error: "First response did not finish",
         });
         assert.deepEqual(chatSessions(panel), { items: ["Without a PDF"], selected: "Without a PDF" });
-        // leaving an unsent conversation drops it
+        // leaving an unsent conversation drops it; the next new one gets its input
         sendCommandSync(frame, cmdId("CmdAIChatNewConversation"));
         assert.deepEqual(chatSessions(panel), {
           items: ["Without a PDF", "New conversation"],
           selected: "New conversation",
         });
+        sendText(input, "Left draft");
         selectChatSession(panel, "Without a PDF");
         assert.deepEqual(chatSessions(panel), { items: ["Without a PDF"], selected: "Without a PDF" });
+        assert.equal(getControlText(input), "");
+        sendCommandSync(frame, cmdId("CmdAIChatNewConversation"));
+        assert.equal(getControlText(input), "Left draft");
+        sendText(input, "");
+        selectChatSession(panel, "Without a PDF");
       },
       ["-appdata", appdata],
     );

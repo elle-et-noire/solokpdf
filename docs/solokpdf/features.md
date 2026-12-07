@@ -84,7 +84,8 @@ Debug and prerelease builds also show Debug.
   bottom edge.
 - A conversation without a sent question shows in the drop-down only while
   a panel shows it, as "New conversation", and is not saved. Leaving it
-  discards it with its draft and PDFs; **New conversation** on it keeps it.
+  discards it with its PDFs; its input text and images go to the next new
+  conversation. **New conversation** on it keeps it.
 - **+** below the input adds an open PDF to the next question. Each PDF gets
   one row above the input: its name, then icon toggles for **Path** (link),
   **Page no.** (#), **Text** and **Image**, and **×** to remove it. A toggle

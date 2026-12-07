@@ -80,7 +80,7 @@ A message's copy button, or `Ctrl + C` on selected text, copies the Markdown sou
 
 ## Manage conversations
 
-- The conversation drop-down switches conversations and shows the current one's title. **New conversation** starts one; a conversation without a sent question isn't saved.
+- The conversation drop-down switches conversations and shows the current one's title. **New conversation** starts one; a conversation without a sent question isn't saved. Leaving it keeps what you typed for the next new conversation.
 - **Rename** (`CmdAIChatRename`) names it.
 - **Details…** (`CmdAIChatDetails`) shows the attachments, the permissions and the working folder. Each new conversation has its own working folder.
 
