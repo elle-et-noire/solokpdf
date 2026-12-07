@@ -63,6 +63,8 @@ import { testit as issue6269 } from "./issue-6269.ts";
 import { testit as lastTabState } from "./ad-hoc-b65-last-tab.ts";
 import { testit as menuOwner } from "./ad-hoc-b65-menu-owner.ts";
 import { testit as menuLayout } from "./solok-menu-layout.ts";
+import { testit as lintManual } from "./lint-manual.ts";
+import { testit as manualHelp } from "./solok-manual.ts";
 import { testit as rtlToast } from "./issue-6113.ts";
 import { testit as homeFocusB71 } from "./ad-hoc-b71-home-focus.ts";
 import { testit as homeFocusHover } from "./ad-hoc-e88-home-focus-hover.ts";
@@ -143,6 +145,8 @@ import { testit as upstreamD14 } from "./ad-hoc-pdfium-d14.ts";
 
 const tests: NamedTest[] = [
   ["solok-menu-layout", menuLayout],
+  ["lint-manual", lintManual],
+  ["solok-manual", manualHelp],
   ["ad-hoc-pdfium-source-lifetime", sourceLifetime],
   ["lint-app-input", lintAppInput],
   ["ai-chat-conversations", aiChatConversations],

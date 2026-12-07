@@ -1506,6 +1506,7 @@ static const struct {
     {StrL("LaTeX-integration"), StrL("LaTeX")},
     {StrL("Run-PDF-script"), StrL("PDF-tools#run-a-pdf-script")},
     {StrL("AI-Chat-with-document"), StrL("AI-Chat")},
+    {StrL("AI-chat"), StrL("AI-Chat#custom-ai")},
     {StrL("Customize-keyboard-shortcuts"), StrL("Hotkeys-and-command-palette#assign-a-key")},
     {StrL("Customize-toolbar"), StrL("Settings#customize-the-toolbar")},
     {StrL("Tool-x-extract-text-from-pdf"), StrL("PDF-tools#extract-text")},

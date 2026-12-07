@@ -51,6 +51,7 @@ SolokPDF Win32 版のエンジンの役割分担、文書の所有権、互換�
 | [ADR-042 狭い窓では AI Chat を本文の下に置く](042-chat-below-in-narrow-window.md)                              | Accepted   |
 | [ADR-043 操作できる部品はすべてスクリーンリーダーに名前で示す](043-name-every-control-for-screen-readers.md)   | Accepted   |
 | [ADR-044 インストーラーとアンインストーラーをアプリのテーマで描く](044-theme-installer-like-app.md)            | Accepted   |
+| [ADR-045 SolokPDF のマニュアルをこのリポジトリに置き、アプリに埋め込む](045-embed-solokpdf-manual.md)          | Accepted   |
 
 既存判断の根拠、見送り理由、検証結果と残件は[設計判断の棚卸し](inventory.md)を参照してください。
 
