@@ -3,9 +3,10 @@
 // must survive a menu rebuild, and invoking it must open that file.
 // SolokPDF opens history from Home and uses Ctrl+Shift+T for closed tabs.
 import assert from "node:assert/strict";
+import { copyFileSync, readFileSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 import { ControlCommand, waitForHome, type ControlClient } from "./control.ts";
-import { APP_NAME, ROOT, USE_NG, cmdId, runStandalone } from "./util.ts";
+import { APP_NAME, ROOT, USE_NG, cmdId, pollUntil, runStandalone, tmpPath } from "./util.ts";
 import {
   findCanvas,
   findChildByClass,
@@ -19,13 +20,14 @@ import {
   getMenuItemCount,
   getMenuItemId,
   getMenuItemText,
+  getControlText,
   getFocusedHwnd,
   getPopupMenuHandle,
   postMessage,
   sendMessage,
-  sendText,
   VK_ESCAPE,
   VK_RETURN,
+  WM_CHAR,
   WM_KEYDOWN,
 } from "./winapi.ts";
 
@@ -77,7 +79,7 @@ async function fileMenuIds(
   return ids;
 }
 
-async function checkSolokHistory(frame: number, client: ControlClient): Promise<void> {
+async function checkSolokHistory(frame: number, client: ControlClient, recent: string, log: string): Promise<void> {
   assert.deepEqual(await fileMenuIds(frame, ["issue-1189", "issue-3219"], client), [0, 0]);
 
   const press = async (mods: string[], wait: () => Promise<unknown>) => {
@@ -98,21 +100,62 @@ async function checkSolokHistory(frame: number, client: ControlClient): Promise<
   const canvas = findCanvas(frame);
   const edit = findChildByClass(canvas, "Edit");
   assert.ok(edit, "Home search is missing");
-  sendText(edit, "issue-3219");
+  await client.request(ControlCommand.TestFocusState, ["activate"]);
+  postMessage(canvas, WM_KEYDOWN, "F".charCodeAt(0), 0);
+  await pollUntil(
+    () => getControlText(edit).toLowerCase(),
+    (s) => s === "f",
+    {
+      error: "a printable shortcut did not reach Home search",
+    },
+  );
+  await pressKey(edit, VK_ESCAPE, 0);
+  await pollUntil(
+    () => getFocusedHwnd(frame),
+    (hwnd) => hwnd === canvas,
+    {
+      error: "Esc in search did not return to Home",
+    },
+  );
+  sendMessage(canvas, WM_CHAR, "i".charCodeAt(0), 0);
+  assert.equal(getFocusedHwnd(frame), edit, "typing on Home did not focus search");
+  for (const ch of "ssue-3219.pdf") sendMessage(edit, WM_CHAR, ch.charCodeAt(0), 0);
   const found = await waitForHome(client, (s) => s.entries === 1, "Home did not filter the file history");
-  assert.equal(found.path, docB);
+  assert.equal(found.path, recent);
+  await pressKey(edit, VK_RETURN, 0);
+  await pollUntil(
+    () => getFocusedHwnd(frame),
+    (hwnd) => hwnd === canvas,
+    {
+      error: "Enter in search did not focus the results",
+    },
+  );
   await pressKey(canvas, VK_RETURN, 0);
   await waitForTitle(frame, (t) => t.includes("issue-3219"));
+
+  sendMessage(frame, WM_COMMAND, cmdId("CmdCloseCurrentDocument"), 0);
+  await waitForTitle(frame, (t) => t.includes("issue-1189"));
+  unlinkSync(recent);
+  sendMessage(frame, WM_COMMAND, cmdId("CmdReopenLastClosedFile"), 0);
+  await pollUntil(() => readFileSync(log, "utf8").includes(`MarkFileInexistent: '${recent}'`), Boolean, {
+    error: "reopening a deleted PDF did not report the missing file",
+  });
+  const [, current] = await client.request(ControlCommand.TestCurrentTab);
+  assert.ok(String(current).includes(docA), "a missing file replaced the current tab");
 }
 
 export async function testit(): Promise<void> {
-  const { proc, client, frame } = await launchControlled([docA, docB]);
+  const solok = APP_NAME === "SolokPDF" && !USE_NG;
+  const recent = solok ? tmpPath("issue-3219.pdf") : docB;
+  const log = tmpPath("recent-files-menu.log");
+  if (solok) copyFileSync(docB, recent);
+  const { proc, client, frame } = await launchControlled(["-log-to-file", log, docA, recent]);
   try {
     await waitForTitle(frame, (t) => t.includes("issue-3219"));
     // the File menu only exists as a menu bar, which is off by default here
     sendMessage(frame, WM_COMMAND, cmdId("CmdToggleMenuBar"), 0);
-    if (APP_NAME === "SolokPDF" && !USE_NG) {
-      await checkSolokHistory(frame, client);
+    if (solok) {
+      await checkSolokHistory(frame, client, recent, log);
       return;
     }
 

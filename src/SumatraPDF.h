@@ -315,6 +315,11 @@ MainWindow* LoadDocument(MainWindow* win, Str path);
 void RememberDefaultWindowPosition(MainWindow* win);
 MainWindow* LoadDocumentFinish(LoadArgs* args);
 void StartLoadDocument(LoadArgs* args);
+enum class HistoryOpen {
+    NewTab,
+    ActivateTab
+};
+void StartLoadHistoryFile(MainWindow* win, Str path, HistoryOpen mode);
 void StartLoadDocuments(StrVec& paths, MainWindow* win, bool skipHistory = false);
 MainWindow* CreateAndShowMainWindow(SessionData* data = nullptr, bool showWin = true);
 void ShowMainWindow(MainWindow* win, int windowState);

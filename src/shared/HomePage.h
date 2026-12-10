@@ -33,6 +33,7 @@ void HomePageInvalidateLayoutCache();
 void PickAnotherRandomTip();
 
 void HomePageFocusSearch(MainWindow* win);
+bool HomePageTypeSearch(MainWindow* win, WPARAM key, LPARAM info);
 void HomePageTakeFocus(MainWindow* win);
 // the start page's overlay scrollbar (`nTrackPos` for ScrollMsg::ThumbTrack)
 void HomePageOnVScroll(MainWindow* win, ScrollMsg msg, int nTrackPos);

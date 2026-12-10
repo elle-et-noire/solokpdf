@@ -4292,14 +4292,19 @@ static float EbookLayoutAspectForLoad(LoadArgs* args, MainWindow* win) {
 
 static void MaybeDetachEphemeralHostFile(LoadArgs* args);
 
-void StartLoadDocument(LoadArgs* argsIn) {
+enum class LoadPathCheck {
+    Check,
+    AlreadyChecked
+};
+
+static void StartLoadDocument(LoadArgs* argsIn, LoadPathCheck check) {
     if (gCrashOnOpen) {
         log(StrL("LoadDocumentAsync: about to call CrashMe()\n"));
         CrashMe();
     }
 
     MainWindow* win = argsIn->win;
-    bool failEarly = AdjustPathForMaybeMovedFile(argsIn);
+    bool failEarly = check == LoadPathCheck::Check && AdjustPathForMaybeMovedFile(argsIn);
     Str path = argsIn->FilePath();
     if (failEarly) {
         ShowFileNotFound(win, path, argsIn->noSavePrefs, argsIn->showWin);
@@ -4461,6 +4466,72 @@ void StartLoadDocument(LoadArgs* argsIn) {
     auto* data = new LoadDocumentAsyncData;
     data->args = args;
     StartOrQueueLoadDocument(data);
+}
+
+void StartLoadDocument(LoadArgs* args) {
+    StartLoadDocument(args, LoadPathCheck::Check);
+}
+
+struct HistoryFileProbe {
+    MainWindow* win;
+    HWND frame;
+    Str path;
+    Str movedPath;
+    HistoryOpen mode;
+    bool found = false;
+
+    ~HistoryFileProbe() {
+        str::Free(path);
+        str::Free(movedPath);
+    }
+};
+
+static void FinishHistoryProbe(HistoryFileProbe* probe) {
+    AutoDelete cleanup(probe);
+    MainWindow* win = FindMainWindowByHwnd(probe->frame);
+    if (win != probe->win || !IsMainWindowValidAndNotClosing(win)) {
+        return;
+    }
+    if (!probe->found) {
+        ShowFileNotFound(win, probe->path, false, true);
+        return;
+    }
+
+    Str path = probe->path;
+    if (len(probe->movedPath) > 0) {
+        path = probe->movedPath;
+        RenameFileInHistory(probe->path, path);
+    }
+    LoadArgs args(path, win);
+    args.activateExisting = probe->mode == HistoryOpen::ActivateTab;
+    args.activateExistingInWindow = true;
+    StartLoadDocument(&args, LoadPathCheck::AlreadyChecked);
+}
+
+static void ProbeHistoryFile(HistoryFileProbe* probe) {
+    probe->found = DocumentPathExists(probe->path);
+    if (!probe->found) {
+        Str moved = str::DupTemp(probe->path);
+        if (AdjustVariableDriveLetter(moved)) {
+            probe->movedPath = str::Dup(moved);
+            probe->found = true;
+        }
+    }
+    uitask::Post(MkFunc0(FinishHistoryProbe, probe), "FinishHistoryProbe");
+}
+
+void StartLoadHistoryFile(MainWindow* win, Str path, HistoryOpen mode) {
+    if (mode == HistoryOpen::ActivateTab) {
+        for (auto* tab : win->Tabs()) {
+            if (str::EqI(tab->filePath, path)) {
+                SelectTabInWindow(tab);
+                win->Focus();
+                return;
+            }
+        }
+    }
+    auto* probe = new HistoryFileProbe{win, win->hwndFrame, str::Dup(path), {}, mode};
+    RunAsync(MkFunc0(ProbeHistoryFile, probe), StrL("ProbeHistoryFile"));
 }
 
 void StartLoadDocuments(StrVec& paths, MainWindow* win, bool skipHistory) {
@@ -9258,6 +9329,10 @@ static void FrameOnChar(MainWindow* win, WPARAM key, LPARAM info = 0) {
         return;
     }
 
+    if (win->IsCurrentTabAbout() && HomePageTypeSearch(win, key, info)) {
+        return;
+    }
+
     bool isCtrl = IsCtrlPressed();
     bool isAlt = IsAltPressed();
 
@@ -11167,7 +11242,7 @@ static LRESULT FrameOnCommand(MainWindow* win, HWND hwnd, UINT msg, WPARAM wp, L
     if (cmdId == CmdFileHistory && CanAccessDisk()) {
         Str filePath = GetCommandStringArg(cmd, kCmdArgFilePath, {});
         if (len(filePath) > 0) {
-            LoadDocument(win, filePath);
+            StartLoadHistoryFile(win, filePath, HistoryOpen::NewTab);
         }
         return 0;
     }
@@ -15563,6 +15638,15 @@ static bool MaybeTranslateAccelerator(MSG& msg) {
                 msg.hwnd = win->hwndCanvas;
                 return false;
             }
+        }
+    }
+
+    // Let printable keys reach Home search before document shortcuts consume them.
+    if (countWin && countWin->IsCurrentTabAbout() && IsDocKeyTarget(countWin, msg.hwnd) && countWin->homeSearch &&
+        IsWindowVisible(countWin->homeSearch->hwnd) && !IsCtrlPressed() && !IsAltPressed()) {
+        if ((msg.message == WM_KEYDOWN && MapVirtualKeyW((UINT)msg.wParam, MAPVK_VK_TO_CHAR) >= ' ') ||
+            (msg.message == WM_CHAR && msg.wParam >= ' ')) {
+            return false;
         }
     }
 

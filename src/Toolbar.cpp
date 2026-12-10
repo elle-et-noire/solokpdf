@@ -889,7 +889,10 @@ void UpdateToolbarPageText(MainWindow* win, int pageCount, bool updateOnly) {
         if (logical > 0 && logical != pageCount) {
             txt = fmt(" / %d (%d / %d)", logical, win->ctrl->CurrentPageNo(), pageCount);
         } else {
-            txt = fmt("%d / %d", win->ctrl->CurrentPageNo(), pageCount);
+            int page = win->ctrl->CurrentPageNo();
+            Str number = fmt("%d", page);
+            Str label = win->ctrl->GetPageLabeTemp(page);
+            txt = str::Eq(label, number) ? fmt(" / %d", pageCount) : fmt(" (%d / %d)", page, pageCount);
         }
     }
     if (updateOnly && tb->pageTotal->s && txt && str::Eq(tb->pageTotal->s, txt)) {

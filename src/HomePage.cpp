@@ -1131,17 +1131,25 @@ static PlatformFont* HomePageFont(int size) {
 }
 
 static void HomeSelectFromSearchReturnCol(MainWindow* win);
+static int HomeSelectableCount(MainWindow* win);
+static void HomeScrollSelectionIntoView(MainWindow* win);
 
 struct HomeSearchEdit : Edit {
     MainWindow* win = nullptr;
 
     void WndProc(ControlBase::WndProcEvent* ev) {
-        if (ev->msg == WM_KEYDOWN && ev->wparam == VK_DOWN) {
+        if (ev->msg == WM_CHAR && ev->wparam == VK_RETURN) {
+            ev->result = 0;
+            ev->didHandle = true;
+            return;
+        }
+        if (ev->msg == WM_KEYDOWN && (ev->wparam == VK_DOWN || ev->wparam == VK_RETURN)) {
             // down from the search box moves into the file list (issue #1136),
             // restoring the column we left from when going up
-            if (win) {
+            if (win && HomeSelectableCount(win) > 0) {
                 HomeSelectFromSearchReturnCol(win);
                 HwndSetFocus(win->hwndCanvas);
+                HomeScrollSelectionIntoView(win);
                 HwndInvalidate(win->hwndCanvas);
             }
             ev->result = 0;
@@ -1368,6 +1376,16 @@ void HomePageFocusSearch(MainWindow* win) {
         EditSetFocus(win->homeSearch);
         EditSelectAll(win->homeSearch);
     }
+}
+
+bool HomePageTypeSearch(MainWindow* win, WPARAM key, LPARAM info) {
+    if (key < ' ' || key == '\x7f' || IsCtrlPressed() != IsAltPressed() || !win->homeSearch ||
+        !IsWindowVisible(win->homeSearch->hwnd)) {
+        return false;
+    }
+    HomePageFocusSearch(win);
+    SendMessageW(win->homeSearch->hwnd, WM_CHAR, key, info);
+    return true;
 }
 
 // A newly shown Home gives the keys to the file list, not the search box
@@ -2375,11 +2393,8 @@ static void HomeEntryOpenClicked(MainWindow* win, VirtMouseEvent* ev) {
     }
     // a click selects, so Home shows the entry selected on return
     win->homePageSelIdx = entry->idx;
-    LoadArgs args(entry->filePath, win);
-    // ctrl forces always opening
-    args.activateExisting = !ev->isCtrl;
-    args.activateExistingInWindow = true;
-    StartLoadDocument(&args);
+    auto mode = ev->isCtrl ? HistoryOpen::NewTab : HistoryOpen::ActivateTab;
+    StartLoadHistoryFile(win, entry->filePath, mode);
 }
 
 static void HomeViewModeClicked(MainWindow* win, VirtMouseEvent* ev) {
@@ -3511,10 +3526,7 @@ void HomeUiaInvoke(MainWindow* win, int idx) {
         return;
     }
     win->homePageSelIdx = idx;
-    LoadArgs args(path, win);
-    args.activateExisting = true;
-    args.activateExistingInWindow = true;
-    StartLoadDocument(&args);
+    StartLoadHistoryFile(win, path, HistoryOpen::ActivateTab);
 }
 
 // keyboard navigation of the file list (issue #1136). dCol/dRow are in grid

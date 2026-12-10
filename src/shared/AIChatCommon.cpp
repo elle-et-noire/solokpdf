@@ -885,12 +885,12 @@ body { font-family: var(--font); font-size: var(--font-size); line-height: var(-
   border-bottom-right-radius: 3px; max-width: calc(100% - 24px); }
 .assistant { background: var(--assistant-bg); border: 1px solid var(--border); border-bottom-left-radius: 3px; }
 .user, .assistant { position: relative; }
-.chat-copy-enabled body .user, .chat-copy-enabled body .assistant { padding-inline-end: 28px; }
 .message-copy { display: none; position: absolute; inset-block-start: 3px; inset-inline-end: 3px;
-  background: var(--bg); color: var(--fg); border: 1px solid var(--border); border-radius: 4px;
-  font: inherit; cursor: pointer; padding: 0 4px; opacity: 0; }
+  background: transparent; color: var(--fg); border: 1px solid var(--border); border-radius: 4px;
+  font: inherit; cursor: pointer; padding: 0 4px; opacity: 0; pointer-events: none; }
 .chat-copy-enabled .message-copy { display: block; }
-.user:hover .message-copy, .assistant:hover .message-copy, .message-copy:focus-visible { opacity: 1; }
+.user:hover .message-copy, .assistant:hover .message-copy, .message-copy:focus-visible {
+  opacity: 1; pointer-events: auto; }
 .message-copy::before { content: '⧉'; }
 .message-copy[data-state='copied']::before { content: '✓'; }
 .message-copy[data-state='failed']::before { content: '!'; }

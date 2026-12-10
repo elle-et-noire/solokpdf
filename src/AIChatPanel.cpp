@@ -994,9 +994,9 @@ static void PopulateEffortCombo(MainWindow* win, AIChatProvider* p, Str model) {
     }
 
     StrVec items;
-    items.Append(StrL("Effort: Default"));
+    items.Append(StrL("Default"));
     for (Str effort : win->aiChatEfforts) {
-        items.Append(fmt("Effort: %s", AIChatModelDisplayNameTemp(effort, {})));
+        items.Append(AIChatModelDisplayNameTemp(effort, {}));
     }
     win->aiChatEffortCombo->SetItems(items);
     CbSetCurrentSelection(win->aiChatEffortCombo, selected + 1);
@@ -1403,33 +1403,11 @@ static TempStr SourceItemsTemp(const AIChatAttachment& source) {
     return text;
 }
 
-static void AddChatSource(MainWindow* win) {
+static void AttachChatPdf(MainWindow* win, WindowTab* tab) {
     auto* chat = CurrentChat(win);
-    if (!chat || ChatIsWorking(chat)) return;
-    HWND frame = win->hwndFrame;
-    HMENU menu = CreatePopupMenu();
-    if (!menu) return;
-    Vec<u64> ids;
-    for (auto* other : gWindows) {
-        if (!IsMainWindowValidAndNotClosing(other)) continue;
-        for (auto* tab : other->Tabs()) {
-            if (!IsAIChatSupportedForTab(tab) || !tab->GetEngine() || !tab->documentLoadId) continue;
-            VecAppend(ids, tab->documentLoadId);
-            Str label = str::ReplaceTemp(tab->filePath, StrL("&"), StrL("&&"));
-            AppendMenuW(menu, MF_STRING, len(ids), CWStrTemp(ToWStrTemp(label)));
-        }
-    }
-    // under the "+" button, for the keyboard too
-    Rect button = win->aiChatAddSource->BoundsInWindow();
-    Point at = HwndClientToScreen(win->hwndAiChatBox, {button.x, button.Bottom()});
-    int sel = len(ids) ? TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY, at.x, at.y, 0, frame, nullptr) : 0;
-    DestroyMenu(menu);
-    win = AIChatFindMainWindowByFrame(frame);
-    if (!IsMainWindowValidAndNotClosing(win) || CurrentChat(win) != chat || ChatIsWorking(chat)) return;
-    if (sel <= 0 || sel > len(ids)) return;
-    auto* tab = FindChatDocument(ids[sel - 1]);
-    if (!tab) return;
+    if (!chat || ChatIsWorking(chat) || !IsAIChatSupportedForTab(tab) || !tab->documentLoadId) return;
     auto* dm = tab->AsFixed();
+    if (!dm || !dm->GetEngine()) return;
     auto* engine = dm->GetEngine();
     AIChatAttachment source;
     source.path = str::Dup(tab->filePath);
@@ -1440,10 +1418,13 @@ static void AddChatSource(MainWindow* win) {
     source.page = dm->CurrentPageNo();
     for (int i = 0; i < len(chat->attachments); i++) {
         auto& existing = chat->attachments[i];
-        if (!path::IsSame(existing.path, source.path) ||
-            (existing.loadId == source.loadId && existing.generation == source.generation &&
-             existing.elements == source.elements && str::Eq(existing.version, source.version)))
-            continue;
+        if (!str::EqI(existing.path, source.path)) continue;
+        if (existing.loadId == source.loadId && existing.generation == source.generation &&
+            existing.elements == source.elements && str::Eq(existing.version, source.version)) {
+            str::Free(source.path);
+            str::Free(source.version);
+            return;
+        }
         str::Free(existing.version);
         existing.version = source.version;
         existing.loadId = source.loadId;
@@ -1467,6 +1448,31 @@ static void AddChatSource(MainWindow* win) {
     VecAppend(chat->attachments, source);
     UpdateAIChatPanelForCurrentTab(win);
     SyncChatViews(chat, win, len(chat->chatLog));
+}
+
+static void AddChatSource(MainWindow* win) {
+    auto* chat = CurrentChat(win);
+    if (!chat || ChatIsWorking(chat)) return;
+    HWND frame = win->hwndFrame;
+    HMENU menu = CreatePopupMenu();
+    if (!menu) return;
+    Vec<u64> ids;
+    for (auto* other : gWindows) {
+        if (!IsMainWindowValidAndNotClosing(other)) continue;
+        for (auto* tab : other->Tabs()) {
+            if (!IsAIChatSupportedForTab(tab) || !tab->GetEngine() || !tab->documentLoadId) continue;
+            VecAppend(ids, tab->documentLoadId);
+            Str label = str::ReplaceTemp(tab->filePath, StrL("&"), StrL("&&"));
+            AppendMenuW(menu, MF_STRING, len(ids), CWStrTemp(ToWStrTemp(label)));
+        }
+    }
+    Rect button = win->aiChatAddSource->BoundsInWindow();
+    Point at = HwndClientToScreen(win->hwndAiChatBox, {button.x, button.Bottom()});
+    int sel = len(ids) ? TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY, at.x, at.y, 0, frame, nullptr) : 0;
+    DestroyMenu(menu);
+    win = AIChatFindMainWindowByFrame(frame);
+    if (!IsMainWindowValidAndNotClosing(win) || CurrentChat(win) != chat || sel <= 0 || sel > len(ids)) return;
+    AttachChatPdf(win, FindChatDocument(ids[sel - 1]));
 }
 
 static void FreeChatSources(Vec<AIChatAttachment>& sources) {
@@ -3958,7 +3964,14 @@ void CreateAIChatPanel(MainWindow* win) {
         win->aiChatInput->onTextChanged = MkFunc0(OnChatInput, win);
     }
 
-    auto addPdf = [](MainWindow* win) { HwndSendCommand(win->hwndFrame, CmdAIChatAddPdf); };
+    auto addPdf = [](MainWindow* win) {
+        auto* tab = win->CurrentTab();
+        if (IsAIChatSupportedForTab(tab) && tab->GetEngine() && tab->documentLoadId) {
+            AttachChatPdf(win, tab);
+            return;
+        }
+        AddChatSource(win);
+    };
     win->aiChatAddSource = NewChatButton(kChatAddPdf, MkFunc0(+addPdf, win));
     win->aiChatAddSource->name = StrL("add-pdf");
     win->aiChatSourceList = new VBox();

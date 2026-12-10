@@ -7,7 +7,7 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { cmdId, makePdf, pollUntil, runStandalone, USE_NG, writeAppdata } from "./util.ts";
-import { addChatPdf, chatPdfRows } from "./ai-chat-ui.ts";
+import { chatPdfRows, clickChatSourceButton } from "./ai-chat-ui.ts";
 import { killAndWait, launchControlled, sendCommandSync } from "./win-automation.ts";
 import {
   enumChildWindows,
@@ -69,7 +69,7 @@ export async function testit(): Promise<void> {
     await client.setNotificationsEnabled(false);
     sendCommandSync(frame, cmdId("CmdAIChatWithCustomAPI"));
     const panel = await pollUntil(() => chatPanel(frame), Boolean, { error: "ai-chat-narrow-wrap: no chat panel" });
-    await addChatPdf(client, frame, panel, pdf);
+    await clickChatSourceButton(client, panel, "add-pdf");
     await pollUntil(
       async () => (await chatPdfRows(client, panel)).length,
       (n) => n === 1,

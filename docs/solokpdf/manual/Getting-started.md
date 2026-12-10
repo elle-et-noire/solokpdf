@@ -25,7 +25,7 @@ Home lists the files you opened, with their reading progress.
 
 - Open it with `Ctrl + T`, the **+** on the tab bar or **File → Tabs → New Tab**.
 - Click a file to open it. The arrow keys move the selection.
-- Search the history: click the search box or press `Ctrl + F`. `Esc` clears the search.
+- Start typing on Home to search its history, or press `Ctrl + F` to focus the search box. Press `Enter` in the search box to move to the results, then press it again to open the selected file. `Esc` clears the search.
 - Right-click a file to open it in a new tab or window, copy its path, remove it from the history or delete it.
 - Right-click blank space to change the view, the sort order and the progress display.
 

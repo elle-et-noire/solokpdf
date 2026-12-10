@@ -115,6 +115,12 @@ LRESULT WndProcCanvasAbout(MainWindow* win, HWND hwnd, UINT msg, WPARAM wp, LPAR
     // reflected back to it by WndProcCanvas; it colors itself from SetColors()
     // and calls the handlers HomePage.cpp gave it
     switch (msg) {
+        case WM_CHAR:
+            if (HomePageTypeSearch(win, wp, lp)) {
+                return 0;
+            }
+            break;
+
         case WM_KEYDOWN:
             // keyboard navigation of the file list (issue #1136). These keys are
             // routed here by MaybeTranslateAccelerator instead of scrolling
@@ -136,11 +142,8 @@ LRESULT WndProcCanvasAbout(MainWindow* win, HWND hwnd, UINT msg, WPARAM wp, LPAR
                     if (len(path) == 0) {
                         return 0;
                     }
-                    LoadArgs args(path, win);
-                    // ctrl forces always opening, as for a click
-                    args.activateExisting = !IsCtrlPressed();
-                    args.activateExistingInWindow = true;
-                    StartLoadDocument(&args);
+                    auto mode = IsCtrlPressed() ? HistoryOpen::NewTab : HistoryOpen::ActivateTab;
+                    StartLoadHistoryFile(win, path, mode);
                     return 0;
                 }
                 case VK_DELETE: {

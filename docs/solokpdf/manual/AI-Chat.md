@@ -46,7 +46,7 @@ All of these are under **Settings → AI chat**. If a CLI is not installed, choo
 
 ## Add PDFs to a question
 
-Click **+** below the input and pick an open PDF. Each PDF gets one row above the input: its name, then toggles and **×**.
+Click **+** below the input to add the current PDF. On Home, **+** shows the list of open PDFs. Use **AI Chat: Add PDF...** in the command palette to pick another open PDF. Each PDF gets a row above the input with its name, toggles and **×**.
 
 - **Path** (link icon): the provider reads the file itself. CLI providers only.
 - **Page no.** (#): the pages to look at.

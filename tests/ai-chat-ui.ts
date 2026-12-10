@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { ptr } from "bun:ffi";
 import type { ControlClient, VirtCtrlInfo } from "./control.ts";
-import { pollUntil } from "./util.ts";
+import { cmdId, pollUntil } from "./util.ts";
 import { choosePopupCommand, clickAt, moveTestCursor, waitForContextMenu } from "./win-automation.ts";
 import {
   CB_GETCOUNT,
@@ -262,8 +262,8 @@ export async function chatPdfRange(client: ControlClient, panel: number, n: numb
   return range;
 }
 
-export async function addChatPdf(client: ControlClient, frame: number, panel: number, path: string): Promise<void> {
-  await clickChatSourceButton(client, panel, "add-pdf");
+export async function addChatPdf(_client: ControlClient, frame: number, _panel: number, path: string): Promise<void> {
+  postMessage(frame, WM_COMMAND, cmdId("CmdAIChatAddPdf"), 0);
   const popup = await waitForContextMenu(3000, frame);
   assert.ok(popup, "PDF picker did not open");
   const menu = getPopupMenuHandle(popup);

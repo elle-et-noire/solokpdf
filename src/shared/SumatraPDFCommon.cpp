@@ -2553,7 +2553,7 @@ void ReopenLastClosedFile(MainWindow* win) {
     };
     if (!closed->isWindow) {
         logf("ReopenLastClosedFile: '%s'\n", closed->paths[0]);
-        LoadDocument(win, closed->paths[0]);
+        StartLoadHistoryFile(win, closed->paths[0], HistoryOpen::NewTab);
         return;
     }
 

@@ -181,6 +181,7 @@ void TabCtrl::SetBounds(Rect r) {
     // the ✕ is the toolbar's icon at the toolbar's size (ADR-024)
     closeBtn->iconPx = ChromeIconPx(DpiGetForHwnd(hwnd));
     closeDx = std::max(closeDx, std::min(closeBtn->iconPx, dy));
+    closeBtn->iconPx = std::max(1, closeBtn->iconPx * 3 / 4);
     int closeDy = closeDx;
     int closePad = CloseGlyphPad(closeDx);
     // Keep the glyph inside the tab when tabs are very narrow.
