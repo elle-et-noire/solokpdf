@@ -617,7 +617,7 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
     // inside the search box the home page draws
     Edit* homeSearch = nullptr;
     ILayout* homeSearchLayout = nullptr;
-    // remembers the search query if the edit is destroyed (window teardown)
+    // search query for Home without tabs
     Str homeSearchQuery;
 
     bool isToolbarVisible = false;

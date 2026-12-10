@@ -122,6 +122,16 @@ async function checkSolokHistory(frame: number, client: ControlClient, recent: s
   for (const ch of "ssue-3219.pdf") sendMessage(edit, WM_CHAR, ch.charCodeAt(0), 0);
   const found = await waitForHome(client, (s) => s.entries === 1, "Home did not filter the file history");
   assert.equal(found.path, recent);
+
+  await press(["ctrl"], () =>
+    waitForHome(client, (s) => s.entries >= 2 && getControlText(edit) === "", "new Home inherited the search"),
+  );
+  sendMessage(frame, WM_COMMAND, cmdId("CmdCloseCurrentDocument"), 0);
+  await waitForHome(client, (s) => s.entries === 1, "returning to the original Home lost its search");
+  assert.equal(getControlText(edit), "issue-3219.pdf");
+  await client.request(ControlCommand.TestFocusState, ["activate"]);
+  sendMessage(frame, WM_COMMAND, cmdId("CmdFindFirst"), 0);
+
   await pressKey(edit, VK_RETURN, 0);
   await pollUntil(
     () => getFocusedHwnd(frame),

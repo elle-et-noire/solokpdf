@@ -62,6 +62,7 @@ static void DeleteOpenCacheCopyOf(WindowTab* self, Str path) {
 }
 
 void WindowTab::SetFilePath(Str path) {
+    str::FreePtr(&homeSearchQuery);
     type = Type::Document;
     isExtraHome = false;
     bool changed = filePath && !path::IsSame(filePath, path);
@@ -214,6 +215,7 @@ WindowTab::~WindowTab() {
     loadErrorReason = {};
     str::Free(pendingFindText);
     pendingFindText = {};
+    str::Free(homeSearchQuery);
     str::Free(readAloudText);
     readAloudText = {};
     if (readAloudHighlight) {

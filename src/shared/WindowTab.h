@@ -233,6 +233,7 @@ struct WindowTab {
     // couldn't tell). See FileLoadErrorReasonTemp()
     Str loadErrorReason;
     Str pendingFindText;
+    Str homeSearchQuery;
 #if !defined(SUMATRA_NG)
     VimMark vimMarks[kVimMarkCount]{};
     VimMark vimJumpBack{};

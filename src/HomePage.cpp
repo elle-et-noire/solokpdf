@@ -24,6 +24,7 @@
 #include "FileHistory.h"
 #include "SumatraPDF.h"
 #include "MainWindow.h"
+#include "WindowTab.h"
 #include "Commands.h"
 #include "Accelerators.h"
 #include "CommandPalette.h"
@@ -40,8 +41,8 @@
 #include "PagePosition.h"
 #include <uiautomationcore.h>
 #include "uia/Provider.h"
-#include "HomePage.h"
 #include "HomePageCommon.h"
+#include "HomePage.h"
 
 // how the shared tip code (TipText.cpp) opens a url link
 static void OpenTipUrl(Str url) {
@@ -1186,7 +1187,22 @@ static void UpdateHomeSearchCueBanner(MainWindow* win, int totalFiles) {
     EditSetCueText(win->homeSearch, cue);
 }
 
+static Str& HomeSearchQuery(MainWindow* win) {
+    WindowTab* tab = win->CurrentTab();
+    return tab ? tab->homeSearchQuery : win->homeSearchQuery;
+}
+
 static void HomeSearchTextChanged(MainWindow* win) {
+    if (!win->homeSearch || !win->IsCurrentTabAbout()) {
+        return;
+    }
+    Str& query = HomeSearchQuery(win);
+    TempStr text = win->homeSearch->GetTextTemp();
+    // Updating the shared edit on a tab switch also sends EN_CHANGE.
+    if (str::Eq(query, text)) {
+        return;
+    }
+    str::ReplaceWithCopy(&query, text);
     win->homePageScrollY = 0;
     // the filter changed the list, so select its first entry (#1136)
     HomePageSelectFirst(win);
@@ -1245,10 +1261,6 @@ static void EnsureHomeSearchCreated(MainWindow* win) {
     box->AddChild(e, 1);
     win->homeSearchLayout = box;
     e->SetIsVisible(false);
-    // Restore the query after the edit is ready for a relayout.
-    if (len(win->homeSearchQuery) > 0) {
-        e->SetText(win->homeSearchQuery);
-    }
 }
 
 void HomePageHideSearch(MainWindow* win) {
@@ -1265,8 +1277,6 @@ void HomePageDestroySearch(MainWindow* win) {
     if (!win || !win->homeSearch) {
         return;
     }
-    TempStr query = win->homeSearch->GetTextTemp();
-    str::ReplaceWithCopy(&win->homeSearchQuery, query);
     // destroying the edit's window pumps messages, and the canvas answers most
     // of them by calling us again (see WndProcCanvas), so drop our pointers
     // before deleting - otherwise the re-entered call deletes the tree twice
@@ -1412,14 +1422,6 @@ static void OffsetThumbnailLayouts(Vec<ThumbnailLayout>& thumbs, int dy) {
         t.rcListRemove.y += dy;
         t.rcListPin.y += dy;
     }
-}
-
-static TempStr HomeSearchQueryTemp(MainWindow* win) {
-    if (win->homeSearch) {
-        return win->homeSearch->GetTextTemp();
-    }
-    // edit is created after paint; keep filtering with the remembered query
-    return win->homeSearchQuery;
 }
 
 static bool HomeLayoutCacheMatches(MainWindow* win, const Rect& rc, Str filterText, int totalFiles) {
@@ -3189,7 +3191,7 @@ void HomePageRelayout(MainWindow* win) {
         return;
     }
 
-    TempStr filterText = HomeSearchQueryTemp(win);
+    TempStr filterText = str::DupTemp(HomeSearchQuery(win));
     Vec<FileState*> files;
     l.totalFiles = CollectHomePageFiles(filterText, files, l.filterWords);
     bool changed = !str::Eq(HomeLayout(win).filterText, filterText) || !HomeLayoutCacheFilesMatch(win, files);
@@ -3202,6 +3204,9 @@ void HomePageRelayout(MainWindow* win) {
     HomePageSyncChrome(l);
     if (!l.rcSearchBorder.IsEmpty()) {
         EnsureHomeSearchCreated(win);
+        if (!str::Eq(win->homeSearch->GetTextTemp(), filterText)) {
+            win->homeSearch->SetText(filterText);
+        }
         PlaceHomeSearchEdit(win, l.rcSearchBorder);
         win->homeSearch->SetIsVisible(true);
         UpdateHomeSearchCueBanner(win, l.totalFiles);
