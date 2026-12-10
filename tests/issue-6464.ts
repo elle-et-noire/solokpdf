@@ -131,8 +131,12 @@ async function testCtrlT(pdf: string, appdata: string): Promise<void> {
   try {
     await client.waitForRenderIdle();
     check(await onDocument(client), "Ctrl+T should start in a document");
-    for (const key of ["Ctrl+T", "Ctrl+Shift+T", "t"]) {
-      const want = key === "Ctrl+T" ? "CmdNewTab" : key === "t" ? "CmdNextTheme" : "CmdReopenLastClosedFile";
+    for (const [key, want] of [
+      ["Ctrl+T", "CmdNewTab"],
+      ["Ctrl+Shift+T", "CmdReopenLastClosedFile"],
+      ["T", "key unbound"],
+      ["Shift+T", "key unbound"],
+    ]) {
       const res = await client.request(ControlCommand.TestShortcutsDialog, ["resolve", "", key]);
       check(res[1] === want, `${key} maps to ${res[1]}, want ${want}`);
     }

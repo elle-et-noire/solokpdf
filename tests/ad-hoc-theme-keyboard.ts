@@ -1,9 +1,7 @@
-// Opt-in check: themes change from the keyboard alone: the command palette, the Change Theme
-// dialog, and T / Shift+T, wrapping at both ends.
+// Check the theme palette, the Change Theme dialog and the theme cycling commands.
 // Uses SolokPDF's settings file; build with solok-build.ts, then use --no-build.
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { ControlCommand } from "./control.ts";
 import { assemblePdf, cmdId, loadPng, pollUntil, runStandalone, tmpPath } from "./util.ts";
 import {
   findCanvas,
@@ -34,7 +32,6 @@ import {
 const WM_KEYDOWN = 0x0100;
 const VK_RETURN = 0x0d;
 const VK_DOWN = 0x28;
-const VK_T = 0x54;
 
 // canvas backgrounds: Solarized Dark, Dracula and Nebula are consecutive; Sepia is the last theme
 const kSolarizedDarkBg = [0x00, 0x2b, 0x36];
@@ -86,10 +83,6 @@ function writeSettings(dir: string, theme: string) {
     join(dir, "SolokPDF-settings.txt"),
     `UiLanguage = en\nCheckForUpdates = false\nShowStartPage = false\nTheme = ${theme}\nDefaultZoom = 50\n`,
   );
-}
-
-function pressT(frame: number) {
-  postMessage(findCanvas(frame), WM_KEYDOWN, VK_T, 0);
 }
 
 function findNotification(frame: number, matches: (title: string) => boolean): number {
@@ -256,16 +249,11 @@ async function checkPaletteAndDialog(dir: string, pdf: string): Promise<string[]
     f = await expectCorner(frame, dir, "dialog-applied", kDraculaBg);
     if (f) failures.push(f);
 
-    pressT(frame);
-    f = await expectCorner(frame, dir, "key-next", kNebulaBg);
+    sendCommand(frame, cmdId("CmdNextTheme"));
+    f = await expectCorner(frame, dir, "cycle-next", kNebulaBg);
     if (f) failures.push(f);
-    await client.request(ControlCommand.TestFocusState, ["shift-down"]);
-    try {
-      pressT(frame);
-      f = await expectCorner(frame, dir, "key-prev", kDraculaBg);
-    } finally {
-      await client.request(ControlCommand.TestFocusState, ["shift-up"]);
-    }
+    sendCommand(frame, cmdId("CmdPrevTheme"));
+    f = await expectCorner(frame, dir, "cycle-prev", kDraculaBg);
     if (f) failures.push(f);
 
     await client.quit();
@@ -290,7 +278,7 @@ async function checkCycleWraps(dir: string, pdf: string): Promise<string[]> {
     sendCommand(frame, cmdId("CmdPrevTheme"));
     let f = await expectCorner(frame, dir, "wrap-prev", kSepiaBg);
     if (f) failures.push(f);
-    pressT(frame);
+    sendCommand(frame, cmdId("CmdNextTheme"));
     f = await expectCorner(frame, dir, "wrap-next", lightBg);
     if (f) failures.push(f);
 

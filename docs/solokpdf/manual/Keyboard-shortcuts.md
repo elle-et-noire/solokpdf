@@ -110,8 +110,6 @@ Press `F1` or `?` to show your current keys in the app.
 | `W` | Presentation White Background | `CmdPresentationWhiteBackground` |
 | `.` | Presentation Black Background | `CmdPresentationBlackBackground` |
 | `C` | Toggle Continuous View | `CmdToggleContinuousView` |
-| `T` | Switch to Next Theme | `CmdNextTheme` |
-| `Shift + T` | Switch to Previous Theme | `CmdPrevTheme` |
 
 Note: `Shift + A` and `Shift + U` also select the new annotation.
 

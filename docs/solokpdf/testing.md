@@ -738,7 +738,8 @@ Run these tests on the hidden desktop for changes to ADR-016, ADR-017 and ADR-03
   picker and Vim defaults, and both Settings entry buttons. It also checks that
   a legacy language shortcut does not open a dialog and that saving preserves
   the legacy update preference.
-- `ad-hoc-theme-keyboard` checks palette theme commands and T / Shift+T.
+- `ad-hoc-theme-keyboard` checks the palette, theme dialog and theme cycling commands.
+- `ad-hoc-e88-home-focus-hover` checks that typing T on Home starts a search.
 - `recent-files-menu` checks that File omits history, Ctrl+Shift+T reopens a
   closed tab, and Home search opens the matching file from the keyboard.
 - `solok-menu-layout` checks menu placement and English labels with

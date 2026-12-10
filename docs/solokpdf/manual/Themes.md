@@ -2,19 +2,18 @@
 
 A theme sets the colors of the window, the toolbar, the sidebar and, by default, the pages. SolokPDF has over 30 built-in themes and reads your own from the settings file.
 
-**Press `T` to step to the next theme.** At a glance:
+**Choose a theme in Settings or the command palette.**
 
-- **Next / previous theme:** `T` / `Shift + T`.
 - **Pick a theme:** **Theme** under **Settings → Commonly used**, or type `theme` in the command palette.
 - **Follow Windows:** choose **Follow Windows**.
 - **Page colors:** `DocumentColorsFollowTheme`; `Shift + I` swaps them for the session.
 
 ## Change the theme
 
-- Press `T` or `Shift + T` to step through the themes in menu order; the new theme's name shows briefly.
 - Pick one under **Settings → Commonly used → Theme**; it applies at once.
 - In the command palette (`Ctrl + K`), every theme is a "Set theme '…'" command.
-- The Change Theme dialog (`CmdChangeTheme`) previews themes with the arrow keys; `Enter` applies, `Esc` cancels.
+- The Change Theme dialog (`CmdChangeTheme`) previews themes with the arrow keys. Press `Enter` to apply or `Esc` to cancel.
+- **Switch to Next Theme** and **Switch to Previous Theme** cycle through themes in menu order. Assign a shortcut under **Settings → Hotkeys**.
 
 Built-in themes: Light, Dark, Light Warm, Light Gray, Dark from 3.5, Charcoal, Solarized Light, Solarized Dark, Dracula, Nebula, Greeny, Choco, Choco Navy, Purpy, Purpy Slate, One Dark, Monokai, Nord, GitHub Dark, Catppuccin Mocha, Tokyo Night, Gruvbox, Night Owl, Ayu, Palenight, Catppuccin Latte, Catppuccin Frappe, Catppuccin Macchiato, Gruvbox Light, Everforest Light, Rose Pine Dawn and Sepia.
 
@@ -65,7 +64,6 @@ Then pick it like a built-in theme. Most colors you leave out are derived from t
 ## Tips
 
 - Use `Light Gray` for gray pages with a light window.
-- Use `T` while reading in the evening to try darker themes quickly.
 - The manual follows the app's theme; the switch at its top right picks light or dark instead (`HelpTheme`).
 
 ## See also

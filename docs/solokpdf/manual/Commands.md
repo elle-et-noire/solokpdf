@@ -367,8 +367,8 @@ CmdCloseMissingTabs,,Close Tabs of Missing Files
 CmdViewAsHex,,View As Hex
 CmdAIChatWithCustomAPI,,Custom AI chat...
 CmdSaveTrimmedPagesAs,,Save Trimmed Pages As...
-CmdNextTheme,T,Switch to Next Theme
-CmdPrevTheme,Shift + T,Switch to Previous Theme
+CmdNextTheme,,Switch to Next Theme
+CmdPrevTheme,,Switch to Previous Theme
 CmdCustomizeShortcuts,,Customize Keyboard Shortcuts...
 CmdVimPrefixG,,Vim: gg / gt / gT
 CmdVimSetMark,,Vim: Set Mark

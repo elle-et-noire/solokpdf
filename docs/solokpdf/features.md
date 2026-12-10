@@ -383,12 +383,11 @@ rounded top corners, a hovered one gets a soft rounded fill, and inactive
 titles, the "+" and the ✕ are muted until hovered.
 
 Ctrl+T opens a new Home tab like the "+" button, including when Home search has
-focus. Ctrl+Shift+T still reopens the last closed file; plain T changes theme.
+focus. Ctrl+Shift+T reopens the last closed file.
 
 Home from "+", Ctrl+T or the Home command leaves the focus on its file list
 (upstream focused the search box, which hid the selection outline).
-Plain keys on Home run their shortcuts, such as T for the next theme. A search
-starts by clicking the box, Ctrl+F, or `/` with Vim keys on (E90).
+Type on Home to start a search. Ctrl+F and clicking the search box also focus it.
 If the history has files and a search finds none, Home shows “No matching
 files” in the results area and hides the general tip. Esc clears the search.
 
@@ -906,8 +905,8 @@ the page's slate to the UI. The name keeps the color it names.
 Themes change from the keyboard: the command palette (Ctrl+K) lists every
 theme as "Set theme '…'" (upstream hides them there), and the Change Theme
 dialog previews with the arrow keys, applies with Enter and cancels with Esc.
-`T` / `Shift+T` (`CmdNextTheme` / `CmdPrevTheme`, new) step through the themes
-in menu order, wrapping, and show the new theme's name. Zoom and theme
+`CmdNextTheme` and `CmdPrevTheme` step through themes in menu order, wrapping,
+and show the new theme's name. Assign a key in Settings → Hotkeys. Zoom and theme
 notifications can appear together. Esc dismisses one visible notification in
 the current window after handling open tools such as Find. Persistent warnings, page
 information and cursor position take priority over zoom and theme feedback.
