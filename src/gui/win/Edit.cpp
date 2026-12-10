@@ -1110,6 +1110,7 @@ void Edit::PaintCtrlNc(HDC hdc) {
     CtrlMetrics m = FieldMetrics(this);
     CtrlLook look;
     look.focused = HwndIsFocused(hwnd);
+    look.focusStyle = ctrlFocus;
     look.hover = ctrlHover;
     look.disabled = !IsWindowEnabled(hwnd);
     Color fill = IsSpecialColor(bgColor) ? kColorUnset : bgColor;

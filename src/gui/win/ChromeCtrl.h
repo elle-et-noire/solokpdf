@@ -54,11 +54,17 @@ enum class CtrlMark {
     Radio,
 };
 
+enum class CtrlFocus : u8 {
+    Accent,
+    Neutral,
+};
+
 struct CtrlLook {
     bool hover = false;
     bool pressed = false;
     bool focused = false;
     bool disabled = false;
+    CtrlFocus focusStyle{};
 };
 
 CtrlMetrics GetCtrlMetrics(CtrlRole, PlatformFont*, int dpi);

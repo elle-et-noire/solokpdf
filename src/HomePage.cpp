@@ -1021,6 +1021,7 @@ struct HomeEntryCtrl;
 
 struct HomeListIconCtrl : VirtCtrl {
     bool onThumbnail = false;
+    Color thumbnailInk = kColorUnset;
 
     HomeListIconCtrl();
     void OnGetTooltip(VirtTooltipEvent*);
@@ -2442,9 +2443,7 @@ void HomeListIconCtrl::Paint(VirtPaintCtx& ctx) {
     Rect r = ctx.bounds;
     Color fg = ThemeWindowTextColor();
     if (onThumbnail) {
-        Color bg = gColsCloseBtn[kColCloseCircle];
-        ctx.gfx->FillEllipse(r, bg);
-        fg = ThemeInkOn(bg);
+        fg = thumbnailInk;
         int pad = DpiScale(2);
         r.Inflate(-pad, -pad);
     }
@@ -2502,6 +2501,12 @@ void HomeEntryCtrl::Paint(VirtPaintCtx& ctx) {
     } else {
         DrawHomeThumbnail(gfx, *t, *entries->filterWords, *entries->highlighted, fontText, backgroundColor, isRtl,
                           isSelected);
+        Color pageBg = ThemeControlBackgroundColor();
+        if (t->fs->thumbnail) ThemePageRenderColors(pageBg);
+        Color ink = ThemeInkOn(pageBg);
+        pinBtn->thumbnailInk = ink;
+        closeBtn->SetColor(kColCloseX, ink);
+        closeBtn->SetColor(kColCloseXHover, ink);
     }
     gfx->PopClip();
 }
@@ -2531,8 +2536,7 @@ void HomeEntriesCtrl::SetEntryCount(int n) {
         e->onClick = MkFunc1(HomeEntryOpenClicked, win);
 
         e->closeBtn = new VirtCloseButton();
-        // it sits on the thumbnail, so it needs the circle behind it
-        e->closeBtn->withCircle = true;
+        e->closeBtn->SetColor(kColCloseCircleHover, kColorTransparent);
         e->closeBtn->onClick = MkFunc1(HomeForgetEntryClicked, win);
         e->closeBtn->visibility = Visibility::Collapse;
         e->AddChild(e->closeBtn);

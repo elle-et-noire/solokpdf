@@ -51,6 +51,8 @@ import {
 const BM_CLICK = 0x00f5;
 const EM_SETSEL = 0x00b1;
 const IDOK = 1;
+const attachmentHistory = "[...document.querySelectorAll('.user .message-attachments')].map(x => x.textContent)";
+const comparedPdfs = ["A.pdf · page 1 · text\nB.pdf · page 2 · page"];
 // a fresh -appdata makes WebView2 create its profile, which took over 8 s on a hosted runner
 const kWebViewStartMs = 30000;
 
@@ -159,6 +161,7 @@ export async function testit(): Promise<void> {
         send(input, "Without a PDF");
         await pollUntil(() => chatResult(client, "document.querySelector('.assistant')?.innerText"), Boolean);
         assert.equal(requests[0]?.at(-1)?.content, "Without a PDF");
+        assert.deepEqual(await chatResult(client, attachmentHistory), []);
         await pollUntil(() => chatResult(client, "document.querySelector('#chat-progress').hidden"), Boolean, {
           error: "First response did not finish",
         });
@@ -235,6 +238,7 @@ export async function testit(): Promise<void> {
           () => chatResult(client, "[...document.querySelectorAll('.citation')].map(x=>x.textContent)"),
           (result) => JSON.stringify(result) === JSON.stringify(["A.pdf · page 1", "B.pdf · page 2"]),
         );
+        assert.deepEqual(await chatResult(client, attachmentHistory), comparedPdfs);
         await chatResult(client, "document.querySelectorAll('.citation')[1].click(); true");
         await pollUntil(
           () => client.selectTab(),
@@ -349,6 +353,20 @@ export async function testit(): Promise<void> {
         }
       }),
       ["-appdata", appdata, a, b],
+    );
+    await withControlledSumatra(
+      EXE,
+      reportChat(async (client, proc) => {
+        const frame = await waitForTopWindow(proc.pid!, FRAME_CLASS);
+        await openChat(client, frame);
+        const restored = await pollUntil(
+          () => chatResult(client, attachmentHistory),
+          (result) => Array.isArray(result) && result.length > 0,
+          { error: "Chat history did not restore the attached PDFs" },
+        );
+        assert.deepEqual(restored, comparedPdfs);
+      }),
+      ["-appdata", appdata],
     );
   } finally {
     server.stop(true);

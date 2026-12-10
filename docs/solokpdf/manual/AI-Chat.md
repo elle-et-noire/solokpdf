@@ -28,6 +28,8 @@ Runs the `codex` CLI. Settings: `CodexBuild.Model`, `CodexBuild.Effort`, `CodexB
 
 Runs the `claude` CLI. Settings: `ClaudeCode.Model`, `ClaudeCode.Effort`, `ClaudeCode.Models` and `ClaudeCode.PermissionMode` (`settings`, `auto` or `bypassPermissions`).
 
+The effort menu includes **XHigh**. Claude Code applies the levels supported by the selected model. [Claude Code effort levels](https://code.claude.com/docs/en/model-config#adjust-effort-level)
+
 Note: Claude Code runs without the `PATH` folders that hold `pdftoppm`, so other tools there, such as TeX Live's, are not available to it.
 
 ### Grok Build
@@ -61,6 +63,8 @@ A toggle is filled when on; hover it to read its state. While Page no., Text or 
 - `CustomAI.IncludeCurrentPage` turns Text on by default for Custom AI.
 
 If a PDF closes or changes after you add it, its name's tooltip says so; add it again or remove it.
+
+Below each sent question, the conversation keeps the attached PDFs' names, selected page ranges and options. Path-only attachments show the file name and Path.
 
 ## Send, stop and paste images
 

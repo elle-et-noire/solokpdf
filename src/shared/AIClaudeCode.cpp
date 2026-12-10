@@ -285,8 +285,8 @@ struct ClaudeCodeProvider : AIChatProvider {
         virtualHost = StrL("https://sumatrapdf.claude/");
         docUri = StrL("/AI-Chat-with-document#claude-code");
         defaultModel = StrL("opus");
-        optionItems = "Low\0Medium\0High\0Max\0";
-        optionCount = 4;
+        optionItems = "Low\0Medium\0High\0XHigh\0Max\0";
+        optionCount = 5;
         optionDefault = 1;
         checkboxLabel = StrL("Skip Permissions");
         generatesSessionId = true;
@@ -321,8 +321,16 @@ struct ClaudeCodeProvider : AIChatProvider {
 
     Str GetModel() override { return gSettings->claudeCode.model; }
     void SetModel(Str model) override { str::ReplaceWithCopy(&gSettings->claudeCode.model, model); }
-    int GetOption() override { return gSettings->claudeCode.effort; }
-    void SetOption(int option) override { gSettings->claudeCode.effort = option; }
+    // Max was saved as 3 before XHigh was added to the menu.
+    static int SwapEffortOrder(int option) {
+        constexpr int kOldMax = 3;
+        constexpr int kNewMax = 4;
+        if (option == kOldMax) return kNewMax;
+        if (option == kNewMax) return kOldMax;
+        return option;
+    }
+    int GetOption() override { return SwapEffortOrder(gSettings->claudeCode.effort); }
+    void SetOption(int option) override { gSettings->claudeCode.effort = SwapEffortOrder(option); }
     bool GetFlag() override { return GetClaudeChatPermission() == AIChatApproval::Bypass; }
     void SetFlag(bool flag) override {
         if (flag != GetFlag()) {
@@ -382,7 +390,7 @@ struct ClaudeCodeProvider : AIChatProvider {
     }
 
     TempStr BuildCmdLineTemp(const AIChatCmdArgs& args) override {
-        Str efforts[] = {StrL("low"), StrL("medium"), StrL("high"), StrL("max")};
+        Str efforts[] = {StrL("low"), StrL("medium"), StrL("high"), StrL("xhigh"), StrL("max")};
         Str permsFlag;
         if (args.permissions.approval == AIChatApproval::Auto) permsFlag = StrL("--permission-mode auto");
         if (args.permissions.approval == AIChatApproval::Bypass) permsFlag = StrL("--dangerously-skip-permissions");

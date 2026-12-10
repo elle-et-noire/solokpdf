@@ -688,7 +688,7 @@ const claudeCode: Field[] = [
     "Documented Claude Code aliases are always included.",
   ),
   field("Effort", Int, 1, "How much effort Claude spends on a reply.").docNote(
-    "0 = Low, 1 = Medium, 2 = High, 3 = Max.",
+    "0 = Low, 1 = Medium, 2 = High, 3 = Max, 4 = XHigh. Available levels depend on the model.",
   ),
   field("SkipPermissions", Bool, false, "Let Claude Code act without asking for permission.").docNote(
     "Passes --dangerously-skip-permissions.",

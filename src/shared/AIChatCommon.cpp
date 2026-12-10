@@ -883,6 +883,8 @@ body { font-family: var(--font); font-size: var(--font-size); line-height: var(-
 .user, .assistant, .error { padding: var(--pad); border-radius: 10px; }
 .user { align-self: flex-end; margin-left: 24px; background: var(--user-bg);
   border-bottom-right-radius: 3px; max-width: calc(100% - 24px); }
+.message-attachments { margin-top: 4px; color: var(--muted); font-size: 0.85em; white-space: pre-wrap; }
+:focus-visible { outline: 1px solid var(--muted); }
 .assistant { background: var(--assistant-bg); border: 1px solid var(--border); border-bottom-left-radius: 3px; }
 .user, .assistant { position: relative; }
 .message-copy { display: none; position: absolute; inset-block-start: 3px; inset-inline-end: 3px;
@@ -1315,7 +1317,7 @@ function markdownLink(text, href) {
   if ([text, 'http://' + text, 'mailto:' + text].includes(href)) return text;
   return '[' + text + '](' + (/[\s()<>]/.test(href) ? '<' + href + '>' : href) + ')';
 }
-function addUser(text) {
+function addUser(text, attachments) {
   var position = chatScrollPosition();
   flushBlock();
   pageSources.clear();
@@ -1326,6 +1328,12 @@ function addUser(text) {
   body.className = 'message-body';
   renderMessage(body, text, false);
   d.appendChild(body);
+  if (attachments) {
+    var list = document.createElement('div');
+    list.className = 'message-attachments';
+    list.textContent = attachments;
+    d.appendChild(list);
+  }
   addCopyButton(d, body);
   chatDiv.appendChild(d);
   restoreChatScroll(position);

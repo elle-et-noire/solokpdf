@@ -111,6 +111,7 @@ void DropDown::PaintCtrl(HDC hdc) {
     CtrlLook look;
     look.disabled = !IsWindowEnabled(hwnd);
     look.focused = IsFocused();
+    look.focusStyle = ctrlFocus;
     look.pressed = CbIsDropped(hwnd);
     look.hover = ctrlHover;
     // a list drop-down acts like a button; an editable one is a field

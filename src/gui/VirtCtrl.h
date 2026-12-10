@@ -22,6 +22,7 @@ struct ControlBase;
 struct Tooltip;
 // GuiColors.h; {} is None, Secondary
 enum class CtrlSurface : u8;
+enum class CtrlFocus : u8;
 enum class CtrlButton : u8;
 
 enum VirtFlags : u32 {
@@ -790,6 +791,7 @@ struct VirtButton : VirtText {
     Insets bgInsets{};
     // not None: painted with the chrome look (ChromeCtrl.h) on this surface
     CtrlSurface ctrlSurface{};
+    CtrlFocus ctrlFocus{};
     CtrlButton ctrlButton{};
 
     VirtButton(Str s, PlatformFont* font = nullptr);

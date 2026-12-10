@@ -28,6 +28,7 @@ struct VirtRoot;
 struct PlatformFont;
 // GuiColors.h; {} is None
 enum class CtrlSurface : u8;
+enum class CtrlFocus : u8;
 
 HwndBase* HwndBaseFromHwnd(HWND);
 WindowBase* WindowBaseFromHwnd(HWND);
@@ -603,6 +604,7 @@ struct ControlBase : ILayout, HwndBase {
     ControlRole role = ControlRole::Surface;
     // not None: the control has the chrome look (ChromeCtrl.h) on this surface
     CtrlSurface ctrlSurface{};
+    CtrlFocus ctrlFocus{};
     // the chrome frame as last painted, and what it showed (CtrlFrameBuffer)
     GfxDoubleBuffer* ctrlFrame = nullptr;
     u32 ctrlFrameKey = 0;

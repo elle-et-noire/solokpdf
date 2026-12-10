@@ -3153,6 +3153,7 @@ void VirtButton::Paint(VirtPaintCtx& ctx) {
         look.hover = isEnabled && HasFlag(vwfHovered);
         look.pressed = isEnabled && HasFlag(vwfPressed);
         look.focused = HasFlag(vwfFocused);
+        look.focusStyle = ctrlFocus;
         look.disabled = !isEnabled;
         CtrlRole role = ctrlButton == CtrlButton::Primary ? CtrlRole::PrimaryButton : CtrlRole::Button;
         CtrlMetrics m = GetCtrlMetrics(role, font, DpiGetForHwnd(GetHwnd()));

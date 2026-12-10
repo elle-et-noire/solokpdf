@@ -760,7 +760,8 @@ Windows high contrast mode uses its system selection colors. Native edit control
 HTML, CHM and the manual use their own selection colors.
 
 Selections, toggled-on buttons and focus rings take each theme's accent
-(ADR-026, `ThemeStateAccentColor`). `AccentColor` (new theme field) sets it;
+(ADR-026, `ThemeStateAccentColor`). AI Chat uses thin, neutral focus rings.
+`AccentColor` (new theme field) sets the accent;
 user themes without it get Light's blue on a light canvas, Dark's on a dark
 one. The fallback selection background is its surface mixed toward the accent
 by the first 1% step that stands out by 1.35 (at most halfway, then on toward

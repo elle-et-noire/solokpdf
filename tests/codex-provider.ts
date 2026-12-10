@@ -467,7 +467,7 @@ async function checkClaudePages(mockDir: string): Promise<void> {
   copyFileSync(join(mockDir, "codex.exe"), join(bin, "claude.exe"));
   const doc = process.env.SOLOKPDF_TEST_WSL_PDF || join(root, "a.pdf");
   if (!process.env.SOLOKPDF_TEST_WSL_PDF) writeFileSync(doc, makeTopBottomPdf(3));
-  const settings = "AIChatSidebarDx = 500\nClaudeCode [\n PermissionMode = auto\n]\n";
+  const settings = "AIChatSidebarDx = 500\nClaudeCode [\n Effort = 3\n PermissionMode = auto\n]\n";
   writeFileSync(join(root, SETTINGS_FILE), settings);
   const captured = join(root, "prompt.txt");
   const stopTrace = join(root, "claude-stop.jsonl");
@@ -497,6 +497,7 @@ async function checkClaudePages(mockDir: string): Promise<void> {
     const panel = await findChatPanel(run.frame);
     const input = chatEdit(panel, true);
     const chat = await waitChat(run.client, "claude");
+    const efforts = chatCombo(panel, "Max");
     await addChatPdf(run.client, run.frame, panel, doc);
     await checkPathOnly(run.client, panel, 0);
     await toggleChatPdfOption(run.client, panel, 0, "path");
@@ -530,13 +531,16 @@ async function checkClaudePages(mockDir: string): Promise<void> {
     if (!output.includes("--permission-mode auto") || !output.includes("AIChatConversations")) {
       throw new Error("Claude did not keep the selected mode and conversation working folder");
     }
+    if (!output.includes("--effort max")) throw new Error("Claude did not preserve Effort = 3 as Max");
     const childPath = readFileSync(pathTrace, "utf8").toLowerCase().split(delimiter);
     if (childPath.includes(pdftoppm.toLowerCase()) || !childPath.includes(bin.toLowerCase())) {
       throw new Error("Claude's PATH kept the pdftoppm folder or lost another one");
     }
+    selectCombo(panel, efforts, "XHigh");
     sendText(input, "hold claude turn");
     sendMessage(input, WM_KEYDOWN, VK_RETURN, 0);
     await waitForAnswer(chat, "Claude partial");
+    if (!readFileSync(log, "utf8").includes("--effort xhigh")) throw new Error("Claude did not receive XHigh");
     await clickChatStop(run.client, input);
     await pollUntil(() => existsSync(stopTrace), Boolean);
     await waitForChatIdle(chat);
@@ -548,6 +552,7 @@ async function checkClaudePages(mockDir: string): Promise<void> {
     sendMessage(input, WM_KEYDOWN, VK_RETURN, 0);
     await waitForAnswer(chat, "drive link");
     await waitForChatIdle(chat);
+    await waitForAnswer(chat, `${basename(doc)} · path`);
     if (!readFileSync(captured, "utf8").includes("page_number"))
       throw new Error("Claude was not told how to cite a page read from the path");
     await checkPdfLinks(run.client, chat, doc, links.other);

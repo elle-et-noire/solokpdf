@@ -119,8 +119,9 @@ void PaintCtrlFrame(Gfx* gfx, Rect r, CtrlSurface surface, CtrlRole role, const 
     if (look.disabled) {
         edge = cols[kColCtrlEdgeDisabled];
     } else if (look.focused) {
-        edge = cols[kColCtrlFocus];
-        edgeDx = m.ring;
+        bool neutral = look.focusStyle == CtrlFocus::Neutral;
+        edge = cols[neutral ? kColCtrlTextDisabled : kColCtrlFocus];
+        edgeDx = neutral ? m.edge : m.ring;
     } else if (look.hover && role == CtrlRole::Field) {
         edge = cols[kColCtrlEdgeHover];
     } else if (role == CtrlRole::PrimaryButton) {
@@ -289,6 +290,7 @@ u32 CtrlFrameKey(CtrlSurface surface, CtrlRole role, const CtrlMetrics& m, CtrlL
                (u32)m.chevronDx,
                (u32)m.dpi,
                (u32)look.hover | (u32)look.pressed << 1 | (u32)look.focused << 2 | (u32)look.disabled << 3,
+               (u32)look.focusStyle,
                (u32)fill,
                extra};
     u32 h = MurmurHash2(v, (int)sizeof(v));

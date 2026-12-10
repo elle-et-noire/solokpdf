@@ -145,7 +145,7 @@ static void RestoreChatEvent(AIChatTabState* chat, Str kind, Str text, Str detai
     if (str::Eq(kind, StrL("user"))) {
         if (!chat->prompts) chat->prompts = new StrVec();
         chat->prompts->AppendNonEmpty(text);
-        script = fmt("addUser('%s')", AIChatJsEscapeTemp(text));
+        script = AIChatUserJsTemp(text, details);
     } else if (str::Eq(kind, StrL("text"))) {
         script = fmt("appendText('%s')", AIChatJsEscapeTemp(text));
     } else if (str::Eq(kind, StrL("error"))) {
@@ -590,26 +590,12 @@ struct ChatIconButton : VirtIconButton {
 
     void Paint(VirtPaintCtx& ctx) override {
         if (fill != kColorUnset) ctx.gfx->FillRect(ctx.bounds, fill);
-        if (!HasFlag(vwfFocused) || !pixmap) {
-            VirtIconButton::Paint(ctx);
-            return;
-        }
-        CtrlLook look;
-        look.focused = true;
-        look.hover = IsEnabled() && HasFlag(vwfHovered);
+        VirtIconButton::Paint(ctx);
+        if (!HasFlag(vwfFocused) || !IsEnabled()) return;
         Rect r = ctx.bounds;
         r.SubTB(highlightInsets.top, highlightInsets.bottom);
         r.SubLR(highlightInsets.left, highlightInsets.right);
-        CtrlMetrics m = GetCtrlMetrics(CtrlRole::IconButton, nullptr, DpiGetForHwnd(GetHwnd()));
-        // a toggle that is on keeps its accent fill inside the focus ring
-        bool on = isSelected && IsEnabled() && pixmapSelected;
-        Color onFill = on ? GetColor(kColIconBtnBgSelected) : kColorUnset;
-        PaintCtrlFrame(ctx.gfx, r, CtrlSurface::Chrome, CtrlRole::IconButton, m, look, onFill);
-        Pixmap* px = (!IsEnabled() && pixmapDisabled) ? pixmapDisabled : pixmap;
-        if (on) px = pixmapSelected;
-        Rect c = ctx.content;
-        Rect pr{c.x + (c.dx - px->width) / 2, c.y + (c.dy - px->height) / 2, px->width, px->height};
-        ctx.gfx->DrawPixmap(px, pr);
+        ctx.gfx->FillRoundedRect(r, highlightRadius, kColorTransparent, ThemeMutedTextOn(ThemeChromeColor()));
     }
 };
 
@@ -1532,6 +1518,7 @@ static AIChatSourceRow* NewChatSourceRow(MainWindow* win) {
     args.ctrlSurface = CtrlSurface::Chrome;
     args.cueText = StrL("Pages");
     row->range = new Edit();
+    row->range->ctrlFocus = CtrlFocus::Neutral;
     row->range->Create(args);
     row->range->idealDx = row->range->maxDx = PlatformFontMeasureText(font, StrL("000-000")).dx;
     SendMessageW(row->range->hwnd, EM_SETLIMITTEXT, kAIChatRangeChars, 0);
@@ -2955,11 +2942,21 @@ static void AddChatQuestion(MainWindow* win, AIChatTabState* chat, AIChatPromptW
     }
     if (str::Eq(ChatDraft(chat), question)) SetChatDraft(chat, chat->sessionId, {});
     if (len(chat->sessionTitle) == 0) str::ReplaceWithCopy(&chat->sessionTitle, ShortenStringUtf8Temp(question, 50));
+    str::Builder attachments;
+    for (const auto& job : writer->documents) {
+        const auto& pdf = job.source;
+        if (len(attachments)) attachments.AppendChar('\n');
+        attachments.Append(path::GetBaseNameTemp(pdf.path));
+        if (pdf.includePage || pdf.includeText || pdf.includeImage) {
+            attachments.Append(fmt(" · %s", ChatPageLabelTemp(job.pages)));
+        }
+        attachments.Append(fmt(" · %s", SourceItemsTemp(pdf)));
+    }
     if (CurrentChat(win) == chat && win->uiState.aiChatVisible) {
         ShowChatDraft(win);
-        WebViewAddUser(win, question);
+        WebViewAddUser(win, question, ToStr(attachments));
     } else {
-        RestoreChatEvent(chat, StrL("user"), question, {});
+        RestoreChatEvent(chat, StrL("user"), question, ToStr(attachments));
     }
     SyncChatViews(chat, win, from);
     // the first question names the conversation: show it in the drop-down now
@@ -3814,6 +3811,7 @@ static void StyleChatControls(MainWindow* win) {
     for (ControlBase* c : ctrls) {
         ApplyCtrlColors(c);
         if (c) {
+            c->ctrlFocus = CtrlFocus::Neutral;
             HwndInvalidate(c->hwnd);
         }
     }
@@ -3983,6 +3981,7 @@ void CreateAIChatPanel(MainWindow* win) {
     win->aiChatContextNotice = NewVirtText({.font = font, .ellipsis = true});
     win->aiChatContextNotice->SetIsVisible(false);
     win->aiChatRemoveImage = NewCtrlButton(win->hwndAiChatBox, StrL("Remove image"), font, CtrlSurface::Chrome);
+    win->aiChatRemoveImage->ctrlFocus = CtrlFocus::Neutral;
     win->aiChatRemoveImage->onClick = MkFunc0(RemovePastedImage, win);
     win->aiChatRemoveImage->SetIsVisible(false);
     win->aiChatPermissionNotice = NewVirtText({.font = font, .ellipsis = true});

@@ -24,6 +24,8 @@ SolokPDF Win32 は、選択行、押し込まれたボタン、ホバーを、�
 
 適用範囲は、操作面、一覧、ダイアログの部品とする。ページ上の文字選択、検索一致、注釈の色には適用しない。ハイコントラストでは Windows の色を使う。
 
+AI Chat では常に表示される入力欄の枠が目立ちすぎるため、フォーカスを細い中間色の枠で示す。
+
 ## 影響
 
 - 選択、使用中、フォーカスが面の濃淡と別の色で見分けられる。目次では現在位置と選択を区別できる。
@@ -50,6 +52,7 @@ SolokPDF Win32 は、選択行、押し込まれたボタン、ホバーを、�
 - 強調色 `ThemeStateAccentColor`、選択の塗り `ThemeSelectedColorOn`、縁 `ThemeSelectionEdgeOn`、フォーカス枠 `ThemeFocusColorOn`、ホバーと押下の灰色の段 `ThemeHoverColorOn`・`ThemePressedColorOn`、組み込みテーマの `AccentColor`。テーマのキーは `AccentColor`。 [Theme.cpp](../../../src/shared/Theme.cpp) · [gen-settings.ts](../../../cmd/gen-settings.ts)
 - 目次の現在位置の帯 `OnTocItemStyle` の `markColor`、帯の描画 `VirtTree::Paint`。 [TableOfContents.cpp](../../../src/TableOfContents.cpp) · [VirtTree.cpp](../../../src/VirtTree.cpp)
 - ボタンと一覧のフォーカス枠 `kColWinFocus`。 [VirtCtrl.cpp](../../../src/gui/VirtCtrl.cpp) · [DarkMode.cpp](../../../src/DarkMode.cpp)
+- 2026-12-11 に AI Chat の部品を `CtrlFocus::Neutral` に変更した。 [AIChatPanel.cpp](../../../src/AIChatPanel.cpp) · [ChromeCtrl.cpp](../../../src/gui/win/ChromeCtrl.cpp)
 - 全組み込みテーマの塗り、文字、縁の下限と、塗りが灰色の段と異なること。 [Sumatra_ut.cpp](../../../src/tests/Sumatra_ut.cpp)
 - 現在位置の帯が選択の塗りと異なり、強調色を指定したテーマで選択が強調色の色相になること。 [目次の現在位置の試験](../../../tests/toc-highlight-all.ts)
 

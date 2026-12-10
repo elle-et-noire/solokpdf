@@ -123,17 +123,20 @@ void WebViewAppendText(MainWindow* win, Str text) {
     WebViewEval(win, js);
 }
 
-void WebViewAddUser(MainWindow* win, Str text) {
+TempStr AIChatUserJsTemp(Str text, Str attachments) {
+    return fmt("addUser('%s','%s')", AIChatJsEscapeTemp(text), AIChatJsEscapeTemp(attachments));
+}
+
+void WebViewAddUser(MainWindow* win, Str text, Str attachments) {
 #if !defined(SUMATRA_NG)
     if (AIChatTabState* st = CurrentChat(win)) {
-        RecordChatEvent(st, StrL("user"), text);
+        RecordChatEvent(st, StrL("user"), text, attachments);
         if (!st->prompts) st->prompts = new StrVec();
         st->prompts->AppendNonEmpty(text);
         st->promptIndex = -1;
     }
 #endif
-    TempStr js = fmt("addUser('%s')", AIChatJsEscapeTemp(text));
-    WebViewEval(win, js);
+    WebViewEval(win, AIChatUserJsTemp(text, attachments));
 }
 
 static TempStr ToolJsTemp(Str text, Str details) {
