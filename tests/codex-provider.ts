@@ -285,7 +285,7 @@ async function checkChatRendering(chat: ControlClient): Promise<void> {
     "",
     '`$x$` <img src="https://example.invalid/image.png">',
   ].join("\n");
-  const before = await evalChat<{ correct: boolean; color: string; scroll: number }>(
+  const correct = await evalChat<boolean>(
     chat,
     `(() => {
       addUser(${JSON.stringify(text)});
@@ -302,14 +302,26 @@ async function checkChatRendering(chat: ControlClient): Promise<void> {
       window.chatThemeTest = document.querySelector('.user');
       const tool = document.querySelector('details');
       tool.open = true;
-      document.scrollingElement.scrollTop = 40;
-      return {correct, color: getComputedStyle(document.body).backgroundColor, scroll: document.scrollingElement.scrollTop};
+      // Start loading the math fonts before taking the scroll baseline.
+      void document.scrollingElement.scrollHeight;
+      window.chatThemeFontsReady = false;
+      document.fonts.ready.then(() => { window.chatThemeFontsReady = true; });
+      return correct;
     })()`,
   );
-  if (!before.correct || before.scroll === 0) throw new Error(`Incorrect chat rendering: ${JSON.stringify(before)}`);
+  if (!correct) throw new Error("Incorrect chat Markdown or math rendering");
+  await pollUntil(() => evalChat<boolean>(chat, "window.chatThemeFontsReady"), Boolean, {
+    error: "Chat fonts did not finish loading",
+  });
+  const before = await evalChat<{ color: string; scroll: number }>(
+    chat,
+    `(() => {
+      document.scrollingElement.scrollTop = 40;
+      return {color: getComputedStyle(document.body).backgroundColor, scroll: document.scrollingElement.scrollTop};
+    })()`,
+  );
+  if (before.scroll === 0) throw new Error("Could not scroll the chat transcript");
   await setTheme("Dark");
-  // WebView2 may round the scroll offset to a device pixel after repainting.
-  const scrollTolerance = 1;
   await pollUntil(
     () =>
       evalChat<{ color: string; sameMessage: boolean; toolOpen: boolean; scroll: number }>(
@@ -319,11 +331,7 @@ async function checkChatRendering(chat: ControlClient): Promise<void> {
             toolOpen: document.querySelector('details')?.open === true,
             scroll: document.scrollingElement.scrollTop })`,
       ),
-    (state) =>
-      state.color !== before.color &&
-      state.sameMessage &&
-      state.toolOpen &&
-      Math.abs(state.scroll - before.scroll) <= scrollTolerance,
+    (state) => state.color !== before.color && state.sameMessage && state.toolOpen && state.scroll === before.scroll,
     { error: (state) => `Chat theme change: before ${JSON.stringify(before)}, after ${JSON.stringify(state)}` },
   );
   await setTheme("Light");
