@@ -10,19 +10,25 @@ import { APP_NAME, cmdId, pollUntil, ROOT, runStandalone, tmpPath, USE_NG, write
 import { clickAt, findCanvas, killAndWait, launchControlled } from "./win-automation.ts";
 import {
   captureWindowToPng,
+  enumWindows,
   findChildWindow,
   getClientRect,
   getWindowRect,
+  getWindowPid,
+  getWindowText,
   getWorkArea,
   packCoords,
+  postMessage,
   sendMessage,
   sleep,
   WM_COMMAND,
+  WM_CLOSE,
 } from "./winapi.ts";
 
 // wide enough for one row with every annotation tool at 125%, and too narrow for it
-const kWideDx = 1280;
+const kWideDx = 1400;
 const kNarrowDx = 430;
+const kScalePercent = 125;
 const customLayout =
   "CmdOpenFile CmdPrint | PageInfo CmdGoToPrevPage CmdGoToNextPage | CmdNavigateBack CmdNavigateForward | " +
   "CmdZoomFitWidthAndContinuous CmdZoomFitPageAndSinglePage CmdRotateLeft CmdRotateRight CmdZoomOut CmdZoomIn | " +
@@ -64,7 +70,7 @@ function checkGroupedLayout(raw: string, hwnd: number): void {
   if (got !== want) throw new Error(`toolbar metrics at ${dpi} dpi: ${got}, want ${want}`);
 
   const names = ["CmdToggleSidebar", "CmdZoomOut", "CmdZoomIn", "CmdToggleZoom", "CmdGoToPrevPage"];
-  names.push("CmdGoToNextPage", "CmdOpenFile", "CmdPrint", "CmdFindFirst");
+  names.push("CmdGoToNextPage", "CmdOpenFile", "CmdPrint", "CmdShowInFolder", "CmdProperties", "CmdFindFirst");
   const rects = new Map<string, Rect>();
   for (const name of names) {
     const r = buttonRect(raw, name);
@@ -96,7 +102,7 @@ function checkGroupedLayout(raw: string, hwnd: number): void {
 }
 
 // the page arrows yield last (ADR-013)
-async function checkDefaultButtons(client: ControlClient, hwnd: number, wide: boolean): Promise<void> {
+async function checkDefaultButtons(client: ControlClient, hwnd: number, wide: boolean, pid: number): Promise<void> {
   const raw = String((await client.request(ControlCommand.TestToolbarButtons, []))[1]);
   const button = (name: string) => {
     const r = buttonRect(raw, name);
@@ -107,6 +113,26 @@ async function checkDefaultButtons(client: ControlClient, hwnd: number, wide: bo
   for (const cmd of ["CmdFindFirst", "CmdToggleSidebar"]) button(cmd);
   if (wide) {
     checkGroupedLayout(raw, hwnd);
+    for (const [cmd, title] of [
+      ["CmdShowInFolder", "Navigate Files in Folder"],
+      ["CmdProperties", "Document Properties"],
+    ] as const) {
+      const at = button(cmd);
+      await clickAt(hwnd, at.x, at.y, 0, 0, client);
+      const opened = await pollUntil(
+        () => {
+          let match = 0;
+          enumWindows((window) => {
+            if (getWindowPid(window) === pid && getWindowText(window) === title) match = window;
+            return !match;
+          });
+          return match;
+        },
+        Boolean,
+        { error: `${cmd} did not open ${title}` },
+      );
+      postMessage(opened, WM_CLOSE, 0, 0);
+    }
   } else if (!/^annotation-more visible=1 rect=\d+,0,/m.test(raw)) {
     throw new Error(`The narrow reading toolbar has no overflow button: ${raw}`);
   }
@@ -128,19 +154,13 @@ async function checkDefaultButtons(client: ControlClient, hwnd: number, wide: bo
 async function measure(dx: number, png: string, custom = false): Promise<Measured> {
   const pdf = join(ROOT, "ext", "a-zlib", "zlib.3.pdf");
   const settings =
-    "RestoreSession = false\nToolbar = show\n" + (custom ? `ToolbarCustomLayout = ${customLayout}\n` : "");
+    "RestoreSession = false\nToolbar = show\nFilePicker = sumatrapdf\n" +
+    (custom ? `ToolbarCustomLayout = ${customLayout}\n` : "");
   const appdata = writeAppdata(`toolbar-wrap-${dx}`, settings);
-  const { proc, client, frame } = await launchControlled([
-    "-appdata",
-    appdata,
-    "-window-pos",
-    `${dx}x700@0x0`,
-    "-view",
-    "single page",
-    "-zoom",
-    "fit page",
-    pdf,
-  ]);
+  const { proc, client, frame } = await launchControlled(
+    ["-appdata", appdata, "-window-pos", `${dx}x700@0x0`, "-view", "single page", "-zoom", "fit page", pdf],
+    APP_NAME === "SolokPDF" ? { env: { SUMATRA_DPI_OVERRIDE: String(kScalePercent) } } : undefined,
+  );
   try {
     await client.waitForRenderIdle();
     await sleep(200);
@@ -157,7 +177,7 @@ async function measure(dx: number, png: string, custom = false): Promise<Measure
     if (hwnd) {
       captureWindowToPng(hwnd, tmpPath(png));
     }
-    if (APP_NAME === "SolokPDF" && !custom) await checkDefaultButtons(client, hwnd, dx > kNarrowDx);
+    if (APP_NAME === "SolokPDF" && !custom) await checkDefaultButtons(client, hwnd, dx > kNarrowDx, proc.pid!);
     const readingMore = /^annotation-more visible=1 /m.test(
       String((await client.request(ControlCommand.TestToolbarButtons, []))[1]),
     );
@@ -228,12 +248,13 @@ export async function testit(): Promise<void> {
       throw new Error(`toolbar-wrap: an unsaved edit moved the document: ${JSON.stringify(m)}`);
     }
   }
-  if (wide.readingMore || !narrow.readingMore || !narrow.more) {
+  const wideHasRoom = APP_NAME !== "SolokPDF" || wideDx === kWideDx;
+  if ((wideHasRoom && wide.readingMore) || !narrow.readingMore || !narrow.more) {
     throw new Error(
       `toolbar-wrap: the overflow button should show only when the tools don't fit: ${JSON.stringify(all)}`,
     );
   }
-  if (wide.more) {
+  if (wideHasRoom && wide.more) {
     throw new Error(`toolbar-wrap: Save pushed tools into the overflow drop-down: ${JSON.stringify(wide)}`);
   }
 }

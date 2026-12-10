@@ -103,7 +103,7 @@ export async function testit(): Promise<void> {
   const store = join(appdata, "AIChatConversations");
   mkdirSync(store, { recursive: true });
   writeFileSync(join(store, `${kLong.id}.json`), conversation(kLong.title, kTurns));
-  writeFileSync(join(store, `${kShort.id}.json`), conversation(kShort.title, 1));
+  writeFileSync(join(store, `${kShort.id}.json`), conversation("Short\r\nconversation", 1));
 
   await withControlledSumatra(
     EXE,

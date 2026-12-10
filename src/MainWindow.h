@@ -369,6 +369,7 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
     VirtIconButton* aiChatRenameBtn = nullptr;
     Edit* aiChatSessionName = nullptr;
     bool aiChatRenaming = false;
+    bool aiChatSessionTitlesDirty = false;
     DropDown* aiChatModelCombo = nullptr;
     DropDown* aiChatEffortCombo = nullptr;
     StrVec aiChatEfforts;

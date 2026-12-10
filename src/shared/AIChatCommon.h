@@ -80,6 +80,7 @@ bool AIChatLaunchTurnProcess(Str cmdLine, Str cwd, AIChatPromptMode mode, AIChat
 bool AIChatLaunchProcessWithStdoutPipe(Str cmdLine, Str cwd, AIChatProcessLaunchResult* out, AIChatProvider* p);
 TempStr AIChatPathWithoutTemp(Str path, Str exe, StrVec* dropped);
 int AIChatReadTurnPipe(HANDLE pipe, HANDLE process, char* buf, int size);
+bool AIChatCaptureTitle(Str cmdLine, Str cwd, str::Builder& out);
 bool AIChatStopJob(void* job);
 AIChatJobState AIChatGetJobState(void* job);
 bool AIChatUsesPageContext(int provider);
@@ -246,6 +247,7 @@ struct AIChatProvider {
 #if !defined(SUMATRA_NG)
     virtual void CollectDocSessions(Str, Vec<AIChatSessionInfo>&) {}
     virtual bool LoadPageSessionHistory(MainWindow*, Str, Str) { return false; }
+    virtual TempStr MakeTitleTemp(Str, Str, Str) { return {}; }
 #endif
     // replay a session from disk into the chat via AIChatHistory* helpers
     virtual void LoadSessionHistory(MainWindow* win, Str sessionId, Str dir) = 0;

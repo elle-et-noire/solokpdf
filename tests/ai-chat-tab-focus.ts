@@ -4,23 +4,37 @@
 
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { chatPdfRows } from "./ai-chat-ui.ts";
 import { ControlCommand, type ControlClient } from "./control.ts";
 import { cmdId, makePdf, pollUntil, runStandalone, USE_NG, writeAppdata } from "./util.ts";
-import { activateTestFrame, clickAt, killAndWait, launchControlled, sendCommandSync } from "./win-automation.ts";
+import {
+  activateTestFrame,
+  clickAt,
+  killAndWait,
+  launchControlled,
+  moveTestCursor,
+  sendCommandSync,
+} from "./win-automation.ts";
 import {
   enumChildWindows,
+  clientToScreen,
   ES_MULTILINE,
   getClassName,
   getFocusedHwnd,
+  getParentWindow,
   getWindowLong,
   GWL_STYLE,
   isWindowVisible,
+  MK_LBUTTON,
+  packCoords,
   postMessage,
   sendMessage,
   sleep,
   VK_TAB,
   WM_GETTEXTLENGTH,
   WM_KEYDOWN,
+  WM_LBUTTONDOWN,
+  WM_LBUTTONUP,
 } from "./winapi.ts";
 
 function chatInput(frame: number): number {
@@ -63,6 +77,22 @@ export async function testit(): Promise<void> {
     await activateTestFrame(client);
     if (getFocusedHwnd(frame) !== input) await clickAt(input, 10, 10);
     if (getFocusedHwnd(frame) !== input) throw new Error("chat input did not take the focus");
+
+    const panel = getParentWindow(input);
+    const add = (await client.virtTree()).find((item) => item.hwnd === panel && item.name === "add-pdf");
+    if (!add) throw new Error("Add PDF is missing");
+    const x = add.rect.x + Math.floor(add.rect.dx / 2);
+    const y = add.rect.y + Math.floor(add.rect.dy / 2);
+    const screen = clientToScreen(panel, x, y);
+    await moveTestCursor(screen.x, screen.y, client);
+    const point = packCoords(x, y);
+    sendMessage(panel, WM_LBUTTONDOWN, MK_LBUTTON, point);
+    if (getFocusedHwnd(frame) !== input) throw new Error("Add PDF took focus from the input");
+    postMessage(panel, WM_LBUTTONUP, 0, point);
+    await pollUntil(
+      async () => (await chatPdfRows(client, panel)).length,
+      (n) => n === 1,
+    );
 
     await tab(client, input, false);
     const next = getFocusedHwnd(frame);

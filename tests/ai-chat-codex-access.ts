@@ -13,8 +13,8 @@ import {
   waitForChatIdle,
 } from "./codex-provider.ts";
 import { cmdId, makeTopBottomPdf, pollUntil, runStandalone, SETTINGS_FILE, tmpPath, USE_NG } from "./util.ts";
-import { killAndWait, launchControlled, sendCommandSync } from "./win-automation.ts";
-import { sendMessage, sendText, VK_ESCAPE, VK_RETURN, WM_KEYDOWN } from "./winapi.ts";
+import { activateTestFrame, killAndWait, launchControlled, sendCommandSync } from "./win-automation.ts";
+import { getControlText, sendMessage, sendText, VK_ESCAPE, VK_RETURN, WM_KEYDOWN } from "./winapi.ts";
 
 type Rpc = { id?: number | string; method?: string; params?: Record<string, unknown>; result?: unknown };
 
@@ -47,10 +47,11 @@ export async function testit(): Promise<void> {
   const run = await launchControlled(["-appdata", appdata, pdf], { env });
   try {
     await run.client.waitForRenderIdle();
+    await activateTestFrame(run.client);
     sendCommandSync(run.frame, cmdId("CmdAIChatWithOpenAICodex"));
+    const chat = await waitChat(run.client);
     const panel = await findChatPanel(run.frame);
     const input = chatEdit(panel, true);
-    const chat = await waitChat(run.client);
     const send = (text: string) => {
       sendText(input, text);
       sendMessage(input, WM_KEYDOWN, VK_RETURN, 0);
@@ -103,15 +104,22 @@ export async function testit(): Promise<void> {
     const sandboxMode = 'windows.sandbox=\\"unelevated\\"';
     if (!readFileSync(trace + ".cmd", "utf8").includes(sandboxMode)) throw new Error("app-server lacks " + sandboxMode);
 
-    // exec can't ask: it runs with approval_policy=never and says so
+    const turns = rpc().filter((e) => e.method === "turn/start").length;
+    writeFileSync(trace + ".never", "");
+    send("check server approval");
+    await waitForAnswer(chat, "Codex did not confirm Ask on request");
+    await waitForChatIdle(chat);
+    if (rpc().filter((e) => e.method === "turn/start").length !== turns)
+      throw new Error("The question was sent with an unconfirmed approval policy");
+
+    // If the app-server stops responding, preserve the approval choice and the draft.
     writeFileSync(trace + ".exec", "");
     send("check exec flags");
-    await waitForAnswer(chat, "effort=");
-    await waitForAnswer(chat, "Codex exec can't ask for approval");
+    await waitForAnswer(chat, "Ask on request requires it");
     await waitForChatIdle(chat);
-    const exec = readFileSync(trace + ".cmd", "utf8");
-    if (!exec.includes(" exec ") || !exec.includes('approval_policy=\\"never\\"') || !exec.includes(sandboxMode))
-      throw new Error("exec command line: " + exec);
+    const command = readFileSync(trace + ".cmd", "utf8");
+    if (command.includes(" exec ")) throw new Error("An unavailable app-server changed the approval policy");
+    if (getControlText(input) !== "check exec flags") throw new Error("The question is missing from the draft");
   } finally {
     try {
       await run.client.quit();

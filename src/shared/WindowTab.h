@@ -129,6 +129,7 @@ struct AIChatTabState {
     i64 usageTokens = -1;
     i64 contextLimit = 0;
     Str sessionTitle;
+    bool titlePending = false;
     Str pendingQuestion;
     AIChatPastedImages* pendingImages = nullptr;
     bool apiHasPages = false;

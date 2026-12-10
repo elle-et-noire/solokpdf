@@ -38,6 +38,8 @@ const char* gIconAIChatPanel = kLucidePanelRight;
 const char* gIconPageView = kLucideFile;
 const char* gIconZoomToggle = kLucideScan;
 const char* gIconBookView = kLucideBookOpen;
+const char* gIconShowInFolder = kLucideFolderSearch;
+const char* gIconProperties = kLucideInfo;
 // the window buttons and the icons Lucide has no match for keep their
 // shapes, at Lucide's stroke weight
 #define CHROME_STROKE "1.75"

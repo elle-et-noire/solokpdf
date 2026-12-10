@@ -1,4 +1,5 @@
 import { homedir } from "node:os";
+import assert from "node:assert/strict";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { ptr } from "bun:ffi";
 import { basename, delimiter, dirname, join } from "node:path";
@@ -30,6 +31,7 @@ import {
   writeAppdata,
 } from "./util.ts";
 import {
+  activateTestFrame,
   clickAt,
   FRAME_CLASS,
   killAndWait,
@@ -75,6 +77,20 @@ export async function clickChatStop(client: ControlClient, input: number): Promi
 }
 
 async function checkMessageCopy(chat: ControlClient): Promise<void> {
+  assert.deepEqual(
+    await evalChat(
+      chat,
+      `['.user', '.assistant'].map(selector => {
+      const button = document.querySelector(selector + ' .message-copy');
+      const style = getComputedStyle(button);
+      return [style.borderWidth, style.backgroundColor === getComputedStyle(button.parentElement).backgroundColor];
+    })`,
+    ),
+    [
+      ["0px", true],
+      ["0px", true],
+    ],
+  );
   await chat.request(ControlCommand.TestClipboardText, ["enable"]);
   await evalChat(chat, "document.querySelector('.user .message-copy').click()");
   await pollUntil(
@@ -471,6 +487,7 @@ async function checkClaudePages(mockDir: string): Promise<void> {
   writeFileSync(join(root, SETTINGS_FILE), settings);
   const captured = join(root, "prompt.txt");
   const stopTrace = join(root, "claude-stop.jsonl");
+  const titleTrace = join(root, "title.txt");
   const log = join(root, "claude.log");
   // Claude's Read misreports PDFs when it finds pdftoppm on PATH
   const pdftoppm = join(root, "poppler");
@@ -489,14 +506,16 @@ async function checkClaudePages(mockDir: string): Promise<void> {
       SOLOKPDF_CITATION_REPLY: JSON.stringify("## Page source\n\nClaude answered"),
       SOLOKPDF_LINK_REPLY: JSON.stringify(links.reply),
       SOLOKPDF_CLAUDE_STOP_TRACE: stopTrace,
+      SOLOKPDF_TITLE_TRACE: titleTrace,
     },
   });
   try {
     await run.client.waitForRenderIdle();
+    await activateTestFrame(run.client);
     sendCommandSync(run.frame, cmdId("CmdAIChatWithClaudeCode"));
+    const chat = await waitChat(run.client, "claude");
     const panel = await findChatPanel(run.frame);
     const input = chatEdit(panel, true);
-    const chat = await waitChat(run.client, "claude");
     const efforts = chatCombo(panel, "Max");
     await addChatPdf(run.client, run.frame, panel, doc);
     await checkPathOnly(run.client, panel, 0);
@@ -524,6 +543,12 @@ async function checkClaudePages(mockDir: string): Promise<void> {
     }
     await waitForAnswer(chat, "Claude answered");
     await waitForChatIdle(chat);
+    await pollUntil(
+      () => selectedSession(chatCombo(panel)),
+      (title) => title === "Page citations",
+    );
+    const titleCommand = readFileSync(titleTrace, "utf8");
+    assert.ok(titleCommand.includes("check page citations") && !titleCommand.includes(doc));
     await checkToolDetails(chat, "Tool: Bash", toolCommand);
     await checkMessageCopy(chat);
     await checkChatUsage(run.client, panel, "Last input: 125 tokens");
@@ -733,6 +758,61 @@ export async function waitForAnswer(chat: ControlClient, message: string): Promi
 
 export async function waitForChatIdle(chat: ControlClient): Promise<void> {
   await pollUntil(() => evalChat(chat, "document.querySelector('#chat-progress').hidden"), Boolean);
+}
+
+async function checkCodexTitle(mockDir: string): Promise<void> {
+  const root = mkdtempSync(join(mockDir, "codex-title-"));
+  const bin = join(root, ".local", "bin");
+  mkdirSync(bin, { recursive: true });
+  copyFileSync(join(mockDir, "codex.exe"), join(bin, "codex.exe"));
+  writeFileSync(join(root, SETTINGS_FILE), "RestoreSession = false\n");
+  const native = join(root, "native.jsonl");
+  const titleTrace = join(root, "title.txt");
+  const env = {
+    CODEX_HOME: root,
+    SOLOKPDF_TEST_AI_HOME: root,
+    SOLOKPDF_NATIVE_CHAT_TRACE: native,
+    SOLOKPDF_TITLE_TRACE: titleTrace,
+  };
+  const open = async (client: ControlClient, proc: Bun.Subprocess) => {
+    const frame = await waitForTopWindow(proc.pid!, FRAME_CLASS);
+    await activateTestFrame(client);
+    sendCommandSync(frame, cmdId("CmdAIChatWithOpenAICodex"));
+    const chat = await waitChat(client);
+    const panel = await findChatPanel(frame);
+    return { chat, panel };
+  };
+  await withControlledSumatra(
+    EXE,
+    async (client, proc) => {
+      const { chat, panel } = await open(client, proc);
+      const input = chatEdit(panel, true);
+      sendText(input, "Compare two ideas");
+      sendMessage(input, WM_KEYDOWN, VK_RETURN, 0);
+      await waitForAnswer(chat, "native follow-up");
+      await pollUntil(
+        () => selectedSession(chatCombo(panel)),
+        (title) => title === "PDF comparison",
+        {
+          error: (title) => `Codex conversation title is ${JSON.stringify(title)}`,
+        },
+      );
+    },
+    ["-appdata", root],
+    { env },
+  );
+  await withControlledSumatra(
+    EXE,
+    async (client, proc) => {
+      const { panel } = await open(client, proc);
+      assert.equal(selectedSession(chatCombo(panel)), "PDF comparison");
+      const titleCommands = readFileSync(titleTrace, "utf8");
+      assert.equal(titleCommands.match(/ --ephemeral /g)?.length, 1);
+      assert.ok(titleCommands.includes("Compare two ideas"));
+    },
+    ["-appdata", root],
+    { env },
+  );
 }
 
 type PdfContext = {
@@ -958,9 +1038,15 @@ export async function testit(): Promise<void> {
   if (process.platform !== "win32") return;
   const dir = tmpPath("codex-provider");
   if (!buildCodexMock(dir)) return;
+  if (!USE_NG && process.argv.includes("--codex-title-only")) {
+    await checkCodexTitle(dir);
+    return;
+  }
   const completionOnly = process.argv.includes("--completion-only");
   if (!completionOnly && !USE_NG && APP_NAME === "SolokPDF") await checkClaudePages(dir);
   if (process.argv.includes("--claude-pages-only")) return;
+  if (!completionOnly && !USE_NG && APP_NAME === "SolokPDF" && !process.argv.includes("--wsl-pages-only"))
+    await checkCodexTitle(dir);
   if (!completionOnly && !USE_NG && APP_NAME === "SolokPDF" && !process.argv.includes("--wsl-pages-only"))
     await checkFolderChats(dir);
   if ([".codex", ".local"].some((root) => existsSync(join(homedir(), root, "bin", "codex.exe")))) {

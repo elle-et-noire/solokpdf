@@ -85,7 +85,8 @@ A message's copy button, or `Ctrl + C` on selected text, copies the Markdown sou
 ## Manage conversations
 
 - The conversation drop-down switches conversations and shows the current one's title. **New conversation** starts one; a conversation without a sent question isn't saved. Leaving it keeps what you typed for the next new conversation.
-- **Rename** (`CmdAIChatRename`) names it.
+- The title starts as a one-line excerpt from your first question. Claude Code uses Haiku and OpenAI Codex uses GPT-6 Luna to suggest a title in the background. Each gets one extra request with an excerpt from the first question. If it fails, the excerpt stays.
+- **Rename** (`CmdAIChatRename`) sets your own title, which takes priority over automatic naming.
 - **Details…** (`CmdAIChatDetails`) shows the attachments, the permissions and the working folder. Each new conversation has its own working folder.
 
 ## Let Codex outside its sandbox
@@ -93,7 +94,7 @@ A message's copy button, or `Ctrl + C` on selected text, copies the Markdown sou
 Codex runs commands in a sandbox. Its approval drop-down, beside the sandbox, sets what happens when it needs more:
 
 - **Never ask** (default): it stays inside.
-- **Ask on request**: the chat shows the request with **Allow once** and **Deny**, and the reply waits. `Esc` denies; Stop cancels.
+- **Ask on request**: the chat shows the request with **Allow once** and **Deny**, and the reply waits. `Esc` denies and Stop cancels. If Codex can't confirm the approval policy, the question stays in the input so you can retry.
 
 Reading a PDF under `\\wsl.localhost` needs Ask on request: no sandbox mode can read WSL's files. `CodexBuild.WindowsSandbox` picks `elevated`, `unelevated` or `mxc`; empty follows Codex's `config.toml`.
 

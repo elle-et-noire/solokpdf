@@ -1157,7 +1157,7 @@ static bool HwndTakesFocus(HWND hwnd) {
 static bool BeginVirtPress(VirtRoot* root, VirtCtrl* target, Point ptWindow, Point ptLocal, int button, WPARAM wp = 0) {
     root->ClearPressed();
     HWND hwnd = root->hwnd;
-    if (target->HasFlag(vwfFocusable)) {
+    if (target->HasFlag(vwfFocusable) && !target->HasFlag(vwfNoMouseFocus)) {
         // virtual controls have no HWND. Keys go to whoever has Win32
         // focus, so a child Edit (Contents, filter) would keep them
         // after this click unless we take them back (issue #6033).

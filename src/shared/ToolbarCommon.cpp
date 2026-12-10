@@ -517,6 +517,8 @@ static ToolbarButtonInfo gSolokToolbarButtons[] = {
     {nullptr, ToolbarGroupId, {}},
     {gIconFileOpen, CmdOpenFile, TrN("Open")},
     {gIconPrint, CmdPrint, TrN("Print")},
+    {gIconShowInFolder, CmdShowInFolder, TrN("Show in folder")},
+    {gIconProperties, CmdProperties, TrN("Properties")},
     {nullptr, 0, {}},
     {gIconSearch, CmdFindFirst, TrN("Find")},
     {gIconAIChatPanel, CmdToggleAIChat, TrN("AI Chat")},

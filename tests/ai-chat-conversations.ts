@@ -51,6 +51,8 @@ import {
 const BM_CLICK = 0x00f5;
 const EM_SETSEL = 0x00b1;
 const IDOK = 1;
+const firstQuestion = "Without\r\na PDF";
+const firstTitle = "Without a PDF";
 const attachmentHistory = "[...document.querySelectorAll('.user .message-attachments')].map(x => x.textContent)";
 const comparedPdfs = ["A.pdf · page 1 · text\nB.pdf · page 2 · page"];
 // a fresh -appdata makes WebView2 create its profile, which took over 8 s on a hosted runner
@@ -158,28 +160,28 @@ export async function testit(): Promise<void> {
         sendCommandSync(frame, cmdId("CmdAIChatNewConversation"));
         assert.deepEqual(chatSessions(panel), newChat);
         assert.equal(getControlText(input), "Unsent draft");
-        send(input, "Without a PDF");
+        send(input, firstQuestion);
         await pollUntil(() => chatResult(client, "document.querySelector('.assistant')?.innerText"), Boolean);
-        assert.equal(requests[0]?.at(-1)?.content, "Without a PDF");
+        assert.equal(requests[0]?.at(-1)?.content.replaceAll("\r\n", "\n"), firstQuestion.replaceAll("\r\n", "\n"));
         assert.deepEqual(await chatResult(client, attachmentHistory), []);
         await pollUntil(() => chatResult(client, "document.querySelector('#chat-progress').hidden"), Boolean, {
           error: "First response did not finish",
         });
-        assert.deepEqual(chatSessions(panel), { items: ["Without a PDF"], selected: "Without a PDF" });
+        assert.deepEqual(chatSessions(panel), { items: [firstTitle], selected: firstTitle });
         // leaving an unsent conversation drops it; the next new one gets its input
         sendCommandSync(frame, cmdId("CmdAIChatNewConversation"));
         assert.deepEqual(chatSessions(panel), {
-          items: ["Without a PDF", "New conversation"],
+          items: [firstTitle, "New conversation"],
           selected: "New conversation",
         });
         sendText(input, "Left draft");
-        selectChatSession(panel, "Without a PDF");
-        assert.deepEqual(chatSessions(panel), { items: ["Without a PDF"], selected: "Without a PDF" });
+        selectChatSession(panel, firstTitle);
+        assert.deepEqual(chatSessions(panel), { items: [firstTitle], selected: firstTitle });
         assert.equal(getControlText(input), "");
         sendCommandSync(frame, cmdId("CmdAIChatNewConversation"));
         assert.equal(getControlText(input), "Left draft");
         sendText(input, "");
-        selectChatSession(panel, "Without a PDF");
+        selectChatSession(panel, firstTitle);
       },
       ["-appdata", appdata],
     );
@@ -191,8 +193,9 @@ export async function testit(): Promise<void> {
         const input = await openChat(client, frame);
         const panel = getParentWindow(input);
         await pollUntil(
-          () => chatResult(client, "document.querySelector('.user .message-body')?.innerText"),
-          (value) => value === "Without a PDF",
+          () =>
+            chatResult(client, "document.querySelector('.user .message-body')?.markdown.replaceAll('\\r\\n', '\\n')"),
+          (value) => value === firstQuestion.replaceAll("\r\n", "\n"),
           { error: "Previous conversation did not open after restart" },
         );
         await addChatPdf(client, frame, panel, a);
@@ -225,7 +228,7 @@ export async function testit(): Promise<void> {
           (n) => n === 2,
         );
         const context = pdfContext(requests[1]!.at(-1)!.content)!;
-        assert.equal(requests[1]![0]?.content, "Without a PDF");
+        assert.equal(requests[1]![0]?.content.replaceAll("\r\n", "\n"), firstQuestion.replaceAll("\r\n", "\n"));
         assert.equal(context.documents.length, 2);
         assert.equal(context.documents[0]?.pages, undefined);
         assert.equal(context.documents[0]?.path, undefined);

@@ -85,6 +85,8 @@ extern const char* gIconAIChatPanel;
 extern const char* gIconPageView;
 extern const char* gIconZoomToggle;
 extern const char* gIconBookView;
+extern const char* gIconShowInFolder;
+extern const char* gIconProperties;
 #endif
 
 struct Pixmap;

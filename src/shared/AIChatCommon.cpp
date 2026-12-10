@@ -888,11 +888,12 @@ body { font-family: var(--font); font-size: var(--font-size); line-height: var(-
 .assistant { background: var(--assistant-bg); border: 1px solid var(--border); border-bottom-left-radius: 3px; }
 .user, .assistant { position: relative; }
 .message-copy { display: none; position: absolute; inset-block-start: 3px; inset-inline-end: 3px;
-  background: transparent; color: var(--fg); border: 1px solid var(--border); border-radius: 4px;
+  background: inherit; color: var(--fg); border: 0; border-radius: 4px;
   font: inherit; cursor: pointer; padding: 0 4px; opacity: 0; pointer-events: none; }
 .chat-copy-enabled .message-copy { display: block; }
 .user:hover .message-copy, .assistant:hover .message-copy, .message-copy:focus-visible {
   opacity: 1; pointer-events: auto; }
+.message-copy:focus-visible { outline: none; text-decoration: underline; }
 .message-copy::before { content: '⧉'; }
 .message-copy[data-state='copied']::before { content: '✓'; }
 .message-copy[data-state='failed']::before { content: '!'; }
@@ -1837,6 +1838,40 @@ int AIChatReadTurnPipe(HANDLE pipe, HANDLE process, char* buf, int size) {
     constexpr DWORD kPipePollMs = 10;
     WaitForSingleObject(process, kPipePollMs);
     return 0;
+}
+
+bool AIChatCaptureTitle(Str cmdLine, Str cwd, str::Builder& out) {
+    HANDLE job = CreateJobObjectW(nullptr, nullptr);
+    if (!job) return false;
+    defer {
+        CloseHandle(job);
+    };
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
+    limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+    if (!SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof(limits))) return false;
+
+    AIChatProcessLaunchResult launch;
+    if (!AIChatLaunchWithPipe(cmdLine, cwd, job, AIChatPromptMode::Argument, nullptr, &launch)) return false;
+    defer {
+        CloseHandle(launch.hReadPipe);
+        CloseHandle(launch.hProcess);
+    };
+
+    constexpr DWORD kTitleTimeoutMs = 20000;
+    constexpr int kTitleOutputBytes = 32 * 1024;
+    ULONGLONG deadline = GetTickCount64() + kTitleTimeoutMs;
+    while (GetTickCount64() < deadline && len(out) < kTitleOutputBytes) {
+        char buf[4096];
+        int n = AIChatReadTurnPipe(launch.hReadPipe, launch.hProcess, buf, dimofi(buf));
+        if (n < 0) {
+            ULONGLONG now = GetTickCount64();
+            DWORD exitCode;
+            return now < deadline && WaitForSingleObject(launch.hProcess, (DWORD)(deadline - now)) == WAIT_OBJECT_0 &&
+                   GetExitCodeProcess(launch.hProcess, &exitCode) && exitCode == 0;
+        }
+        out.Append(Str(buf, n));
+    }
+    return false;
 }
 
 AIChatJobState AIChatGetJobState(void* job) {

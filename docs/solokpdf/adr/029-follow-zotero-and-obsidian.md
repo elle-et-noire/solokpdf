@@ -18,7 +18,7 @@ date: "2026-12-06"
 
 SolokPDF Win32 の閲覧画面を、ツールバーは Zotero 7 のリーダー、アイコンとパネルと全体の雰囲気は Obsidian にそろえる。
 
-- ツールバーは一段三群とする。左群はサイドバーの開閉 | ズームアウト、ズームイン、表示倍率の切り替え | ページの表示、読み上げ | 前のページ、次のページ、ページ番号欄と総ページ数とする。中央群は注釈ツール、色のボタンとし、左群と右群の間の中央に置く。右群は Open と Print | 検索、右パネル（AI Chat）の開閉とする。検索ボタンはボタンの下に浮かぶ検索欄を開く。ツールバーと本文の間には線を引かない（ADR-028）。
+- ツールバーは一段三群とする。左群はサイドバーの開閉 | ズームアウト、ズームイン、表示倍率の切り替え | ページの表示、読み上げ | 前のページ、次のページ、ページ番号欄と総ページ数とする。中央群は注釈ツール、色のボタンとし、左群と右群の間の中央に置く。右群は Open、Print、Show in folder、Properties | 検索、右パネル（AI Chat）の開閉とする。検索ボタンはボタンの下に浮かぶ検索欄を開く。ツールバーと本文の間には線を引かない（ADR-028）。
 - 注釈ツールは、文書が注釈を受け付ける間、中央群に表示する。ツールを選ぶと注釈を付けられる。色のボタンは使用中のツールの色を丸で示し、そのツールの色を選ぶドロップダウンを開く。保存のボタンは未保存の編集がある間だけ表示し、保存・別名保存・破棄に一度で届く。元に戻す・やり直すはツールバーから外し、Edit メニューとキー割当に残す。表示の規則は [ADR-031 の決定](031-annotate-without-mode.md#決定) で定める。
 - 狭い窓では ADR-013 に従い、使う頻度の低いボタンからメニューへ譲る。閲覧中の注釈ツールは主なボタンが残した幅だけを使い、入りきらないものはドロップダウンに回す。ツールが一つでも隠れる間はドロップダウンのボタンを表示し、入らなければ主なボタンを譲らせる。主なボタンを譲らせるのは、配置中のツールか表示中の保存のボタンのためだけとする（ADR-031）。
 - 操作のアイコンは Lucide（ISC）を、使う図柄だけ `ext/` に取り込み、Obsidian と同じ 24 単位で線幅 1.75 で描く。タイトルバーの窓のボタンと、Lucide に対応する図柄がない操作は図柄を保ち、同じ線幅で描く。上流の構成は従来のアイコンを保つ。
@@ -59,6 +59,8 @@ SolokPDF Win32 の閲覧画面を、ツールバーは Zotero 7 のリーダー�
 2026-12-06 に所有者の依頼を、Zotero 7 のリーダーの公開ソース（`zotero/reader` の `toolbar.js`、参照のみ）、Obsidian の公開画面とドキュメントと照合した。
 
 2026-12-06 に `588fa68a1`、`3d10e1e51`、`86b91b1d7`、`b8fbace53` で実装し、Win32 Debug 版を非表示デスクトップで Light と Dark、100%、幅 1400 と 430 DIP で、閲覧画面（サイドバーと AI Chat を開いた状態）、ツールを選んだ編集中、Home を撮影した。次のテストが成功することを確かめた。 [toolbar-wrap.ts](../../../tests/toolbar-wrap.ts) · [annot-undo-redo.ts](../../../tests/annot-undo-redo.ts) · [annot-color-dropdown.ts](../../../tests/annot-color-dropdown.ts) · [toolbar-hover-dropdown.ts](../../../tests/toolbar-hover-dropdown.ts) · `create-annot-enters-edit-mode.ts`（ADR-031 で削除） · [ad-hoc-caption-glyphs.ts](../../../tests/ad-hoc-caption-glyphs.ts) · [ad-hoc-e101-physical-moves.ts](../../../tests/ad-hoc-e101-physical-moves.ts) · [toc-hover-colors.ts](../../../tests/toc-hover-colors.ts) · [sidebar-theme-colors.ts](../../../tests/sidebar-theme-colors.ts) · [overlay-scrollbar-theme.ts](../../../tests/overlay-scrollbar-theme.ts)
+
+2026-12-11 に所有者の依頼で Show in folder と Properties を右群に加えた。狭い窓ではこの二つが先に幅を譲る。 [ツールバーの配置](../../../src/shared/ToolbarCommon.cpp) · [回帰試験](../../../tests/toolbar-wrap.ts)
 
 - Lucide。 [lucide-icons/lucide](https://github.com/lucide-icons/lucide) · [LucideIcons.h](../../../ext/lucide/LucideIcons.h)
 - 既定の並び `gSolokToolbarButtons`、注釈ツール `gPdfAnnotationButtons`、色のボタン `AnnotColorMenuId`。 [ToolbarCommon.cpp](../../../src/shared/ToolbarCommon.cpp)

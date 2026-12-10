@@ -425,6 +425,20 @@ struct ClaudeCodeProvider : AIChatProvider {
             QuoteCmdLineArgTemp(resume), QuoteCmdLineArgTemp(sysPrompt), prompt);
     }
 
+#if !defined(SUMATRA_NG)
+    TempStr MakeTitleTemp(Str exe, Str cwd, Str question) override {
+        Str cmd =
+            fmt("%s -p --safe-mode --model haiku --tools \"\" --disallowedTools \"*\" --strict-mcp-config "
+                "--no-session-persistence --max-turns 1 --output-format json %s",
+                QuoteCmdLineArgTemp(exe), QuoteCmdLineArgTemp(question));
+        str::Builder out;
+        if (!AIChatCaptureTitle(cmd, cwd, out)) return {};
+        Str result = ToStr(out);
+        if (AIChatJsonTopIsTrue(result, StrL("is_error"))) return {};
+        return AIChatJsonTopStrTemp(result, StrL("result"));
+    }
+#endif
+
     void ParseStreamLine(Str line, AIChatStreamCtx* ctx) override {
         str::TrimWsBoth(line);
         if (str::StartsWithI(line, StrL("error:"))) {

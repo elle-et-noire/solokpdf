@@ -58,7 +58,7 @@ All three are under **Settings → Files and history**.
 ## Find your way around the window
 
 - The menu bar: File, View, Go To, Favorites, Tools, Settings, Help and AI Chat. `F9` hides it.
-- The toolbar, left to right: the sidebar button; zoom out, zoom in and toggle zoom; page view and read aloud; the page arrows and page box. The annotation tools sit in the middle, and Open, Print, search and AI Chat on the right. `F8` hides it.
+- The toolbar groups reading controls on the left, annotation tools in the middle, and Open, Print, Show in folder, Properties, search and AI Chat on the right. `F8` hides it.
 - In a narrow window, toolbar buttons make room by hiding; the page box, search and the annotation tools' ⌄ stay.
 - Notifications appear at the top right of the document. `Esc` closes one.
 

@@ -71,7 +71,12 @@ static int app_server(void) {
             fputs(line, log);
             fclose(log);
             if (strstr(line, "thread/start") || strstr(line, "thread/resume")) {
-                printf("{\"id\":2,\"result\":{\"thread\":{\"id\":\"%s\"}}}\n", thread);
+                char never[MAX_PATH + 8];
+                snprintf(never, sizeof(never), "%s.never", trace);
+                int ask = strstr(line, "\"approvalPolicy\":\"on-request\"") &&
+                          GetFileAttributesA(never) == INVALID_FILE_ATTRIBUTES;
+                printf("{\"id\":2,\"result\":{\"thread\":{\"id\":\"%s\"},\"approvalPolicy\":\"%s\","
+                       "\"approvalsReviewer\":\"user\"}}\n", thread, ask ? "on-request" : "never");
             } else if (strstr(line, "turn/start")) {
                 printf("{\"id\":3,\"result\":{\"turn\":{\"id\":\"turn-1\"}}}\n");
                 // ask like Codex does with approval_policy=on-request, then report the answer
@@ -135,6 +140,36 @@ static int app_server(void) {
     return 0;
 }
 
+static const char* flag_value(int argc, char** argv, const char* flag) {
+    for (int i = 1; i + 1 < argc; i++) {
+        if (strcmp(argv[i], flag) == 0) return argv[i + 1];
+    }
+    return "";
+}
+
+static int make_title(int argc, char** argv, int claude) {
+    char trace[MAX_PATH];
+    DWORD len = GetEnvironmentVariableA("SOLOKPDF_TITLE_TRACE", trace, sizeof(trace));
+    if (len == 0 || len >= sizeof(trace)) return 1;
+    FILE* out = fopen(trace, "ab");
+    if (!out) return 1;
+    fprintf(out, "%s\n", GetCommandLineA());
+    fclose(out);
+
+    const char* model = flag_value(argc, argv, "--model");
+    const char* prompt = argv[argc - 1];
+    if (!strstr(prompt, "Question: ")) return 1;
+    if (claude) {
+        if (strcmp(model, "haiku") || strcmp(flag_value(argc, argv, "--output-format"), "json")) return 1;
+        puts("{\"type\":\"result\",\"is_error\":false,\"result\":\"Page\\n citations\"}");
+    } else {
+        if (strcmp(model, "gpt-6-luna") || strcmp(flag_value(argc, argv, "--sandbox"), "read-only")) return 1;
+        puts("{\"type\":\"item.completed\",\"item\":{\"type\":\"agent_message\",\"text\":\"PDF comparison\"}}");
+        puts("{\"type\":\"turn.completed\"}");
+    }
+    return 0;
+}
+
 int main(int argc, char** argv) {
     if (argc > 1 && strcmp(argv[1], "--stdout-child") == 0) {
         Sleep(15000);
@@ -145,6 +180,10 @@ int main(int argc, char** argv) {
         return 0;
     }
     if (argc > 1 && strcmp(argv[1], "app-server") == 0) return app_server();
+    for (int i = 2; i < argc; i++) {
+        if (strcmp(argv[i], "--no-session-persistence") == 0) return make_title(argc, argv, 1);
+        if (strcmp(argv[i], "--ephemeral") == 0) return make_title(argc, argv, 0);
+    }
     char cmdTrace[MAX_PATH];
     DWORD cmdTraceLen = GetEnvironmentVariableA("SOLOKPDF_NATIVE_CHAT_TRACE", cmdTrace, MAX_PATH - 8);
     if (cmdTraceLen > 0 && cmdTraceLen < MAX_PATH - 8) {

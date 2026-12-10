@@ -445,6 +445,7 @@ static bool InitCodexChat(CodexChatPipe& pipe) {
 }
 
 constexpr Str kCodexApprovals[] = {StrL("never"), StrL("on-request")};
+constexpr Str kCodexUserReviewer = StrL("user");
 
 CodexApproval GetCodexApproval() {
     bool ask = str::Eq(gSettings->codexBuild.approval, kCodexApprovals[(int)CodexApproval::OnRequest]);
@@ -472,7 +473,9 @@ static bool StartCodexThread(CodexChatPipe& pipe, const AIChatCmdArgs& args) {
                       json::EscapeStrTemp(args.model), json::EscapeStrTemp(args.dir), policy,
                       args.permissions.sandbox));
     // the user answers in the chat, not a reviewer the user's config.toml may name
-    if (!str::Eq(policy, kCodexExecApprovalPolicy)) params.Append(StrL(",\"approvalsReviewer\":\"user\""));
+    if (!str::Eq(policy, kCodexExecApprovalPolicy)) {
+        params.Append(fmt(",\"approvalsReviewer\":\"%s\"", kCodexUserReviewer));
+    }
     if (args.isNewSession) {
         params.Append(StrL(",\"historyMode\":\"legacy\""));
     } else {
@@ -720,6 +723,14 @@ CodexChatResult RunCodexChat(const AIChatProcessLaunchResult& process, HANDLE in
         return CodexChatResult::Finished;
     }
     if (pipe.IsInterrupted()) return CodexChatResult::Finished;
+    if (!str::Eq(args.permissions.approvalPolicy, kCodexExecApprovalPolicy) &&
+        (!str::Eq(CodexRpcValue(reply, StrL("/result"), StrL("/approvalPolicy")), args.permissions.approvalPolicy) ||
+         !str::Eq(CodexRpcValue(reply, StrL("/result"), StrL("/approvalsReviewer")), kCodexUserReviewer))) {
+        AIChatPostUpdate(
+            &stream, AIChatUpdateType::Error,
+            StrL("Codex did not confirm Ask on request with you as the reviewer. Check its configuration."));
+        return CodexChatResult::Finished;
+    }
     AIChatStreamSetSessionId(&stream, threadId);
     publishPages.Call();
     // Once submitted, only this connection can finish the turn. Never resend it via exec.
@@ -1254,6 +1265,40 @@ struct CodexBuildProvider : AIChatProvider {
                    QuoteCmdLineArgTemp(args.model), skipFlag, QuoteCmdLineArgTemp(args.sessionId), promptArgs);
 #endif
     }
+
+#if !defined(SUMATRA_NG)
+    TempStr MakeTitleTemp(Str exe, Str cwd, Str question) override {
+        Str cmd =
+            fmt("%s exec --ephemeral --ignore-user-config --ignore-rules --skip-git-repo-check --json --color never "
+                "--model gpt-6-luna --sandbox read-only --disable shell_tool --disable hooks --disable plugins "
+                "--disable apps --disable multi_agent --disable goals -c approval_policy='never' "
+                "-c web_search='disabled' "
+                "-c model_reasoning_effort='low' -c project_doc_max_bytes=0 %s",
+                QuoteCmdLineArgTemp(exe), QuoteCmdLineArgTemp(question));
+        str::Builder out;
+        if (!AIChatCaptureTitle(cmd, cwd, out)) return {};
+
+        StrVec lines;
+        Split(&lines, ToStr(out), StrL("\n"), true);
+        Str title;
+        for (Str line : lines) {
+            str::TrimWsBoth(line);
+            Str event = AIChatJsonTopStrTemp(line, StrL("type"));
+            if (str::Eq(event, StrL("turn.failed"))) return {};
+            if (str::Eq(event, StrL("turn.completed"))) return title;
+            if (!str::Eq(event, StrL("item.completed"))) continue;
+            json::Reader reader(line);
+            Str kind, message;
+            for (const auto& value : reader) {
+                if (value.type != json::Type::String) continue;
+                if (json::PathMatch(value.path, StrL("/item"), StrL("/type"))) kind = value.value;
+                if (json::PathMatch(value.path, StrL("/item"), StrL("/text"))) message = value.value;
+            }
+            if (reader.Ok() && str::Eq(kind, StrL("agent_message"))) title = str::DupTemp(message);
+        }
+        return {};
+    }
+#endif
 
     void ParseStreamLine(Str line, AIChatStreamCtx* ctx) override {
         str::TrimWsBoth(line);

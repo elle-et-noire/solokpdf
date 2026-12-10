@@ -40,6 +40,7 @@ enum VirtFlags : u32 {
     // decorative: never a hit-test target (children still are)
     vwfNoHitTest = 1 << 8,
     vwfSkipTabStop = 1 << 9,
+    vwfNoMouseFocus = 1 << 10,
 };
 
 // what UI Automation shows a virtual control as (VirtUia.cpp). None: a

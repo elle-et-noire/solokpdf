@@ -3034,6 +3034,7 @@ static const YieldPair kYieldToAnnotTools[] = {
 // row too; the page box and search stay. The sidebar toggle closes an open
 // sidebar, so it goes last, after the page arrows (ADR-029)
 static const YieldPair kYieldGrouped[] = {
+    {CmdShowInFolder, CmdProperties},
     {CmdPrint, 0},
     {CmdOpenFile, 0},
     {CmdToggleReadAloud, CmdPauseReadAloud},
