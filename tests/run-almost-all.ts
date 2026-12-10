@@ -639,9 +639,9 @@ export const tests: NamedTest[] = [
   // first: it drives the home page, whose thumbnail selection follows the
   // mouse, so it is the one test that cares what the machine was doing before
   ["issue-5978", issue5978],
+  ["codex-provider", codexProvider],
   ["ad-hoc-pdfium-source-lifetime", sourceLifetime],
   ["lint-posted-tasks", lintPostedTasks],
-  ["codex-provider", codexProvider],
   ["ai-chat-conversations", aiChatConversations],
   ["line-annotation-placement", lineAnnotationPlacement],
   ["polyline-annotation-placement", polylineAnnotationPlacement],

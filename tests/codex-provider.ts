@@ -68,6 +68,7 @@ const CB_GETLBTEXT = 0x0148;
 const CB_GETCOUNT = 0x0146;
 const CB_GETDROPPEDSTATE = 0x0157;
 const CB_SETCURSEL = 0x014e;
+const CB_SHOWDROPDOWN = 0x014f;
 const WM_PASTE = 0x0302;
 const CF_BITMAP = 2;
 const onePastedImage = "1 image · Remove";
@@ -307,16 +308,23 @@ async function checkChatRendering(chat: ControlClient): Promise<void> {
   );
   if (!before.correct || before.scroll === 0) throw new Error(`Incorrect chat rendering: ${JSON.stringify(before)}`);
   await setTheme("Dark");
+  // WebView2 may round the scroll offset to a device pixel after repainting.
+  const scrollTolerance = 1;
   await pollUntil(
     () =>
-      evalChat<boolean>(
+      evalChat<{ color: string; sameMessage: boolean; toolOpen: boolean; scroll: number }>(
         chat,
-        `getComputedStyle(document.body).backgroundColor !== ${JSON.stringify(before.color)} &&
-         document.querySelector('.user') === window.chatThemeTest && document.querySelector('details')?.open &&
-         document.scrollingElement.scrollTop === ${before.scroll}`,
+        `({ color: getComputedStyle(document.body).backgroundColor,
+            sameMessage: document.querySelector('.user') === window.chatThemeTest,
+            toolOpen: document.querySelector('details')?.open === true,
+            scroll: document.scrollingElement.scrollTop })`,
       ),
-    Boolean,
-    { error: "Theme change did not recolor the existing chat and preserve its scroll position" },
+    (state) =>
+      state.color !== before.color &&
+      state.sameMessage &&
+      state.toolOpen &&
+      Math.abs(state.scroll - before.scroll) <= scrollTolerance,
+    { error: (state) => `Chat theme change: before ${JSON.stringify(before)}, after ${JSON.stringify(state)}` },
   );
   await setTheme("Light");
   await evalChat(chat, "(clearChat(chatViewId), true)");
@@ -336,15 +344,18 @@ async function checkChatScrollbars(frame: number, pid: number, chat: ControlClie
       mathStyle.scrollbarColor === style.scrollbarColor && mathStyle.colorScheme === style.colorScheme;
     return [style.scrollbarWidth, style.scrollbarColor !== 'auto', sameStyle && math.scrollWidth > math.clientWidth];
   })()`;
-  await evalChat(
+  const mathSource = ["$$", "x+".repeat(140) + "y", "$$"].join("\n");
+  const rendered = await evalChat<boolean>(
     chat,
     `(() => {
-    const math = mathNode({content: ${JSON.stringify("x+".repeat(140) + "y")}, displayMode: true});
+    const math = sanitizedMarkdown(${JSON.stringify(mathSource)}, false).querySelector('.math-display');
+    if (!math?.querySelector('.katex-display')) return false;
     math.id = 'scrollbar-test';
     document.body.appendChild(math);
-    return !!math.querySelector('.katex-display');
+    return true;
   })()`,
   );
+  if (!rendered) throw new Error("Chat did not render the wide math block");
   for (const [key, width, tinted] of [
     [VK_HOME, "auto", false],
     [VK_DOWN, "thin", true],
@@ -405,10 +416,17 @@ function selectCombo(panel: number, combo: number, value: string): void {
 }
 
 async function openChatDropdown(client: ControlClient, combo: number): Promise<void> {
-  const rect = getWindowRect(combo);
-  const halfHeight = (rect.bottom - rect.top) >> 1;
-  await clickAt(combo, rect.right - rect.left - halfHeight, halfHeight, 0, 0, client);
-  if (!sendMessage(combo, CB_GETDROPPEDSTATE, 0, 0)) throw new Error("One click did not open the chat dropdown");
+  if (process.env.SOLOKPDF_HIDDEN_DESKTOP) {
+    // The native combo box tracks the physical cursor on a mouse press.
+    sendMessage(combo, CB_SHOWDROPDOWN, 1, 0);
+  } else {
+    const rect = getWindowRect(combo);
+    const halfHeight = (rect.bottom - rect.top) >> 1;
+    await clickAt(combo, rect.right - rect.left - halfHeight, halfHeight, 0, 0, client);
+  }
+  await pollUntil(() => sendMessage(combo, CB_GETDROPPEDSTATE, 0, 0), Boolean, {
+    error: "The chat dropdown did not open",
+  });
 }
 
 function selectedSession(combo: number): string {
@@ -665,26 +683,16 @@ async function checkFolderChats(mockDir: string): Promise<void> {
       const frame = await waitForTopWindow(proc.pid!, FRAME_CLASS);
       await client.waitForRenderIdle();
       let grokDraft = "";
+      let previousProvider = "";
       for (const idx of [0, 1]) {
         await client.selectTab(idx);
         for (const provider of ["CmdAIChatWithGrokBuild", "CmdAIChatWithAntiGravity", "CmdAIChatWithGrokBuild"]) {
-          sendCommandSync(frame, cmdId(provider));
-          const input = await pollUntil(() => {
-            let result = 0;
-            enumChildWindows(frame, (hwnd) => {
-              if (
-                isWindowVisible(hwnd) &&
-                getClassName(hwnd) === "Edit" &&
-                getWindowLong(hwnd, GWL_STYLE) & ES_MULTILINE
-              ) {
-                result = hwnd;
-                return false;
-              }
-              return true;
-            });
-            return result;
-          }, Boolean);
-          const panel = getParentWindow(input);
+          // Reissuing the current provider's command closes the panel.
+          if (provider !== previousProvider) sendCommandSync(frame, cmdId(provider));
+          previousProvider = provider;
+          await client.waitForRenderIdle();
+          const panel = await findChatPanel(frame, `${provider} input did not appear on tab ${idx + 1}`);
+          const input = chatEdit(panel, true);
           const combo = chatCombo(panel);
           const title = "Folder history: " + question;
           const host = provider === "CmdAIChatWithGrokBuild" ? "grok" : "antigravity";
@@ -732,7 +740,7 @@ async function checkFolderChats(mockDir: string): Promise<void> {
   );
 }
 
-export async function findChatPanel(frame: number): Promise<number> {
+export async function findChatPanel(frame: number, error = "Chat input did not appear"): Promise<number> {
   return pollUntil(
     () => {
       let panel = 0;
@@ -745,7 +753,7 @@ export async function findChatPanel(frame: number): Promise<number> {
       return panel;
     },
     Boolean,
-    { error: "Chat input did not appear" },
+    { error },
   );
 }
 
