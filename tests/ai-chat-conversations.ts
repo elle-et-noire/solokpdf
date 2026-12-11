@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { readFileSync, readdirSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   addChatPdf,
@@ -23,11 +23,13 @@ import {
   USE_NG,
   writeAppdata,
 } from "./util.ts";
-import { canActivateTestFrame, clickAt, FRAME_CLASS, sendCommandSync } from "./win-automation.ts";
+import { canActivateTestFrame, clickAt, FRAME_CLASS, moveTestCursor, sendCommandSync } from "./win-automation.ts";
 import {
   enumChildWindows,
   enumWindows,
   ES_MULTILINE,
+  captureWindowPixels,
+  clientToScreen,
   getClassName,
   getControlText,
   getFocusedHwnd,
@@ -46,15 +48,19 @@ import {
   WM_CHAR,
   WM_COMMAND,
   WM_KEYDOWN,
+  WM_MOUSEMOVE,
 } from "./winapi.ts";
 
 const BM_CLICK = 0x00f5;
+const CB_GETDROPPEDSTATE = 0x0157;
+const CB_SHOWDROPDOWN = 0x014f;
 const EM_SETSEL = 0x00b1;
 const IDOK = 1;
 const firstQuestion = "Without\r\na PDF";
 const firstTitle = "Without a PDF";
 const attachmentHistory = "[...document.querySelectorAll('.user .message-attachments')].map(x => x.textContent)";
-const comparedPdfs = ["A.pdf · page 1 · text\nB.pdf · page 2 · page"];
+const attachmentLinks = "[...document.querySelectorAll('.user .attachment-link')].map(x => x.textContent)";
+const comparedPdfs = ["A.pdf · page 1 · text", "B.pdf · page 2 · page"];
 // a fresh -appdata makes WebView2 create its profile, which took over 8 s on a hosted runner
 const kWebViewStartMs = 30000;
 
@@ -87,6 +93,38 @@ async function chatResult(client: ControlClient, script: string): Promise<unknow
   const [status, res] = await client.request(ControlCommand.TestAIChat, ["eval", script]);
   if (status !== 0) return undefined;
   return JSON.parse(String(res));
+}
+
+async function checkDropdownHover(client: ControlClient, panel: number, input: number): Promise<void> {
+  const combos: number[] = [];
+  enumChildWindows(panel, (hwnd) => {
+    if (isWindowVisible(hwnd) && getClassName(hwnd) === "ComboBox") combos.push(hwnd);
+    return true;
+  });
+  assert.ok(combos.length > 1);
+  const away = clientToScreen(input, 2, 2);
+  for (const combo of combos) {
+    const fill = () => {
+      const pixels = captureWindowPixels(combo);
+      assert.ok(pixels);
+      const offset = (Math.floor(pixels.h / 6) * pixels.w + Math.floor(pixels.w / 2)) * 4;
+      return pixels.data.slice(offset, offset + 3).join(",");
+    };
+    await moveTestCursor(away.x, away.y, client);
+    const idle = fill();
+    const over = clientToScreen(combo, 8, 8);
+    await moveTestCursor(over.x, over.y, client);
+    sendMessage(combo, WM_MOUSEMOVE, 0, (8 << 16) | 8);
+    assert.notEqual(fill(), idle, `Missing hover fill for ${getControlText(combo)}`);
+    // The hidden desktop uses the native show message because the click tracks the physical cursor.
+    sendMessage(combo, CB_SHOWDROPDOWN, 1, 0);
+    assert.ok(sendMessage(combo, CB_GETDROPPEDSTATE, 0, 0));
+    await moveTestCursor(away.x, away.y, client);
+    sendMessage(combo, CB_SHOWDROPDOWN, 0, 0);
+    await pollUntil(fill, (color) => color === idle, {
+      error: `Stuck hover fill for ${getControlText(combo)}`,
+    });
+  }
 }
 
 function send(input: number, message: string): void {
@@ -156,6 +194,7 @@ export async function testit(): Promise<void> {
         const newChat = { items: ["New conversation"], selected: "New conversation" };
         // an unsent conversation shows while current, and New reuses it
         assert.deepEqual(chatSessions(panel), newChat);
+        await checkDropdownHover(client, panel, input);
         sendText(input, "Unsent draft");
         sendCommandSync(frame, cmdId("CmdAIChatNewConversation"));
         assert.deepEqual(chatSessions(panel), newChat);
@@ -192,11 +231,14 @@ export async function testit(): Promise<void> {
         await client.waitForRenderIdle();
         const input = await openChat(client, frame);
         const panel = getParentWindow(input);
+        assert.equal(chatSessions(panel).selected, "New conversation");
+        assert.equal(await chatResult(client, "document.querySelectorAll('.user').length"), 0);
+        selectChatSession(panel, firstTitle);
         await pollUntil(
           () =>
             chatResult(client, "document.querySelector('.user .message-body')?.markdown.replaceAll('\\r\\n', '\\n')"),
           (value) => value === firstQuestion.replaceAll("\r\n", "\n"),
-          { error: "Previous conversation did not open after restart" },
+          { error: "Previous conversation could not be selected after restart" },
         );
         await addChatPdf(client, frame, panel, a);
         // a change that leaves the content alone, as the shell makes to a file it lists as recent
@@ -241,11 +283,13 @@ export async function testit(): Promise<void> {
           () => chatResult(client, "[...document.querySelectorAll('.citation')].map(x=>x.textContent)"),
           (result) => JSON.stringify(result) === JSON.stringify(["A.pdf · page 1", "B.pdf · page 2"]),
         );
-        assert.deepEqual(await chatResult(client, attachmentHistory), comparedPdfs);
-        await chatResult(client, "document.querySelectorAll('.citation')[1].click(); true");
+        assert.deepEqual(await chatResult(client, attachmentLinks), comparedPdfs);
+        await client.selectTab(0);
+        await chatResult(client, "document.querySelectorAll('.attachment-link')[1].click(); true");
         await pollUntil(
-          () => client.selectTab(),
-          (state) => state.idx === 1,
+          () => client.request(ControlCommand.TestCurrentTab, []),
+          ([status, tab]) => status === 0 && tab === `path=${b} page=2`,
+          { error: "Attachment link did not select page 2 of B.pdf" },
         );
         await addChatPdf(client, frame, panel, b);
         sendCommandSync(frame, cmdId("CmdClose"));
@@ -269,8 +313,8 @@ export async function testit(): Promise<void> {
         assert.equal(getWindowText(reopen), "Open cited PDF?");
         postMessage(reopen, WM_COMMAND, IDOK, 0);
         await pollUntil(
-          () => client.selectTab(),
-          ({ count }) => count === 2,
+          () => client.request(ControlCommand.TestCurrentTab, []),
+          ([status, tab]) => status === 0 && tab === `path=${b} page=2`,
           { error: "Cited PDF did not reopen" },
         );
 
@@ -348,6 +392,12 @@ export async function testit(): Promise<void> {
               visibleChild(other, (h) => getClassName(h) === "Edit" && !!(getWindowLong(h, GWL_STYLE) & ES_MULTILINE)),
             Boolean,
           );
+          const secondPanel = getParentWindow(secondInput);
+          assert.equal(chatSessions(secondPanel).selected, "New conversation");
+          assert.equal(getControlText(secondInput), "");
+          sendText(secondInput, "Independent draft");
+          assert.equal(getControlText(input), "Shared draft");
+          selectChatSession(secondPanel, firstTitle);
           assert.equal(getControlText(secondInput), "Shared draft");
           sendText(secondInput, "Edited from the other window");
           assert.equal(getControlText(input), "Edited from the other window");
@@ -357,17 +407,40 @@ export async function testit(): Promise<void> {
       }),
       ["-appdata", appdata, a, b],
     );
+    const store = join(appdata, "AIChatConversations");
+    const saved = readdirSync(store).find((name) => name.endsWith(".json"));
+    assert.ok(saved, "Missing saved conversation");
+    const legacy = JSON.parse(readFileSync(join(store, saved), "utf8"));
+    const attachmentEvent = legacy.events.find((event: { kind: string }) => event.kind === "userWithPdfs");
+    assert.ok(attachmentEvent, "Missing saved attachments");
+    attachmentEvent.kind = "user";
+    attachmentEvent.details = comparedPdfs.join("\n");
+    const legacyTitle = "Legacy attachments";
+    legacy.title = legacyTitle;
+    writeFileSync(join(store, "00000000-0000-4000-8000-000000000001.json"), JSON.stringify(legacy));
     await withControlledSumatra(
       EXE,
       reportChat(async (client, proc) => {
         const frame = await waitForTopWindow(proc.pid!, FRAME_CLASS);
-        await openChat(client, frame);
-        const restored = await pollUntil(
-          () => chatResult(client, attachmentHistory),
-          (result) => Array.isArray(result) && result.length > 0,
-          { error: "Chat history did not restore the attached PDFs" },
+        const input = await openChat(client, frame);
+        for (const title of [legacyTitle, firstTitle]) {
+          selectChatSession(getParentWindow(input), title);
+          const restored = await pollUntil(
+            () => chatResult(client, attachmentLinks),
+            (result) => Array.isArray(result) && result.length === comparedPdfs.length,
+            { error: `Chat history did not restore the attached PDF links in ${title}` },
+          );
+          assert.deepEqual(restored, comparedPdfs);
+        }
+        await chatResult(client, "setTimeout(() => document.querySelector('.attachment-link').click(), 0); true");
+        const reopen = await waitForTopWindow(proc.pid!, "#32770");
+        assert.equal(getWindowText(reopen), "Open cited PDF?");
+        postMessage(reopen, WM_COMMAND, IDOK, 0);
+        await pollUntil(
+          () => client.request(ControlCommand.TestCurrentTab, []),
+          ([status, tab]) => status === 0 && tab === `path=${a} page=1`,
+          { error: "PDF did not open from the restored attachment link" },
         );
-        assert.deepEqual(restored, comparedPdfs);
       }),
       ["-appdata", appdata],
     );

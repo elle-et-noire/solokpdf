@@ -219,14 +219,12 @@ void TabCtrl::SetBounds(Rect r) {
     closeBtn->visibility = CloseVisible() ? Visibility::Visible : Visibility::Collapse;
 }
 
-// like Chrome: every tab shows its ✕, except narrow non-selected ones, where
-// it would leave no room for the title. The pinned Home tab has no room for one
+// Extra Home tabs reserve room for the ✕ even when sized to their label.
 bool TabCtrl::CloseVisible() {
-    bool hasRoom = !ti->fitToLabel || !ti->isPinned;
-    if (!ti->canClose || !hasRoom) {
+    if (!ti->canClose || ti->isPinned) {
         return false;
     }
-    return IsSelected() || bounds.dx >= DpiScale(kCloseMinTabDx);
+    return ti->fitToLabel || IsSelected() || bounds.dx >= DpiScale(kCloseMinTabDx);
 }
 
 void TabCtrl::Paint(VirtPaintCtx& ctx) {

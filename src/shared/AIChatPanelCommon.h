@@ -20,6 +20,7 @@ void RecordChatEvent(AIChatTabState*, Str type, Str text = {}, Str details = {})
 Str kAIChatPendingSessionId();
 Str BgColorForProvider(AIChatProvider* p);
 void WebViewAppendText(MainWindow* win, Str text);
+constexpr Str kChatUserWithPdfs = StrL("userWithPdfs");
 TempStr AIChatUserJsTemp(Str text, Str attachments);
 void WebViewAddUser(MainWindow* win, Str text, Str attachments = {});
 void WebViewAddTool(MainWindow* win, Str text);

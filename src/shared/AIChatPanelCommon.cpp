@@ -130,7 +130,7 @@ TempStr AIChatUserJsTemp(Str text, Str attachments) {
 void WebViewAddUser(MainWindow* win, Str text, Str attachments) {
 #if !defined(SUMATRA_NG)
     if (AIChatTabState* st = CurrentChat(win)) {
-        RecordChatEvent(st, StrL("user"), text, attachments);
+        RecordChatEvent(st, len(attachments) ? kChatUserWithPdfs : StrL("user"), text, attachments);
         if (!st->prompts) st->prompts = new StrVec();
         st->prompts->AppendNonEmpty(text);
         st->promptIndex = -1;

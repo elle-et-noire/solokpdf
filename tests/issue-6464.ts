@@ -318,7 +318,7 @@ async function testLayoutAndPlus(pdf: string, appdata: string): Promise<void> {
 }
 
 async function testCrowded(paths: string[], appdata: string): Promise<void> {
-  const { proc, client } = await launchControlled(["-appdata", appdata, ...paths]);
+  const { proc, client, frame } = await launchControlled(["-window-pos", WINDOW_POS, "-appdata", appdata, ...paths]);
   try {
     await client.waitForRenderIdle();
     const b = await waitForTabs(client, paths.length + 1);
@@ -327,6 +327,13 @@ async function testCrowded(paths: string[], appdata: string): Promise<void> {
       plusEnd <= b.bar!.rect.x + b.bar!.rect.dx,
       `+ ends at ${plusEnd}, past the bar ${JSON.stringify(b.bar!.rect)}`,
     );
+
+    await clickPlus(client, b.plus!);
+    const withHome = await waitForTabs(client, paths.length + 2);
+    sendCommandSync(frame, cmdId("CmdPrevTab"));
+    check(await onDocument(client), "should be on the document next to the extra Home tab");
+    const unselected = await readBar(client);
+    check(closeButtonIn(unselected, withHome.tabs.at(-1)!), "the narrow unselected Home tab should show its ✕");
   } finally {
     await killAndWait(proc);
   }

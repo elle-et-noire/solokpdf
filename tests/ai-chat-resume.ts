@@ -112,10 +112,12 @@ export async function testit(): Promise<void> {
       sendCommandSync(frame, cmdId("CmdAIChatWithCustomAPI"));
       const input = await pollUntil(() => chatInput(frame), Boolean, { error: "Chat input did not open" });
       const panel = getParentWindow(input);
+      assert.equal(chatSessions(panel).selected, "New conversation");
+      selectChatSession(panel, kShort.title);
       await pollUntil(
         () => chatResult<string>(client, "document.querySelector('.user .message-body')?.markdown"),
         (v) => v === question(1),
-        { timeoutMs: kWebViewStartMs * SLOW_BUILD_FACTOR, error: "The latest conversation did not open" },
+        { timeoutMs: kWebViewStartMs * SLOW_BUILD_FACTOR, error: "The short conversation did not open" },
       );
       assert.deepEqual(chatSessions(panel).items, [kLong.title, kShort.title]);
 

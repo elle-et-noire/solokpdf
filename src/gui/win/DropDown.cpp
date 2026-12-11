@@ -561,10 +561,6 @@ void DropDown::PlaceCtrlEdit() {
 }
 
 void DropDown::SetCtrlHover(bool on) {
-    if (!on) {
-        // the mouse may have gone from the edit to the arrow, or the other way
-        on = HwndWindowRect(hwnd).Contains(GetCursorPosition());
-    }
     if (on == ctrlHover) {
         return;
     }
@@ -592,8 +588,11 @@ static LPARAM ArrowPress(DropDown* dd, LPARAM lp) {
     return MAKELPARAM((btn.left + btn.right) / 2, (btn.top + btn.bottom) / 2);
 }
 
-static void TrackLeave(HWND hwnd) {
-    TrackMouseLeave(hwnd);
+static void RefreshCtrlHover(DropDown* dd) {
+    HWND over = HwndWindowFromPoint(GetCursorPosition());
+    bool hover = over && (over == dd->hwnd || over == InnerEdit(dd->hwnd));
+    dd->SetCtrlHover(hover);
+    if (hover) TrackMouseLeave(over);
 }
 
 static LRESULT CALLBACK ChromeDropDownProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR id, DWORD_PTR data) {
@@ -616,12 +615,12 @@ static LRESULT CALLBACK ChromeDropDownProc(HWND hwnd, UINT msg, WPARAM wp, LPARA
             return 0;
         case WM_MOUSEMOVE:
             if (!dd->ctrlHover) {
-                TrackLeave(hwnd);
+                TrackMouseLeave(hwnd);
                 dd->SetCtrlHover(true);
             }
             break;
         case WM_MOUSELEAVE:
-            dd->SetCtrlHover(false);
+            RefreshCtrlHover(dd);
             break;
         case WM_LBUTTONDOWN:
         case WM_LBUTTONDBLCLK:
@@ -662,10 +661,10 @@ static void ChromeEditHover(HWND edit, UINT msg) {
         return;
     }
     if (msg == WM_MOUSEMOVE && !dd->ctrlHover) {
-        TrackLeave(edit);
+        TrackMouseLeave(edit);
         dd->SetCtrlHover(true);
     } else if (msg == WM_MOUSELEAVE) {
-        dd->SetCtrlHover(false);
+        RefreshCtrlHover(dd);
     }
 }
 
@@ -687,6 +686,8 @@ void DropDown::OnCommand(ControlBase::CommandEvent* ev) {
     // the chrome look shows focus and the open list
     bool repaint = code == CBN_SETFOCUS || code == CBN_KILLFOCUS || code == CBN_DROPDOWN || code == CBN_CLOSEUP;
     if (ctrlSurface != CtrlSurface::None && repaint) {
+        // The native popup can take capture and cancel leave tracking.
+        if (code == CBN_CLOSEUP) RefreshCtrlHover(this);
         HwndInvalidate(hwnd);
     }
     if (suppressNotify) {

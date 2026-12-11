@@ -64,7 +64,7 @@ A toggle is filled when on; hover it to read its state. While Page no., Text or 
 
 If a PDF closes or changes after you add it, its name's tooltip says so; add it again or remove it.
 
-Below each sent question, the conversation keeps the attached PDFs' names, selected page ranges and options. Path-only attachments show the file name and Path.
+Below each sent question, the attachment links show the PDFs' names, selected page ranges and options. Click a link to open the attached version at the first selected page. Path-only attachments show the file name and Path.
 
 ## Send, stop and paste images
 
@@ -84,7 +84,7 @@ A message's copy button, or `Ctrl + C` on selected text, copies the Markdown sou
 
 ## Manage conversations
 
-- The conversation drop-down switches conversations and shows the current one's title. **New conversation** starts one; a conversation without a sent question isn't saved. Leaving it keeps what you typed for the next new conversation.
+- Each new window starts a new conversation when you open AI Chat. Use the conversation drop-down to resume a saved one or start another. Conversations without a sent question aren't saved. Leaving one keeps what you typed for the next new conversation.
 - The title starts as a one-line excerpt from your first question. Claude Code uses Haiku and OpenAI Codex uses GPT-6 Luna to suggest a title in the background. Each gets one extra request with an excerpt from the first question. If it fails, the excerpt stays.
 - **Rename** (`CmdAIChatRename`) sets your own title, which takes priority over automatic naming.
 - **Details…** (`CmdAIChatDetails`) shows the attachments, the permissions and the working folder. Each new conversation has its own working folder.

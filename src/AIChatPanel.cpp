@@ -113,6 +113,7 @@ static TempStr ChatDirectoryTemp(Str id) {
 // it is stored and resumed as one message, not thousands.
 void RecordChatEvent(AIChatTabState* chat, Str type, Str text, Str details) {
     if (!chat) return;
+    if (str::Eq(type, kChatUserWithPdfs)) chat->citationSources.Append(details);
     constexpr Str kTextEnd = StrL("\",\"details\":\"\"}");
     bool isText = str::Eq(type, StrL("text")) && len(details) == 0;
     if (isText && chat->transcriptEndsInText) {
@@ -143,7 +144,7 @@ static void SaveConversation(AIChatTabState* chat) {
 static void RestoreChatEvent(AIChatTabState* chat, Str kind, Str text, Str details) {
     RecordChatEvent(chat, kind, text, details);
     Str script;
-    if (str::Eq(kind, StrL("user"))) {
+    if (str::Eq(kind, StrL("user")) || str::Eq(kind, kChatUserWithPdfs)) {
         if (!chat->prompts) chat->prompts = new StrVec();
         chat->prompts->AppendNonEmpty(text);
         script = AIChatUserJsTemp(text, details);
@@ -595,13 +596,17 @@ struct ChatIconButton : VirtIconButton {
     Color fill = kColorUnset;
 
     void Paint(VirtPaintCtx& ctx) override {
-        if (fill != kColorUnset) ctx.gfx->FillRect(ctx.bounds, fill);
-        VirtIconButton::Paint(ctx);
-        if (!HasFlag(vwfFocused) || !IsEnabled()) return;
+        bool focused = HasFlag(vwfFocused) && IsEnabled();
         Rect r = ctx.bounds;
         r.SubTB(highlightInsets.top, highlightInsets.bottom);
         r.SubLR(highlightInsets.left, highlightInsets.right);
-        ctx.gfx->FillRoundedRect(r, highlightRadius, kColorTransparent, ThemeMutedTextOn(ThemeChromeColor()));
+        if (fill != kColorUnset) {
+            ctx.gfx->FillRect(ctx.bounds, fill);
+            if (focused) ctx.gfx->FillRoundShape(r, (float)highlightRadius, ThemeHoverColorOn(fill));
+        }
+        VirtIconButton::Paint(ctx);
+        if (focused && fill == kColorUnset)
+            ctx.gfx->FillRoundedRect(r, highlightRadius, kColorTransparent, ThemeMutedTextOn(ThemeChromeColor()));
     }
 };
 
@@ -624,6 +629,8 @@ static VirtIconButton* NewChatButton(Str label, const VirtMouseHandler& onClick)
 
 constexpr Str kChatRename = StrL("Rename");
 constexpr Str kChatAddPdf = StrL("Add PDF");
+constexpr const char* kChatStopIcon =
+    R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></svg>)";
 // DIP between the send button and the input's frame
 constexpr int kSendInsetDip = 2;
 constexpr Str kChatSaveName = StrL("Save Name");
@@ -711,7 +718,7 @@ static void UpdateChatIcons(MainWindow* win) {
     StyleChatButton(win->aiChatRenameBtn, rename);
     StyleChatButton(win->aiChatDetailsBtn, gIconHelpCircle);
     bool send = str::Eq(win->aiChatActionBtn->name, StrL("Send"));
-    StyleChatButton(win->aiChatActionBtn, send ? gIconArrowUp : gIconAnnotSquare);
+    StyleChatButton(win->aiChatActionBtn, send ? gIconArrowUp : kChatStopIcon);
     StyleChatButton(win->aiChatAddSource, gIconPlus);
     for (auto* row : win->aiChatSourceRows) StyleChatSourceRow(row);
     PlaceSendInInput(win);
@@ -732,7 +739,7 @@ static void UpdateChatAction(MainWindow* win) {
     button->SetUiaName(label);
     button->SetTooltip(working ? label : StrL("Send · Enter (Shift+Enter for a new line)"));
     DpiSetFromHwnd(win->hwndAiChatBox);
-    StyleChatButton(button, working ? gIconAnnotSquare : gIconArrowUp);
+    StyleChatButton(button, working ? kChatStopIcon : gIconArrowUp);
     button->Invalidate();
 }
 
@@ -2273,6 +2280,13 @@ static TempStr ChatTextFilePathTemp(Str dir, Str pdfPath) {
     return path;
 }
 
+static TempStr ChatSourceFileJsonTemp(const AIChatPageJob& job) {
+    const auto& doc = job.source;
+    return fmt("\"path\":\"%s\",\"version\":\"%s\",\"loadId\":\"%u\",\"generation\":%d,\"elements\":%d",
+               json::EscapeStrTemp(doc.path), job.reopenable ? json::EscapeStrTemp(doc.version) : Str{}, doc.loadId,
+               doc.generation, doc.elements);
+}
+
 // Adds one PDF's selected pages. Inline text and the text file share the byte
 // budget: a file only stops at a safety cap, the prompt at what it can carry.
 static void CollectAIChatPages(AIChatPromptWriter* ctx, const AIChatPageJob& job, int documentIndex, HANDLE cancel,
@@ -2299,8 +2313,7 @@ static void CollectAIChatPages(AIChatPromptWriter* ctx, const AIChatPageJob& job
     int firstUnreadable = 0;
     EngineBase* engine = job.engine;
     Str escapedName = json::EscapeStrTemp(name);
-    Str escapedPath = json::EscapeStrTemp(doc.path);
-    Str escapedVersion = job.reopenable ? json::EscapeStrTemp(doc.version) : Str{};
+    Str sourceFile = ChatSourceFileJsonTemp(job);
     for (int pageNo = job.pages.start; pageNo <= job.pages.end; pageNo++) {
         if (WaitForSingleObject(cancel, 0) == WAIT_OBJECT_0) return;
         if (engine->TextGeneration() != doc.generation || engine->ElementsGeneration() != doc.elements) return;
@@ -2354,10 +2367,7 @@ static void CollectAIChatPages(AIChatPromptWriter* ctx, const AIChatPageJob& job
         bool inFile = toFile && len(text) > 0;
         if (len(text) == 0 && !image && !doc.includePage && !doc.includePath) continue;
         Str id = fmt("%s-D%d-S%d", ctx->sourcePrefix, documentIndex, pageNo - job.pages.start + 1);
-        Str source =
-            fmt("{\"id\":\"%s\",\"document\":\"%s\",\"page\":%d,\"path\":\"%s\","
-                "\"version\":\"%s\",\"loadId\":\"%u\",\"generation\":%d,\"elements\":%d}",
-                id, escapedName, pageNo, escapedPath, escapedVersion, doc.loadId, doc.generation, doc.elements);
+        Str source = fmt("{\"id\":\"%s\",\"document\":\"%s\",\"page\":%d,%s}", id, escapedName, pageNo, sourceFile);
         if (len(out.sources) > 0) {
             out.sources.AppendChar(',');
             out.pages.AppendChar(',');
@@ -2979,20 +2989,22 @@ static void AddChatQuestion(MainWindow* win, AIChatTabState* chat, AIChatPromptW
         str::ReplaceWithCopy(&chat->sessionTitle, title);
     }
     str::Builder attachments;
+    int index = 0;
     for (const auto& job : writer->documents) {
         const auto& pdf = job.source;
-        if (len(attachments)) attachments.AppendChar('\n');
-        attachments.Append(path::GetBaseNameTemp(pdf.path));
-        if (pdf.includePage || pdf.includeText || pdf.includeImage) {
-            attachments.Append(fmt(" · %s", ChatPageLabelTemp(job.pages)));
-        }
-        attachments.Append(fmt(" · %s", SourceItemsTemp(pdf)));
+        Str range =
+            pdf.includePage || pdf.includeText || pdf.includeImage ? fmt(" · %s", ChatPageLabelTemp(job.pages)) : Str{};
+        Str label = fmt("%s%s · %s", path::GetBaseNameTemp(pdf.path), range, SourceItemsTemp(pdf));
+        attachments.AppendChar(index == 0 ? '[' : ',');
+        attachments.Append(fmt("{\"id\":\"%s-D%d\",\"label\":\"%s\",\"page\":%d,%s}", writer->sourcePrefix, ++index,
+                               json::EscapeStrTemp(label), job.pages.start, ChatSourceFileJsonTemp(job)));
     }
+    if (index) attachments.AppendChar(']');
     if (CurrentChat(win) == chat && win->uiState.aiChatVisible) {
         ShowChatDraft(win);
         WebViewAddUser(win, question, ToStr(attachments));
     } else {
-        RestoreChatEvent(chat, StrL("user"), question, ToStr(attachments));
+        RestoreChatEvent(chat, index ? kChatUserWithPdfs : StrL("user"), question, ToStr(attachments));
     }
     SyncChatViews(chat, win, from);
     // the first question names the conversation: show it in the drop-down now
@@ -4101,6 +4113,7 @@ void CreateAIChatPanel(MainWindow* win) {
     auto details = [](MainWindow* win) { HwndSendCommand(win->hwndFrame, CmdAIChatDetails); };
     win->aiChatDetailsBtn = NewChatButton(StrL("Details…"), MkFunc0(+details, win));
     win->aiChatActionBtn = NewChatButton(StrL("Send"), MkFunc0(RunChatAction, win));
+    win->aiChatActionBtn->SetFlag(vwfNoMouseFocus, true);
     win->aiChatActionBtn->SetUiaName(StrL("Send"));
     win->aiChatActionBtn->SetTooltip(StrL("Send · Enter (Shift+Enter for a new line)"));
 
@@ -4288,15 +4301,15 @@ void OnAIChatToggle(MainWindow* win, int providerId) {
     SetPanelProvider(win, providerId);
     EnsureWebViewReady(win);
     auto* chat = CurrentChat(win);
-    if (!chat || chat->provider != providerId) {
+    if (chat && chat->provider != providerId) {
         chat = nullptr;
         for (int i = len(gChatConversations) - 1; i >= 0; i--) {
-            if (gChatConversations[i]->provider != providerId) continue;
+            if (gChatConversations[i]->provider != providerId || IsUnsentChat(gChatConversations[i])) continue;
             chat = gChatConversations[i];
             break;
         }
-        if (!chat) chat = NewConversation(providerId);
     }
+    if (!chat) chat = NewConversation(providerId);
     SelectConversation(win, chat);
     EditSetFocus(win->aiChatInput);
     ScheduleUiUpdate(win);

@@ -10,6 +10,7 @@ import {
   chatPdfRows,
   checkChatUsage,
   clickChatButton,
+  selectChatSession,
   toggleChatPdfOption,
 } from "./ai-chat-ui.ts";
 import { type ControlClient, ControlCommand, withControlledSumatra } from "./control.ts";
@@ -821,6 +822,7 @@ async function checkCodexTitle(mockDir: string): Promise<void> {
     EXE,
     async (client, proc) => {
       const { panel } = await open(client, proc);
+      selectChatSession(panel, "PDF comparison");
       assert.equal(selectedSession(chatCombo(panel)), "PDF comparison");
       const titleCommands = readFileSync(titleTrace, "utf8");
       assert.equal(titleCommands.match(/ --ephemeral /g)?.length, 1);
@@ -974,6 +976,7 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
 
   const resumed = await open([]);
   try {
+    selectChatSession(resumed.panel, 'Renamed "会話"');
     if (selectedSession(chatCombo(resumed.panel)) !== 'Renamed "会話"') {
       throw new Error("The conversation name was not restored without a PDF");
     }

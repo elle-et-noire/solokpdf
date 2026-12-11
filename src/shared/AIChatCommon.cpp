@@ -956,6 +956,7 @@ var chatViewId = 0;
 var pageSources = new Map();
 // attached PDFs by path, for citations that name a page by path
 var pdfSources = new Map();
+var legacyAttachments = null;
 // raw HTML stays text; bare URLs become links, like GitHub
 var md = typeof markdownit === 'function' ? markdownit({ linkify: true, breaks: true }) : null;
 var extensions = globalThis.chatMarkdown;
@@ -1024,6 +1025,7 @@ function addPageSource(sources) {
       if (typeof source.path === 'string' && source.path) pdfSources.set(pathKey(source.path), source);
     }
   }
+  linkLegacyAttachments(sources);
 }
 function pathKey(path) {
   return path.replace(/\//g, '\\').toLowerCase();
@@ -1057,6 +1059,41 @@ function linkButton(className, method, target, page, dest) {
   var viewId = chatViewId;
   button.addEventListener('click', () => window.__sumatra__.notify(method, viewId, target, page, dest));
   return button;
+}
+function attachmentLink(id, label) {
+  var link = document.createElement('a');
+  link.href = '#';
+  link.className = 'attachment-link';
+  link.textContent = label;
+  var viewId = chatViewId;
+  link.addEventListener('click', (event) => {
+    event.preventDefault();
+    window.__sumatra__.notify('openChatCitation', viewId, id, 0, '');
+  });
+  return link;
+}
+function renderAttachments(list, attachments) {
+  for (var entry of attachments) {
+    if (list.hasChildNodes()) list.append('\n');
+    if (chatViewId && entry.id) list.append(attachmentLink(entry.id, entry.label));
+    else list.append(entry.label);
+  }
+}
+function linkLegacyAttachments(sources) {
+  if (!legacyAttachments) return;
+  // Older transcripts stored labels only. Source ids give the attachment order.
+  var byIndex = new Map();
+  for (var source of sources) {
+    var match = /-D(\d+)-S\d+$/.exec(source.id);
+    if (match && source.path && !byIndex.has(Number(match[1]))) byIndex.set(Number(match[1]), source);
+  }
+  var rows = legacyAttachments.textContent.split('\n').map((label, index) => {
+    var source = byIndex.get(index + 1);
+    return { label, id: source && label.startsWith(source.document + ' · ') ? source.id : '' };
+  });
+  legacyAttachments.replaceChildren();
+  renderAttachments(legacyAttachments, rows);
+  legacyAttachments = null;
 }
 function citationNode(citation) {
   var node = citationTarget(citation.attributes);
@@ -1323,6 +1360,7 @@ function addUser(text, attachments) {
   flushBlock();
   pageSources.clear();
   pdfSources.clear();
+  legacyAttachments = null;
   var d = document.createElement('div');
   d.className = 'user';
   var body = document.createElement('div');
@@ -1332,7 +1370,16 @@ function addUser(text, attachments) {
   if (attachments) {
     var list = document.createElement('div');
     list.className = 'message-attachments';
-    list.textContent = attachments;
+    var rows;
+    if (attachments.startsWith('[')) {
+      try { rows = JSON.parse(attachments); } catch (_) {}
+    }
+    if (Array.isArray(rows)) {
+      renderAttachments(list, rows);
+    } else {
+      list.textContent = attachments;
+      legacyAttachments = list;
+    }
     d.appendChild(list);
   }
   addCopyButton(d, body);
@@ -1550,6 +1597,7 @@ function clearChat(viewId = 0) {
   chatViewId = viewId;
   pageSources.clear();
   pdfSources.clear();
+  legacyAttachments = null;
 }
 function chatScrollPosition() {
   if (chatReplaying) return null;
