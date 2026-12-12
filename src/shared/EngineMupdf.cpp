@@ -5604,7 +5604,7 @@ bool EngineMupdf::FinishLoading() {
     // Use the engine's main context (_ctx), not a per-thread clone: MuJS stores
     // the fz_context passed here as its allocator and fz_drop_document() must
     // tear it down with the same context (see ~EngineMupdf).
-    if (!gDisableFormJavaScript) {
+    if (!gDisableFormJavaScript && !printSnapshot) {
         fz_try(_ctx) {
             pdf_enable_js(_ctx, pdfdoc);
         }
@@ -12595,6 +12595,55 @@ static pdf_write_options PdfCopyOptions(EngineMupdf* e) {
 }
 
 #if OS_WIN && defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
+EngineBase* EngineMupdfPrintSource(EngineBase* engine) {
+    auto* editor = AnnotEngineMupdf(engine, EditorLoad::IfLoaded);
+    return editor && editor->pdfdoc && (editor->modifiedAnnotations || AtomicBoolGet(&editor->hasRedactedPages))
+               ? editor
+               : nullptr;
+}
+
+// Graft the catalog into a private document without transferring pending signers.
+static void WriteUnsignedPrintCopy(fz_context* ctx, pdf_document* source, fz_output* out) {
+    pdf_document* copy = nullptr;
+    pdf_graft_map* map = nullptr;
+    fz_var(copy);
+    fz_var(map);
+    fz_try(ctx) {
+        copy = pdf_create_document(ctx);
+        map = pdf_new_graft_map(ctx, copy);
+        pdf_obj* trailer = pdf_trailer(ctx, copy);
+        pdf_obj* root = pdf_dict_get(ctx, pdf_trailer(ctx, source), PDF_NAME(Root));
+        pdf_dict_put_drop(ctx, trailer, PDF_NAME(Root), pdf_graft_mapped_object(ctx, map, root));
+        auto* perms = pdf_dict_getp(ctx, trailer, "Root/Perms");
+        for (int i = 0; i < source->num_incremental_sections; i++) {
+            for (auto* sig = source->xref_sections[i].unsaved_sigs; sig; sig = sig->next) {
+                auto* field = pdf_graft_mapped_object(ctx, map, sig->field);
+                fz_try(ctx) {
+                    if (perms && pdf_objcmp(ctx, pdf_dict_get(ctx, perms, PDF_NAME(DocMDP)),
+                                            pdf_dict_get(ctx, field, PDF_NAME(V))) == 0) {
+                        pdf_dict_del(ctx, perms, PDF_NAME(DocMDP));
+                    }
+                    pdf_dict_del(ctx, field, PDF_NAME(V));
+                    pdf_dict_del(ctx, field, PDF_NAME(AP));
+                    pdf_dict_put_int(ctx, field, PDF_NAME(F), PDF_ANNOT_IS_HIDDEN);
+                }
+                fz_always(ctx) {
+                    pdf_drop_obj(ctx, field);
+                }
+                fz_catch_rethrow(ctx) {}
+            }
+        }
+        auto opts = gPdfDefaultWriteOptions;
+        opts.do_garbage = 1;
+        pdf_write_document(ctx, copy, out, &opts);
+    }
+    fz_always(ctx) {
+        pdf_drop_graft_map(ctx, map);
+        pdf_drop_document(ctx, copy);
+    }
+    fz_catch_rethrow(ctx) {}
+}
+
 // Freeze the edited PDF for printing so Undo cannot affect later print bands.
 EngineBase* EngineMupdfCopyForPrint(EngineBase* engine) {
     auto* source = AsEngineMupdf(engine);
@@ -12610,18 +12659,19 @@ EngineBase* EngineMupdfCopyForPrint(EngineBase* engine) {
     };
     {
         ScopedRecursiveMutex lock(&source->docLock);
-        if (u8* current = pdf_crypt_key(ctx, source->pdfdoc->crypt)) {
-            memcpy(key, current, sizeof(key));
-            encrypted = true;
-        }
         fz_try(ctx) {
             auto opts = PdfCopyOptions(source);
-            if (!opts.do_copy) {
-                fz_throw(ctx, FZ_ERROR_ARGUMENT, "save prepared signatures before printing the redacted document");
-            }
             buf = fz_new_buffer(ctx, 0);
             out = fz_new_output_with_buffer(ctx, buf);
-            pdf_write_document(ctx, source->pdfdoc, out, &opts);
+            if (opts.do_copy) {
+                if (u8* current = pdf_crypt_key(ctx, source->pdfdoc->crypt)) {
+                    memcpy(key, current, sizeof(key));
+                    encrypted = true;
+                }
+                pdf_write_document(ctx, source->pdfdoc, out, &opts);
+            } else {
+                WriteUnsignedPrintCopy(ctx, source->pdfdoc, out);
+            }
             fz_close_output(ctx, out);
         }
         fz_always(ctx) {
@@ -12637,12 +12687,15 @@ EngineBase* EngineMupdfCopyForPrint(EngineBase* engine) {
         return nullptr;
     }
     PasswordCloner pwdUI(key);
-    Str data((char*)bytes, (int)size);
-    auto* copy = (EngineMupdf*)CreateEngineMupdfFromData(data, StrL("print.pdf"), encrypted ? &pwdUI : nullptr);
-    if (copy) {
-        copy->SetFilePath(source->FilePath());
-        CopyCloneOptions(source, copy);
+    auto* copy = new EngineMupdf();
+    copy->printSnapshot = true;
+    auto* stream = FzStreamFromData(copy->Ctx(), bytes, (int)size);
+    if (!copy->LoadFromStream(stream, StrL("print.pdf"), encrypted ? &pwdUI : nullptr) || !copy->FinishLoading()) {
+        SafeEngineRelease(&copy);
+        return nullptr;
     }
+    copy->SetFilePath(source->FilePath());
+    CopyCloneOptions(source, copy);
     return copy;
 }
 #endif

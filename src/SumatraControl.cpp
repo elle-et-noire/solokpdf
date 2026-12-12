@@ -3244,7 +3244,14 @@ static void ExecuteControlRequest(ControlRequest* req) {
                 if (printPage && str::Eq(StringArg(req, 2), StrL("undo"))) {
                     SendMessageW(gWindows[0]->hwndFrame, WM_COMMAND, CmdUndo, 0);
                 }
-                RenderPageArgs args(pageNo, 1.f, 0, nullptr, RenderTarget::Print);
+                bool printSignature = printPage && str::Eq(StringArg(req, 2), StrL("signature-state"));
+                RectF crop;
+                i32 x, y, dx, dy;
+                if (printSignature && IntArg(req, 3, x) && IntArg(req, 4, y) && IntArg(req, 5, dx) &&
+                    IntArg(req, 6, dy)) {
+                    crop = RectF((float)x, (float)y, (float)dx, (float)dy);
+                }
+                RenderPageArgs args(pageNo, 1.f, 0, crop.IsEmpty() ? nullptr : &crop, RenderTarget::Print);
                 Pixmap* raw = clone->RenderPage(args);
                 Pixmap* px = raw ? EnsureReadablePixmap(raw) : nullptr;
                 int ink = px ? CountNonWhitePixels(px) : -1;
@@ -3253,7 +3260,12 @@ static void ExecuteControlRequest(ControlRequest* req) {
                 }
                 FreePixmap(raw);
                 PageText text = clone->ExtractPageText(pageNo);
-                AppendTestResult(req, 0, fmt("ink=%d text=%s", ink, text.text));
+                if (printSignature) {
+                    int signedCount = EngineMupdfCountSignedSignatures(clone);
+                    AppendTestResult(req, 0, fmt("ink=%d signed=%d text=%s", ink, signedCount, text.text));
+                } else {
+                    AppendTestResult(req, 0, fmt("ink=%d text=%s", ink, text.text));
+                }
                 FreePageText(&text);
                 SafeEngineRelease(&clone);
                 break;

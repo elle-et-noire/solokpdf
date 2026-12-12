@@ -28,7 +28,7 @@ async function query(client: ControlClient, ...args: (string | number)[]): Promi
   return text;
 }
 
-function fixture(existing: boolean, mode: Mode): string {
+function fixture(existing: boolean, mode: Mode, annotationFlags = 0): string {
   const sig = existing ? "6 0 R" : "";
   const fields = mode === "malformed" ? "7" : `[4 0 R ${sig}]`;
   return assemblePdf([
@@ -36,7 +36,7 @@ function fixture(existing: boolean, mode: Mode): string {
     "<< /Type /Pages /Count 1 /Kids [3 0 R] >>",
     `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Annots [4 0 R 5 0 R ${sig}] >>`,
     "<< /Type /Annot /Subtype /Widget /FT /Tx /T (text) /V (ORIGINAL) /Rect [50 300 300 350] /P 3 0 R /F 4 /DA (/Helv 18 Tf 0 g) >>",
-    "<< /Type /Annot /Subtype /Text /Rect [400 400 420 420] /Contents (keep annotation) >>",
+    `<< /Type /Annot /Subtype /Text /Rect [400 400 420 420] /Contents (keep annotation) /F ${annotationFlags} >>`,
     "<< /Type /Annot /Subtype /Widget /FT /Sig /T (CEO) /Rect [50 50 250 130] /P 3 0 R /F 4 /Lock << /Action /Include /Fields [(text)] /P 2 >> >>",
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
   ]);
@@ -155,6 +155,52 @@ export async function testit(): Promise<void> {
   mkdirSync(dir, { recursive: true });
   const certPath = join(dir, "signer.pfx");
   const cert = writeTestPfx(certPath, "Sign Rollback", password);
+  if (process.argv.includes("--print-snapshot-only")) {
+    for (const engine of ["mupdf", "pdfium"]) {
+      const inkByFlag: number[] = [];
+      for (const printFlag of [0, 4]) {
+        const appdata = mkdtempSync(tmpPath(`print-snapshot-${engine}-`));
+        const source = join(appdata, "form.pdf");
+        const bytes = Buffer.from(fixture(false, "dirty", printFlag), "latin1");
+        writeFileSync(source, bytes);
+        const { client, proc } = await launchControlled(["-appdata", appdata, source], {
+          env: { SOLOKPDF_ENGINE: engine },
+        });
+        try {
+          await client.waitForRenderIdle();
+          const printInk = async (...args: string[]) => count(await query(client, "print-page", 1, ...args), "ink");
+          const initial = await printInk();
+          const edit = "WWWWWWWWWWWWWWWWWW";
+          assert.equal((await client.setFormField(1, 0, edit))[0], 0);
+          const editedState = await query(client, "sign-state");
+          const edited = await printInk();
+          assert.ok(edited > initial, `${engine}: print lost the edited form`);
+          inkByFlag.push(edited);
+          assert.equal(await query(client, "sign-state"), editedState);
+          assert.equal(await printInk("undo"), edited, `${engine}: Undo changed an existing print copy`);
+          assert.equal(await printInk(), initial);
+
+          assert.equal((await client.setFormField(1, 0, edit))[0], 0);
+          assert.match(await query(client, "sign", certPath, password, "", "", 0), /^ok=1/);
+          const pending = await query(client, "sign-state");
+          assert.equal(count(pending, "pending"), 1);
+          const signedPrint = await query(client, "print-page", 1, "signature-state", 50, 442, 250, 50);
+          assert.equal(count(signedPrint, "signed"), 0, `${engine}: prepared signature appeared in print`);
+          assert.ok(count(signedPrint, "ink") > 0, `${engine}: prepared signature left the form blank`);
+          assert.ok(signedPrint.includes(edit), `${engine}: prepared signature lost the edited form`);
+          assert.equal(await query(client, "sign-state"), pending);
+          assert.deepEqual(readFileSync(source), bytes);
+          await client.resolveUnsavedChanges("discard");
+        } finally {
+          client.close();
+          await killAndWait(proc);
+        }
+      }
+      assert.ok(inkByFlag[1]! > inkByFlag[0]!, `${engine}: print ignored the annotation's Print flag`);
+      console.log(`${engine}: print snapshot preserved form, annotation flags and pending signature`);
+    }
+    return;
+  }
   if (process.argv.includes("--save-failures-only")) {
     assert.equal(APP_NAME, "SolokPDF");
     const issues: string[] = [];

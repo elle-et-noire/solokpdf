@@ -156,10 +156,8 @@ class AbortCookieManager {
 
 EngineBase* CreatePrintEngine(EngineBase* engine) {
 #if defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
-    if (EngineBase* redacted = EngineMupdfRedactedEngine(engine)) {
-        EngineBase* copy = EngineMupdfCopyForPrint(redacted);
-        redacted->Release();
-        return copy;
+    if (EngineBase* edited = EngineMupdfPrintSource(engine)) {
+        return EngineMupdfCopyForPrint(edited);
     }
 #endif
     EngineBase* copy = engine->Clone();

@@ -209,6 +209,7 @@ bool EngineMupdfPageRedacted(EngineBase*, int pageNo);
 EngineBase* EngineMupdfRedactedEngine(EngineBase*);
 #if OS_WIN && defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
 EngineBase* EngineMupdfCopyForPrint(EngineBase*);
+EngineBase* EngineMupdfPrintSource(EngineBase*);
 #endif
 enum class MupdfLock {
     Doc,

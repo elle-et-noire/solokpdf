@@ -52,6 +52,7 @@ SolokPDF Win32 版のエンジンの役割分担、文書の所有権、互換�
 | [ADR-043 操作できる部品はすべてスクリーンリーダーに名前で示す](043-name-every-control-for-screen-readers.md)   | Accepted   |
 | [ADR-044 インストーラーとアンインストーラーをアプリのテーマで描く](044-theme-installer-like-app.md)            | Accepted   |
 | [ADR-045 SolokPDF のマニュアルをこのリポジトリに置き、アプリに埋め込む](045-embed-solokpdf-manual.md)          | Accepted   |
+| [ADR-047 印刷開始時の確定済み PDF 編集を出力する](047-print-committed-pdf-edits.md)                            | Accepted   |
 
 既存判断の根拠、見送り理由、検証結果と残件は[設計判断の棚卸し](inventory.md)を参照してください。
 

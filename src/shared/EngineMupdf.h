@@ -210,6 +210,7 @@ class EngineMupdf : public EngineBase {
     AtomicInt renderPalettized = 0;
     fz_document* _doc = nullptr;
     pdf_document* pdfdoc = nullptr;
+    bool printSnapshot = false;
     // chapter-major page info; index [chapter - 1] is that chapter's pages
     // (index [page - 1] within). An unlaid chapter has a single placeholder
     // entry; LayOutChapter() appends the rest once the real count is known.
