@@ -224,7 +224,6 @@ WindowTab::~WindowTab() {
         st.CloseProcess(AIChatTabState::ProcessClose::Terminate);
     }
 #else
-    str::Free(chatDiskStamp);
     str::Free(chatDiskVersion);
 #endif
 }

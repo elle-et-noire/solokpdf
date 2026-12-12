@@ -95,6 +95,13 @@ struct AIChatDraft {
     AIChatPastedImages* images = nullptr;
 };
 
+enum class ChatVersionState : u8 {
+    None,
+    Pending,
+    Ready,
+    Changed
+};
+
 struct AIChatAttachment {
     Str path;
     Str version;
@@ -103,6 +110,7 @@ struct AIChatAttachment {
     int generation = 0;
     int elements = 0;
     int page = 0;
+    ChatVersionState versionState = ChatVersionState::None;
     bool includePath = false;
     bool includePage = true;
     bool includeText = false;
@@ -191,9 +199,8 @@ struct WindowTab {
 #if !defined(SUMATRA_NG)
     u64 documentLoadId = 0;
 #if !defined(SUMATRA_NG)
-    // the file the document was loaded from; its version once AI Chat needs it
-    Str chatDiskStamp;
     Str chatDiskVersion;
+    ChatVersionState chatVersionState = ChatVersionState::None;
 #endif
     // network-drive copy progress while loading (-1 = not in copy phase)
     i64 loadCopyBytesCopied = -1;

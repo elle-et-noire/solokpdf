@@ -404,6 +404,7 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
     WebviewWnd* aiChatWebView = nullptr;
     bool aiChatWebViewReady = false;
     int aiChatCitationViewId = 0;
+    u64 aiChatCitationRequest = 0;
     VirtSplitter* aiChatSplitter = nullptr;
     // between the document and the AI chat panel under it
     VirtSplitter* aiChatBelowSplitter = nullptr;

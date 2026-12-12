@@ -70,9 +70,9 @@ async function checkCodexFile(dir: string, pdf: string): Promise<void> {
   try {
     await run.client.waitForRenderIdle();
     sendCommandSync(run.frame, cmdId("CmdAIChatWithOpenAICodex"));
+    const chat = await waitChat(run.client);
     const panel = await findChatPanel(run.frame);
     const input = chatEdit(panel, true);
-    const chat = await waitChat(run.client);
     const contextFor = async (question: string, range: string, index: number) => {
       await addChatPdf(run.client, run.frame, panel, pdf);
       await toggleChatPdfOption(run.client, panel, 0, "text");
@@ -164,9 +164,9 @@ async function checkCustomCut(dir: string, pdf: string): Promise<void> {
   try {
     await run.client.waitForRenderIdle();
     sendCommandSync(run.frame, cmdId("CmdAIChatWithCustomAPI"));
+    const chat = await waitChat(run.client, "custom");
     const panel = await findChatPanel(run.frame);
     const input = chatEdit(panel, true);
-    const chat = await waitChat(run.client, "custom");
     await addChatPdf(run.client, run.frame, panel, pdf);
     sendText(await chatPdfRange(run.client, panel, 0), `1-${kPages}`);
     await send(input, "Summarize the PDF");

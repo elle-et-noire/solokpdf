@@ -3956,6 +3956,12 @@ static void ExecuteControlRequest(ControlRequest* req) {
                 break;
             }
 #if defined(SOLOKPDF_PDFIUM)
+            if (str::Eq(StringArg(req, 0), StrL("attach-pdf"))) {
+                MainWindow* win = len(gWindows) > 0 ? gWindows[0] : nullptr;
+                bool attached = gForTesting && AttachChatPdfForTest(win, StringArg(req, 1));
+                AppendTestResult(req, attached ? 0 : 2, attached ? StrL("OK") : StrL("Open PDF unavailable"));
+                break;
+            }
             // the transcript's context menu Copy, given the selection's plain text
             if (str::Eq(StringArg(req, 0), StrL("context-copy"))) {
                 MainWindow* win = len(gWindows) > 0 ? gWindows[0] : nullptr;

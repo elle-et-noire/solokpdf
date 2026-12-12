@@ -79,6 +79,10 @@ bool CalcSHA2DigestOfFile(Str path, u8 digest[32]) {
     defer {
         file::Close(f);
     };
+    return CalcSHA2DigestOfFile(f, digest);
+}
+
+bool CalcSHA2DigestOfFile(HANDLE f, u8 digest[32], HANDLE cancel) {
     LARGE_INTEGER size{};
     HCRYPTPROV hProv = 0;
     if (!GetFileSizeEx(f, &size) ||
@@ -97,8 +101,10 @@ bool CalcSHA2DigestOfFile(Str path, u8 digest[32]) {
     };
 
     u8* chunk = AllocArrayTemp<u8>(kFileDigestChunk);
+    if (!chunk) return false;
     u64 total = (u64)size.QuadPart;
     for (u64 at = 0; at < total;) {
+        if (cancel && WaitForSingleObject(cancel, 0) == WAIT_OBJECT_0) return false;
         u32 n = (u32)std::min<u64>(kFileDigestChunk, total - at);
         if (!file::ReadAt(f, at, chunk, n) || !CryptHashData(hHash, chunk, n, 0)) {
             return false;

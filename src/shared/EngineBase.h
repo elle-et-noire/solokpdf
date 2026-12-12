@@ -13,6 +13,11 @@ struct PdfRenderSource;
 enum class DocProp : u8;
 enum class WidgetCursorKind;
 class EngineBase;
+#if OS_WIN
+namespace file {
+struct Version;
+}
+#endif
 
 // whether EngineBase::AnnotationEditor() loads the editor when it isn't yet
 enum class EditorLoad {
@@ -702,6 +707,10 @@ class EngineBase {
     // (e.g. for saving again when the file has already been deleted)
     // caller needs to free() the result
     virtual Str GetFileData() = 0;
+#if OS_WIN
+    virtual const file::Version* PdfSourceVersion() const { return nullptr; }
+    virtual Str GetPdfMemoryData() { return {}; }
+#endif
 
     // saves a copy of the current file under a different name (overwriting an existing file)
     virtual bool SaveFileAs(Str dstPath) = 0;

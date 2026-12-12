@@ -1037,6 +1037,7 @@ function addPageSource(sources) {
     if (typeof source.id === 'string' && Number.isSafeInteger(source.page) && source.page > 0) {
       pageSources.set(source.id, source);
       if (typeof source.path === 'string' && source.path) pdfSources.set(pathKey(source.path), source);
+      if (typeof source.copy === 'string' && source.copy) pdfSources.set(pathKey(source.copy), source);
     }
   }
   linkLegacyAttachments(sources);
@@ -1145,8 +1146,12 @@ function citationTarget(attributes) {
 }
 // a link to a local PDF opens it in the app; anything else local stays text
 function pdfLinkNode(link, local) {
-  var button = linkButton('pdf-link', 'openChatLink', local.path, local.page, local.dest);
-  button.title = local.path;
+  var key = pathKey(local.path);
+  var source = pdfSources.get(key);
+  if (source && (!source.copy || pathKey(source.copy) !== key)) source = null;
+  var button = source ? linkButton('pdf-link', 'openChatCitation', source.id, local.page, '')
+                      : linkButton('pdf-link', 'openChatLink', local.path, local.page, local.dest);
+  button.title = source ? source.document : local.path;
   button.dataset.href = link.getAttribute('href');
   button.append(...link.childNodes);
   return button;

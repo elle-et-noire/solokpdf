@@ -2173,9 +2173,8 @@ static void ReplaceDocumentInCurrentTab(LoadArgs* args, DocController* ctrl, Fil
     static u64 nextDocumentLoadId = 0;
     tab->documentLoadId = ++nextDocumentLoadId;
     tab->ctrl = ctrl;
-    Str chatStamp = IsAIChatSupportedForTab(tab) ? ChatFileStampTemp(tab->filePath) : Str{};
-    str::ReplaceWithCopy(&tab->chatDiskStamp, chatStamp);
     str::FreePtr(&tab->chatDiskVersion);
+    tab->chatVersionState = ChatVersionState::None;
     win->ctrl = tab->ctrl;
     // a Discard answered for the previous document doesn't cover this one
     tab->askedToSaveAnnotations = false;
@@ -18179,6 +18178,7 @@ Exit:
     }
     str::FreePtr(&logFilePath);
     FlushScheduledSaveSettings();
+    WaitForAIChatCopies();
     if (!fastExit && gRenderCache && !gRenderCache->Stop()) {
         log(StrL("render workers did not stop; retaining shared resources\n"));
         fastExit = true;

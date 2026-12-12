@@ -14,6 +14,7 @@
 #include "base/GuessFileType.h"
 #include "base/JsonParser.h"
 #include "base/Pixmap.h"
+#include "base/Timer.h"
 #include "base/Win.h"
 #include "base/UITask.h"
 #include <commctrl.h>
@@ -459,6 +460,7 @@ static void FreeChatSources(Vec<AIChatAttachment>& sources);
 static Str SourceIssueTemp(const AIChatAttachment& source, WindowTab* tab);
 static bool GetAIChatPages(Str range, int page, EngineBase* engine, PageRange& out);
 static void SendAIChatMessage(MainWindow* win);
+static void UpdateChatSources(MainWindow* win);
 
 static bool ChatIsWorking(AIChatTabState* st) {
     return st && st->turnId != 0;
@@ -1184,107 +1186,130 @@ static Str ChatPageLabelTemp(PageRange pages) {
     return pages.start == pages.end ? fmt("page %d", pages.start) : fmt("pages %d–%d", pages.start, pages.end);
 }
 
-// What Windows reports of a file without reading it.
-struct ChatFileStamp {
-    u32 volume = 0;
-    u64 id = 0;
-    u64 size = 0;
-    i64 writeTime = 0;
-    // moves on any change, also one that leaves the content alone
-    i64 changeTime = 0;
-
-    bool operator==(const ChatFileStamp&) const = default;
+struct ChatFileVersion {
+    file::Version stamp;
+    u8 digest[32]{};
 };
 
-static bool ReadChatFileStamp(Str path, ChatFileStamp& stamp) {
-    auto file = file::OpenReadOnly(path);
-    if (file == file::kInvalidFileHandle) return false;
-    BY_HANDLE_FILE_INFORMATION info{};
-    FILE_BASIC_INFO basic{};
-    bool ok = GetFileInformationByHandle(file, &info) &&
-              GetFileInformationByHandleEx(file, FileBasicInfo, &basic, sizeof(basic));
-    file::Close(file);
-    if (!ok) return false;
-    stamp.volume = info.dwVolumeSerialNumber;
-    stamp.id = ((u64)info.nFileIndexHigh << 32) | info.nFileIndexLow;
-    stamp.size = ((u64)info.nFileSizeHigh << 32) | info.nFileSizeLow;
-    stamp.writeTime = basic.LastWriteTime.QuadPart;
-    stamp.changeTime = basic.ChangeTime.QuadPart;
-    return true;
+static TempStr FormatChatVersionTemp(const ChatFileVersion& version) {
+    const auto& s = version.stamp;
+    auto hash = str::MemToHexTemp(Str((const char*)version.digest, sizeof(version.digest)));
+    return fmt("%08x-%016llx-%016llx-%016llx-%s", (u32)s.volume, s.id, (u64)s.writeTime, (u64)s.size, hash);
 }
 
-static TempStr FormatChatFileStampTemp(const ChatFileStamp& stamp) {
-    return fmt("%08x-%016llx-%016llx-%016llx", stamp.volume, stamp.id, (u64)stamp.writeTime, stamp.size);
+static bool MatchesChatVersion(Str expected, const ChatFileVersion& version) {
+    TempStr actual = FormatChatVersionTemp(version);
+    // Older transcripts stored only the first 128 bits of the hash.
+    constexpr int legacyHashChars = 32;
+    return str::Eq(expected, actual) ||
+           (len(expected) == len(actual) - legacyHashChars && str::StartsWith(actual, expected));
 }
 
-TempStr ChatFileStampTemp(Str path) {
-    ChatFileStamp stamp;
-    return ReadChatFileStamp(path, stamp) ? FormatChatFileStampTemp(stamp) : TempStr{};
+static bool HashChatFile(HANDLE h, ChatFileVersion& version, HANDLE cancel = nullptr) {
+    version.stamp = file::GetVersion(h);
+    return version.stamp.size > 0 && CalcSHA2DigestOfFile(h, version.digest, cancel) &&
+           version.stamp == file::GetVersion(h);
 }
 
-struct ChatFileDigest {
-    ChatFileStamp stamp;
-    u8 sha2[32]{};
+static bool VerifyLoadedVersion(EngineBase* engine, const ChatFileVersion& version) {
+    const auto* loaded = engine->PdfSourceVersion();
+    if (loaded && *loaded == version.stamp) return true;
+    if (!loaded || !loaded->SameFile(version.stamp)) return false;
+    // Content-backed engines can still verify the input after a metadata-only change.
+    Str data = engine->GetPdfMemoryData();
+    defer {
+        str::Free(data);
+    };
+    if (len(data) != version.stamp.size) return false;
+    u8 digest[32];
+    CalcSHA2Digest(data, digest);
+    return memcmp(digest, version.digest, sizeof(digest)) == 0;
+}
+
+enum class ChatDocLookup {
+    Open,
+    Loaded
 };
 
-constexpr int kChatDigestCacheSize = 16;
-constexpr int kChatDigestHexLen = 32;
-// a file whose stamp moved while it was read is read once more
-constexpr int kChatDigestReads = 2;
-
-// The content hash of the file with this stamp; the stamp says when to read
-// the file again.
-static const ChatFileDigest* ChatFileDigestFor(Str path, const ChatFileStamp& stamp) {
-    static Vec<ChatFileDigest> cache;
-    for (auto& cached : cache) {
-        if (cached.stamp == stamp) return &cached;
-    }
-    ChatFileDigest read;
-    ChatFileStamp after;
-    if (!CalcSHA2DigestOfFile(path, read.sha2) || !ReadChatFileStamp(path, after) || after != stamp) return nullptr;
-    read.stamp = stamp;
-    if (len(cache) == kChatDigestCacheSize) VecRemoveAt(cache, 0);
-    VecAppend(cache, read);
-    return &cache[len(cache) - 1];
-}
-
-// A file's stamp and a hash of its content. A writer can restore the size and
-// write time, and the change time also moves when the content doesn't, so
-// only the content tells versions apart.
-TempStr ChatFileVersionTemp(Str path) {
-    for (int i = 0; i < kChatDigestReads; i++) {
-        ChatFileStamp stamp;
-        if (!ReadChatFileStamp(path, stamp)) return {};
-        const ChatFileDigest* digest = ChatFileDigestFor(path, stamp);
-        if (!digest) continue;
-        Str hex = str::MemToHexTemp(Str((const char*)digest->sha2, sizeof(digest->sha2)));
-        return fmt("%s-%s", FormatChatFileStampTemp(stamp), Str(hex.s, kChatDigestHexLen));
-    }
-    return {};
-}
-
-// The version of the file a tab's document came from: read on first use, then
-// kept until the next load, so a file changed since doesn't pass as loaded.
-static Str ChatTabVersion(WindowTab* tab) {
-    if (len(tab->chatDiskVersion) > 0 || len(tab->chatDiskStamp) == 0) return tab->chatDiskVersion;
-    TempStr disk = ChatFileVersionTemp(tab->filePath);
-    // unreadable for now: the stamp alone matches no version
-    if (len(disk) == 0) return tab->chatDiskStamp;
-    // changed since the load: neither does it from now on
-    bool asLoaded = str::StartsWith(disk, tab->chatDiskStamp);
-    str::ReplaceWithCopy(&tab->chatDiskVersion, asLoaded ? disk : tab->chatDiskStamp);
-    return tab->chatDiskVersion;
-}
-
-static WindowTab* FindChatDocument(u64 loadId) {
+static WindowTab* FindChatDocument(u64 loadId, ChatDocLookup lookup = ChatDocLookup::Open) {
     if (!loadId) return nullptr;
     for (auto* win : gWindows) {
-        if (!IsMainWindowValidAndNotClosing(win)) continue;
+        if (!IsMainWindowValid(win) || (lookup == ChatDocLookup::Open && win->isBeingClosed)) continue;
         for (auto* tab : win->Tabs()) {
             if (tab->documentLoadId == loadId && tab->GetEngine()) return tab;
         }
     }
     return nullptr;
+}
+
+struct ChatVersionJob {
+    EngineBase* engine;
+    u64 loadId;
+    Str path;
+    Str version;
+    TimeStamp started;
+
+    ~ChatVersionJob() {
+        engine->Release();
+        str::Free(path);
+        str::Free(version);
+    }
+};
+
+static void FinishChatVersion(ChatVersionJob* job) {
+    defer {
+        delete job;
+        AtomicIntDec(&gDangerousThreadCount);
+    };
+    auto* tab = FindChatDocument(job->loadId, ChatDocLookup::Loaded);
+    if (!tab || tab->GetEngine() != job->engine) return;
+    auto state = job->version ? ChatVersionState::Ready : ChatVersionState::Changed;
+    tab->chatVersionState = state;
+    str::ReplaceWithCopy(&tab->chatDiskVersion, job->version);
+    for (auto* chat : gChatConversations) {
+        bool updated = false;
+        for (auto& source : chat->attachments) {
+            if (source.loadId != job->loadId || source.versionState != ChatVersionState::Pending) continue;
+            if (source.generation != job->engine->TextGeneration() ||
+                source.elements != job->engine->ElementsGeneration())
+                continue;
+            source.versionState = state;
+            str::ReplaceWithCopy(&source.version, job->version);
+            updated = true;
+        }
+        if (!updated) continue;
+        for (auto* win : gWindows) {
+            if (win->uiState.aiChatVisible && CurrentChat(win) == chat) UpdateChatSources(win);
+        }
+    }
+    logf("AI chat PDF version checked in %.2f ms\n", TimeSinceInMs(job->started));
+}
+
+static void CheckChatVersion(ChatVersionJob* job) {
+    HANDLE input = file::OpenSharedRead(job->path);
+    ChatFileVersion version;
+    if (HashChatFile(input, version) && VerifyLoadedVersion(job->engine, version)) {
+        job->version = str::Dup(FormatChatVersionTemp(version));
+    }
+    file::Close(input);
+    uitask::Post(MkFunc0(FinishChatVersion, job), "FinishChatVersion");
+}
+
+static void StartChatVersion(WindowTab* tab) {
+    if (tab->chatVersionState != ChatVersionState::None) return;
+    auto* engine = tab->GetEngine();
+    auto* loaded = engine->PdfSourceVersion();
+    if (!loaded || loaded->size < 0) return;
+    engine->AddRef();
+    auto* job = new ChatVersionJob{engine, tab->documentLoadId, str::Dup(tab->filePath), {}, TimeGet()};
+    tab->chatVersionState = ChatVersionState::Pending;
+    AtomicIntInc(&gDangerousThreadCount);
+    ThreadHandle thread = StartThread(MkFunc0(CheckChatVersion, job), StrL("CheckChatVersion"));
+    if (!thread) {
+        FinishChatVersion(job);
+    } else {
+        SafeCloseThreadHandle(&thread);
+    }
 }
 
 static bool CanSendImage(MainWindow* win) {
@@ -1442,9 +1467,12 @@ static void AttachChatPdf(MainWindow* win, WindowTab* tab) {
     auto* dm = tab->AsFixed();
     if (!dm || !dm->GetEngine()) return;
     auto* engine = dm->GetEngine();
+    if (tab->chatVersionState == ChatVersionState::Changed) tab->chatVersionState = ChatVersionState::None;
+    StartChatVersion(tab);
     AIChatAttachment source;
     source.path = str::Dup(tab->filePath);
-    source.version = str::Dup(ChatTabVersion(tab));
+    source.version = str::Dup(tab->chatDiskVersion);
+    source.versionState = tab->chatVersionState;
     source.loadId = tab->documentLoadId;
     source.generation = engine->TextGeneration();
     source.elements = engine->ElementsGeneration();
@@ -1453,13 +1481,15 @@ static void AttachChatPdf(MainWindow* win, WindowTab* tab) {
         auto& existing = chat->attachments[i];
         if (!str::EqI(existing.path, source.path)) continue;
         if (existing.loadId == source.loadId && existing.generation == source.generation &&
-            existing.elements == source.elements && str::Eq(existing.version, source.version)) {
+            existing.elements == source.elements && existing.versionState == source.versionState &&
+            str::Eq(existing.version, source.version)) {
             str::Free(source.path);
             str::Free(source.version);
             return;
         }
         str::Free(existing.version);
         existing.version = source.version;
+        existing.versionState = source.versionState;
         existing.loadId = source.loadId;
         existing.generation = source.generation;
         existing.elements = source.elements;
@@ -1469,9 +1499,10 @@ static void AttachChatPdf(MainWindow* win, WindowTab* tab) {
         SyncChatViews(chat, win, len(chat->chatLog));
         return;
     }
-    // a CLI reads the file itself, so the path alone, unless the disk differs from what the tab shows
+    // For a disk-backed CLI attachment the default is a PDF copy without extracted pages.
     bool custom = chat->provider == (int)AIChatBackend::CustomAPI;
-    bool pathOnly = !custom && len(ChatFileVersionTemp(source.path)) > 0 && !EngineHasUnsavedAnnotations(engine);
+    bool pathOnly = !custom && source.versionState != ChatVersionState::None && AIChatCanAttach(engine) &&
+                    HasPermission(Perm::DiskAccess) && !EngineHasUnsavedAnnotations(engine);
     if (pathOnly) {
         source.includePath = true;
         source.includePage = false;
@@ -1482,6 +1513,19 @@ static void AttachChatPdf(MainWindow* win, WindowTab* tab) {
     UpdateAIChatPanelForCurrentTab(win);
     SyncChatViews(chat, win, len(chat->chatLog));
 }
+
+#if IS_DEBUG && defined(SOLOKPDF_PDFIUM)
+bool AttachChatPdfForTest(MainWindow* win, Str path) {
+    auto* chat = IsMainWindowValidAndNotClosing(win) ? CurrentChat(win) : nullptr;
+    if (!chat || ChatIsWorking(chat)) return false;
+    for (auto* tab : win->Tabs()) {
+        if (!IsAIChatSupportedForTab(tab) || !tab->documentLoadId || !str::EqI(tab->filePath, path)) continue;
+        AttachChatPdf(win, tab);
+        return true;
+    }
+    return false;
+}
+#endif
 
 static void AddChatSource(MainWindow* win) {
     auto* chat = CurrentChat(win);
@@ -1631,7 +1675,8 @@ static void UpdateChatSourceRow(AIChatSourceRow* row, bool enabled) {
     bool canCopy = tab && AIChatCanAttach(tab->GetEngine());
     bool cli = win->aiChatProvider != (int)AIChatBackend::CustomAPI;
     bool shown[kChatSourceOptCount] = {cli, true, true, CanSendImage(win)};
-    bool canSet[kChatSourceOptCount] = {source->includePath || source->version, true, canCopy || source->includeText,
+    bool canPath = source->versionState != ChatVersionState::None && canCopy && HasPermission(Perm::DiskAccess);
+    bool canSet[kChatSourceOptCount] = {source->includePath || canPath, true, canCopy || source->includeText,
                                         canCopy || source->includeImage};
     for (int i = 0; i < kChatSourceOptCount; i++) {
         auto* b = row->opts[i];
@@ -1650,6 +1695,7 @@ static void UpdateChatSourceRow(AIChatSourceRow* row, bool enabled) {
     if (!str::Eq(row->name->s, name)) row->name->SetText(name);
     row->remove->SetUiaName(fmt("Remove %s", name));
     Str issue = SourceIssueTemp(*source, tab);
+    if (len(issue) == 0 && source->versionState == ChatVersionState::Pending) issue = StrL("Checking PDF version…");
     row->name->SetTooltip(issue ? fmt("%s\n%s", source->path, issue) : source->path);
 
     // the range picks the pages for page numbers, text and images; empty is the page shown when added
@@ -1965,11 +2011,28 @@ void AIChatTabClosed(MainWindow* win) {
 
 // --- Reader thread ---
 
+static AtomicInt gChatCopyWork = 0;
+
+void WaitForAIChatCopies() {
+    if (AtomicIntGet(&gChatCopyWork) == 0) return;
+    constexpr double stopWaitMs = 2000;
+    auto start = TimeGet();
+    while (AtomicIntGet(&gChatCopyWork) > 0 && TimeSinceInMs(start) < stopWaitMs) {
+        uitask::DrainQueue();
+        SleepInMs(20);
+    }
+}
+
 struct AIChatTurnFiles {
     Str directory;
     StrVec paths;
     Str textDirectory;
     StrVec textPaths;
+    struct PdfCopy {
+        Str path;
+        HANDLE file;
+    };
+    Vec<PdfCopy> pdfs;
 
     ~AIChatTurnFiles() {
         for (Str path : paths) file::Delete(path);
@@ -1978,6 +2041,13 @@ struct AIChatTurnFiles {
         for (Str path : textPaths) file::Delete(path);
         if (textDirectory) RemoveDirectoryW(ToWStrTemp(textDirectory).s);
         str::Free(textDirectory);
+        for (const auto& pdf : pdfs) {
+            auto version = file::GetVersion(pdf.file);
+            file::Close(pdf.file);
+            file::DeleteIfSame(pdf.path, version);
+            str::Free(pdf.path);
+            AtomicIntDec(&gChatCopyWork);
+        }
     }
 };
 
@@ -2203,6 +2273,7 @@ struct AIChatPageJob {
     EngineBase* engine = nullptr;
     PageRange pages;
     bool reopenable = false;
+    Str copyPath;
 };
 
 struct AIChatPromptWriter {
@@ -2323,9 +2394,10 @@ static TempStr ChatTextFilePathTemp(Str dir, Str pdfPath) {
 
 static TempStr ChatSourceFileJsonTemp(const AIChatPageJob& job) {
     const auto& doc = job.source;
-    return fmt("\"path\":\"%s\",\"version\":\"%s\",\"loadId\":\"%u\",\"generation\":%d,\"elements\":%d",
+    TempStr alias = job.copyPath ? fmt(",\"copy\":\"%s\"", json::EscapeStrTemp(job.copyPath)) : TempStr{};
+    return fmt("\"path\":\"%s\",\"version\":\"%s\",\"loadId\":\"%u\",\"generation\":%d,\"elements\":%d%s",
                json::EscapeStrTemp(doc.path), job.reopenable ? json::EscapeStrTemp(doc.version) : Str{}, doc.loadId,
-               doc.generation, doc.elements);
+               doc.generation, doc.elements, alias);
 }
 
 // Adds one PDF's selected pages. Inline text and the text file share the byte
@@ -2339,7 +2411,10 @@ static void CollectAIChatPages(AIChatPromptWriter* ctx, const AIChatPageJob& job
     Str alias = fmt("PDF-%d", documentIndex);
     if (len(out.documents)) out.documents.AppendChar(',');
     out.documents.Append(fmt("{\"id\":\"%s\"", alias));
-    if (doc.includePath) out.documents.Append(fmt(",\"path\":\"%s\"", json::EscapeStrTemp(doc.path)));
+    if (job.copyPath) {
+        out.documents.Append(
+            fmt(",\"path\":\"%s\",\"name\":\"%s\"", json::EscapeStrTemp(job.copyPath), json::EscapeStrTemp(name)));
+    }
     out.hasPath |= doc.includePath;
     if (doc.includePage) out.documents.Append(fmt(",\"pages\":[%d,%d]", job.pages.start, job.pages.end));
     defer {
@@ -2456,7 +2531,7 @@ static TempStr ChatPromptTemp(AIChatPromptWriter* ctx) {
     if (!data || !len(data->documents)) return ctx->question;
     // a CLI given a path reads pages that have no source id, so it cites them by path
     Str pathCitation = data->hasPath ? StrL(
-                                           " Cite another page of a PDF given by path as "
+                                           " A PDF path names a verified copy. Cite a page of that copy as "
                                            ":codex-file-citation{path=\"<path>\" page_number=\"<page>\"}.")
                                      : Str{};
     Str textFiles = data->hasTextFile ? StrL(
@@ -2877,6 +2952,8 @@ struct AIChatTurnDraft {
     AIChatCmdArgs args;
     Arena* arena = ArenaNew();
     HANDLE cancel = nullptr;
+    Str prepareError;
+    bool preparingCopies = false;
     CodexAnswerEvents answers;
 
     AIChatTurnDraft(AIChatPromptWriter* w, const AIChatCmdArgs& a) : writer(w), args(a) {
@@ -2895,8 +2972,10 @@ struct AIChatTurnDraft {
         if (cancel) CloseHandle(cancel);
         SafeCloseHandle(&answers.allow);
         SafeCloseHandle(&answers.deny);
+        str::Free(prepareError);
         ArenaDelete(arena);
         delete writer;
+        if (preparingCopies) AtomicIntDec(&gChatCopyWork);
     }
 };
 
@@ -3017,17 +3096,17 @@ static bool LaunchCodexChat(MainWindow* win, AIChatTabState* st, const AIChatCmd
 
 static Str SourceIssueTemp(const AIChatAttachment& source, WindowTab* tab) {
     auto* engine = tab ? tab->GetEngine() : nullptr;
-    if (!engine || !path::IsSame(tab->filePath, source.path) || engine->TextGeneration() != source.generation ||
+    if (!engine || !str::EqI(tab->filePath, source.path) || engine->TextGeneration() != source.generation ||
         engine->ElementsGeneration() != source.elements)
         return fmt("%s changed or closed. Select the PDF again or remove it.", path::GetBaseNameTemp(source.path));
-    Str disk = source.version ? ChatFileVersionTemp(source.path) : Str{};
-    if (disk && !str::Eq(source.version, disk))
+    if (source.versionState == ChatVersionState::Changed)
         return fmt("%s changed or moved. Select the PDF again or remove it.", path::GetBaseNameTemp(source.path));
-    if (source.includePath && (len(disk) == 0 || EngineHasUnsavedAnnotations(engine)))
+    if (source.includePath && (source.versionState == ChatVersionState::None || EngineHasUnsavedAnnotations(engine)))
         return fmt("The original path for %s is unavailable. Remove Path or select the PDF again.",
                    path::GetBaseNameTemp(source.path));
-    if ((source.includeText || source.includeImage) && !AIChatCanAttach(engine))
-        return fmt("Copying is restricted for %s. Remove its text and images.", path::GetBaseNameTemp(source.path));
+    if ((source.includePath || source.includeText || source.includeImage) && !AIChatCanAttach(engine))
+        return fmt("Copying is restricted for %s.", path::GetBaseNameTemp(source.path));
+    if (source.includePath && !HasPermission(Perm::DiskAccess)) return StrL("PDF file access is restricted.");
     return {};
 }
 
@@ -3164,18 +3243,29 @@ static void SubmitPreparedChat(MainWindow* win, AIChatTabState* chat, AIChatTurn
 static void SendPreparedChat(AIChatTurnDraft* draft) {
     defer {
         delete draft;
+        AtomicIntDec(&gDangerousThreadCount);
     };
     auto* writer = draft->writer;
     auto& stream = writer->stream;
     auto* chat = FindChatTurn(stream.providerId, stream.turnId);
     if (!chat || !chat->preparingChatPages) return;
     auto* win = ChatTurnWindow(chat, stream.hwndFrame);
-    if (!win) return;
+    if (!win) {
+        // A close confirmation can pump messages before the user cancels it.
+        win = AIChatFindMainWindowByFrame(stream.hwndFrame);
+        if (win) CompleteAIChatStop(win, chat, AIChatStopResult::Stopped);
+        return;
+    }
     if (chat->stopDeadline) {
         CompleteAIChatStop(win, chat, AIChatStopResult::Stopped);
         return;
     }
     SafeCloseHandle(&chat->preparingChatPages);
+    if (draft->prepareError) {
+        AIChatPostUpdate(&stream, AIChatUpdateType::Error, draft->prepareError);
+        AIChatPostUpdate(&stream, AIChatUpdateType::Finished, {});
+        return;
+    }
     for (const auto& job : writer->documents) {
         auto* tab = FindChatDocument(job.source.loadId);
         Str issue = SourceIssueTemp(job.source, tab);
@@ -3185,6 +3275,45 @@ static void SendPreparedChat(AIChatTurnDraft* draft) {
         return;
     }
     SubmitPreparedChat(win, chat, draft);
+}
+
+static Str ChangedChatPdfTemp(Str path) {
+    return fmt("%s changed or moved. Select the PDF again or remove it.", path::GetBaseNameTemp(path));
+}
+
+static Str PrepareChatPdf(AIChatPromptWriter* writer, AIChatPageJob& job, int index, HANDLE cancel,
+                          file::Version& stamp) {
+    auto& doc = job.source;
+    if (doc.versionState == ChatVersionState::None) return {};
+    HANDLE input = file::OpenSharedRead(doc.path);
+    defer {
+        file::Close(input);
+    };
+    ChatFileVersion original;
+    if (!HashChatFile(input, original, cancel)) return ChangedChatPdfTemp(doc.path);
+    bool matches = doc.version ? MatchesChatVersion(doc.version, original) : VerifyLoadedVersion(job.engine, original);
+    if (!matches) return ChangedChatPdfTemp(doc.path);
+    stamp = original.stamp;
+    str::ReplaceWithCopy(&doc.version, FormatChatVersionTemp(original));
+    doc.versionState = ChatVersionState::Ready;
+    if (!doc.includePath) return {};
+
+    TempStr name = fmt(".solok-chat-%s-%d.pdf", writer->sourcePrefix, index);
+    TempStr path = path::JoinTemp(path::GetDirTemp(doc.path), name);
+    HANDLE copy = file::CopyAdjacent(input, doc.path, path, cancel);
+    if (copy == file::kInvalidFileHandle) {
+        return fmt("Could not create a protected copy of %s. Remove Path to retry.", path::GetBaseNameTemp(doc.path));
+    }
+    auto& files = writer->prepared->files;
+    if (!files) files = new AIChatTurnFiles();
+    job.copyPath = str::Dup(path);
+    VecAppend(files->pdfs, AIChatTurnFiles::PdfCopy{job.copyPath, copy});
+    AtomicIntInc(&gChatCopyWork);
+    ChatFileVersion snapshot;
+    if (HashChatFile(copy, snapshot, cancel) && snapshot.stamp.size == stamp.size &&
+        memcmp(original.digest, snapshot.digest, sizeof(original.digest)) == 0)
+        return {};
+    return ChangedChatPdfTemp(doc.path);
 }
 
 static void PrepareChatPages(AIChatTurnDraft* draft) {
@@ -3199,10 +3328,21 @@ static void PrepareChatPages(AIChatTurnDraft* draft) {
     int imageBudget = writer->pageImageBudget;
     int imagePages = kAIChatMaxImagePages;
     int index = 0;
-    for (const auto& job : writer->documents) {
+    for (auto& job : writer->documents) {
         if (WaitForSingleObject(draft->cancel, 0) == WAIT_OBJECT_0) break;
-        CollectAIChatPages(writer, job, ++index, draft->cancel, textBudget, imageBudget, imagePages);
+        file::Version stamp;
+        Str issue = PrepareChatPdf(writer, job, ++index, draft->cancel, stamp);
+        if (len(issue) == 0) {
+            CollectAIChatPages(writer, job, index, draft->cancel, textBudget, imageBudget, imagePages);
+            if (stamp.size >= 0 && (job.source.includeText || job.source.includeImage)) {
+                if (!(stamp == file::GetVersion(job.source.path))) issue = ChangedChatPdfTemp(job.source.path);
+            }
+        }
         job.engine->ReleaseThreadContext();
+        if (issue) {
+            draft->prepareError = str::Dup(issue);
+            break;
+        }
     }
     uitask::Post(MkFunc0(SendPreparedChat, draft), "SendPreparedChat");
 }
@@ -3222,8 +3362,16 @@ static bool StartChatPages(AIChatTabState* st, AIChatTurnDraft* draft) {
     if (!ready) return false;
     HANDLE proc = GetCurrentProcess();
     bool copied = DuplicateHandle(proc, ready, proc, &draft->cancel, SYNCHRONIZE, FALSE, 0) != 0;
+    for (auto& job : draft->writer->documents) {
+        if (!job.source.includePath) continue;
+        draft->preparingCopies = true;
+        AtomicIntInc(&gChatCopyWork);
+        break;
+    }
+    AtomicIntInc(&gDangerousThreadCount);
     ThreadHandle thread = copied ? StartThread(MkFunc0(PrepareChatPages, draft), StrL("PrepareChatPages")) : nullptr;
     if (!thread) {
+        AtomicIntDec(&gDangerousThreadCount);
         CloseHandle(ready);
         return false;
     }
@@ -3706,78 +3854,155 @@ static ChatLinkArgs ParseChatLinkArgs(Str params) {
     return args;
 }
 
+struct ChatCitationCheck {
+    HWND frame;
+    int viewId;
+    u64 request;
+    ChatCitation citation;
+    ChatFileVersion version;
+    HANDLE file = file::kInvalidFileHandle;
+    bool verified = false;
+    bool confirmed = false;
+    bool pending = false;
+    bool sourceWasOpen = false;
+
+    ~ChatCitationCheck() {
+        file::Close(file);
+        str::Free(citation.path);
+        str::Free(citation.version);
+    }
+};
+
+static MainWindow* ChatCitationWindow(const ChatCitationCheck* check) {
+    auto* win = AIChatFindMainWindowByFrame(check->frame);
+    if (!IsMainWindowValidAndNotClosing(win) || !IsWindowVisible(win->hwndAiChatBox) ||
+        win->aiChatCitationViewId != check->viewId || win->aiChatCitationRequest != check->request)
+        return nullptr;
+    return win;
+}
+
+static bool StartCitationCheck(ChatCitationCheck* check);
+
+static void SelectChatCitation(WindowTab* tab, MainWindow* win, int page) {
+    u64 loadId = tab->documentLoadId;
+    SelectTabInWindow(tab);
+    if (auto* current = FindChatDocument(loadId)) {
+        if (current->win != win) SetForegroundWindow(current->win->hwndFrame);
+        auto* dm = current->AsFixed();
+        if (dm && dm->ValidPageNo(page)) dm->GoToPage(page, true);
+    }
+}
+
+static void ShowChatCitation(ChatCitationCheck* check) {
+    if (check->pending) {
+        check->pending = false;
+        AtomicIntDec(&gDangerousThreadCount);
+    }
+    defer {
+        delete check;
+    };
+    auto* win = ChatCitationWindow(check);
+    if (!win) return;
+    auto& citation = check->citation;
+    auto* tab = FindChatDocument(citation.loadId);
+    if (check->sourceWasOpen && !tab) return;
+    bool verified = check->verified && check->version.stamp == file::GetVersion(citation.path);
+    if (tab && str::EqI(tab->filePath, citation.path) && tab->GetEngine()->TextGeneration() == citation.generation &&
+        tab->GetEngine()->ElementsGeneration() == citation.elements && (len(citation.version) == 0 || verified)) {
+        SelectChatCitation(tab, win, citation.page);
+        return;
+    }
+    Str label = fmt("%s · page %d", path::GetBaseNameTemp(citation.path), citation.page);
+    if (!verified) {
+        MessageBoxW(check->frame, CWStrTemp(ToWStrTemp(label)), L"Cited PDF version is unavailable", MB_OK);
+        return;
+    }
+    if (!check->confirmed) {
+        // Do not keep a read lock while the confirmation is on screen.
+        file::Close(check->file);
+        check->file = file::kInvalidFileHandle;
+        for (auto* owner : gWindows) {
+            if (!IsMainWindowValidAndNotClosing(owner)) continue;
+            for (auto* candidate : owner->Tabs()) {
+                auto* dm = candidate->AsFixed();
+                if (!dm || !str::EqI(candidate->filePath, citation.path) || !dm->ValidPageNo(citation.page) ||
+                    EngineHasUnsavedAnnotations(dm->GetEngine()))
+                    continue;
+                const auto* loaded = dm->GetEngine()->PdfSourceVersion();
+                if ((!loaded || !(*loaded == check->version.stamp)) &&
+                    !str::Eq(candidate->chatDiskVersion, citation.version))
+                    continue;
+                SelectChatCitation(candidate, win, citation.page);
+                return;
+            }
+        }
+        if (MessageBoxW(check->frame, CWStrTemp(ToWStrTemp(label)), L"Open cited PDF?", MB_OKCANCEL) != IDOK ||
+            !ChatCitationWindow(check))
+            return;
+        check->confirmed = true;
+        if (StartCitationCheck(check)) check = nullptr;
+        return;
+    }
+
+    LoadArgs args(citation.path, win);
+    win = LoadDocument(&args);
+    auto* current = IsMainWindowValidAndNotClosing(win) ? win->CurrentTab() : nullptr;
+    auto* dm = current ? current->AsFixed() : nullptr;
+    const auto* loaded = dm ? dm->GetEngine()->PdfSourceVersion() : nullptr;
+    if (loaded && *loaded == check->version.stamp && str::EqI(current->filePath, citation.path) &&
+        dm->ValidPageNo(citation.page))
+        dm->GoToPage(citation.page, true);
+}
+
+static void CheckChatCitation(ChatCitationCheck* check) {
+    check->file =
+        check->confirmed ? file::OpenReadOnly(check->citation.path) : file::OpenSharedRead(check->citation.path);
+    check->verified =
+        HashChatFile(check->file, check->version) && MatchesChatVersion(check->citation.version, check->version);
+    uitask::Post(MkFunc0(ShowChatCitation, check), "ShowChatCitation");
+}
+
+static bool StartCitationCheck(ChatCitationCheck* check) {
+    check->pending = true;
+    AtomicIntInc(&gDangerousThreadCount);
+    ThreadHandle thread = StartThread(MkFunc0(CheckChatCitation, check), StrL("CheckChatCitation"));
+    if (!thread) {
+        check->pending = false;
+        AtomicIntDec(&gDangerousThreadCount);
+        return false;
+    }
+    SafeCloseThreadHandle(&thread);
+    return true;
+}
+
 static void OpenChatCitation(ChatCitationClick* click) {
     defer {
         str::Free(click->params);
         delete click;
     };
-    HWND frame = click->frame;
-    auto* win = AIChatFindMainWindowByFrame(frame);
+    auto* win = AIChatFindMainWindowByFrame(click->frame);
     if (!IsMainWindowValidAndNotClosing(win) || !IsWindowVisible(win->hwndAiChatBox)) return;
     auto* chat = CurrentChat(win);
     ChatLinkArgs link = ParseChatLinkArgs(click->params);
     if (!chat || link.viewId != win->aiChatCitationViewId || len(link.target) == 0) return;
     ChatCitation citation = FindChatCitation(chat, link.target);
-    // a citation by path names its own page of the attached PDF
     if (link.page > 0) citation.page = link.page;
     if (len(citation.path) == 0 || citation.page < 1) return;
-    auto* tab = FindChatDocument(citation.loadId);
-    if (tab && path::IsSame(tab->filePath, citation.path) &&
-        tab->GetEngine()->TextGeneration() == citation.generation &&
-        tab->GetEngine()->ElementsGeneration() == citation.elements &&
-        (len(citation.version) == 0 || str::Eq(citation.version, ChatFileVersionTemp(citation.path)))) {
-        SelectTabInWindow(tab);
-        if (auto* current = FindChatDocument(citation.loadId)) {
-            if (current->win != win) SetForegroundWindow(current->win->hwndFrame);
-            auto* dm = current->AsFixed();
-            if (dm && dm->ValidPageNo(citation.page)) dm->GoToPage(citation.page, true);
-        }
-        return;
+    citation.path = str::Dup(citation.path);
+    citation.version = str::Dup(citation.version);
+    static u64 nextRequest = 0;
+    win->aiChatCitationRequest = ++nextRequest;
+    auto* check = new ChatCitationCheck{click->frame, link.viewId, win->aiChatCitationRequest, citation};
+    check->sourceWasOpen = FindChatDocument(citation.loadId) != nullptr;
+    if (len(citation.version) == 0 || !StartCitationCheck(check)) {
+        ShowChatCitation(check);
     }
-    Str label = fmt("%s · page %d", path::GetBaseNameTemp(citation.path), citation.page);
-    if (len(citation.version) == 0 || !str::Eq(citation.version, ChatFileVersionTemp(citation.path))) {
-        MessageBoxW(frame, CWStrTemp(ToWStrTemp(label)), L"Cited PDF version is unavailable", MB_OK);
-        return;
-    }
-    for (auto* owner : gWindows) {
-        if (!IsMainWindowValidAndNotClosing(owner)) continue;
-        for (auto* candidate : owner->Tabs()) {
-            auto* dm = candidate->AsFixed();
-            if (!dm || !path::IsSame(candidate->filePath, citation.path) ||
-                !str::Eq(ChatTabVersion(candidate), citation.version) || EngineHasUnsavedAnnotations(dm->GetEngine()) ||
-                !dm->ValidPageNo(citation.page))
-                continue;
-            u64 loadId = candidate->documentLoadId;
-            SelectTabInWindow(candidate);
-            if (auto* current = FindChatDocument(loadId)) {
-                if (current->win != win) SetForegroundWindow(current->win->hwndFrame);
-                if (auto* currentDm = current->AsFixed()) currentDm->GoToPage(citation.page, true);
-            }
-            return;
-        }
-    }
-    Str path = str::Dup(citation.path);
-    Str version = str::Dup(citation.version);
-    defer {
-        str::Free(path);
-        str::Free(version);
-    };
-    if (MessageBoxW(frame, CWStrTemp(ToWStrTemp(label)), L"Open cited PDF?", MB_OKCANCEL) != IDOK) return;
-    if (AIChatFindMainWindowByFrame(frame) != win || CurrentChat(win) != chat ||
-        !str::Eq(version, ChatFileVersionTemp(path)))
-        return;
-    LoadArgs args(path, win);
-    win = LoadDocument(&args);
-    auto* current = win ? win->CurrentTab() : nullptr;
-    auto* dm = current ? current->AsFixed() : nullptr;
-    if (dm && path::IsSame(current->filePath, path) && str::Eq(ChatTabVersion(current), version) &&
-        dm->ValidPageNo(citation.page))
-        dm->GoToPage(citation.page, true);
 }
 
 // A drive path to a .pdf: replies must not reach network shares or run other files.
 static bool IsChatLinkPdf(Str path) {
     if (len(path) < 4) return false;
+    if (str::StartsWithI(path::GetBaseNameTemp(path), StrL(".solok-chat-"))) return false;
     char drive = path.s[0];
     if (!str::IsAlNum(drive) || str::IsDigit(drive) || path.s[1] != ':' || path.s[2] != '\\') return false;
     Str rest = Str(path.s + 2, len(path) - 2);

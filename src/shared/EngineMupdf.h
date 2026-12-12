@@ -286,6 +286,8 @@ class EngineMupdf : public EngineBase {
     FILETIME fileTimeAtLoad{};
 #if OS_WIN
     file::Version sourceVersion{};
+    const file::Version* PdfSourceVersion() const override { return &sourceVersion; }
+    Str GetPdfMemoryData() override;
 #endif
 
     // smart dark mode: engine-level image feature/processed caches

@@ -47,6 +47,29 @@ static void wait_for_probe(const char* trace, const char* suffix) {
     }
 }
 
+static void read_pdf_probe(const char* trace) {
+    char name[MAX_PATH + 16];
+    snprintf(name, sizeof(name), "%s.pdf-path", trace);
+    FILE* request = fopen(name, "rb");
+    if (!request) return;
+    char path[MAX_PATH * 4];
+    size_t length = fread(path, 1, sizeof(path) - 1, request);
+    fclose(request);
+    path[length] = 0;
+    DeleteFileA(name);
+    FILE* pdf = fopen(path, "rb");
+    if (!pdf) return;
+    snprintf(name, sizeof(name), "%s.pdf-read", trace);
+    FILE* capture = fopen(name, "wb");
+    if (capture) {
+        char bytes[4096];
+        size_t n;
+        while ((n = fread(bytes, 1, sizeof(bytes), pdf)) != 0) fwrite(bytes, 1, n, capture);
+        fclose(capture);
+    }
+    fclose(pdf);
+}
+
 static int app_server(void) {
     const char* thread = "10000000-0000-4000-8000-000000000005";
     char trace[MAX_PATH];
@@ -89,6 +112,7 @@ static int app_server(void) {
             } else if (strstr(line, "turn/start")) {
                 printf("{\"id\":3,\"result\":{\"turn\":{\"id\":\"turn-1\"}}}\n");
                 wait_for_probe(trace, ".hold-files");
+                read_pdf_probe(trace);
                 // ask like Codex does with approval_policy=on-request, then report the answer
                 int askCommand = strstr(line, "needs approval") != NULL;
                 int askAccess = strstr(line, "needs access") != NULL;

@@ -30,14 +30,16 @@ void OnAIChatToggle(MainWindow* win, int providerId);
 void OnAIChatTabChanged(MainWindow* win);
 #if !defined(SUMATRA_NG)
 bool CanCloseAIChat(MainWindow* win);
+void WaitForAIChatCopies();
 void ToggleDocumentChat(MainWindow* win);
 void RunAIChatCommand(MainWindow* win, int cmdId);
 void RestoreAIChatInputFocus(MainWindow* win);
 void RefreshAIChatSettings(MainWindow* win);
 void AIChatTabClosed(MainWindow* win);
-TempStr ChatFileStampTemp(Str path);
-TempStr ChatFileVersionTemp(Str path);
 void AIChatHistoryPageSource(MainWindow* win, Str source);
+#if IS_DEBUG && defined(SOLOKPDF_PDFIUM)
+bool AttachChatPdfForTest(MainWindow* win, Str path);
+#endif
 void UpdateAIChatScrollbar(MainWindow* win);
 void CollectAIChatTabStops(MainWindow* win, Vec<TabStop>& out);
 VirtCtrl* AIChatVirtFocus(MainWindow* win);

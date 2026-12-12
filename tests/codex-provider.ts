@@ -1,6 +1,16 @@
 import { homedir } from "node:os";
 import assert from "node:assert/strict";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { ptr } from "bun:ffi";
 import { basename, delimiter, dirname, join } from "node:path";
 import {
@@ -834,7 +844,7 @@ async function checkCodexTitle(mockDir: string): Promise<void> {
 }
 
 type PdfContext = {
-  documents: { id: string; path?: string; pages?: number[]; textFile?: string }[];
+  documents: { id: string; path?: string; name?: string; pages?: number[]; textFile?: string }[];
   pages: { document: string; source: string; page?: number; text?: string; image?: number }[];
 };
 
@@ -862,9 +872,14 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
   for (const dir of [bin, appdata, copiedImages]) mkdirSync(dir, { recursive: true });
   copyFileSync(join(mockDir, "codex.exe"), join(bin, "codex.exe"));
   writeFileSync(join(appdata, SETTINGS_FILE), "RestoreSession = false\nAIChatSidebarDx = 500\n");
-  const a = process.argv.includes("--wsl-pages-only") ? process.env.SOLOKPDF_TEST_WSL_PDF : join(root, "a.pdf");
+  const wsl = process.argv.includes("--wsl-pages-only");
+  const a = wsl ? process.env.SOLOKPDF_TEST_WSL_PDF : join(root, "a.pdf");
   if (!a) throw new Error("Set SOLOKPDF_TEST_WSL_PDF to a three-page PDF");
-  if (!process.argv.includes("--wsl-pages-only")) writeFileSync(a, makeTopBottomPdf(3));
+  if (!wsl) {
+    writeFileSync(a, makeTopBottomPdf(3));
+    const denied = Bun.spawnSync(["icacls.exe", a, "/deny", "*S-1-5-7:(R)"]);
+    assert.equal(denied.exitCode, 0, String(denied.stderr));
+  }
   const b = join(root, "b.pdf");
   writeFileSync(b, makeTopBottomPdf(3));
   const native = join(root, "native.jsonl");
@@ -884,9 +899,9 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
     try {
       if (docs.length) await run.client.waitForRenderIdle();
       sendCommandSync(run.frame, cmdId("CmdAIChatWithOpenAICodex"));
+      const chat = await waitChat(run.client);
       const panel = await findChatPanel(run.frame);
       const input = chatEdit(panel, true);
-      const chat = await waitChat(run.client);
       return { ...run, panel, input, chat };
     } catch (error) {
       run.client.close();
@@ -914,14 +929,32 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
     sendText(run.input, text);
     sendMessage(run.input, WM_KEYDOWN, VK_RETURN, 0);
   };
+  const attachPdf = async (run: Awaited<ReturnType<typeof open>>, path: string) => {
+    const [status, message] = await run.client.request(ControlCommand.TestAIChat, ["attach-pdf", path]);
+    assert.equal(status, 0, `Could not attach ${path}: ${message}`);
+  };
 
   const run = await open([a, b]);
   let cwd = "";
   try {
-    await addChatPdf(run.client, run.frame, run.panel, a);
+    await attachPdf(run, a);
     await checkPathOnly(run.client, run.panel, 0);
+    if (wsl) {
+      send(run, "Read the PDF path");
+      await waitForAnswer(run.chat, `Could not create a protected copy of ${basename(a)}`);
+      await waitForChatIdle(run.chat);
+      assert.ok(!trace().some((line) => line.method === "turn/start"));
+      await toggleChatPdfOption(run.client, run.panel, 0, "path");
+      await enablePageImages(run.client, run.panel, 0);
+      sendMessage(run.input, WM_KEYDOWN, VK_RETURN, 0);
+      await waitForAnswer(run.chat, "native follow-up");
+      const input = trace().find((line) => line.method === "turn/start")?.params.input;
+      assert.ok(!readPdfContext(input?.[0]?.text ?? "").documents[0]?.path);
+      assert.equal(input?.[1]?.type, "localImage");
+      return;
+    }
     await enablePageImages(run.client, run.panel, 0);
-    await addChatPdf(run.client, run.frame, run.panel, b);
+    await attachPdf(run, b);
     await checkPathOnly(run.client, run.panel, 1);
     await toggleChatPdfOption(run.client, run.panel, 1, "path");
     await toggleChatPdfOption(run.client, run.panel, 1, "page-no");
@@ -938,8 +971,12 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
       throw new Error("Codex did not use the dedicated conversation working folder");
     }
     const context = readPdfContext(input?.[0]?.text ?? "");
+    const copy = context.documents[0]?.path;
     if (
-      context.documents[0]?.path?.toLowerCase() !== a.toLowerCase() ||
+      !copy ||
+      copy.toLowerCase() === a.toLowerCase() ||
+      dirname(copy) !== dirname(a) ||
+      context.documents[0]?.name !== basename(a) ||
       context.documents[0]?.pages ||
       context.pages[0]?.page ||
       context.pages[0]?.text ||
@@ -952,16 +989,62 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
     ) {
       throw new Error("Codex received fields that differ from the two PDF selections");
     }
+    const selected = readFileSync(a);
+    assert.deepEqual(readFileSync(copy), selected);
+    const acl = (path: string) => {
+      const result = Bun.spawnSync(["icacls.exe", path]);
+      assert.equal(result.exitCode, 0, String(result.stderr));
+      return String(result.stdout)
+        .replace(path, "")
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .join("\n")
+        .trim();
+    };
+    assert.equal(acl(copy), acl(a), "PDF copy changed the source ACL");
+    const replacement = `${a}.replacement`;
+    writeFileSync(replacement, makeTopBottomPdf(4));
+    renameSync(replacement, a);
+    assert.notDeepEqual(readFileSync(a), selected);
+    writeFileSync(`${native}.pdf-path`, copy);
     unlinkSync(hold);
     await waitForAnswer(run.chat, "native follow-up");
     await waitForChatIdle(run.chat);
+    assert.deepEqual(readFileSync(`${native}.pdf-read`), selected, "CLI read a different PDF version");
+    await pollUntil(
+      () => existsSync(copy),
+      (exists) => !exists,
+      { error: "PDF copy leaked after CLI exit" },
+    );
     await checkChatUsage(run.client, run.panel, "(24%)");
+    await attachPdf(run, b);
     send(run, "hold native turn");
     await waitForAnswer(run.chat, "native partial");
+    const stoppedInput = trace().findLast((row) => row.method === "turn/start")?.params.input;
+    const stoppedCopy = readPdfContext(stoppedInput?.[0]?.text ?? "").documents[0]?.path;
+    assert.ok(stoppedCopy && existsSync(stoppedCopy));
     await run.client.selectTab(0);
     await clickChatStop(run.client, run.input);
     await pollUntil(() => trace().some((e) => e.method === "turn/interrupt"), Boolean);
     await waitForChatIdle(run.chat);
+    await pollUntil(
+      () => existsSync(stoppedCopy),
+      (exists) => !exists,
+      { error: "Cancelled PDF copy leaked" },
+    );
+    const copyLink = `[attached page](file:///${stoppedCopy.replaceAll("\\", "/")}#page=2)`;
+    const destination = await evalChat<string>(
+      run.chat,
+      `(() => {
+        appendText(${JSON.stringify(copyLink)});
+        flushBlock();
+        const link = [...document.querySelectorAll('.pdf-link')].at(-1);
+        link?.click();
+        return link?.title ?? '';
+      })()`,
+    );
+    assert.equal(destination, basename(b), "A copy link exposed the temporary filename");
+    await expectTab(run.client, b, 2);
 
     const combo = chatCombo(run.panel);
     await openChatDropdown(run.client, combo);
@@ -1008,6 +1091,30 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
     await waitForChatIdle(resumed.chat);
   } finally {
     await close(resumed);
+  }
+
+  {
+    const sourceDir = join(root, "resolved");
+    const redirect = join(root, "redirect");
+    mkdirSync(sourceDir);
+    symlinkSync(sourceDir, redirect, "junction");
+    const blockedPdf = join(redirect, "blocked.pdf");
+    writeFileSync(blockedPdf, makeTopBottomPdf(3));
+    unlinkSync(native + ".exec");
+    const blocked = await open([blockedPdf]);
+    try {
+      await attachPdf(blocked, blockedPdf);
+      await checkPathOnly(blocked.client, blocked.panel, 0);
+      const before = trace().filter((row) => row.method === "turn/start").length;
+      send(blocked, "Keep this unsubmitted draft");
+      await waitForAnswer(blocked.chat, "Could not create a protected copy of blocked.pdf");
+      await waitForChatIdle(blocked.chat);
+      assert.equal(trace().filter((row) => row.method === "turn/start").length, before);
+      assert.equal(getControlText(blocked.input), "Keep this unsubmitted draft");
+      await checkPathOnly(blocked.client, blocked.panel, 0);
+    } finally {
+      await close(blocked);
+    }
   }
 }
 
@@ -1062,6 +1169,10 @@ export async function testit(): Promise<void> {
   if (process.platform !== "win32") return;
   const dir = tmpPath("codex-provider");
   if (!buildCodexMock(dir)) return;
+  if (!USE_NG && process.argv.includes("--pdf-copy-only")) {
+    await checkCodexSessions(dir);
+    return;
+  }
   if (!USE_NG && process.argv.includes("--codex-title-only")) {
     await checkCodexTitle(dir);
     return;

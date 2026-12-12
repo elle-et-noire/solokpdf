@@ -959,6 +959,9 @@ class EnginePdfium : public EngineBase {
         int n = (int)access.m_FileLen;
         char* d = AllocArray<char>(n + 1);
         bool ok = d && file::ReadAt(file, 0, d, n);
+        if (!(sourceVersion == file::GetVersion(file))) {
+            sourceVersion = {};
+        }
         CloseHandle(file);
         file = INVALID_HANDLE_VALUE;
         if (!ok) {
@@ -4008,6 +4011,10 @@ class EnginePdfium : public EngineBase {
             AddProp(propsOut, DocProp::Signatures, sigs);
         }
     }
+
+    const file::Version* PdfSourceVersion() const override { return &sourceVersion; }
+
+    Str GetPdfMemoryData() override { return str::Dup(fileData); }
 
     Str GetFileData() override {
         if (fileData.s) {

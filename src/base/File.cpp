@@ -1386,6 +1386,127 @@ Version GetVersion(Str path) {
     return version;
 }
 
+FileHandle OpenSharedRead(Str path) {
+    DWORD share = FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
+    return CreateFileW(CWStrTemp(path), GENERIC_READ, share, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+}
+
+static bool IsDirectFilePath(HANDLE h, Str path) {
+    WCHAR resolved[MAX_PATH * 4];
+    DWORD n = GetFinalPathNameByHandleW(h, resolved, dimofi(resolved), FILE_NAME_NORMALIZED);
+    if (n == 0 || n >= dimofi(resolved)) {
+        return false;
+    }
+    TempStr actual = ToUtf8Temp(WStr(resolved, (int)n));
+    str::TrimPrefix(actual, StrL("\\\\?\\"));
+    return str::EqI(actual, path::NormalizeTemp(path));
+}
+
+static Str FileSecurity(HANDLE h) {
+    constexpr SECURITY_INFORMATION info = OWNER_SECURITY_INFORMATION | GROUP_SECURITY_INFORMATION |
+                                          DACL_SECURITY_INFORMATION | LABEL_SECURITY_INFORMATION |
+                                          ATTRIBUTE_SECURITY_INFORMATION | SCOPE_SECURITY_INFORMATION;
+    DWORD need = 0;
+    GetKernelObjectSecurity(h, info, nullptr, 0, &need);
+    if (need == 0 || need > INT_MAX) {
+        return {};
+    }
+    auto* data = AllocArrayTemp<char>(need);
+    if (!data || !GetKernelObjectSecurity(h, info, data, need, &need)) {
+        return {};
+    }
+    return Str(data, (int)need);
+}
+
+static bool EqualAcl(PACL a, PACL b) {
+    if (!a || !b) {
+        return a == b;
+    }
+    ACL_SIZE_INFORMATION ai{}, bi{};
+    return GetAclInformation(a, &ai, sizeof(ai), AclSizeInformation) &&
+           GetAclInformation(b, &bi, sizeof(bi), AclSizeInformation) && ai.AclBytesInUse == bi.AclBytesInUse &&
+           ai.AceCount == bi.AceCount && memcmp(a + 1, b + 1, ai.AclBytesInUse - sizeof(ACL)) == 0;
+}
+
+static bool SameFileSecurity(Str a, Str b) {
+    if (len(a) == 0 || len(b) == 0) {
+        return false;
+    }
+    PSID ao = nullptr, bo = nullptr, ag = nullptr, bg = nullptr;
+    PACL ad = nullptr, bd = nullptr, as = nullptr, bs = nullptr;
+    BOOL ignored = FALSE, adPresent = FALSE, bdPresent = FALSE, asPresent = FALSE, bsPresent = FALSE;
+    return GetSecurityDescriptorOwner(a.s, &ao, &ignored) && GetSecurityDescriptorOwner(b.s, &bo, &ignored) && ao &&
+           bo && EqualSid(ao, bo) && GetSecurityDescriptorGroup(a.s, &ag, &ignored) &&
+           GetSecurityDescriptorGroup(b.s, &bg, &ignored) && ag && bg && EqualSid(ag, bg) &&
+           GetSecurityDescriptorDacl(a.s, &adPresent, &ad, &ignored) &&
+           GetSecurityDescriptorDacl(b.s, &bdPresent, &bd, &ignored) && adPresent && bdPresent && EqualAcl(ad, bd) &&
+           GetSecurityDescriptorSacl(a.s, &asPresent, &as, &ignored) &&
+           GetSecurityDescriptorSacl(b.s, &bsPresent, &bs, &ignored) && asPresent == bsPresent && EqualAcl(as, bs);
+}
+
+void DeleteIfSame(Str path, const Version& expected) {
+    HANDLE h = CreateFileW(CWStrTemp(path), DELETE | FILE_READ_ATTRIBUTES, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
+                           FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    if (expected.SameFile(GetVersion(h))) {
+        FILE_DISPOSITION_INFO disposition{TRUE};
+        SetFileInformationByHandle(h, FileDispositionInfo, &disposition, sizeof(disposition));
+    }
+    Close(h);
+}
+
+// Create the copy in the same access scope and verify its security before writing any PDF bytes.
+FileHandle CopyAdjacent(FileHandle source, Str sourcePath, Str dst, HANDLE cancel) {
+    auto before = GetVersion(source);
+    BY_HANDLE_FILE_INFORMATION info{};
+    if (before.size <= 0 || !str::EqI(path::GetDirTemp(sourcePath), path::GetDirTemp(dst)) ||
+        !path::IsOnFixedDrive(sourcePath) || !IsDirectFilePath(source, sourcePath) ||
+        !GetFileInformationByHandle(source, &info) ||
+        (info.dwFileAttributes & (FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_ENCRYPTED))) {
+        return kInvalidFileHandle;
+    }
+    Str security = FileSecurity(source);
+    if (len(security) == 0 || !SetSecurityDescriptorControl(security.s, SE_DACL_PROTECTED, SE_DACL_PROTECTED)) {
+        return kInvalidFileHandle;
+    }
+    SECURITY_ATTRIBUTES attrs{sizeof(attrs), security.s, FALSE};
+    HANDLE out = CreateFileW(CWStrTemp(dst), GENERIC_READ | GENERIC_WRITE | DELETE, FILE_SHARE_READ, &attrs, CREATE_NEW,
+                             FILE_ATTRIBUTE_TEMPORARY | FILE_ATTRIBUTE_HIDDEN, nullptr);
+    if (out == kInvalidFileHandle) {
+        return out;
+    }
+    auto identity = GetVersion(out);
+    HANDLE copy = kInvalidFileHandle;
+    defer {
+        Close(out);
+        if (copy == kInvalidFileHandle) DeleteIfSame(dst, identity);
+    };
+    if (!IsDirectFilePath(source, sourcePath) || !IsDirectFilePath(out, dst) ||
+        !SameFileSecurity(security, FileSecurity(out))) {
+        return copy;
+    }
+    constexpr u32 chunkSize = 256 * 1024;
+    char* chunk = AllocArrayTemp<char>(chunkSize);
+    if (!chunk) return copy;
+    for (i64 pos = 0; pos < before.size;) {
+        if (WaitForSingleObject(cancel, 0) == WAIT_OBJECT_0) return copy;
+        u32 n = (u32)std::min<i64>(chunkSize, before.size - pos);
+        if (!ReadAt(source, pos, chunk, n) || !WriteAll(out, Str(chunk, (int)n))) return copy;
+        pos += n;
+    }
+    if (!(before == GetVersion(source)) || !IsDirectFilePath(source, sourcePath) || !Flush(out)) return copy;
+    auto written = GetVersion(out);
+    Close(out);
+    out = kInvalidFileHandle;
+    copy = OpenReadOnly(dst);
+    auto held = GetVersion(copy);
+    if (!written.SameFile(held) || written.size != held.size || !IsDirectFilePath(copy, dst) ||
+        !SameFileSecurity(security, FileSecurity(copy))) {
+        Close(copy);
+        copy = kInvalidFileHandle;
+    }
+    return copy;
+}
+
 // Rename the opened file and fail if its new name is already in use.
 bool RenameHandle(FileHandle h, Str newPath) {
     WStr name = ToWStrTemp(newPath);

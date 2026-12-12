@@ -11826,6 +11826,13 @@ Str EngineMupdf::GetFileData() {
     return file::ReadFile(path);
 }
 
+#if OS_WIN
+Str EngineMupdf::GetPdfMemoryData() {
+    ScopedRecursiveMutex scope(&docLock);
+    return fileBytes && fileBytes->len <= INT_MAX ? str::Dup(Str((char*)fileBytes->data, (int)fileBytes->len)) : Str{};
+}
+#endif
+
 bool EngineMupdf::SaveFileAs(Str dstPath) {
     Str d = GetFileData();
     if (len(d) > 0) {

@@ -122,6 +122,9 @@ struct Version {
 
 Version GetVersion(FileHandle);
 Version GetVersion(Str path);
+FileHandle OpenSharedRead(Str path);
+FileHandle CopyAdjacent(FileHandle source, Str sourcePath, Str dst, HANDLE cancel);
+void DeleteIfSame(Str path, const Version& expected);
 bool RenameHandle(FileHandle, Str newPath);
 FileHandle DupHandle(FileHandle);
 bool ReadAt(FileHandle, u64 offset, void* data, u32 count);
