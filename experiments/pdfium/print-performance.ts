@@ -10,11 +10,12 @@ import { getClientRect, getWindowPid, getWindowRect, setProcessDpiAware } from "
 import {
   qpcMilliseconds,
   readQpc,
+  sampleInterval,
   settleDelays,
   settleTarget,
-  type PrintSample,
-  withPrintSampler,
-} from "./print-performance-sampler";
+  type ProcessSample as PrintSample,
+  withProcessSampler,
+} from "./process-performance-sampler";
 
 const sizes = [
   { name: "small", pages: 4, width: 256, height: 192 },
@@ -191,13 +192,6 @@ function readMemory(memory: ProfileReply[MemoryPhase]): BoundaryMemory {
   };
 }
 
-function sampleInterval(sample: PrintSample, previousEnd: bigint) {
-  const from = readQpc(sample.from);
-  const to = readQpc(sample.to);
-  if (from < previousEnd || to < from) throw new Error("Non-monotonic print sampler ticks");
-  return { from, to };
-}
-
 function maxMetrics(samples: PrintSample[]): SampleMetrics | null {
   if (!samples.length) return null;
   return {
@@ -372,7 +366,7 @@ async function main() {
               run.stage = `${tag} prepare edit`;
               await applyEdit(client, frame, edit);
               await client.waitForRenderIdle();
-              await withPrintSampler(proc.pid, async (sampler) => {
+              await withProcessSampler(proc.pid, async (sampler) => {
                 printCase.frequency = sampler.frequency;
                 printCase.requestedSampleMs = sampler.sampleMs;
                 const ms = (ticks: bigint) => qpcMilliseconds(ticks, sampler.frequency);

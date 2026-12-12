@@ -1256,6 +1256,20 @@ struct ChatVersionJob {
     }
 };
 
+struct ChatPerfSpan {
+    Str stage;
+    TimeStamp start{};
+
+    explicit ChatPerfSpan(Str stage) : stage(stage) {
+        static const bool enabled = gForTesting && str::Eq(GetEnvVariableTemp(StrL("SOLOKPDF_CHAT_PERF")), StrL("1"));
+        if (enabled) start = TimeGet();
+    }
+
+    ~ChatPerfSpan() {
+        if (start.QuadPart) logf("chat-perf %s %lld %lld\n", stage, start.QuadPart, TimeGet().QuadPart);
+    }
+};
+
 static void FinishChatVersion(ChatVersionJob* job) {
     defer {
         delete job;
@@ -1263,6 +1277,7 @@ static void FinishChatVersion(ChatVersionJob* job) {
     };
     auto* tab = FindChatDocument(job->loadId, ChatDocLookup::Loaded);
     if (!tab || tab->GetEngine() != job->engine) return;
+    ChatPerfSpan profile(StrL("attach-published"));
     auto state = job->version ? ChatVersionState::Ready : ChatVersionState::Changed;
     tab->chatVersionState = state;
     str::ReplaceWithCopy(&tab->chatDiskVersion, job->version);
@@ -1286,12 +1301,15 @@ static void FinishChatVersion(ChatVersionJob* job) {
 }
 
 static void CheckChatVersion(ChatVersionJob* job) {
-    HANDLE input = file::OpenSharedRead(job->path);
-    ChatFileVersion version;
-    if (HashChatFile(input, version) && VerifyLoadedVersion(job->engine, version)) {
-        job->version = str::Dup(FormatChatVersionTemp(version));
+    {
+        ChatPerfSpan profile(StrL("attach-version"));
+        HANDLE input = file::OpenSharedRead(job->path);
+        ChatFileVersion version;
+        if (HashChatFile(input, version) && VerifyLoadedVersion(job->engine, version)) {
+            job->version = str::Dup(FormatChatVersionTemp(version));
+        }
+        file::Close(input);
     }
-    file::Close(input);
     uitask::Post(MkFunc0(FinishChatVersion, job), "FinishChatVersion");
 }
 
@@ -1514,7 +1532,7 @@ static void AttachChatPdf(MainWindow* win, WindowTab* tab) {
     SyncChatViews(chat, win, len(chat->chatLog));
 }
 
-#if IS_DEBUG && defined(SOLOKPDF_PDFIUM)
+#if defined(SOLOKPDF_PDFIUM)
 bool AttachChatPdfForTest(MainWindow* win, Str path) {
     auto* chat = IsMainWindowValidAndNotClosing(win) ? CurrentChat(win) : nullptr;
     if (!chat || ChatIsWorking(chat)) return false;
@@ -2442,7 +2460,10 @@ static void CollectAIChatPages(AIChatPromptWriter* ctx, const AIChatPageJob& job
         Str text;
         if (readText) {
             lastTextPage = pageNo;
-            text = AIChatPageTextTemp(engine, pageNo, budget, shortened);
+            {
+                ChatPerfSpan profile(StrL("page-text"));
+                text = AIChatPageTextTemp(engine, pageNo, budget, shortened);
+            }
             budget = shortened ? 0 : budget - len(text);
             if (toFile && shortened) {
                 // the file holds whole pages: this one counts as omitted
@@ -2462,6 +2483,7 @@ static void CollectAIChatPages(AIChatPromptWriter* ctx, const AIChatPageJob& job
 
         int image = 0;
         if (renderImage) {
+            ChatPerfSpan profile(StrL("page-image"));
             imagePages--;
             lastImagePage = pageNo;
             Str png = RenderChatPagePng(engine, pageNo);
@@ -3290,14 +3312,19 @@ static Str PrepareChatPdf(AIChatPromptWriter* writer, AIChatPageJob& job, int in
         file::Close(input);
     };
     ChatFileVersion original;
-    if (!HashChatFile(input, original, cancel)) return ChangedChatPdfTemp(doc.path);
-    bool matches = doc.version ? MatchesChatVersion(doc.version, original) : VerifyLoadedVersion(job.engine, original);
-    if (!matches) return ChangedChatPdfTemp(doc.path);
+    {
+        ChatPerfSpan profile(StrL("send-version"));
+        if (!HashChatFile(input, original, cancel)) return ChangedChatPdfTemp(doc.path);
+        bool matches =
+            doc.version ? MatchesChatVersion(doc.version, original) : VerifyLoadedVersion(job.engine, original);
+        if (!matches) return ChangedChatPdfTemp(doc.path);
+    }
     stamp = original.stamp;
     str::ReplaceWithCopy(&doc.version, FormatChatVersionTemp(original));
     doc.versionState = ChatVersionState::Ready;
     if (!doc.includePath) return {};
 
+    ChatPerfSpan profile(StrL("verified-copy"));
     TempStr name = fmt(".solok-chat-%s-%d.pdf", writer->sourcePrefix, index);
     TempStr path = path::JoinTemp(path::GetDirTemp(doc.path), name);
     HANDLE copy = file::CopyAdjacent(input, doc.path, path, cancel);
@@ -3317,6 +3344,7 @@ static Str PrepareChatPdf(AIChatPromptWriter* writer, AIChatPageJob& job, int in
 }
 
 static void PrepareChatPages(AIChatTurnDraft* draft) {
+    ChatPerfSpan profile(StrL("prepare-attachments"));
     auto* writer = draft->writer;
     writer->prepared = new AIChatPreparedPages();
     if (writer->textDir && dir::CreateAll(path::GetDirTemp(writer->textDir)) &&

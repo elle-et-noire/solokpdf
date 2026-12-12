@@ -142,17 +142,23 @@ async function checkCodexFile(dir: string, pdf: string): Promise<void> {
   }
 }
 
-async function checkCustomCut(dir: string, pdf: string): Promise<void> {
-  const prompts: string[] = [];
-  const server = Bun.serve({
+export function serveChatFixture(answer: (req: Request) => Promise<string>) {
+  return Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
     async fetch(req) {
-      const { messages } = (await req.json()) as { messages: { content: string }[] };
-      prompts.push(messages.at(-1)!.content);
-      const reply = JSON.stringify({ choices: [{ delta: { content: "Custom answered" } }] });
+      const reply = JSON.stringify({ choices: [{ delta: { content: await answer(req) } }] });
       return new Response(`data: ${reply}\n\ndata: [DONE]\n\n`, { headers: { "content-type": "text/event-stream" } });
     },
+  });
+}
+
+async function checkCustomCut(dir: string, pdf: string): Promise<void> {
+  const prompts: string[] = [];
+  const server = serveChatFixture(async (req) => {
+    const { messages } = (await req.json()) as { messages: { content: string }[] };
+    prompts.push(messages.at(-1)!.content);
+    return "Custom answered";
   });
   const appdata = join(dir, "custom-appdata");
   mkdirSync(appdata, { recursive: true });

@@ -2562,6 +2562,7 @@ const ERROR_INVALID_PARAMETER = 87;
 // x64 PROCESSENTRY32W: DWORD fields, then ULONG_PTR, then WCHAR szExeFile[MAX_PATH]
 const PROCESSENTRY32W_SIZE = 568;
 const PROCESSENTRY32W_PID = 8;
+const PROCESSENTRY32W_PARENT_PID = 32;
 const PROCESSENTRY32W_EXE = 44;
 
 function readWideZ(buf: Uint8Array, byteOff: number): string {
@@ -2573,33 +2574,39 @@ function readWideZ(buf: Uint8Array, byteOff: number): string {
   return s;
 }
 
-// PIDs whose image name matches (case-insensitive), e.g. "SumatraPDF.exe"
-export function listPidsByExeName(exeName: string): number[] {
+export function processEntries(): { pid: number; parentPid: number; exe: string }[] | null {
   const snap = kernel32.symbols.CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
   if (!snap || snap === INVALID_HANDLE_VALUE) {
-    return [];
+    return null;
   }
   try {
     const buf = new Uint8Array(PROCESSENTRY32W_SIZE);
     const dv = new DataView(buf.buffer);
     dv.setUint32(0, PROCESSENTRY32W_SIZE, true);
     if (!kernel32.symbols.Process32FirstW(snap, ptr(buf))) {
-      return [];
+      return null;
     }
-    const want = exeName.toLowerCase();
-    const pids: number[] = [];
+    const entries = [];
     for (;;) {
-      if (readWideZ(buf, PROCESSENTRY32W_EXE).toLowerCase() === want) {
-        pids.push(dv.getUint32(PROCESSENTRY32W_PID, true));
-      }
+      entries.push({
+        pid: dv.getUint32(PROCESSENTRY32W_PID, true),
+        parentPid: dv.getUint32(PROCESSENTRY32W_PARENT_PID, true),
+        exe: readWideZ(buf, PROCESSENTRY32W_EXE),
+      });
       if (!kernel32.symbols.Process32NextW(snap, ptr(buf))) {
         break;
       }
     }
-    return pids;
+    return entries;
   } finally {
     kernel32.symbols.CloseHandle(snap);
   }
+}
+
+// PIDs whose image name matches (case-insensitive), e.g. "SumatraPDF.exe"
+export function listPidsByExeName(exeName: string): number[] {
+  const want = exeName.toLowerCase();
+  return (processEntries() ?? []).filter(({ exe }) => exe.toLowerCase() === want).map(({ pid }) => pid);
 }
 
 export function waitForProcessExit(pid: number, timeoutMs: number): boolean {

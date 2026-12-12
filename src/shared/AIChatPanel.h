@@ -37,7 +37,7 @@ void RestoreAIChatInputFocus(MainWindow* win);
 void RefreshAIChatSettings(MainWindow* win);
 void AIChatTabClosed(MainWindow* win);
 void AIChatHistoryPageSource(MainWindow* win, Str source);
-#if IS_DEBUG && defined(SOLOKPDF_PDFIUM)
+#if defined(SOLOKPDF_PDFIUM)
 bool AttachChatPdfForTest(MainWindow* win, Str path);
 #endif
 void UpdateAIChatScrollbar(MainWindow* win);

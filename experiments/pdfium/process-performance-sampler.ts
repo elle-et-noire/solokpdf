@@ -1,10 +1,10 @@
 import { dlopen, FFIType, ptr } from "bun:ffi";
 import { processGuiResources, processMemory } from "../../tests/winapi";
 
-const sampleMs = 1;
+const defaultSampleMs = 1;
 export const settleDelays = [2000, 5000] as const;
 
-export type PrintSample = {
+export type ProcessSample = {
   from: string;
   to: string;
   privateBytes: number;
@@ -13,11 +13,11 @@ export type PrintSample = {
   user: number;
   handles: number;
 };
-type SettledSample = { delayMs: number; sample: PrintSample };
+type SettledSample = { delayMs: number; sample: ProcessSample };
 type Reply =
   | { event: "ready"; frequency: number }
   | { event: "started" }
-  | { event: "stopped"; samples: PrintSample[] }
+  | { event: "stopped"; samples: ProcessSample[] }
   | { event: "settled"; samples: SettledSample[] };
 
 export function readQpc(value: string): bigint {
@@ -37,7 +37,14 @@ export function settleTarget(release: bigint, frequency: number, delayMs: number
   return release + (BigInt(frequency) * BigInt(delayMs) + 999n) / 1000n;
 }
 
-async function sampleProcess(pid: number) {
+export function sampleInterval(sample: ProcessSample, previousEnd: bigint) {
+  const from = readQpc(sample.from);
+  const to = readQpc(sample.to);
+  if (from < previousEnd || to < from) throw new Error("Non-monotonic process sampler ticks");
+  return { from, to };
+}
+
+export function openQpcClock() {
   const { symbols } = dlopen("kernel32.dll", {
     QueryPerformanceCounter: { args: [FFIType.ptr], returns: FFIType.bool },
     QueryPerformanceFrequency: { args: [FFIType.ptr], returns: FFIType.bool },
@@ -51,7 +58,12 @@ async function sampleProcess(pid: number) {
     if (!symbols.QueryPerformanceCounter(address)) throw new Error("Cannot read QPC counter");
     return slot[0]!;
   };
-  const sample = (): PrintSample => {
+  return { frequency, ticks };
+}
+
+async function sampleProcess(pid: number, sampleMs: number) {
+  const { frequency, ticks } = openQpcClock();
+  const sample = (): ProcessSample => {
     const from = ticks();
     const { privateBytes, workingSetBytes } = processMemory(pid);
     const { gdi, user, handles } = processGuiResources(pid);
@@ -62,7 +74,7 @@ async function sampleProcess(pid: number) {
   };
   const reply = (value: Reply) => process.stdout.write(JSON.stringify(value) + "\n");
   let timer: ReturnType<typeof setInterval> | undefined;
-  let samples: PrintSample[] = [];
+  let samples: ProcessSample[] = [];
   let input = "";
   const decoder = new TextDecoder();
   reply({ event: "ready", frequency });
@@ -105,16 +117,20 @@ async function sampleProcess(pid: number) {
   }
 }
 
-type PrintSampler = {
+export type ProcessSampler = {
   frequency: number;
   sampleMs: number;
   start(): Promise<void>;
-  stop(): Promise<PrintSample[]>;
+  stop(): Promise<ProcessSample[]>;
   settle(release: bigint): Promise<SettledSample[]>;
 };
 
-export async function withPrintSampler(pid: number, measure: (sampler: PrintSampler) => Promise<void>) {
-  const child = Bun.spawn([process.execPath, import.meta.path, String(pid)], {
+export async function withProcessSampler(
+  pid: number,
+  measure: (sampler: ProcessSampler) => Promise<void>,
+  sampleMs = defaultSampleMs,
+) {
+  const child = Bun.spawn([process.execPath, import.meta.path, String(pid), String(sampleMs)], {
     stdin: "pipe",
     stdout: "pipe",
     stderr: "pipe",
@@ -132,7 +148,7 @@ export async function withPrintSampler(pid: number, measure: (sampler: PrintSamp
         return reply;
       }
       const chunk = await reader.read();
-      if (chunk.done) throw new Error("Print sampler stopped: " + (await stderr));
+      if (chunk.done) throw new Error("Process sampler stopped: " + (await stderr));
       output += decoder.decode(chunk.value, { stream: true });
     }
   };
@@ -144,22 +160,22 @@ export async function withPrintSampler(pid: number, measure: (sampler: PrintSamp
   try {
     const ready = await receive();
     if (ready.event !== "ready" || !Number.isSafeInteger(ready.frequency) || ready.frequency <= 0) {
-      throw new Error("Print sampler did not provide a valid QPC frequency");
+      throw new Error("Process sampler did not provide a valid QPC frequency");
     }
     await measure({
       frequency: ready.frequency,
       sampleMs,
       async start() {
-        if ((await send("start")).event !== "started") throw new Error("Print sampler did not begin recording");
+        if ((await send("start")).event !== "started") throw new Error("Process sampler did not begin recording");
       },
       async stop() {
         const report = await send("stop");
-        if (report.event !== "stopped") throw new Error("Print sampler did not finish recording");
+        if (report.event !== "stopped") throw new Error("Process sampler did not finish recording");
         return report.samples;
       },
       async settle(release) {
         const report = await send("settle " + release.toString());
-        if (report.event !== "settled") throw new Error("Print sampler did not record post-release samples");
+        if (report.event !== "settled") throw new Error("Process sampler did not record post-release samples");
         return report.samples;
       },
     });
@@ -171,15 +187,18 @@ export async function withPrintSampler(pid: number, measure: (sampler: PrintSamp
 
 if (import.meta.main) {
   const pid = Number(process.argv[2]);
+  const sampleMs = Number(process.argv[3]);
   if (
     process.platform !== "win32" ||
     process.env.GITHUB_ACTIONS !== "true" ||
     process.env.GITHUB_EVENT_NAME !== "workflow_dispatch" ||
     process.env.RUNNER_ENVIRONMENT !== "github-hosted" ||
     !Number.isInteger(pid) ||
-    pid <= 0
+    pid <= 0 ||
+    !Number.isSafeInteger(sampleMs) ||
+    sampleMs <= 0
   ) {
-    throw new Error("Print sampler requires a GitHub-hosted Windows workflow and an app process ID");
+    throw new Error("Process sampler requires a GitHub-hosted Windows workflow, app PID and sample interval");
   }
-  await sampleProcess(pid);
+  await sampleProcess(pid, sampleMs);
 }

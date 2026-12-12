@@ -104,8 +104,10 @@ struct WebviewWnd : WindowBase {
     HWND Create(const CreateWebViewArgs&);
 
     void Eval(Str js);
-#if IS_DEBUG
+#if IS_DEBUG || defined(SOLOKPDF_PDFIUM)
     bool EvalForTest(Str js, const Func1<Str>& done);
+#endif
+#if IS_DEBUG
     // scripts Eval() sent, for tests that count round trips
     int evalCount = 0;
 #endif

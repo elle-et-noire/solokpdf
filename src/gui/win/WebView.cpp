@@ -1588,7 +1588,7 @@ void WebviewWnd::Eval(Str js) {
     webview->ExecuteScript(ws, nullptr);
 }
 
-#if IS_DEBUG
+#if IS_DEBUG || defined(SOLOKPDF_PDFIUM)
 struct TestEvalHandler : Microsoft::WRL::RuntimeClass<Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>,
                                                       ICoreWebView2ExecuteScriptCompletedHandler> {
     Func1<Str> done;

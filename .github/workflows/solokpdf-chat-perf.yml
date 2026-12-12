@@ -1,0 +1,66 @@
+name: SolokPDF AI Chat performance
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: solokpdf-chat-performance
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  MSBUILDDISABLENODEREUSE: "1"
+
+jobs:
+  chat:
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - uses: actions/cache@v5
+        with:
+          path: .work/pdfium
+          key: pdfium-win-x64-${{ hashFiles('cmd/solok-pdfium-pin.json', 'cmd/solok-fetch-pdfium.ts') }}
+      - name: Build release
+        timeout-minutes: 35
+        run: bun cmd/solok-build.ts -rel
+      - name: Measure AI Chat with fixtures
+        id: measure
+        timeout-minutes: 10
+        env:
+          SUMATRA_TEST_EXE: ${{ github.workspace }}\out\solokpdf-portable\SolokPDF.exe
+        run: bun experiments/pdfium/chat-performance.ts out/solok-perf/chat
+      - name: Publish measurements to Summary
+        if: always()
+        shell: pwsh
+        env:
+          MEASUREMENT_OUTCOME: ${{ steps.measure.outcome }}
+        run: |
+          $report = 'out/solok-perf/chat/summary.md'
+          if (Test-Path -LiteralPath $report) {
+            Get-Content -LiteralPath $report -Raw -Encoding utf8 |
+              Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8
+          }
+          if ($env:MEASUREMENT_OUTCOME -ne 'success') {
+            Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Value "Measurement step: $env:MEASUREMENT_OUTCOME. See the job log."
+          }
+      - name: Upload measurements
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: solokpdf-chat-performance
+          path: |
+            out/solok-perf/chat/results.json
+            out/solok-perf/chat/summary.md
+            out/solok-perf/chat/*-app.log
+            out/solok-perf/chat/*-mock.log
+            out/solok-perf/chat/*-cli.jsonl
+          if-no-files-found: warn
+          retention-days: 30

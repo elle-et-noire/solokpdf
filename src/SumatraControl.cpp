@@ -1693,7 +1693,7 @@ static bool PostTestClientClick(HWND target, LPARAM at) {
     return true;
 }
 
-#if IS_DEBUG
+#if IS_DEBUG || defined(SOLOKPDF_PDFIUM)
 static void CompleteChatEval(ControlRequest* req, Str result) {
     AppendTestResult(req, result ? 0 : 1, result ? result : StrL("WebView2 did not evaluate the script"));
     req->done.Set();
@@ -3995,6 +3995,31 @@ static void ExecuteControlRequest(ControlRequest* req) {
         }
 
         case ControlCmd::TestAIChat: {
+#if defined(SOLOKPDF_PDFIUM)
+            Str action = StringArg(req, 0);
+            if (str::Eq(action, StrL("attach-pdf"))) {
+                MainWindow* win = len(gWindows) > 0 ? gWindows[0] : nullptr;
+                bool attached = gForTesting && AttachChatPdfForTest(win, StringArg(req, 1));
+                AppendTestResult(req, attached ? 0 : 2, attached ? StrL("OK") : StrL("Open PDF unavailable"));
+                break;
+            }
+            if (str::Eq(action, StrL("perf-transcript"))) {
+                MainWindow* win = len(gWindows) > 0 ? gWindows[0] : nullptr;
+                constexpr Str script = StrL(
+                    "(() => {const chat=document.querySelector('#chat'), "
+                    "progress=document.querySelector('#chat-progress');"
+                    "if(document.readyState!=='complete'||!chat||!progress||typeof replayChat!=='function')return null;"
+                    "return {idle:progress.hidden,users:chat.querySelectorAll('.user').length,"
+                    "assistants:chat.querySelectorAll('.assistant').length,"
+                    "last:[...chat.querySelectorAll('.assistant .message-body')].at(-1)?.textContent??''};})()");
+                if (gForTesting && win && win->aiChatWebViewReady && win->aiChatWebView &&
+                    win->aiChatWebView->EvalForTest(script, MkFunc1(CompleteChatEval, req))) {
+                    return;
+                }
+                AppendTestResult(req, 2, StrL("Chat transcript unavailable"));
+                break;
+            }
+#endif
 #if IS_DEBUG
             if (str::Eq(StringArg(req, 0), StrL("eval"))) {
                 if (!gForTesting && !str::Eq(GetEnvVariableTemp(StrL("SOLOKPDF_TEST_CHAT_EVAL")), StrL("1"))) {
@@ -4011,12 +4036,6 @@ static void ExecuteControlRequest(ControlRequest* req) {
                 break;
             }
 #if defined(SOLOKPDF_PDFIUM)
-            if (str::Eq(StringArg(req, 0), StrL("attach-pdf"))) {
-                MainWindow* win = len(gWindows) > 0 ? gWindows[0] : nullptr;
-                bool attached = gForTesting && AttachChatPdfForTest(win, StringArg(req, 1));
-                AppendTestResult(req, attached ? 0 : 2, attached ? StrL("OK") : StrL("Open PDF unavailable"));
-                break;
-            }
             // the transcript's context menu Copy, given the selection's plain text
             if (str::Eq(StringArg(req, 0), StrL("context-copy"))) {
                 MainWindow* win = len(gWindows) > 0 ? gWindows[0] : nullptr;

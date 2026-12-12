@@ -70,6 +70,18 @@ static void read_pdf_probe(const char* trace) {
     fclose(pdf);
 }
 
+static void perf_reply(void) {
+    char path[MAX_PATH];
+    DWORD len = GetEnvironmentVariableA("SOLOKPDF_CHAT_PERF_MOCK", path, sizeof(path));
+    if (!len || len >= sizeof(path)) return;
+    LARGE_INTEGER now;
+    if (!QueryPerformanceCounter(&now)) return;
+    FILE* report = fopen(path, "ab");
+    if (!report) return;
+    fprintf(report, "%lu %lld\n", GetCurrentProcessId(), now.QuadPart);
+    fclose(report);
+}
+
 static int app_server(void) {
     const char* thread = "10000000-0000-4000-8000-000000000005";
     char trace[MAX_PATH];
@@ -154,6 +166,7 @@ static int app_server(void) {
                 const char* reply = strstr(line, "hold native turn") ? "native partial" : "native follow-up";
                 printf("{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"%s\","
                        "\"turnId\":\"turn-1\",\"delta\":\"%s\"}}\n", thread, reply);
+                perf_reply();
                 if (strstr(line, "hold native turn")) {
                     fflush(stdout);
                     continue;
