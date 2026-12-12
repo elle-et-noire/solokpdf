@@ -283,6 +283,9 @@ class EngineMupdf : public EngineBase {
     // the file as loaded, to tell whether it changed on disk since
     i64 fileSizeAtLoad = -1;
     FILETIME fileTimeAtLoad{};
+#if OS_WIN
+    file::Version sourceVersion{};
+#endif
 
     // smart dark mode: engine-level image feature/processed caches
 

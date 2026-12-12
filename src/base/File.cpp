@@ -1352,6 +1352,56 @@ FileHandle OpenReadOnly(Str path) {
                        nullptr);
 }
 
+bool Version::SameFile(const Version& other) const {
+    return size >= 0 && other.size >= 0 && volume == other.volume && id == other.id;
+}
+
+bool Version::operator==(const Version& other) const {
+    return SameFile(other) && size == other.size && writeTime == other.writeTime && changeTime != 0 &&
+           changeTime == other.changeTime;
+}
+
+Version GetVersion(FileHandle h) {
+    BY_HANDLE_FILE_INFORMATION identity{};
+    FILE_BASIC_INFO times{};
+    if (!GetFileInformationByHandle(h, &identity) ||
+        !GetFileInformationByHandleEx(h, FileBasicInfo, &times, sizeof(times))) {
+        return {};
+    }
+    Version version;
+    version.volume = identity.dwVolumeSerialNumber;
+    version.id = ((u64)identity.nFileIndexHigh << 32) | identity.nFileIndexLow;
+    version.size = (i64)(((u64)identity.nFileSizeHigh << 32) | identity.nFileSizeLow);
+    version.writeTime = times.LastWriteTime.QuadPart;
+    version.changeTime = times.ChangeTime.QuadPart;
+    return version;
+}
+
+Version GetVersion(Str path) {
+    DWORD share = FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
+    HANDLE h = CreateFileW(CWStrTemp(path), FILE_READ_ATTRIBUTES, share, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL,
+                           nullptr);
+    Version version = GetVersion(h);
+    Close(h);
+    return version;
+}
+
+// Rename the opened file and fail if its new name is already in use.
+bool RenameHandle(FileHandle h, Str newPath) {
+    WStr name = ToWStrTemp(newPath);
+    DWORD nameBytes = (DWORD)len(name) * sizeof(WCHAR);
+    DWORD infoBytes = sizeof(FILE_RENAME_INFO) + nameBytes;
+    auto* info = (FILE_RENAME_INFO*)calloc(1, infoBytes);
+    if (!info) {
+        return false;
+    }
+    info->FileNameLength = nameBytes;
+    memcpy(info->FileName, name.s, nameBytes);
+    bool ok = SetFileInformationByHandle(h, FileRenameInfo, info, infoBytes);
+    free(info);
+    return ok;
+}
+
 void Close(FileHandle h) {
     if (h != kInvalidFileHandle && h != nullptr) {
         CloseHandle(h);

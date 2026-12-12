@@ -180,7 +180,10 @@ class EngineCachedPdf : public EnginePdfProxy {
 };
 EngineBase* CreateEngineMupdfFromData(Str data, Str nameHint, PasswordUI* pwdUI, Str path = {});
 #if OS_WIN && defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
-EngineBase* CreateEngineMupdfFromHandle(HANDLE file, Str path, PasswordUI* pwdUI);
+namespace file {
+struct Version;
+}
+EngineBase* CreateEngineMupdfFromHandle(HANDLE file, Str path, PasswordUI* pwdUI, const file::Version&);
 struct PdfImagePlacement {
     QuadF corners;
     SizeF tolerance;

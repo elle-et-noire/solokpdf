@@ -4310,6 +4310,9 @@ bool EngineMupdf::Load(Str path, PasswordUI* pwdUI, FileType kindHint) {
     auto timeStart = TimeGet();
     i64 fileSize = file::GetSize(fnCopy);
     FILETIME fileTime = file::GetModificationTime(fnCopy);
+#if OS_WIN
+    auto version = file::GetVersion(fnCopy);
+#endif
     fz_stream* file = FzOpenOrReadFile(ctx, fnCopy, &fileBytes);
     // A .zip suffix would give MuPDF's comic handler priority over OFD.
     Str streamName = kind == FileType::Ofd ? StrL("file.ofd") : FilePath();
@@ -4323,6 +4326,11 @@ bool EngineMupdf::Load(Str path, PasswordUI* pwdUI, FileType kindHint) {
         if (ok) {
             fileSizeAtLoad = fileSize;
             fileTimeAtLoad = fileTime;
+#if OS_WIN
+            if (version == file::GetVersion(fnCopy)) {
+                sourceVersion = version;
+            }
+#endif
             // a big file is read on demand: every read waits on the drive
             if (fileSize >= kMaxMemoryFileSize) {
                 logf("EngineMupdf::Load: '%s', %d MB on %s, in memory: %d, opened in %.1f ms\n", fnCopy,
@@ -11978,6 +11986,11 @@ static bool UseFileBytes(EngineMupdf* e, Str data) {
         !FileUnchangedSinceLoad(e, e->FilePath())) {
         return false;
     }
+#if OS_WIN
+    if (!(e->sourceVersion == file::GetVersion(e->FilePath()))) {
+        return false;
+    }
+#endif
     auto* ctx = e->Ctx();
     fz_buffer* buf = FzBufferFromData(ctx, (u8*)data.s, len(data));
     if (!buf) {
@@ -12106,8 +12119,7 @@ static void AppendOutClose(fz_context* ctx, void* state) {
 }
 
 static bool AppendOutOpen(AppendOutput* s, Str path) {
-    DWORD share = FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
-    s->h = CreateFileW(CWStrTemp(path), GENERIC_READ | GENERIC_WRITE, share, nullptr, OPEN_EXISTING,
+    s->h = CreateFileW(CWStrTemp(path), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
                        FILE_ATTRIBUTE_NORMAL, nullptr);
     return s->h != INVALID_HANDLE_VALUE;
 }
@@ -12200,6 +12212,33 @@ static fz_stream* AppendOutAsStream(fz_context* ctx, void* state) {
     auto* s = (AppendOutput*)state;
     return fz_open_buffer(ctx, s->original);
 }
+
+#if OS_WIN
+static bool MatchesSaveSource(EngineMupdf* e, HANDLE target) {
+    auto version = file::GetVersion(target);
+    if (e->sourceVersion == version) {
+        return true;
+    }
+    // Attribute changes (e.g. clearing read-only) also change ChangeTime.
+    if (!e->sourceVersion.SameFile(version) || !e->fileBytes || version.size != (i64)e->fileBytes->len) {
+        return false;
+    }
+    u8 buf[64 * 1024];
+    for (i64 offset = 0; offset < version.size;) {
+        u32 count = (u32)std::min<i64>(sizeof(buf), version.size - offset);
+        if (!file::ReadAt(target, offset, buf, count) || memcmp(buf, e->fileBytes->data + offset, count) != 0) {
+            return false;
+        }
+        offset += count;
+    }
+    return true;
+}
+
+static void ThrowSaveConflict(fz_context* ctx) {
+    fz_throw(ctx, FZ_ERROR_SYSTEM, "The source PDF changed or cannot be verified. Save changes to a new PDF.");
+}
+#endif
+
 // throws like pdf_save_document()
 static void SaveIncrementalFromMemory(EngineMupdf* e, Str path, const pdf_write_options* opts) {
     auto* ctx = e->Ctx();
@@ -12208,6 +12247,12 @@ static void SaveIncrementalFromMemory(EngineMupdf* e, Str path, const pdf_write_
     if (!AppendOutOpen(&state, path)) {
         fz_throw(ctx, FZ_ERROR_SYSTEM, "cannot open file for writing: error %d", AppendOutLastError());
     }
+#if OS_WIN
+    if (!MatchesSaveSource(e, state.h)) {
+        AppendOutAbandon(&state);
+        ThrowSaveConflict(ctx);
+    }
+#endif
     fz_output* out = nullptr;
     fz_var(out);
     fz_try(ctx) {
@@ -12250,25 +12295,76 @@ static Str WhyNotSaveFromMemory(EngineMupdf* e, Str path, const pdf_write_option
     if (pdf_has_unsaved_sigs(e->Ctx(), doc)) {
         return StrL("signatures");
     }
-    if (!FileUnchangedSinceLoad(e, path)) {
-        return StrL("changed on disk");
-    }
     return {};
 }
 
 static void SyncRedacted(EngineBase* engine, EngineMupdf* e);
 
-// Flush the complete output before atomically replacing the destination.
-void PublishPdfFile(fz_context* ctx, Str path, Str staged) {
+#if OS_WIN
+// Retire the verified file by handle. Publishing by name must never clobber a new arrival.
+static void PublishCheckedPdf(fz_context* ctx, EngineMupdf* e, Str path, Str staged) {
+    path = path::NormalizeTemp(path);
+    TempStr previous = file::CreateTempNear(path);
+    TempStr backup = file::CreateTempNear(path);
+    bool previousReady = len(previous) > 0 && file::Delete(previous);
+    bool backupReady = len(backup) > 0 && file::Delete(backup);
+    if (!previousReady || !backupReady) {
+        fz_throw(ctx, FZ_ERROR_SYSTEM, "cannot reserve a backup for the source PDF");
+    }
+    HANDLE target = CreateFileW(CWStrTemp(path), GENERIC_READ | DELETE, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
+                                FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (target == INVALID_HANDLE_VALUE) {
+        ThrowSaveConflict(ctx);
+    }
+    if (!MatchesSaveSource(e, target)) {
+        file::Close(target);
+        ThrowSaveConflict(ctx);
+    }
+    BY_HANDLE_FILE_INFORMATION info{};
+    bool ok = GetFileInformationByHandle(target, &info) && !(info.dwFileAttributes & FILE_ATTRIBUTE_READONLY) &&
+              file::RenameHandle(target, previous);
+    file::Close(target);
+    if (!ok) {
+        fz_throw(ctx, FZ_ERROR_SYSTEM, "cannot replace PDF");
+    }
+
+    // Keep the original file's ACL and metadata using ReplaceFile on private names.
+    bool replaced = ReplaceFileW(CWStrTemp(previous), CWStrTemp(staged), CWStrTemp(backup), 0, nullptr, nullptr);
+    if (replaced && file::Rename(path, previous)) {
+        file::Delete(backup);
+        return;
+    }
+    Str original = file::Exists(backup) ? backup : previous;
+    if (replaced) {
+        file::Delete(previous);
+    }
+    if (!file::Rename(path, original)) {
+        fz_throw(ctx, FZ_ERROR_SYSTEM, "The original PDF is at '%s'. Save changes to a new PDF.", CStrTemp(original));
+    }
+    fz_throw(ctx, FZ_ERROR_SYSTEM, "cannot replace PDF");
+}
+#endif
+
+static void PublishPdfFile(fz_context* ctx, Str path, Str staged, EngineMupdf* source) {
     file::FileHandle h = file::OpenReadWrite(staged, false);
     bool flushed = h != file::kInvalidFileHandle && file::Flush(h);
     file::Close(h);
     if (!flushed) {
         fz_throw(ctx, FZ_ERROR_SYSTEM, "cannot flush staged PDF");
     }
+#if OS_WIN
+    if (source) {
+        PublishCheckedPdf(ctx, source, path, staged);
+        return;
+    }
+#endif
     if (!file::RenameReplace(path, staged)) {
         fz_throw(ctx, FZ_ERROR_SYSTEM, "cannot replace PDF");
     }
+}
+
+void PublishPdfFile(fz_context* ctx, Str path, Str staged) {
+    PublishPdfFile(ctx, path, staged, nullptr);
 }
 
 static void WritePdfFile(fz_context* ctx, pdf_document* doc, Str path, const pdf_write_options* opts) {
@@ -12295,17 +12391,19 @@ static void WritePdfFile(fz_context* ctx, pdf_document* doc, Str path, const pdf
 struct PdfSaveTarget {
     Str path;
     Str staged;
+    EngineMupdf* source;
 };
 
 static void PublishSignedPdf(fz_context* ctx, void* state) {
     auto* target = (PdfSaveTarget*)state;
-    PublishPdfFile(ctx, target->path, target->staged);
+    PublishPdfFile(ctx, target->path, target->staged, target->source);
 }
 
 // Stage full rewrites and signed increments before replacing the destination.
-void SavePdfFile(fz_context* ctx, pdf_document* doc, Str path, const pdf_write_options* opts) {
+static void SavePdfFile(fz_context* ctx, pdf_document* doc, Str path, const pdf_write_options* opts,
+                        EngineMupdf* source) {
     bool signedSave = pdf_has_unsaved_sigs(ctx, doc);
-    if (opts->do_incremental && !signedSave) {
+    if (opts->do_incremental && !signedSave && !source) {
         pdf_save_document(ctx, doc, CStrTemp(path), opts);
         return;
     }
@@ -12315,17 +12413,21 @@ void SavePdfFile(fz_context* ctx, pdf_document* doc, Str path, const pdf_write_o
     }
     fz_try(ctx) {
         if (signedSave) {
-            PdfSaveTarget target{path, staged};
+            PdfSaveTarget target{path, staged, source};
             pdf_save_document_with_commit(ctx, doc, CStrTemp(staged), opts, PublishSignedPdf, &target);
         } else {
             WritePdfFile(ctx, doc, staged, opts);
-            PublishPdfFile(ctx, path, staged);
+            PublishPdfFile(ctx, path, staged, source);
         }
     }
     fz_always(ctx) {
         file::Delete(staged);
     }
     fz_catch_rethrow(ctx) {}
+}
+
+void SavePdfFile(fz_context* ctx, pdf_document* doc, Str path, const pdf_write_options* opts) {
+    SavePdfFile(ctx, doc, path, opts, nullptr);
 }
 
 // Query only the loaded editor; a missing mmap source must not be read to save.
@@ -12382,7 +12484,13 @@ bool EngineMupdfSaveUpdated(EngineBase* engine, Str path, const ShowErrorCb& sho
     if (len(path) == 0) {
         path = currPath;
     }
-    if (!EngineMupdfCanSave(engine) || (str::Eq(path, currPath) && !file::Exists(currPath))) {
+    bool inPlace = path::IsSame(path, currPath);
+#if OS_WIN
+    if (!inPlace) {
+        inPlace = file::GetVersion(path).SameFile(file::GetVersion(currPath));
+    }
+#endif
+    if (!EngineMupdfCanSave(engine) || (inPlace && !file::Exists(currPath))) {
         if (showErrorFunc.IsValid()) {
             showErrorFunc.Call(StrL("The source file is unavailable. Restore it or save to a new PDF."));
         }
@@ -12391,15 +12499,28 @@ bool EngineMupdfSaveUpdated(EngineBase* engine, Str path, const ShowErrorCb& sho
     auto* ctx = epdf->Ctx();
     // the first change started reading the file; finish now if it hasn't.
     // Before docLock: the swap takes pagesLock first
-    bool inPlace = str::Eq(path, currPath);
     bool fullRewrite = !pdf_can_be_saved_incrementally(ctx, epdf->pdfdoc);
-    if (inPlace && !epdf->fileBytes && epdf->fileSizeAtLoad > 0 && !fullRewrite) {
-        Str data = ReadFileLogged(path, StrL("save"));
-        UseFileBytes(epdf, data);
-        str::Free(data);
-    }
-    if (inPlace && fullRewrite && !epdf->fileBytes) {
-        RetainPdfSource(epdf);
+    if (inPlace) {
+#if OS_WIN
+        HANDLE target = file::OpenReadOnly(path);
+        defer {
+            file::Close(target);
+        };
+        if (!MatchesSaveSource(epdf, target)) {
+            if (showErrorFunc.IsValid()) {
+                showErrorFunc.Call(StrL("The source PDF changed or cannot be verified. Save changes to a new PDF."));
+            }
+            return false;
+        }
+#endif
+        if (!epdf->fileBytes && epdf->fileSizeAtLoad > 0 && !fullRewrite) {
+            Str data = ReadFileLogged(path, StrL("save"));
+            UseFileBytes(epdf, data);
+            str::Free(data);
+        }
+        if (fullRewrite && !epdf->fileBytes) {
+            RetainPdfSource(epdf);
+        }
     }
     ScopedRecursiveMutex scope(&epdf->docLock);
 
@@ -12417,6 +12538,9 @@ bool EngineMupdfSaveUpdated(EngineBase* engine, Str path, const ShowErrorCb& sho
 
     Str whyNotFromMemory = WhyNotSaveFromMemory(epdf, path, save_opts);
     bool fromMemory = len(whyNotFromMemory) == 0;
+#if !OS_WIN
+    fromMemory = fromMemory && FileUnchangedSinceLoad(epdf, path);
+#endif
     bool ok = false;
     fz_var(ok);
     fz_try(ctx) {
@@ -12430,7 +12554,7 @@ bool EngineMupdfSaveUpdated(EngineBase* engine, Str path, const ShowErrorCb& sho
         if (fromMemory) {
             SaveIncrementalFromMemory(epdf, path, &save_opts);
         } else {
-            SavePdfFile(ctx, epdf->pdfdoc, path, &save_opts);
+            SavePdfFile(ctx, epdf->pdfdoc, path, &save_opts, inPlace ? epdf : nullptr);
         }
 #if IS_DEBUG && OS_WIN && defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
         if (traceWrite) {
@@ -12767,6 +12891,9 @@ EngineBase* CreateEngineMupdfFromFile(Str path, FileType kind, int displayDPI, P
 
 // Retained input gets a disk version only if the path still holds those bytes.
 static void SetDataSourceVersion(EngineMupdf* engine, Str data, Str path) {
+#if OS_WIN
+    auto before = file::GetVersion(path);
+#endif
     i64 size = 0;
     FILETIME modified{};
     if (len(path) == 0 || !file::GetSizeAndTime(path, &size, &modified) || size != len(data)) {
@@ -12778,6 +12905,11 @@ static void SetDataSourceVersion(EngineMupdf* engine, Str data, Str path) {
     if (same && FileTimeEq(modified, file::GetModificationTime(path))) {
         engine->fileSizeAtLoad = size;
         engine->fileTimeAtLoad = modified;
+#if OS_WIN
+        if (before == file::GetVersion(path)) {
+            engine->sourceVersion = before;
+        }
+#endif
     }
 }
 
@@ -12786,7 +12918,7 @@ EngineBase* CreateEngineMupdfFromData(Str data, Str nameHint, PasswordUI* pwdUI,
     engine->sourceRetained = true;
     engine->SetFilePath(path);
     SetDataSourceVersion(engine, data, path);
-    fz_stream* stm = FzStreamFromData(engine->Ctx(), (u8*)data.s, data.len);
+    fz_stream* stm = FzStreamFromData(engine->Ctx(), (u8*)data.s, data.len, len(path) ? &engine->fileBytes : nullptr);
     if (!engine->LoadFromStream(stm, nameHint, pwdUI) || !engine->FinishLoading()) {
         SafeEngineRelease(&engine);
         return nullptr;
@@ -12796,10 +12928,11 @@ EngineBase* CreateEngineMupdfFromData(Str data, Str nameHint, PasswordUI* pwdUI,
 
 #if OS_WIN && defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
 // The stream owns its duplicate handle, so the editor can outlive its PDFium owner.
-EngineBase* CreateEngineMupdfFromHandle(HANDLE file, Str path, PasswordUI* pwdUI) {
+EngineBase* CreateEngineMupdfFromHandle(HANDLE file, Str path, PasswordUI* pwdUI, const file::Version& version) {
     auto* engine = new EngineMupdf();
     engine->sourceRetained = true;
     engine->SetFilePath(path);
+    engine->sourceVersion = version;
     LARGE_INTEGER size{};
     FILETIME modified{};
     if (GetFileSizeEx(file, &size) && GetFileTime(file, nullptr, nullptr, &modified)) {

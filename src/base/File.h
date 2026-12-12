@@ -109,6 +109,20 @@ bool WriteAll(FileHandle, Str data);
 bool Flush(FileHandle);
 
 #if OS_WIN
+struct Version {
+    u64 volume = 0;
+    u64 id = 0;
+    i64 size = -1;
+    i64 writeTime = 0;
+    i64 changeTime = 0;
+
+    bool SameFile(const Version&) const;
+    bool operator==(const Version&) const;
+};
+
+Version GetVersion(FileHandle);
+Version GetVersion(Str path);
+bool RenameHandle(FileHandle, Str newPath);
 FileHandle DupHandle(FileHandle);
 bool ReadAt(FileHandle, u64 offset, void* data, u32 count);
 #endif

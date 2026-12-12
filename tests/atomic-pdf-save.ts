@@ -8,6 +8,8 @@ import {
   readdirSync,
   renameSync,
   rmSync,
+  statSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -32,6 +34,7 @@ import {
   launchControlled,
   pressEnter,
   sendCommand,
+  sendCommandSync,
   waitToolWindow,
 } from "./win-automation.ts";
 import {
@@ -368,8 +371,93 @@ async function checkQueuedInput(engine: string, action: "save-result" | "save-co
   );
 }
 
+async function checkConflict(engine: string, change: "replace" | "same-time" | "late" | "retry"): Promise<void> {
+  const dir = mkdtempSync(tmpPath("pdf-save-conflict-"));
+  const source = join(dir, "source.pdf");
+  const copy = join(dir, "copy.pdf");
+  const writeRelease = join(dir, "write-release");
+  const log = join(dir, "app.log");
+  const original = copySource(0, true);
+  const edit = "RECOVERED ANNOTATION";
+  const stamp = new Date("2020-01-01T00:00:00Z");
+  writeFileSync(join(dir, SETTINGS_FILE), "ReloadModifiedDocuments = false\n");
+  writeFileSync(source, original);
+  utimesSync(source, stamp, stamp);
+  await withControlledSumatra(
+    EXE,
+    async (client, proc) => {
+      await client.waitForRenderIdle();
+      const probe = (action: string, ...args: string[]) =>
+        client.request(ControlCommand.TestCurrentPdf, [action, ...args]);
+      const edited = await probe("set-annot-contents", edit);
+      assert.match(String(edited[1]), /changed=1/);
+      let external = original;
+      const pending = change === "late" ? probe("save-result") : undefined;
+      if (pending) await pollUntil(() => readFileSync(log, "utf8").includes("TestPdfWrite: waiting"), Boolean);
+      if (change === "replace" || change === "late") {
+        const replacement = join(dir, "replacement.pdf");
+        external = Buffer.from(makeTextPdf("EXTERNAL DOCUMENT IS STILL HERE"));
+        assert.notEqual(external.length, original.length);
+        writeFileSync(replacement, external);
+        renameSync(replacement, source);
+        if (pending) writeFileSync(writeRelease, "");
+      } else if (change === "same-time") {
+        const before = statSync(source, { bigint: true });
+        external = Buffer.from(original.toString("latin1").replace("COPIED SOURCE", "REVISED INPUT"), "latin1");
+        writeFileSync(source, external);
+        utimesSync(source, stamp, stamp);
+        const after = statSync(source, { bigint: true });
+        assert.equal(after.mtimeNs, before.mtimeNs);
+        assert.equal(after.size, before.size);
+        assert.equal(after.ino, before.ino);
+      } else {
+        chmodSync(source, 0o444);
+      }
+      try {
+        assert.match(String((await (pending ?? probe("save-result")))[1]), /^saved=0/);
+        assert.deepEqual(readFileSync(source), external);
+        if (change !== "retry") {
+          assert.match(String((await probe("save-result"))[1]), /^saved=0.*Save changes to a new PDF/);
+          const frame = await waitForTopWindow(proc.pid!, FRAME_CLASS);
+          await client.request(ControlCommand.TestSaveFileName, [source.toUpperCase()]);
+          sendCommandSync(frame, cmdId("CmdSaveAnnotationsNewFile"));
+          assert.deepEqual(readFileSync(source), external);
+          await client.request(ControlCommand.TestSaveFileName, [copy]);
+          sendCommandSync(frame, cmdId("CmdSaveAnnotationsNewFile"));
+          assert.match(readFileSync(copy, "latin1"), /RECOVERED ANNOTATION/);
+          assert.deepEqual(readFileSync(source), external);
+        }
+      } finally {
+        if (change === "retry") chmodSync(source, 0o666);
+      }
+      if (change === "retry") {
+        assert.match(String((await probe("save-result"))[1]), /^saved=1/);
+        await client.waitForRenderIdle();
+        const next = await probe("set-annot-contents", "SECOND SAVE");
+        assert.match(String(next[1]), /before='RECOVERED ANNOTATION'/);
+        assert.match(String((await probe("save-result"))[1]), /^saved=1/);
+      }
+    },
+    ["-appdata", dir, "-log-to-file", log, source],
+    {
+      env: {
+        ...process.env,
+        SOLOKPDF_ENGINE: engine,
+        SOLOKPDF_TEST_PDF_WRITE_RELEASE: change === "late" ? writeRelease : "",
+      },
+    },
+  );
+  console.log(`${engine}-${change}: save protection verified`);
+}
+
 export async function testit(): Promise<void> {
   if (USE_NG) return;
+  if (process.argv.includes("--conflicts-only")) {
+    for (const engine of ["pdfium", "mupdf"]) {
+      for (const change of ["replace", "same-time", "late", "retry"] as const) await checkConflict(engine, change);
+    }
+    return;
+  }
   if (process.argv.includes("--pdf-tools-only")) return checkPdfTools();
   if (process.argv.includes("--queued-input-only")) {
     for (const engine of ["pdfium", "mupdf"]) {

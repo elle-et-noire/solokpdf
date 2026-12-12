@@ -725,6 +725,7 @@ class EnginePdfium : public EngineBase {
     bool pageTimerArmed = false;
     AtomicBool pageTimerClosing = 0;
     HANDLE file = INVALID_HANDLE_VALUE;
+    file::Version sourceVersion{};
     // fileData views fileBytes, which clones share
     PdfiumFileBytes* fileBytes = nullptr;
     Str fileData;
@@ -2340,6 +2341,7 @@ class EnginePdfium : public EngineBase {
                 return false;
             }
             access.m_FileLen = (unsigned long)size.QuadPart;
+            sourceVersion = source ? source->sourceVersion : file::GetVersion(file);
             if (!source && size.QuadPart < kMaxMemoryFileSize && !ReadIntoMemory()) {
                 *error = StrL("PDFium file read failed.");
                 return false;
@@ -2833,7 +2835,7 @@ class EnginePdfium : public EngineBase {
         if (!forceFailure) {
             res = fileData.s
                       ? CreateEngineMupdfFromData(fileData, StrL("file.pdf"), &pwdUI, dataBacked ? Str{} : FilePath())
-                      : CreateEngineMupdfFromHandle(file, FilePath(), &pwdUI);
+                      : CreateEngineMupdfFromHandle(file, FilePath(), &pwdUI, sourceVersion);
         }
         profile.Mark(StrL("loaded"));
         if (!res) {
