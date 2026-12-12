@@ -404,22 +404,8 @@ static void TabsContextMenu(TabsCtrl* tabsCtrl, VirtMouseEvent* ev) {
     Vec<WindowTab*> toCloseLeft;
     CollectTabsToClose(win, tabUnderMouse, toCloseOther, toCloseRight, toCloseLeft);
 
-    DisplayModel* dmTab = tabUnderMouse->AsFixed();
-    EngineBase* tabEngine = dmTab ? dmTab->GetEngine() : nullptr;
-
-    // Build the command context for the tab under the mouse, which may differ
-    // from the current tab that NewAppCommandCtx() keys off. Without a context
-    // command availability is evaluated against an empty (no-document) state,
-    // which removes almost every item (leaving only "Restore Tab Group").
     BuildMenuCtx* ctx = NewBuildMenuCtx(tabUnderMouse);
-    ctx->tab = tabUnderMouse;
-    ctx->isDocLoaded = true; // tabUnderMouse is a real (non-about) document tab
-    ctx->filePath = tabUnderMouse->filePath;
-    ctx->supportsAnnots = EngineSupportsAnnotations(tabEngine);
-    ctx->hasUnsavedAnnotations = EngineHasUnsavedAnnotations(tabEngine);
-    ctx->canCloseOtherTabs = len(toCloseOther) > 0;
-    ctx->canCloseTabsToRight = len(toCloseRight) > 0;
-    ctx->canCloseTabsToLeft = len(toCloseLeft) > 0;
+    bool hasUnsavedAnnotations = ctx->hasUnsavedAnnotations;
 
     HMENU popup = BuildMenuFromDef(menuDefContextTab, CreatePopupMenu(), ctx);
 #ifdef SOLOKPDF_PDFIUM
@@ -447,7 +433,7 @@ static void TabsContextMenu(TabsCtrl* tabsCtrl, VirtMouseEvent* ev) {
     // the save/discard items only make sense when the document has unsaved
     // changes (e.g. filled form fields, added annotations); otherwise remove
     // them, then clean up the separator they leave behind
-    if (!EngineHasUnsavedAnnotations(tabEngine)) {
+    if (!hasUnsavedAnnotations) {
         DeleteMenu(popup, CmdSaveAnnotations, MF_BYCOMMAND);
         DeleteMenu(popup, CmdSaveAnnotationsNewFile, MF_BYCOMMAND);
         DeleteMenu(popup, CmdDiscardChanges, MF_BYCOMMAND);

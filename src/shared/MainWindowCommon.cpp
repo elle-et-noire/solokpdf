@@ -177,10 +177,12 @@ bool HasOpenedDocuments(MainWindow* win) {
     return false;
 }
 
+static AppCommandCtx NewCommandCtx(MainWindow* win, WindowTab* tab, const Point* cursorPos);
+
 BuildMenuCtx* NewBuildMenuCtx(WindowTab* tab) {
     auto* ctx = new AppCommandCtx;
     if (tab && tab->win) {
-        *ctx = NewAppCommandCtx(tab->win);
+        *ctx = NewCommandCtx(tab->win, tab, nullptr);
     } else if (tab) {
         ctx->tab = tab;
     }
@@ -190,7 +192,7 @@ BuildMenuCtx* NewBuildMenuCtx(WindowTab* tab) {
 BuildMenuCtx* NewBuildMenuCtx(WindowTab* tab, Point pt) {
     auto* ctx = new AppCommandCtx;
     if (tab && tab->win) {
-        *ctx = NewAppCommandCtx(tab->win, pt);
+        *ctx = NewCommandCtx(tab->win, tab, &pt);
     } else if (tab) {
         ctx->tab = tab;
     }
@@ -473,14 +475,18 @@ static void FillUnderCursor(AppCommandCtx& ctx, MainWindow* win, DisplayModel* d
     }
 }
 
+static bool TabCanSaveTrimmed(WindowTab* tab) {
+    DisplayModel* dm = tab ? tab->AsFixed() : nullptr;
+    return dm && (!dm->GetUserCrop().IsEmpty() || dm->GetTrimEmptyMargins()) && IsPdfDoc(tab);
+}
+
 bool CanSaveTrimmedPages(MainWindow* win) {
-    DisplayModel* dm = win ? win->AsFixed() : nullptr;
-    return dm && (!dm->GetUserCrop().IsEmpty() || dm->GetTrimEmptyMargins()) && IsPdfDoc(win->CurrentTab());
+    return TabCanSaveTrimmed(win ? win->CurrentTab() : nullptr);
 }
 
 // cursorPos: the canvas point of a context menu or the palette; null for the
 // toolbar and menu bar, which have nothing under the cursor
-static AppCommandCtx NewCommandCtx(MainWindow* win, const Point* cursorPos) {
+static AppCommandCtx NewCommandCtx(MainWindow* win, WindowTab* tab, const Point* cursorPos) {
     AppCommandCtx ctx;
     ctx.win = win;
     ctx.cursorPos = cursorPos ? *cursorPos : Point{};
@@ -488,8 +494,11 @@ static AppCommandCtx NewCommandCtx(MainWindow* win, const Point* cursorPos) {
         return ctx;
     }
 
-    ctx.tab = win->CurrentTab();
-    ctx.isDocLoaded = win->IsDocLoaded();
+    ctx.tab = tab;
+    bool isCurrent = tab == win->CurrentTab();
+    DocController* ctrl = tab ? tab->ctrl : nullptr;
+    DisplayModel* dm = tab ? tab->AsFixed() : nullptr;
+    ctx.isDocLoaded = ctrl != nullptr;
     ctx.filePath = ctx.tab ? ctx.tab->filePath : Str();
     ctx.isHexTab = ctx.tab && ctx.tab->IsHexTab();
     ctx.hasOpenDocuments = HasOpenedDocuments(win);
@@ -499,7 +508,7 @@ static AppCommandCtx NewCommandCtx(MainWindow* win, const Point* cursorPos) {
         ctx.autoScrollOn = ctx.tab->autoScroll.on;
         ctx.readingBarOn = ctx.tab->readingBar.on;
         ctx.isChm = ctx.tab->AsBrowser();
-        Str currentPath = win->ctrl ? win->ctrl->GetFilePath() : ctx.filePath;
+        Str currentPath = ctrl ? ctrl->GetFilePath() : ctx.filePath;
         ctx.isMarkdown = str::EndsWithI(currentPath, StrL(".md")) || str::EndsWithI(currentPath, StrL(".markdown"));
         EngineBase* engine = ctx.tab->GetEngine();
         ctx.isCbx = engine && engine->kind == kindEngineComicBooks;
@@ -509,7 +518,7 @@ static AppCommandCtx NewCommandCtx(MainWindow* win, const Point* cursorPos) {
         ctx.engineKind = ctx.tab->GetEngineType();
         ctx.engineHasErrors = engine && engine->HasErrors();
 #ifndef DISABLE_DOCUMENT_RESTRICTIONS
-        ctx.allowsPrinting = !win->AsFixed() || (engine && engine->AllowsPrinting());
+        ctx.allowsPrinting = !dm || (engine && engine->AllowsPrinting());
 #endif
         ctx.isPdf = IsPdfDoc(ctx.tab);
         if (ctx.isPdf && engine) {
@@ -527,16 +536,15 @@ static AppCommandCtx NewCommandCtx(MainWindow* win, const Point* cursorPos) {
     ctx.claudeInstalled = IsBackendInstalled(AIChatBackend::Claude);
     ctx.codexInstalled = IsBackendInstalled(AIChatBackend::Codex);
     ctx.antiGravityInstalled = IsBackendInstalled(AIChatBackend::AntiGravity);
-    ctx.hasSelection = ctx.isDocLoaded && ctx.tab && win->showSelection && ctx.tab->selectionOnPage;
+    ctx.hasSelection = isCurrent && ctx.isDocLoaded && win->showSelection && tab->selectionOnPage;
     FillAppCommandCtx(ctx, win);
 
-    if (ctx.isDocLoaded && win->ctrl) {
-        ctx.isSinglePage = IsSingle(win->ctrl->GetDisplayMode());
-        ctx.pageCount = win->ctrl->PageCount();
-        ctx.hasToc = win->ctrl->HasToc();
+    if (ctrl) {
+        ctx.isSinglePage = IsSingle(ctrl->GetDisplayMode());
+        ctx.pageCount = ctrl->PageCount();
+        ctx.hasToc = ctrl->HasToc();
     }
 
-    DisplayModel* dm = win->AsFixed();
     if (dm) {
         ctx.isFixedPage = true;
         EngineBase* engine = dm->GetEngine();
@@ -544,7 +552,7 @@ static AppCommandCtx NewCommandCtx(MainWindow* win, const Point* cursorPos) {
         ctx.hasDrawnRectSelection = ctx.hasSelection && IsDrawnRectSelection(win);
         ctx.supportsAnnots = EngineSupportsAnnotations(engine);
         ctx.hasUnsavedAnnotations = EngineHasUnsavedAnnotations(engine);
-        ctx.hasTrimmedPages = CanSaveTrimmedPages(win);
+        ctx.hasTrimmedPages = TabCanSaveTrimmed(tab);
         ctx.hasRedactMarks = EngineHasRedactMarksNoWait(engine);
         ctx.hasUserRedactMarks = EngineHasUserRedactMarks(engine);
         ctx.canUndo = EngineCanUndoRedo(engine, UndoDir::Undo, EngineWait::NoWait);
@@ -565,9 +573,9 @@ static AppCommandCtx NewCommandCtx(MainWindow* win, const Point* cursorPos) {
 }
 
 AppCommandCtx NewAppCommandCtx(MainWindow* win) {
-    return NewCommandCtx(win, nullptr);
+    return NewCommandCtx(win, win ? win->CurrentTab() : nullptr, nullptr);
 }
 
 AppCommandCtx NewAppCommandCtx(MainWindow* win, Point cursorPos) {
-    return NewCommandCtx(win, &cursorPos);
+    return NewCommandCtx(win, win ? win->CurrentTab() : nullptr, &cursorPos);
 }

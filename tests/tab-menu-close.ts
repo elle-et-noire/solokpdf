@@ -37,12 +37,13 @@ export async function testit(): Promise<void> {
   const dir = tmpPath("tab-menu-close");
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
-  const pdfs = [join(dir, "a.pdf"), join(dir, "b.pdf")];
-  for (const p of pdfs) {
-    writeFileSync(p, makePdf(2, 601, 0, 0), "latin1");
-  }
+  const first = "a.pdf";
+  const second = APP_NAME === "SolokPDF" ? "b.txt" : "b.pdf";
+  const files = [join(dir, first), join(dir, second)];
+  writeFileSync(files[0]!, makePdf(2, 601, 0, 0), "latin1");
+  writeFileSync(files[1]!, second.endsWith(".txt") ? "A plain text document\n" : makePdf(2, 601, 0, 0), "latin1");
 
-  const { proc, client, frame } = await launchControlled(pdfs);
+  const { proc, client, frame } = await launchControlled(files);
   try {
     await client.waitForRenderIdle();
     const tabs = findChildByClass(frame, "SumatraTabsCtrlClass");
@@ -70,15 +71,15 @@ export async function testit(): Promise<void> {
         const left = rows.slice(0, idx).reduce((sum, row) => sum + Number(row[1]), 0);
         return openAt(left + Math.floor(Number(rows[idx]![1]) / 2));
       };
-      if (!getWindowText(frame).includes("b.pdf")) {
-        throw new Error("tab-menu-close: expected inactive a.pdf and active b.pdf");
+      if (!getWindowText(frame).includes(second)) {
+        throw new Error(`tab-menu-close: expected inactive ${first} and active ${second}`);
       }
       const move = await openTabMenu("a.pdf");
       if (!choosePopupCommand(move, cmdId("CmdMoveTabRight"))) throw new Error("inactive tab has no Move Right action");
-      await pollUntil(tabRows, (raw) => raw.indexOf("b.pdf") < raw.indexOf("a.pdf"), {
+      await pollUntil(tabRows, (raw) => raw.indexOf(second) < raw.indexOf(first), {
         error: "Move Right did not move the clicked tab",
       });
-      if (!getWindowText(frame).includes("b.pdf")) throw new Error("moving an inactive tab activated it");
+      if (!getWindowText(frame).includes(second)) throw new Error("moving an inactive tab activated it");
 
       const reload = await openTabMenu("a.pdf");
       if (!choosePopupCommand(reload, cmdId("CmdReloadDocument"))) throw new Error("inactive tab has no Reload action");
@@ -93,7 +94,7 @@ export async function testit(): Promise<void> {
       sendMessage(frame, WM_COMMAND, cmdId("CmdPrevTab"), 0);
       await pollUntil(
         () => getWindowText(frame),
-        (text) => text.includes("b.pdf"),
+        (text) => text.includes(second),
       );
 
       const inactiveMenu = await openTabMenu("a.pdf");
@@ -105,7 +106,7 @@ export async function testit(): Promise<void> {
       ) {
         throw new Error("tab-menu-close: no first Close item on inactive tab");
       }
-      await pollUntil(tabRows, (raw) => !raw.includes("a.pdf") && raw.includes("b.pdf"), {
+      await pollUntil(tabRows, (raw) => !raw.includes(first) && raw.includes(second), {
         timeoutMs: 2000,
         error: "tab-menu-close: Close did not act on the inactive tab",
       });
