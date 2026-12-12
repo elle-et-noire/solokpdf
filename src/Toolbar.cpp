@@ -364,10 +364,8 @@ static void RestoreYielded(ToolbarVirt* tb, int idx);
 void ToolbarUpdateStateForWindow(MainWindow* win, bool setButtonsVisibility) {
     int n = TotalButtonsCount();
     bool visibilityChanged = false;
-    // One command ctx for the whole pass. Building it per button used to call
-    // HasToc() (and page hit-testing) once per toolbar item during load.
-    auto* ctx = NewBuildMenuCtx(win->CurrentTab());
-    AutoCall delCtx(DeleteBuildMenuCtx, ctx);
+    // Home needs the window's command state even before it has a tab.
+    auto ctx = NewAppCommandCtx(win);
     // sets every button's visibility from where they'd be with room;
     // FitAnnotationTools() yields them again
     if (setButtonsVisibility && win->toolbarVirt) {
@@ -385,9 +383,9 @@ void ToolbarUpdateStateForWindow(MainWindow* win, bool setButtonsVisibility) {
         // separators are always drawn. Which ones to drop is decided below,
         // by position, not by command availability.
         if (setButtonsVisibility && cmdId != WarningMsgId && cmdId != 0) {
-            bool hide = !IsCmdAvailable(win, cmdId, ctx);
+            bool hide = !IsCmdAvailable(win, cmdId, &ctx);
             docShown[i] = !hide;
-            if (home && (cmdId == PageInfoId || !IsCmdEnabled(win, cmdId, ctx))) {
+            if (home && (cmdId == PageInfoId || !IsCmdEnabled(win, cmdId, &ctx))) {
                 hide = true;
             }
             visibilityChanged |= SetToolbarButtonHiddenByIdx(win, i, hide);
@@ -395,7 +393,7 @@ void ToolbarUpdateStateForWindow(MainWindow* win, bool setButtonsVisibility) {
         if (!HasToolbarButtonContent(tb)) {
             continue;
         }
-        bool isEnabled = IsCmdEnabled(win, cmdId, ctx);
+        bool isEnabled = IsCmdEnabled(win, cmdId, &ctx);
         SetToolbarButtonEnabledByIdx(win, i, isEnabled);
 
         if (cmdId == CmdToggleReadAloud || cmdId == CmdPauseReadAloud) {
@@ -412,7 +410,7 @@ void ToolbarUpdateStateForWindow(MainWindow* win, bool setButtonsVisibility) {
         }
     }
 
-    bool showPdfAnnotationsToolbar = ctx->supportsAnnots && !home;
+    bool showPdfAnnotationsToolbar = ctx.supportsAnnots && !home;
     // During a placement only its own tool stays enabled (ADR-026): the other
     // tools and their color drop-downs would act mid-placement.
     int placingCmdId = IsPlacingAnnotation(win) ? OriginalCommandId(win->annotPlacement.cmdId) : 0;
@@ -428,11 +426,11 @@ void ToolbarUpdateStateForWindow(MainWindow* win, bool setButtonsVisibility) {
         bool colorButton = bi.cmdId == AnnotColorMenuId;
         CommandVisibility v = CommandVisibility::Show;
         if (!colorButton) {
-            v = GetCommandVisibility(bi.cmdId, *ctx, CommandSurface::Toolbar);
+            v = GetCommandVisibility(bi.cmdId, ctx, CommandSurface::Toolbar);
         }
         bool remove = CommandShouldRemove(v);
         // ADR-031
-        if (bi.cmdId == CmdSaveAnnotations && !ctx->hasUnsavedAnnotations) {
+        if (bi.cmdId == CmdSaveAnnotations && !ctx.hasUnsavedAnnotations) {
             remove = true;
         }
         annotVisibilityChanged |= SetPdfAnnotationButtonHiddenByIdx(win, i, remove);

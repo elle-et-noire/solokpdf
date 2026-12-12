@@ -2346,9 +2346,12 @@ void HomeTipCtrl::Sync(const Rect& rcTip, const Rect& rcText) {
 
 static Rect HomeEntryRect(const ThumbnailLayout& t);
 
+constexpr int kHomeCornerButtonDip = 18;
+constexpr int kHomeCloseHoverPadDip = 2;
+
 // the ✕ sits in the top-right corner of the thumbnail (top-left in RTL)
 static Rect HomeCloseBtnRectForThumb(const Rect& thumb) {
-    int sz = DpiScale(18);
+    int sz = DpiScale(kHomeCornerButtonDip);
     int margin = DpiScale(5);
     int bx = IsUIRtl() ? (thumb.x + margin) : (thumb.x + thumb.dx - sz - margin);
     int by = thumb.y + margin;
@@ -2492,7 +2495,8 @@ void HomeEntryCtrl::Paint(VirtPaintCtx& ctx) {
     // ctx.clip is the entries band (vwfClipChildren on the parent): an entry
     // scrolled partially out must not paint over the header / tip band
     gfx->PushClip(ctx.clip);
-    if (HomePageIsListView()) {
+    bool listView = HomePageIsListView();
+    if (listView) {
         if (isSelected || isHovered) {
             gfx->FillRoundedRect(HomeSelectionOutlineRect(*t), 4, backgroundColor);
         }
@@ -2506,9 +2510,15 @@ void HomeEntryCtrl::Paint(VirtPaintCtx& ctx) {
         Color ink = ThemeInkOn(pageBg);
         pinBtn->thumbnailInk = ink;
         closeBtn->SetColor(kColCloseX, ink);
-        closeBtn->SetColor(kColCloseXHover, ink);
+        backgroundColor = pageBg;
     }
     gfx->PopClip();
+
+    // Match the tab's soft circle on the row or thumbnail under the button.
+    auto* button = listView ? removeBtn : closeBtn;
+    Color hover = ThemeUsesHighContrastColors() ? ThemeHoverColorOn(backgroundColor) : AccentColor(backgroundColor, 10);
+    button->SetColor(kColCloseCircleHover, hover);
+    button->SetColor(kColCloseXHover, ThemeInkOn(hover));
 }
 
 HomeEntryCtrl* HomeEntriesCtrl::EntryAt(int idx) {
@@ -2536,7 +2546,6 @@ void HomeEntriesCtrl::SetEntryCount(int n) {
         e->onClick = MkFunc1(HomeEntryOpenClicked, win);
 
         e->closeBtn = new VirtCloseButton();
-        e->closeBtn->SetColor(kColCloseCircleHover, kColorTransparent);
         e->closeBtn->onClick = MkFunc1(HomeForgetEntryClicked, win);
         e->closeBtn->visibility = Visibility::Collapse;
         e->AddChild(e->closeBtn);
@@ -2951,6 +2960,8 @@ static void HomePageSyncChrome(HomePageLayout& l) {
     int nEntries = len(cache.thumbs);
     entries->SetEntryCount(nEntries);
     bool listView = HomePageIsListView();
+    int hoverPad = DpiScale(kHomeCloseHoverPadDip);
+    int closeCircleDx = DpiScale(kHomeCornerButtonDip) + 2 * hoverPad;
     for (int i = 0; i < nEntries; i++) {
         ThumbnailLayout& t = cache.thumbs[i];
         HomeEntryCtrl* e = entries->EntryAt(i);
@@ -2964,6 +2975,8 @@ static void HomePageSyncChrome(HomePageLayout& l) {
         e->SetBounds(rc);
         if (listView) {
             e->removeBtn->visibility = Visibility::Visible;
+            int inset = std::max(0, (t.rcListRemove.dx - closeCircleDx) / 2);
+            e->removeBtn->padding = {inset, inset, inset, inset};
             e->removeBtn->SetBounds(t.rcListRemove);
             e->pinBtn->onThumbnail = false;
             e->pinBtn->SetBounds(t.rcListPin);
@@ -2973,7 +2986,9 @@ static void HomePageSyncChrome(HomePageLayout& l) {
             e->pinBtn->SetBounds(HomePinRectForThumb(rc.Intersect(l.rcThumbsArea)));
             // relative to the on-screen part of the entry, so the ✕ stays
             // visible on a thumbnail scrolled half-way out of the band
-            e->closeBtn->SetBounds(HomeCloseBtnRectForThumb(rc.Intersect(l.rcThumbsArea)));
+            Rect close = HomeCloseBtnRectForThumb(rc.Intersect(l.rcThumbsArea));
+            close.Inflate(hoverPad, hoverPad);
+            e->closeBtn->SetBounds(close);
         }
     }
     entries->UpdateCloseBtnVisibility();

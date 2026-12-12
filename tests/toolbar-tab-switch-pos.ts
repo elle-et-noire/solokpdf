@@ -7,7 +7,7 @@
 
 import { existsSync } from "node:fs";
 import { ControlCommand, withControlledSumatra } from "./control.ts";
-import { cmdId, EXE, runStandalone, USE_NG, writeAppdata } from "./util.ts";
+import { APP_NAME, cmdId, EXE, runStandalone, USE_NG, writeAppdata } from "./util.ts";
 import { sleep } from "./winapi.ts";
 
 function parseToolbarX(layoutOutput: string): number {
@@ -69,7 +69,26 @@ async function waitHiddenTabGoToPage(client: { hiddenTabGoToPage: () => Promise<
   throw lastErr instanceof Error ? lastErr : new Error(String(lastErr));
 }
 
+async function checkHomeChatButton(): Promise<void> {
+  const appdata = writeAppdata("toolbar-startup-home", "NoHomeTab = true\nRestoreSession = false\n");
+  await withControlledSumatra(
+    EXE,
+    async (client) => {
+      const chat = cmdId("CmdToggleAIChat");
+      const [, startup] = await client.request(ControlCommand.TestToolbarButtons, []);
+      await client.request(ControlCommand.TestInvokeCommand, ["CmdNewTab"]);
+      const [, newTab] = await client.request(ControlCommand.TestToolbarButtons, []);
+      if (homeButtons(String(startup)).shown(chat) !== homeButtons(String(newTab)).shown(chat)) {
+        throw new Error(`AI Chat visibility differs between startup and a new Home tab:\n${startup}\n${newTab}`);
+      }
+    },
+    ["-appdata", appdata, "-window-pos", "1280x640@100x100"],
+  );
+}
+
 export async function testit(): Promise<void> {
+  if (APP_NAME === "SolokPDF") await checkHomeChatButton();
+
   const mobi = "C:\\Users\\kjk\\OneDrive\\!sumatra\\1000.mobi";
   const docPath = existsSync(mobi) ? mobi : "tests/issue-5846.epub";
   const cmdOpen = cmdId("CmdOpenFile");
