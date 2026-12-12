@@ -301,7 +301,6 @@ function sumatrapdf_files()
     "GoToPageDialog.*",
     "InverseSearchDialog.*",
     "SumatraPDFWebDialog.*",
-    "SettingsDialog.*",
     "AppSettings.*",
     "PagePosition.*",
     "AppDecisions.cpp",
