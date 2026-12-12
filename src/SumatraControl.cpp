@@ -4019,6 +4019,24 @@ static void ExecuteControlRequest(ControlRequest* req) {
                 AppendTestResult(req, 2, StrL("Chat transcript unavailable"));
                 break;
             }
+            if (str::Eq(action, StrL("startup-web"))) {
+                MainWindow* win = len(gWindows) > 0 ? gWindows[0] : nullptr;
+                constexpr Str script = StrL(
+                    "(() => {const n=performance.getEntriesByType('navigation')[0];"
+                    "if(document.readyState!=='complete'||!n?.loadEventEnd||typeof replayChat!=='function')return null;"
+                    "const entries=type=>performance.getEntriesByType(type).map(e=>({name:e.name.split('/').at(-1),"
+                    "start:e.startTime,end:e.responseEnd??e.startTime,duration:e.duration}));"
+                    "return {navigation:{responseStart:n.responseStart,responseEnd:n.responseEnd,"
+                    "interactive:n.domInteractive,domReady:n.domContentLoadedEventEnd,load:n.loadEventEnd},"
+                    "marks:entries('mark'),resources:entries('resource'),paint:entries('paint'),"
+                    "math:!!(globalThis.chatMarkdown?.katex&&md?.renderer.rules.math_block)};})()");
+                if (ChatStartupTracing() && win && win->aiChatWebViewReady && win->aiChatWebView &&
+                    win->aiChatWebView->EvalForTest(script, MkFunc1(CompleteChatEval, req))) {
+                    return;
+                }
+                AppendTestResult(req, 2, StrL("Chat startup page unavailable"));
+                break;
+            }
 #endif
 #if IS_DEBUG
             if (str::Eq(StringArg(req, 0), StrL("eval"))) {

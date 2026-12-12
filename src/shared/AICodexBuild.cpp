@@ -37,6 +37,9 @@ static TempStr FindCodexExecutableTemp() {
         return gCodexExecutablePath;
     }
     gCodexExecutableSearched = true;
+#if OS_WIN && !defined(SUMATRA_NG)
+    ChatStartupSpan detection(StrL("codex-executable-search"));
+#endif
 
     StrVec candidates;
     TempStr userProfile = AIChatHomeDirTemp();
@@ -147,6 +150,9 @@ static bool ParseCodexModelsResponse(Str output, CodexCatalog& catalog) {
 // Ask the authenticated Codex CLI for the same model catalog used by its picker.
 // The app-server API is experimental, so every failure leaves the built-in list in use.
 static bool QueryCodexModels(Str exePath, CodexCatalog& catalog) {
+#if !defined(SUMATRA_NG)
+    ChatStartupSpan query(StrL("codex-model-query"));
+#endif
     SECURITY_ATTRIBUTES sa = {sizeof(sa), nullptr, TRUE};
     HANDLE hStdoutRead = nullptr;
     HANDLE hStdoutWrite = nullptr;
@@ -177,8 +183,15 @@ static bool QueryCodexModels(Str exePath, CodexCatalog& catalog) {
 
     PROCESS_INFORMATION pi = {};
     TempStr cmdLine = fmt("%s app-server --stdio", QuoteCmdLineArgTemp(exePath));
-    if (!CreateProcessW(nullptr, CWStrTemp(cmdLine), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, nullptr, &si,
-                        &pi)) {
+#if !defined(SUMATRA_NG)
+    ChatStartupSpan launch(StrL("codex-process-create"));
+#endif
+    BOOL created = CreateProcessW(nullptr, CWStrTemp(cmdLine), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr,
+                                  nullptr, &si, &pi);
+#if !defined(SUMATRA_NG)
+    launch.Finish();
+#endif
+    if (!created) {
         closeHandle(hStdinRead);
         closeHandle(hStdinWrite);
         closeHandle(hStdoutRead);
@@ -194,6 +207,9 @@ static bool QueryCodexModels(Str exePath, CodexCatalog& catalog) {
         "\n"
         "{\"method\":\"initialized\"}\n"
         "{\"method\":\"model/list\",\"id\":2,\"params\":{\"limit\":100,\"includeHidden\":false}}\n");
+#if !defined(SUMATRA_NG)
+    ChatStartupSpan protocol(StrL("codex-model-protocol"));
+#endif
     DWORD nWritten = 0;
     DWORD requestLen = (DWORD)request.len;
     bool wroteRequest = WriteFile(hStdinWrite, request.s, requestLen, &nWritten, nullptr) && nWritten == requestLen;
@@ -221,6 +237,10 @@ static bool QueryCodexModels(Str exePath, CodexCatalog& catalog) {
             }
             output.Append(Str(buf, (int)nRead));
             if (ParseCodexModelsResponse(ToStr(output), catalog)) {
+#if !defined(SUMATRA_NG)
+                protocol.Finish();
+                ChatStartupMark(StrL("codex-model-received"));
+#endif
                 closeHandle(hStdinWrite);
                 TerminateProcess(pi.hProcess, 0);
                 CloseHandle(pi.hProcess);
@@ -234,6 +254,9 @@ static bool QueryCodexModels(Str exePath, CodexCatalog& catalog) {
         }
         SleepInMs(10);
     }
+#if !defined(SUMATRA_NG)
+    protocol.Finish();
+#endif
     closeHandle(hStdinWrite);
     if (WaitForSingleObject(pi.hProcess, 0) == WAIT_TIMEOUT) {
         TerminateProcess(pi.hProcess, 0);
@@ -1173,7 +1196,14 @@ struct CodexBuildProvider : AIChatProvider {
 
     void BuildModelsList(StrVec& models) override {
         // Re-read the CLI-owned cache so a CLI refresh reaches an open viewer.
-        if (!ReadCodexModelsCache(gCodexCatalog)) {
+#if OS_WIN && !defined(SUMATRA_NG)
+        ChatStartupSpan cache(StrL("codex-model-cache"));
+#endif
+        bool cached = ReadCodexModelsCache(gCodexCatalog);
+#if OS_WIN && !defined(SUMATRA_NG)
+        cache.Finish();
+#endif
+        if (!cached) {
             if (!gTriedCodexModels) {
                 gTriedCodexModels = true;
                 TempStr exePath = FindCodexExecutableTemp();

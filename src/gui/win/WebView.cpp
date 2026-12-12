@@ -1543,6 +1543,7 @@ void WebviewWnd::OnControllerReady(ICoreWebView2Controller* controller) {
     // re-register any names bound before the controller was ready
     RebuildBindScript();
     initStarted = true;
+    TraceStartup(StrL("webview-controller-ready"));
     FlushPendingOps();
 
     // honor desiredVisible (SetControllerVisible) so BrowserDocView can create
@@ -2053,6 +2054,7 @@ static void ComHandlerCbHwnd(void* hwndVoid, ICoreWebView2Controller* ctrl) {
         self->FailInit();
         return;
     }
+    self->TraceStartup(StrL("webview-controller-callback"));
     self->OnControllerReady(ctrl);
 }
 
@@ -2078,7 +2080,9 @@ static void CreateControllerWithSharedEnvironment(WebviewWnd* self, WebViewMsgCb
     HWND hwnd = self->hwnd;
     auto fn = MkFunc1<void, ICoreWebView2Controller*>(ComHandlerCbHwnd, (void*)hwnd);
     auto* handler = new webview2_com_handler(hwnd, cb, fn, self->allowClipboardRead);
+    self->TraceStartup(StrL("webview-controller-request"));
     HRESULT hr = gSharedEnvironment->CreateCoreWebView2Controller(self->hwnd, handler);
+    self->TraceStartup(StrL("webview-controller-submit-return"));
     handler->Release();
     if (FAILED(hr)) {
         self->FailInit();
@@ -2163,6 +2167,9 @@ static void OnSharedEnvironmentReady(HRESULT res, ICoreWebView2Environment* env)
     if (gWebViewShuttingDown) {
         return;
     }
+    for (auto* view : gPendingWebviews) {
+        if (view) view->TraceStartup(FAILED(res) || !env ? StrL("webview-env-failed") : StrL("webview-env-ready"));
+    }
     if (FAILED(res) || !env) {
         logf("WebView2: creating environment failed with 0x%x (attempt %d/%d)\n", (int)res, gEnvCreateAttempts,
              kMaxEnvCreateAttempts);
@@ -2215,7 +2222,13 @@ static bool StartSharedEnvironmentCreation() {
     gEnvCreateAttempts++;
     auto options = CreateOfflineEnvironmentOptions();
     auto* envHandler = new webview2_env_handler(OnSharedEnvironmentReady);
+    for (auto* view : gPendingWebviews) {
+        if (view) view->TraceStartup(StrL("webview-env-request"));
+    }
     HRESULT hr = CreateCoreWebView2EnvironmentWithOptions(nullptr, gSharedUserDataFolder.s, options.Get(), envHandler);
+    for (auto* view : gPendingWebviews) {
+        if (view) view->TraceStartup(StrL("webview-env-submit-return"));
+    }
     envHandler->Release();
     if (SUCCEEDED(hr)) {
         return true;
@@ -2252,10 +2265,12 @@ bool WebviewWnd::Embed(WebViewMsgCb& cb) {
         return false;
     }
     initStarted = true;
+    TraceStartup(StrL("webview-embed"));
     wstr::Free(userDataFolder);
     userDataFolder = wstr::Dup(ToWStrTemp(dataDir));
 
     if (gSharedEnvState == SharedWebViewEnvState::Ready && gSharedEnvironment) {
+        TraceStartup(StrL("webview-env-reused"));
         CreateControllerWithSharedEnvironment(this, cb);
         return !initFailed;
     }
@@ -2281,12 +2296,17 @@ bool WebviewWnd::Embed(WebViewMsgCb& cb) {
             return false;
         }
     } else if (gSharedEnvState == SharedWebViewEnvState::Creating) {
+        TraceStartup(StrL("webview-env-joined"));
         if (!wstr::Eq(userDataFolder, gSharedUserDataFolder)) {
             logf("WebviewWnd::Embed: reusing shared WebView2 environment with first dataDir\n");
         }
     }
 
     return true;
+}
+
+void WebviewWnd::TraceStartup(Str stage) {
+    if (events.startupStage) events.startupStage(stage);
 }
 
 void WebviewWnd::OnBrowserMessage(Str msg) {

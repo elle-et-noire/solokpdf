@@ -240,6 +240,7 @@ static AIChatTabState* ReadConversation(Str path, Str id) {
 
 static void LoadConversations() {
     if (gChatConversationsLoaded || !HasPermission(Perm::DiskAccess)) return;
+    ChatStartupSpan profile(StrL("history-read"));
     gChatConversationsLoaded = true;
     DirIter entries(path::JoinTemp(GetAppDataDirTemp(), kChatStore));
     for (auto* entry : entries) {
@@ -307,6 +308,7 @@ void ShutdownAIChatForMainWindow(MainWindow* win) {
 // The chat page with its theme in place: the WebView shows on load, before the
 // theme script runs, and must not show an unthemed frame
 static TempStr ChatPageHtmlTemp(MainWindow* win) {
+    ChatStartupSpan profile(StrL("html-build"));
     AIChatProvider* p = CurrentProvider(win);
     Str scheme = DarkModeScrollBarsAreDark() ? StrL("dark") : StrL("light");
     TempStr css = fmt("%s :root { color-scheme: %s; }", AIChatThemeCssTemp(p ? BgColorForProvider(p) : Str()), scheme);
@@ -314,11 +316,46 @@ static TempStr ChatPageHtmlTemp(MainWindow* win) {
     return str::ReplaceTemp(AIChatHtml(), StrL("<style id='chat-theme'></style>"), style);
 }
 
+static TempStr ChatStartupHtml(Str html) {
+    struct Mark {
+        Str anchor;
+        Str script;
+    };
+    constexpr Mark marks[] = {
+        {StrL("<meta charset='utf-8'>"),
+         StrL("<script>performance.mark('head');addEventListener('load',e=>{"
+              "if(e.target?.getAttribute?.('href')==='chat-math.min.css')performance.mark('css-loaded')},true);"
+              "</script>")},
+        {StrL("<script src='markdown-it.min.js'></script>"),
+         StrL("<script>performance.mark('markdown-loaded')</script>")},
+        {StrL("<script src='chat-markdown.min.js'></script>"),
+         StrL("<script>performance.mark('extensions-loaded')</script>")},
+        {StrL("var chatDiv = document.getElementById('chat');"), StrL("performance.mark('inline-start');")},
+        {StrL("var extensions = globalThis.chatMarkdown;"), StrL("performance.mark('markdown-initialized');")},
+        {StrL("md.renderer.rules.math_block = mathSpan;"), StrL("performance.mark('math-configured');")},
+        {StrL("addEventListener('resize', () => { if (chatAtEnd) restoreChatScroll(null); });"),
+         StrL("performance.mark('inline-ready');")},
+    };
+    str::Builder out;
+    Str rest = html;
+    for (const auto& mark : marks) {
+        int offset = str::IndexOf(rest, mark.anchor);
+        if (offset < 0) return html;
+        int end = offset + len(mark.anchor);
+        out.Append(Str(rest.s, end));
+        out.Append(mark.script);
+        rest = Str(rest.s + end, len(rest) - end);
+    }
+    out.Append(rest);
+    return ToStrTemp(out);
+}
+
 static bool AIChatGetResource(void* ctx, Str path, WebViewResourceResult* res) {
     Str data;
     Str mime;
     if (AIChatPathIs(path, kChatPage)) {
         data = ChatPageHtmlTemp((MainWindow*)ctx);
+        if (ChatStartupTracing()) data = ChatStartupHtml(data);
         mime = StrL("text/html; charset=utf-8");
         res->ownsData = false;
     } else {
@@ -1145,11 +1182,16 @@ static void ApplyAIChatSettingsToUI(MainWindow* win) {
     }
     if (win->aiChatModelCombo) {
         StrVec models;
-        p->BuildModelsList(models);
+        {
+            ChatStartupSpan catalog(StrL("model-catalog"));
+            p->BuildModelsList(models);
+        }
+        ChatStartupSpan settings(StrL("model-settings"));
         Str model = AIChatResolveModel(models, p->GetModel(), p->defaultModel);
         PopulateModelCombo(win, models, model);
         if (p->backend == AIChatBackend::Codex) PopulateEffortCombo(win, p, model);
     }
+    ChatStartupSpan permissions(StrL("permission-settings"));
     if (win->aiChatOptionCombo) {
         CbSetCurrentSelection(win->aiChatOptionCombo, ChatOption(p));
     }
@@ -3809,6 +3851,8 @@ static void OnAIChatWebViewNavigated(void* ctx, Str, bool success) {
     if (!success || !IsMainWindowValidAndNotClosing(win) || !win->aiChatWebView) {
         return;
     }
+    ChatStartupMark(StrL("webview-navigation-complete"));
+    ChatStartupSpan profile(StrL("webview-navigation-ui"));
     win->aiChatWebViewReady = true;
     RelayoutAIChatPanel(win);
     UpdateChatPageTheme(win);
@@ -4115,7 +4159,9 @@ static void EnsureWebViewReady(MainWindow* win) {
     if (!HasWebView()) {
         return;
     }
+    ChatStartupSpan profile(StrL("webview-host-setup"));
     auto* webView = new WebviewWnd();
+    if (ChatStartupTracing()) webView->events.startupStage = ChatStartupMark;
     webView->events.ctx = win;
     webView->events.navigationCompleted = OnAIChatWebViewNavigated;
     webView->events.jsNotify = [](void* ctx, Str method, Str params) {
@@ -4154,7 +4200,10 @@ static void EnsureWebViewReady(MainWindow* win) {
     };
 #endif
     webView->events.navigationStarting = [](void*, Str url, bool newWindow) {
-        if (!newWindow && AIChatPathIs(url, kChatPage)) return true;
+        if (!newWindow && AIChatPathIs(url, kChatPage)) {
+            ChatStartupMark(StrL("webview-navigation-start"));
+            return true;
+        }
         if (str::StartsWithI(url, StrL("https://")) || str::StartsWithI(url, StrL("http://")) ||
             str::StartsWithI(url, StrL("mailto:"))) {
             SumatraLaunchBrowser(url);
@@ -4200,6 +4249,7 @@ static void SetPanelProvider(MainWindow* win, int providerId) {
     if (!p) {
         return;
     }
+    ChatStartupSpan profile(StrL("provider-ui"));
     win->aiChatProvider = providerId;
     CbSetCurrentSelection(win->aiChatProviderCombo, providerId);
     if (p->backend == AIChatBackend::Codex) {
@@ -4591,9 +4641,16 @@ void RunAIChatCommand(MainWindow* win, int cmdId) {
 }
 
 void OnAIChatToggle(MainWindow* win, int providerId) {
+    ChatStartupSpan profile(StrL("panel-command"));
     AIChatProvider* p = GetAIChatProvider(providerId);
-    if (!p || !IsAIChatAvailable() || !win->hwndAiChatBox) return;
-    if (!p->IsInstalled()) {
+    {
+        ChatStartupSpan available(StrL("chat-availability"));
+        if (!p || !IsAIChatAvailable() || !win->hwndAiChatBox) return;
+    }
+    ChatStartupSpan detection(StrL("provider-detection"));
+    bool installed = p->IsInstalled();
+    detection.Finish();
+    if (!installed) {
         AIChatNotInstalledDialogArgs args;
         args.windowTitle = p->TitleTemp();
         args.mainInstruction = p->NotInstalledInstructionTemp();
@@ -4628,6 +4685,7 @@ static void ShowConversation(MainWindow* win) {
     if (!win->hwndAiChatBox || !win->uiState.aiChatVisible) return;
     auto* chat = CurrentChat(win);
     if (!chat) return;
+    ChatStartupSpan profile(StrL("conversation-ui"));
     PopulateSessionCombo(win);
     ShowChatDraft(win);
     WebViewClearChat(win);

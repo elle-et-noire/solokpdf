@@ -11,6 +11,21 @@ struct PlatformFont;
 struct WindowTab;
 struct WebViewResourceResult;
 
+#if OS_WIN && !defined(SUMATRA_NG)
+bool ChatStartupTracing();
+void ChatStartupMark(Str stage);
+
+struct ChatStartupSpan : NonCopyable {
+    explicit ChatStartupSpan(Str stage);
+    ~ChatStartupSpan();
+    void Finish();
+
+  private:
+    Str stage;
+    i64 start = 0;
+};
+#endif
+
 struct AIChatSessionInfo {
     Str sessionId;
     Str display;

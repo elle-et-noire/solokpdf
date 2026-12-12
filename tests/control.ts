@@ -1024,6 +1024,7 @@ export async function withControlledSumatra<T>(
     cwd?: string;
     env?: Record<string, string | undefined>;
     connectTimeoutMs?: number;
+    beforeSpawn?: () => void;
     // let the app place its window, for a test about the window's own size or
     // state (fullscreen, maximized, a remembered position)
     defaultWindowPos?: boolean;
@@ -1042,6 +1043,7 @@ export async function withControlledSumatra<T>(
   // immediately so a verbose ASan dump cannot fill the pipe and stall exit.
   // tests post keys and clicks directly; a held modifier would chord them
   await ensureModifierKeysUp();
+  options.beforeSpawn?.();
   const proc = Bun.spawn([exe, "-for-testing", ...posArgs, "-dbg-control", pipeName, ...extraArgs], {
     stdout: "ignore",
     stderr: "pipe",

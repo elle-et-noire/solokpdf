@@ -60,6 +60,7 @@ struct WebViewEvents {
     void (*copyContextSelection)(void* ctx) = nullptr;
     bool (*canOpenContextLink)(Str url) = nullptr;
     void (*openContextLink)(Str url) = nullptr;
+    void (*startupStage)(Str stage) = nullptr;
 };
 
 struct WebViewResourceProvider {
@@ -104,6 +105,7 @@ struct WebviewWnd : WindowBase {
     HWND Create(const CreateWebViewArgs&);
 
     void Eval(Str js);
+    void TraceStartup(Str stage);
 #if IS_DEBUG || defined(SOLOKPDF_PDFIUM)
     bool EvalForTest(Str js, const Func1<Str>& done);
 #endif

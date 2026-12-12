@@ -19,6 +19,7 @@
 #endif
 #include "base/UITask.h"
 #if OS_WIN
+#include "base/Timer.h"
 #include "base/Win.h"
 #endif
 
@@ -55,6 +56,38 @@
 #include "AIChatCommon.h"
 
 #include "SumatraLog.h"
+
+#if OS_WIN && !defined(SUMATRA_NG)
+bool ChatStartupTracing() {
+#if defined(SOLOKPDF_PDFIUM)
+    if (!gForTesting) return false;
+    static const bool enabled = str::Eq(GetEnvVariableTemp(StrL("SOLOKPDF_CHAT_STARTUP")), StrL("1"));
+    return enabled;
+#else
+    return false;
+#endif
+}
+
+void ChatStartupMark(Str stage) {
+    if (!ChatStartupTracing()) return;
+    i64 tick = TimeGet().QuadPart;
+    logf("chat-startup %s %lld %lld\n", stage, tick, tick);
+}
+
+ChatStartupSpan::ChatStartupSpan(Str stage) : stage(stage) {
+    if (ChatStartupTracing()) start = TimeGet().QuadPart;
+}
+
+ChatStartupSpan::~ChatStartupSpan() {
+    Finish();
+}
+
+void ChatStartupSpan::Finish() {
+    if (!start) return;
+    logf("chat-startup %s %lld %lld\n", stage, start, TimeGet().QuadPart);
+    start = 0;
+}
+#endif
 
 // sumatrapdfrestrict.ini: the AIChat policy, which also needs the internet
 // (the agents talk to their services) and the disk (they run as processes)

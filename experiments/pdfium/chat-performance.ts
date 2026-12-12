@@ -1,5 +1,14 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { release } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { serveChatFixture } from "../../tests/ai-chat-page-text";
@@ -7,11 +16,8 @@ import { chatPdfRows, removeChatPdf, selectChatSession, toggleChatPdfOption } fr
 import { buildCodexMock, chatEdit, findChatPanel } from "../../tests/codex-provider";
 import { ControlCommand, type ControlClient, withControlledSumatra } from "../../tests/control";
 import { APP_NAME, EXE, SETTINGS_FILE, assemblePdf, cmdId, pollUntil } from "../../tests/util";
-import { FRAME_CLASS, sendCommandSync, waitForFrame } from "../../tests/win-automation";
+import { FRAME_CLASS, sendCommandSync } from "../../tests/win-automation";
 import {
-  getClassName,
-  getWindowPid,
-  getWindowRect,
   isWindowVisible,
   processEntries,
   sendCopyDataW,
@@ -20,6 +26,7 @@ import {
   waitForProcessExit,
   windowResponds,
 } from "../../tests/winapi";
+import { chatFrame, measureChatStartup, startupSummary, type StartupTrial } from "./chat-startup-performance";
 import {
   openQpcClock,
   qpcMilliseconds,
@@ -288,6 +295,8 @@ async function main() {
     throw new Error("Use the manually dispatched GitHub-hosted Windows workflow");
 
   const out = resolve(process.argv[2] ?? "out/solok-perf/chat");
+  const mode = process.argv[3] ?? "attachments";
+  if (mode !== "attachments" && mode !== "startup") throw new Error(`Unknown Chat measurement mode: ${mode}`);
   mkdirSync(out, { recursive: true });
   const root = join(out, "fixture");
   const docs = join(root, "pdf");
@@ -295,6 +304,7 @@ async function main() {
   const fixture = pdfFixture();
   const report = {
     status: "incomplete",
+    mode,
     stage: "preflight",
     error: "",
     sha: process.env.GITHUB_SHA,
@@ -312,12 +322,18 @@ async function main() {
     pollMs,
     qpcFrequency: 0,
     series: [] as Series[],
+    startup: [] as StartupTrial[],
   };
   function save() {
     const json = join(out, "results.json");
     writeFileSync(json + ".tmp", JSON.stringify(report, null, 2) + "\n");
     renameSync(json + ".tmp", json);
-    writeFileSync(join(out, "summary.md"), measureSummary(report.status, report.stage, report.series) + "\n");
+    const summary =
+      mode === "startup"
+        ? `# SolokPDF AI Chat startup\n\nStatus: ${report.status} · ${report.stage}\nSHA: ${report.sha ?? "unknown"}\n\n` +
+          startupSummary(report.startup, report.qpcFrequency)
+        : measureSummary(report.status, report.stage, report.series);
+    writeFileSync(join(out, "summary.md"), summary + "\n");
   }
   let server: ReturnType<typeof serveChatFixture> | undefined;
   try {
@@ -350,30 +366,76 @@ async function main() {
       return apiAnswer;
     });
 
-    for (const provider of Object.keys(cases) as Provider[]) {
-      const series: Series = { provider, trials: [] };
-      report.series.push(series);
-      const appdata = join(root, provider, "appdata");
-      const temp = join(root, provider, "temp");
-      const trace = join(out, `${provider}-cli.jsonl`);
-      const mockClock = join(out, `${provider}-mock.log`);
-      const log = join(out, `${provider}-app.log`);
+    async function openFixture(client: ControlClient, frame: number) {
+      if (!sendCopyDataW(frame, ddeOpen, `[Open("${pdf}",0,1,0)]`)) throw new Error("Could not open the generated PDF");
+      await until(
+        () => client.request(ControlCommand.TestCurrentTab),
+        ([status, tab]) => status === 0 && String(tab).toLowerCase().startsWith(`path=${pdf.toLowerCase()} page=`),
+        "Generated PDF did not become current",
+      );
+      await client.waitForRenderIdle();
+    }
+
+    function configure(provider: Provider, name: string) {
+      const appdata = join(root, name, "appdata");
+      const temp = join(root, name, "temp");
+      const trace = join(out, `${name}-cli.jsonl`);
+      const mockClock = join(out, `${name}-mock.log`);
+      const log = join(out, `${name}-app.log`);
+      const aiHome = mode === "startup" ? join(root, name, "home") : home;
+      if (mode === "startup") {
+        const bin = join(aiHome, ".codex", "bin");
+        mkdirSync(bin, { recursive: true });
+        copyFileSync(join(mockBin, "codex.exe"), join(bin, "codex.exe"));
+      }
       const env = {
         ...appEnvironment(),
         TEMP: temp,
         TMP: temp,
-        CODEX_HOME: home,
-        SOLOKPDF_TEST_AI_HOME: home,
+        CODEX_HOME: aiHome,
+        SOLOKPDF_TEST_AI_HOME: aiHome,
         SOLOKPDF_NATIVE_CHAT_TRACE: trace,
         SOLOKPDF_CHAT_PERF_MOCK: mockClock,
-        SOLOKPDF_CHAT_PERF: "1",
+        SOLOKPDF_CHAT_PERF: mode === "attachments" ? "1" : undefined,
+        SOLOKPDF_CHAT_STARTUP: mode === "startup" ? "1" : undefined,
       };
       mkdirSync(temp, { recursive: true });
       seedHistories(appdata, provider);
       writeFileSync(
         join(appdata, SETTINGS_FILE),
-        `RestoreSession = false\nShowStartPage = true\nAIChatSidebarDx = 510\nCustomAI [\n BaseURL = http://127.0.0.1:${server.port}/v1\n Model = fixture\n IncludeCurrentPage = true\n]\n`,
+        `RestoreSession = false\nShowStartPage = true\nAIChatSidebarDx = 510\nCustomAI [\n BaseURL = http://127.0.0.1:${server!.port}/v1\n Model = fixture\n IncludeCurrentPage = true\n]\n`,
       );
+      return { appdata, temp, trace, mockClock, log, env };
+    }
+
+    if (mode === "startup") {
+      await measureChatStartup({
+        exe: expected,
+        cwd: root,
+        frameClass,
+        repetitions,
+        clock,
+        commands: cases,
+        configure,
+        openFixture,
+        trials: report.startup,
+        update: (stage) => {
+          report.stage = stage;
+          save();
+        },
+      });
+      if (sha(readFileSync(pdf)) !== report.fixture.sha256) throw new Error("Generated PDF changed");
+      if (report.startup.some((trial) => !trial.complete))
+        throw new Error("Some planned startup trials failed. See results.json.");
+      report.status = "complete";
+      report.stage = "done";
+      return;
+    }
+
+    for (const provider of Object.keys(cases) as Provider[]) {
+      const series: Series = { provider, trials: [] };
+      report.series.push(series);
+      const { appdata, temp, trace, mockClock, log, env } = configure(provider, provider);
       const seen = new Map<number, ProcessEntry>();
       const checkpoint = (trial: Trial, name: string) => {
         const processes = processEntries();
@@ -402,17 +464,8 @@ async function main() {
         expected,
         async (client, proc) => {
           series.pid = proc.pid;
-          const frame = await waitForFrame(proc.pid);
+          const frame = await chatFrame(proc.pid, frameClass);
           series.window = frame;
-          const rect = getWindowRect(frame);
-          if (
-            !frame ||
-            getClassName(frame) !== frameClass ||
-            getWindowPid(frame) !== proc.pid ||
-            rect.right <= rect.left ||
-            rect.bottom <= rect.top
-          )
-            throw new Error("Invalid frame handle or rectangle");
           await client.waitForHomePainted();
           await client.setNotificationsEnabled(false);
 
@@ -451,15 +504,7 @@ async function main() {
             };
             const select = (panel: number, title: string) => () => selectChatSession(panel, title);
             const spans = (since: bigint) => profileSpans(readText(log), since, ms);
-            const opened = sendCopyDataW(frame, ddeOpen, `[Open("${pdf}",0,1,0)]`);
-            if (!opened) throw new Error("Could not open the generated PDF");
-            await until(
-              () => client.request(ControlCommand.TestCurrentTab),
-              ([status, tab]) =>
-                status === 0 && String(tab).toLowerCase().startsWith(`path=${pdf.toLowerCase()} page=`),
-              "Generated PDF did not become current",
-            );
-            await client.waitForRenderIdle();
+            await openFixture(client, frame);
             if (number === 0) {
               const [status, state] = await client.request(ControlCommand.TestCurrentPdf);
               if (status !== 0 || !/^engine=enginePdfium\b/.test(String(state)))

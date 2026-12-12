@@ -2,6 +2,15 @@ name: SolokPDF AI Chat performance
 
 on:
   workflow_dispatch:
+    inputs:
+      scenario:
+        description: AI Chat measurement scenario
+        type: choice
+        required: true
+        default: attachments
+        options:
+          - attachments
+          - startup
 
 concurrency:
   group: solokpdf-chat-performance
@@ -36,7 +45,8 @@ jobs:
         timeout-minutes: 10
         env:
           SUMATRA_TEST_EXE: ${{ github.workspace }}\out\solokpdf-portable\SolokPDF.exe
-        run: bun experiments/pdfium/chat-performance.ts out/solok-perf/chat
+          CHAT_PERF_SCENARIO: ${{ inputs.scenario }}
+        run: bun experiments/pdfium/chat-performance.ts out/solok-perf/chat $env:CHAT_PERF_SCENARIO
       - name: Publish measurements to Summary
         if: always()
         shell: pwsh
