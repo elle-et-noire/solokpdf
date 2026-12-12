@@ -1941,28 +1941,35 @@ void AIChatTabClosed(MainWindow* win) {
 
 // --- Reader thread ---
 
-struct AIChatImageFiles {
+struct AIChatTurnFiles {
     Str directory;
     StrVec paths;
+    Str textDirectory;
+    StrVec textPaths;
 
-    ~AIChatImageFiles() {
+    ~AIChatTurnFiles() {
         for (Str path : paths) file::Delete(path);
         if (directory) RemoveDirectoryW(ToWStrTemp(directory).s);
         str::Free(directory);
+        for (Str path : textPaths) file::Delete(path);
+        if (textDirectory) RemoveDirectoryW(ToWStrTemp(textDirectory).s);
+        str::Free(textDirectory);
     }
 };
 
 struct AIChatReadThreadCtx {
     HANDLE hReadPipe = nullptr;
     HANDLE process = nullptr;
+    HANDLE job = nullptr;
     AIChatStreamCtx stream;
-    AIChatImageFiles* images = nullptr;
+    AIChatTurnFiles* files = nullptr;
 
     ~AIChatReadThreadCtx() {
         CloseHandle(hReadPipe);
         SafeCloseHandle(&process);
+        SafeCloseHandle(&job);
         str::Free(stream.sessionId);
-        delete images;
+        delete files;
     }
 };
 
@@ -1971,6 +1978,15 @@ static HANDLE DupChatProcess(HANDLE process) {
     HANDLE wait = nullptr;
     DuplicateHandle(self, process, self, &wait, SYNCHRONIZE, FALSE, 0);
     return wait;
+}
+
+static HANDLE DupChatJob(HANDLE job) {
+    HANDLE copy = file::DupHandle(job);
+    return copy == INVALID_HANDLE_VALUE ? nullptr : copy;
+}
+
+static void WaitForChatJob(HANDLE job) {
+    while (job && AIChatGetJobState(job) == AIChatJobState::Running) SleepInMs(20);
 }
 
 static void AIChatReadThread(AIChatReadThreadCtx* ctx) {
@@ -2022,6 +2038,7 @@ static void AIChatReadThread(AIChatReadThreadCtx* ctx) {
         }
         if (!ctx->stream.finished) AIChatPostUpdate(&ctx->stream, AIChatUpdateType::Finished, {});
     }
+    WaitForChatJob(ctx->job);
     delete ctx;
 }
 
@@ -2149,7 +2166,7 @@ struct AIChatPreparedPages {
     str::Builder sources;
     str::Builder imageBlocks;
     StrVec statuses;
-    AIChatImageFiles* files = nullptr;
+    AIChatTurnFiles* files = nullptr;
     int imageCount = 0;
     bool hasPath = false;
     bool hasTextFile = false;
@@ -2229,7 +2246,7 @@ static Str RenderChatPagePng(EngineBase* engine, int pageNo) {
     return png;
 }
 
-static bool SaveChatImage(AIChatImageFiles* files, Str name, Str png) {
+static bool SaveChatImage(AIChatTurnFiles* files, Str name, Str png) {
     if (len(files->directory) == 0) {
         Str id = AIChatGenerateSessionIdTemp();
         Str temp = GetTempDirTemp();
@@ -2247,8 +2264,12 @@ static bool SaveChatImage(AIChatImageFiles* files, Str name, Str png) {
     return true;
 }
 
-static bool AddChatImage(AIChatPreparedPages& out, Str name, Str png) {
-    if (out.files) return SaveChatImage(out.files, name, png);
+static bool AddChatImage(AIChatPromptWriter* writer, Str name, Str png) {
+    auto& out = *writer->prepared;
+    if (writer->stream.providerId == (int)AIChatBackend::Codex) {
+        if (!out.files) out.files = new AIChatTurnFiles();
+        return SaveChatImage(out.files, name, png);
+    }
     AppendClaudeChatImage(out.imageBlocks, png);
     return true;
 }
@@ -2257,10 +2278,9 @@ static bool PreparePastedImages(AIChatPromptWriter* writer, AIChatPastedImages* 
     if (!images) return true;
     if (!writer->prepared) writer->prepared = new AIChatPreparedPages();
     auto& out = *writer->prepared;
-    if (!out.files && writer->stream.providerId == (int)AIChatBackend::Codex) out.files = new AIChatImageFiles();
     int i = 0;
     for (Str png : images->pngs) {
-        if (!AddChatImage(out, fmt("pasted-%d.png", ++i), png)) return false;
+        if (!AddChatImage(writer, fmt("pasted-%d.png", ++i), png)) return false;
         out.imageCount++;
     }
     out.statuses.Append(i == 1 ? StrL("Attached 1 pasted image.") : fmt("Attached %d pasted images.", i));
@@ -2352,7 +2372,7 @@ static void CollectAIChatPages(AIChatPromptWriter* ctx, const AIChatPageJob& job
             if (len(png) > imageBudget || len(png) > kChatMaxImageBytes) {
                 out.statuses.Append(fmt("Page %d image omitted because of the attachment size limit.", pageNo));
             } else if (len(png) == 0 ||
-                       !AddChatImage(out, fmt("pdf-%d-%d.png", documentIndex, pageNo - job.pages.start + 1), png)) {
+                       !AddChatImage(ctx, fmt("pdf-%d-%d.png", documentIndex, pageNo - job.pages.start + 1), png)) {
                 out.statuses.Append(fmt("Page %d image could not be attached.", pageNo));
             } else {
                 imageBudget -= len(png);
@@ -2376,16 +2396,19 @@ static void CollectAIChatPages(AIChatPromptWriter* ctx, const AIChatPageJob& job
         if (image) out.pages.Append(fmt(",\"image\":%d", image));
         out.pages.AppendChar('}');
     }
-    if (toFile && textPages > 0) {
-        TempStr path = ChatTextFilePathTemp(ctx->textDir, doc.path);
+    if (toFile && textPages > 0 && WaitForSingleObject(cancel, 0) != WAIT_OBJECT_0) {
+        TempStr path;
+        if (out.files && out.files->textDirectory) path = ChatTextFilePathTemp(out.files->textDirectory, doc.path);
         PageRange textRange{job.pages.start, lastTextPage};
-        if (file::WriteFile(path, ToStr(fileText))) {
+        if (path && file::WriteFile(path, ToStr(fileText))) {
+            out.files->textPaths.Append(path);
             out.documents.Append(fmt(",\"textFile\":\"%s\",\"textPages\":[%d,%d]", json::EscapeStrTemp(path),
                                      textRange.start, textRange.end));
             out.hasTextFile = true;
             out.statuses.Append(
                 fmt("Text of %s saved for the AI (%s).", ChatPageLabelTemp(textRange), path::GetBaseNameTemp(path)));
         } else {
+            if (path) file::Delete(path);
             out.statuses.Append(fmt("%s: the text could not be saved for the AI.", name));
         }
     }
@@ -2793,12 +2816,14 @@ static void LaunchChatTurn(MainWindow* win, AIChatTabState* st, AIChatCmdArgs ar
     writer->pipe = launch.hWritePipe;
     reader->stream = writer->stream;
     reader->stream.sessionId = str::Dup(args.sessionId ? args.sessionId : kAIChatPendingSessionId());
-    if (prepared) {
-        reader->images = prepared->files;
+    if (prepared && prepared->files) {
+        reader->job = DupChatJob(launch.hJob);
+        reader->files = prepared->files;
         prepared->files = nullptr;
     }
-    ThreadHandle readThread =
-        reader->process ? StartThread(MkFunc0(AIChatReadThread, reader), StrL("AIChatReadThread")) : nullptr;
+    ThreadHandle readThread = reader->process && (!reader->files || reader->job)
+                                  ? StartThread(MkFunc0(AIChatReadThread, reader), StrL("AIChatReadThread"))
+                                  : nullptr;
     if (!readThread) {
         st->CloseProcess(AIChatTabState::ProcessClose::Terminate);
         delete reader;
@@ -2900,12 +2925,18 @@ static void ReadCodexChat(CodexChatWork* work) {
     CloseHandle(work->process.hReadPipe);
     CloseHandle(work->process.hWritePipe);
     CloseHandle(work->process.hProcess);
+    HANDLE job = work->process.hJob;
     delete work;
     if (result == CodexChatResult::Unavailable) {
+        if (job) AIChatStopJob(job);
+        WaitForChatJob(job);
+        SafeCloseHandle(&job);
         uitask::Post(MkFunc0(LaunchCodexExec, draft), "LaunchCodexExec");
         return;
     }
     AIChatPostUpdate(&writer->stream, AIChatUpdateType::Finished, {});
+    WaitForChatJob(job);
+    SafeCloseHandle(&job);
     delete draft;
 }
 
@@ -2937,12 +2968,16 @@ static bool LaunchCodexChat(MainWindow* win, AIChatTabState* st, const AIChatCmd
     }
     auto* work = new CodexChatWork{draft, launch};
     work->process.hProcess = DupChatProcess(launch.hProcess);
-    ThreadHandle thread =
-        work->process.hProcess ? StartThread(MkFunc0(ReadCodexChat, work), StrL("CodexChat")) : nullptr;
+    bool hasFiles = writer->prepared && writer->prepared->files;
+    work->process.hJob = hasFiles ? DupChatJob(launch.hJob) : nullptr;
+    ThreadHandle thread = work->process.hProcess && (!hasFiles || work->process.hJob)
+                              ? StartThread(MkFunc0(ReadCodexChat, work), StrL("CodexChat"))
+                              : nullptr;
     if (!thread) {
         CloseHandle(launch.hReadPipe);
         CloseHandle(launch.hWritePipe);
         SafeCloseHandle(&work->process.hProcess);
+        SafeCloseHandle(&work->process.hJob);
         st->CloseProcess(AIChatTabState::ProcessClose::Terminate);
         draft->writer = nullptr;
         delete draft;
@@ -3131,11 +3166,10 @@ static void SendPreparedChat(AIChatTurnDraft* draft) {
 static void PrepareChatPages(AIChatTurnDraft* draft) {
     auto* writer = draft->writer;
     writer->prepared = new AIChatPreparedPages();
-    if (writer->stream.providerId == (int)AIChatBackend::Codex) writer->prepared->files = new AIChatImageFiles();
-    // the files of the previous send go: each send writes the text it selects
-    if (writer->textDir) {
-        dir::RemoveAll(writer->textDir);
-        dir::CreateAll(writer->textDir);
+    if (writer->textDir && dir::CreateAll(path::GetDirTemp(writer->textDir)) &&
+        CreateDirectoryW(CWStrTemp(writer->textDir), nullptr)) {
+        writer->prepared->files = new AIChatTurnFiles();
+        writer->prepared->files->textDirectory = str::Dup(writer->textDir);
     }
     int textBudget = writer->textBudget;
     int imageBudget = writer->pageImageBudget;
@@ -3220,9 +3254,6 @@ static void SendAIChatMessage(MainWindow* win) {
     writer->question = str::Dup(input);
     writer->sourcePrefix = str::Dup(AIChatGenerateSessionIdTemp());
     writer->textBudget = ChatTextBudget(chat);
-    if (AIChatUsesPageContext(chat->provider)) {
-        writer->textDir = str::Dup(path::JoinTemp(ChatDirectoryTemp(chat->conversationId), kChatTextDir));
-    }
     int i = -1;
     for (auto& source : chat->attachments) {
         i++;
@@ -3248,6 +3279,10 @@ static void SendAIChatMessage(MainWindow* win) {
         job.source.range = {};
         engine->AddRef();
         VecAppend(writer->documents, job);
+        if (source.includeText && AIChatUsesPageContext(chat->provider) && len(writer->textDir) == 0) {
+            Str name = fmt("%s-%s", kChatTextDir, writer->sourcePrefix);
+            writer->textDir = str::Dup(path::JoinTemp(ChatDirectoryTemp(chat->conversationId), name));
+        }
     }
 
     chat->turnId = AIChatNewTurnId();

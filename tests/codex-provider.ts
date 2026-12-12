@@ -906,6 +906,7 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
     existsSync(native)
       ? readFileSync(native, "utf8")
           .split("\n")
+          .slice(0, -1)
           .filter(Boolean)
           .map((line) => JSON.parse(line))
       : [];
@@ -926,9 +927,10 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
     await toggleChatPdfOption(run.client, run.panel, 1, "page-no");
     await toggleChatPdfOption(run.client, run.panel, 1, "text");
     sendText(await chatPdfRange(run.client, run.panel, 1), "2");
+    const hold = `${native}.hold-files`;
+    writeFileSync(hold, "");
     send(run, "Compare these pages");
-    await waitForAnswer(run.chat, "native follow-up");
-    await waitForChatIdle(run.chat);
+    await pollUntil(() => trace().some((line) => line.method === "turn/start"), Boolean);
     const started = trace().find((line) => line.method === "thread/start");
     const input = trace().find((line) => line.method === "turn/start")?.params.input;
     cwd = started?.params.cwd ?? "";
@@ -950,6 +952,9 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
     ) {
       throw new Error("Codex received fields that differ from the two PDF selections");
     }
+    unlinkSync(hold);
+    await waitForAnswer(run.chat, "native follow-up");
+    await waitForChatIdle(run.chat);
     await checkChatUsage(run.client, run.panel, "(24%)");
     send(run, "hold native turn");
     await waitForAnswer(run.chat, "native partial");

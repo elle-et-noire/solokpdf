@@ -38,6 +38,15 @@ static int exit_with_stdout_child(void) {
     return 0;
 }
 
+static void wait_for_probe(const char* trace, const char* suffix) {
+    char path[MAX_PATH + 16];
+    snprintf(path, sizeof(path), "%s%s", trace, suffix);
+    const DWORD deadline = GetTickCount() + 15000;
+    while (GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES && (LONG)(deadline - GetTickCount()) > 0) {
+        Sleep(20);
+    }
+}
+
 static int app_server(void) {
     const char* thread = "10000000-0000-4000-8000-000000000005";
     char trace[MAX_PATH];
@@ -79,6 +88,7 @@ static int app_server(void) {
                        "\"approvalsReviewer\":\"user\"}}\n", thread, ask ? "on-request" : "never");
             } else if (strstr(line, "turn/start")) {
                 printf("{\"id\":3,\"result\":{\"turn\":{\"id\":\"turn-1\"}}}\n");
+                wait_for_probe(trace, ".hold-files");
                 // ask like Codex does with approval_policy=on-request, then report the answer
                 int askCommand = strstr(line, "needs approval") != NULL;
                 int askAccess = strstr(line, "needs access") != NULL;
@@ -137,6 +147,7 @@ static int app_server(void) {
         }
         fflush(stdout);
     }
+    if (native) wait_for_probe(trace, ".keep-job");
     return 0;
 }
 

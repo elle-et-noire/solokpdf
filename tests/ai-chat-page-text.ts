@@ -1,7 +1,7 @@
 // Page text past the old 32,000-byte cap: Codex gets every selected page in a
 // text file; Custom AI gets it inline up to its budget and says what was cut.
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { addChatPdf, chatPdfRange, toggleChatPdfOption } from "./ai-chat-ui.ts";
 import {
   buildCodexMock,
@@ -63,6 +63,8 @@ async function checkCodexFile(dir: string, pdf: string): Promise<void> {
   copyFileSync(join(dir, "codex.exe"), join(bin, "codex.exe"));
   writeFileSync(join(appdata, SETTINGS_FILE), "RestoreSession = false\nAIChatSidebarDx = 500\n");
   const trace = join(root, "native.jsonl");
+  const hold = `${trace}.hold-files`;
+  const keepJob = `${trace}.keep-job`;
   const env = { CODEX_HOME: root, SOLOKPDF_TEST_AI_HOME: root, SOLOKPDF_NATIVE_CHAT_TRACE: trace };
   const run = await launchControlled(["-appdata", appdata, pdf], { env });
   try {
@@ -71,19 +73,28 @@ async function checkCodexFile(dir: string, pdf: string): Promise<void> {
     const panel = await findChatPanel(run.frame);
     const input = chatEdit(panel, true);
     const chat = await waitChat(run.client);
-    await addChatPdf(run.client, run.frame, panel, pdf);
-    await toggleChatPdfOption(run.client, panel, 0, "text");
-    sendText(await chatPdfRange(run.client, panel, 0), `1-${kPages}`);
-    await send(input, "Summarize the PDF");
-    await waitForAnswer(chat, "native follow-up");
-    await waitForChatIdle(chat);
-
-    const turn = readFileSync(trace, "utf8")
-      .split("\n")
-      .filter(Boolean)
-      .map((line) => JSON.parse(line))
-      .find((e) => e.method === "turn/start");
-    const context = readContext(turn.params.input[0].text);
+    const contextFor = async (question: string, range: string, index: number) => {
+      await addChatPdf(run.client, run.frame, panel, pdf);
+      await toggleChatPdfOption(run.client, panel, 0, "text");
+      sendText(await chatPdfRange(run.client, panel, 0), range);
+      writeFileSync(hold, "");
+      await send(input, question);
+      const turn = await pollUntil(
+        () =>
+          existsSync(trace)
+            ? readFileSync(trace, "utf8")
+                .split("\n")
+                .slice(0, -1)
+                .filter(Boolean)
+                .map((line) => JSON.parse(line))
+                .filter((e) => e.method === "turn/start")[index]
+            : undefined,
+        Boolean,
+      );
+      return readContext(turn.params.input[0].text);
+    };
+    writeFileSync(keepJob, "");
+    const context = await contextFor("Summarize the PDF", `1-${kPages}`, 0);
     const doc = context.documents[0]!;
     if (!doc.textFile || JSON.stringify(doc.textPages) !== `[1,${kPages}]`)
       throw new Error("Codex got no text file for every page: " + JSON.stringify(doc));
@@ -94,10 +105,34 @@ async function checkCodexFile(dir: string, pdf: string): Promise<void> {
       if (!text.includes(`--- page ${page} ---\np${page} line 1 `) || !text.includes(`p${page} line ${kLines} `))
         throw new Error(`The text file lacks page ${page}`);
     }
+    rmSync(hold);
+    await waitForAnswer(chat, "native follow-up");
+    await waitForChatIdle(chat);
+    if (!existsSync(doc.textFile)) throw new Error("Text removed before the provider exited");
+    const next = await contextFor("Summarize page two again", "2", 1);
+    const nextText = next.documents[0]?.textFile;
+    if (!nextText || dirname(nextText) === dirname(doc.textFile)) throw new Error("Two turns shared a text directory");
+    if (readFileSync(doc.textFile, "utf8") !== text) throw new Error("Later turn changed an active text file");
+    rmSync(keepJob);
+    await pollUntil(
+      () => existsSync(doc.textFile!),
+      (exists) => !exists,
+      { error: "First turn's text file leaked" },
+    );
+    if (!readFileSync(nextText, "utf8").includes("--- page 2 ---")) throw new Error("New turn lost its selected text");
+    rmSync(hold);
+    await waitForChatIdle(chat);
+    await pollUntil(
+      () => existsSync(nextText),
+      (exists) => !exists,
+      { error: "Second turn's text file leaked" },
+    );
     const status = `Text of pages 1–${kPages} saved for the AI (big.txt).`;
     if (!(await evalChat<boolean>(chat, `document.body.innerText.includes(${JSON.stringify(status)})`)))
       throw new Error("Missing status: " + status);
   } finally {
+    rmSync(hold, { force: true });
+    rmSync(keepJob, { force: true });
     try {
       await run.client.quit();
     } finally {
