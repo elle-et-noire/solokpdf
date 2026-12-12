@@ -11,6 +11,14 @@ on:
         options:
           - attachments
           - startup
+      startup_hosts:
+        description: "Startup only: provider comparison or virtual host A/B"
+        type: choice
+        required: true
+        default: providers
+        options:
+          - providers
+          - ab
 
 concurrency:
   group: solokpdf-chat-performance
@@ -46,7 +54,15 @@ jobs:
         env:
           SUMATRA_TEST_EXE: ${{ github.workspace }}\out\solokpdf-portable\SolokPDF.exe
           CHAT_PERF_SCENARIO: ${{ inputs.scenario }}
-        run: bun experiments/pdfium/chat-performance.ts out/solok-perf/chat $env:CHAT_PERF_SCENARIO
+          CHAT_PERF_STARTUP_HOSTS: ${{ inputs.startup_hosts }}
+        run: |
+          if ($env:CHAT_PERF_STARTUP_HOSTS -eq 'ab') {
+            if ($env:CHAT_PERF_SCENARIO -ne 'startup') { throw 'Host A/B requires scenario=startup' }
+            & ./experiments/pdfium/chat-host-guard.ps1
+          } else {
+            bun experiments/pdfium/chat-performance.ts out/solok-perf/chat $env:CHAT_PERF_SCENARIO
+            exit $LASTEXITCODE
+          }
       - name: Publish measurements to Summary
         if: always()
         shell: pwsh

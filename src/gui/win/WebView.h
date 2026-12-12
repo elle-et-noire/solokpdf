@@ -2,6 +2,7 @@
    License: Simplified BSD (see COPYING.BSD) */
 
 TempStr GetWebView2VersionTemp();
+TempStr WebViewRuntimeVersionTemp();
 bool HasWebView();
 void WebViewShutdown();
 
@@ -66,6 +67,7 @@ struct WebViewEvents {
 struct WebViewResourceProvider {
     void* ctx = nullptr;
     bool (*getResource)(void* ctx, Str path, WebViewResourceResult* res) = nullptr;
+    bool localOnly = false;
 };
 
 struct PendingWebViewOp {

@@ -4024,9 +4024,14 @@ static void ExecuteControlRequest(ControlRequest* req) {
                 constexpr Str script = StrL(
                     "(() => {const n=performance.getEntriesByType('navigation')[0];"
                     "if(document.readyState!=='complete'||!n?.loadEventEnd||typeof replayChat!=='function')return null;"
-                    "const entries=type=>performance.getEntriesByType(type).map(e=>({name:e.name.split('/').at(-1),"
-                    "start:e.startTime,end:e.responseEnd??e.startTime,duration:e.duration}));"
-                    "return {navigation:{responseStart:n.responseStart,responseEnd:n.responseEnd,"
+                    "const entries=type=>performance.getEntriesByType(type).map(e=>({"
+                    "name:e.name.startsWith('data:')?'data:':e.name.split('/').at(-1),"
+                    "start:e.startTime,end:e.responseEnd??e.startTime,duration:e.duration,"
+                    "external:/^https?:/.test(e.name)&&new URL(e.name).origin!==location.origin}));"
+                    "return {url:location.href,navigation:{fetchStart:n.fetchStart,"
+                    "domainLookupStart:n.domainLookupStart,domainLookupEnd:n.domainLookupEnd,"
+                    "connectStart:n.connectStart,connectEnd:n.connectEnd,secureConnectionStart:n.secureConnectionStart,"
+                    "requestStart:n.requestStart,responseStart:n.responseStart,responseEnd:n.responseEnd,"
                     "interactive:n.domInteractive,domReady:n.domContentLoadedEventEnd,load:n.loadEventEnd},"
                     "marks:entries('mark'),resources:entries('resource'),paint:entries('paint'),"
                     "math:!!(globalThis.chatMarkdown?.katex&&md?.renderer.rules.math_block)};})()");
@@ -4035,6 +4040,43 @@ static void ExecuteControlRequest(ControlRequest* req) {
                     return;
                 }
                 AppendTestResult(req, 2, StrL("Chat startup page unavailable"));
+                break;
+            }
+            if (str::Eq(action, StrL("startup-version")) || str::Eq(action, StrL("startup-render-check")) ||
+                str::Eq(action, StrL("startup-click-citation"))) {
+                MainWindow* win = len(gWindows) > 0 ? gWindows[0] : nullptr;
+                auto* view = win ? win->aiChatWebView : nullptr;
+                if (!ChatStartupTracing() || !view || !view->resourceProvider.localOnly || !win->aiChatWebViewReady) {
+                    AppendTestResult(req, 2, StrL("Chat host comparison page unavailable"));
+                    break;
+                }
+                if (str::Eq(action, StrL("startup-version"))) {
+                    Str version = WebViewRuntimeVersionTemp();
+                    AppendTestResult(req, version ? 0 : 2, version);
+                    break;
+                }
+                constexpr Str render = StrL(
+                    "(() => {const a=[...document.querySelectorAll('.assistant')].at(-1);"
+                    "const heading=a?.querySelector('h2'), formula=a?.querySelector('.katex'),"
+                    "citation=a?.querySelector('button.citation');"
+                    "return {ready:document.getElementById('chat-progress').hidden,"
+                    "markdown:heading?.textContent==='Host comparison'&&!!a.querySelector('strong'),"
+                    "math:!!formula?.querySelector('.katex-html'),"
+                    "font:!!formula&&getComputedStyle(formula).fontFamily.includes('KaTeX')&&"
+                    "[...document.fonts].some(f=>f.family.includes('KaTeX')&&f.status==='loaded'),"
+                    "theme:getComputedStyle(document.documentElement).colorScheme==='light'&&"
+                    "!!getComputedStyle(document.body).getPropertyValue('--bg').trim(),"
+                    "background:getComputedStyle(document.body).backgroundColor,"
+                    "external:performance.getEntriesByType('resource').some(e=>"
+                    "/^https?:/.test(e.name)&&new URL(e.name).origin!==location.origin),"
+                    "citation:citation?.textContent??''};})()");
+                constexpr Str click = StrL(
+                    "(() => {const a=[...document.querySelectorAll('.assistant')].at(-1);"
+                    "const buttons=a?.querySelectorAll('button.citation');"
+                    "if(buttons?.length!==1)return false;buttons[0].click();return true;})()");
+                Str script = str::Eq(action, StrL("startup-render-check")) ? render : click;
+                if (view->EvalForTest(script, MkFunc1(CompleteChatEval, req))) return;
+                AppendTestResult(req, 2, StrL("Chat host comparison script unavailable"));
                 break;
             }
 #endif
