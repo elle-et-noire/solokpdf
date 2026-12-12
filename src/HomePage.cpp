@@ -983,8 +983,7 @@ HomePageLayout::~HomePageLayout() = default;
 // Leaf home-page controls: no MainWindow*. Wire onClick / hwndForCmds when
 // building the chrome so the same VirtCtrl types stay reusable.
 
-struct HomeViewIconCtrl : VirtCtrl {
-    Pixmap* pixmap = nullptr; // not owned, from GetCachedPixmapForSvg()
+struct HomeViewIconCtrl : VirtIconButton {
     // true for the "show as list" button, false for "show as thumbnails"
     bool listView = false;
 
@@ -1878,19 +1877,6 @@ static void LayoutHomePage(HomePageLayout& l, const Vec<FileState*>& fileStates,
     }
 }
 
-// the fill covers the button's box, the icon centered in it (IconButtonPadding)
-static void DrawHomeViewButton(Gfx* gfx, Pixmap* icon, Rect r, bool selected, bool hovered) {
-    if (selected || hovered) {
-        Color homeBg = ThemeMainWindowBackgroundColor();
-        Color bg = selected ? ThemeSelectedColorOn(homeBg) : ThemeHoverColorOn(homeBg);
-        gfx->FillRoundedRect(r, DpiScale(4), bg);
-    }
-    if (icon) {
-        gfx->DrawPixmap(icon,
-                        {r.x + (r.dx - icon->width) / 2, r.y + (r.dy - icon->height) / 2, icon->width, icon->height});
-    }
-}
-
 static Rect FitRectInRect(Size src, Rect dst) {
     if (src.dx <= 0 || src.dy <= 0 || dst.dx <= 0 || dst.dy <= 0) {
         return dst;
@@ -2233,12 +2219,12 @@ TempStr HomeListRowsResultTemp(int* exitCodeOut) {
 //--- home page chrome VirtCtrls
 
 HomeViewIconCtrl::HomeViewIconCtrl() {
-    cursor = CursorId::Hand;
+    isToggle = true;
 }
 
 void HomeViewIconCtrl::Paint(VirtPaintCtx& ctx) {
-    bool selected = (listView == HomePageIsListView());
-    DrawHomeViewButton(ctx.gfx, pixmap, ctx.bounds, selected, HasFlag(vwfHovered));
+    isSelected = listView == HomePageIsListView();
+    VirtIconButton::Paint(ctx);
 }
 
 HomeOpenDocCtrl::HomeOpenDocCtrl() {
@@ -2994,14 +2980,21 @@ static void HomePageSyncChrome(HomePageLayout& l) {
     entries->UpdateCloseBtnVisibility();
 
     int viewIconDx = HomePageIconSize();
-    Size iconSize{viewIconDx, viewIconDx};
     bool showViews = !l.rcIconThumbnailView.IsEmpty();
     Visibility viewVis = showViews ? Visibility::Visible : Visibility::Collapse;
     chrome->thumbView->visibility = viewVis;
     chrome->listView->visibility = viewVis;
     if (showViews) {
-        chrome->thumbView->pixmap = GetCachedPixmapForSvg(Str(gIconHomeThumbnails), iconSize.dx, iconSize.dy);
-        chrome->listView->pixmap = GetCachedPixmapForSvg(Str(gIconHomeList), iconSize.dx, iconSize.dy);
+        Color bg = ThemeMainWindowBackgroundColor();
+        auto styleView = [bg, viewIconDx](VirtIconButton* button, Str svg) {
+            Color selBg = ApplyIconToggleColors(button, bg);
+            button->highlightRadius = DpiScale(4);
+            button->pixmap = GetCachedPixmapForSvg(svg, viewIconDx, viewIconDx);
+            Color ink = ThemeSelectionText(selBg, ThemeWindowTextColor());
+            button->pixmapSelected = GetCachedPixmapForSvg(svg, viewIconDx, viewIconDx, ink, selBg);
+        };
+        styleView(chrome->thumbView, Str(gIconHomeThumbnails));
+        styleView(chrome->listView, Str(gIconHomeList));
     }
     chrome->thumbView->SetBounds(l.rcIconThumbnailView);
     chrome->listView->SetBounds(l.rcIconListView);

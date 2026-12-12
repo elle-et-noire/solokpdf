@@ -54,6 +54,7 @@
 #include "Translations.h"
 #include "SvgIcons.h"
 #include "Theme.h"
+#include "DarkMode.h"
 #include "ReadAloud.h"
 #include "Toolbar.h"
 #include "ToolbarCommon.h"
@@ -902,11 +903,7 @@ void UpdateToolbarPageText(MainWindow* win, int pageCount, bool updateOnly) {
 }
 
 static void ApplyToolbarItemColors(VirtCtrl* w) {
-    Color hover = TbHoverColor();
-    Color sel = ThemeSelectionBg(TbBgColor());
     if (auto* ib = AsVirtIconButton(w)) {
-        ib->SetColor(kColIconBtnBgHover, hover);
-        ib->SetColor(kColIconBtnBgSelected, sel);
         ib->SetColor(kColIconBtnChevron, TbTextColor());
         ib->SetColor(kColIconBtnChevronDisabled, TbDisabledColor());
         return;
@@ -915,7 +912,7 @@ static void ApplyToolbarItemColors(VirtCtrl* w) {
         // a toolbar button is a label that highlights on hover, not a box
         b->SetColor(kColBtnBg, kColorTransparent);
         b->SetColor(kColBtnBorder, kColorTransparent);
-        b->SetColor(kColBtnBgHover, hover);
+        b->SetColor(kColBtnBgHover, TbHoverColor());
         b->SetColor(kColBtnText, TbTextColor());
         b->SetColor(kColBtnTextDisabled, TbDisabledColor());
         return;
@@ -931,7 +928,7 @@ static void ApplyToolbarItemColors(VirtCtrl* w) {
 
 static void SetToolbarIconPixmaps(VirtIconButton* ib, Str svg, int sz) {
     Color bg = TbBgColor();
-    Color selBg = ThemeSelectionBg(bg);
+    Color selBg = ApplyIconToggleColors(ib, bg);
     ib->pixmap = GetCachedPixmapForSvg(svg, sz, sz, TbIconColor(), bg);
     ib->pixmapHover = GetCachedPixmapForSvg(svg, sz, sz, TbTextColor(), bg);
     ib->pixmapDisabled = GetCachedPixmapForSvg(svg, sz, sz, TbDisabledColor(), bg);

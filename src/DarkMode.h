@@ -7,6 +7,7 @@
 // theme is the default one are all decided on the other side of this header.
 
 struct MainWindow;
+struct VirtIconButton;
 
 // darkmodelib is in use and drawing something other than the classic look. For
 // the few places that have to draw differently themselves
@@ -17,6 +18,7 @@ bool DarkModeScrollBarsAreDark();
 void DarkModeInit();
 // push the current theme's palette into darkmodelib
 void DarkModeApplyThemeColors();
+Color ApplyIconToggleColors(VirtIconButton*, Color bg);
 void DarkModeRememberTreeViewStyle();
 
 // a dialog or other window: theme it and its children

@@ -27,6 +27,7 @@
 #include "WindowTab.h"
 #include "Translations.h"
 #include "Theme.h"
+#include "DarkMode.h"
 #include "SvgIcons.h"
 #include "Favorites.h"
 #include "Commands.h"
@@ -655,22 +656,20 @@ ILayout* PadSidebarTree(ILayout* item, HWND parent) {
     return new Padding(item, Insets{dy, dx, 0, dx});
 }
 
-// a header button: muted at rest, the text color hovered, the accent fill when on
 static void StyleHeaderIcon(VirtIconButton* b, Str svg, int dpi) {
+    Color bg = ThemeChromeColor();
     int sz = RoundUp(DpiScaleByDpi(dpi, kViewIconDx), 4);
     int pad = DpiScaleByDpi(dpi, kViewIconPad);
     b->pixmap = GetCachedPixmapForSvg(svg, sz, sz);
 #if defined(SOLOKPDF_PDFIUM)
-    b->pixmap = GetCachedPixmapForSvg(svg, sz, sz, ThemeMutedTextOn(ThemeChromeColor()));
+    b->pixmap = GetCachedPixmapForSvg(svg, sz, sz, ThemeMutedTextOn(bg));
     b->pixmapHover = GetCachedPixmapForSvg(svg, sz, sz, ThemeWindowTextColor());
     b->highlightRadius = DpiScaleByDpi(dpi, kViewIconRound);
 #endif
     b->pixmapDisabled = GetCachedPixmapForSvg(svg, sz, sz, ThemeWindowTextDisabledColor());
-    Color selBg = ThemeSelectionBg(ThemeChromeColor());
+    Color selBg = ApplyIconToggleColors(b, bg);
     b->pixmapSelected = GetCachedPixmapForSvg(svg, sz, sz, ThemeSelectionText(selBg, ThemeWindowTextColor()), selBg);
     b->padding = Insets{pad, pad, pad, pad};
-    b->SetColor(kColIconBtnBgHover, ThemeHoverColorOn(ThemeChromeColor()));
-    b->SetColor(kColIconBtnBgSelected, selBg);
 }
 
 static void UpdateViewIcons(SidebarPanel* p, int dpi) {

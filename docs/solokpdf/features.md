@@ -89,7 +89,7 @@ Debug and prerelease builds also show Debug.
 - **+** below the input adds an open PDF to the next question. Each PDF gets
   one row above the input: its name, then icon toggles for **Path** (link),
   **Page no.** (#), **Text** and **Image**, and **×** to remove it. A toggle
-  shows the accent fill when on; its tooltip reads, e.g., "Text: on". Path
+  shows an accent underline when on. Its tooltip reports the option's state. Path
   appears only with CLI providers and Image only with Codex and Claude Code.
   While Page no., Text or Image is on, a page range field sits before the
   toggles; empty means the page shown when it was added. Past four PDFs the
@@ -613,11 +613,10 @@ the current page's entry and search. Clearing an active search restores
 the full tree. The row, blank space and header menus offer current-item
 highlighting, page labels and title wrapping.
 
-A hovered toolbar or sidebar button is filled with a gray step of its surface
-(`ThemeHoverColorOn`); a toggled-on one (the shown sidebar view, the tool
-being placed, the zoom mode) takes the accent's selection fill (ADR-026, see
-[Selection colors](#selection-colors)) and keeps it under the mouse (upstream:
-it took the hover color).
+A hovered toolbar or sidebar button uses a shade of its surface
+(`ThemeHoverColorOn`). A toggled-on icon button, such as the active sidebar
+view or the selected Home view, uses a stronger shade and a short accent
+underline. It keeps both under the mouse. [Selection colors](#selection-colors)
 
 Toolbar buttons light up in a rounded box 2 DIP inside their neighbors and 4
 DIP inside the bar's top and bottom (upstream: the full button, edge to edge).
@@ -751,24 +750,25 @@ auto-scroll bars keep the notification color but outline their buttons and
 draw their slider track in `EdgeColor` (was a fixed gray).
 
 A selection uses `SelectionBackgroundColor` and `SelectionTextColor` from the
-current theme in the outline, favorites, dialog lists, Markdown pages and selected
-toolbar and sidebar buttons. If unset, the background is derived from its surface
-to contrast 1.35 with it, and the text
-is adjusted to contrast 4.5 with that background. Explicit colors are respected.
+current theme in the outline, favorites, dialog lists and Markdown pages. A
+derived background contrasts 1.35 with its surface. Derived text contrasts
+4.5 with that background. Selected icon buttons also use `SelectionTextColor`
+for their glyph.
 Windows high contrast mode uses its system selection colors. Native edit controls,
 HTML, CHM and the manual use their own selection colors.
 
-Selections, toggled-on buttons and focus rings take each theme's accent
-(ADR-026, `ThemeStateAccentColor`). AI Chat uses thin, neutral focus rings.
+List selections, the underline on toggled-on icon buttons, and focus rings
+take each theme's accent (ADR-026, `ThemeStateAccentColor`). AI Chat uses thin,
+neutral focus rings.
 `AccentColor` (new theme field) sets the accent;
 user themes without it get Light's blue on a light canvas, Dark's on a dark
 one. The fallback selection background is its surface mixed toward the accent
 by the first 1% step that stands out by 1.35 (at most halfway, then on toward
 the text color, so an accent as light as the surface never fills a row), so it
-stands out equally in every theme in the accent's hue. Hover stays a gray step
-of the surface: halfway to the pressed step, the surface mixed toward the text
-color to 1.35 (`ThemePressedColorOn`). Before ADR-026 the selection was that
-gray step too, 1.35 from toolbars and trees in their own hue, and hard to see.
+stands out equally in every theme in the accent's hue. The selected button
+fill mixes its surface toward the text color to a contrast of 1.35
+(`ThemePressedColorOn`). Hover uses half that mix. The underline has at least
+3:1 contrast against the button's fill.
 The accent is not the app icon's yellow of reading progress and search matches
 (`ThemeAccentColor`); text selection on the page, search matches and
 annotation colors keep their own colors.

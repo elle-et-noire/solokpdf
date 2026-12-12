@@ -57,6 +57,19 @@ bool DarkModeScrollBarsAreDark() {
     return gUseDarkModeLib && !IsCurrentThemeDefault() && DarkMode::isExperimentalActive();
 }
 
+// Use the pressed shade for the fill and reserve the accent for the mark.
+Color ApplyIconToggleColors(VirtIconButton* button, Color bg) {
+    constexpr float kMarkContrast = 3.0f;
+    bool highContrast = ThemeUsesHighContrastColors();
+    Color fill = highContrast ? SysHighlightBgColor() : ThemePressedColorOn(bg);
+    Color mark =
+        highContrast ? SysHighlightTextColor() : EnsureContrastRatio(ThemeStateAccentColor(), fill, kMarkContrast);
+    button->SetColor(kColIconBtnBgHover, ThemeHoverColorOn(bg));
+    button->SetColor(kColIconBtnBgSelected, fill);
+    button->SetColor(kColIconBtnSelectedMark, mark);
+    return fill;
+}
+
 void DarkModeInit() {
     // WindowBase::UpdateTheme() re-applies dark mode through this hook, so
     // gui/ never names darkmodelib. Installed even when the lib isn't used:

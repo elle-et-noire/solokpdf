@@ -3319,6 +3319,17 @@ void VirtIconButton::Paint(VirtPaintCtx& ctx) {
         int y = r.y + ((r.dy - s2.dy) / 2);
         ctx.gfx->DrawPixmap(px, {x, y, s2.dx, s2.dy});
     }
+    Color mark = GetColor(kColIconBtnSelectedMark);
+    if (showsSelected && !ColorSkipsPaint(mark)) {
+        constexpr int kMarkWidthDip = 10;
+        constexpr int kMarkHeightDip = 2;
+        constexpr int kMarkInsetDip = 1;
+        int dx = std::min(DpiScale(kMarkWidthDip), action.dx);
+        int dy = DpiScale(kMarkHeightDip);
+        int x = action.x + (action.dx - dx) / 2;
+        int y = action.Bottom() - DpiScale(kMarkInsetDip) - dy;
+        ctx.gfx->FillRect({x, y, dx, dy}, mark);
+    }
     if (dropDx > 0) {
         Color col = GetColor(enabled ? kColIconBtnChevron : kColIconBtnChevronDisabled);
         if (col == kColorUnset) {

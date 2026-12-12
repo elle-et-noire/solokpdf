@@ -1,9 +1,17 @@
-// Home focus, keys, hover and selection look (E88, E90, E93, E94; ADR-026: the accent
-// marks only the selection).
+// Home focus, keys, hover and selection look (E88, E90, E93, E94; ADR-026).
 import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlCommand, type ControlClient, type HomeSelection, waitForHome } from "./control.ts";
-import { ROOT, SETTINGS_FILE, cmdId, colorRefRgb, runStandalone, selectionLookError, tmpPath } from "./util.ts";
+import {
+  ROOT,
+  SETTINGS_FILE,
+  cmdId,
+  colorRefRgb,
+  contrastRatio,
+  runStandalone,
+  selectionLookError,
+  tmpPath,
+} from "./util.ts";
 import {
   clientToScreen,
   getControlText,
@@ -80,36 +88,47 @@ function pixel(canvas: number, x: number, y: number): number {
 
 const hex = (c: number) => c.toString(16).padStart(6, "0");
 
-// the selected view button's fill, the selection color on Home's background:
-function selectedButtonFill(canvas: number, h: HomeSelection, bg: number): number {
-  const [lx, y, dx, dy] = h.listIcon;
-  const x = h.listView ? lx! : h.views[0]!;
-  const counts = new Map<number, number>();
-  for (let yy = y! + 1; yy < y! + dy! - 1; yy++) {
-    for (const c of readWindowDCRow(canvas, x + 1, yy, dx! - 2)) {
-      if (c !== bg) counts.set(c, (counts.get(c) ?? 0) + 1);
-    }
-  }
-  const best = [...counts].sort((a, b) => b[1] - a[1])[0];
-  check(!!best, `no selected view button at ${x},${y}`);
-  return best![0];
-}
-
 // the selected view button's box is its icon plus the padding on every side,
 // filled up to the icon (IconButtonPadding)
-function checkViewButtonPad(canvas: number, h: HomeSelection, sel: number, what: string): void {
-  const [lx, y, dx, dy] = h.listIcon;
-  const pad = (dx! - h.viewIcon) / 2;
+async function checkViewButtons(canvas: number, h: HomeSelection, bg: number, what: string): Promise<void> {
+  const [lx, y, dx, dy] = h.listIcon as [number, number, number, number];
+  const tx = h.views[0]!;
+  const [x, other] = h.listView ? [lx, tx] : [tx, lx];
+  const pad = (dx - h.viewIcon) / 2;
   check(
-    h.viewIcon > 0 && pad >= 4 && dy! - h.viewIcon === 2 * pad,
+    h.viewIcon > 0 && pad >= 4 && dy - h.viewIcon === 2 * pad,
     `${what}: view button ${dx}x${dy} around a ${h.viewIcon} px icon`,
   );
-  const x = h.listView ? lx! : h.views[0]!;
-  const band = readWindowDCRow(canvas, x + 1, y! + Math.floor(dy! / 2), pad - 1);
+  const midY = y + Math.floor(dy / 2);
+  const midX = Math.floor(dx / 2);
+  const fill = await settledPixel(canvas, x + 1, midY, (c) => c !== bg);
+  const band = readWindowDCRow(canvas, x + 1, midY, pad - 1);
   check(
-    band.every((c) => c === sel),
+    band.every((c) => c === fill),
     `${what}: the view button's fill stops short of its padding: ${band.map(hex).join(" ")}`,
   );
+  check(isNeutralStep(fill, bg), `${what}: selected view fill ${hex(fill)} is not derived from ${hex(bg)}`);
+  const mark = Array.from({ length: pad }, (_, i) => pixel(canvas, x + midX, y + dy - 1 - i)).find((c) => {
+    const [red, , blue] = colorRefRgb(c);
+    return blue! > red! && contrastRatio(colorRefRgb(c), colorRefRgb(fill)) >= 3;
+  });
+  check(mark !== undefined, `${what}: selected view has no blue underline with sufficient contrast`);
+  check(pixel(canvas, other + 1, midY) === bg, `${what}: inactive view is filled`);
+
+  const move = async (x: number, y: number) => {
+    const pt = clientToScreen(canvas, x, y);
+    await moveTestCursor(pt.x, pt.y);
+    sendMessage(canvas, WM_MOUSEMOVE, 0, packCoords(x, y));
+  };
+  await move(other + midX, midY);
+  const hover = await settledPixel(canvas, other + 1, midY, (c) => c !== bg);
+  check(isNeutralStep(hover, bg), `${what}: inactive view's hover fill ${hex(hover)} is not neutral`);
+  const ratio = (c: number) => contrastRatio(colorRefRgb(bg), colorRefRgb(c));
+  check(ratio(fill) > ratio(hover), `${what}: selected fill is no stronger than hover`);
+  await move(x + midX, midY);
+  await settledPixel(canvas, other + 1, midY, (c) => c === bg);
+  check(pixel(canvas, x + 1, midY) === fill, `${what}: hovering the selected view changed its fill`);
+  await move(1, 1);
 }
 
 async function settledPixel(canvas: number, x: number, y: number, ok: (c: number) => boolean): Promise<number> {
@@ -127,25 +146,21 @@ async function checkSelected(
   r: number[],
   mode: "list" | "thumbnails",
   bg: number,
-  sel: number,
   what: string,
-): Promise<void> {
+  expectedFill?: number,
+): Promise<number> {
   const [fx, fy] = fillPoint(r, mode);
-  const fill = await settledPixel(canvas, fx, fy, (c) => c === sel);
-  check(fill === sel, `${what}: selection fill ${hex(fill)} is not the selection color ${hex(sel)}`);
+  const fill = await settledPixel(canvas, fx, fy, (c) => c !== bg);
+  check(expectedFill === undefined || fill === expectedFill, `${what}: selection fill changed to ${hex(fill)}`);
   const edge = pixel(canvas, r[0]! + 1, fy);
   const err = selectionLookError(colorRefRgb(bg), colorRefRgb(fill), colorRefRgb(edge));
   check(err === "", `${what}: ${err}`);
+  return fill;
 }
 
-// hover is a gray step of the background (Light and Dark are gray), not the selection
-function checkHoverFill(fill: number, bg: number, sel: number, what: string) {
+function isNeutralStep(fill: number, bg: number): boolean {
   const d = [0, 8, 16].map((shift) => ((fill >> shift) & 0xff) - ((bg >> shift) & 0xff));
-  const gray = d[0] !== 0 && Math.max(...d) - Math.min(...d) <= 2;
-  check(
-    gray && fill !== sel,
-    `${what}: hover fill ${hex(fill)} is not a gray step from ${hex(bg)} (selection ${hex(sel)})`,
-  );
+  return d[0] !== 0 && Math.max(...d) - Math.min(...d) <= 2;
 }
 
 // a point inside an entry's hover fill but outside its page / row content and
@@ -184,9 +199,8 @@ async function checkHover(
   await waitForHome(client, (s) => s.sel === a, `${what}: arrow did not move the selection back`);
 
   const bg = backgroundPixel(canvas);
-  const sel = selectedButtonFill(canvas, ha, bg);
-  checkViewButtonPad(canvas, ha, sel, what);
-  await checkSelected(canvas, ra, mode, bg, sel, `${what}: selected entry ${a}`);
+  await checkViewButtons(canvas, ha, bg, what);
+  const sel = await checkSelected(canvas, ra, mode, bg, `${what}: selected entry ${a}`);
   const [ax, ay] = fillPoint(ra, mode);
   const [bx, by] = fillPoint(rb, mode);
   const cx = rb[0]! + Math.floor(rb[2]! / 2);
@@ -201,9 +215,9 @@ async function checkHover(
   check(h.sel === a && h.selShown, `${what}: hover moved the selection from ${a} to ${h.sel}`);
 
   const fill = await settledPixel(canvas, bx, by, (c) => c !== bg);
-  checkHoverFill(fill, bg, sel, `${what}: entry ${b}`);
+  check(isNeutralStep(fill, bg) && fill !== sel, `${what}: entry ${b} has the wrong hover fill ${hex(fill)}`);
   check(pixel(canvas, bx + 1, by) === fill, `${what}: hovered entry ${b} is outlined`);
-  await checkSelected(canvas, ra, mode, bg, sel, `${what}: selected entry ${a} next to hover`);
+  await checkSelected(canvas, ra, mode, bg, `${what}: selected entry ${a} next to hover`, sel);
   if (mode === "thumbnails") {
     check(pixel(canvas, cx, cy) === pageBefore, `${what}: hover tinted the thumbnail image`);
   }
@@ -214,7 +228,7 @@ async function checkHover(
   await moveTestCursor(sa.x, sa.y);
   sendMessage(canvas, WM_MOUSEMOVE, 0, packCoords(acx, acy));
   await waitForHome(client, (s) => s.hover === a && s.sel === a, `${what}: entry ${a} is not hovered`);
-  await checkSelected(canvas, ra, mode, bg, sel, `${what}: selected and hovered entry ${a}`);
+  await checkSelected(canvas, ra, mode, bg, `${what}: selected and hovered entry ${a}`, sel);
   if (mode === "thumbnails") {
     // every entry is the same document
     check(pixel(canvas, acx, acy) === pageBefore, `${what}: the selection tinted the thumbnail image`);

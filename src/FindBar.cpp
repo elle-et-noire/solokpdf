@@ -154,10 +154,19 @@ void FindBarWnd::UpdateButtonIcons(int dpi) {
         dpi = GetDpi();
     }
     int isz = RoundUp(DpiScaleByDpi(dpi, 16), 4);
+    Color bg = GetColor(kColWinBg);
     static_assert(dimof(icons) == kFindBarBtnCount);
     for (int i = 0; i < kFindBarBtnCount; i++) {
-        if (btns[i]) {
-            btns[i]->pixmap = GetCachedPixmapForSvg(Str(icons[i]), isz, isz);
+        auto* b = btns[i];
+        if (!b) {
+            continue;
+        }
+        Str svg = Str(icons[i]);
+        b->pixmap = GetCachedPixmapForSvg(svg, isz, isz);
+        if (b->isToggle) {
+            Color fill = ApplyIconToggleColors(b, bg);
+            b->pixmapSelected =
+                GetCachedPixmapForSvg(svg, isz, isz, ThemeSelectionText(fill, ThemeWindowTextColor()), fill);
         }
     }
 }
@@ -189,8 +198,8 @@ void FindBarWnd::ApplyDarkMode() {
 }
 
 void FindBarWnd::UpdateTheme() {
-    UpdateButtonIcons();
     WindowBase::UpdateTheme();
+    UpdateButtonIcons();
 }
 
 bool FindBarWnd::Create(MainWindow* mainWin) {

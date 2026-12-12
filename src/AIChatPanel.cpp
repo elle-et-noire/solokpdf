@@ -648,17 +648,14 @@ static void StyleChatButton(VirtIconButton* button, const char* icon) {
 #endif
 }
 
-// a per-PDF option: muted when off, the accent fill when on (ADR-026)
 static void StyleChatToggle(VirtIconButton* button, const char* icon) {
     StyleChatButton(button, icon);
     int size = RoundUp(DpiScale(16), 4);
     Color bg = ThemeChromeColor();
-    Color selBg = ThemeSelectionBg(bg);
+    Color selBg = ApplyIconToggleColors(button, bg);
     button->padding = IconButtonPadding(DpiGet());
     button->pixmapSelected =
         GetCachedPixmapForSvg(Str(icon), size, size, ThemeSelectionText(selBg, ThemeWindowTextColor()), selBg);
-    button->SetColor(kColIconBtnBgSelected, selBg);
-    button->SetColor(kColIconBtnBgHover, ThemeHoverColorOn(bg));
 }
 
 static void StyleChatSourceRow(AIChatSourceRow* row);
