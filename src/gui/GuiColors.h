@@ -51,7 +51,6 @@ extern Color gColsBtnDefault[kColBtnCount];
 enum {
     kColIconBtnBgHover,
     kColIconBtnBgSelected,
-    kColIconBtnSelectedMark,
     kColIconBtnChevron,
     kColIconBtnChevronDisabled,
     kColIconBtnCount,

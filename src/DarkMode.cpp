@@ -57,16 +57,10 @@ bool DarkModeScrollBarsAreDark() {
     return gUseDarkModeLib && !IsCurrentThemeDefault() && DarkMode::isExperimentalActive();
 }
 
-// Use the pressed shade for the fill and reserve the accent for the mark.
 Color ApplyIconToggleColors(VirtIconButton* button, Color bg) {
-    constexpr float kMarkContrast = 3.0f;
-    bool highContrast = ThemeUsesHighContrastColors();
-    Color fill = highContrast ? SysHighlightBgColor() : ThemePressedColorOn(bg);
-    Color mark =
-        highContrast ? SysHighlightTextColor() : EnsureContrastRatio(ThemeStateAccentColor(), fill, kMarkContrast);
+    Color fill = ThemeUsesHighContrastColors() ? SysHighlightBgColor() : ThemePressedColorOn(bg);
     button->SetColor(kColIconBtnBgHover, ThemeHoverColorOn(bg));
     button->SetColor(kColIconBtnBgSelected, fill);
-    button->SetColor(kColIconBtnSelectedMark, mark);
     return fill;
 }
 

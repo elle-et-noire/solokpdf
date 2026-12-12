@@ -98,7 +98,6 @@ void GuiSetDefaultColorsFromSystem() {
 
     gColsIconBtn[kColIconBtnBgHover] = AccentColor(ctlBg, 20);
     gColsIconBtn[kColIconBtnBgSelected] = AccentColor(ctlBg, 36);
-    gColsIconBtn[kColIconBtnSelectedMark] = kColorUnset;
     gColsIconBtn[kColIconBtnChevron] = ctlText;
     gColsIconBtn[kColIconBtnChevronDisabled] = disabledText;
 

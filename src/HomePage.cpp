@@ -2435,6 +2435,11 @@ void HomeListIconCtrl::Paint(VirtPaintCtx& ctx) {
         fg = thumbnailInk;
         int pad = DpiScale(2);
         r.Inflate(-pad, -pad);
+    } else {
+        // Center the smaller glyph in the existing click target.
+        constexpr int kListPinSizeDip = 16;
+        int size = std::min(r.dx, DpiScale(kListPinSizeDip));
+        r = {r.x + (r.dx - size) / 2, r.y + (r.dy - size) / 2, size, size};
     }
     Pixmap* pin = GetCachedPixmapForSvg(Str(gIconPin), r.dx, r.dy, fg);
     if (pin) {

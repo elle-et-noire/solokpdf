@@ -108,11 +108,11 @@ async function checkViewButtons(canvas: number, h: HomeSelection, bg: number, wh
     `${what}: the view button's fill stops short of its padding: ${band.map(hex).join(" ")}`,
   );
   check(isNeutralStep(fill, bg), `${what}: selected view fill ${hex(fill)} is not derived from ${hex(bg)}`);
-  const mark = Array.from({ length: pad }, (_, i) => pixel(canvas, x + midX, y + dy - 1 - i)).find((c) => {
-    const [red, , blue] = colorRefRgb(c);
-    return blue! > red! && contrastRatio(colorRefRgb(c), colorRefRgb(fill)) >= 3;
-  });
-  check(mark !== undefined, `${what}: selected view has no blue underline with sufficient contrast`);
+  const bottom = Array.from({ length: pad - 1 }, (_, i) => pixel(canvas, x + midX, y + dy - 2 - i));
+  check(
+    bottom.every((c) => c === fill),
+    `${what}: selected view's lower padding ${bottom.map(hex).join(" ")} differs from ${hex(fill)}`,
+  );
   check(pixel(canvas, other + 1, midY) === bg, `${what}: inactive view is filled`);
 
   const move = async (x: number, y: number) => {
