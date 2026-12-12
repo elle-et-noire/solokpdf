@@ -30,6 +30,8 @@ import {
   postMessage,
   sendMessage,
   sleep,
+  VK_DOWN,
+  VK_ESCAPE,
   VK_TAB,
   WM_GETTEXTLENGTH,
   WM_KEYDOWN,
@@ -77,6 +79,22 @@ export async function testit(): Promise<void> {
     await activateTestFrame(client);
     if (getFocusedHwnd(frame) !== input) await clickAt(input, 10, 10);
     if (getFocusedHwnd(frame) !== input) throw new Error("chat input did not take the focus");
+
+    sendCommandSync(frame, cmdId("CmdToggleReadingBar"));
+    const bar = async () => String((await client.request(ControlCommand.TestReadingBar))[1]);
+    const before = await bar();
+    if (!before.includes("on=1")) throw new Error(`Reading bar did not open: ${before}`);
+    await client.request(ControlCommand.TestFocusState, ["ctrl-down"]);
+    try {
+      postMessage(input, WM_KEYDOWN, VK_DOWN, 1);
+      const after = await bar();
+      if (after !== before) throw new Error(`Ctrl+Down in chat moved the reading bar: ${after}`);
+    } finally {
+      await client.request(ControlCommand.TestFocusState, ["ctrl-up"]);
+    }
+    postMessage(input, WM_KEYDOWN, VK_ESCAPE, 1);
+    if (!(await bar()).includes("on=1")) throw new Error("Escape in chat hid the reading bar");
+    sendCommandSync(frame, cmdId("CmdToggleReadingBar"));
 
     const panel = getParentWindow(input);
     const add = (await client.virtTree()).find((item) => item.hwnd === panel && item.name === "add-pdf");

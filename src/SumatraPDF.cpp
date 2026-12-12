@@ -15565,7 +15565,7 @@ static bool MaybeTranslateAccelerator(MSG& msg) {
 
     if (msg.message == WM_KEYDOWN && !IsAltPressed()) {
         MainWindow* win = FindMainWindowByHwnd(msg.hwnd);
-        if (ReadingBarOnKey(win, msg.wParam)) {
+        if (IsDocKeyTarget(win, msg.hwnd) && ReadingBarOnKey(win, msg.wParam)) {
             ClearKeyCount(win);
             return true;
         }
