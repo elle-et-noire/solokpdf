@@ -50,19 +50,23 @@ All of these are under **Settings → AI chat**. If a CLI is not installed, choo
 
 Click **+** below the input to add the current PDF. On Home, **+** shows the list of open PDFs. Use **AI Chat: Add PDF...** in the command palette to pick another open PDF. Each PDF gets a row above the input with its name, toggles and **×**.
 
-- **Path** (link icon): the provider reads the file itself. CLI providers only.
+- **Path** (link icon) gives a CLI provider a verified temporary copy of the selected PDF version.
 - **Page no.** (#): the pages to look at.
 - **Text**: the pages' text.
 - **Image**: pictures of the pages. Codex and Claude Code only.
 
 A toggle is filled when on; hover it to read its state. While Page no., Text or Image is on, a page range field sits before the toggles; empty means the page shown when you added the PDF.
 
-- With a CLI provider a new PDF sends only its Path. One with unsaved annotations, or not on disk, starts with Page no. and Text.
+- With a CLI provider, a saved PDF starts with Path alone when copying is allowed and there are no unsaved annotations. A PDF with unsaved annotations or no file on disk starts with Page no. and Text.
 - Adding the same PDF again keeps its choices. **×** removes it.
 - Text goes to Codex and Claude Code as a file in the conversation's folder, one `--- page N ---` line before each page. Custom AI gets the text in the message, up to 128 KiB; Grok Build and Antigravity up to 32,000 bytes. The chat names pages left out.
 - `CustomAI.IncludeCurrentPage` turns Text on by default for Custom AI.
 
 If a PDF closes or changes after you add it, its name's tooltip says so; add it again or remove it.
+
+Path requires a local fixed drive where SolokPDF can create and delete a copy with the same access controls in the original PDF's folder. You can keep editing and saving the original while the provider reads the copy. The provider's sandbox and approval settings still apply.
+
+Path attachments fail for network shares, WSL UNC paths such as `\\wsl.localhost`, Windows-encrypted (EFS) files and paths redirected through junctions or symbolic links. Changing the Codex approval setting leaves these requirements in place. If SolokPDF can't prepare the copy, it keeps your draft and attachments. Turn off Path and use Text or Image where available, or open a local copy and attach it.
 
 Below each sent question, the attachment links show the PDFs' names, selected page ranges and options. Click a link to open the attached version at the first selected page. Path-only attachments show the file name and Path.
 
@@ -96,7 +100,7 @@ Codex runs commands in a sandbox. Its approval drop-down, beside the sandbox, se
 - **Never ask** (default): it stays inside.
 - **Ask on request**: the chat shows the request with **Allow once** and **Deny**, and the reply waits. `Esc` denies and Stop cancels. If Codex can't confirm the approval policy, the question stays in the input so you can retry.
 
-Reading a PDF under `\\wsl.localhost` needs Ask on request: no sandbox mode can read WSL's files. `CodexBuild.WindowsSandbox` picks `elevated`, `unelevated` or `mxc`; empty follows Codex's `config.toml`.
+`CodexBuild.WindowsSandbox` picks `elevated`, `unelevated` or `mxc`; empty follows Codex's `config.toml`.
 
 **Check Codex access** (in Details…, or `CmdAIChatCheckCodexAccess`) runs `whoami`, `wsl -l -v` and a read of the shown PDF in Codex's sandbox and shows the results.
 
@@ -110,8 +114,8 @@ When the window is too narrow for the document, the sidebar and the panel side b
 
 ## Tips
 
-- Use Page no. and Text for a PDF with unsaved annotations: the provider can't see them in the file.
-- Use **Check Codex access** when Codex can't read a file.
+- Use Page no. and Text for a PDF with unsaved annotations.
+- Use **Check Codex access** to diagnose Codex's sandbox permissions.
 - Use one conversation per question: each has its own folder and history.
 
 ## See also
