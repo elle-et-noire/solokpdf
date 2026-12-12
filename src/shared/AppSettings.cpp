@@ -720,7 +720,6 @@ static bool SaveSettings(bool force) {
     bool ok = file::WriteFile(path, prefs);
     if (ok) {
         RememberLastSavedPrefs(prefs);
-        gSettings->lastPrefUpdate = file::GetModificationTime(path);
 #if defined(SUMATRA_NG)
 #if OS_WASM
         // the settings directory is MEMFS; a write only outlives the tab once
@@ -933,29 +932,21 @@ static bool ApplyCurrentSettings() {
     return readAloudVoiceCleared;
 }
 
-bool LoadSettings() {
+static bool LoadSettingsData(Str settingsPath, Str prefsData) {
     ReportIf(gSettings);
 
     auto timeStart = TimeGet();
 
-    TempStr settingsPath = GetSettingsPathTemp();
-    bool settingsMigrated = false;
-    {
-        Str prefsData = file::ReadFile(settingsPath);
-
-        gSettings = NewSettings(prefsData);
-        ReportIf(!gSettings);
-        settingsMigrated = MigrateDocumentColorsFollowThemeSetting(prefsData);
-        settingsMigrated |= MigrateLegacyFileTime(&gSettings->timeOfLastUpdateCheck);
-        RememberLastSavedPrefs(prefsData);
-        str::Free(prefsData);
-    }
+    gSettings = NewSettings(prefsData);
+    ReportIf(!gSettings);
+    bool settingsMigrated = MigrateDocumentColorsFollowThemeSetting(prefsData);
+    settingsMigrated |= MigrateLegacyFileTime(&gSettings->timeOfLastUpdateCheck);
+    RememberLastSavedPrefs(prefsData);
     if (MigrateRenamedThemeNames()) {
         // the file still named a theme we dropped; save so it stops doing that
         settingsMigrated = true;
     }
 
-    gSettings->lastPrefUpdate = file::GetModificationTime(settingsPath);
     bool readAloudVoiceCleared = ApplyCurrentSettings();
 
     bool needsSave = !file::Exists(settingsPath) || readAloudVoiceCleared || settingsMigrated;
@@ -967,6 +958,14 @@ bool LoadSettings() {
 
     logf("LoadSettings('%s') took %.2f ms\n", settingsPath, TimeSinceInMs(timeStart));
     return true;
+}
+
+bool LoadSettings() {
+    TempStr path = GetSettingsPathTemp();
+    Str prefsData = file::ReadFile(path);
+    bool ok = LoadSettingsData(path, prefsData);
+    str::Free(prefsData);
+    return ok;
 }
 
 // The installer and the uninstaller show the app's theme and UI font: they take
@@ -1051,19 +1050,9 @@ static void ReloadSettings(bool force = false) {
     }
 
     if (!force && IsLastSavedPrefs(prefsData)) {
-        if (gSettings) {
-            gSettings->lastPrefUpdate = file::GetModificationTime(settingsPath);
-        }
         str::Free(prefsData);
         return;
     }
-
-    FILETIME time = file::GetModificationTime(settingsPath);
-    if (!force && gSettings && FileTimeEq(time, gSettings->lastPrefUpdate)) {
-        str::Free(prefsData);
-        return;
-    }
-    str::Free(prefsData);
 
     TempStr uiLanguage = str::DupTemp(gSettings->uiLanguage);
     TempStr thumbnailsType = str::DupTemp(gSettings->thumbnailsType);
@@ -1079,7 +1068,8 @@ static void ReloadSettings(bool force = false) {
     gSaveMemory = 0;
     CleanUpSettings();
 
-    ok = LoadSettings();
+    ok = LoadSettingsData(settingsPath, prefsData);
+    str::Free(prefsData);
     ReportIf(!ok || !gSettings);
 
     if (!str::Eq(uiLanguage, gSettings->uiLanguage)) {

@@ -1046,8 +1046,6 @@ struct Settings {
     float defaultZoomFloat;
     // timestamp of the last update check
     FILETIME timeOfLastUpdateCheck;
-    // modification time of the preferences file when it was last read
-    FILETIME lastPrefUpdate;
     // position of the document properties window
     Point propWinPos;
     // default position (can be on any monitor)

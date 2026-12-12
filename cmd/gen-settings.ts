@@ -2126,9 +2126,6 @@ const globalPrefs: Field[] = [
   field("OpenCountWeek", Int, 0, 'week count since 2011-01-01 needed to "age" openCount values in file history').doc(
     "value required to determine recency for the OpenCount value in FileStates",
   ),
-  compactStruct("LastPrefUpdate", fileTime, "modification time of the preferences file when it was last read")
-    .structName("FILETIME")
-    .notSaved(),
   field(
     "DefaultDisplayModeEnum",
     { name: "", ctype: "DisplayMode" },
@@ -2237,7 +2234,6 @@ const globalPrefsLayout = [
   "DefaultDisplayModeEnum",
   "DefaultZoomFloat",
   "TimeOfLastUpdateCheck",
-  "LastPrefUpdate",
   "PropWinPos",
   "WindowPos",
   "SearchUIWindowPos",

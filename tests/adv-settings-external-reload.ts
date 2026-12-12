@@ -4,7 +4,7 @@
 //
 // Run: bun tests/adv-settings-external-reload.ts [--no-build]
 
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { SETTINGS_FILE, USE_NG, cmdId, runStandalone, tmpPath } from "./util.ts";
 import { enumWindows, findChildWindow, getClassName, getWindowPid, isWindowVisible, sleep } from "./winapi.ts";
@@ -95,7 +95,9 @@ export async function testit(): Promise<void> {
   mkdirSync(appdata, { recursive: true });
   const settingsPath = join(appdata, SETTINGS_FILE);
   const logPath = join(appdata, "log.txt");
+  const stamp = new Date("2020-01-01T00:00:00Z");
   writeFileSync(settingsPath, settingsText("false", "true"));
+  utimesSync(settingsPath, stamp, stamp);
 
   const { proc, client, frame } = await launchControlled(["-appdata", appdata, "-log-to-file", logPath]);
   try {
@@ -116,9 +118,15 @@ export async function testit(): Promise<void> {
       throw new Error(`${kTag}: toggling back did not apply: ${back.trim()}`);
     }
 
-    // an external edit sets the bool to true; the watcher reloads gSettings
     const before = loadCount(logPath);
-    writeFileSync(settingsPath, settingsText("true", "false"));
+    const previousTime = statSync(settingsPath, { bigint: true }).mtimeNs;
+    const replacement = join(appdata, "next-settings.txt");
+    writeFileSync(replacement, settingsText("true", "false"));
+    utimesSync(replacement, stamp, stamp);
+    renameSync(replacement, settingsPath);
+    if (statSync(settingsPath, { bigint: true }).mtimeNs !== previousTime) {
+      throw new Error(`${kTag}: replacement changed the settings timestamp`);
+    }
     await waitForLoads(logPath, before + 1);
     if (!USE_NG) await waitForMenus(proc.pid!, false);
 
@@ -128,6 +136,9 @@ export async function testit(): Promise<void> {
     if (!after.includes(`${kBoolName}=true`)) {
       throw new Error(`${kTag}: value after external reload: ${after.trim()}`);
     }
+    writeFileSync(settingsPath, settingsText("true", "false"));
+    await sleep(500);
+    if (loadCount(logPath) !== before + 1) throw new Error(`${kTag}: identical settings reloaded`);
     const closed = await adv(client, "esc");
     if (!closed.includes("closed=1")) {
       throw new Error(`${kTag}: esc did not close the dialog: ${closed.trim()}`);
