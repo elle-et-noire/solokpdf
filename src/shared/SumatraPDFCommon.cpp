@@ -3740,7 +3740,6 @@ SettingsApplyState GetSettingsApplyState() {
     s.fullPathInTitle = p->fullPathInTitle;
     s.explorerQuickLook = p->explorerQuickLook;
     s.reloadModifiedDocuments = p->reloadModifiedDocuments;
-    s.noHomeTab = p->noHomeTab;
     s.autoGenerateTOC = p->autoGenerateTOC;
     s.disableJavaScript = p->disableJavaScript;
     s.cadEnhanceMode = (int)GetEngineeringDrawingEnhanceMode();

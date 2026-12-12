@@ -119,7 +119,7 @@ export async function testit(): Promise<void> {
   const other = tmpPath("issue-6167-other.pdf");
   writeFileSync(pdf, makeTocPdf());
   writeFileSync(other, makeTocPdf());
-  const appdata = writeAppdata("issue-6167-settings", "NoHomeTab = true\nShowToc = true\n");
+  const appdata = writeAppdata("issue-6167-settings", "ShowToc = true\n");
   if (USE_NG) {
     await testNg(pdf, other, appdata);
     return;

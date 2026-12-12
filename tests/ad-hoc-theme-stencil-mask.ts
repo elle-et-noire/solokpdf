@@ -69,7 +69,7 @@ async function checkEngine(engine: string): Promise<string[]> {
   writeFileSync(pdf, stencilPdf(), "latin1");
   writeFileSync(
     join(dir, "SolokPDF-settings.txt"),
-    "UiLanguage = en\nCheckForUpdates = false\nShowStartPage = true\nNoHomeTab = false\nRememberOpenedFiles = true\n" +
+    "UiLanguage = en\nCheckForUpdates = false\nShowStartPage = true\nRememberOpenedFiles = true\n" +
       "HomePageViewMode = thumbnails\nDefaultZoom = fit page\nTheme = Solarized Dark\nDocumentColorsFollowTheme = smart\n",
   );
   const shot = (hwnd: number, name: string) => {

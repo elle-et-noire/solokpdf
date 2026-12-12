@@ -92,7 +92,7 @@ export async function testit(): Promise<void> {
   writeFileSync(pdf, thumbnailPdf(), "latin1");
   writeFileSync(
     join(dir, "SolokPDF-settings.txt"),
-    "UiLanguage = en\nCheckForUpdates = false\nShowStartPage = true\nNoHomeTab = false\nRememberOpenedFiles = true\nHomePageViewMode = thumbnails\nTheme = Solarized Dark\nDocumentColorsFollowTheme = smart\n",
+    "UiLanguage = en\nCheckForUpdates = false\nShowStartPage = true\nRememberOpenedFiles = true\nHomePageViewMode = thumbnails\nTheme = Solarized Dark\nDocumentColorsFollowTheme = smart\n",
   );
   const { proc, client, frame } = await launchControlled(["-appdata", dir, "-log-to-file", log, pdf]);
   const shot = (hwnd: number, name: string) => {

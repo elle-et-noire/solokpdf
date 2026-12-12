@@ -13,6 +13,7 @@ import { getWindowRect, moveWindow } from "./winapi.ts";
 const SHORT = "a";
 const MEDIUM = "medium-name";
 const LONG = "a-file-name-long-enough-to-need-more-than-the-tab-width-allows";
+const FILE_NAMES = [SHORT, MEDIUM, LONG];
 const TAB_WIDTH = 300;
 const WIDE_DX = 1600;
 const SHRINK_STEP_DX = 20;
@@ -38,21 +39,20 @@ function byName(tabs: Tab[], name: string): number {
 async function waitForTabs(client: ControlClient, ok: (tabs: Tab[]) => boolean, what: string): Promise<Tab[]> {
   return pollUntil(
     () => tabWidths(client),
-    (tabs) => tabs.length >= 4 && ok(tabs),
+    (tabs) => tabs.length === FILE_NAMES.length && ok(tabs),
     { error: (tabs) => `issue-6476: ${what}: ${JSON.stringify(tabs)}` },
   );
 }
 
 async function run(equalWidth: boolean): Promise<void> {
-  const files = [SHORT, MEDIUM, LONG].map((n) => {
+  const files = FILE_NAMES.map((n) => {
     const p = tmpPath(`issue-6476-${n}.pdf`);
     writeFileSync(p, makeTextPdf("x"));
     return p;
   });
   const appdata = writeAppdata(
     `issue-6476-appdata-${equalWidth}`,
-    // the tab counts include the pinned Home tab, which SolokPDF leaves out by default
-    `NoHomeTab = false\nTabsEqualWidth = ${equalWidth}\nTabWidth = ${TAB_WIDTH}\nCheckForUpdates = false\n`,
+    `TabsEqualWidth = ${equalWidth}\nTabWidth = ${TAB_WIDTH}\nCheckForUpdates = false\n`,
   );
   const { proc, client, frame } = await launchControlled(["-appdata", appdata, ...files]);
   try {
@@ -107,7 +107,7 @@ async function stableTabs(client: ControlClient): Promise<Tab[]> {
     await Bun.sleep(SETTLE_MS);
     const tabs = await tabWidths(client);
     const cur = JSON.stringify(tabs);
-    if (tabs.length >= 4 && cur === prev) {
+    if (tabs.length === FILE_NAMES.length && cur === prev) {
       return tabs;
     }
     prev = cur;

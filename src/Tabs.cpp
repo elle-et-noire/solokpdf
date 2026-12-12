@@ -102,16 +102,14 @@ static void ShowTabBar(MainWindow* win, bool show) {
     ScheduleUiUpdate(win);
 }
 
+bool TabsShouldShow(MainWindow* win) {
+    int nTabs = win->TabCount();
+    bool showSingleTab = SettingsUseTabs() || win->tabsInTitlebar;
+    return !win->isQuickLook && (nTabs > 1 || (showSingleTab && nTabs == 1));
+}
+
 // also shows/hides the tabbar when necessary
 void UpdateTabWidth(MainWindow* win) {
-    int nTabs = win->TabCount();
-    // Hide a lone Home tab. Keeping its tab bar open after the last document
-    // closed fought RelayoutCaption and caused a continuous repaint storm
-    // (issue #5861). Favorites is a closable tab, so it must remain visible
-    // even when it is the only tab left.
-    bool onlyHomeTab = nTabs == 1 && win->GetTab(0)->IsAboutTab();
-    bool showSingleTab = SettingsUseTabs() || win->tabsInTitlebar;
-    bool showTabs = !onlyHomeTab && !win->isQuickLook && ((nTabs > 1) || (showSingleTab && (nTabs > 0)));
     // TabWidth is stored in logical (96-DPI) units, same as other layout
     // settings; convert to physical pixels so HiDPI monitors honor the value
     // (issue #3850). Height already uses DpiScale via GetTabbarHeight.
@@ -120,10 +118,7 @@ void UpdateTabWidth(MainWindow* win) {
         win->tabsCtrl->tabDefaultDx = DpiScale(gSettings->tabWidth);
         win->tabsCtrl->equalWidth = gSettings->tabsEqualWidth;
     }
-    // Lay out only when the bar stays visible. Hiding it right after
-    // TabCtrl_SetItemSize invalidated the control leaves a pending WM_PAINT for
-    // a window we're about to hide (issue #5861). It's laid out when shown again.
-    if (!showTabs) {
+    if (!TabsShouldShow(win)) {
         ShowTabBar(win, false);
         return;
     }
@@ -327,9 +322,7 @@ void CloseAllTabs(MainWindow* win) {
         }
     };
     // can't close while iterating over the tabs so collect them first
-    Vec<WindowTab*> toClose;
-    CollectClosableTabs(win, toClose);
-    CloseCollectedTabs(win, toClose);
+    CloseCollectedTabs(win, win->Tabs());
 }
 
 #ifdef SOLOKPDF_PDFIUM
@@ -343,8 +336,7 @@ static MenuDef tabFileMenu[] = {
 };
 
 static bool CanMoveTab(MainWindow* win, int idx, int target) {
-    return idx >= 0 && idx < win->TabCount() && target >= 0 && target < win->TabCount() &&
-           !win->GetTab(idx)->IsPinnedHomeTab() && !win->GetTab(target)->IsPinnedHomeTab();
+    return idx >= 0 && idx < win->TabCount() && target >= 0 && target < win->TabCount();
 }
 
 static void MoveTabAt(MainWindow* win, int idx, int dir) {
@@ -683,23 +675,22 @@ void SaveCurrentWindowTab(MainWindow* win) {
     VecAppend(*win->tabSelectionHistory, tab);
 }
 
-static WindowTab* InsertHomeTab(MainWindow* win, int idx, HomeTabKind kind, bool deferUpdate) {
-    WindowTab* homeTab = NewHomeTab(win, kind);
-    bool isPinned = kind == HomeTabKind::Pinned;
+static void InsertHomeTab(MainWindow* win, int idx) {
+    SaveCurrentWindowTab(win);
+    WindowTab* homeTab = NewHomeTab(win);
     TabInfo* newTab = new TabInfo();
     newTab->text = str::Dup(StrL("Home"));
-    newTab->tooltip = {};
-    newTab->isPinned = isPinned;
-    newTab->canClose = true;
-    // every Home tab is sized to its label; the extra ones keep room for a ✕ (#6469)
     newTab->fitToLabel = true;
     newTab->userData = (UINT_PTR)homeTab;
-    int insertedIdx = win->tabsCtrl->InsertTab(idx, newTab, !deferUpdate);
+    int insertedIdx = win->tabsCtrl->InsertTab(idx, newTab, true);
     ReportIf(insertedIdx != idx);
-    return homeTab;
+    // InsertTab selects without TCN_SELCHANGE.
+    UpdateTabWidth(win);
+    LoadModelIntoTab(homeTab);
+    HomePageTakeFocus(win);
 }
 
-// select the Home tab, creating it when NoHomeTab left the window without one
+// Select an existing Home tab or open one at the front.
 void GoToHomeTab(MainWindow* win) {
     if (!win || !win->tabsCtrl || !SettingsUseTabs()) {
         return;
@@ -711,78 +702,15 @@ void GoToHomeTab(MainWindow* win) {
         return;
     }
 
-    // InsertTab selects without TCN_SELCHANGE, so save / load the models here
-    SaveCurrentWindowTab(win);
-    HomeTabKind kind = gSettings->noHomeTab ? HomeTabKind::Extra : HomeTabKind::Pinned;
-    homeTab = InsertHomeTab(win, 0, kind, false);
-    UpdateTabWidth(win);
-    LoadModelIntoTab(homeTab);
-    HomePageTakeFocus(win);
+    InsertHomeTab(win, 0);
 }
 
-// Pins or unpins the Home tab of a Home tab only window; NoHomeTab decides which
-static void SetHomeTabPinned(WindowTab* tab, bool pinned) {
-    MainWindow* win = tab->win;
-    tab->isExtraHome = !pinned;
-    win->tabsCtrl->GetTab(win->GetTabIdx(tab))->isPinned = pinned;
-    win->tabsCtrl->LayoutTabs();
-    UpdateTabWidth(win);
-}
-
-// NoHomeTab changed: add the pinned Home tab or close it. A window that has only
-// a Home tab keeps it, made ordinary or pinned
-void ApplyNoHomeTab(MainWindow* win) {
+// The "+" button and Ctrl+T open Home after the last tab.
+void AddHomeTab(MainWindow* win) {
     if (!win || !win->tabsCtrl || !SettingsUseTabs()) {
         return;
     }
-    WindowTab* first = win->TabCount() > 0 ? win->GetTab(0) : nullptr;
-    if (gSettings->noHomeTab) {
-        if (!first || !first->IsPinnedHomeTab()) {
-            return;
-        }
-        if (win->TabCount() == 1) {
-            SetHomeTabPinned(first, false);
-            return;
-        }
-        CloseTab(first, false);
-        return;
-    }
-
-    if (!first) {
-        GoToHomeTab(win);
-        return;
-    }
-    if (first->IsAboutTab()) {
-        SetHomeTabPinned(first, true);
-        return;
-    }
-    // InsertTab without an update keeps the selection index: point it back at the current tab
-    WindowTab* curr = win->CurrentTab();
-    InsertHomeTab(win, 0, HomeTabKind::Pinned, true);
-    win->tabsCtrl->LayoutTabs();
-    if (curr) {
-        win->tabsCtrl->SetSelected(win->GetTabIdx(curr));
-    }
-    UpdateTabWidth(win);
-}
-
-// the "+" button: another Home tab after the last one. It stays out of the
-// session, which only stores documents
-void AddExtraHomeTab(MainWindow* win) {
-    if (!win || !win->tabsCtrl || !SettingsUseTabs()) {
-        return;
-    }
-    // the first Home tab is pinned, unless NoHomeTab: a file opened from it must
-    // not leave a Home tab behind
-    if (win->TabCount() == 0 && !gSettings->noHomeTab) {
-        GoToHomeTab(win);
-        return;
-    }
-    SaveCurrentWindowTab(win);
-    WindowTab* homeTab = InsertHomeTab(win, win->TabCount(), HomeTabKind::Extra, false);
-    UpdateTabWidth(win);
-    LoadModelIntoTab(homeTab);
-    HomePageTakeFocus(win);
+    InsertHomeTab(win, win->TabCount());
 }
 
 WindowTab* AddTabToWindow(MainWindow* win, WindowTab* tab, bool deferUpdate) {
@@ -796,13 +724,6 @@ WindowTab* AddTabToWindow(MainWindow* win, WindowTab* tab, bool deferUpdate) {
 
     auto* tabs = win->tabsCtrl;
     int idx = win->TabCount();
-    bool useTabs = SettingsUseTabs();
-    bool noHomeTab = gSettings->noHomeTab;
-    bool createHomeTab = useTabs && !noHomeTab && (idx == 0);
-    if (createHomeTab) {
-        InsertHomeTab(win, 0, HomeTabKind::Pinned, deferUpdate);
-        idx++;
-    }
 
     tab->canvasRc = win->canvasRc;
     TabInfo* newTab = new TabInfo();
@@ -924,9 +845,6 @@ void MoveTab(MainWindow* win, int dir) {
         return;
     }
     if (newIdx >= nTabs) {
-        return;
-    }
-    if (win->GetTab(idx)->IsPinnedHomeTab() || win->GetTab(newIdx)->IsPinnedHomeTab()) {
         return;
     }
     win->tabsCtrl->SwapTabs(idx, newIdx);

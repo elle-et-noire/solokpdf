@@ -29,7 +29,7 @@ Home lists the files you opened, with their reading progress.
 - Right-click a file to open it in a new tab or window, copy its path, remove it from the history or delete it.
 - Right-click blank space to change the view, the sort order and the progress display.
 
-Home on its own shows only Favorites in the sidebar. Opening a file from a Home tab replaces it (`NoHomeTab`).
+With tabs enabled, starting without documents opens a Home tab. Opening a file from Home takes its place. Home shows Favorites in the sidebar.
 
 ## Work with tabs
 

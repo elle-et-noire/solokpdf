@@ -219,9 +219,9 @@ void TabCtrl::SetBounds(Rect r) {
     closeBtn->visibility = CloseVisible() ? Visibility::Visible : Visibility::Collapse;
 }
 
-// Extra Home tabs reserve room for the ✕ even when sized to their label.
+// Home tabs reserve room for the ✕ even when sized to their label.
 bool TabCtrl::CloseVisible() {
-    if (!ti->canClose || ti->isPinned) {
+    if (!ti->canClose) {
         return false;
     }
     return ti->fitToLabel || IsSelected() || bounds.dx >= DpiScale(kCloseMinTabDx);
@@ -312,12 +312,10 @@ void TabCtrl::Paint(VirtPaintCtx& ctx) {
         // the margins are the tab's own: see FitToLabelDx(). The label keeps its
         // place whether the ✕ shows or not
         rFile = r;
-        if (!ti->isPinned) {
-            int room = CloseRoomDx(r.dy);
-            rFile.dx = std::max(0, rFile.dx - room);
-            if (isRtl) {
-                rFile.x += room;
-            }
+        int room = CloseRoomDx(r.dy);
+        rFile.dx = std::max(0, rFile.dx - room);
+        if (isRtl) {
+            rFile.x += room;
         }
         fmt = gfxTextEllipsis | gfxTextVCenter | gfxTextCenter;
     }
@@ -586,8 +584,7 @@ void TabsCtrl::RebuildTabCtrls() {
     AddChild(plusBtn);
 }
 
-// label plus 1rem (the font's size in pixels) on each side, and room for the
-// ✕ unless it's the pinned Home tab (#6469)
+// Label plus one font size on each side and room for the ✕ (#6469).
 static int FitToLabelDx(TabsCtrl* tabs, TabInfo* ti, int tabDy) {
     PlatformFont* font = tabs->GetFont();
     if (!font) {
@@ -595,11 +592,7 @@ static int FitToLabelDx(TabsCtrl* tabs, TabInfo* ti, int tabDy) {
     }
     constexpr float kPxPerPt = 96.f / 72.f;
     int rem = DpiScale((int)(font->GetSize() * kPxPerPt + 0.5f));
-    int dx = MeasureLabel(font, ti->text).dx + (2 * rem);
-    if (!ti->isPinned) {
-        dx += CloseRoomDx(tabDy);
-    }
-    return dx;
+    return MeasureLabel(font, ti->text).dx + (2 * rem) + CloseRoomDx(tabDy);
 }
 
 // a document tab sized to its file name (TabsEqualWidth = false): the margins
@@ -958,8 +951,7 @@ void TabsCtrl::OnTabMouseDown(TabCtrl* tab, VirtMouseEvent& ev) {
     }
     // SetSelected/TriggerSelectionChanged above can pump messages
     // (LoadModelIntoTab), which may remove tabs and leave idx stale
-    TabInfo* ti = GetTab(idx);
-    if (!ti || ti->isPinned) {
+    if (!GetTab(idx)) {
         return;
     }
     Rect r = tab->BoundsInWindow();
@@ -1183,9 +1175,6 @@ LRESULT TabsCtrl::WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 dstIdx++;
             }
             if (dstIdx == selectedTab) {
-                return 0;
-            }
-            if ((dstIdx < TabCount()) && GetTab(dstIdx)->isPinned) {
                 return 0;
             }
             TriggerTabDragged(this, selectedTab, dstIdx);

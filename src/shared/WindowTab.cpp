@@ -64,7 +64,6 @@ static void DeleteOpenCacheCopyOf(WindowTab* self, Str path) {
 void WindowTab::SetFilePath(Str path) {
     str::FreePtr(&homeSearchQuery);
     type = Type::Document;
-    isExtraHome = false;
     bool changed = filePath && !path::IsSame(filePath, path);
     if (changed) {
         DeleteOpenCacheCopyOf(this, filePath);
@@ -114,11 +113,6 @@ Str SidebarViewToStr(SidebarView v) {
 }
 
 #endif
-
-// the first Home tab: compact and fixed in place. IsAboutTab() is any Home tab
-bool WindowTab::IsPinnedHomeTab() const {
-    return IsAboutTab() && !isExtraHome;
-}
 
 bool WindowTab::IsFavoritesTab() const {
     ReportIf(type == WindowTab::Type::None);

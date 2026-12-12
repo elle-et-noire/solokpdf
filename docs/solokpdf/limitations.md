@@ -30,8 +30,8 @@ This does not bound every shutdown callback or ordinary tab-close wait.
 ## Opening files
 
 - Ctrl+T opens a new Home tab from a document or Home search (B57).
-- With default `NoHomeTab = true`, opening a file leaves no pinned Home tab;
-  Home from the Home command is replaced by the opened file (B56).
+- Starting with tabs enabled and no documents opens one Home tab. A file
+  opened from Home takes its place.
 
 - PDFium handles file-backed PDFs, in-memory attachments, `.p7m` PDFs and Kindle
   Print Replica. The shell preview/filter DLLs and PDFs generated inside other

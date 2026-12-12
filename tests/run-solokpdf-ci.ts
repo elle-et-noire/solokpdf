@@ -54,7 +54,7 @@ import { testit as countPrefix } from "./ad-hoc-count-prefix.ts";
 import { testit as noUpdateCheck } from "./ad-hoc-no-update-check.ts";
 import { testit as trimMargins } from "./issue-trim-margins.ts";
 import { testit as sigStatus } from "./ad-hoc-pdfium-sig-status.ts";
-import { testCtrlTShortcut, testNoHomeDefault, testTabLayout } from "./issue-6464.ts";
+import { testCtrlTShortcut, testStartupHomeTab, testTabLayout } from "./issue-6464.ts";
 import { testit as selectionOutlines } from "./ad-hoc-selection-outlines.ts";
 import { testit as f12ThumbHover } from "./ad-hoc-f12-thumb-hover.ts";
 import { testit as sidebarTreeBars } from "./ad-hoc-sidebar-tree-bars.ts";
@@ -152,7 +152,7 @@ const tests: NamedTest[] = [
   ["ai-chat-conversations", aiChatConversations],
   ["ai-chat-resume", aiChatResume],
   ["tooltip-click-through", tooltipClickThrough],
-  ["issue-6464-no-home-default", testNoHomeDefault],
+  ["issue-6464-startup-home", testStartupHomeTab],
   ["ad-hoc-sidebar-tree-bars", sidebarTreeBars],
   ["sidebar-legacy-panels", sidebarLegacyPanels],
   ["side-panels-narrow", sidePanelsNarrow],

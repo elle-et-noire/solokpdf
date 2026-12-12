@@ -351,7 +351,6 @@ struct SettingsApplyState {
     bool fullPathInTitle = false;
     bool explorerQuickLook = false;
     bool reloadModifiedDocuments = false;
-    bool noHomeTab = false;
     bool autoGenerateTOC = false;
     bool disableJavaScript = false;
     bool searchUIFloating = false;

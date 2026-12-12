@@ -72,7 +72,7 @@ export async function testit(): Promise<void> {
   setProcessDpiAware();
   const pdf = tmpPath("selection-outlines.pdf");
   writeFileSync(pdf, makePdf(3, 400, 0, 0), "latin1");
-  const appdata = writeAppdata("selection-outlines", "Theme = Light\nShowToc = false\nNoHomeTab = true\n");
+  const appdata = writeAppdata("selection-outlines", "Theme = Light\nShowToc = false\n");
   const { proc, client, frame } = await launchControlled(["-appdata", appdata, pdf]);
   try {
     await client.waitForRenderIdle();
@@ -99,7 +99,7 @@ export async function captureShots(): Promise<void> {
   for (const theme of ["Light", "Dark"]) {
     const appdata = writeAppdata(
       `selection-outlines-${theme}`,
-      `Theme = ${theme}\nShowToc = false\nNoHomeTab = true\nRememberOpenedFiles = true\n` +
+      `Theme = ${theme}\nShowToc = false\nRememberOpenedFiles = true\n` +
         `HomePageViewMode = thumbnails\nFileStates [\n\t[\n\t\tFilePath = ${pdf}\n\t\tOpenCount = 1\n\t]\n]\n`,
     );
     const { proc, client, frame } = await launchControlled(["-appdata", appdata]);

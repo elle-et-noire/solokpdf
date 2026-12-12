@@ -6,16 +6,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type ControlClient, ControlCommand } from "./control.ts";
-import {
-  assemblePdf,
-  pollUntil,
-  runStandalone,
-  SETTINGS_FILE,
-  SLOW_BUILD_FACTOR,
-  TESTS_TMP_DIR,
-  tmpPath,
-  USE_NG,
-} from "./util.ts";
+import { assemblePdf, pollUntil, runStandalone, SLOW_BUILD_FACTOR, TESTS_TMP_DIR, tmpPath, USE_NG } from "./util.ts";
 import {
   enumWindows,
   getWindowPid,
@@ -57,8 +48,8 @@ async function findTabBar(client: ControlClient, frame: number): Promise<{ tabs:
     throw new Error("drag-out-attachment-tab: no tab bar");
   }
   const rows = (await client.virtTree(TABS_CLASS)).filter((r) => r.kind === "tabCtrl");
-  if (rows.length < 3)
-    throw new Error(`drag-out-attachment-tab: expected Home, outer and attachment tabs, got ${rows.length}`);
+  if (rows.length !== 2)
+    throw new Error(`drag-out-attachment-tab: expected outer and attachment tabs, got ${rows.length}`);
   const attachment = rows[rows.length - 1]!.rect;
   const x = attachment.x + Math.min(30, Math.floor(attachment.dx / 3));
   const y = attachment.y + Math.floor(attachment.dy / 2);
@@ -111,7 +102,6 @@ export async function testit(): Promise<void> {
   mkdirSync(dir, { recursive: true });
   const pdf = join(dir, "outer.pdf");
   writeFileSync(pdf, makePdfWithImageAttachment(), "latin1");
-  writeFileSync(join(dir, SETTINGS_FILE), "NoHomeTab = false\n");
 
   if (USE_NG) {
     // ng saves the attachment under a unique name; make it differ from the tab's

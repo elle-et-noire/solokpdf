@@ -137,10 +137,9 @@ void CloseWindowIfNoDocuments(MainWindow* win) {
     CloseWindow(win, true, false);
 }
 
-WindowTab* NewHomeTab(MainWindow* win, HomeTabKind kind) {
+WindowTab* NewHomeTab(MainWindow* win) {
     auto* tab = new WindowTab(win);
     tab->type = WindowTab::Type::About;
-    tab->isExtraHome = kind == HomeTabKind::Extra;
     tab->canvasRc = win->canvasRc;
     return tab;
 }
@@ -154,20 +153,9 @@ WindowTab* FindHomeTab(MainWindow* win) {
     return nullptr;
 }
 
-// the current tab if a file should open in it instead of in a new tab: an extra
-// Home tab is replaced, like a browser's new tab. The pinned Home tab stays
 WindowTab* HomeTabToReuse(MainWindow* win) {
     WindowTab* tab = win->CurrentTab();
-    return (tab && tab->IsAboutTab() && tab->isExtraHome) ? tab : nullptr;
-}
-
-// every tab "close all" takes: all but the pinned Home tab
-void CollectClosableTabs(MainWindow* win, Vec<WindowTab*>& out) {
-    for (WindowTab* tab : win->Tabs()) {
-        if (!tab->IsPinnedHomeTab()) {
-            VecAppend(out, tab);
-        }
-    }
+    return (tab && tab->IsAboutTab()) ? tab : nullptr;
 }
 
 // what the close commands can act on, relative to ctx.tab
@@ -191,9 +179,6 @@ void CollectTabsToClose(MainWindow* win, WindowTab* currTab, Vec<WindowTab*>& to
         WindowTab* tab = win->GetTab(i);
         if (currTab == tab) {
             seenCurrent = true;
-            continue;
-        }
-        if (tab->IsPinnedHomeTab()) {
             continue;
         }
         VecAppend(toCloseOther, tab);

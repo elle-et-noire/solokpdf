@@ -1407,7 +1407,6 @@ const globalPrefs: Field[] = [
     false,
     "When restoring a session, load each document only when its tab is first shown.",
   ).ver("3.6"),
-  field("NoHomeTab", Bool, true, "Don't show the Home tab."),
   field(
     "NoCaj2pdfConverterDownload",
     Bool,
@@ -2250,7 +2249,6 @@ const globalPrefsLayout = [
   "VimKeys",
   "FullPathInTitle",
   "LazyLoading",
-  "NoHomeTab",
   "NoCaj2pdfConverterDownload",
   "HomePageSortByFrequentlyRead",
   "ReloadModifiedDocuments",

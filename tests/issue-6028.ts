@@ -133,7 +133,6 @@ export async function testit(): Promise<void> {
       "ReuseInstance = false",
       "RememberOpenedFiles = true",
       "UseTabs = true",
-      "NoHomeTab = true",
       "ShowStartPage = false",
       "ShowToc = false",
       "Scrollbars = windows",

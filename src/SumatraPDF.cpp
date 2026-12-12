@@ -5296,7 +5296,7 @@ static void CloseDocumentInCurrentTab(MainWindow* win, bool keepUIEnabled, bool 
         UpdateFindbox(win);
         UpdateTabWidth(win);
         win->currPageNo = 0;
-        // NoHomeTab empty window never goes through UpdateUiForCurrentTab
+        // An empty window never goes through UpdateUiForCurrentTab
         // (that path needs a CurrentTab). Drop the last document's page
         // number and scrollbars (issue #6062).
         if (win->pageEdit) {
@@ -7377,16 +7377,6 @@ static bool IsUiLayoutEq(UILayout* s1, UILayout* s2) {
            s1->sidebarOnRight == s2->sidebarOnRight && s1->sidebarAutoHide == s2->sidebarAutoHide;
 }
 
-// Favorites-only must not reserve a tab row (issue #5861)
-static bool WinHasFileTabs(MainWindow* win) {
-    for (WindowTab* tab : win->Tabs()) {
-        if (!tab->IsNonDocumentTab() || tab->IsHexTab()) {
-            return true;
-        }
-    }
-    return false;
-}
-
 static void BindSlot(HwndSlot* slot, HWND hwnd, DeferWinPosHelper* dh, bool move) {
     slot->hwnd = move ? hwnd : nullptr;
     slot->winPos = dh;
@@ -7445,7 +7435,7 @@ static void SyncCaptionLayout(MainWindow* win) {
     int tabHeight = GetTabbarHeight(win->hwndFrame);
     int pad = needPad ? kCaptionTopPadding : 0;
     int menuBarDy = twoRow ? GetMenuBarRebarHeight(win) : 0;
-    bool hasFileTabs = WinHasFileTabs(win);
+    bool showTabs = TabsShouldShow(win);
 
     win->captionRow1->rtl = isRtl;
     win->captionRow2->rtl = isRtl;
@@ -7478,10 +7468,10 @@ static void SyncCaptionLayout(MainWindow* win) {
     SetVis(win->capTabsRow1, !twoRow);
     SetVis(win->capDrag1, twoRow);
     SetVis(win->capGap, !twoRow);
-    SetVis(win->captionRow2, twoRow && hasFileTabs);
-    SetVis(win->capTabsRow2, twoRow && hasFileTabs);
-    SetVis(win->capRow2Lead, twoRow && hasFileTabs && isRtl);
-    SetVis(win->capRow2Trail, twoRow && hasFileTabs);
+    SetVis(win->captionRow2, twoRow && showTabs);
+    SetVis(win->capTabsRow2, twoRow && showTabs);
+    SetVis(win->capRow2Lead, twoRow && showTabs && isRtl);
+    SetVis(win->capRow2Trail, twoRow && showTabs);
 
     win->capGap->dx = kTabsButtonGapX;
     win->capTabsRow1->dy = tabHeight + 2;
@@ -7506,7 +7496,6 @@ static void SyncCaptionLayout(MainWindow* win) {
         win->capRow2Lead->dx = winBtn;
         win->capRow2Trail->dx = 3 * winBtnDx;
         if (win->tabsCtrl) {
-            bool showTabs = hasFileTabs && !win->isQuickLook;
             win->tabsVisible = showTabs;
             win->tabsCtrl->SetIsVisible(showTabs);
         }
@@ -7894,14 +7883,13 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
 
     // chrome HWNDs only move when updateToolbars (splitter drag skips them)
     bool capTwoRow = showCaption && showingMenuBar;
-    bool capHasFileTabs = showCaption && WinHasFileTabs(win);
+    bool capTwoRowTabs = capTwoRow && TabsShouldShow(win);
     BindSlot(win->tabsSlot, win->tabsCtrl ? win->tabsCtrl->hwnd : nullptr, &dh, updateToolbars && showTabsBar);
     BindSlot(win->menuSlot, win->hwndMenuReBar, &dh, updateToolbars && showMenuRebar);
     BindSlot(win->capMenuSlot, win->hwndMenuReBar, &dh, updateToolbars && capTwoRow);
     BindSlot(win->capTabsRow1, win->tabsCtrl ? win->tabsCtrl->hwnd : nullptr, &dh,
              updateToolbars && showCaption && !capTwoRow);
-    BindSlot(win->capTabsRow2, win->tabsCtrl ? win->tabsCtrl->hwnd : nullptr, &dh,
-             updateToolbars && capTwoRow && capHasFileTabs);
+    BindSlot(win->capTabsRow2, win->tabsCtrl ? win->tabsCtrl->hwnd : nullptr, &dh, updateToolbars && capTwoRowTabs);
     BindSlot(win->toolbarTopSlot, win->hwndToolbar, &dh, updateToolbars && showToolbar && !toolbarBottom);
     BindSlot(win->toolbarBottomSlot, win->hwndToolbar, &dh, updateToolbars && showToolbar && toolbarBottom);
     BindSlot(win->sigBarSlot, hwndSigBar, &dh, showSigBar);
@@ -10217,11 +10205,6 @@ void ApplyChangedSettingsAndRelayout(const SettingsApplyState& before) {
                     UpdateTabWatcher(tab);
                 }
             }
-        }
-    }
-    if (before.noHomeTab != p->noHomeTab) {
-        for (MainWindow* w : gWindows) {
-            ApplyNoHomeTab(w);
         }
     }
     if (before.searchUIFloating != p->searchUIFloating) {
@@ -12987,7 +12970,7 @@ static LRESULT FrameOnCommand(MainWindow* win, HWND hwnd, UINT msg, WPARAM wp, L
             break;
 
         case CmdNewTab:
-            AddExtraHomeTab(win);
+            AddHomeTab(win);
             break;
 
         case CmdToggleFavoritesSort:
@@ -13609,11 +13592,11 @@ void RelayoutCaption(MainWindow* win) {
         return;
     }
     bool twoRow = IsShowingMenuBarRebar(win);
-    bool hasFileTabs = WinHasFileTabs(win);
+    bool showTabs = TabsShouldShow(win);
     DeferWinPosHelper dh;
     BindSlot(win->capMenuSlot, win->hwndMenuReBar, &dh, twoRow);
     BindSlot(win->capTabsRow1, win->tabsCtrl ? win->tabsCtrl->hwnd : nullptr, &dh, !twoRow);
-    BindSlot(win->capTabsRow2, win->tabsCtrl ? win->tabsCtrl->hwnd : nullptr, &dh, twoRow && hasFileTabs);
+    BindSlot(win->capTabsRow2, win->tabsCtrl ? win->tabsCtrl->hwnd : nullptr, &dh, twoRow && showTabs);
     int dy = win->captionLayout->MinIntrinsicHeight(rc.dx);
     if (dy <= 0) {
         dy = rc.dy;
@@ -17891,14 +17874,17 @@ ContinueOpenWindow:
         MainWindow* winOnCurrentDesktop = nullptr;
         int sessionGen = gInitialSessionDataGen;
         for (SessionData* data : *gInitialSessionData) {
-            // create window hidden to avoid flashing the about page
-            win = CreateAndShowMainWindow(data, false);
             int nRestore = 0;
             for (TabState* state : *data->tabStates) {
                 if (len(state->filePath) != 0) {
                     nRestore++;
                 }
             }
+            if (nRestore == 0) {
+                continue;
+            }
+            // Create the window hidden while restoring its document tabs.
+            win = CreateAndShowMainWindow(data, false);
             int restored = 0;
             for (TabState* state : *data->tabStates) {
                 if (len(state->filePath) == 0) {
@@ -17918,9 +17904,7 @@ ContinueOpenWindow:
                     win->tabsCtrl->SetSelected(win->GetTabIdx(loaded));
                 }
             }
-            if (nRestore > 0) {
-                UpdateTabWidth(win);
-            }
+            UpdateTabWidth(win);
             // TabIndex is 1-based among document tabs (home tab is not in TabStates).
             // Also accept legacy sessions that stored a UI index including home.
             {
@@ -18074,10 +18058,12 @@ ContinueOpenWindow:
     }
 
     if (!win) {
-        win = CreateAndShowMainWindow();
+        win = CreateAndShowMainWindow(nullptr, false);
         if (!win) {
             goto Exit;
         }
+        AddHomeTab(win);
+        ShowMainWindow(win, gSettings->windowState);
     }
     if (flags.configureRestrictedUse) {
         ShowConfigureRestrictedUseDialog(win);

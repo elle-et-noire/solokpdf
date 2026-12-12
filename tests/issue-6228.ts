@@ -1,4 +1,4 @@
-// CmdGoToHomePage selects the Home tab, creating it first when NoHomeTab hid it.
+// CmdGoToHomePage selects the Home tab, creating it when needed.
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -37,10 +37,7 @@ export async function testit(): Promise<void> {
   const appdata = join(dir, "appdata");
   mkdirSync(appdata, { recursive: true });
   writeFileSync(pdf, makePdf(), "latin1");
-  writeFileSync(
-    join(appdata, SETTINGS_FILE),
-    "CheckForUpdates = false\nRestoreSession = false\nUseTabs = true\nNoHomeTab = true\n",
-  );
+  writeFileSync(join(appdata, SETTINGS_FILE), "CheckForUpdates = false\nRestoreSession = false\nUseTabs = true\n");
 
   const { proc, client, frame } = await launchControlled(["-appdata", appdata, pdf]);
   try {

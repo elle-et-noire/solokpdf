@@ -1585,7 +1585,7 @@ void OnAboutContextMenu(MainWindow* win, Point pt, HomeMenuInput input) {
         if (cmd == kHomeOpenNewTab && !SettingsUseTabs()) return;
         bool newWindow = cmd == kHomeOpenNewWindow;
         // Explicitly opening in a new tab must also keep an extra Home tab.
-        if (!newWindow && HomeTabToReuse(win)) AddExtraHomeTab(win);
+        if (!newWindow && HomeTabToReuse(win)) AddHomeTab(win);
         LoadArgs args(path, newWindow ? nullptr : win);
         args.forceNewWindow = newWindow;
         LoadDocument(&args);

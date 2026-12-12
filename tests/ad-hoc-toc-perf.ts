@@ -35,7 +35,7 @@ export async function testit(): Promise<void> {
   for (const file of files) {
     writeFileSync(file, pdf);
   }
-  const appdata = writeAppdata("toc-perf-settings", "NoHomeTab = true\nShowToc = true\n");
+  const appdata = writeAppdata("toc-perf-settings", "ShowToc = true\n");
   const proc = launchSumatra(["-appdata", appdata, ...files]);
   let recording = false;
   try {

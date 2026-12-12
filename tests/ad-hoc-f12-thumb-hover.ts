@@ -191,7 +191,7 @@ export async function testit(): Promise<void> {
   setProcessDpiAware();
   const pdf = tmpPath("f12-thumb-hover.pdf");
   writeFileSync(pdf, makePdf(12, 400, 0, 0), "latin1");
-  const appdata = writeAppdata("f12-thumb-hover", "Theme = Light\nShowToc = false\nNoHomeTab = true\n");
+  const appdata = writeAppdata("f12-thumb-hover", "Theme = Light\nShowToc = false\n");
   const { proc, client, frame } = await launchControlled(["-appdata", appdata, pdf]);
   try {
     await client.waitForRenderIdle();

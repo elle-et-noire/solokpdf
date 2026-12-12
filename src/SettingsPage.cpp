@@ -82,7 +82,6 @@ static const CatEntry kCatEntries[] = {
     {kCatWindow, "TabWidth"},
     {kCatWindow, "TabsEqualWidth"},
     {kCatWindow, "ShowPageNumberInTabs"},
-    {kCatWindow, "NoHomeTab"},
     {kCatWindow, "ReuseInstance"},
     {kCatWindow, "PreventSleepInFullscreen"},
     {kCatWindow, "WindowState"},

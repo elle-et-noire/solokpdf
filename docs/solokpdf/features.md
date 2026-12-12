@@ -395,9 +395,8 @@ The Home history exposes its current results to Windows UI Automation in
 both views. Item names include the folder so identical filenames can be
 distinguished. UI Automation can select and open files and find the Open link.
 
-`NoHomeTab` defaults to true: opening a file leaves no pinned Home tab behind.
-Home from "+" or the Home command is replaced when a file opens from it. Set
-`NoHomeTab = false` to keep the pinned Home tab.
+With tabs enabled, starting without opening or restoring a document shows one
+Home tab. A file opened from Home replaces that tab.
 
 Upstream drew the selected tab and the empty tab strip in the toolbar's color
 and only unselected tabs as boxes, so the unselected ones stood out. As in
@@ -410,8 +409,8 @@ when that bar sits right below the strip, so the tab joins the document
 `ActiveTabBackgroundColor` now defaults to that; the built-in themes no longer
 set it. Greeny's and Light Warm's `InactiveTabBackgroundColor` now sit
 1.3 to 1.4 from the canvas, as the other themes' do (were 2.55 and 1.72). Every tab shows its close
-button (upstream: the selected one only); non-selected tabs narrower than 100
-DIP hide it, and the pinned Home tab has none. Hovered, the ✕ steps toward
+button (upstream: the selected one only). Inactive document tabs narrower than
+100 DIP hide it. Hovered, the ✕ steps toward
 the text color instead of turning
 white on a red circle. Minimize, maximize and close are 46 DIP wide, as Windows
 11 draws them (upstream: square, as tall as the caption). A hovered or pressed close

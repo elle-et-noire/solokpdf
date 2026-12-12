@@ -1,5 +1,5 @@
 // #6464: browser-like tabs.
-// - the first Home tab is only as wide as its label plus margins
+// - startup without documents shows one compact Home tab
 // - a "+" after the tabs is always there and takes its space from them
 // - "+" adds a Home tab at the end, which can be closed and isn't restored
 // - that tab gives the keys to its file list, not its filter (SolokPDF E88),
@@ -7,7 +7,7 @@
 
 import { copyFileSync, writeFileSync } from "node:fs";
 import { ControlCommand, type ControlClient, type VirtCtrlInfo } from "./control.ts";
-import { APP_NAME, cmdId, makeTextPdf, runStandalone, tmpPath, writeAppdata } from "./util.ts";
+import { APP_NAME, cmdId, makeTextPdf, pollUntil, runStandalone, tmpPath, writeAppdata } from "./util.ts";
 import {
   packCoords,
   clientToScreen,
@@ -142,11 +142,11 @@ async function testCtrlT(pdf: string, appdata: string): Promise<void> {
     }
     const pressed = await client.request(ControlCommand.TestShortcutsDialog, ["press", "", "Ctrl+T"]);
     check(pressed[1] === "CmdNewTab", "Ctrl+T should open Home from a document");
-    await waitForTabs(client, 3);
+    await waitForTabs(client, 2);
     await expectHomeFocus(client);
     check(!(await onDocument(client)), "Ctrl+T should select Home");
     await client.request(ControlCommand.TestShortcutsDialog, ["press", "", "Ctrl+T"]);
-    await waitForTabs(client, 4);
+    await waitForTabs(client, 3);
     await expectHomeFocus(client);
   } finally {
     await killAndWait(proc);
@@ -156,10 +156,7 @@ async function testCtrlT(pdf: string, appdata: string): Promise<void> {
 export async function testCtrlTShortcut(): Promise<void> {
   const pdf = tmpPath("issue-6464-ctrl-t.pdf");
   writeFileSync(pdf, makeTextPdf("new tab shortcut"));
-  const appdata = writeAppdata(
-    "issue-6464-ctrl-t",
-    "NoHomeTab = false\nRestoreSession = false\nCheckForUpdates = false\n",
-  );
+  const appdata = writeAppdata("issue-6464-ctrl-t", "RestoreSession = false\nCheckForUpdates = false\n");
   await testCtrlT(pdf, appdata);
 }
 
@@ -167,151 +164,89 @@ async function testOpenInHomeTab(paths: string[], appdata: string): Promise<void
   const { proc, client, frame } = await launchControlled(["-window-pos", WINDOW_POS, "-appdata", appdata, paths[0]!]);
   try {
     await client.waitForRenderIdle();
-    const homeDx = (await waitForTabs(client, 2)).tabs[0]!.rect.dx;
+    await waitForTabs(client, 1);
 
     sendCommandSync(frame, cmdId("CmdNewTab"));
-    await waitForTabs(client, 3);
+    await waitForTabs(client, 2);
     await expectHomeFocus(client);
 
-    // the extra Home tab turns into the document
     openFile(frame, paths[1]!);
     await waitForDocument(client);
-    await waitForTabs(client, 3);
+    await waitForTabs(client, 2);
 
-    // the pinned Home tab stays: the file gets a tab of its own
     sendCommandSync(frame, cmdId("CmdGoToHomePage"));
     await expectHomeFocus(client);
+    await waitForTabs(client, 3);
+    sendCommandSync(frame, cmdId("CmdGoToHomePage"));
+    await waitForTabs(client, 3);
     openFile(frame, paths[2]!);
     await waitForDocument(client);
-    const b = await waitForTabs(client, 4);
-    check(b.tabs[0]!.rect.dx === homeDx, "the pinned Home should have stayed compact");
-    check(b.tabs[0]!.rect.dx * HOME_TAB_MAX_DIVISOR < b.tabs[1]!.rect.dx, "the pinned Home should still be compact");
-    sendCommandSync(frame, cmdId("CmdGoToHomePage"));
-    await expectHomeFocus(client);
-    await waitForTabs(client, 4);
-    check(!(await onDocument(client)), "the pinned Home should have stayed");
+    await waitForTabs(client, 3);
   } finally {
     await killAndWait(proc);
   }
 }
 
-// NoHomeTab: "+" still works, and opening a file leaves no Home tab behind
-async function testNoHomeTab(paths: string[], appdata: string): Promise<void> {
-  const withDoc = await launchControlled(["-appdata", appdata, paths[0]!]);
+async function checkStartupHome(pdf: string, appdata: string): Promise<void> {
+  const { proc, client, frame } = await launchControlled(["-appdata", appdata]);
   try {
-    await withDoc.client.waitForRenderIdle();
-    const docDx = (await waitForTabs(withDoc.client, 1)).tabs[0]!.rect.dx;
-    sendCommandSync(withDoc.frame, cmdId("CmdNewTab"));
-    await waitForTabs(withDoc.client, 2);
-    await expectHomeFocus(withDoc.client);
-    openFile(withDoc.frame, paths[1]!);
-    await waitForDocument(withDoc.client);
-    const b = await waitForTabs(withDoc.client, 2);
-    check(b.tabs[0]!.rect.dx === b.tabs[1]!.rect.dx, "neither tab should be a compact Home");
-    check(b.tabs[0]!.rect.dx <= docDx, "tabs shouldn't grow");
-
-    sendCommandSync(withDoc.frame, cmdId("CmdGoToHomePage"));
-    await waitForTabs(withDoc.client, 3);
-    await expectHomeFocus(withDoc.client);
-    openFile(withDoc.frame, paths[2]!);
-    await waitForDocument(withDoc.client);
-    await waitForTabs(withDoc.client, 3);
+    await expectHomeFocus(client);
+    const home = await waitForTabs(client, 1);
+    await pollUntil(
+      () => client.layout(),
+      ({ items }) => items.tabs.visible && items.tabs.rect.dy > 0,
+      { error: ({ raw }) => `issue-6464: the startup Home tab strip is hidden\n${raw}` },
+    );
+    check(closeButtonIn(home, home.tabs[0]!), "the startup Home tab should show its ✕");
+    check(!!home.plus, "startup Home should show the + button");
+    openFile(frame, pdf);
+    await waitForDocument(client);
+    const doc = await waitForTabs(client, 1);
+    check(home.tabs[0]!.rect.dx < doc.tabs[0]!.rect.dx, "the document should replace the compact Home tab");
   } finally {
-    await killAndWait(withDoc.proc);
-  }
-
-  // an empty window: the Home tab it gets is replaced too
-  const empty = await launchControlled(["-appdata", appdata]);
-  try {
-    const deadline = Date.now() + TABS_READY_MS;
-    while (!(await empty.client.homeSelection()).ready) {
-      check(Date.now() < deadline, "the Home page should have appeared");
-      await sleep(50);
-    }
-    sendCommandSync(empty.frame, cmdId("CmdNewTab"));
-    await expectHomeFocus(empty.client);
-    openFile(empty.frame, paths[0]!);
-    await waitForDocument(empty.client);
-    await waitForTabs(empty.client, 1);
-  } finally {
-    await killAndWait(empty.proc);
+    await killAndWait(proc);
   }
 }
 
-async function testNoHomeSetting(setting: string): Promise<void> {
-  const pdf = tmpPath("issue-6464-default.pdf");
-  writeFileSync(pdf, makeTextPdf("default Home behavior"));
-  const paths = [pdf];
-  for (let i = 1; i < 3; i++) {
-    const path = tmpPath(`issue-6464-default-${i}.pdf`);
-    copyFileSync(pdf, path);
-    paths.push(path);
-  }
-  const appdata = writeAppdata("issue-6464-default", `RestoreSession = false\nCheckForUpdates = false\n${setting}`);
-  await testNoHomeTab(paths, appdata);
-}
-
-export async function testNoHomeDefault(): Promise<void> {
-  await testNoHomeSetting("");
-}
-
-export async function testNoHomeCommand(): Promise<void> {
-  await testNoHomeSetting("NoHomeTab = true\n");
-}
-
-async function expectPinnedHomeKept(client: ControlClient, frame: number): Promise<void> {
-  sendCommandSync(frame, cmdId("CmdNewTab"));
-  const b = await waitForTabs(client, 2);
-  check(b.tabs[0]!.rect.dx < b.tabs[1]!.rect.dx, "the pinned Home should have stayed compact");
+export async function testStartupHomeTab(): Promise<void> {
+  const pdf = tmpPath("issue-6464-startup.pdf");
+  writeFileSync(pdf, makeTextPdf("startup Home"));
+  const settings = "RestoreSession = false\nCheckForUpdates = false\n";
+  await checkStartupHome(pdf, writeAppdata("issue-6464-startup", settings));
+  await checkStartupHome(
+    pdf,
+    writeAppdata("issue-6464-legacy", `${settings}ShowMenubarWithTabs = true\nNoHomeTab = false\n`),
+  );
 }
 
 async function testLayoutAndPlus(pdf: string, appdata: string): Promise<void> {
   const { proc, client, frame } = await launchControlled(["-window-pos", WINDOW_POS, "-appdata", appdata, pdf]);
   try {
     await client.waitForRenderIdle();
-    let b = await waitForTabs(client, 2);
-    const [home, doc] = b.tabs;
-    check(home!.rect.dx * HOME_TAB_MAX_DIVISOR < doc!.rect.dx, `Home is ${home!.rect.dx}, document ${doc!.rect.dx}`);
-    check(doc!.rect.x === home!.rect.x + home!.rect.dx, "document tab should follow Home");
+    let b = await waitForTabs(client, 1);
+    const doc = b.tabs[0]!;
     check(!!b.plus, "no + button");
     check(b.plus!.rect.x === doc!.rect.x + doc!.rect.dx, "+ should follow the last tab");
 
-    // a real click adds a selected Home tab at the end, sized to its label like
-    // the pinned one but with room for its ✕, which it shows (#6469)
     await clickPlus(client, b.plus!);
-    b = await waitForTabs(client, 3);
-    const extra = b.tabs[2]!;
-    check(!(await onDocument(client)), "the new Home tab should be selected");
-    check(
-      extra.rect.dx > home!.rect.dx && extra.rect.dx < doc!.rect.dx,
-      `new Home is ${extra.rect.dx}, pinned Home ${home!.rect.dx}, document ${doc!.rect.dx}`,
-    );
-    check(closeButtonIn(b, extra), "the new Home tab should show its ✕");
-    check(!closeButtonIn(b, home!), "the pinned Home tab has no ✕");
-    check(b.plus!.rect.x === extra.rect.x + extra.rect.dx, "+ should follow the new tab");
-
-    // the pinned Home neither moves nor lets anything take its place
-    sendCommandSync(frame, cmdId("CmdMoveTabLeft"));
-    sendCommandSync(frame, cmdId("CmdMoveTabLeft"));
-    await waitForTabs(client, 3);
-
-    // closing the document leaves two Home tabs, and the window stays
-    sendCommandSync(frame, cmdId("CmdNextTab"));
-    check(await onDocument(client), "should be on the document");
-    sendCommandSync(frame, cmdId("CmdClose"));
     b = await waitForTabs(client, 2);
+    const home = b.tabs[1]!;
+    check(!(await onDocument(client)), "the new Home tab should be selected");
+    check(home.rect.dx * HOME_TAB_MAX_DIVISOR < doc.rect.dx, `Home is ${home.rect.dx}, document ${doc.rect.dx}`);
+    check(closeButtonIn(b, home), "the new Home tab should show its ✕");
+    check(b.plus!.rect.x === home.rect.x + home.rect.dx, "+ should follow the new tab");
 
-    // closing the extra Home tab keeps the pinned one: it isn't "the last document".
-    // A lone Home hides the bar, so its presence shows when the next Home appears
-    check(b.tabs[1]!.rect.dx > b.tabs[0]!.rect.dx, "should be on the extra Home");
+    sendCommandSync(frame, cmdId("CmdMoveTabLeft"));
+    b = await waitForTabs(client, 2);
+    check(b.tabs[0]!.rect.dx === home.rect.dx, "Home should move left of the document");
     sendCommandSync(frame, cmdId("CmdClose"));
-    await expectPinnedHomeKept(client, frame);
+    await waitForTabs(client, 1);
+    check(await onDocument(client), "closing Home should select the document");
 
-    // "close all" takes extra Home tabs along and keeps the pinned one
     sendCommandSync(frame, cmdId("CmdNewTab"));
-    await waitForTabs(client, 3);
+    await waitForTabs(client, 2);
     sendCommandSync(frame, cmdId("CmdCloseAllTabs"));
-    await expectPinnedHomeKept(client, frame);
+    await waitForTabs(client, 0);
   } finally {
     await killAndWait(proc);
   }
@@ -321,7 +256,7 @@ async function testCrowded(paths: string[], appdata: string): Promise<void> {
   const { proc, client, frame } = await launchControlled(["-window-pos", WINDOW_POS, "-appdata", appdata, ...paths]);
   try {
     await client.waitForRenderIdle();
-    const b = await waitForTabs(client, paths.length + 1);
+    const b = await waitForTabs(client, paths.length);
     const plusEnd = b.plus!.rect.x + b.plus!.rect.dx;
     check(
       plusEnd <= b.bar!.rect.x + b.bar!.rect.dx,
@@ -329,7 +264,7 @@ async function testCrowded(paths: string[], appdata: string): Promise<void> {
     );
 
     await clickPlus(client, b.plus!);
-    const withHome = await waitForTabs(client, paths.length + 2);
+    const withHome = await waitForTabs(client, paths.length + 1);
     sendCommandSync(frame, cmdId("CmdPrevTab"));
     check(await onDocument(client), "should be on the document next to the extra Home tab");
     const unselected = await readBar(client);
@@ -344,7 +279,7 @@ async function testNotRestored(pdf: string, appdata: string): Promise<void> {
   try {
     await first.client.waitForRenderIdle();
     sendCommandSync(first.frame, cmdId("CmdNewTab"));
-    await waitForTabs(first.client, 3);
+    await waitForTabs(first.client, 2);
     await first.client.quit();
   } finally {
     await killAndWait(first.proc);
@@ -353,7 +288,7 @@ async function testNotRestored(pdf: string, appdata: string): Promise<void> {
   const second = await launchControlled(["-appdata", appdata], { saveSettings: true });
   try {
     await second.client.waitForRenderIdle();
-    await waitForTabs(second.client, 2);
+    await waitForTabs(second.client, 1);
     check(await onDocument(second.client), "the restored document should be selected");
   } finally {
     await killAndWait(second.proc);
@@ -363,7 +298,7 @@ async function testNotRestored(pdf: string, appdata: string): Promise<void> {
 export async function testTabLayout(): Promise<void> {
   const pdf = tmpPath("issue-6464-layout.pdf");
   writeFileSync(pdf, makeTextPdf("home tab width"));
-  const settings = "RestoreSession = false\nCheckForUpdates = false\nNoHomeTab = false\n";
+  const settings = "RestoreSession = false\nCheckForUpdates = false\n";
   await testLayoutAndPlus(pdf, writeAppdata("issue-6464-layout", settings));
 }
 
@@ -376,15 +311,14 @@ export async function testit(): Promise<void> {
     copyFileSync(pdf, p);
     paths.push(p);
   }
-  const settings = "RestoreSession = false\nCheckForUpdates = false\nNoHomeTab = false\n";
+  const settings = "RestoreSession = false\nCheckForUpdates = false\n";
   await testCtrlTShortcut();
   await testOpenInHomeTab(paths, writeAppdata("issue-6464-open", settings));
   await testLayoutAndPlus(pdf, writeAppdata("issue-6464-appdata", settings));
   await testCrowded(paths, writeAppdata("issue-6464-crowded", settings));
-  await testNoHomeDefault();
-  await testNoHomeCommand();
+  await testStartupHomeTab();
   // without -for-testing, ReuseInstance would hand the launch to any running instance
-  const sessionSettings = "RestoreSession = true\nReuseInstance = false\nCheckForUpdates = false\nNoHomeTab = false\n";
+  const sessionSettings = "RestoreSession = true\nReuseInstance = false\nCheckForUpdates = false\n";
   await testNotRestored(pdf, writeAppdata("issue-6464-session", sessionSettings));
 }
 

@@ -31,7 +31,7 @@ export async function testit(): Promise<void> {
 
   const pdf = tmpPath("ad-hoc-tree-uia.pdf");
   writeFileSync(pdf, makeTocPdf(10));
-  const appdata = writeAppdata("ad-hoc-tree-uia-settings", "NoHomeTab = true\nShowToc = true\nUiLanguage = en\n");
+  const appdata = writeAppdata("ad-hoc-tree-uia-settings", "ShowToc = true\nUiLanguage = en\n");
   const favorites = process.argv.includes("--favorites");
   const { proc, client, frame } = await launchControlled(["-appdata", appdata, pdf]);
   try {

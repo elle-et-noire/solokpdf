@@ -14,7 +14,6 @@ CheckForUpdates = false
 RestoreSession = false
 RememberOpenedFiles = true
 ShowStartPage = true
-NoHomeTab = false
 HomePageViewMode = thumbnails
 `;
 

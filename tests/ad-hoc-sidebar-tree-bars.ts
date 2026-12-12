@@ -182,7 +182,7 @@ export async function testit(): Promise<void> {
   writeFileSync(plain, makePdf(3, 0, 0, 0), "latin1");
   const appdata = writeAppdata(
     "sidebar-tree-bars",
-    "Theme = Light\nShowToc = false\nNoHomeTab = true\nScrollbars = overlay\nTocWrapText = false\n",
+    "Theme = Light\nShowToc = false\nScrollbars = overlay\nTocWrapText = false\n",
   );
   // the bookmarks document is the active tab, the plain one is next to it
   const args = ["-appdata", appdata, "-window-pos", "900x700@20x0", plain, pdf];

@@ -14,12 +14,15 @@ SolokPDF Win32 の Home は、開いたファイルの履歴を一覧・サム�
 
 アプリ内でファイル履歴を探して開く画面は Home にする。File メニューから個別の履歴項目を外し、Home は既存の Ctrl+T、タブバーの「+」、File → Tabs → New Tab から開けるようにする。
 
+タブが有効で、開く文書も復元する文書もない起動時は、Home タブを 1 枚表示する。Home からファイルを開くと、そのタブが文書に切り替わる。固定の Home を制御していた `NoHomeTab` は廃止する。
+
 Home の一覧にフォーカスがあるときは、文字を入力すると検索を始める。
 
 ## 影響
 
 - File メニューの項目数が履歴の件数で変わらなくなる。履歴の検索、並べ替え、項目の管理は Home にまとまる。
 - File を開いて数字キーで直近のファイルを選ぶ操作はなくなる。Home ではキーボードでファイルの選択と検索ができる。閉じた直後の文書には既存の Ctrl+Shift+T が使える。
+- 起動直後に履歴が見える。文書を開いたあとも Ctrl+T で履歴に戻れる。
 
 ## 検討した案
 
@@ -36,3 +39,4 @@ Home の一覧にフォーカスがあるときは、文字を入力すると検
 - File と Tabs の `solokFile`、`solokTabBarMenu`。 [Menu.cpp](../../../src/Menu.cpp)
 - `CollectHomePageFiles` と Home のキーボード操作。 [HomePageCommon.cpp](../../../src/shared/HomePageCommon.cpp) · [Home の機能](../features.md#chrome-style-tabs)
 - 2026-12-11 に、`HomePageTypeSearch` と `T` で検索を始める回帰試験を照合した。 [HomePage.cpp](../../../src/HomePage.cpp) · [ad-hoc-e88-home-focus-hover.ts](../../../tests/ad-hoc-e88-home-focus-hover.ts)
+- 2026-12-12 に、起動時の Home タブと `NoHomeTab` の廃止を決めた。 [Tabs.cpp](../../../src/Tabs.cpp) · [issue-6464.ts](../../../tests/issue-6464.ts)

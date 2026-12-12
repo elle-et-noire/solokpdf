@@ -1073,8 +1073,6 @@ struct Settings {
     // When restoring a session, load each document only when its tab is
     // first shown.
     bool lazyLoading;
-    // Don't show the Home tab.
-    bool noHomeTab;
     // Don't offer to download the converter that opens CAJ files.
     bool noCaj2pdfConverterDownload;
     // List documents on Home by how often you open them, not by most

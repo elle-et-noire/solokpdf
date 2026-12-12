@@ -2,7 +2,7 @@
 // (ADR-033): FullPathInTitle renames the frame and every tab, the one in the
 // background too; ReloadModifiedDocuments stops and starts watching open files;
 // TabWidth resizes the tabs; SearchUIFloating swaps an open find bar for the window;
-// NoHomeTab adds and closes Home; CustomScreenDPI rescales a page; HelpTheme
+// CustomScreenDPI rescales a page; HelpTheme
 // re-themes an open manual; Fullscreen.ShowMenubar shows the menu bar in full screen;
 // UIFontName, UIFontSize and TreeFontName re-font the tabs, the Outline and the rows;
 // a color swatch opens the palette, whose pick applies and keeps an #aarrggbb alpha.
@@ -341,20 +341,6 @@ async function windowSettings(): Promise<void> {
       () => findUi(client),
       (state) => / compact=0 floating=1 /.test(state),
       { error: (state) => `${kTag}: SearchUIFloating left the find UI as ${state}` },
-    );
-
-    const nTabs = (await tabTexts(client)).length;
-    await adv(client, "activate=NoHomeTab");
-    await pollUntil(
-      () => tabTexts(client),
-      (t) => t.length === nTabs + 1,
-      { error: (t) => `${kTag}: NoHomeTab off left ${t.length} tabs` },
-    );
-    await adv(client, "activate=NoHomeTab");
-    await pollUntil(
-      () => tabTexts(client),
-      (t) => t.length === nTabs,
-      { error: (t) => `${kTag}: NoHomeTab on left ${t.length} tabs` },
     );
 
     // more dots per inch at the same zoom draw the page larger; a fit zoom would not

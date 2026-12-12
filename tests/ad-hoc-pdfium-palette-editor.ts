@@ -157,7 +157,7 @@ export async function testit(): Promise<void> {
   await check(dir, "links", linkOnlyPdf(), 0);
   await check(dir, "compressed-note", compressedNotePdf(), 1);
   for (const mru of [false, true]) {
-    writeFileSync(join(dir, SETTINGS_FILE), `NoHomeTab = true\nTabsMru = ${mru}\nCtrlTabSimple = false\n`);
+    writeFileSync(join(dir, SETTINGS_FILE), `TabsMru = ${mru}\nCtrlTabSimple = false\n`);
     const names = ["first.pdf", "middle.pdf", "last.pdf"];
     const paths = names.map((name) => join(dir, name));
     for (const path of paths) writeFileSync(path, compressedNotePdf());

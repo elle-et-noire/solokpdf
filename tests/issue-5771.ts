@@ -72,7 +72,7 @@ function postKey(hwnd: number, vk: number): void {
 
 export async function testit(): Promise<void> {
   const pdf = join(ROOT, "ext", "a-zlib", "zlib.3.pdf");
-  const appdata = writeAppdata("issue-5771-appdata", "NoHomeTab = false\n");
+  const appdata = writeAppdata("issue-5771-appdata", "RestoreSession = false\n");
   const { proc, client, frame } = await launchControlled(["-appdata", appdata, pdf]);
   try {
     await client.waitForRenderIdle();
@@ -89,7 +89,7 @@ export async function testit(): Promise<void> {
     sendCommand(frame, cmdId("CmdToggleReadingBarInvert"));
     st = await waitBar(client, (s) => s.on && s.invert === 0, "invert did not turn off");
 
-    sendCommand(frame, cmdId("CmdPrevTab"));
+    sendCommand(frame, cmdId("CmdGoToHomePage"));
     st = await waitBar(client, (s) => !s.on && s.home === 1, "bar still shown on Home");
     console.log(`  Home tab hid the bar ✓`);
 

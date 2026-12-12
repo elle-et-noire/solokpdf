@@ -103,7 +103,7 @@ async function checkHome(theme: string, background: string): Promise<void> {
   mkdirSync(dir, { recursive: true });
   writeFileSync(
     join(dir, SETTINGS_FILE),
-    `UiLanguage = en\nCheckForUpdates = false\nShowStartPage = true\nNoHomeTab = false\nTheme = ${theme}\n` +
+    `UiLanguage = en\nCheckForUpdates = false\nShowStartPage = true\nTheme = ${theme}\n` +
       `Themes [\n [\n Name = Test Background\n TextColor = #eeeeee\n BackgroundColor = #193247\n ]\n]\n`,
   );
   const { proc, client, frame } = await launchControlled(["-appdata", dir]);

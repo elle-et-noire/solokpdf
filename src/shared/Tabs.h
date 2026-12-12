@@ -9,6 +9,7 @@ struct MenuModel;
 int GetTabbarHeight(HWND, float factor = 1.f);
 void CreateTabbar(MainWindow*);
 void UpdateTabWidth(MainWindow*);
+bool TabsShouldShow(MainWindow*);
 void SetTabsInTitlebar(MainWindow* win, bool inTitlebar);
 void SetTabInfoColor(WindowTab*);
 void UpdateTabIsError(WindowTab*);
@@ -22,17 +23,10 @@ void TabsOnCloseWindow(MainWindow*);
 void TabsOnChangedDoc(MainWindow*);
 void TabsSelect(MainWindow* win, int tabIndex);
 void GoToHomeTab(MainWindow*);
-void AddExtraHomeTab(MainWindow*);
-void AddStartupHomeTab(MainWindow*);
-void ApplyNoHomeTab(MainWindow*);
-enum class HomeTabKind {
-    Pinned,
-    Extra,
-};
-WindowTab* NewHomeTab(MainWindow*, HomeTabKind);
+void AddHomeTab(MainWindow*);
+WindowTab* NewHomeTab(MainWindow*);
 WindowTab* FindHomeTab(MainWindow*);
 WindowTab* HomeTabToReuse(MainWindow*);
-void CollectClosableTabs(MainWindow*, Vec<WindowTab*>&);
 struct AppCommandCtx;
 void SetTabCloseFlags(AppCommandCtx&);
 void TabsOnCtrlTab(MainWindow* win, bool reverse);

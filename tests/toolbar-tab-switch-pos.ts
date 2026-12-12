@@ -70,7 +70,7 @@ async function waitHiddenTabGoToPage(client: { hiddenTabGoToPage: () => Promise<
 }
 
 async function checkHomeChatButton(): Promise<void> {
-  const appdata = writeAppdata("toolbar-startup-home", "NoHomeTab = true\nRestoreSession = false\n");
+  const appdata = writeAppdata("toolbar-startup-home", "RestoreSession = false\n");
   await withControlledSumatra(
     EXE,
     async (client) => {
@@ -93,7 +93,7 @@ export async function testit(): Promise<void> {
   const docPath = existsSync(mobi) ? mobi : "tests/issue-5846.epub";
   const cmdOpen = cmdId("CmdOpenFile");
   const cmdPrint = cmdId("CmdPrint");
-  const appdata = writeAppdata("toolbar-tab-switch-pos", "NoHomeTab = false\n");
+  const appdata = writeAppdata("toolbar-tab-switch-pos", "RestoreSession = false\n");
   await withControlledSumatra(
     EXE,
     async (client) => {
@@ -103,7 +103,7 @@ export async function testit(): Promise<void> {
       const openDoc = parseButtonRect(String(buttonsDoc), cmdOpen);
       const printDoc = parseButtonRect(String(buttonsDoc), cmdPrint);
 
-      await client.request(ControlCommand.TestInvokeCommand, ["CmdNextTab"]);
+      await client.request(ControlCommand.TestInvokeCommand, ["CmdGoToHomePage"]);
       await waitHiddenTabGoToPage(client);
 
       const [, layoutHome] = await client.request(ControlCommand.TestLayout, []);

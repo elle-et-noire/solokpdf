@@ -77,7 +77,7 @@ function postKey(hwnd: number, vk: number): void {
 
 export async function testit(): Promise<void> {
   const pdf = join(ROOT, "ext", "a-zlib", "zlib.3.pdf");
-  const appdata = writeAppdata("issue-6169-appdata", "NoHomeTab = false\n");
+  const appdata = writeAppdata("issue-6169-appdata", "RestoreSession = false\n");
   const { proc, client, frame } = await launchControlled(["-appdata", appdata, pdf]);
   try {
     await client.waitForRenderIdle();
@@ -134,7 +134,7 @@ export async function testit(): Promise<void> {
       await client.request(ControlCommand.TestFindUiState, ["hide-first"]);
     }
 
-    sendCommand(frame, cmdId("CmdPrevTab"));
+    sendCommand(frame, cmdId("CmdGoToHomePage"));
     st = await waitBar(client, (s) => !s.visible, "bar still shown on Home");
     await sleep(300);
     st = await barState(client);

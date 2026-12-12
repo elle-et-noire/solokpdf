@@ -53,7 +53,7 @@ export async function testit(): Promise<void> {
   writeFileSync(
     settingsPath,
     "UiLanguage = en\nCheckForUpdates = false\nRestoreSession = true\nReuseInstance = false\n" +
-      "ShowStartPage = false\nNoHomeTab = true\nUseTabs = true\nShowCaption = false\nShowMenubarWithTabs = true\n",
+      "ShowStartPage = false\nUseTabs = true\nShowCaption = false\nShowMenubarWithTabs = true\n",
   );
   const first = await launchControlled(["-appdata", dir, ...docs], { saveSettings: true });
   await moveTestCursor(0, 0);
@@ -113,10 +113,7 @@ export async function testit(): Promise<void> {
     restored.client.close();
     await killAndWait(restored.proc);
   }
-  writeFileSync(
-    settingsPath,
-    "UseTabs = false\nShowCaption = true\nShowMenubar = true\nRestoreSession = false\nNoHomeTab = true\n",
-  );
+  writeFileSync(settingsPath, "UseTabs = false\nShowCaption = true\nShowMenubar = true\nRestoreSession = false\n");
   const noTabs = await launchControlled(["-appdata", dir, docs[0]!]);
   try {
     await noTabs.client.waitForRenderIdle();
@@ -154,7 +151,7 @@ export async function testit(): Promise<void> {
   writeFileSync(markdown, "# Browser document\n\nCaption overlay test.\n");
   writeFileSync(
     settingsPath,
-    "UseTabs = true\nShowCaption = false\nShowMenubarWithTabs = true\nRestoreSession = false\nNoHomeTab = true\nMarkdownUI [\nUseFixedPageUI = false\n]\n",
+    "UseTabs = true\nShowCaption = false\nShowMenubarWithTabs = true\nRestoreSession = false\nMarkdownUI [\nUseFixedPageUI = false\n]\n",
   );
   const browser = await launchControlled(["-appdata", dir, markdown]);
   try {
@@ -202,10 +199,7 @@ export async function testit(): Promise<void> {
 // not a window of their own.
 async function toggleCaptionTwice(dir: string, docs: string[]): Promise<void> {
   if (USE_NG) return;
-  writeFileSync(
-    join(dir, SETTINGS_FILE),
-    "UseTabs = true\nShowCaption = true\nRestoreSession = false\nNoHomeTab = true\n",
-  );
+  writeFileSync(join(dir, SETTINGS_FILE), "UseTabs = true\nShowCaption = true\nRestoreSession = false\n");
   const app = await launchControlled(["-appdata", dir, ...docs]);
   await moveTestCursor(0, 0);
   try {

@@ -14,7 +14,6 @@ import {
   postMessage,
   sleep,
   VK_DELETE,
-  VK_DOWN,
   WM_KEYDOWN,
 } from "./winapi.ts";
 import {
@@ -33,7 +32,6 @@ Theme = Light
 CheckForUpdates = false
 RestoreSession = false
 RememberOpenedFiles = false
-NoHomeTab = false
 `;
 
 // A relayout's WM_SETREDRAW FALSE clears WS_VISIBLE on a shown frame for a moment, so
@@ -120,10 +118,9 @@ export async function testit(): Promise<void> {
     }
 
     await paletteSetText(client, handles, "@");
-    await waitFor(client, "@ did not list 4 tabs", (p) => p.open && p.items === 4);
+    await waitFor(client, "@ did not list both document tabs", (p) => p.open && p.items === 2);
 
-    // Home, doc, Home, doc — Delete the first window's document
-    postMessage(handles.edit, WM_KEYDOWN, VK_DOWN, 0);
+    // Delete the selected document, the only tab in its window.
     postMessage(handles.edit, WM_KEYDOWN, VK_DELETE, 0);
 
     const closeDeadline = Date.now() + 8000;

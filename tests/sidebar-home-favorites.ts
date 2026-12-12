@@ -8,7 +8,7 @@ import { ControlCommand, type ControlClient } from "./control.ts";
 import { cmdId, makePdf, pollUntil, runStandalone, USE_NG, writeAppdata } from "./util.ts";
 import { killAndWait, launchControlled, sendCommandSync } from "./win-automation.ts";
 
-const SETTINGS = "CheckForUpdates = false\nRestoreSession = false\nNoHomeTab = true\n";
+const SETTINGS = "CheckForUpdates = false\nRestoreSession = false\n";
 
 async function shown(client: ControlClient): Promise<string> {
   const layout = await client.layout();

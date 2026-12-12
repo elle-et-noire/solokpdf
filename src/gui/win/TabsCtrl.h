@@ -22,12 +22,11 @@ struct TabInfo {
     Str text;
     Str tooltip;
     Str pageText;
-    bool isPinned = false;
-    bool canClose = true; // TODO: same as !isPinned?
+    bool canClose = true;
     bool isDirty = false;
     // document failed to load: the title paints in red
     bool isError = false;
-    // as wide as its label plus margins, with no room for a close button (Home)
+    // Sized to its label and close button (Home).
     bool fitToLabel = false;
     UINT_PTR userData = 0;
     Color tabColor = (Color)0xfeffffff; // kColorUnset; use default tab color
