@@ -1,12 +1,14 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { release } from "node:os";
 import { basename, dirname, join, normalize, resolve } from "node:path";
 import { pdfiumOpenLog, pdfiumPin } from "../../cmd/solok-fetch-pdfium";
 import { ControlClient, ControlCommand, withControlledSumatra } from "../../tests/control";
-import { assemblePdf, pollUntil } from "../../tests/util";
-import { waitForFrame } from "../../tests/win-automation";
+import { APP_NAME, EXE, SETTINGS_FILE, assemblePdf, pollUntil } from "../../tests/util";
+import { FRAME_CLASS, waitForFrame } from "../../tests/win-automation";
 import {
+  getClassName,
+  getWindowPid,
   getWindowRect,
   processGuiResources,
   processMemory,
@@ -23,6 +25,7 @@ const operationTimeoutMs = 15_000;
 const sessionTimeoutMs = 150_000;
 const ddeOpen = 0x44646557;
 const windowPosition = "900x800@0x0";
+const solokFrameClass = "SOLOK_PDF_FRAME";
 const operationKinds = ["open", "switch", "zoom-150", "zoom-100", "close"] as const;
 type OperationKind = (typeof operationKinds)[number];
 
@@ -200,10 +203,6 @@ async function main() {
   const settings = join(out, "settings");
   const logfile = join(out, "app.log");
   mkdirSync(settings, { recursive: true });
-  writeFileSync(
-    join(settings, "SolokPDF-settings.txt"),
-    "RestoreSession = false\nRememberStatePerDocument = false\nShowStartPage = true\nShowToc = false\nDefaultDisplayMode = Single Page\nDefaultZoom = 100\n",
-  );
   const sha256 = (data: Uint8Array | string) => createHash("sha256").update(data).digest("hex");
   const fixtures = Array.from({ length: fixtureCount }, (_, i) => {
     const name = "tab-" + (i + 1) + ".pdf";
@@ -214,7 +213,7 @@ async function main() {
   });
   const run = {
     status: "incomplete",
-    stage: "launch",
+    stage: "preflight executable",
     error: null as string | null,
     sha: env.GITHUB_SHA,
     runId: env.GITHUB_RUN_ID,
@@ -224,10 +223,18 @@ async function main() {
     runnerImageVersion: env.ImageVersion,
     build: "Release x64",
     pdfiumVersion: pdfiumPin.version,
-    binaries: [exe, join(dirname(exe), "pdfium.dll"), join(dirname(exe), "libsumatrapdf.dll")].map((file) => ({
-      name: basename(file),
-      sha256: sha256(readFileSync(file)),
-    })),
+    binaries: [] as { name: string; sha256: string }[],
+    preflight: {
+      executable: exe,
+      helperExecutable: resolve(EXE),
+      productName: APP_NAME,
+      expectedFrameClass: solokFrameClass,
+      helperFrameClass: FRAME_CLASS,
+      controlConnected: false,
+      windowHandle: null as number | null,
+      windowClass: null as string | null,
+      homePaint: null as string | null,
+    },
     windowPosition,
     windowBounds: null as ReturnType<typeof getWindowRect> | null,
     dpi: null as string | null,
@@ -245,11 +252,33 @@ async function main() {
   const fixturePaths = new Set(fixtures.map(({ file }) => pathKey(file)));
   const work = (paths: string[]) => paths.filter((file) => fixturePaths.has(pathKey(file)));
   save();
-  setProcessDpiAware();
   try {
+    const configuredExe = env.SUMATRA_TEST_EXE;
+    if (!configuredExe || pathKey(resolve(configuredExe)) !== pathKey(exe)) {
+      throw new Error(`SUMATRA_TEST_EXE must be set before Bun starts to the measurement executable ${exe}`);
+    }
+    if (!existsSync(exe)) throw new Error(`Release executable does not exist: ${exe}`);
+    if (pathKey(run.preflight.helperExecutable) !== pathKey(exe) || APP_NAME !== "SolokPDF") {
+      throw new Error(`Helper resolved ${run.preflight.helperExecutable} as ${APP_NAME}. Expected SolokPDF at ${exe}.`);
+    }
+    if (FRAME_CLASS !== solokFrameClass) {
+      throw new Error(`Helper expects window class ${FRAME_CLASS}. Expected ${solokFrameClass}.`);
+    }
+    writeFileSync(
+      join(settings, SETTINGS_FILE),
+      "RestoreSession = false\nRememberStatePerDocument = false\nShowStartPage = true\nShowToc = false\nDefaultDisplayMode = Single Page\nDefaultZoom = 100\n",
+    );
+    run.binaries = [exe, join(dirname(exe), "pdfium.dll"), join(dirname(exe), "libsumatrapdf.dll")].map((file) => ({
+      name: basename(file),
+      sha256: sha256(readFileSync(file)),
+    }));
+    setProcessDpiAware();
+    run.stage = "preflight control connection";
+    save();
     await withControlledSumatra(
       exe,
       async (client, proc) => {
+        run.preflight.controlConnected = true;
         const pid = proc.pid;
         const start = performance.now();
         const snapshot = (stage?: string) => sampleProcess(pid, performance.now() - start, stage);
@@ -261,13 +290,33 @@ async function main() {
         };
         const deadline = setTimeout(() => interrupt(new Error("Measurement session timed out")), sessionTimeoutMs);
         try {
+          run.stage = "preflight window handle";
           const frame = await waitForFrame(pid);
-          await client.waitForHomePainted(operationTimeoutMs);
+          if (!frame || getWindowPid(frame) !== pid) {
+            throw new Error(`Could not find a valid ${solokFrameClass} window for process ${pid}`);
+          }
+          run.preflight.windowHandle = frame;
+          const windowClass = getClassName(frame);
+          run.preflight.windowClass = windowClass;
+          if (windowClass !== solokFrameClass) {
+            throw new Error(`Window ${frame} has class ${windowClass}. Expected ${solokFrameClass}.`);
+          }
+          run.stage = "preflight Home paint";
+          run.preflight.homePaint = await client.waitForHomePainted(operationTimeoutMs);
+          run.stage = "preflight window rectangle";
+          const bounds = getWindowRect(frame);
+          run.windowBounds = bounds;
+          if (bounds.right <= bounds.left || bounds.bottom <= bounds.top) {
+            throw new Error(`Window ${frame} has an empty rectangle ${JSON.stringify(bounds)}`);
+          }
+          run.stage = "preflight control response";
           await client.setNotificationsEnabled(false);
-          run.windowBounds = getWindowRect(frame);
           const [dpiCode, dpiState] = await client.request(ControlCommand.TestDpi, ["state"]);
           if (dpiCode !== 0) throw new Error("Cannot read window DPI (" + dpiState + ")");
           run.dpi = String(dpiState);
+          console.log(
+            `Preflight passed for ${APP_NAME} ${windowClass} hwnd=${frame} ${bounds.right - bounds.left}x${bounds.bottom - bounds.top}. Home ${run.preflight.homePaint}`,
+          );
           for (let number = 0; number <= measuredCycles; number++) {
             run.stage = "cycle " + number + " start";
             const before = snapshot("cycle start");
@@ -400,8 +449,9 @@ async function main() {
     run.stage = "done";
   } catch (error) {
     run.status = "failed";
-    run.error = error instanceof Error ? error.message : String(error);
-    throw error;
+    const message = error instanceof Error ? error.message : String(error);
+    run.error = `${run.stage}: ${message}`;
+    throw new Error(run.error, { cause: error });
   } finally {
     save();
   }

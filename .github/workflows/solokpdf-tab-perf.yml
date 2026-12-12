@@ -34,6 +34,8 @@ jobs:
       - name: Measure PDF tabs
         id: measure
         timeout-minutes: 5
+        env:
+          SUMATRA_TEST_EXE: ${{ github.workspace }}\out\solokpdf-portable\SolokPDF.exe
         run: bun experiments/pdfium/tab-performance.ts out/solokpdf-portable/SolokPDF.exe out/solok-perf/tabs
       - name: Publish measurements to Summary
         if: always()
