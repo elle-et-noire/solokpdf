@@ -1,0 +1,64 @@
+name: SolokPDF print snapshot performance
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: solokpdf-print-performance
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  MSBUILDDISABLENODEREUSE: "1"
+
+jobs:
+  print:
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - uses: actions/cache@v5
+        with:
+          path: .work/pdfium
+          key: pdfium-win-x64-${{ hashFiles('cmd/solok-pdfium-pin.json', 'cmd/solok-fetch-pdfium.ts') }}
+      - name: Build release
+        timeout-minutes: 35
+        run: bun cmd/solok-build.ts -rel
+      - name: Measure print snapshots
+        id: measure
+        timeout-minutes: 12
+        env:
+          SUMATRA_TEST_EXE: ${{ github.workspace }}\out\solokpdf-portable\SolokPDF.exe
+        run: bun experiments/pdfium/print-performance.ts out/solok-perf/print
+      - name: Publish measurements to Summary
+        if: always()
+        shell: pwsh
+        env:
+          MEASUREMENT_OUTCOME: ${{ steps.measure.outcome }}
+        run: |
+          $report = 'out/solok-perf/print/summary.md'
+          if (Test-Path -LiteralPath $report) {
+            Get-Content -LiteralPath $report -Raw -Encoding utf8 |
+              Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8
+          }
+          if ($env:MEASUREMENT_OUTCOME -ne 'success') {
+            Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Value "Measurement step: $env:MEASUREMENT_OUTCOME. See the job log."
+          }
+      - name: Upload measurements
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: solokpdf-print-performance
+          path: |
+            out/solok-perf/print/results.json
+            out/solok-perf/print/summary.md
+            out/solok-perf/print/*.log
+          if-no-files-found: warn
+          retention-days: 30

@@ -7,9 +7,11 @@
 #include "base/UITask.h"
 #include "base/Win.h"
 #include "base/Pixmap.h"
+#include "base/Timer.h"
 
 #include <commdlg.h>
 #include <dlgs.h>
+#include <psapi.h>
 
 #include "gui/Dpi.h"
 
@@ -759,6 +761,53 @@ static TempStr LayoutInfoResultTemp(Str action, int* exitCodeOut) {
     }
     return finish({}, 0);
 }
+
+#if defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
+static bool TakePrintMemory(PROCESS_MEMORY_COUNTERS_EX& counters) {
+    counters.cb = sizeof(counters);
+    return GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS*)&counters, counters.cb);
+}
+
+// The control command runs on the UI thread. Keep the report outside the timed phases.
+static void ProfilePrintPage(ControlRequest* req, EngineBase* engine, int pageNo) {
+    bool edited = EngineMupdfPrintSource(engine) != nullptr;
+    PROCESS_MEMORY_COUNTERS_EX before{}, copied{}, released{};
+    bool memoryOk = TakePrintMemory(before);
+    auto copyStart = TimeGet();
+    EngineBase* clone = CreatePrintEngine(engine);
+    auto copyEnd = TimeGet();
+    if (!clone) {
+        AppendTestResult(req, 1, StrL("print profile: clone failed"));
+        return;
+    }
+    bool independent = clone != engine;
+    memoryOk = TakePrintMemory(copied) && memoryOk;
+    RenderPageArgs args(pageNo, 1.f, 0, nullptr, RenderTarget::Print);
+    auto renderStart = TimeGet();
+    Pixmap* pixmap = clone->RenderPage(args);
+    auto renderEnd = TimeGet();
+    bool rendered = pixmap != nullptr;
+    FreePixmap(pixmap);
+    SafeEngineRelease(&clone);
+    auto releaseEnd = TimeGet();
+    memoryOk = TakePrintMemory(released) && memoryOk;
+    if (!memoryOk || !rendered) {
+        AppendTestResult(req, 1,
+                         memoryOk ? StrL("print profile: render failed") : StrL("print profile: counters failed"));
+        return;
+    }
+    AppendTestResult(req, 0,
+                     fmt("{\"pdfium\":%d,\"edited\":%d,\"independent\":%d,\"copyStart\":%d,\"copyEnd\":%d,"
+                         "\"renderStart\":%d,\"renderEnd\":%d,\"releaseEnd\":%d,"
+                         "\"before\":{\"privateBytes\":%d,\"workingSetBytes\":%d},"
+                         "\"copied\":{\"privateBytes\":%d,\"workingSetBytes\":%d},"
+                         "\"released\":{\"privateBytes\":%d,\"workingSetBytes\":%d}}",
+                         (int)(engine->kind == kindEnginePdfium), (int)edited, (int)independent, copyStart.QuadPart,
+                         copyEnd.QuadPart, renderStart.QuadPart, renderEnd.QuadPart, releaseEnd.QuadPart,
+                         (u64)before.PrivateUsage, (u64)before.WorkingSetSize, (u64)copied.PrivateUsage,
+                         (u64)copied.WorkingSetSize, (u64)released.PrivateUsage, (u64)released.WorkingSetSize));
+}
+#endif
 
 // QuadPoints of markup annotations on the current document (issue #6023).
 static TempStr MarkupAnnotsResultTemp(Str action, int x, int y, int* exitCodeOut) {
@@ -3215,6 +3264,12 @@ static void ExecuteControlRequest(ControlRequest* req) {
                     AppendTestResult(req, 1, StrL("invalid page"));
                     break;
                 }
+#if defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
+                if (printPage && str::Eq(StringArg(req, 2), StrL("profile"))) {
+                    ProfilePrintPage(req, engine, pageNo);
+                    break;
+                }
+#endif
                 EngineBase* clone = printPage ? CreatePrintEngine(engine) : engine->Clone();
                 if (!clone) {
                     AppendTestResult(req, 1, StrL("clone failed"));
