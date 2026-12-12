@@ -1,0 +1,64 @@
+name: SolokPDF tab performance
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: solokpdf-tab-performance
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  MSBUILDDISABLENODEREUSE: "1"
+
+jobs:
+  tabs:
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - uses: actions/cache@v5
+        with:
+          path: .work/pdfium
+          key: pdfium-win-x64-${{ hashFiles('cmd/solok-pdfium-pin.json', 'cmd/solok-fetch-pdfium.ts') }}
+      - name: Build release
+        timeout-minutes: 35
+        run: bun cmd/solok-build.ts -rel
+      - name: Measure PDF tabs
+        id: measure
+        timeout-minutes: 5
+        run: bun experiments/pdfium/tab-performance.ts out/solokpdf-portable/SolokPDF.exe out/solok-perf/tabs
+      - name: Publish measurements to Summary
+        if: always()
+        shell: pwsh
+        env:
+          MEASUREMENT_OUTCOME: ${{ steps.measure.outcome }}
+        run: |
+          $report = 'out/solok-perf/tabs/summary.md'
+          if (Test-Path -LiteralPath $report) {
+            Get-Content -LiteralPath $report -Raw -Encoding utf8 |
+              Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8
+            if ($env:MEASUREMENT_OUTCOME -ne 'success') {
+              Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Value "Measurement step: $env:MEASUREMENT_OUTCOME. Refer to the log for the interruption."
+            }
+          } else {
+            Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Value 'No tab measurements were recorded. See the job log.'
+          }
+      - name: Upload measurements
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: solokpdf-tab-performance
+          path: |
+            out/solok-perf/tabs/results.json
+            out/solok-perf/tabs/summary.md
+            out/solok-perf/tabs/app.log
+          if-no-files-found: warn
+          retention-days: 30

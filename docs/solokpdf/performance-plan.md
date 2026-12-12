@@ -40,3 +40,15 @@ docs/solokpdf/performance-plan.md に従い、段階 1 の調査と報告を進�
 - 旧版との比較が必要なら、同一ランナー・同一構成・同一入力で測る。Debug、ASan、Release の値は混ぜない。描画品質、保存内容、印刷結果、添付版の保証を維持する。
 
 GitHub 側で実行できない場合も、手元の PC で代替実行しない。未測定の項目と再開条件を残す。
+
+### 印刷経路の訂正
+
+SolokPDF はビルド定数 `kUseSystemPrintDialog = true` により `PrintDlgExW` を使う。通常の印刷、選択印刷、`-print-dialog` の入口は `PrintCurrentFile` に合流し、`TryPrintCurrentFileWin11` の分岐には到達しない。設定や `SOLOKPDF_ENGINE` でこの定数は変わらない。前回挙げた `gPrintSession` のプレビュー保持は通常印刷の調査候補から外す。ダイアログを取り消すと `CreatePrintEngine` の前で終了する。編集済み PDF を印刷確定した後の同期複製と、印刷ジョブ停止後の解放は測定候補に残す。 [ビルド定数](../../src/shared/SumatraConfig.h#L21) · [印刷の分岐](../../src/shared/Print.cpp#L1785) · [結果判定](../../src/shared/Print.cpp#L1867) · [複製の作成](../../src/shared/Print.cpp#L2009)
+
+### 初回の複数タブ計測
+
+[SolokPDF tab performance](../../.github/workflows/solokpdf-tab-perf.yml) は手動実行専用。GitHub ホスト Windows ランナー 1 台で Release x64 をビルドし、既定の PDFium 描画で実行する。固定ウィンドウ位置・サイズと隔離設定の 1 プロセスで、小さな生成 PDF 3 件（各 4 ページ）を開き、タブを 2 回切り替え、150% と 100% にズームし、各 PDF タブを閉じる。ウォームアップ 1 回を集計から外し、続けて 5 回測る。 [測定スクリプト](../../experiments/pdfium/tab-performance.ts)
+
+操作の終点は、対象タブまたはズームの状態を確認できた時点と、後続の表示タイルの描画が静止した時点。最後のタブを閉じた操作は状態確認まで。アプリ本体の Private Bytes、Working Set、GDI、USER、プロセスハンドルを操作の前後と約 100 ms 間隔で採り、全 PDF を閉じてから 2 秒と 5 秒の残量を各回記録する。同期オープン中の短いピークはサンプリングで捕まらない場合がある。経過時間を揃えた残量の比較であり、内部の破棄完了の計測やリーク判定には別の根拠が要る。
+
+`results.json` に対象 SHA、入力ハッシュ、ランナー条件、各回の測定と残量を保存する。Markdown の `summary.md` は操作時間の中央値・範囲、観測した最大値と閉鎖後の残量を掲載し、Actions Summary にも表示する。成果物には JSON、Markdown、アプリログを含める。ビルドを含む想定所要時間は 12～20 分、計測部分は 1～2 分。ワークフローはジョブ全体を 45 分、ビルドを 35 分、計測ステップを 5 分で打ち切る。初回は明示された実行指示を待つ。
