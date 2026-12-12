@@ -29,6 +29,7 @@ void ShutdownAIChatForMainWindow(MainWindow* win);
 void OnAIChatToggle(MainWindow* win, int providerId);
 void OnAIChatTabChanged(MainWindow* win);
 #if !defined(SUMATRA_NG)
+bool CanCloseAIChat(MainWindow* win);
 void ToggleDocumentChat(MainWindow* win);
 void RunAIChatCommand(MainWindow* win, int cmdId);
 void RestoreAIChatInputFocus(MainWindow* win);

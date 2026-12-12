@@ -946,6 +946,20 @@ th { background: var(--code-bg); }
 <script>
 var chatDiv = document.getElementById('chat');
 var chatProgress = document.getElementById('chat-progress');
+function setChatSaveError(failed) {
+  var error = document.getElementById('chat-save-error');
+  if (!failed) {
+    if (error) error.remove();
+    return;
+  }
+  if (error) return;
+  error = document.createElement('div');
+  error.id = 'chat-save-error';
+  error.className = 'error';
+  error.setAttribute('role', 'status');
+  error.textContent = 'Could not save AI Chat history. Check that the history folder is writable.';
+  chatProgress.before(error);
+}
 var chatProgressTimer;
 var currentBlock = null;
 var currentRaw = '';
@@ -1591,6 +1605,7 @@ function finishChatTurn(label, seconds, time) {
 }
 function clearChat(viewId = 0) {
   setChatProgress('');
+  setChatSaveError(false);
   chatDiv.innerHTML = '';
   currentStale = false;
   flushBlock();

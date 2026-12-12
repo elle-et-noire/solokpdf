@@ -128,8 +128,15 @@ void RecordChatEvent(AIChatTabState* chat, Str type, Str text, Str details) {
     chat->transcriptEndsInText = isText;
 }
 
-static void SaveConversation(AIChatTabState* chat) {
-    if (!chat || len(chat->sessionTitle) == 0 || len(chat->transcript) == 0) return;
+static void ShowHistorySaveError(MainWindow* win, bool failed) {
+    WebViewEval(win, failed ? StrL("setChatSaveError(true)") : StrL("setChatSaveError(false)"), false);
+}
+
+static bool SaveConversation(AIChatTabState* chat) {
+    if (!chat || len(chat->sessionTitle) == 0 || len(chat->transcript) == 0 || !HasPermission(Perm::SavePreferences) ||
+        !HasPermission(Perm::DiskAccess)) {
+        return true;
+    }
     Str path = AIChatSessionFileTemp(kChatStore, chat->conversationId, StrL(".json"));
     Str data =
         fmt("{\"provider\":%d,\"session\":\"%s\",\"title\":\"%s\",\"cwd\":\"%s\","
@@ -138,7 +145,14 @@ static void SaveConversation(AIChatTabState* chat) {
             json::EscapeStrTemp(chat->workingDir), json::EscapeStrTemp(chat->apiIdentity),
             json::EscapeStrTemp(ToStr(chat->apiMessages)), chat->apiHasPages ? StrL("true") : StrL("false"),
             ToStr(chat->transcript));
-    AIChatSaveSessionFile(path, data);
+    bool failed = !AIChatSaveSessionFile(path, data);
+    if (failed != chat->historySaveFailed) {
+        chat->historySaveFailed = failed;
+        for (auto* win : gWindows) {
+            if (CurrentChat(win) == chat) ShowHistorySaveError(win, failed);
+        }
+    }
+    return !failed;
 }
 
 static void RestoreChatEvent(AIChatTabState* chat, Str kind, Str text, Str details) {
@@ -262,6 +276,15 @@ static AIChatTabState* NewConversation(int provider) {
 
 static void DropUnsentChat(AIChatTabState* chat);
 
+bool CanCloseAIChat(MainWindow* win) {
+    bool saved = true;
+    for (auto* chat : gChatConversations) saved &= SaveConversation(chat);
+    if (saved) return true;
+    return MessageBoxW(win->hwndFrame,
+                       L"AI Chat could not save its history. Close anyway? Unsaved conversation updates will be lost.",
+                       L"AI Chat history", MB_OKCANCEL | MB_ICONWARNING | MB_DEFBUTTON2) == IDOK;
+}
+
 void ShutdownAIChatForMainWindow(MainWindow* win) {
     AIChatTabState* shown = win->aiChatConversation;
     win->aiChatConversation = nullptr;
@@ -357,7 +380,8 @@ static void ReplayChatLog(MainWindow* win, AIChatTabState* st, int from = 0) {
     }
     Str log = ToStr(st->chatLog);
     Str rest(log.s + from, len(log) - from);
-    win->aiChatWebView->Eval(fmt("replayChat(() => {\n%s})", rest));
+    Str historyError = from == 0 && st->historySaveFailed ? StrL("setChatSaveError(true);\n") : Str{};
+    win->aiChatWebView->Eval(fmt("replayChat(() => {\n%s%s})", rest, historyError));
 }
 
 // --- Layout ---

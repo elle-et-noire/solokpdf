@@ -6086,6 +6086,13 @@ void CloseWindow(MainWindow* win, bool quitIfLast, bool forceClose) {
         }
     }
 
+    if (canCloseWindow && !forceClose && quitIfLast && len(gWindows) == 1) {
+        canCloseWindow = CanCloseAIChat(win);
+        if (!IsMainWindowValid(win)) {
+            return;
+        }
+    }
+
     // TODO: should be more intelligent i.e. close the tabs we can and only
     // leave those where user cancelled closing
     // would have to remember a list of tabs to not close above

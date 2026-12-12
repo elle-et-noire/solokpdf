@@ -1,5 +1,14 @@
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  statSync,
+  unlinkSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import {
   addChatPdf,
@@ -155,6 +164,60 @@ function pdfContext(prompt: string): PdfContext | undefined {
   return json ? JSON.parse(json) : undefined;
 }
 
+async function checkHistorySave(port: number): Promise<void> {
+  const appdata = writeAppdata(
+    "ai-chat-history-save",
+    `RestoreSession = false\nCustomAI [\n BaseURL = http://127.0.0.1:${port}/v1\n Model = fixture\n]\n`,
+  );
+  const store = join(appdata, "AIChatConversations");
+  writeFileSync(store, "blocked");
+  await withControlledSumatra(
+    EXE,
+    async (client, proc) => {
+      const frame = await waitForTopWindow(proc.pid!, FRAME_CLASS);
+      const input = await openChat(client, frame);
+      const warning = () => chatResult(client, "document.querySelector('#chat-save-error') !== null");
+      send(input, "First unsaved question");
+      await pollUntil(warning, (shown) => shown === true, { error: "No warning for a blocked history directory" });
+      assert.equal(readFileSync(store, "utf8"), "blocked");
+      unlinkSync(store);
+      mkdirSync(store);
+      send(input, "Second question after repair");
+      await pollUntil(warning, (shown) => shown === false, { error: "History retry did not clear the warning" });
+      const files = readdirSync(store).filter((name) => name.endsWith(".json"));
+      assert.equal(files.length, 1);
+      const history = join(store, files[0]!);
+      const previous = readFileSync(history, "utf8");
+      assert.match(previous, /First unsaved question/);
+      assert.match(previous, /Second question after repair/);
+
+      chmodSync(history, 0o444);
+      try {
+        send(input, "Third question with read-only history");
+        await pollUntil(warning, (shown) => shown === true, { error: "No warning for a read-only history file" });
+        assert.equal(readFileSync(history, "utf8"), previous);
+        postMessage(frame, WM_CLOSE, 0, 0);
+        const dialog = await waitForTopWindow(proc.pid!, "#32770");
+        assert.equal(getWindowText(dialog), "AI Chat history");
+        postMessage(dialog, WM_COMMAND, 2, 0); // IDCANCEL
+        await pollUntil(
+          () => isWindowVisible(dialog),
+          (visible) => !visible,
+        );
+        assert.equal(proc.exitCode, null);
+      } finally {
+        chmodSync(history, 0o666);
+      }
+      send(input, "Fourth question after repair");
+      await pollUntil(warning, (shown) => shown === false, { error: "History retry did not clear the warning" });
+      const persisted = readFileSync(history, "utf8");
+      assert.match(persisted, /Third question with read-only history/);
+      assert.match(persisted, /Fourth question after repair/);
+    },
+    ["-appdata", appdata],
+  );
+}
+
 export async function testit(): Promise<void> {
   if (process.platform !== "win32" || USE_NG || APP_NAME !== "SolokPDF") return;
   const requests: { role: string; content: string }[][] = [];
@@ -173,6 +236,14 @@ export async function testit(): Promise<void> {
       });
     },
   });
+  if (process.argv.includes("--history-save-only")) {
+    try {
+      await checkHistorySave(server.port);
+    } finally {
+      server.stop(true);
+    }
+    return;
+  }
   const appdata = writeAppdata(
     "ai-chat-conversations",
     `AIChatSidebarDx = 560\nRestoreSession = false\nReloadModifiedDocuments = false\nCustomAI [\n BaseURL = http://127.0.0.1:${server.port}/v1\n Model = fixture\n IncludeCurrentPage = true\n]\n`,
