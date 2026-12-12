@@ -2,22 +2,40 @@ import { dlopen, FFIType, ptr } from "bun:ffi";
 import { processGuiResources, processMemory } from "../../tests/winapi";
 
 const sampleMs = 1;
-const settleDelays = [2000, 5000] as const;
+export const settleDelays = [2000, 5000] as const;
 
 export type PrintSample = {
-  from: number;
-  to: number;
+  from: string;
+  to: string;
   privateBytes: number;
   workingSetBytes: number;
   gdi: number;
   user: number;
   handles: number;
 };
-type Capture = {
-  samples: PrintSample[];
-  settled: { delayMs: number; sample: PrintSample }[];
-};
-type Reply = { event: "ready"; frequency: number } | { event: "started" } | ({ event: "finished" } & Capture);
+type SettledSample = { delayMs: number; sample: PrintSample };
+type Reply =
+  | { event: "ready"; frequency: number }
+  | { event: "started" }
+  | { event: "stopped"; samples: PrintSample[] }
+  | { event: "settled"; samples: SettledSample[] };
+
+export function readQpc(value: string): bigint {
+  if (typeof value !== "string" || !/^\d+$/.test(value)) throw new Error("Invalid QPC tick " + value);
+  const tick = BigInt(value);
+  if (tick > 0x7fffffffffffffffn) throw new Error("QPC tick exceeds signed 64-bit range: " + value);
+  return tick;
+}
+
+export function qpcMilliseconds(delta: bigint, frequency: number): number {
+  const ticks = Number(delta);
+  if (!Number.isSafeInteger(ticks)) throw new Error("QPC interval exceeds JavaScript integer precision");
+  return (ticks / frequency) * 1000;
+}
+
+export function settleTarget(release: bigint, frequency: number, delayMs: number): bigint {
+  return release + (BigInt(frequency) * BigInt(delayMs) + 999n) / 1000n;
+}
 
 async function sampleProcess(pid: number) {
   const { symbols } = dlopen("kernel32.dll", {
@@ -28,15 +46,19 @@ async function sampleProcess(pid: number) {
   const address = ptr(slot);
   if (!symbols.QueryPerformanceFrequency(address)) throw new Error("Cannot read QPC frequency");
   const frequency = Number(slot[0]);
+  if (!Number.isSafeInteger(frequency) || frequency <= 0) throw new Error("Invalid QPC frequency");
   const ticks = () => {
     if (!symbols.QueryPerformanceCounter(address)) throw new Error("Cannot read QPC counter");
-    return Number(slot[0]);
+    return slot[0]!;
   };
   const sample = (): PrintSample => {
     const from = ticks();
     const { privateBytes, workingSetBytes } = processMemory(pid);
     const { gdi, user, handles } = processGuiResources(pid);
-    return { from, to: ticks(), privateBytes, workingSetBytes, gdi, user, handles };
+    if (![privateBytes, workingSetBytes, gdi, user, handles].every((n) => Number.isSafeInteger(n) && n >= 0)) {
+      throw new Error("Process counter exceeds JavaScript integer precision");
+    }
+    return { from: from.toString(), to: ticks().toString(), privateBytes, workingSetBytes, gdi, user, handles };
   };
   const reply = (value: Reply) => process.stdout.write(JSON.stringify(value) + "\n");
   let timer: ReturnType<typeof setInterval> | undefined;
@@ -57,21 +79,25 @@ async function sampleProcess(pid: number) {
           reply({ event: "started" });
           continue;
         }
-        const finish = /^finish (\d+)$/.exec(command);
-        if (!finish || !timer) throw new Error("Unexpected sampler command " + command);
-        clearInterval(timer);
-        timer = undefined;
-        samples.push(sample());
-        const release = Number(finish[1]);
-        const settled: Capture["settled"] = [];
+        if (command === "stop" && timer) {
+          clearInterval(timer);
+          timer = undefined;
+          samples.push(sample());
+          reply({ event: "stopped", samples });
+          continue;
+        }
+        const settle = /^settle (\d+)$/.exec(command);
+        if (!settle || timer) throw new Error("Unexpected sampler command " + command);
+        const release = readQpc(settle[1]!);
+        const settled: SettledSample[] = [];
         for (const delayMs of settleDelays) {
-          const target = release + (frequency * delayMs) / 1000;
-          for (let left = target - ticks(); left > 0; left = target - ticks()) {
-            await Bun.sleep(Math.ceil((1000 * left) / frequency));
+          const target = settleTarget(release, frequency, delayMs);
+          for (let left = target - ticks(); left > 0n; left = target - ticks()) {
+            await Bun.sleep(Math.ceil(qpcMilliseconds(left, frequency)));
           }
           settled.push({ delayMs, sample: sample() });
         }
-        reply({ event: "finished", samples, settled });
+        reply({ event: "settled", samples: settled });
       }
     }
   } finally {
@@ -83,7 +109,8 @@ type PrintSampler = {
   frequency: number;
   sampleMs: number;
   start(): Promise<void>;
-  finish(release: number): Promise<Capture>;
+  stop(): Promise<PrintSample[]>;
+  settle(release: bigint): Promise<SettledSample[]>;
 };
 
 export async function withPrintSampler(pid: number, measure: (sampler: PrintSampler) => Promise<void>) {
@@ -116,17 +143,24 @@ export async function withPrintSampler(pid: number, measure: (sampler: PrintSamp
   };
   try {
     const ready = await receive();
-    if (ready.event !== "ready") throw new Error("Print sampler did not start");
+    if (ready.event !== "ready" || !Number.isSafeInteger(ready.frequency) || ready.frequency <= 0) {
+      throw new Error("Print sampler did not provide a valid QPC frequency");
+    }
     await measure({
       frequency: ready.frequency,
       sampleMs,
       async start() {
         if ((await send("start")).event !== "started") throw new Error("Print sampler did not begin recording");
       },
-      async finish(release) {
-        const report = await send("finish " + release);
-        if (report.event !== "finished") throw new Error("Print sampler did not finish recording");
-        return report;
+      async stop() {
+        const report = await send("stop");
+        if (report.event !== "stopped") throw new Error("Print sampler did not finish recording");
+        return report.samples;
+      },
+      async settle(release) {
+        const report = await send("settle " + release.toString());
+        if (report.event !== "settled") throw new Error("Print sampler did not record post-release samples");
+        return report.samples;
       },
     });
   } finally {

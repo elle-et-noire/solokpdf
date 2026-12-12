@@ -797,11 +797,11 @@ static void ProfilePrintPage(ControlRequest* req, EngineBase* engine, int pageNo
         return;
     }
     AppendTestResult(req, 0,
-                     fmt("{\"pdfium\":%d,\"edited\":%d,\"independent\":%d,\"copyStart\":%d,\"copyEnd\":%d,"
-                         "\"renderStart\":%d,\"renderEnd\":%d,\"releaseEnd\":%d,"
-                         "\"before\":{\"privateBytes\":%d,\"workingSetBytes\":%d},"
-                         "\"copied\":{\"privateBytes\":%d,\"workingSetBytes\":%d},"
-                         "\"released\":{\"privateBytes\":%d,\"workingSetBytes\":%d}}",
+                     fmt("{\"pdfium\":%d,\"edited\":%d,\"independent\":%d,\"copyStart\":\"%lld\",\"copyEnd\":\"%lld\","
+                         "\"renderStart\":\"%lld\",\"renderEnd\":\"%lld\",\"releaseEnd\":\"%lld\","
+                         "\"before\":{\"privateBytes\":\"%llu\",\"workingSetBytes\":\"%llu\"},"
+                         "\"copied\":{\"privateBytes\":\"%llu\",\"workingSetBytes\":\"%llu\"},"
+                         "\"released\":{\"privateBytes\":\"%llu\",\"workingSetBytes\":\"%llu\"}}",
                          (int)(engine->kind == kindEnginePdfium), (int)edited, (int)independent, copyStart.QuadPart,
                          copyEnd.QuadPart, renderStart.QuadPart, renderEnd.QuadPart, releaseEnd.QuadPart,
                          (u64)before.PrivateUsage, (u64)before.WorkingSetSize, (u64)copied.PrivateUsage,

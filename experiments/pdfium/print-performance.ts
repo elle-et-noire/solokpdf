@@ -7,7 +7,14 @@ import { ControlCommand, type ControlArg, type ControlClient, withControlledSuma
 import { APP_NAME, EXE, SETTINGS_FILE, assemblePdf, pollUntil } from "../../tests/util";
 import { FRAME_CLASS, findCanvas, waitForFrame } from "../../tests/win-automation";
 import { getClientRect, getWindowPid, getWindowRect, setProcessDpiAware } from "../../tests/winapi";
-import { type PrintSample, withPrintSampler } from "./print-performance-sampler";
+import {
+  qpcMilliseconds,
+  readQpc,
+  settleDelays,
+  settleTarget,
+  type PrintSample,
+  withPrintSampler,
+} from "./print-performance-sampler";
 
 const sizes = [
   { name: "small", pages: 4, width: 256, height: 192 },
@@ -123,14 +130,24 @@ type PrintProfile = {
   pdfium: number;
   edited: number;
   independent: number;
-  copyStart: number;
-  copyEnd: number;
-  renderStart: number;
-  renderEnd: number;
-  releaseEnd: number;
+  copyStart: string;
+  copyEnd: string;
+  renderStart: string;
+  renderEnd: string;
+  releaseEnd: string;
   before: BoundaryMemory;
   copied: BoundaryMemory;
   released: BoundaryMemory;
+};
+type MemoryPhase = "before" | "copied" | "released";
+type ProfileReply = Omit<PrintProfile, MemoryPhase> & Record<MemoryPhase, Record<keyof BoundaryMemory, string>>;
+type FailedTrial = {
+  number: number;
+  frequency: number;
+  response?: string;
+  samples?: PrintSample[];
+  settled?: { delayMs: number; sample: PrintSample }[];
+  error?: string;
 };
 type SampleMetrics = Omit<PrintSample, "from" | "to">;
 type Measurement = {
@@ -156,7 +173,30 @@ type PrintCase = {
   frequency?: number;
   requestedSampleMs?: number;
   measurements: Measurement[];
+  failedTrial?: FailedTrial;
 };
+
+function readBytes(value: string): number {
+  const bytes = Number(value);
+  if (typeof value !== "string" || !/^\d+$/.test(value) || !Number.isSafeInteger(bytes)) {
+    throw new Error("Byte count exceeds JavaScript integer precision or is invalid: " + value);
+  }
+  return bytes;
+}
+
+function readMemory(memory: ProfileReply[MemoryPhase]): BoundaryMemory {
+  return {
+    privateBytes: readBytes(memory.privateBytes),
+    workingSetBytes: readBytes(memory.workingSetBytes),
+  };
+}
+
+function sampleInterval(sample: PrintSample, previousEnd: bigint) {
+  const from = readQpc(sample.from);
+  const to = readQpc(sample.to);
+  if (from < previousEnd || to < from) throw new Error("Non-monotonic print sampler ticks");
+  return { from, to };
+}
 
 function maxMetrics(samples: PrintSample[]): SampleMetrics | null {
   if (!samples.length) return null;
@@ -335,50 +375,107 @@ async function main() {
               await withPrintSampler(proc.pid, async (sampler) => {
                 printCase.frequency = sampler.frequency;
                 printCase.requestedSampleMs = sampler.sampleMs;
-                const ms = (ticks: number) => (1000 * ticks) / sampler.frequency;
+                const ms = (ticks: bigint) => qpcMilliseconds(ticks, sampler.frequency);
                 for (let number = 0; number <= repetitions; number++) {
                   run.stage = `${tag} print ${number || "warm-up"}`;
-                  await sampler.start();
-                  const response = await query(client, ControlCommand.TestCurrentPdf, ["print-page", 1, "profile"]);
-                  const profile: PrintProfile = JSON.parse(response);
-                  const ticks = [
-                    profile.copyStart,
-                    profile.copyEnd,
-                    profile.renderStart,
-                    profile.renderEnd,
-                    profile.releaseEnd,
-                  ];
-                  if (
-                    profile.pdfium !== 1 ||
-                    profile.independent !== 1 ||
-                    profile.edited !== Number(edit !== "clean") ||
-                    !ticks.every((tick, i) => Number.isSafeInteger(tick) && tick >= (ticks[i - 1] ?? 0))
-                  ) {
-                    throw new Error("Unexpected print snapshot route or profile: " + response);
+                  const trial: FailedTrial = { number, frequency: sampler.frequency };
+                  try {
+                    await sampler.start();
+                    let response: string;
+                    let samples: PrintSample[];
+                    try {
+                      response = await query(client, ControlCommand.TestCurrentPdf, ["print-page", 1, "profile"]);
+                      trial.response = response;
+                    } finally {
+                      samples = await sampler.stop();
+                      trial.samples = samples;
+                    }
+                    const reply: ProfileReply = JSON.parse(response);
+                    const profile: PrintProfile = {
+                      ...reply,
+                      before: readMemory(reply.before),
+                      copied: readMemory(reply.copied),
+                      released: readMemory(reply.released),
+                    };
+                    if (
+                      profile.pdfium !== 1 ||
+                      profile.independent !== 1 ||
+                      profile.edited !== Number(edit !== "clean")
+                    ) {
+                      throw new Error("Unexpected print snapshot route: " + response);
+                    }
+                    const copyStart = readQpc(profile.copyStart);
+                    const copyEnd = readQpc(profile.copyEnd);
+                    const renderStart = readQpc(profile.renderStart);
+                    const renderEnd = readQpc(profile.renderEnd);
+                    const releaseEnd = readQpc(profile.releaseEnd);
+                    if (
+                      copyEnd < copyStart ||
+                      renderStart < copyEnd ||
+                      renderEnd < renderStart ||
+                      releaseEnd < renderEnd
+                    ) {
+                      throw new Error("Non-monotonic print phase ticks");
+                    }
+                    const duringCopy: PrintSample[] = [];
+                    let sampledBefore: PrintSample | undefined;
+                    let sampledReleased: PrintSample | undefined;
+                    let previousEnd = 0n;
+                    for (const sample of samples) {
+                      const { from, to } = sampleInterval(sample, previousEnd);
+                      previousEnd = to;
+                      if (to <= copyStart) sampledBefore = sample;
+                      if (from >= releaseEnd) sampledReleased ??= sample;
+                      if (from >= copyStart && to <= copyEnd) duringCopy.push(sample);
+                    }
+                    if (!sampledBefore || !sampledReleased) {
+                      throw new Error(
+                        `Sampler did not bracket ${profile.copyStart}–${profile.releaseEnd} with ${samples.length} samples`,
+                      );
+                    }
+                    trial.settled = await sampler.settle(releaseEnd);
+                    if (trial.settled.length !== settleDelays.length) throw new Error("Missing post-release samples");
+                    const settled = trial.settled.map(({ delayMs, sample }, i) => {
+                      const { from, to } = sampleInterval(sample, previousEnd);
+                      previousEnd = to;
+                      const next = settleDelays[i + 1];
+                      const actualMs = ms(from - releaseEnd);
+                      if (
+                        delayMs !== settleDelays[i] ||
+                        from < settleTarget(releaseEnd, sampler.frequency, delayMs) ||
+                        (next !== undefined && to > settleTarget(releaseEnd, sampler.frequency, next))
+                      ) {
+                        throw new Error(`Invalid +${delayMs} ms sample at +${actualMs.toFixed(3)} ms`);
+                      }
+                      return { delayMs, actualMs, sample };
+                    });
+                    printCase.measurements.push({
+                      number,
+                      profile,
+                      createMs: ms(copyEnd - copyStart),
+                      renderMs: ms(renderEnd - renderStart),
+                      firstPageMs: ms(renderEnd - copyStart),
+                      releaseMs: ms(releaseEnd - renderEnd),
+                      copySamples: duringCopy.length,
+                      copyPeak: maxMetrics(duringCopy),
+                      sampledBefore,
+                      sampledReleased,
+                      sampledReleaseLagMs: ms(readQpc(sampledReleased.from) - releaseEnd),
+                      samples,
+                      settled,
+                    });
+                    save();
+                    if (number === 0) {
+                      console.log(
+                        `${tag}: warm-up clock validated, release samples at ${settled.map((s) => s.actualMs.toFixed(2)).join(", ")} ms`,
+                      );
+                    }
+                  } catch (error) {
+                    trial.error = error instanceof Error ? error.message : String(error);
+                    printCase.failedTrial = trial;
+                    save();
+                    throw error;
                   }
-                  const capture = await sampler.finish(profile.releaseEnd);
-                  const sampledBefore = capture.samples.findLast((s) => s.to <= profile.copyStart);
-                  const sampledReleased = capture.samples.find((s) => s.from >= profile.releaseEnd);
-                  if (!sampledBefore || !sampledReleased) throw new Error("Sampler did not bracket the print request");
-                  const duringCopy = capture.samples.filter(
-                    (s) => s.from >= profile.copyStart && s.to <= profile.copyEnd,
-                  );
-                  printCase.measurements.push({
-                    number,
-                    profile,
-                    createMs: ms(profile.copyEnd - profile.copyStart),
-                    renderMs: ms(profile.renderEnd - profile.renderStart),
-                    firstPageMs: ms(profile.renderEnd - profile.copyStart),
-                    releaseMs: ms(profile.releaseEnd - profile.renderEnd),
-                    copySamples: duringCopy.length,
-                    copyPeak: maxMetrics(duringCopy),
-                    sampledBefore,
-                    sampledReleased,
-                    sampledReleaseLagMs: ms(sampledReleased.from - profile.releaseEnd),
-                    samples: capture.samples,
-                    settled: capture.settled.map((s) => ({ ...s, actualMs: ms(s.sample.from - profile.releaseEnd) })),
-                  });
-                  save();
                 }
               });
               run.stage = `${tag} quit`;
