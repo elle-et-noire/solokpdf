@@ -1,31 +1,33 @@
-name: SolokPDF AI Chat performance
+name: SolokPDF Release startup memory acceptance
 
 on:
   workflow_dispatch:
     inputs:
       scenario:
-        description: AI Chat measurement scenario
         type: choice
+        options: [startup]
+        default: startup
+      release_run:
+        type: string
         required: true
-        default: attachments
-        options:
-          - attachments
-          - startup
-
-concurrency:
-  group: solokpdf-chat-performance
-  cancel-in-progress: false
+      source_sha:
+        type: string
+        required: true
 
 permissions:
+  actions: read
   contents: read
 
-env:
-  MSBUILDDISABLENODEREUSE: "1"
-
 jobs:
-  chat:
+  measure:
     runs-on: windows-2025-vs2026
-    timeout-minutes: 50
+    timeout-minutes: 17
+    env:
+      _NT_SYMBOL_PATH: ""
+      _NT_ALT_SYMBOL_PATH: ""
+      _NT_ALTERNATE_SYMBOL_PATH: ""
+      RELEASE_RUN: ${{ inputs.release_run }}
+      SOURCE_SHA: ${{ inputs.source_sha }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -33,44 +35,87 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
-      - uses: actions/cache@v5
-        with:
-          path: .work/pdfium
-          key: pdfium-win-x64-${{ hashFiles('cmd/solok-pdfium-pin.json', 'cmd/solok-fetch-pdfium.ts') }}
-      - name: Build release
-        timeout-minutes: 35
-        run: bun cmd/solok-build.ts -rel
-      - name: Measure AI Chat with fixtures
-        id: measure
-        timeout-minutes: 10
-        env:
-          SUMATRA_TEST_EXE: ${{ github.workspace }}\out\solokpdf-portable\SolokPDF.exe
-          CHAT_PERF_SCENARIO: ${{ inputs.scenario }}
-        run: bun experiments/pdfium/chat-performance.ts out/solok-perf/chat $env:CHAT_PERF_SCENARIO
-      - name: Publish measurements to Summary
-        if: always()
+      - name: Verify official CI source
         shell: pwsh
         env:
-          MEASUREMENT_OUTCOME: ${{ steps.measure.outcome }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          $report = 'out/solok-perf/chat/summary.md'
-          if (Test-Path -LiteralPath $report) {
-            Get-Content -LiteralPath $report -Raw -Encoding utf8 |
-              Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8
+          if ($env:RELEASE_RUN -notmatch '^\d+$' -or $env:SOURCE_SHA -notmatch '^[a-f0-9]{40}$') {
+            throw 'Invalid workflow input'
           }
-          if ($env:MEASUREMENT_OUTCOME -ne 'success') {
-            Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Value "Measurement step: $env:MEASUREMENT_OUTCOME. See the job log."
+          $releaseRun = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:RELEASE_RUN" | ConvertFrom-Json
+          if ($releaseRun.head_sha -ne $env:SOURCE_SHA -or $releaseRun.conclusion -ne 'success' -or
+              $releaseRun.path -ne '.github/workflows/solokpdf-ci.yml') { throw 'Release ZIP must come from successful SolokPDF CI for the requested commit' }
+      - uses: actions/download-artifact@v6
+        with:
+          name: SolokPDF-experimental-x64
+          run-id: ${{ inputs.release_run }}
+          github-token: ${{ github.token }}
+          path: out/startup-final-input
+      - uses: actions/download-artifact@v6
+        with:
+          artifact-ids: "16659293483"
+          run-id: "49073445644"
+          github-token: ${{ github.token }}
+          path: out/startup-final-baseline
+      - name: Measure official Release ZIP
+        shell: pwsh
+        run: |
+          $zip = @(Get-ChildItem -LiteralPath out/startup-final-input -Recurse -File -Filter SolokPDF-experimental-x64.zip)
+          if ($zip.Count -ne 1) { throw 'Expected one official ZIP' }
+          $resultDir = 'out/startup-final'
+          New-Item -ItemType Directory -Path $resultDir -Force | Out-Null
+          [ordered]@{
+            osVersion = [Environment]::OSVersion.Version.ToString()
+            imageVersion = $env:ImageVersion
+            imageOS = $env:ImageOS
+            zipSha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip[0].FullName).Hash
+          } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $resultDir metadata.json) -Encoding utf8
+          bun experiments/pdfium/startup-memory-final.ts $zip[0].FullName $resultDir $env:SOURCE_SHA $env:RELEASE_RUN
+      - name: Verify Release diagnostics and regression guard
+        if: always()
+        timeout-minutes: 7
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          $resultDir = 'out/startup-final'
+          New-Item -ItemType Directory -Path $resultDir -Force | Out-Null
+          $zip = @(Get-ChildItem -LiteralPath out/startup-final-input -Recurse -File -Filter SolokPDF-experimental-x64.zip)
+          $oldZip = @(Get-ChildItem -LiteralPath out/startup-final-baseline -Recurse -File -Filter SolokPDF-experimental-x64.zip)
+          if ($zip.Count -ne 1 -or $oldZip.Count -ne 1) { throw 'Release or guard control ZIP is missing' }
+          $verifyDir = Join-Path $env:RUNNER_TEMP 'startup-final-verify'
+          $reportDir = Join-Path $env:RUNNER_TEMP 'startup-final-report'
+          $oldDir = Join-Path $env:RUNNER_TEMP 'startup-final-negative'
+          Expand-Archive -LiteralPath $zip[0].FullName -DestinationPath $verifyDir
+          Expand-Archive -LiteralPath $zip[0].FullName -DestinationPath $reportDir
+          Expand-Archive -LiteralPath $oldZip[0].FullName -DestinationPath $oldDir
+          if (Get-ChildItem -LiteralPath @($verifyDir,$reportDir,$oldDir) -Recurse -File -Filter '*.pdb') {
+            throw 'Unexpected symbols in official ZIP'
           }
-      - name: Upload measurements
+          $env:SUMATRA_TEST_EXE = Join-Path $verifyDir 'SolokPDF.exe'
+          $rows = @()
+          foreach ($case in @('ad-hoc-crash-dump-helper','solok-lazy-startup','tts-engine-crash-recovery')) {
+            bun -e "import { testit } from './tests/$case.ts'; await testit(); console.log('$case passed')" 2>&1 |
+              Tee-Object -FilePath (Join-Path $resultDir "test-$case.txt")
+            $rows += [ordered]@{ case = $case; exitCode = $LASTEXITCODE; passed = $LASTEXITCODE -eq 0 }
+          }
+          bun experiments/pdfium/startup-memory-report-probe.ts (Join-Path $reportDir 'SolokPDF.exe') (Join-Path $resultDir 'nonfatal.json')
+          $rows += [ordered]@{ case = 'nonfatal-report'; exitCode = $LASTEXITCODE; passed = $LASTEXITCODE -eq 0 }
+          $env:SUMATRA_TEST_EXE = Join-Path $oldDir 'SolokPDF.exe'
+          $negativeLog = Join-Path $resultDir 'test-eager-negative-control.txt'
+          bun -e 'import { testit } from "./tests/solok-lazy-startup.ts"; await testit()' 2>&1 |
+            Tee-Object -FilePath $negativeLog
+          $negativeCode = $LASTEXITCODE
+          $guardDetected = $negativeCode -ne 0 -and (Select-String -Path $negativeLog -Quiet -SimpleMatch 'DbgHelp initialized without a diagnostic request')
+          $rows += [ordered]@{ case = 'eager-negative-control'; exitCode = $negativeCode; passed = $guardDetected }
+          ConvertTo-Json -InputObject $rows | Set-Content -LiteralPath (Join-Path $resultDir 'verification.json') -Encoding utf8
+          if ($rows | Where-Object { !$_.passed }) { exit 1 }
+          exit 0
+      - name: Upload acceptance evidence
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: solokpdf-chat-performance
-          path: |
-            out/solok-perf/chat/results.json
-            out/solok-perf/chat/summary.md
-            out/solok-perf/chat/*-app.log
-            out/solok-perf/chat/*-mock.log
-            out/solok-perf/chat/*-cli.jsonl
-          if-no-files-found: warn
-          retention-days: 30
+          name: solokpdf-startup-memory-acceptance
+          path: out/startup-final/
+          if-no-files-found: error
+          retention-days: 14
