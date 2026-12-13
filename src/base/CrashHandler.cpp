@@ -549,15 +549,19 @@ static void FinishCrashReport() {
 }
 
 static DWORD WINAPI CrashDumpThread(LPVOID /*data*/) {
-    // off the UI thread: the app's crash info, the dump helper (~30 ms to start)
-    // and SymInitialize, which walks every loaded module (~45 ms). A crash
-    // signaled meanwhile waits for it, dbghelp::Initialize serializes
+    // Prepare the dump helper and report data before handling crash requests.
     StartDumpHelper();
     SetEvent(gHelperReadyEvent);
     dir::CreateForFile(gCrashPaths[0].path);
     CallCb(gCfg.prepareCrashInfo);
     SetEvent(gReadyEvent);
-    InitializeDbgHelp();
+    WCHAR deferSymbolsEnv[2]{};
+    bool deferSymbols = gCfg.forTesting &&
+                        GetEnvironmentVariableW(L"SOLOKPDF_TEST_DEFER_DBGHELP", deferSymbolsEnv, dimofi(deferSymbolsEnv)) == 1 &&
+                        deferSymbolsEnv[0] == L'1';
+    if (!deferSymbols) {
+        InitializeDbgHelp();
+    }
     while (WaitForSingleObject(gDumpEvent, INFINITE) == WAIT_OBJECT_0 && AtomicIntGet(&gCrashState) == Handling) {
         FinishCrashReport();
         SetEvent(gReportDoneEvent);
