@@ -44,8 +44,10 @@ jobs:
             throw 'Invalid workflow input'
           }
           $releaseRun = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:RELEASE_RUN" | ConvertFrom-Json
-          if ($releaseRun.head_sha -ne $env:SOURCE_SHA -or $releaseRun.conclusion -ne 'success' -or
-              $releaseRun.path -ne '.github/workflows/solokpdf-ci.yml') { throw 'Release ZIP must come from successful SolokPDF CI for the requested commit' }
+          $jobs = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:RELEASE_RUN/jobs" | ConvertFrom-Json
+          $release = @($jobs.jobs | Where-Object { $_.name -eq 'release' -and $_.conclusion -eq 'success' })
+          if ($releaseRun.head_sha -ne $env:SOURCE_SHA -or $release.Count -ne 1 -or
+              $releaseRun.path -ne '.github/workflows/solokpdf-ci.yml') { throw 'Release ZIP must come from a successful Release job for the requested commit' }
       - uses: actions/download-artifact@v6
         with:
           name: SolokPDF-experimental-x64
