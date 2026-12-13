@@ -178,7 +178,7 @@ class EngineCachedPdf : public EnginePdfProxy {
     virtual EngineCachedPdf* NewEmpty() = 0;
     bool OpenCachedPdf(Str pdfPath);
 };
-EngineBase* CreateEngineMupdfFromData(Str data, Str nameHint, PasswordUI* pwdUI, Str path = {});
+EngineBase* CreateEngineMupdfFromData(Str data, Str nameHint, PasswordUI* pwdUI, const EngineBase* source = nullptr);
 #if OS_WIN && defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
 namespace file {
 struct Version;

@@ -2318,6 +2318,7 @@ class EnginePdfium : public EngineBase {
 
         dataBacked = source ? source->dataBacked : len(data) > 0;
         if (source && source->fileBytes) {
+            sourceVersion = source->sourceVersion;
             fileBytes = source->fileBytes;
             AtomicRefCountAdd(&fileBytes->refs);
             fileData = fileBytes->data;
@@ -2837,7 +2838,7 @@ class EnginePdfium : public EngineBase {
             gForTesting && GetEnvironmentVariableW(L"SOLOKPDF_TEST_EDITOR_FAILURE", failEditor, dimofi(failEditor));
         if (!forceFailure) {
             res = fileData.s
-                      ? CreateEngineMupdfFromData(fileData, StrL("file.pdf"), &pwdUI, dataBacked ? Str{} : FilePath())
+                      ? CreateEngineMupdfFromData(fileData, StrL("file.pdf"), &pwdUI, dataBacked ? nullptr : this)
                       : CreateEngineMupdfFromHandle(file, FilePath(), &pwdUI, sourceVersion);
         }
         profile.Mark(StrL("loaded"));

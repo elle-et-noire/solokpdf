@@ -12949,35 +12949,20 @@ EngineBase* CreateEngineMupdfFromFile(Str path, FileType kind, int displayDPI, P
     return engine;
 }
 
-// Retained input gets a disk version only if the path still holds those bytes.
-static void SetDataSourceVersion(EngineMupdf* engine, Str data, Str path) {
-#if OS_WIN
-    auto before = file::GetVersion(path);
-#endif
-    i64 size = 0;
-    FILETIME modified{};
-    if (len(path) == 0 || !file::GetSizeAndTime(path, &size, &modified) || size != len(data)) {
-        return;
-    }
-    Str disk = file::ReadFile(path);
-    bool same = str::Eq(disk, data);
-    str::Free(disk);
-    if (same && FileTimeEq(modified, file::GetModificationTime(path))) {
-        engine->fileSizeAtLoad = size;
-        engine->fileTimeAtLoad = modified;
-#if OS_WIN
-        if (before == file::GetVersion(path)) {
-            engine->sourceVersion = before;
-        }
-#endif
-    }
-}
-
-EngineBase* CreateEngineMupdfFromData(Str data, Str nameHint, PasswordUI* pwdUI, Str path) {
+EngineBase* CreateEngineMupdfFromData(Str data, Str nameHint, PasswordUI* pwdUI, const EngineBase* source) {
     EngineMupdf* engine = new EngineMupdf();
     engine->sourceRetained = true;
+    Str path = source ? source->FilePath() : Str{};
     engine->SetFilePath(path);
-    SetDataSourceVersion(engine, data, path);
+#if OS_WIN
+    // Keep the version captured with the bytes. The path may be locked or replaced before the first edit.
+    const file::Version* version = source ? source->PdfSourceVersion() : nullptr;
+    if (version && version->size == len(data)) {
+        engine->sourceVersion = *version;
+        engine->fileSizeAtLoad = version->size;
+        engine->fileTimeAtLoad = FileTimeFromU64(version->writeTime);
+    }
+#endif
     fz_stream* stm = FzStreamFromData(engine->Ctx(), (u8*)data.s, data.len, len(path) ? &engine->fileBytes : nullptr);
     if (!engine->LoadFromStream(stm, nameHint, pwdUI) || !engine->FinishLoading()) {
         SafeEngineRelease(&engine);

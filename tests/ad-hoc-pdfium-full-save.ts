@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { ControlCommand, withControlledSumatra, type ControlClient } from "./control.ts";
 import { assemblePdf, cmdId, EXE, runStandalone, SETTINGS_FILE, tmpPath, USE_NG } from "./util.ts";
 import { FRAME_CLASS, sendCommandSync } from "./win-automation.ts";
-import { waitForTopWindow } from "./winapi.ts";
+import { lockFileRange, waitForTopWindow } from "./winapi.ts";
 
 const kSecret = "SECRETWORD";
 const kKeep = "KEEPWORD";
@@ -63,7 +63,13 @@ async function check(engine: string, size: PdfSize): Promise<void> {
         return false;
       }
       const frame = await waitForTopWindow(proc.pid!, FRAME_CLASS);
-      await state(client);
+      // Block a reread of the header padding only while the editor opens the retained PDF.
+      const unlock = engine === "pdfium" && size === "small" ? lockFileRange(source, 4 * 1024, 1) : undefined;
+      try {
+        await state(client);
+      } finally {
+        unlock?.();
+      }
       sendCommandSync(frame, cmdId("CmdApplyRedactions"));
       applied(await state(client), "dirty");
       const before = readdirSync(dir).sort().join("\n");
@@ -74,7 +80,7 @@ async function check(engine: string, size: PdfSize): Promise<void> {
         !String(failed[1]).includes("saved=0 message=Failed to save") ||
         !String(failed[1]).includes("injected full-save")
       )
-        throw new Error(`${label}: no save failure reported: ${failed[1]}`);
+        throw new Error(`${label}: expected injected full-save failure: ${failed[1]}`);
       applied(await state(client), "dirty");
       const afterFailure = readdirSync(dir).sort().join("\n");
       if (afterFailure !== before)
