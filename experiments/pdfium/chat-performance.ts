@@ -1,29 +1,13 @@
 import { createHash } from "node:crypto";
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  readdirSync,
-  renameSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { release } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { serveChatFixture } from "../../tests/ai-chat-page-text";
-import {
-  chatPdfOption,
-  chatPdfRange,
-  chatPdfRows,
-  removeChatPdf,
-  selectChatSession,
-  toggleChatPdfOption,
-} from "../../tests/ai-chat-ui";
+import { chatPdfRows, removeChatPdf, selectChatSession, toggleChatPdfOption } from "../../tests/ai-chat-ui";
 import { buildCodexMock, chatEdit, findChatPanel } from "../../tests/codex-provider";
 import { ControlCommand, type ControlClient, withControlledSumatra } from "../../tests/control";
-import { APP_NAME, EXE, SETTINGS_FILE, assemblePdf, cmdId, pollUntil } from "../../tests/util";
-import { FRAME_CLASS, sendCommandSync } from "../../tests/win-automation";
+import { EXE, SETTINGS_FILE, assemblePdf, cmdId, pollUntil } from "../../tests/util";
+import { sendCommandSync } from "../../tests/win-automation";
 import {
   isWindowVisible,
   processEntries,
@@ -33,13 +17,15 @@ import {
   waitForProcessExit,
   windowResponds,
 } from "../../tests/winapi";
+import { chatFrame, measureChatStartup, startupSummary, type StartupTrial } from "./chat-startup-performance";
 import {
-  chatFrame,
-  measureChatStartup,
-  startupSummary,
-  type HostCheck,
-  type StartupTrial,
-} from "./chat-startup-performance";
+  missingValue,
+  performanceFrameClass as frameClass,
+  requirePerformanceRunner,
+  summarizeValues,
+  verifyPerformanceExe,
+  writePerformanceResults,
+} from "./performance-common";
 import {
   openQpcClock,
   qpcMilliseconds,
@@ -57,7 +43,6 @@ const sampleMs = 10;
 const pollMs = 20;
 const timeoutMs = 12_000;
 const coldTimeoutMs = 45_000;
-const frameClass = "SOLOK_PDF_FRAME";
 const ddeOpen = 0x44646557;
 const pages = 4;
 const imageSide = 512;
@@ -242,11 +227,8 @@ function measureSummary(status: string, stage: string, results: Series[]) {
     "",
   ];
   const stats = (ns: number[]) => {
-    if (!ns.length) return "—";
-    ns.sort((a, b) => a - b);
-    const middle = ns.length >> 1;
-    const median = ns.length % 2 ? ns[middle]! : (ns[middle - 1]! + ns[middle]!) / 2;
-    return `${median.toFixed(2)} [${ns[0]!.toFixed(2)}–${ns.at(-1)!.toFixed(2)}]`;
+    const values = summarizeValues(ns);
+    return values ? `${values.median.toFixed(2)} [${values.min.toFixed(2)}–${values.max.toFixed(2)}]` : missingValue;
   };
   for (const { provider, trials, childExit } of results) {
     const done = trials.filter((t) => t.success && t.number > 0);
@@ -299,22 +281,10 @@ function measureSummary(status: string, stage: string, results: Series[]) {
 }
 
 async function main() {
-  if (
-    process.platform !== "win32" ||
-    process.env.GITHUB_ACTIONS !== "true" ||
-    process.env.GITHUB_EVENT_NAME !== "workflow_dispatch" ||
-    process.env.RUNNER_ENVIRONMENT !== "github-hosted"
-  )
-    throw new Error("Use the manually dispatched GitHub-hosted Windows workflow");
-
+  requirePerformanceRunner();
   const out = resolve(process.argv[2] ?? "out/solok-perf/chat");
   const mode = process.argv[3] ?? "attachments";
   if (mode !== "attachments" && mode !== "startup") throw new Error(`Unknown Chat measurement mode: ${mode}`);
-  const startupHosts = process.argv[4] ?? "providers";
-  if (startupHosts !== "providers" && startupHosts !== "ab") throw new Error(`Unknown startup series: ${startupHosts}`);
-  const compareHosts = startupHosts === "ab";
-  if (compareHosts && (mode !== "startup" || process.env.CHAT_PERF_OUTBOUND_GUARD !== "1"))
-    throw new Error("Host comparison requires startup and the workflow outbound guard");
   mkdirSync(out, { recursive: true });
   const root = join(out, "fixture");
   const docs = join(root, "pdf");
@@ -323,7 +293,6 @@ async function main() {
   const report = {
     status: "incomplete",
     mode,
-    startupHosts,
     stage: "preflight",
     error: "",
     sha: process.env.GITHUB_SHA,
@@ -344,26 +313,17 @@ async function main() {
     startup: [] as StartupTrial[],
   };
   function save() {
-    const json = join(out, "results.json");
-    writeFileSync(json + ".tmp", JSON.stringify(report, null, 2) + "\n");
-    renameSync(json + ".tmp", json);
-    const summary =
+    writePerformanceResults(out, report, () =>
       mode === "startup"
         ? `# SolokPDF AI Chat startup\n\nStatus: ${report.status} · ${report.stage}\nSHA: ${report.sha ?? "unknown"}\n\n` +
-          startupSummary(report.startup, report.qpcFrequency, compareHosts)
-        : measureSummary(report.status, report.stage, report.series);
-    writeFileSync(join(out, "summary.md"), summary + "\n");
+          startupSummary(report.startup, report.qpcFrequency)
+        : measureSummary(report.status, report.stage, report.series),
+    );
   }
   let server: ReturnType<typeof serveChatFixture> | undefined;
   try {
     const expected = resolve("out/solokpdf-portable/SolokPDF.exe");
-    if (
-      APP_NAME !== "SolokPDF" ||
-      FRAME_CLASS !== frameClass ||
-      report.exe.toLowerCase() !== expected.toLowerCase() ||
-      !existsSync(expected)
-    )
-      throw new Error(`Expected Release SolokPDF, resolved ${APP_NAME} ${report.exe} (${FRAME_CLASS})`);
+    verifyPerformanceExe(expected);
     setProcessDpiAware();
     const clock = openQpcClock();
     report.qpcFrequency = clock.frequency;
@@ -374,7 +334,7 @@ async function main() {
     writeFileSync(pdf, fixture);
     const home = join(root, "home");
     const mockBin = join(home, ".codex", "bin");
-    if (!compareHosts && !buildCodexMock(mockBin)) throw new Error("Could not build the existing Codex fixture");
+    if (!buildCodexMock(mockBin)) throw new Error("Could not build the existing Codex fixture");
     let apiReply: bigint | undefined;
     server = serveChatFixture(async (req) => {
       if (new URL(req.url).pathname !== "/v1/chat/completions" || req.headers.has("authorization"))
@@ -382,18 +342,6 @@ async function main() {
       const body = await req.text();
       if (!body.includes(textMarker)) throw new Error("Fixture API did not receive extracted PDF text");
       apiReply = clock.ticks();
-      if (compareHosts) {
-        const { messages } = JSON.parse(body) as { messages: { content: string }[] };
-        const context = messages
-          .at(-1)
-          ?.content.split("\n")
-          .find((line) => line.startsWith('{"documents":'));
-        const pages = context ? (JSON.parse(context).pages as { page: number; source: string; text?: string }[]) : [];
-        const source = pages.find((p) => p.page === 2 && p.text?.includes(`${textMarker} 2`))?.source;
-        if (!source || !/^[\w.-]+$/.test(source))
-          throw new Error("Fixture API did not receive a page 2 citation source");
-        return `## Host comparison\n\n**Markdown** $x^2$\n\n:codex-file-citation{source="${source}"}`;
-      }
       return apiAnswer;
     });
 
@@ -414,7 +362,7 @@ async function main() {
       const mockClock = join(out, `${name}-mock.log`);
       const log = join(out, `${name}-app.log`);
       const aiHome = mode === "startup" ? join(root, name, "home") : home;
-      if (mode === "startup" && !compareHosts) {
+      if (mode === "startup") {
         const bin = join(aiHome, ".codex", "bin");
         mkdirSync(bin, { recursive: true });
         copyFileSync(join(mockBin, "codex.exe"), join(bin, "codex.exe"));
@@ -431,56 +379,12 @@ async function main() {
         SOLOKPDF_CHAT_STARTUP: mode === "startup" ? "1" : undefined,
       };
       mkdirSync(temp, { recursive: true });
-      if (compareHosts) mkdirSync(aiHome, { recursive: true });
       seedHistories(appdata, provider);
-      const settings = compareHosts ? "Theme = Light\nCheckForUpdates = false\n" : "";
       writeFileSync(
         join(appdata, SETTINGS_FILE),
-        `${settings}RestoreSession = false\nShowStartPage = true\nAIChatSidebarDx = 510\nCustomAI [\n BaseURL = http://127.0.0.1:${server!.port}/v1\n Model = fixture\n IncludeCurrentPage = true\n]\n`,
+        `RestoreSession = false\nShowStartPage = true\nAIChatSidebarDx = 510\nCustomAI [\n BaseURL = http://127.0.0.1:${server!.port}/v1\n Model = fixture\n IncludeCurrentPage = true\n]\n`,
       );
       return { appdata, temp, trace, mockClock, log, env };
-    }
-
-    async function verifyHost(client: ControlClient, frame: number, trial: StartupTrial) {
-      const panel = await findChatPanel(frame);
-      const [status, value] = await client.request(ControlCommand.TestAIChat, ["attach-pdf", pdf]);
-      if (status !== 0) throw new Error(`Attach generated PDF: ${value}`);
-      await until(
-        () => chatPdfRows(client, panel),
-        (rows) => rows.length === 1,
-        "No attached PDF row",
-      );
-      if (!(await chatPdfOption(client, panel, 0, "page-no"))) await toggleChatPdfOption(client, panel, 0, "page-no");
-      sendText(await chatPdfRange(client, panel, 0), "2");
-      sendText(chatEdit(panel, true), "Render the comparison and cite page two.");
-      sendCommandSync(frame, cmdId("CmdAIChatSend"));
-      await until(
-        async () => {
-          const [status, value] = await client.request(ControlCommand.TestAIChat, ["startup-render-check"]);
-          if (status !== 0) throw new Error(String(value));
-          trial.hostCheck = JSON.parse(String(value));
-          return trial.hostCheck;
-        },
-        (check: HostCheck | undefined) =>
-          !!check?.ready &&
-          check.markdown &&
-          check.math &&
-          check.font &&
-          check.theme &&
-          !check.external &&
-          check.citation === `${fixtureName} · page 2`,
-        "Host comparison Markdown, math, CSS, theme or citation check failed",
-      );
-      const isOn = async (page: number) => {
-        const [status, tab] = await client.request(ControlCommand.TestCurrentTab);
-        return status === 0 && String(tab).toLowerCase() === `path=${pdf.toLowerCase()} page=${page}`;
-      };
-      sendCommandSync(frame, cmdId("CmdGoToFirstPage"));
-      await until(() => isOn(1), Boolean, "Could not establish page 1 before clicking the citation");
-      const [clicked, result] = await client.request(ControlCommand.TestAIChat, ["startup-click-citation"]);
-      if (clicked !== 0 || result !== "true") throw new Error(`Could not click the PDF citation: ${result}`);
-      await until(() => isOn(2), Boolean, "Citation did not open generated PDF page 2");
-      trial.hostCheck!.citationOpened = true;
     }
 
     if (mode === "startup") {
@@ -493,7 +397,6 @@ async function main() {
         commands: cases,
         configure,
         openFixture,
-        verifyHost: compareHosts ? verifyHost : undefined,
         trials: report.startup,
         update: (stage) => {
           report.stage = stage;
@@ -503,20 +406,6 @@ async function main() {
       if (sha(readFileSync(pdf)) !== report.fixture.sha256) throw new Error("Generated PDF changed");
       if (report.startup.some((trial) => !trial.complete))
         throw new Error("Some planned startup trials failed. See results.json.");
-      if (compareHosts) {
-        const variants = new Set(
-          report.startup.map((trial) =>
-            JSON.stringify({
-              runtime: trial.runtime,
-              background: trial.hostCheck?.background,
-              assets: [
-                ...new Set(trial.resources?.filter((r) => r.status === 200).map((r) => `${r.name}:${r.bytes}`)),
-              ].sort(),
-            }),
-          ),
-        );
-        if (variants.size !== 1) throw new Error("WebView2 version, computed theme or response sizes varied");
-      }
       report.status = "complete";
       report.stage = "done";
       return;

@@ -3,7 +3,6 @@
 
 #include "base/Base.h"
 #include "base/UITask.h"
-#include "base/Timer.h"
 #include "base/Win.h"
 #include "base/JsonParser.h"
 
@@ -623,7 +622,6 @@ class webview2_navigation_starting_handler : public ICoreWebView2NavigationStart
         if (!args || !m_wnd) {
             return S_OK;
         }
-        m_wnd->TraceStartup(StrL("webview-navigation-starting"));
 #if defined(SOLOKPDF_PDFIUM)
         m_wnd->contextMenuId = ++gContextMenuId;
         str::FreePtr(&m_wnd->contextSelection);
@@ -634,13 +632,11 @@ class webview2_navigation_starting_handler : public ICoreWebView2NavigationStart
         }
         WCHAR* uri = nullptr;
         if (FAILED(args->get_Uri(&uri)) || !uri) {
-            if (m_wnd->resourceProvider.localOnly) args->put_Cancel(TRUE);
             return S_OK;
         }
         TempStr url = UrlForWebViewEvent(WStr(uri), m_wnd->resourceUriPrefix);
         CoTaskMemFree(uri);
         if (len(url) == 0) {
-            if (m_wnd->resourceProvider.localOnly) args->put_Cancel(TRUE);
             return S_OK;
         }
         bool trackLatest = m_wnd->events.latestNavigationOnly;
@@ -707,7 +703,6 @@ class webview2_navigation_completed_handler : public ICoreWebView2NavigationComp
     }
     HRESULT STDMETHODCALLTYPE Invoke(ICoreWebView2* /*sender*/, ICoreWebView2NavigationCompletedEventArgs* args) {
         if (m_wnd) {
-            m_wnd->TraceStartup(StrL("webview-navigation-completed"));
             m_wnd->RevealLoaded();
         }
         if (!args || !m_wnd || !m_wnd->events.navigationCompleted) {
@@ -963,67 +958,44 @@ static TempWStr UriPathFromPrefix(WStr uri, WStr prefix, bool keepQueryAndFragme
     return str::DupTemp(path);
 }
 
-struct LocalResourceTrace {
-    i64 entered = 0;
-    i64 uriStart = 0, uriRead = 0, parsed = 0;
-    i64 createStart = 0, created = 0, putStart = 0, putEnd = 0;
-    Str name = StrL("denied");
-    int status = 403;
-    int bytes = 0;
-    HRESULT result = E_FAIL;
-
-    ~LocalResourceTrace() {
-        if (!entered) return;
-        logf("chat-host-resource %s %d %d %d %lld %lld %lld %lld %lld %lld %lld %lld\n", name, status, bytes,
-             (int)result, entered, uriStart, uriRead, parsed, createStart, created, putStart, putEnd);
-    }
-};
-
-static HRESULT CreateWebResourceResponseFromData(ICoreWebView2WebResourceRequestedEventArgs* args, Str data,
-                                                 Str contentType, int statusCode, LocalResourceTrace* trace) {
+static bool CreateWebResourceResponseFromData(ICoreWebView2WebResourceRequestedEventArgs* args, Str data,
+                                              Str contentType, int statusCode) {
     if (!args || !gSharedEnvironment) {
-        return E_FAIL;
+        return false;
     }
 
     IStream* stream = nullptr;
     if (len(data) > 0) {
         HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, (size_t)data.len);
         if (!hMem) {
-            return E_OUTOFMEMORY;
+            return false;
         }
         void* mem = GlobalLock(hMem);
         if (!mem) {
             GlobalFree(hMem);
-            return E_OUTOFMEMORY;
+            return false;
         }
         memcpy(mem, (u8*)data.s, (size_t)data.len);
         GlobalUnlock(hMem);
         HRESULT hr = CreateStreamOnHGlobal(hMem, TRUE, &stream);
         if (FAILED(hr)) {
-            return hr;
+            return false;
         }
     }
 
     TempWStr headers = MimeHeaderFromContentType(contentType);
     ICoreWebView2WebResourceResponse* response = nullptr;
-    if (trace) trace->createStart = TimeGet().QuadPart;
-    HRESULT hr = gSharedEnvironment->CreateWebResourceResponse(stream, statusCode,
-                                                               statusCode == 200   ? L"OK"
-                                                               : statusCode == 403 ? L"Forbidden"
-                                                                                   : L"Not Found",
-                                                               headers.s, &response);
-    if (trace) trace->created = TimeGet().QuadPart;
+    HRESULT hr = gSharedEnvironment->CreateWebResourceResponse(
+        stream, statusCode, statusCode == 200 ? L"OK" : L"Not Found", headers.s, &response);
     if (stream) {
         stream->Release();
     }
     if (FAILED(hr) || !response) {
-        return FAILED(hr) ? hr : E_FAIL;
+        return false;
     }
-    if (trace) trace->putStart = TimeGet().QuadPart;
-    hr = args->put_Response(response);
-    if (trace) trace->putEnd = TimeGet().QuadPart;
+    args->put_Response(response);
     response->Release();
-    return hr;
+    return true;
 }
 
 class webview2_resource_handler : public ICoreWebView2WebResourceRequestedEventHandler {
@@ -1052,61 +1024,42 @@ class webview2_resource_handler : public ICoreWebView2WebResourceRequestedEventH
     }
 
     HRESULT STDMETHODCALLTYPE Invoke(ICoreWebView2* /*sender*/, ICoreWebView2WebResourceRequestedEventArgs* args) {
-        bool localOnly = m_wnd && m_wnd->resourceProvider.localOnly;
-        LocalResourceTrace sample;
-        LocalResourceTrace* trace = localOnly ? &sample : nullptr;
-        if (trace) trace->entered = TimeGet().QuadPart;
         if (!args || !m_wnd || !m_wnd->resourceProvider.getResource || len(m_wnd->resourceUriPrefix) == 0) {
-            return localOnly ? E_FAIL : S_OK;
+            return S_OK;
         }
-        auto respond = [&](Str data, Str mime, int status) {
-            if (trace) {
-                trace->status = status;
-                trace->bytes = len(data);
-            }
-            HRESULT hr = CreateWebResourceResponseFromData(args, data, mime, status, trace);
-            if (!trace) return S_OK;
-            trace->result = hr;
-            return hr;
-        };
-        auto deny = [&] { return localOnly ? respond({}, StrL("text/plain"), 403) : S_OK; };
 
         ICoreWebView2WebResourceRequest* request = nullptr;
-        if (trace) trace->uriStart = TimeGet().QuadPart;
         HRESULT hr = args->get_Request(&request);
         if (FAILED(hr) || !request) {
-            return deny();
+            return S_OK;
         }
 
         WCHAR* uri = nullptr;
         hr = request->get_Uri(&uri);
-        if (trace) trace->uriRead = TimeGet().QuadPart;
         request->Release();
         if (FAILED(hr) || !uri) {
-            return deny();
+            return S_OK;
         }
 
         TempWStr pathW = UriPathFromPrefix(WStr(uri), m_wnd->resourceUriPrefix);
         CoTaskMemFree(uri);
         if (len(pathW) == 0) {
-            return deny();
+            return S_OK;
         }
 
         TempStr path = ToUtf8Temp(pathW);
-        if (trace) trace->parsed = TimeGet().QuadPart;
         WebViewResourceResult res;
         if (!m_wnd->resourceProvider.getResource(m_wnd->resourceProvider.ctx, path, &res)) {
-            if (trace) trace->name = str::Eq(path, StrL("favicon.ico")) ? StrL("favicon.ico") : StrL("unlisted");
-            return respond({}, StrL("text/plain"), 404);
+            CreateWebResourceResponseFromData(args, {}, StrL("text/plain"), 404);
+            return S_OK;
         }
 
-        if (trace) trace->name = path;
-        hr = respond(Str((char*)res.data, (int)res.dataLen), res.contentType, 200);
+        CreateWebResourceResponseFromData(args, Str((char*)res.data, (int)res.dataLen), res.contentType, 200);
         if (res.ownsData) {
             free((void*)res.data);
         }
         str::Free(res.contentType);
-        return hr;
+        return S_OK;
     }
 
   private:
@@ -1525,27 +1478,17 @@ void WebviewWnd::OnControllerReady(ICoreWebView2Controller* controller) {
     if (resourceProvider.getResource && resourceUriPrefix) {
         TempWStr filter = str::JoinTemp(resourceUriPrefix, WStrL(L"*"));
         ICoreWebView2_22* wv22 = nullptr;
-        HRESULT filterResult = E_NOINTERFACE;
         if (SUCCEEDED(webview->QueryInterface(IID_PPV_ARGS(&wv22))) && wv22) {
-            auto addFilter = [&](const WCHAR* pattern) {
-                return wv22->AddWebResourceRequestedFilterWithRequestSourceKinds(
-                    pattern, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL, COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_ALL);
-            };
-            filterResult = addFilter(resourceProvider.localOnly ? L"https://*" : filter.s);
-            if (resourceProvider.localOnly && SUCCEEDED(filterResult)) filterResult = addFilter(L"http://*");
+            wv22->AddWebResourceRequestedFilterWithRequestSourceKinds(
+                filter.s, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL, COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_ALL);
             wv22->Release();
-        } else if (!resourceProvider.localOnly) {
+        } else {
             webview->AddWebResourceRequestedFilter(filter.s, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
         }
         auto* resourceHandler = new webview2_resource_handler(this);
         ::EventRegistrationToken resourceToken = {};
-        HRESULT handlerResult = webview->add_WebResourceRequested(resourceHandler, &resourceToken);
+        webview->add_WebResourceRequested(resourceHandler, &resourceToken);
         resourceHandler->Release();
-        if (resourceProvider.localOnly && (FAILED(filterResult) || FAILED(handlerResult))) {
-            logf("chat-host filter registration failed: %08x %08x\n", (u32)filterResult, (u32)handlerResult);
-            FailInit();
-            return;
-        }
     }
 
     if (contextMenu || events.navigationStarting || events.navigationCompleted || events.historyChanged) {
@@ -1921,13 +1864,7 @@ void WebviewWnd::Navigate(Str url) {
         return;
     }
     WCHAR* ws = CWStrTemp(url);
-    TraceStartup(StrL("webview-navigate"));
-    HRESULT hr = webview->Navigate(ws);
-    TraceStartup(StrL("webview-navigate-return"));
-    if (resourceProvider.localOnly && FAILED(hr)) {
-        logf("chat-host Navigate failed: %08x\n", (u32)hr);
-        FailInit();
-    }
+    webview->Navigate(ws);
 }
 
 void WebviewWnd::GoBack() {
@@ -2230,10 +2167,10 @@ static void OnSharedEnvironmentReady(HRESULT res, ICoreWebView2Environment* env)
     if (gWebViewShuttingDown) {
         return;
     }
-    for (auto* view : gPendingWebviews) {
-        if (view) view->TraceStartup(FAILED(res) || !env ? StrL("webview-env-failed") : StrL("webview-env-ready"));
-    }
     if (FAILED(res) || !env) {
+        for (auto* view : gPendingWebviews) {
+            if (view) view->TraceStartup(StrL("webview-env-failed"));
+        }
         logf("WebView2: creating environment failed with 0x%x (attempt %d/%d)\n", (int)res, gEnvCreateAttempts,
              kMaxEnvCreateAttempts);
         if (gEnvCreateAttempts < kMaxEnvCreateAttempts) {
@@ -2255,6 +2192,7 @@ static void OnSharedEnvironmentReady(HRESULT res, ICoreWebView2Environment* env)
         if (!wv || wv->initFailed) {
             continue;
         }
+        wv->TraceStartup(StrL("webview-env-ready"));
         HWND hwnd = wv->hwnd;
         auto fn = MkFunc1<void, Str>(OnBrowserMessageCbHwnd, (void*)hwnd);
         CreateControllerWithSharedEnvironment(wv, fn);
@@ -2289,9 +2227,6 @@ static bool StartSharedEnvironmentCreation() {
         if (view) view->TraceStartup(StrL("webview-env-request"));
     }
     HRESULT hr = CreateCoreWebView2EnvironmentWithOptions(nullptr, gSharedUserDataFolder.s, options.Get(), envHandler);
-    for (auto* view : gPendingWebviews) {
-        if (view) view->TraceStartup(StrL("webview-env-submit-return"));
-    }
     envHandler->Release();
     if (SUCCEEDED(hr)) {
         return true;
@@ -2370,14 +2305,6 @@ bool WebviewWnd::Embed(WebViewMsgCb& cb) {
 
 void WebviewWnd::TraceStartup(Str stage) {
     if (events.startupStage) events.startupStage(stage);
-}
-
-TempStr WebViewRuntimeVersionTemp() {
-    WCHAR* version = nullptr;
-    if (!gSharedEnvironment || FAILED(gSharedEnvironment->get_BrowserVersionString(&version))) return {};
-    TempStr result = version ? ToUtf8Temp(version) : TempStr{};
-    CoTaskMemFree(version);
-    return result;
 }
 
 void WebviewWnd::OnBrowserMessage(Str msg) {

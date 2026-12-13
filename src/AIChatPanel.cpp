@@ -77,7 +77,6 @@ constexpr int kChatApiTextBudget = 128 * 1024;
 constexpr Str kChatTextDir = StrL("pdf-text");
 
 constexpr Str kChatHost = StrL("https://sumatrapdf.chat/");
-constexpr Str kChatComparisonHost = StrL("https://solokpdf.localhost/");
 constexpr Str kChatPage = StrL("index.html");
 constexpr Str kChatStore = StrL("AIChatConversations");
 constexpr int kChatTitleRunes = 50;
@@ -317,12 +316,7 @@ static TempStr ChatPageHtmlTemp(MainWindow* win) {
     return str::ReplaceTemp(AIChatHtml(), StrL("<style id='chat-theme'></style>"), style);
 }
 
-enum class ChatStartupProbe {
-    Providers,
-    Hosts
-};
-
-static TempStr ChatStartupHtml(Str html, ChatStartupProbe probe) {
+static TempStr ChatStartupHtml(Str html) {
     struct Mark {
         Str anchor;
         Str script;
@@ -350,29 +344,17 @@ static TempStr ChatStartupHtml(Str html, ChatStartupProbe probe) {
         rest = Str(rest.s + end, len(rest) - end);
     }
     out.Append(rest);
-    TempStr result = str::ReplaceTemp(
+    return str::ReplaceTemp(
         ToStrTemp(out), StrL("<link rel='stylesheet' href='chat-math.min.css'>"),
         StrL("<link rel='stylesheet' href='chat-math.min.css' onload=\"performance.mark('css-loaded')\">"));
-    if (probe == ChatStartupProbe::Providers) return result;
-    return str::ReplaceTemp(result, StrL("performance.mark('inline-ready');"),
-                            StrL("performance.mark('inline-ready');"
-                                 "addEventListener('DOMContentLoaded',()=>window.__sumatra__.notify('startupDom'),"
-                                 "{once:true});"));
 }
 
 static bool AIChatGetResource(void* ctx, Str path, WebViewResourceResult* res) {
     Str data;
     Str mime;
     if (AIChatPathIs(path, kChatPage)) {
-        ChatStartupSpan profile(StrL("html-response-body"));
-        auto* win = (MainWindow*)ctx;
-        data = ChatPageHtmlTemp(win);
-        if (ChatStartupTracing()) {
-            auto probe = win->aiChatWebView && win->aiChatWebView->resourceProvider.localOnly
-                             ? ChatStartupProbe::Hosts
-                             : ChatStartupProbe::Providers;
-            data = ChatStartupHtml(data, probe);
-        }
+        data = ChatPageHtmlTemp((MainWindow*)ctx);
+        if (ChatStartupTracing()) data = ChatStartupHtml(data);
         mime = StrL("text/html; charset=utf-8");
         res->ownsData = false;
     } else {
@@ -4177,10 +4159,6 @@ static void EnsureWebViewReady(MainWindow* win) {
         return;
     }
     ChatStartupSpan profile(StrL("webview-host-setup"));
-    Str hostCase = ChatStartupTracing() ? GetEnvVariableTemp(StrL("SOLOKPDF_CHAT_HOST_CASE")) : Str{};
-    bool comparison = str::Eq(hostCase, StrL("B"));
-    bool localOnly = comparison || str::Eq(hostCase, StrL("A"));
-    Str host = comparison ? kChatComparisonHost : kChatHost;
     auto* webView = new WebviewWnd();
     if (ChatStartupTracing()) webView->events.startupStage = ChatStartupMark;
     webView->events.ctx = win;
@@ -4188,10 +4166,6 @@ static void EnsureWebViewReady(MainWindow* win) {
     webView->events.jsNotify = [](void* ctx, Str method, Str params) {
         MainWindow* win = (MainWindow*)ctx;
         if (!IsMainWindowValidAndNotClosing(win) || !IsWindowVisible(win->hwndAiChatBox)) return;
-        if (str::Eq(method, StrL("startupDom")) && win->aiChatWebView &&
-            win->aiChatWebView->resourceProvider.localOnly) {
-            ChatStartupMark(StrL("webview-dom-received"));
-        }
         if (str::Eq(method, StrL("openChatCitation"))) {
             auto* click = new ChatCitationClick{win->hwndFrame, str::Dup(params)};
             uitask::Post(MkFunc0(OpenChatCitation, click), "OpenChatCitation");
@@ -4215,7 +4189,7 @@ static void EnsureWebViewReady(MainWindow* win) {
     };
 #if defined(SOLOKPDF_PDFIUM)
     SetupWebContextMenu(webView);
-    if (!localOnly) webView->events.openContextLink = [](Str url) { SumatraLaunchBrowser(url); };
+    webView->events.openContextLink = [](Str url) { SumatraLaunchBrowser(url); };
     // Copy gives the selection's Markdown, like Ctrl+C
     webView->events.copyContextSelection = [](void* ctx) {
         auto* win = (MainWindow*)ctx;
@@ -4224,13 +4198,11 @@ static void EnsureWebViewReady(MainWindow* win) {
         }
     };
 #endif
-    webView->events.navigationStarting = [](void* ctx, Str url, bool newWindow) {
+    webView->events.navigationStarting = [](void*, Str url, bool newWindow) {
         if (!newWindow && AIChatPathIs(url, kChatPage)) {
             ChatStartupMark(StrL("webview-navigation-start"));
             return true;
         }
-        auto* win = (MainWindow*)ctx;
-        if (win->aiChatWebView && win->aiChatWebView->resourceProvider.localOnly) return false;
         if (str::StartsWithI(url, StrL("https://")) || str::StartsWithI(url, StrL("http://")) ||
             str::StartsWithI(url, StrL("mailto:"))) {
             SumatraLaunchBrowser(url);
@@ -4241,10 +4213,9 @@ static void EnsureWebViewReady(MainWindow* win) {
     webView->dataDir = str::Dup(fmt("%s\\SumatraPDF\\AIChatWebView_%d_%p", localAppData, (int)GetCurrentProcessId(),
                                     (const void*)win->hwndAiChatBox));
     wstr::Free(webView->resourceUriPrefix);
-    webView->resourceUriPrefix = wstr::Dup(ToWStrTemp(host));
+    webView->resourceUriPrefix = wstr::Dup(ToWStrTemp(kChatHost));
     webView->resourceProvider.ctx = win;
     webView->resourceProvider.getResource = AIChatGetResource;
-    webView->resourceProvider.localOnly = localOnly;
 
     webView->defaultBackgroundColor = ChatPageBgColor(win);
     webView->revealAfterLoad = true;
@@ -4256,7 +4227,7 @@ static void EnsureWebViewReady(MainWindow* win) {
 
     if (webView->hwnd) {
         win->aiChatWebView = webView;
-        webView->Navigate(str::JoinTemp(host, kChatPage));
+        webView->Navigate(str::JoinTemp(kChatHost, kChatPage));
         // make the webview visible, like the manual browser does; without this
         // the embedded controller stays hidden (isVisible defaults to false) and
         // the loaded page never paints

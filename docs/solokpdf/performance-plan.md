@@ -91,23 +91,15 @@ JSON に各回の工程時刻、境界の値、実サンプル、解放後の値
 
 既存の手動ワークフローで `scenario=startup` を選ぶ。生成 PDF・生成履歴・設定と既存モックを再利用し、Release x64 を GitHub ホスト Windows ランナー 1 台で動かす。系列ごとに別プロセスを 5 回、合計 10 回、直列に起動する。5 組の順序は CLI→API、API→CLI を交互にし、実行位置と組番号を保存する。各回でアプリ設定、会話履歴、模擬 CLI のホームを分離する。OS のファイルキャッシュと WebView2 ランタイムの共有状態は残り得るため、最初の試行と組内順序を分けて比較する。
 
-QPC で、プロセス起動要求、制御接続、Home 描画、生成 PDF の描画待ち、パネルコマンドの前後を記録する。パネル内ではプロバイダー検出、CLI の生成・モデル照会、履歴、モデル・権限設定、WebView2 の要求・コールバック、HTML 生成とナビゲーションを記録する。ブラウザー側ではリソース取得、Markdown スクリプト、CSS 読み込み、数式機能の構成、DOMContentLoaded と load を記録する。初期画面の式の組版時間と画面合成は対象外。ブラウザー内時刻と QPC の起点は別で、入れ子や並行する工程を足し上げない。
+QPC で、プロセス起動要求、制御接続、Home 描画、生成 PDF の描画待ち、パネルコマンドの前後を記録する。パネル内ではプロバイダー検出、CLI の生成・モデル照会、履歴、モデル・権限設定、WebView2 の環境生成要求から完了通知とコントローラー生成、HTML 生成とナビゲーションを記録する。ブラウザー側ではリソース取得、Markdown スクリプト、CSS 読み込み、数式機能の構成、DOMContentLoaded と load を記録する。初期画面の式の組版時間と画面合成は対象外。ブラウザー内時刻と QPC の起点は別で、入れ子や並行する工程を足し上げない。
 
 DOM と入力欄の確認は要求 10 ms 間隔。表示済みかつ有効な入力欄に試験用の 1 文字を送って読み戻し、消去する。自動でフォーカスが来たかも記録する。DOM 観測には問い合わせと処理待ちが含まれる。ログと計測用の HTML マーカー分の負荷が加わる。欠測と失敗は JSON に残す。目安は計測 2～4 分、ビルド込み 17～25 分。上限は計測 10 分、ジョブ全体 50 分。
 
-### AI Chat 初回表示の仮想ホスト名比較
+### AI Chat 初回表示の仮想ホスト名比較（完了）
 
-[AI Chat 性能ワークフロー](../../.github/workflows/solokpdf-chat-perf.yml) を `scenario=startup`、`startup_hosts=ab` で手動実行する。GitHub ホスト Windows ランナー 1 台、Release x64、PDFium、ループバックの模擬 API。A は `https://sumatrapdf.chat/`、B は `https://solokpdf.localhost/`。WebResourceRequested で応答を供給する方式は共通。AB、BA を交互に 5 組、各回を新規アプリプロセスと専用 WebView2 プロファイルで実行する。生成 PDF、生成履歴、Light テーマ、同梱資産を揃え、実際のランタイム版、組番号と実行順を保存する。最初の 1 回と各ホスト初回、後続、組内順序を確認する。OS と WebView2 の共有状態は試行間に残り得る。 [計測コード](../../experiments/pdfium/chat-startup-performance.ts)
+`870b345b58` では `scenario=startup` と `startup_hosts=ab` を指定し、`sumatrapdf.chat` と `solokpdf.localhost` を比較した。遮断条件の検証・解除、表示と引用・同梱資産の互換性を含めて各 5 回を完了した。第 1 組を除くと B の DOM 通知が組内差の中央値で 307 ms 短かった。通信遮断前の約 1.1 秒の主 HTML 要求待ちは A で再現せず、通常環境の改善幅は未確定。現行の `sumatrapdf.chat` を維持する。 [最終結果](performance-results.md#webview2-仮想ホスト名の-ab-比較) · [A/B 実行](https://github.com/elle-et-noire/solokpdf/actions/runs/49065313425)
 
-アプリと制御側の共通 QPC で Navigate、NavigationStarting、HTML 要求受付、URI 取得・解析、HTML 生成、応答生成・設定、NavigationCompleted、入力欄の受理、DOMContentLoaded 通知の受信を記録する。ブラウザーの Navigation Timing は別に保存する。通知の受信には WebView2 のメッセージ処理が、入力確認には要求 10 ms 間隔のポーリングと合成した 1 文字の送受信が含まれる。Navigation Timing の DNS 欄だけで実際の DNS 照会の有無は判定できない。
-
-計測終了後に、模擬応答の Markdown、KaTeX の組版と同梱フォント、CSS とテーマ、引用ボタンでの同じ PDF の 2 ページ目への移動を確認する。HTML、スクリプト、CSS がアプリの応答として供給されたことをステータス・バイト数・HRESULT で照合する。数式フォントは CSS 内のデータ URI。同梱資産以外の HTTP(S) 要求は拒否し、比較ステップ中だけ Windows Firewall で WebView2 の外向き通信とアプリの IPv4 ループバック以外の外向き通信を遮断する。計測値はこの遮断条件での比較となる。 [通信制限](../../experiments/pdfium/chat-host-guard.ps1)
-
-ビルド前に WebView2 と Firewall の状態を確認し、WebView2 用と代替実行ファイル用の試験ルールを登録する。有効なルールの対象と宛先を照合し、削除を確認できた場合に Release ビルドへ進む。計測時に、実際の SolokPDF に対して IPv4 と IPv6 の遮断ルールを別々に検証する。模擬 API の IPv4 ループバックは範囲から除く。各ステップの終了時にルールを削除・照合する。
-
-従来と同じ成果物と Actions Summary を使う。想定は計測 2～4 分、ビルド込み 17～25 分。上限は計測 10 分、ジョブ全体 50 分。
-
-[A/B 実行](https://github.com/elle-et-noire/solokpdf/actions/runs/49065313425) で各 5 回を完了し、表示・引用・同梱資産の互換性を確認した。通信遮断下では、第 1 組を除くと `solokpdf.localhost` のコマンドから DOM 通知までが組内差の中央値で 307 ms 短かった。主 HTML 応答から最初の同梱資産要求までの大きな遅延は、この実行の B では見られなかった。通信遮断前の約 1.1 秒の主 HTML 要求待ちは A で再現せず、通常環境の改善幅は未確定。localhost 方式は将来の候補として記録する。今回の調査はここで区切り、現行の `sumatrapdf.chat` を維持する。
+比較専用の入力・実装とその通信遮断は現行ツリーから廃止した。現行の手動ワークフローでは `scenario=startup` でプロバイダー別の初回表示、`scenario=attachments` で添付・送信・停止を計測できる。A/B の比較条件と手順は当時の実装を参照する。 [当時のワークフロー](https://github.com/elle-et-noire/solokpdf/blob/870b345b58fec4ad2e0cfb928ca46db12ea4381e/.github/workflows/solokpdf-chat-perf.yml) · [当時の計測コード](https://github.com/elle-et-noire/solokpdf/blob/870b345b58fec4ad2e0cfb928ca46db12ea4381e/experiments/pdfium/chat-startup-performance.ts) · [当時の通信制限](https://github.com/elle-et-noire/solokpdf/blob/870b345b58fec4ad2e0cfb928ca46db12ea4381e/experiments/pdfium/chat-host-guard.ps1)
 
 ### 起動計測の修正候補
 

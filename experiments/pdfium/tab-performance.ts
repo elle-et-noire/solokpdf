@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { release } from "node:os";
 import { basename, dirname, join, normalize, resolve } from "node:path";
 import { pdfiumOpenLog, pdfiumPin } from "../../cmd/solok-fetch-pdfium";
@@ -16,6 +16,15 @@ import {
   setProcessDpiAware,
 } from "../../tests/winapi";
 import { makeReadingCorpus, type ReadingFixture } from "./make-corpus";
+import {
+  formatValue,
+  missingValue,
+  performanceFrameClass,
+  requirePerformanceRunner,
+  summarizeValues,
+  verifyPerformanceExe,
+  writePerformanceResults,
+} from "./performance-common";
 import {
   openQpcClock,
   qpcMilliseconds,
@@ -34,7 +43,6 @@ const operationTimeoutMs = 15_000;
 const searchTimeoutMs = 45_000;
 const ddeOpen = 0x44646557;
 const windowPosition = "900x800@0x0";
-const solokFrameClass = "SOLOK_PDF_FRAME";
 const operationKinds = [
   "open",
   "switch",
@@ -241,10 +249,8 @@ async function measureReading(client: ControlClient, frame: number, fixtures: Fi
 }
 
 function range(values: number[]): string {
-  if (!values.length) return "—";
-  const sorted = [...values].sort((a, b) => a - b);
-  const median = (sorted[Math.floor((sorted.length - 1) / 2)]! + sorted[Math.floor(sorted.length / 2)]!) / 2;
-  return `${median.toFixed(1)} (${sorted[0]!.toFixed(1)}–${sorted.at(-1)!.toFixed(1)})`;
+  const stats = summarizeValues(values);
+  return stats ? `${stats.median.toFixed(1)} (${stats.min.toFixed(1)}–${stats.max.toFixed(1)})` : missingValue;
 }
 
 const metrics = [
@@ -297,7 +303,7 @@ function markdown(
   const samples = measured.flatMap((cycle) => [...cycle.samples, ...cycle.periodic]);
   for (const [key, label, scale] of metrics) {
     const format = (value: number | undefined) =>
-      value === undefined ? "—" : (value / scale).toFixed(scale === 1 ? 0 : 2);
+      formatValue(value === undefined ? undefined : value / scale, scale === 1 ? 0 : 2);
     const after = last?.afterClose.find((point) => point.delayMs === 5000)?.sample[key];
     const delta = baseline && after !== undefined ? after - baseline[key] : undefined;
     const peak = samples.reduce<number | undefined>((max, sample) => Math.max(max ?? 0, sample[key]), undefined);
@@ -327,35 +333,23 @@ function markdown(
     }
   }
   const gaps = measured.flatMap(({ periodic }) =>
-    periodic.slice(1).map(({ from }, i) => qpcMilliseconds(BigInt(from) - BigInt(periodic[i]!.from), frequency)),
+    periodic
+      .slice(2, -1)
+      .map(({ from }, i) => qpcMilliseconds(BigInt(from) - BigInt(periodic[i + 1]!.from), frequency)),
   );
   lines.push(
     "",
     "UI time includes the command and state observation. Search UI time ends at dispatch. Search completion includes the full-document count. Render idle observes visible target tiles, including possible cache hits.",
-    `The external sampler requests ${sampleMs} ms intervals during operations. Observed interval median (range): ${range(gaps)} ms, n=${gaps.length}. Short peaks can be missed.`,
+    `The external sampler requests ${sampleMs} ms intervals during operations. Observed interval median (range), excluding forced start/stop samples: ${range(gaps)} ms, n=${gaps.length}. Short peaks can be missed.`,
     "Post-close samples are timed from the last PDF tab disappearing. Background cleanup can outlast these checkpoints.",
     "",
   );
   return lines.join("\n");
 }
 
-function saveText(path: string, data: string) {
-  const next = path + ".tmp";
-  writeFileSync(next, data);
-  renameSync(next, path);
-}
-
 async function main() {
+  requirePerformanceRunner();
   const env = process.env;
-  if (
-    process.platform !== "win32" ||
-    process.arch !== "x64" ||
-    env.GITHUB_ACTIONS !== "true" ||
-    env.GITHUB_EVENT_NAME !== "workflow_dispatch" ||
-    env.RUNNER_ENVIRONMENT !== "github-hosted"
-  ) {
-    throw new Error("Run this measurement through the manual workflow on a GitHub-hosted Windows x64 runner");
-  }
   const [, , exeArg, outArg, scenario = "tabs"] = process.argv;
   if (!exeArg || !outArg || !env.GITHUB_SHA)
     throw new Error("Expected the portable executable, output directory and workflow SHA");
@@ -389,7 +383,7 @@ async function main() {
       executable: exe,
       helperExecutable: resolve(EXE),
       productName: APP_NAME,
-      expectedFrameClass: solokFrameClass,
+      expectedFrameClass: performanceFrameClass,
       helperFrameClass: FRAME_CLASS,
       controlConnected: false,
       windowHandle: null as number | null,
@@ -408,25 +402,13 @@ async function main() {
   };
   const save = () => {
     const info = fixtures.map(({ file, ...fixture }) => fixture);
-    saveText(join(out, "results.json"), JSON.stringify({ ...run, fixtures: info }, null, 2) + "\n");
-    saveText(
-      join(out, "summary.md"),
+    writePerformanceResults(out, { ...run, fixtures: info }, () =>
       markdown(run.status, run.sha, run.cycles, measuredCycles, clock.frequency, reading ? fixtures : undefined),
     );
   };
   save();
   try {
-    const configuredExe = env.SUMATRA_TEST_EXE;
-    if (!configuredExe || pathKey(resolve(configuredExe)) !== pathKey(exe)) {
-      throw new Error(`SUMATRA_TEST_EXE must be set before Bun starts to the measurement executable ${exe}`);
-    }
-    if (!existsSync(exe)) throw new Error(`Release executable does not exist: ${exe}`);
-    if (pathKey(run.preflight.helperExecutable) !== pathKey(exe) || APP_NAME !== "SolokPDF") {
-      throw new Error(`Helper resolved ${run.preflight.helperExecutable} as ${APP_NAME}. Expected SolokPDF at ${exe}.`);
-    }
-    if (FRAME_CLASS !== solokFrameClass) {
-      throw new Error(`Helper expects window class ${FRAME_CLASS}. Expected ${solokFrameClass}.`);
-    }
+    verifyPerformanceExe(exe);
     run.stage = "prepare fixtures";
     fixtures = reading
       ? await makeReadingCorpus(join(out, "fixtures"), join(dirname(exe), "sumatrapdf-tool.exe"))
@@ -470,13 +452,13 @@ async function main() {
           run.stage = "preflight window handle";
           const frame = await waitForFrame(pid);
           if (!frame || getWindowPid(frame) !== pid) {
-            throw new Error(`Could not find a valid ${solokFrameClass} window for process ${pid}`);
+            throw new Error(`Could not find a valid ${performanceFrameClass} window for process ${pid}`);
           }
           run.preflight.windowHandle = frame;
           const windowClass = getClassName(frame);
           run.preflight.windowClass = windowClass;
-          if (windowClass !== solokFrameClass) {
-            throw new Error(`Window ${frame} has class ${windowClass}. Expected ${solokFrameClass}.`);
+          if (windowClass !== performanceFrameClass) {
+            throw new Error(`Window ${frame} has class ${windowClass}. Expected ${performanceFrameClass}.`);
           }
           run.stage = "preflight Home paint";
           run.preflight.homePaint = await client.waitForHomePainted(operationTimeoutMs);

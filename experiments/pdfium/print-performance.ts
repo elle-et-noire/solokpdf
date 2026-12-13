@@ -1,12 +1,19 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { release } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { pdfiumPin } from "../../cmd/solok-fetch-pdfium";
 import { ControlCommand, type ControlArg, type ControlClient, withControlledSumatra } from "../../tests/control";
-import { APP_NAME, EXE, SETTINGS_FILE, assemblePdf, pollUntil } from "../../tests/util";
-import { FRAME_CLASS, findCanvas, waitForFrame } from "../../tests/win-automation";
+import { SETTINGS_FILE, assemblePdf, pollUntil } from "../../tests/util";
+import { findCanvas, waitForFrame } from "../../tests/win-automation";
 import { getClientRect, getWindowPid, getWindowRect, setProcessDpiAware } from "../../tests/winapi";
+import {
+  formatValue,
+  requirePerformanceRunner,
+  summarizeValues,
+  verifyPerformanceExe,
+  writePerformanceResults,
+} from "./performance-common";
 import {
   qpcMilliseconds,
   readQpc,
@@ -25,7 +32,6 @@ const edits = ["clean", "form", "annotation", "redaction"] as const;
 const repetitions = 5;
 const caseTimeoutMs = 90_000;
 const windowPosition = "900x800@0x0";
-const frameClass = "SOLOK_PDF_FRAME";
 const formValue = "Committed form value";
 const redactedText = "REDACTME";
 const remainingText = "KEEPWORD";
@@ -204,9 +210,7 @@ function maxMetrics(samples: PrintSample[]): SampleMetrics | null {
 }
 
 function median(values: number[]): string {
-  if (!values.length) return "—";
-  const sorted = [...values].sort((a, b) => a - b);
-  return ((sorted[Math.floor((sorted.length - 1) / 2)]! + sorted[Math.floor(sorted.length / 2)]!) / 2).toFixed(2);
+  return formatValue(summarizeValues(values)?.median);
 }
 
 function summary(status: string, sha: string, cases: PrintCase[]) {
@@ -223,9 +227,9 @@ function summary(status: string, sha: string, cases: PrintCase[]) {
     const rows = c.measurements.filter((m) => m.number > 0);
     const sampled = rows.filter((m) => m.copyPeak !== null);
     const peak = (key: keyof BoundaryMemory) =>
-      sampled.length
-        ? (Math.max(...sampled.map((m) => m.copyPeak![key] - m.profile.before[key])) / mib).toFixed(2)
-        : "—";
+      formatValue(
+        sampled.length ? Math.max(...sampled.map((m) => m.copyPeak![key] - m.profile.before[key])) / mib : undefined,
+      );
     lines.push(
       `| ${c.size} / ${c.edit} | ${rows.length}/${repetitions} | ${median(rows.map((m) => m.createMs))} | ${median(rows.map((m) => m.renderMs))} | ${median(rows.map((m) => m.firstPageMs))} | ${sampled.length} | ${peak("privateBytes")} / ${peak("workingSetBytes")} |`,
     );
@@ -273,16 +277,8 @@ function hash(data: Buffer) {
 }
 
 async function main() {
+  requirePerformanceRunner();
   const env = process.env;
-  if (
-    process.platform !== "win32" ||
-    process.arch !== "x64" ||
-    env.GITHUB_ACTIONS !== "true" ||
-    env.GITHUB_EVENT_NAME !== "workflow_dispatch" ||
-    env.RUNNER_ENVIRONMENT !== "github-hosted"
-  ) {
-    throw new Error("Run this measurement through the manual workflow on a GitHub-hosted Windows x64 runner");
-  }
   if (!env.GITHUB_SHA || !env.SUMATRA_TEST_EXE || !process.argv[2]) {
     throw new Error("Expected a workflow SHA, SUMATRA_TEST_EXE and output directory");
   }
@@ -306,17 +302,10 @@ async function main() {
     fixtures: [] as { name: string; bytes: number; sha256: string; pages: number; width: number; height: number }[],
     cases: [] as PrintCase[],
   };
-  const save = () => {
-    const temp = join(out, "results.json.tmp");
-    writeFileSync(temp, JSON.stringify(run, null, 2) + "\n");
-    renameSync(temp, join(out, "results.json"));
-    writeFileSync(join(out, "summary.md"), summary(run.status, run.sha, run.cases));
-  };
+  const save = () => writePerformanceResults(out, run, () => summary(run.status, run.sha, run.cases));
   save();
   try {
-    if (resolve(EXE).toLowerCase() !== exe.toLowerCase() || APP_NAME !== "SolokPDF" || FRAME_CLASS !== frameClass) {
-      throw new Error(`Expected SolokPDF and ${frameClass} at ${exe}, got ${APP_NAME} and ${FRAME_CLASS} at ${EXE}`);
-    }
+    verifyPerformanceExe(exe);
     run.binaries = [exe, join(dirname(exe), "pdfium.dll"), join(dirname(exe), "libsumatrapdf.dll")].map((file) => ({
       name: basename(file),
       sha256: hash(readFileSync(file)),
