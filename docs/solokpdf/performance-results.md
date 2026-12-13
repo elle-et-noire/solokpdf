@@ -153,6 +153,8 @@ B の DOM 通知は全組で短く、第 1 組除外の組内短縮中央値は 
 
 基準 `8236ac2457`、試作 `812e47d917`。GitHub ホスト Windows x64 1 台、同一 Release x64、空の Home、900×700 px、96 DPI、PDF と Chat 未使用。先行／遅延と PDB 有無の4条件を各3回測定。外部 PDB なしの5秒中央値は、先行→遅延で Private Working Set が本体 12.59→5.82 MiB、ヘルパー込み 14.41→7.66 MiB。本体 Private Bytes は 33.40→9.17 MiB。PDB ありの本体 Private Working Set は 35.56→5.79 MiB。一次ダンプ・非致命報告・読み上げ復旧を確認した。 [試作コミット](https://github.com/elle-et-noire/solokpdf/commit/812e47d9177e20c882035cecc02a3b6914fc618c) · [測定と試験の実行](https://github.com/elle-et-noire/solokpdf/actions/runs/49088380270) · [ADR-048](adr/048-defer-crash-symbols.md)
 
+正式候補 `d1169747bc` の CI 配布 ZIP を外部 PDB なしで展開し、同じ寸法・DPI で空の Home と生成履歴・サムネイル32件を各3回測定。2・5・10秒の中央値は表示精度で一致した。空の Home は Private Working Set が本体／ヘルパー／合計 5.81／1.84／7.66 MiB、Private Bytes が本体／ヘルパー 9.19／2.86 MiB。履歴付きは順に 8.24／1.84／10.08 MiB と 11.63／2.86 MiB。空の Home の最大は本体 5.95 MiB、合計 7.79 MiB。一次ダンプ、非致命報告、読み上げ復旧は合格し、既存の遅延起動試験が旧版の先行初期化を検出した。 [測定対象](https://github.com/elle-et-noire/solokpdf/commit/d1169747bc859161fe5d8f6f34965ed5bbc1211e) · [既存 CI と配布 ZIP](https://github.com/elle-et-noire/solokpdf/actions/runs/49093568853) · [正式 ZIP の測定と検証](https://github.com/elle-et-noire/solokpdf/actions/runs/49095263785)
+
 ## 測定基盤の保守性レビュー
 
 分類は **A 維持、B 共通化・簡素化、C 測定専用のビルドや領域に分離、D 削除候補、E 判断保留**。候補の実施には再測定の目的と必要な比較精度を先に決める。過去の計測は上のコミットと設定から追跡できる。
