@@ -14,6 +14,10 @@ SolokPDF の Win32 ビルドは `SolokPDF.exe`、`SOLOK_PDF_FRAME`、DDE サー�
 
 Explorer のプレビュー、サムネイル、検索フィルターは SolokPDF 用の CLSID を使う。更新・解除では、インストール先と同じ登録範囲の DLL パスで所有権を確認する。旧 CLSID も同じ条件で移行・解除する。拡張子キーで他のハンドラーが選ばれている場合は、利用者の明示選択で切り替える。 [ADR-011 の決定](adr/011-own-explorer-handler-registrations.md#決定)
 
+## 起動時のクラッシュ診断
+
+起動時にダンプ用の子プロセスと通知経路を用意する。本体のシンボルは非致命報告や明示的な診断で必要になった時点で初期化する。致命的な例外では子が一次ダンプを優先し、失敗時は小型ダンプへのフォールバックを試みる。 [ADR-048 の決定](adr/048-defer-crash-symbols.md#決定)
+
 ## PDF エンジンの役割
 
 標準描画、編集、代替経路の採用理由は [ADR-001 の決定](adr/001-pdfium-default-renderer.md#決定)を参照する。

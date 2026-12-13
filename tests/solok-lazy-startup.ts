@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlCommand, withControlledSumatra } from "./control.ts";
 import { APP_NAME, EXE, IS_ASAN, ROOT, SLOW_BUILD_FACTOR, runStandalone, writeAppdata } from "./util.ts";
@@ -15,6 +15,7 @@ async function voiceState(client: { request: (cmd: ControlCommand, args: string[
 export async function testit(): Promise<void> {
   if (APP_NAME !== "SolokPDF") return;
   const dir = writeAppdata("solok-lazy-startup", `ReadAloudVoiceId = ${invalidVoice}\nReadAloudSpeed = 1.5\n`);
+  const log = join(dir, "startup.log");
   await withControlledSumatra(
     EXE,
     async (client, proc) => {
@@ -52,8 +53,11 @@ export async function testit(): Promise<void> {
       const activated = await voiceState(client);
       if (!activated.includes("voice=''")) throw new Error(`invalid voice not cleared: ${activated}`);
     },
-    ["-appdata", dir, join(ROOT, "ext", "a-zlib", "zlib.3.pdf")],
+    ["-appdata", dir, "-log-to-file", log, join(ROOT, "ext", "a-zlib", "zlib.3.pdf")],
   );
+  // Check after shutdown so a late dump worker and a missing PDB cannot hide eager initialization.
+  const eager = readFileSync(log, "utf8").match(/^InitializeDbgHelp[^\r\n]*/m);
+  if (eager) throw new Error(`DbgHelp initialized without a diagnostic request: ${eager[0]}`);
 }
 
 if (import.meta.main) await runStandalone(testit);

@@ -549,15 +549,12 @@ static void FinishCrashReport() {
 }
 
 static DWORD WINAPI CrashDumpThread(LPVOID /*data*/) {
-    // off the UI thread: the app's crash info, the dump helper (~30 ms to start)
-    // and SymInitialize, which walks every loaded module (~45 ms). A crash
-    // signaled meanwhile waits for it, dbghelp::Initialize serializes
+    // Prepare the dump helper and report data while the process is healthy.
     StartDumpHelper();
     SetEvent(gHelperReadyEvent);
     dir::CreateForFile(gCrashPaths[0].path);
     CallCb(gCfg.prepareCrashInfo);
     SetEvent(gReadyEvent);
-    InitializeDbgHelp();
     while (WaitForSingleObject(gDumpEvent, INFINITE) == WAIT_OBJECT_0 && AtomicIntGet(&gCrashState) == Handling) {
         FinishCrashReport();
         SetEvent(gReportDoneEvent);

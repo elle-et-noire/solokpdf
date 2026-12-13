@@ -17,6 +17,12 @@ changes there, and to tests deleted with them, as "keep deleted"
 (`git rm` the path). Keep `SUMATRA_NG` branches in `src/shared/` and
 `USE_NG` branches in tests as upstream has them.
 
+## Merging crash diagnostics
+
+Keep symbol initialization on demand when merging changes to the crash
+worker. Run `solok-lazy-startup` and the crash helper regression.
+[ADR-048](adr/048-defer-crash-symbols.md#決定)
+
 ## Merging MuPDF error handlers
 
 After an upstream merge, run `bun tests/lint-fz-catch.ts` and review new or

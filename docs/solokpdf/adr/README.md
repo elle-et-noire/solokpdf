@@ -54,6 +54,7 @@ SolokPDF Win32 版のエンジンの役割分担、文書の所有権、互換�
 | [ADR-045 SolokPDF のマニュアルをこのリポジトリに置き、アプリに埋め込む](045-embed-solokpdf-manual.md)          | Accepted   |
 | [ADR-046 Chat の Path 添付には検証済みコピーを渡す](046-prepare-verified-chat-pdf-copies.md)                   | Accepted   |
 | [ADR-047 印刷開始時の確定済み PDF 編集を出力する](047-print-committed-pdf-edits.md)                            | Accepted   |
+| [ADR-048 シンボル初期化は診断で必要になるまで遅らせる](048-defer-crash-symbols.md)                             | Accepted   |
 
 既存判断の根拠、見送り理由、検証結果と残件は[設計判断の棚卸し](inventory.md)を参照してください。
 

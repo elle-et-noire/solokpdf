@@ -145,8 +145,7 @@ bool Initialize(WStr symPathW, bool force) {
     if (gSymInitializeOk && !force) {
         return true;
     }
-    // the crash handler initializes on its dump thread; a caller that gets
-    // here first must not pin an empty symbol path
+    // Use the app directory when a diagnostic caller supplies no symbol path.
     if (len(symPathW) == 0) {
         symPathW = ToWStrTemp(GetSelfExeDirTemp());
     }

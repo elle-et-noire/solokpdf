@@ -149,6 +149,10 @@ B の DOM 通知は全組で短く、第 1 組除外の組内短縮中央値は 
 
 通信制限なしの前回 API 条件で約 1,150 ms だった主 HTML 要求前の待ちは、今回の A で再現しなかった。同区間の B−A は個別の組で正負が変わる。通常環境の改善幅、DNS・プロキシ・WebView2 内部処理の寄与は判断できない。現行ホスト名を維持し、localhost は将来の候補に残す。
 
+### 起動時の DbgHelp
+
+基準 `8236ac2457`、試作 `812e47d917`。GitHub ホスト Windows x64 1 台、同一 Release x64、空の Home、900×700 px、96 DPI、PDF と Chat 未使用。先行／遅延と PDB 有無の4条件を各3回測定。外部 PDB なしの5秒中央値は、先行→遅延で Private Working Set が本体 12.59→5.82 MiB、ヘルパー込み 14.41→7.66 MiB。本体 Private Bytes は 33.40→9.17 MiB。PDB ありの本体 Private Working Set は 35.56→5.79 MiB。一次ダンプ・非致命報告・読み上げ復旧を確認した。 [試作コミット](https://github.com/elle-et-noire/solokpdf/commit/812e47d9177e20c882035cecc02a3b6914fc618c) · [測定と試験の実行](https://github.com/elle-et-noire/solokpdf/actions/runs/49088380270) · [ADR-048](adr/048-defer-crash-symbols.md)
+
 ## 測定基盤の保守性レビュー
 
 分類は **A 維持、B 共通化・簡素化、C 測定専用のビルドや領域に分離、D 削除候補、E 判断保留**。候補の実施には再測定の目的と必要な比較精度を先に決める。過去の計測は上のコミットと設定から追跡できる。
