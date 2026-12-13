@@ -2,6 +2,14 @@ name: SolokPDF tab performance
 
 on:
   workflow_dispatch:
+    inputs:
+      scenario:
+        description: "Small tab fixtures or practical-size PDF reading"
+        type: choice
+        default: tabs
+        options:
+          - tabs
+          - reading
 
 concurrency:
   group: solokpdf-tab-performance
@@ -16,7 +24,7 @@ env:
 jobs:
   tabs:
     runs-on: windows-2025-vs2026
-    timeout-minutes: 45
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v5
         with:
@@ -28,15 +36,23 @@ jobs:
         with:
           path: .work/pdfium
           key: pdfium-win-x64-${{ hashFiles('cmd/solok-pdfium-pin.json', 'cmd/solok-fetch-pdfium.ts') }}
+      - uses: actions/cache@v5
+        if: inputs.scenario == 'reading'
+        with:
+          path: |
+            .work/corpus/attention-1706.03762v7.pdf
+            .work/corpus/bert-1810.04805.pdf
+          key: solokpdf-perf-corpus-${{ hashFiles('.github/solokpdf-perf-corpus.json') }}
       - name: Build release
         timeout-minutes: 35
         run: bun cmd/solok-build.ts -rel
       - name: Measure PDF tabs
         id: measure
-        timeout-minutes: 5
+        timeout-minutes: ${{ inputs.scenario == 'reading' && 12 || 5 }}
         env:
           SUMATRA_TEST_EXE: ${{ github.workspace }}\out\solokpdf-portable\SolokPDF.exe
-        run: bun experiments/pdfium/tab-performance.ts out/solokpdf-portable/SolokPDF.exe out/solok-perf/tabs
+          TAB_PERF_SCENARIO: ${{ inputs.scenario }}
+        run: bun experiments/pdfium/tab-performance.ts out/solokpdf-portable/SolokPDF.exe out/solok-perf/tabs $env:TAB_PERF_SCENARIO
       - name: Publish measurements to Summary
         if: always()
         shell: pwsh
@@ -62,5 +78,6 @@ jobs:
             out/solok-perf/tabs/results.json
             out/solok-perf/tabs/summary.md
             out/solok-perf/tabs/app.log
+            out/solok-perf/tabs/fixtures/manifest.json
           if-no-files-found: warn
           retention-days: 30

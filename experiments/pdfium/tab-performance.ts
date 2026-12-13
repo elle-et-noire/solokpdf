@@ -15,19 +15,40 @@ import {
   sendCopyDataW,
   setProcessDpiAware,
 } from "../../tests/winapi";
+import { makeReadingCorpus, type ReadingFixture } from "./make-corpus";
+import {
+  openQpcClock,
+  qpcMilliseconds,
+  sampleInterval,
+  settleDelays,
+  settleTarget,
+  type ProcessSample,
+  withProcessSampler,
+} from "./process-performance-sampler";
 
-const measuredCycles = 5;
 const fixtureCount = 3;
 const pagesPerFixture = 4;
+const adjacentPages = [2, 3, 4];
 const sampleMs = 100;
-const settleDelays = [2000, 5000] as const;
 const operationTimeoutMs = 15_000;
-const sessionTimeoutMs = 150_000;
+const searchTimeoutMs = 45_000;
 const ddeOpen = 0x44646557;
 const windowPosition = "900x800@0x0";
 const solokFrameClass = "SOLOK_PDF_FRAME";
-const operationKinds = ["open", "switch", "zoom-150", "zoom-100", "close"] as const;
+const operationKinds = [
+  "open",
+  "switch",
+  "next-page",
+  "jump",
+  "zoom-150",
+  "zoom-100",
+  "search",
+  "theme-dark",
+  "theme-light",
+  "close",
+] as const;
 type OperationKind = (typeof operationKinds)[number];
+type Fixture = Omit<ReadingFixture, "search" | "source"> & Partial<Pick<ReadingFixture, "search" | "source">>;
 
 function sampleProcess(pid: number, atMs: number, stage?: string) {
   const { privateBytes, workingSetBytes } = processMemory(pid);
@@ -43,13 +64,16 @@ type Operation = {
   uiMs: number;
   renderIdleMs?: number;
   renderState?: string;
+  completionMs?: number;
+  result?: string;
 };
 type Cycle = {
   number: number;
   before: Sample;
   operations: Operation[];
   samples: Sample[];
-  afterClose: { delayMs: number; sample: Sample }[];
+  periodic: ProcessSample[];
+  afterClose: { delayMs: number; observedMs: number; sample: Sample }[];
   completed: boolean;
 };
 
@@ -86,12 +110,17 @@ function pathKey(path: string): string {
   return normalize(path).toLowerCase();
 }
 
-async function waitForDocument(client: ControlClient, file: string) {
+async function waitForDocument(client: ControlClient, file: string, page?: number) {
   await pollUntil(
     () => client.request(ControlCommand.TestCurrentTab),
     ([code, state]) => {
       const match = /^path=(.+) page=([1-9]\d*)$/.exec(String(state));
-      return code === 0 && !!match && pathKey(match[1]!) === pathKey(file);
+      return (
+        code === 0 &&
+        !!match &&
+        pathKey(match[1]!) === pathKey(file) &&
+        (page === undefined || Number(match[2]) === page)
+      );
     },
     {
       timeoutMs: operationTimeoutMs,
@@ -104,6 +133,111 @@ async function waitForDocument(client: ControlClient, file: string) {
 async function invoke(client: ControlClient, name: string) {
   const [code, state] = await client.request(ControlCommand.TestInvokeCommand, [name]);
   if (code !== 0) throw new Error(name + " failed (" + state + ")");
+}
+
+async function readPdfInfo(client: ControlClient, action?: string) {
+  const [code, state] = await client.request(ControlCommand.TestCurrentPdf, action ? [action] : []);
+  if (code !== 0) throw new Error(`Cannot read PDF ${action ?? "engine"}: ${state}`);
+  return String(state);
+}
+
+type Measure = (
+  kind: OperationKind,
+  file: string,
+  action: () => Promise<boolean>,
+  finish?: () => Promise<string>,
+) => Promise<bigint>;
+
+async function selectFixture(client: ControlClient, paths: string[], file: string) {
+  const index = paths.findIndex((path) => pathKey(path) === pathKey(file));
+  if (index < 0 || (await client.selectTab(index)).idx !== index) throw new Error(`Cannot select ${file}`);
+  await waitForDocument(client, file);
+  return true;
+}
+
+async function zoomFixture(client: ControlClient, file: string, measure: Measure) {
+  for (const zoom of [150, 100] as const) {
+    await measure(zoom === 150 ? "zoom-150" : "zoom-100", file, async () => {
+      await invoke(client, "CmdZoom" + zoom);
+      await pollUntil(
+        () => readPdfInfo(client, "zoom"),
+        (state) => state === `zoom=${zoom}`,
+        {
+          timeoutMs: operationTimeoutMs,
+          intervalMs: 10,
+          error: (state) => `Unexpected zoom for ${file}: ${state}`,
+        },
+      );
+      return true;
+    });
+  }
+}
+
+async function measureReading(client: ControlClient, frame: number, fixtures: Fixture[], measure: Measure) {
+  const { paths } = await readTabs(client);
+  const dde = (command: string) => {
+    if (!sendCopyDataW(frame, ddeOpen, command)) throw new Error(`DDE command failed: ${command}`);
+  };
+  const go = async (file: string, page: number) => {
+    dde(`[GotoPage("${file}",${page})]`);
+    await waitForDocument(client, file, page);
+    return true;
+  };
+  const palette = async () => {
+    const [code, state] = await client.request(ControlCommand.TestThemeWindows);
+    const summary = String(state).split("\n")[0]!;
+    if (code !== 0 || !summary.startsWith("palette text=")) throw new Error(`Cannot read theme palette: ${state}`);
+    return summary;
+  };
+  const light = await palette();
+  for (const { file, pages, search } of fixtures) {
+    if (!pages || !search) throw new Error(`Missing reading fixture metadata for ${file}`);
+    await measure("switch", file, () => selectFixture(client, paths, file));
+    for (const page of adjacentPages) {
+      await measure("next-page", file, async () => {
+        await invoke(client, "CmdGoToNextPage");
+        await waitForDocument(client, file, page);
+        return true;
+      });
+    }
+    await measure("jump", file, () => go(file, pages));
+    await zoomFixture(client, file, measure);
+    for (const [kind, expectLight] of [
+      ["theme-dark", false],
+      ["theme-light", true],
+    ] as const) {
+      await measure(kind, file, async () => {
+        await invoke(client, "CmdToggleLightDarkTheme");
+        if (((await palette()) === light) !== expectLight) throw new Error(`Unexpected palette after ${kind}`);
+        return true;
+      });
+    }
+    await go(file, 1);
+    await client.waitForRenderIdle(operationTimeoutMs);
+    await measure(
+      "search",
+      file,
+      async () => {
+        dde(`[Search("${file}","${search.term}")]`);
+        return true;
+      },
+      async () => {
+        const state = await pollUntil(
+          async () => {
+            const [code, state] = await client.request(ControlCommand.TestFindUiState, ["state"]);
+            if (code !== 0) throw new Error(`Cannot read search state: ${state}`);
+            return String(state);
+          },
+          (state) => /\bbusy=0\b/.test(state),
+          { timeoutMs: searchTimeoutMs, intervalMs: 10, error: (state) => `Search did not finish: ${state}` },
+        );
+        const count = /\bmatches=(\d+)\b/.exec(state)?.[1];
+        if (count === undefined || Number(count) > 0 !== search.expectMatch)
+          throw new Error(`Unexpected search result for ${search.term}: ${state}`);
+        return state.trim();
+      },
+    );
+  }
 }
 
 function range(values: number[]): string {
@@ -121,38 +255,50 @@ const metrics = [
   ["handles", "Process handles", 1],
 ] as const;
 
-function markdown(status: string, sha: string, cycles: Cycle[]): string {
+function markdown(
+  status: string,
+  sha: string,
+  cycles: Cycle[],
+  measuredCycles: number,
+  frequency: number,
+  fixtures?: Fixture[],
+): string {
   const measured = cycles.filter((cycle) => cycle.number > 0 && cycle.completed);
   const operations = measured.flatMap((cycle) => cycle.operations);
   const baseline = cycles[0]?.afterClose.at(-1)?.sample;
   const last = measured.at(-1);
   const lines = [
-    "## SolokPDF tab performance",
+    fixtures ? "## SolokPDF reading performance" : "## SolokPDF tab performance",
     "",
     `Commit \`${sha}\` · Release x64 · PDFium ${pdfiumPin.version}`,
     "",
     `Status: **${status}** · ${measured.length}/${measuredCycles} measured cycles complete.`,
     "The warm-up and unfinished cycles are excluded. See results.json and app.log for details.",
     "",
-    "| Operation | UI / render samples | UI median (range) ms | Visible render idle median (range) ms |",
-    "| --- | ---: | ---: | ---: |",
+    "| PDF | Operation | Samples | UI median (range) ms | Visible render idle median (range) ms | Search complete median (range) ms |",
+    "| --- | --- | ---: | ---: | ---: | ---: |",
   ];
-  for (const kind of operationKinds) {
-    const rows = operations.filter((operation) => operation.kind === kind);
-    const ui = rows.map((row) => row.uiMs);
-    const render = rows.flatMap((row) => (row.renderIdleMs === undefined ? [] : [row.renderIdleMs]));
-    lines.push(`| ${kind} | ${ui.length} / ${render.length} | ${range(ui)} | ${range(render)} |`);
+  for (const name of fixtures?.map((f) => f.name) ?? ["All"]) {
+    for (const kind of operationKinds) {
+      const rows = operations.filter((o) => o.kind === kind && (name === "All" || o.document === name));
+      if (!rows.length) continue;
+      const render = rows.flatMap((o) => o.renderIdleMs ?? []);
+      const completion = rows.flatMap((o) => o.completionMs ?? []);
+      lines.push(
+        `| ${name} | ${kind} | ${rows.length} | ${range(rows.map((o) => o.uiMs))} | ${range(render)} | ${range(completion)} |`,
+      );
+    }
   }
   lines.push(
     "",
     "| Counter | After warm-up | Sampled max | Last close +2 s | Last close +5 s | +5 s Δ from warm-up |",
     "| --- | ---: | ---: | ---: | ---: | ---: |",
   );
-  const samples = measured.flatMap((cycle) => cycle.samples);
+  const samples = measured.flatMap((cycle) => [...cycle.samples, ...cycle.periodic]);
   for (const [key, label, scale] of metrics) {
     const format = (value: number | undefined) =>
       value === undefined ? "—" : (value / scale).toFixed(scale === 1 ? 0 : 2);
-    const after = last?.afterClose[1]?.sample[key];
+    const after = last?.afterClose.find((point) => point.delayMs === 5000)?.sample[key];
     const delta = baseline && after !== undefined ? after - baseline[key] : undefined;
     const peak = samples.reduce<number | undefined>((max, sample) => Math.max(max ?? 0, sample[key]), undefined);
     lines.push(
@@ -161,7 +307,7 @@ function markdown(status: string, sha: string, cycles: Cycle[]): string {
           label,
           format(baseline?.[key]),
           format(peak),
-          format(last?.afterClose[0]?.sample[key]),
+          format(last?.afterClose.find((point) => point.delayMs === 2000)?.sample[key]),
           format(after),
           format(delta),
         ].join(" | ") +
@@ -170,8 +316,23 @@ function markdown(status: string, sha: string, cycles: Cycle[]): string {
   }
   lines.push(
     "",
-    "UI time ends at observed tab or zoom state. Render idle includes visible target tiles. Final close has no PDF to render.",
-    `Process counters use operation checkpoints and a ${sampleMs} ms sampler. Synchronous PDF opens can delay sampling.`,
+    "| Cycle | Post-close delay actual (ms) | Private Bytes (MiB) | Working Set (MiB) | GDI | USER | Handles |",
+    "| ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+  );
+  for (const cycle of cycles) {
+    for (const { observedMs, sample } of cycle.afterClose) {
+      lines.push(
+        `| ${cycle.number} | ${observedMs.toFixed(1)} | ${metrics.map(([key, , scale]) => (sample[key] / scale).toFixed(scale === 1 ? 0 : 2)).join(" | ")} |`,
+      );
+    }
+  }
+  const gaps = measured.flatMap(({ periodic }) =>
+    periodic.slice(1).map(({ from }, i) => qpcMilliseconds(BigInt(from) - BigInt(periodic[i]!.from), frequency)),
+  );
+  lines.push(
+    "",
+    "UI time includes the command and state observation. Search UI time ends at dispatch. Search completion includes the full-document count. Render idle observes visible target tiles, including possible cache hits.",
+    `The external sampler requests ${sampleMs} ms intervals during operations. Observed interval median (range): ${range(gaps)} ms, n=${gaps.length}. Short peaks can be missed.`,
     "Post-close samples are timed from the last PDF tab disappearing. Background cleanup can outlast these checkpoints.",
     "",
   );
@@ -195,24 +356,24 @@ async function main() {
   ) {
     throw new Error("Run this measurement through the manual workflow on a GitHub-hosted Windows x64 runner");
   }
-  const [, , exeArg, outArg] = process.argv;
+  const [, , exeArg, outArg, scenario = "tabs"] = process.argv;
   if (!exeArg || !outArg || !env.GITHUB_SHA)
     throw new Error("Expected the portable executable, output directory and workflow SHA");
+  if (scenario !== "tabs" && scenario !== "reading") throw new Error(`Unknown tab measurement scenario: ${scenario}`);
+  const reading = scenario === "reading";
+  const measuredCycles = reading ? 3 : 5;
+  const sessionTimeoutMs = reading ? 6 * 60_000 : 150_000;
   const exe = resolve(exeArg);
   const out = resolve(outArg);
   const settings = join(out, "settings");
   const logfile = join(out, "app.log");
   mkdirSync(settings, { recursive: true });
   const sha256 = (data: Uint8Array | string) => createHash("sha256").update(data).digest("hex");
-  const fixtures = Array.from({ length: fixtureCount }, (_, i) => {
-    const name = "tab-" + (i + 1) + ".pdf";
-    const file = join(out, name);
-    const data = makeFixture(i + 1);
-    writeFileSync(file, data);
-    return { name, file, sha256: sha256(data), bytes: Buffer.byteLength(data), pages: pagesPerFixture };
-  });
+  const clock = openQpcClock();
+  let fixtures: Fixture[] = [];
   const run = {
     status: "incomplete",
+    scenario,
     stage: "preflight executable",
     error: null as string | null,
     sha: env.GITHUB_SHA,
@@ -241,16 +402,18 @@ async function main() {
     measuredCycles,
     settleDelays,
     sampleMs,
+    qpcFrequency: clock.frequency,
     sessionTimeoutMs,
-    fixtures: fixtures.map(({ file, ...info }) => info),
     cycles: [] as Cycle[],
   };
   const save = () => {
-    saveText(join(out, "results.json"), JSON.stringify(run, null, 2) + "\n");
-    saveText(join(out, "summary.md"), markdown(run.status, run.sha, run.cycles));
+    const info = fixtures.map(({ file, ...fixture }) => fixture);
+    saveText(join(out, "results.json"), JSON.stringify({ ...run, fixtures: info }, null, 2) + "\n");
+    saveText(
+      join(out, "summary.md"),
+      markdown(run.status, run.sha, run.cycles, measuredCycles, clock.frequency, reading ? fixtures : undefined),
+    );
   };
-  const fixturePaths = new Set(fixtures.map(({ file }) => pathKey(file)));
-  const work = (paths: string[]) => paths.filter((file) => fixturePaths.has(pathKey(file)));
   save();
   try {
     const configuredExe = env.SUMATRA_TEST_EXE;
@@ -264,9 +427,22 @@ async function main() {
     if (FRAME_CLASS !== solokFrameClass) {
       throw new Error(`Helper expects window class ${FRAME_CLASS}. Expected ${solokFrameClass}.`);
     }
+    run.stage = "prepare fixtures";
+    fixtures = reading
+      ? await makeReadingCorpus(join(out, "fixtures"), join(dirname(exe), "sumatrapdf-tool.exe"))
+      : Array.from({ length: fixtureCount }, (_, i) => {
+          const name = "tab-" + (i + 1) + ".pdf";
+          const file = join(out, name);
+          const data = makeFixture(i + 1);
+          writeFileSync(file, data);
+          return { name, file, sha256: sha256(data), bytes: Buffer.byteLength(data), pages: pagesPerFixture };
+        });
+    const fixturePaths = new Set(fixtures.map(({ file }) => pathKey(file)));
+    const work = (paths: string[]) => paths.filter((file) => fixturePaths.has(pathKey(file)));
     writeFileSync(
       join(settings, SETTINGS_FILE),
-      "RestoreSession = false\nRememberStatePerDocument = false\nShowStartPage = true\nShowToc = false\nDefaultDisplayMode = Single Page\nDefaultZoom = 100\n",
+      "RestoreSession = false\nRememberStatePerDocument = false\nShowStartPage = true\nShowToc = false\nDefaultDisplayMode = Single Page\nDefaultZoom = 100\n" +
+        (reading ? "Theme = Light\nLastLightTheme = Light\nLastDarkTheme = Dark\nCheckForUpdates = false\n" : ""),
     );
     run.binaries = [exe, join(dirname(exe), "pdfium.dll"), join(dirname(exe), "libsumatrapdf.dll")].map((file) => ({
       name: basename(file),
@@ -280,8 +456,9 @@ async function main() {
       async (client, proc) => {
         run.preflight.controlConnected = true;
         const pid = proc.pid;
-        const start = performance.now();
-        const snapshot = (stage?: string) => sampleProcess(pid, performance.now() - start, stage);
+        const start = clock.ticks();
+        const age = (at: bigint) => qpcMilliseconds(at - start, clock.frequency);
+        const snapshot = (stage?: string) => sampleProcess(pid, age(clock.ticks()), stage);
         let interrupted: unknown;
         const interrupt = (error: unknown) => {
           interrupted ??= error;
@@ -317,115 +494,149 @@ async function main() {
           console.log(
             `Preflight passed for ${APP_NAME} ${windowClass} hwnd=${frame} ${bounds.right - bounds.left}x${bounds.bottom - bounds.top}. Home ${run.preflight.homePaint}`,
           );
-          for (let number = 0; number <= measuredCycles; number++) {
-            run.stage = "cycle " + number + " start";
-            const before = snapshot("cycle start");
-            const cycle: Cycle = {
-              number,
-              before,
-              operations: [],
-              samples: [before],
-              afterClose: [],
-              completed: false,
-            };
-            run.cycles.push(cycle);
-            save();
-            const timer = setInterval(() => {
-              if (interrupted) return;
-              try {
-                cycle.samples.push(snapshot());
-              } catch (error) {
-                interrupt(error);
-              }
-            }, sampleMs);
-            const measure = async (kind: OperationKind, file: string, action: () => Promise<boolean>) => {
-              const document = basename(file);
-              const step = `${kind} ${document}`;
-              run.stage = `cycle ${number} ${step}`;
-              cycle.samples.push(snapshot(step + " before"));
-              const began = performance.now();
-              const render = await action();
-              const uiAt = performance.now();
-              const operation: Operation = { kind, document, startedAtMs: began - start, uiMs: uiAt - began };
-              cycle.operations.push(operation);
-              cycle.samples.push(snapshot(step + " UI complete"));
-              if (render) {
-                operation.renderState = await client.waitForRenderIdle(operationTimeoutMs);
-                operation.renderIdleMs = performance.now() - began;
-                cycle.samples.push(snapshot(step + " render idle"));
-              }
-              return uiAt;
-            };
-            try {
-              if (work((await readTabs(client)).paths).length)
-                throw new Error("Fixture tabs remained from the previous cycle");
-              for (const { file } of fixtures) {
-                await measure("open", file, async () => {
-                  if (!sendCopyDataW(frame, ddeOpen, '[Open("' + file + '",0,1,0)]'))
-                    throw new Error("Open failed for " + file);
-                  await waitForDocument(client, file);
-                  return true;
-                });
-              }
-              const opened = await readTabs(client);
-              if (work(opened.paths).length !== fixtures.length) throw new Error("Not all fixture PDFs opened as tabs");
-              for (const { file } of fixtures.slice(0, 2)) {
-                const index = opened.paths.findIndex((path) => pathKey(path) === pathKey(file));
-                await measure("switch", file, async () => {
-                  const selected = await client.selectTab(index);
-                  if (selected.idx !== index) throw new Error("Cannot select " + file);
-                  await waitForDocument(client, file);
-                  return true;
-                });
-              }
-              for (const zoom of [150, 100] as const) {
-                await measure(zoom === 150 ? "zoom-150" : "zoom-100", fixtures[1]!.file, async () => {
-                  await invoke(client, "CmdZoom" + zoom);
-                  await pollUntil(
-                    () => client.request(ControlCommand.TestCurrentPdf, ["zoom"]),
-                    ([code, state]) => code === 0 && Number(String(state).split("=")[1]) === zoom,
-                    { timeoutMs: operationTimeoutMs, intervalMs: 10, error: ([, state]) => "Unexpected zoom " + state },
-                  );
-                  return true;
-                });
-              }
-              let lastCloseAt = 0;
-              for (let remaining = fixtures.length; remaining > 0; remaining--) {
-                const tabs = await readTabs(client);
-                const file = tabs.paths[tabs.selected];
-                if (!file || !fixturePaths.has(pathKey(file))) throw new Error("Expected an active fixture tab");
-                lastCloseAt = await measure("close", file, async () => {
-                  await invoke(client, "CmdClose");
-                  const closed = await pollUntil(
-                    () => readTabs(client),
-                    (state) => !state.paths.some((path) => pathKey(path) === pathKey(file)),
-                    { timeoutMs: operationTimeoutMs, intervalMs: 10, error: "Cannot close " + file },
-                  );
-                  const pending = work(closed.paths);
-                  if (pending.length !== remaining - 1) throw new Error("Unexpected PDF tab count after close");
-                  if (pending.length) {
-                    const next = closed.paths[closed.selected];
-                    if (!next || !fixturePaths.has(pathKey(next))) throw new Error("No PDF selected after close");
-                    await waitForDocument(client, next);
+          await withProcessSampler(
+            pid,
+            async (sampler) => {
+              if (sampler.frequency !== clock.frequency) throw new Error("QPC frequency mismatch");
+              for (let number = 0; number <= measuredCycles; number++) {
+                run.stage = "cycle " + number + " start";
+                const before = snapshot("cycle start");
+                const cycle: Cycle = {
+                  number,
+                  before,
+                  operations: [],
+                  samples: [before],
+                  periodic: [],
+                  afterClose: [],
+                  completed: false,
+                };
+                run.cycles.push(cycle);
+                save();
+                const measure = async (
+                  kind: OperationKind,
+                  file: string,
+                  action: () => Promise<boolean>,
+                  finish?: () => Promise<string>,
+                ) => {
+                  const document = basename(file);
+                  const step = `${kind} ${document}`;
+                  run.stage = `cycle ${number} ${step}`;
+                  cycle.samples.push(snapshot(step + " before"));
+                  const began = clock.ticks();
+                  const render = await action();
+                  const uiAt = clock.ticks();
+                  const elapsed = (at: bigint) => qpcMilliseconds(at - began, clock.frequency);
+                  const operation: Operation = { kind, document, startedAtMs: age(began), uiMs: elapsed(uiAt) };
+                  cycle.operations.push(operation);
+                  cycle.samples.push(snapshot(step + " UI complete"));
+                  if (finish) {
+                    operation.result = await finish();
+                    operation.completionMs = elapsed(clock.ticks());
+                    cycle.samples.push(snapshot(step + " complete"));
                   }
-                  return pending.length > 0;
-                });
+                  if (render) {
+                    operation.renderState = await client.waitForRenderIdle(operationTimeoutMs);
+                    operation.renderIdleMs = elapsed(clock.ticks());
+                    cycle.samples.push(snapshot(step + " render idle"));
+                  }
+                  return uiAt;
+                };
+                await sampler.start();
+                let stopped = false;
+                const stopSampling = async () => {
+                  stopped = true;
+                  cycle.periodic = await sampler.stop();
+                  let previous = start;
+                  for (const sample of cycle.periodic) previous = sampleInterval(sample, previous).to;
+                };
+                try {
+                  if (work((await readTabs(client)).paths).length)
+                    throw new Error("Fixture tabs remained from the previous cycle");
+                  const order = reading ? [...fixtures.slice(number), ...fixtures.slice(0, number)] : fixtures;
+                  for (const fixture of order) {
+                    const { file } = fixture;
+                    await measure("open", file, async () => {
+                      if (!sendCopyDataW(frame, ddeOpen, '[Open("' + file + '",0,1,0)]'))
+                        throw new Error("Open failed for " + file);
+                      await waitForDocument(client, file, reading ? 1 : undefined);
+                      return true;
+                    });
+                    if (reading) {
+                      if (!/^engine=enginePdfium\b/.test(await readPdfInfo(client)))
+                        throw new Error(`Unexpected engine for ${file}`);
+                      const pages = Number((await readPdfInfo(client, "pages")).split("=")[1]);
+                      if (
+                        !Number.isInteger(pages) ||
+                        pages <= adjacentPages.at(-1)! ||
+                        (fixture.pages !== undefined && pages !== fixture.pages)
+                      )
+                        throw new Error(`Unexpected page count for ${file}: ${pages}`);
+                      fixture.pages = pages;
+                    }
+                  }
+                  if (reading) await measureReading(client, frame, order, measure);
+                  else {
+                    const opened = await readTabs(client);
+                    if (work(opened.paths).length !== fixtures.length)
+                      throw new Error("Not all fixture PDFs opened as tabs");
+                    for (const { file } of fixtures.slice(0, 2)) {
+                      await measure("switch", file, () => selectFixture(client, opened.paths, file));
+                    }
+                    await zoomFixture(client, fixtures[1]!.file, measure);
+                  }
+                  let lastCloseAt = 0n;
+                  for (let remaining = fixtures.length; remaining > 0; remaining--) {
+                    const tabs = await readTabs(client);
+                    const file = tabs.paths[tabs.selected];
+                    if (!file || !fixturePaths.has(pathKey(file))) throw new Error("Expected an active fixture tab");
+                    lastCloseAt = await measure("close", file, async () => {
+                      await invoke(client, "CmdClose");
+                      const closed = await pollUntil(
+                        () => readTabs(client),
+                        (state) => !state.paths.some((path) => pathKey(path) === pathKey(file)),
+                        { timeoutMs: operationTimeoutMs, intervalMs: 10, error: "Cannot close " + file },
+                      );
+                      const pending = work(closed.paths);
+                      if (pending.length !== remaining - 1) throw new Error("Unexpected PDF tab count after close");
+                      if (pending.length) {
+                        const next = closed.paths[closed.selected];
+                        if (!next || !fixturePaths.has(pathKey(next))) throw new Error("No PDF selected after close");
+                        await waitForDocument(client, next);
+                      }
+                      return pending.length > 0;
+                    });
+                  }
+                  run.stage = "cycle " + number + " post-close";
+                  const immediate = cycle.samples.at(-1)!;
+                  cycle.afterClose.push({
+                    delayMs: 0,
+                    observedMs: immediate.atMs - age(lastCloseAt),
+                    sample: immediate,
+                  });
+                  await stopSampling();
+                  let previous = lastCloseAt;
+                  for (const { delayMs, sample } of await sampler.settle(lastCloseAt)) {
+                    const { from, to } = sampleInterval(sample, previous);
+                    previous = to;
+                    if (from < settleTarget(lastCloseAt, clock.frequency, delayMs))
+                      throw new Error("Early post-close sample");
+                    cycle.afterClose.push({
+                      delayMs,
+                      observedMs: qpcMilliseconds(from - lastCloseAt, clock.frequency),
+                      sample: { ...sample, atMs: age(to), stage: `all tabs closed +${delayMs} ms` },
+                    });
+                  }
+                  if (interrupted) throw interrupted;
+                  cycle.completed = true;
+                  save();
+                  console.log("Finished cycle " + number + "/" + measuredCycles);
+                } finally {
+                  if (!stopped) await stopSampling().catch((error) => console.warn("Incomplete sampler data:", error));
+                }
               }
-              run.stage = "cycle " + number + " post-close";
-              for (const delayMs of settleDelays) {
-                await Bun.sleep(Math.max(0, lastCloseAt + delayMs - performance.now()));
-                const sample = snapshot(`all tabs closed +${delayMs} ms`);
-                cycle.afterClose.push({ delayMs, sample });
-                cycle.samples.push(sample);
-              }
-              if (interrupted) throw interrupted;
-              cycle.completed = true;
-              save();
-              console.log("Finished cycle " + number + "/" + measuredCycles);
-            } finally {
-              clearInterval(timer);
-            }
-          }
+            },
+            sampleMs,
+          );
           run.stage = "quit";
         } catch (error) {
           throw interrupted ?? error;
@@ -434,7 +645,7 @@ async function main() {
         }
       },
       ["-appdata", settings, "-window-pos", windowPosition, "-log-to-file", logfile],
-      { env: { ...env, SOLOKPDF_ENGINE: "pdfium" } },
+      { env: { ...env, SOLOKPDF_ENGINE: reading ? undefined : "pdfium" } },
     );
     run.stage = "verify PDFium";
     const log = readFileSync(logfile, "utf8").toLowerCase();
