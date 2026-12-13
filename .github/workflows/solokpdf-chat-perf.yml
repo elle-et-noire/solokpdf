@@ -1,31 +1,25 @@
-name: SolokPDF AI Chat performance
+name: SolokPDF startup memory stage 2
 
 on:
   workflow_dispatch:
     inputs:
       scenario:
-        description: AI Chat measurement scenario
         type: choice
-        required: true
-        default: attachments
-        options:
-          - attachments
-          - startup
-
-concurrency:
-  group: solokpdf-chat-performance
-  cancel-in-progress: false
+        options: [startup]
+        default: startup
 
 permissions:
   contents: read
 
-env:
-  MSBUILDDISABLENODEREUSE: "1"
-
 jobs:
-  chat:
+  measure:
     runs-on: windows-2025-vs2026
-    timeout-minutes: 50
+    timeout-minutes: 65
+    env:
+      MSBUILDDISABLENODEREUSE: "1"
+      _NT_SYMBOL_PATH: ""
+      _NT_ALT_SYMBOL_PATH: ""
+      _NT_ALTERNATE_SYMBOL_PATH: ""
     steps:
       - uses: actions/checkout@v5
         with:
@@ -37,40 +31,82 @@ jobs:
         with:
           path: .work/pdfium
           key: pdfium-win-x64-${{ hashFiles('cmd/solok-pdfium-pin.json', 'cmd/solok-fetch-pdfium.ts') }}
-      - name: Build release
-        timeout-minutes: 35
-        run: bun cmd/solok-build.ts -rel
-      - name: Measure AI Chat with fixtures
+      - name: Build one Release x64 package
+        timeout-minutes: 38
+        shell: pwsh
+        run: |
+          bun -e 'import { clangFormatFiles } from "./cmd/util.ts"; await clangFormatFiles(process.cwd(), ["src/base/CrashHandler.cpp"]);'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          bun cmd/solok-build.ts -rel
+      - name: Isolate build PDBs
+        shell: pwsh
+        run: |
+          $pdb = (Resolve-Path -LiteralPath 'out/rel64/SumatraPDF.pdb').Path
+          $vault = Join-Path (Resolve-Path -LiteralPath 'out').Path 'startup-stage2-symbols'
+          New-Item -ItemType Directory -Path $vault | Out-Null
+          $sealed = Join-Path $vault 'app-symbols.bin'
+          Move-Item -LiteralPath $pdb -Destination $sealed
+          $other = @(Get-ChildItem -LiteralPath out -Recurse -File -Filter '*.pdb')
+          foreach ($file in $other) {
+            $dest = Join-Path $vault ([guid]::NewGuid().ToString() + '.bin')
+            Move-Item -LiteralPath $file.FullName -Destination $dest
+          }
+          "STAGE2_PDB=$sealed" | Add-Content -LiteralPath $env:GITHUB_ENV -Encoding utf8
+      - name: Stage VMMap
+        continue-on-error: true
+        timeout-minutes: 2
+        shell: pwsh
+        run: |
+          $vmmapZip = Join-Path $env:RUNNER_TEMP vmmap.zip
+          $vmmapDir = Join-Path $env:RUNNER_TEMP startup-vmmap
+          Invoke-WebRequest -Uri https://download.sysinternals.com/files/VMMap.zip -OutFile $vmmapZip -TimeoutSec 30
+          Expand-Archive -LiteralPath $vmmapZip -DestinationPath $vmmapDir
+          $vmmapExe = Join-Path $vmmapDir vmmap64.exe
+          if ((Get-AuthenticodeSignature -LiteralPath $vmmapExe).Status -ne 'Valid') {
+            throw 'Cannot verify VMMap signature'
+          }
+          "STARTUP_VMMAP=$vmmapExe" | Add-Content -LiteralPath $env:GITHUB_ENV -Encoding utf8
+      - name: Measure Home startup and diagnose symbol resolution
         id: measure
         timeout-minutes: 10
-        env:
-          SUMATRA_TEST_EXE: ${{ github.workspace }}\out\solokpdf-portable\SolokPDF.exe
-          CHAT_PERF_SCENARIO: ${{ inputs.scenario }}
-        run: bun experiments/pdfium/chat-performance.ts out/solok-perf/chat $env:CHAT_PERF_SCENARIO
-      - name: Publish measurements to Summary
-        if: always()
         shell: pwsh
-        env:
-          MEASUREMENT_OUTCOME: ${{ steps.measure.outcome }}
         run: |
-          $report = 'out/solok-perf/chat/summary.md'
-          if (Test-Path -LiteralPath $report) {
-            Get-Content -LiteralPath $report -Raw -Encoding utf8 |
-              Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8
+          New-Item -ItemType Directory -Path 'out/startup-stage2' -Force | Out-Null
+          $meta = [ordered]@{ osVersion = [Environment]::OSVersion.Version.ToString(); imageVersion = $env:ImageVersion; imageOS = $env:ImageOS }
+          $meta | ConvertTo-Json | Set-Content -LiteralPath 'out/startup-stage2/metadata.json' -Encoding utf8
+          git diff -- src/base/CrashHandler.cpp | Set-Content -LiteralPath 'out/startup-stage2/format-diff.patch' -Encoding utf8
+          bun experiments/pdfium/startup-memory-stage2.ts out/SolokPDF-experimental-x64.zip $env:STAGE2_PDB out/startup-stage2
+      - name: Verify crash, lazy startup and TTS recovery
+        if: always() && env.STAGE2_PDB != ''
+        timeout-minutes: 11
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          $verify = Join-Path $env:RUNNER_TEMP 'startup-stage2-verify'
+          New-Item -ItemType Directory -Path 'out/startup-stage2' -Force | Out-Null
+          Expand-Archive -LiteralPath 'out/SolokPDF-experimental-x64.zip' -DestinationPath $verify
+          Move-Item -LiteralPath (Join-Path $verify 'SolokPDF.exe') -Destination (Join-Path $verify 'SumatraPDF.exe')
+          Copy-Item -LiteralPath $env:STAGE2_PDB -Destination (Join-Path $verify 'SumatraPDF.pdb')
+          $env:SUMATRA_TEST_EXE = Join-Path $verify 'SumatraPDF.exe'
+          $rows = @()
+          foreach ($kind in @('eager','deferred')) {
+            $env:SOLOKPDF_TEST_DEFER_DBGHELP = if ($kind -eq 'deferred') { '1' } else { '0' }
+            $tests = @('ad-hoc-crash-dump-helper','tts-engine-crash-recovery')
+            if ($kind -eq 'deferred') { $tests += 'solok-lazy-startup' }
+            foreach ($case in $tests) {
+              $dest = "out/startup-stage2/test-$kind-$case.txt"
+              bun "tests/$case.ts" -exe $env:SUMATRA_TEST_EXE --no-build 2>&1 | Tee-Object -FilePath $dest
+              $rows += [ordered]@{ case = $case; mode = $kind; exitCode = $LASTEXITCODE }
+              ConvertTo-Json -InputObject $rows | Set-Content -LiteralPath 'out/startup-stage2/verification.json' -Encoding utf8
+            }
           }
-          if ($env:MEASUREMENT_OUTCOME -ne 'success') {
-            Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Value "Measurement step: $env:MEASUREMENT_OUTCOME. See the job log."
-          }
-      - name: Upload measurements
+          if ($rows | Where-Object { $_.exitCode -ne 0 }) { exit 1 }
+          exit 0
+      - name: Upload measurements and test outputs
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: solokpdf-chat-performance
-          path: |
-            out/solok-perf/chat/results.json
-            out/solok-perf/chat/summary.md
-            out/solok-perf/chat/*-app.log
-            out/solok-perf/chat/*-mock.log
-            out/solok-perf/chat/*-cli.jsonl
-          if-no-files-found: warn
-          retention-days: 30
+          name: solokpdf-startup-memory-stage2
+          path: out/startup-stage2/
+          if-no-files-found: error
+          retention-days: 14
