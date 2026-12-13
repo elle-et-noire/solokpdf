@@ -38,6 +38,15 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+      - name: Preflight WebView2 outbound guard
+        id: host_preflight
+        if: inputs.startup_hosts == 'ab'
+        timeout-minutes: 2
+        env:
+          CHAT_PERF_SCENARIO: ${{ inputs.scenario }}
+        run: |
+          if ($env:CHAT_PERF_SCENARIO -ne 'startup') { throw 'Host A/B requires scenario=startup' }
+          & ./experiments/pdfium/chat-host-guard.ps1 -Phase Preflight
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
@@ -57,22 +66,29 @@ jobs:
           CHAT_PERF_STARTUP_HOSTS: ${{ inputs.startup_hosts }}
         run: |
           if ($env:CHAT_PERF_STARTUP_HOSTS -eq 'ab') {
-            if ($env:CHAT_PERF_SCENARIO -ne 'startup') { throw 'Host A/B requires scenario=startup' }
-            & ./experiments/pdfium/chat-host-guard.ps1
+            & ./experiments/pdfium/chat-host-guard.ps1 -Phase Measure
           } else {
             bun experiments/pdfium/chat-performance.ts out/solok-perf/chat $env:CHAT_PERF_SCENARIO
             exit $LASTEXITCODE
           }
+      - name: Verify outbound guard cleanup
+        if: always() && inputs.startup_hosts == 'ab' && steps.host_preflight.outcome != 'skipped'
+        timeout-minutes: 2
+        run: ./experiments/pdfium/chat-host-guard.ps1 -Phase Cleanup
       - name: Publish measurements to Summary
         if: always()
         shell: pwsh
         env:
+          PREFLIGHT_OUTCOME: ${{ steps.host_preflight.outcome }}
           MEASUREMENT_OUTCOME: ${{ steps.measure.outcome }}
         run: |
           $report = 'out/solok-perf/chat/summary.md'
           if (Test-Path -LiteralPath $report) {
             Get-Content -LiteralPath $report -Raw -Encoding utf8 |
               Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8
+          }
+          if ($env:PREFLIGHT_OUTCOME -eq 'failure') {
+            Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Value 'WebView2 outbound guard preflight failed before the Release build. See the preflight step log.'
           }
           if ($env:MEASUREMENT_OUTCOME -ne 'success') {
             Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Value "Measurement step: $env:MEASUREMENT_OUTCOME. See the job log."
