@@ -395,4 +395,5 @@ CmdAIChatRename,,AI Chat: Rename Conversation
 CmdAIChatDetails,,AI Chat: Details
 CmdAIChatPickModel,,AI Chat: Choose Model
 CmdSettingsHelp,,Settings: Help
+CmdAIChatAddQuote,,Add Quote to AI Chat
 ```

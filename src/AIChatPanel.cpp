@@ -43,6 +43,7 @@
 #include "MainWindow.h"
 #include "AIChatTypes.h"
 #include "WindowTab.h"
+#include "Selection.h"
 #include "SumatraConfig.h"
 #include "SumatraPDF.h"
 #include "Commands.h"
@@ -3822,12 +3823,13 @@ void RelayoutAIChatPanel(MainWindow* win) {
     }
 }
 
-// the height the panel's controls take at width dx, with no room for the transcript
 int AIChatMinDy(MainWindow* win, int dx) {
     if (!win || !win->aiChatLayout) {
         return 0;
     }
-    return win->aiChatLayout->MinIntrinsicHeight(dx);
+    constexpr int kMinTranscriptDip = 80;
+    int transcriptDy = DpiScaleByDpi(DpiGetForHwnd(win->hwndAiChatBox), kMinTranscriptDip);
+    return win->aiChatLayout->MinIntrinsicHeight(dx) + transcriptDy;
 }
 
 // --- Lazy WebView2 init ---
@@ -4593,8 +4595,69 @@ static bool ShowChatPanel(MainWindow* win) {
     return win->uiState.aiChatVisible && CurrentChat(win);
 }
 
+#if defined(SOLOKPDF_PDFIUM)
+bool CanAddChatQuote(WindowTab* tab) {
+    EngineBase* engine = tab ? tab->GetEngine() : nullptr;
+    return engine && (gDisableDocumentRestrictions || engine->allowsCopyingText) && IsAIChatAvailable() &&
+           IsAIChatSupportedForTab(tab) && HasPermission(Perm::CopySelection);
+}
+
+void AddChatQuote(WindowTab* tab, int first, int last, Str text) {
+    if (len(text) == 0 || !CanAddChatQuote(tab)) {
+        return;
+    }
+    MainWindow* win = tab->win;
+    Str name = str::Dup(path::GetBaseNameTemp(tab->filePath));
+    Str source = str::Dup(text);
+    AutoFree freeName(name.s);
+    AutoFree freeSource(source.s);
+    if (!ShowChatPanel(win) || !IsMainWindowValidAndNotClosing(win) || !win->aiChatInput ||
+        !IsWindowEnabled(win->aiChatInput->hwnd)) {
+        return;
+    }
+    constexpr int kMaxQuoteBytes = 8 * 1024;
+    if (len(source) > kMaxQuoteBytes) {
+        WebViewAddError(win, StrL("Select a shorter quote to add to the question."));
+        return;
+    }
+    if (CurrentChat(win)->preparingChatPages) {
+        return;
+    }
+    Str draft = win->aiChatInput->GetTextTemp();
+    TempStr lf = str::ReplaceTemp(source, StrL("\r\n"), StrL("\n"));
+    TempStr quote = str::ReplaceTemp(lf, StrL("\n"), StrL("\r\n> "));
+    TempStr next = fmt("%s%s%s · %s\r\n> %s\r\n\r\n", draft, len(draft) > 0 ? StrL("\r\n\r\n") : StrL(""), name,
+                       ChatPageLabelTemp({first, last}), quote);
+    win->aiChatInput->SetText(next);
+    EditSetFocus(win->aiChatInput);
+    HWND input = win->aiChatInput->hwnd;
+    int end = GetWindowTextLengthW(input);
+    SendMessageW(input, EM_SETSEL, (WPARAM)end, (LPARAM)end);
+    SendMessageW(input, EM_SCROLLCARET, 0, 0);
+}
+
+static void AddChatQuoteFromSelection(MainWindow* win) {
+    WindowTab* tab = win->CurrentTab();
+    if (!CanAddChatQuote(tab) || !tab->selectionOnPage || len(*tab->selectionOnPage) == 0) {
+        return;
+    }
+    bool textSelection = false;
+    TempStr text = GetSelectedTextTemp(tab, StrL("\n"), textSelection);
+    if (textSelection) {
+        const auto& pages = *tab->selectionOnPage;
+        AddChatQuote(tab, pages[0].pageNo, VecLast(pages).pageNo, text);
+    }
+}
+#endif
+
 // CmdAIChat*: the panel's buttons run these too, so a key does what the click does
 void RunAIChatCommand(MainWindow* win, int cmdId) {
+#if defined(SOLOKPDF_PDFIUM)
+    if (cmdId == CmdAIChatAddQuote) {
+        AddChatQuoteFromSelection(win);
+        return;
+    }
+#endif
     if (!ShowChatPanel(win)) return;
     AIChatTabState* chat = CurrentChat(win);
     HWND input = win->aiChatInput ? win->aiChatInput->hwnd : nullptr;

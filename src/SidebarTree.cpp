@@ -121,6 +121,9 @@ HWND SidebarTree::Create(const CreateArgs& args) {
     tree.onClick = MkMethod1<SidebarTree, VirtTreeClick*, &SidebarTree::Clicked>(this);
     tree.onGetFont = MkMethod1<SidebarTree, VirtTreeFontQuery*, &SidebarTree::QueryFont>(this);
     tree.onGetStyle = MkMethod1<SidebarTree, VirtTreeStyle*, &SidebarTree::QueryStyle>(this);
+    if (kind == SidebarTreeKind::Bookmarks && gSettings->compactReaderLists) {
+        tree.SetFont(args.font, DpiGetForHwnd(hwnd), kSidebarPadY, TreeDensity::Compact);
+    }
     tree.SetMode(SidebarBarMode());
     tree.SetBounds(HwndClientRect(hwnd));
     return hwnd;
@@ -148,7 +151,8 @@ void SidebarTree::SetTreeFont(PlatformFont* treeFont, int dpi) {
     HideTip();
     font = treeFont;
     if (tooltip) tooltip->SetFont(treeFont);
-    tree.SetFont(treeFont, dpi, kSidebarPadY);
+    bool compact = kind == SidebarTreeKind::Bookmarks && gSettings->compactReaderLists;
+    tree.SetFont(treeFont, dpi, kSidebarPadY, compact ? TreeDensity::Compact : TreeDensity::Standard);
 }
 
 void SidebarTree::SetAccessibleName(Str value) {

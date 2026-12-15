@@ -55,6 +55,10 @@ SolokPDF Win32 版のエンジンの役割分担、文書の所有権、互換�
 | [ADR-046 Chat の Path 添付には検証済みコピーを渡す](046-prepare-verified-chat-pdf-copies.md)                   | Accepted   |
 | [ADR-047 印刷開始時の確定済み PDF 編集を出力する](047-print-committed-pdf-edits.md)                            | Accepted   |
 | [ADR-048 シンボル初期化は診断で必要になるまで遅らせる](048-defer-crash-symbols.md)                             | Accepted   |
+| [ADR-049 閲覧画面の部品は役割ごとの描画基準を共有する](049-share-reader-control-roles.md)                      | Proposed   |
+| [ADR-050 キーはフォーカス中の領域から処理する](050-route-keys-by-focus.md)                                     | Proposed   |
+| [ADR-051 テーマの色とアプリの表示設定を別々に適用する](051-separate-theme-and-layout-preferences.md)           | Proposed   |
+| [ADR-052 AI Chat の選択と引用を PDF の版に結び付ける](052-bind-chat-excerpts-to-pdf-versions.md)               | Proposed   |
 
 既存判断の根拠、見送り理由、検証結果と残件は[設計判断の棚卸し](inventory.md)を参照してください。
 

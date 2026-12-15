@@ -3738,6 +3738,9 @@ SettingsApplyState GetSettingsApplyState() {
     s.markdownPreserveLineBreaks = p->markdownUI.preserveLineBreaks;
     s.htmlUseFixedPageUI = p->htmlUI.useFixedPageUI;
     s.fullPathInTitle = p->fullPathInTitle;
+    s.usePdfTitleInTabs = p->usePdfTitleInTabs;
+    s.compactReaderLists = p->compactReaderLists;
+    s.compactAnnotationCards = p->compactAnnotationCards;
     s.explorerQuickLook = p->explorerQuickLook;
     s.reloadModifiedDocuments = p->reloadModifiedDocuments;
     s.autoGenerateTOC = p->autoGenerateTOC;

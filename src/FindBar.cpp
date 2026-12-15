@@ -525,9 +525,20 @@ void FindBarWnd::OnKeyDown(KeyEvent* ev) {
             }
             break;
         case VK_ESCAPE:
+            if (CbIsDropped(edit)) {
+                break;
+            }
             HideFindBar(win);
             ev->didHandle = true;
             break;
+#if defined(SOLOKPDF_PDFIUM)
+        case VK_F6:
+            if (!ev->isCtrl && !ev->isAlt) {
+                CycleFrameFocus(win, ev->isShift ? -1 : 1);
+                ev->didHandle = true;
+            }
+            break;
+#endif
         case VK_RETURN:
         case VK_F3:
             // Enter forces a pending debounced search to start now (find the
@@ -706,7 +717,7 @@ static void AnchorFindBar(FindBarWnd* bar) {
 static void ShowCompactBar(MainWindow* win, const Str* query) {
     // one find UI at a time: SearchUIFloating can change while the window is up
     if (IsFindWindowVisible(win)) {
-        HideFindWindow(win);
+        HideFindWindow(win, FindWindowDismissal::Switch);
     }
     TempStr term = CurrentFindTermTemp(win);
     if (!win->findBar) {
@@ -715,6 +726,7 @@ static void ShowCompactBar(MainWindow* win, const Str* query) {
     if (!win->findBar) {
         return;
     }
+    RememberFindFocus(win);
     FindBarWnd* bar = win->findBar;
     win->findEdit = bar->edit;    // make this the active find edit
     win->findPagesEdit = nullptr; // page range is only on the floating window
@@ -740,11 +752,11 @@ void ShowCompactBar(MainWindow* win) {
     ShowCompactBar(win, nullptr);
 }
 
-static void HideCompactBar(MainWindow* win) {
+static void HideCompactBar(MainWindow* win, FindWindowDismissal dismissal) {
     if (!win->findBar) {
         return;
     }
-    HwndMoveFocus(win->findBar->hwnd, win->hwndFrame);
+    MoveFocusAfterFind(win, win->findBar->hwnd, dismissal);
     ShowWindow(win->findBar->hwnd, SW_HIDE);
     SetToolbarButtonCheckedState(win, CmdFindFirst, false);
     ScheduleRepaint(win, 0);
@@ -776,7 +788,7 @@ void HideFindBar(MainWindow* win) {
         return;
     }
     AbortFinding(win, true);
-    HideCompactBar(win);
+    HideCompactBar(win, FindWindowDismissal::Close);
 }
 
 // note: the floating window is not anchored to the search icon, so "visible"
@@ -878,7 +890,7 @@ void SwitchFindUIKind(MainWindow* win) {
         if (IsFindWindowVisible(state.win)) {
             HideFindWindow(state.win, FindWindowDismissal::Switch);
         } else {
-            HideCompactBar(state.win);
+            HideCompactBar(state.win, FindWindowDismissal::Switch);
         }
     }
 

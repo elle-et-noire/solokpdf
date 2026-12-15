@@ -71,6 +71,7 @@ void WindowTab::SetFilePath(Str path) {
     }
     if (changed) {
         str::FreePtr(&pendingFindText);
+        str::FreePtr(&pdfTitle);
 #if !defined(SUMATRA_NG)
         memset(vimMarks, 0, sizeof(vimMarks));
         vimJumpBack = {};
@@ -205,6 +206,7 @@ WindowTab::~WindowTab() {
     displayName = {};
     str::Free(frameTitle);
     frameTitle = {};
+    str::Free(pdfTitle);
     str::Free(loadErrorReason);
     loadErrorReason = {};
     str::Free(pendingFindText);
@@ -307,6 +309,9 @@ Str WindowTab::GetTabTitle() const {
     }
     if (gSettings->fullPathInTitle) {
         return filePath;
+    }
+    if (gSettings->usePdfTitleInTabs && len(pdfTitle) > 0) {
+        return pdfTitle;
     }
     return path::GetBaseNameTemp(filePath);
 }

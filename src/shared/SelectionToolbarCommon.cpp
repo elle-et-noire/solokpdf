@@ -37,6 +37,9 @@ static const SelectionToolbarButton gCandidateButtons[] = {
     {CmdCreateAnnotSquiggly, StrL("Squiggly"), {}, Str(gIconAnnotSquiggly)},
     {CmdCreateAnnotStrikeOut, StrL("Strike Out"), {}, Str(gIconAnnotStrikeOut)},
     {CmdCreateAnnotText, TrN("Add text annotation"), {}, Str(gIconAnnotText)},
+#if defined(SOLOKPDF_PDFIUM)
+    {CmdAIChatAddQuote, TrN("Add Quote to AI Chat"), {}, Str(gIconAIChatPanel)},
+#endif
 };
 
 const SelectionToolbarButton* FindCandidateButton(int cmdId) {
@@ -54,10 +57,12 @@ const SelectionToolbarButton* FindCandidateButton(int cmdId) {
 #if !defined(SUMATRA_NG)
 // Copy and the highlight colors, the rest under ⌄, as Zotero's popup
 static const int gStandardButtons[] = {
-    CmdCopySelection,       kSelTbColors,
-    kSelTbOverflow,         CmdTranslateSelection,
-    CmdReadAloudSelection,  CmdCreateAnnotUnderline,
-    CmdCreateAnnotSquiggly, CmdCreateAnnotStrikeOut,
+    CmdCopySelection,        kSelTbColors,
+#if defined(SOLOKPDF_PDFIUM)
+    CmdAIChatAddQuote,
+#endif
+    kSelTbOverflow,          CmdTranslateSelection,  CmdReadAloudSelection,
+    CmdCreateAnnotUnderline, CmdCreateAnnotSquiggly, CmdCreateAnnotStrikeOut,
     CmdCreateAnnotText,
 };
 #endif

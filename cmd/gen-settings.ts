@@ -1808,8 +1808,11 @@ const globalPrefs: Field[] = [
   field("PreventSleepInFullscreen", Bool, true, "Keep the screen on in fullscreen and presentation."),
   field("TabWidth", Int, 300, "Maximum width of a tab.").docNote("In pixels at 100% display scaling; at least 60."),
   field("TabsEqualWidth", Bool, true, "Make all tabs the same width.")
-    .docNote("When false, a tab is as wide as its file name needs, up to TabWidth.")
+    .docNote("When false, a tab is as wide as its label needs, up to TabWidth.")
     .ver("3.7"),
+  field("UsePdfTitleInTabs", Bool, false, "Use the PDF title as the tab label when available."),
+  field("CompactReaderLists", Bool, false, "Fit more rows into the Outline and Find results."),
+  field("CompactAnnotationCards", Bool, false, "Show one line each of the quote and comment on unselected cards."),
   // Built-in names must stay in sync with themesTxt in src/Theme.cpp (plus System)
   field(
     "Theme",
@@ -2219,6 +2222,9 @@ const globalPrefsLayout = [
   "ReadingBar",
   "TabWidth",
   "TabsEqualWidth",
+  "UsePdfTitleInTabs",
+  "CompactReaderLists",
+  "CompactAnnotationCards",
   "TocDy",
   "SidebarMiddleDy",
   "ToolbarSize",

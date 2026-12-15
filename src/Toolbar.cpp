@@ -70,6 +70,7 @@ static VirtHost* ToolbarHost(MainWindow* win) {
 
 // the annotation tools' overflow button: no command, only a drop-down
 constexpr int kAnnotMoreId = (int)CmdLast + 18;
+constexpr int kToolbarMoreId = (int)CmdLast + 22;
 
 static VirtCtrl* ToolbarItemAt(MainWindow* win, int idx) {
     ToolbarVirt* tb = win ? win->toolbarVirt : nullptr;
@@ -110,9 +111,10 @@ VirtCtrl* ToolbarItemFromPoint(MainWindow* win, Point pt) {
             return w;
         }
     }
-    VirtCtrl* more = tb->annotationMore;
-    if (more && more->GetVisibility() == Visibility::Visible && more->BoundsInWindow().Contains(pt)) {
-        return more;
+    for (VirtCtrl* more : {tb->annotationMore, tb->mainMore}) {
+        if (more && more->GetVisibility() == Visibility::Visible && more->BoundsInWindow().Contains(pt)) {
+            return more;
+        }
     }
     if (tb->pageTotal && tb->pageTotal->GetVisibility() == Visibility::Visible &&
         tb->pageTotal->BoundsInWindow().Contains(pt)) {
@@ -1001,6 +1003,10 @@ static void RefreshToolbarIcons(MainWindow* win) {
         ApplyToolbarItemColors(more);
         SetToolbarIconPixmaps(more, Str(gIconChevronDown), sz);
     }
+    if (auto* more = AsVirtIconButton(tb->mainMore)) {
+        ApplyToolbarItemColors(more);
+        SetToolbarIconPixmaps(more, Str(gIconMenu), sz);
+    }
     if (tb->pageLabel) {
         tb->pageLabel->SetColor(kColText, TbTextColor());
     }
@@ -1146,6 +1152,11 @@ TempStr ToolbarButtonsResultTemp(int* exitCodeOut) {
     int nAnnotations = len(tb->annotationItems);
     bool annotationsVisible = tb->annotationsShown;
     out.Append(fmt("annotationButtons=%d visible=%d\n", nAnnotations, annotationsVisible ? 1 : 0));
+    if (VirtCtrl* more = tb->mainMore) {
+        Rect r = more->BoundsInWindow();
+        bool shown = more->GetVisibility() == Visibility::Visible;
+        out.Append(fmt("toolbar-more visible=%d rect=%d,%d,%d,%d\n", shown ? 1 : 0, r.x, r.y, r.x + r.dx, r.y + r.dy));
+    }
     if (VirtCtrl* more = tb->annotationMore) {
         Rect r = more->BoundsInWindow();
         bool shown = more->GetVisibility() == Visibility::Visible;
@@ -2049,7 +2060,7 @@ static void BuildSaveHoverMenu(MainWindow* win, ToolbarHoverBuildEvent* ev) {
 }
 
 #if defined(SOLOKPDF_PDFIUM)
-static void BuildPageViewHoverMenu(MainWindow* win, ToolbarHoverBuildEvent* ev) {
+static void CollectPageViewItems(MainWindow* win, Vec<ToolbarHoverMenuItem>& items) {
     DocController* ctrl = win ? win->ctrl : nullptr;
     if (!ctrl) {
         return;
@@ -2071,11 +2082,15 @@ static void BuildPageViewHoverMenu(MainWindow* win, ToolbarHoverBuildEvent* ev) 
         {gIconRotateLeft, Tr("Rotate Left"), CmdRotateLeft, false},
         {gIconRotateRight, Tr("Rotate Right"), CmdRotateRight, false},
     };
-    Vec<ToolbarHoverMenuItem> items;
     for (const Row& r : rows) {
         bool enabled = IsCmdAvailable(win, r.cmdId, ctx) && IsCmdEnabled(win, r.cmdId, ctx);
         VecAppend(items, {Str(r.icon), r.text, r.cmdId, enabled, r.isCurrent});
     }
+}
+
+static void BuildPageViewHoverMenu(MainWindow* win, ToolbarHoverBuildEvent* ev) {
+    Vec<ToolbarHoverMenuItem> items;
+    CollectPageViewItems(win, items);
     ev->layout = NewToolbarHoverMenu(win, items);
 }
 #endif
@@ -3057,6 +3072,23 @@ static bool TakesSpace(ILayout* w) {
     return w && w->GetVisibility() != Visibility::Collapse;
 }
 
+static bool IsOverflowAction(const ToolbarYielded& item) {
+    return !item.keptPlace && item.w->id != 0;
+}
+
+static void UpdateMainMore(ToolbarVirt* tb) {
+    if (!tb->mainMore) {
+        return;
+    }
+    for (const ToolbarYielded& item : tb->yieldedItems) {
+        if (IsOverflowAction(item)) {
+            SetShown(tb->mainMore, true);
+            return;
+        }
+    }
+    SetShown(tb->mainMore, false);
+}
+
 static void YieldToAnnotTools(ToolbarVirt* tb, VirtCtrl* w) {
     VecAppend(tb->yieldedItems, ToolbarYielded{w, w->GetVisibility() == Visibility::Hidden});
     SetShown(w, false);
@@ -3068,6 +3100,7 @@ static void RestoreYielded(ToolbarVirt* tb, int idx) {
         y.w->SetVisibility(y.keptPlace ? Visibility::Hidden : Visibility::Visible);
     }
     VecRemoveAtN(tb->yieldedItems, idx, len(tb->yieldedItems) - idx);
+    UpdateMainMore(tb);
 }
 
 // a main separator with no button before it, or at the end of the row or of
@@ -3118,6 +3151,7 @@ static bool YieldButtons(ToolbarVirt* tb, YieldPair pair) {
     }
     if (yielded) {
         TidyYieldedSeparators(tb);
+        UpdateMainMore(tb);
     }
     return yielded;
 }
@@ -3134,6 +3168,34 @@ static bool YieldNextMainButtons(ToolbarVirt* tb, int& next) {
     return false;
 }
 
+static void MarkAnnotationMore(MainWindow* win, const Vec<int>& order) {
+    ToolbarVirt* tb = win->toolbarVirt;
+    auto* more = AsVirtIconButton(tb->annotationMore);
+    int active = IsPlacingAnnotation(win) ? OriginalCommandId(win->annotPlacement.cmdId) : 0;
+    bool unsaved = false;
+    bool activeTool = false;
+    for (int i : order) {
+        VirtCtrl* w = tb->annotationItems[i];
+        if (!IsShown(w) && w->IsEnabled()) {
+            unsaved |= w->id == CmdSaveAnnotations;
+            activeTool |= w->id == active;
+        }
+    }
+    more->isSelected = unsaved || activeTool;
+    Str name = StrL("");
+    if (unsaved && activeTool) {
+        name = Tr("More Edit PDF tools (active tool and unsaved changes)");
+    } else if (unsaved) {
+        name = Tr("More Edit PDF tools (unsaved changes)");
+    } else if (activeTool) {
+        name = Tr("More Edit PDF tools (active tool)");
+    }
+    if (!str::Eq(name, more->UiaName())) {
+        more->SetUiaName(name);
+        more->Invalidate();
+    }
+}
+
 // Main buttons in kYieldToAnnotTools make room for the overflow button, and
 // for the tool in use or Save before any other tool gives way (ADR-031). The
 // row never grows, so the document doesn't move.
@@ -3148,6 +3210,9 @@ static bool FitAnnotationTools(MainWindow* win, int rowDx) {
     }
     VecAppend(ctrls, tb->annotationSep);
     VecAppend(ctrls, tb->annotationMore);
+    if (tb->mainMore) {
+        VecAppend(ctrls, tb->mainMore);
+    }
     for (VirtCtrl* w : tb->annotationItems) {
         VecAppend(ctrls, w);
     }
@@ -3281,6 +3346,7 @@ static bool FitAnnotationTools(MainWindow* win, int rowDx) {
         }
         ShowAnnotSeparators(tb);
     }
+    MarkAnnotationMore(win, order);
 
     bool changed = false;
     for (int i = 0; i < len(ctrls); i++) {
@@ -3307,6 +3373,65 @@ static void BuildAnnotMoreHoverMenu(MainWindow* win, ToolbarHoverBuildEvent* ev)
     ev->layout = NewToolbarHoverMenu(win, items);
 }
 
+#if defined(SOLOKPDF_PDFIUM)
+static void AddOverflowAction(HMENU menu, int cmd, Str label, bool enabled, bool checked) {
+    UINT flags = (enabled ? MF_ENABLED : MF_GRAYED) | (checked ? MF_CHECKED : MF_UNCHECKED);
+    AppendMenuW(menu, flags, cmd, ToWStrTemp(AppendAccelKeyToMenuStringTemp(label, cmd)).s);
+}
+
+static void ShowToolbarMore(MainWindow* win) {
+    ToolbarVirt* tb = win->toolbarVirt;
+    if (!tb || !IsShown(tb->mainMore)) {
+        return;
+    }
+    HMENU menu = CreatePopupMenu();
+    if (!menu) {
+        return;
+    }
+    for (int i = 0; i < len(tb->items); i++) {
+        VirtCtrl* w = tb->items[i];
+        bool yielded = false;
+        for (const ToolbarYielded& item : tb->yieldedItems) {
+            yielded |= item.w == w && IsOverflowAction(item);
+        }
+        if (!yielded) {
+            continue;
+        }
+        Str text = trans::GetTranslation(GetToolbarButtonInfoByIdx(i).toolTip);
+        if (w->id == PageViewMenuId) {
+            Vec<ToolbarHoverMenuItem> items;
+            CollectPageViewItems(win, items);
+            HMENU view = CreatePopupMenu();
+            if (view) {
+                for (const auto& item : items) {
+                    AddOverflowAction(view, item.cmdId, item.text, item.enabled, item.isCurrent);
+                }
+                AppendMenuW(menu, MF_POPUP | (w->IsEnabled() ? MF_ENABLED : MF_GRAYED), (UINT_PTR)view,
+                            ToWStrTemp(text).s);
+            }
+        } else {
+            auto* b = AsVirtIconButton(w);
+            AddOverflowAction(menu, w->id, text, w->IsEnabled(), b && b->isSelected);
+        }
+    }
+    Rect button = HwndMapLtrClientRectToScreen(win->hwndToolbar, tb->mainMore->BoundsInWindow());
+    TPMPARAMS placement{sizeof(placement)};
+    placement.rcExclude = ToRECT(button);
+    HWND frame = win->hwndFrame;
+    int cmd = TrackPopupMenuEx(menu, TPM_RETURNCMD | TPM_RIGHTALIGN | TPM_VERTICAL, button.Right(), button.Bottom(),
+                               frame, &placement);
+    DestroyMenu(menu);
+    if (cmd && IsMainWindowValidAndNotClosing(win)) {
+        ToolbarPostCommand(win, cmd);
+    }
+}
+
+static void OpenToolbarMore(MainWindow* win, VirtMouseEvent* ev) {
+    ev->didHandle = true;
+    PostForWindow(win, ShowToolbarMore, "ShowToolbarMore");
+}
+#endif
+
 // (re)build the tree of virtual controls the toolbar is made of, one per button
 static void BuildToolbarLayout(MainWindow* win) {
     PopulateToolbarLayout();
@@ -3319,6 +3444,7 @@ static void BuildToolbarLayout(MainWindow* win) {
     tb->annotationsShown = false;
     tb->annotationSep = nullptr;
     tb->annotationMore = nullptr;
+    tb->mainMore = nullptr;
     RestoreYielded(tb, 0);
     tb->buttonRow = nullptr;
     tb->pageLabel = nullptr;
@@ -3512,6 +3638,22 @@ static void BuildToolbarLayout(MainWindow* win) {
     if (groupsSeen < 2) {
         addAnnotationTools();
     }
+#if defined(SOLOKPDF_PDFIUM)
+    if (tb->grouped && gUsesDefaultToolbarLayout) {
+        auto* more = new VirtIconButton();
+        more->padding = {cyPad, iconPad, cyPad, iconPad};
+        SetToolbarIconPixmaps(more, Str(gIconMenu), tb->iconSize);
+        ApplyToolbarItemColors(more);
+        ApplyToolbarItemShape(tb, more);
+        more->id = kToolbarMoreId;
+        more->SetTooltip(Tr("More actions"));
+        more->onClick = MkFunc1(OpenToolbarMore, win);
+        more->onRightClick = more->onClick;
+        SetShown(more, false);
+        tb->mainMore = more;
+        box->AddChild(more);
+    }
+#endif
     SetToolbarHoverDropdown(win, kAnnotMoreId, MkFunc1(BuildAnnotMoreHoverMenu, win));
 
     SetToolbarHoverDropdown(win, CmdSaveAnnotations, MkFunc1(BuildSaveHoverMenu, win));

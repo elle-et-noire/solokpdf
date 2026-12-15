@@ -140,6 +140,9 @@ static Accel gBuiltInAccelerators[] = {
     {{kShift | kCtrl | kVirt, VK_F3}, CmdFindPrevSel},
     {{kCtrl | kVirt, VK_F4}, CmdClose},
     {{kVirt, VK_F6}, CmdMoveFrameFocus},
+#if defined(SOLOKPDF_PDFIUM)
+    {{kShift | kVirt, VK_F6}, CmdMoveFrameFocus},
+#endif
     {{kVirt, VK_F7}, CmdSelectTextViaKeyboard},
     {{kVirt, VK_F8}, CmdToggleToolbar},
     {{kShift | kVirt, VK_F8}, CmdToggleCaption},

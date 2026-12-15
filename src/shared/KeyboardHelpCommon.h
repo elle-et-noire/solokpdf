@@ -52,7 +52,7 @@ static const int kSecAnnot[] = {
 };
 
 static const int kSecIface[] = {
-    CmdCommandPalette, CmdToggleBookmarks, CmdToggleToolbar, CmdToggleCaption, CmdToggleMenuBar,
+    CmdCommandPalette, CmdMoveFrameFocus, CmdToggleBookmarks, CmdToggleToolbar, CmdToggleCaption, CmdToggleMenuBar,
 #if !defined(SUMATRA_NG)
     CmdOptions,
 #endif

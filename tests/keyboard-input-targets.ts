@@ -44,6 +44,7 @@ const WM_SYSKEYUP = 0x0105;
 const WM_SYSCHAR = 0x0106;
 const ALT_CONTEXT = 1 << 29;
 const KEY_RELEASE = 0xc0000001;
+const VK_F6 = 0x75;
 const VK_F10 = 0x79;
 const VK_G = 0x47;
 const VK_K = 0x4b;
@@ -230,6 +231,14 @@ export async function testit(): Promise<void> {
     await clickAt(toc.hwnd, 40, 5);
     assert.equal(getFocusedHwnd(frame), toc.hwnd, "tree did not receive focus");
     await menuKeys(proc.pid!, frame, toc.hwnd);
+    sendCommandSync(frame, cmdId("CmdCloseFindBar"));
+    await activateTestFrame(client);
+    await pressKey(frame, VK_F6);
+    assert.equal(getFocusedHwnd(frame), toc.hwnd, "F6 did not focus Outline from the document");
+    sendCommandSync(frame, cmdId("CmdFindFirst"));
+    const findEdit = await waitForFocusClass(frame, "Edit");
+    await pressKey(findEdit, VK_ESCAPE);
+    assert.equal(getFocusedHwnd(frame), toc.hwnd, "closing Find did not restore the Outline focus");
     console.log("keyboard-input-targets: special modes, toolbar, both find UIs, history and menu keys passed");
   } finally {
     client.close();

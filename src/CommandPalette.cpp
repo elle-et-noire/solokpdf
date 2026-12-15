@@ -18,6 +18,7 @@
 #include "gui/Gfx.h"
 #include "gui/GuiColors.h"
 #include "gui/VirtCtrl.h"
+#include "gui/win/ChromeCtrl.h"
 
 #include "Settings.h"
 #include "AppSettings.h"
@@ -159,7 +160,7 @@ constexpr int kPaletteRowDy = 24;
 constexpr int kPaletteInsetDx = 8;
 constexpr int kPalettePadDx = 16;
 constexpr int kPaletteQueryPadDy = 6;
-constexpr int kPaletteSelectionRadius = 4;
+constexpr int kPaletteSelectionDiameter = 2 * kCtrlRadiusDip;
 constexpr int kPaletteSwatchDx = 12;
 
 static PlatformFont* PaletteFont(int px) {
@@ -1841,7 +1842,7 @@ void CommandPaletteWnd::DrawListBoxItem(VirtListBox::DrawItemEvent* ev) {
     if (ev->selected) {
         colBg = ThemeSelectionBg(colBg);
         colText = ThemeSelectionText(colBg, colText);
-        gfx->FillRoundedRect(rc, DpiScale(kPaletteSelectionRadius), colBg);
+        gfx->FillRoundedRect(rc, DpiScale(kPaletteSelectionDiameter), colBg);
     }
 
     // Gfx (Direct2D / GDI+) does not pick up WS_EX_LAYOUTRTL, so we lay the

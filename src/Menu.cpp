@@ -531,6 +531,7 @@ static MenuDef solokContextSelection[] = {
     {TrN("Trim Pages To &Selection"), CmdTrimPagesToSelection},
     {TrN("Count &Words"), CmdCountWords},
     {TrN("Show Selected Te&xt"), CmdShowSelectedText},
+    {TrN("Add Quote to AI Chat"), CmdAIChatAddQuote},
     {StrL(kMenuSeparator)},
     {TrN("&Translate with"), (UINT_PTR)menuDefTranslateWith},
     {TrN("S&earch with"), (UINT_PTR)menuDefSearchWith},

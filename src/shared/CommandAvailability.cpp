@@ -585,6 +585,15 @@ CommandVisibility GetCommandVisibility(int cmdId, const AppCommandCtx& ctx, Comm
     if (origCmdId == CmdInsertTextSnippet && !ctx.supportsAnnots) {
         return CommandVisibility::Hide;
     }
+    if (origCmdId == CmdAIChatAddQuote) {
+#if defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
+        return ctx.aiChatAvailable && ctx.aiChatSupported && ctx.hasTextSelection && HasPermission(Perm::CopySelection)
+                   ? CommandVisibility::Show
+                   : CommandVisibility::Hide;
+#else
+        return CommandVisibility::Hide;
+#endif
+    }
 
     bool isChatCmd = cmdId == CmdToggleAIChat || origCmdId == CmdToggleAIChat;
     isChatCmd |= cmdId == CmdAIChatFocusInput || cmdId == CmdAIChatNewConversation || cmdId == CmdAIChatAddPdf;

@@ -404,8 +404,9 @@ enum {
     CmdAIChatDetails = 598,
     CmdAIChatPickModel = 599,
     CmdSettingsHelp = 600,
+    CmdAIChatAddQuote = 601,
 
-    CmdLast = 600,
+    CmdLast = 601,
     CmdFirstCustom = CmdLast + 100,
 
     // aliases, at the end to not mess ordering

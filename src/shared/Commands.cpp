@@ -411,6 +411,7 @@ const CommandInfo gCommands[] = {
     {CmdAIChatDetails, "CmdAIChatDetails\0", StrL("AI Chat: Details")},
     {CmdAIChatPickModel, "CmdAIChatPickModel\0", StrL("AI Chat: Choose Model")},
     {CmdSettingsHelp, "CmdSettingsHelp\0", StrL("Settings: Help")},
+    {CmdAIChatAddQuote, "CmdAIChatAddQuote\0", StrL("Add Quote to AI Chat")},
 };
 const int gCommandsCount = dimofi(gCommands);
 

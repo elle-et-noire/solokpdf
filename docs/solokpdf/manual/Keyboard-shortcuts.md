@@ -74,7 +74,7 @@ Press `F1` or `?` to show your current keys in the app.
 | `Shift + F3` | Find Previous | `CmdFindPrev` |
 | `Ctrl + F3` | Find Next Selection | `CmdFindNextSel` |
 | `Ctrl + Shift + F3` | Find Previous Selection | `CmdFindPrevSel` |
-| `F6` | Move Frame Focus | `CmdMoveFrameFocus` |
+| `F6` / `Shift+F6` | Cycle focus through the document, sidebar, AI Chat, tabs and open Find | `CmdMoveFrameFocus` |
 | `F7` | Select Text With Keyboard | `CmdSelectTextViaKeyboard` |
 | `F8` | Toggle Toolbar | `CmdToggleToolbar` |
 | `Shift + F8` | Toggle Caption | `CmdToggleCaption` |

@@ -36,6 +36,7 @@ With tabs enabled, starting without documents opens a Home tab. Opening a file f
 - `Ctrl + Tab` and `Ctrl + Shift + Tab` open the tab switcher; `Ctrl + PageDown` and `Ctrl + PageUp` go to the next or previous tab.
 - `Ctrl + W` closes a tab; `Ctrl + Shift + T` reopens the last one you closed.
 - Right-click a tab to close, duplicate, move, reload or rename it. **Close Multiple Tabs** holds the bulk actions.
+- Turn on **Use PDF Title In Tabs** under **Settings → Windows and tabs** to use PDF titles. Equal labels for different files show a folder or file name before the title.
 - **File → Tabs → Save Tab Group** keeps the open tabs; **Restore Tab Group** opens them again.
 - `Ctrl + N` opens a new window; `Ctrl + Shift + N` opens the current document in one.
 
@@ -60,6 +61,7 @@ All three are under **Settings → Files and history**.
 - The menu bar: File, View, Go To, Favorites, Tools, Settings, Help and AI Chat. `F9` hides it.
 - The toolbar groups reading controls on the left, annotation tools in the middle, and Open, Print, Show in folder, Properties, search and AI Chat on the right. `F8` hides it.
 - In a narrow window, toolbar buttons make room by hiding; the page box, search and the annotation tools' ⌄ stay.
+- On the default toolbar, open **More actions** at the right end for reading and file controls that made room.
 - Notifications appear at the top right of the document. `Esc` closes one.
 
 ## Tips

@@ -1901,13 +1901,21 @@ static void SetFrameTitleForTab(WindowTab* tab, bool needRefresh) {
     }
 
     TempStr docTitle = StrL("");
+    TempStr pdfTitle;
     if (tab->ctrl) {
         // NormalizeWSTemp (not in-place): GetPropertyTemp() may return a string
         // owned by the document, which we must not mutate
         TempStr title = str::NormalizeWSTemp(tab->ctrl->GetPropertyTemp(DocProp::Title));
         if (len(title) > 0) {
             docTitle = fmt("- [%s] ", title);
+            Kind kind = tab->GetEngineType();
+            if (IsPdfPageEngine(kind) && (kind != kindEngineMupdf || EngineMupdfIsPdf(tab->GetEngine()))) {
+                pdfTitle = title;
+            }
         }
+    }
+    if (!str::Eq(tab->pdfTitle, pdfTitle)) {
+        str::ReplaceWithCopy(&tab->pdfTitle, pdfTitle);
     }
 
     TempStr s;
@@ -9045,6 +9053,37 @@ void AdvanceFocus(MainWindow* win) {
     }
 }
 
+void CycleFrameFocus(MainWindow* win, int direction) {
+    HWND frame = win->hwndFrame;
+    HWND sidebar = win->uiState.sidebarVisible && win->sidebarPanel ? win->sidebarPanel->hwnd : nullptr;
+    HWND tabs = win->tabsVisible && win->tabsCtrl ? win->tabsCtrl->hwnd : nullptr;
+    HWND chat = win->uiState.aiChatVisible ? win->hwndAiChatBox : nullptr;
+    HWND find = IsFindUIVisible(win) && win->findEdit ? GetAncestor(win->findEdit->hwnd, GA_ROOT) : nullptr;
+    HWND focus = HwndThreadFocus();
+    Vec<HWND> areas;
+    VecAppend(areas, frame);
+    int current = 0;
+    for (HWND area : {sidebar, chat, tabs, find}) {
+        if (!area || !IsWindowVisible(area) || !IsWindowEnabled(area)) {
+            continue;
+        }
+        if (focus == area || IsChild(area, focus)) {
+            current = len(areas);
+        }
+        VecAppend(areas, area);
+    }
+    HWND next = areas[wrapIdx(current + direction, len(areas))];
+    if (next == sidebar) {
+        FocusSidebarPanel(win->sidebarPanel);
+    } else if (next == chat && win->aiChatInput && IsWindowEnabled(win->aiChatInput->hwnd)) {
+        HwndSetFocus(win->aiChatInput->hwnd);
+    } else if (next == find) {
+        win->findEdit->SetFocus();
+    } else {
+        HwndSetFocus(next);
+    }
+}
+
 // allow to distinguish a '/' caused by VK_DIVIDE (rotates a document)
 // from one typed on the main keyboard (focuses the find textbox)
 static bool gIsDivideKeyDown = false;
@@ -10203,6 +10242,18 @@ void ApplyChangedSettingsAndRelayout(const SettingsApplyState& before) {
             if (w->CurrentTab()) {
                 HwndSetText(w->hwndFrame, w->CurrentTab()->frameTitle);
             }
+        }
+    } else if (before.usePdfTitleInTabs != p->usePdfTitleInTabs) {
+        for (MainWindow* w : gWindows) {
+            UpdateTabTitles(w);
+        }
+    }
+    if (before.compactReaderLists != p->compactReaderLists ||
+        before.compactAnnotationCards != p->compactAnnotationCards) {
+        for (MainWindow* w : gWindows) {
+            int dpi = DpiGetForHwnd(w->hwndFrame);
+            ApplySidebarDpiFonts(w, dpi);
+            UpdateFindWindowTheme(w);
         }
     }
     UpdateKeepAwake();
@@ -11533,6 +11584,7 @@ static LRESULT FrameOnCommand(MainWindow* win, HWND hwnd, UINT msg, WPARAM wp, L
         case CmdAIChatFocusInput:
         case CmdAIChatNewConversation:
         case CmdAIChatAddPdf:
+        case CmdAIChatAddQuote:
         case CmdAIChatSend:
         case CmdAIChatStop:
         case CmdAIChatCheckCodexAccess:
@@ -12646,11 +12698,15 @@ static LRESULT FrameOnCommand(MainWindow* win, HWND hwnd, UINT msg, WPARAM wp, L
             break;
 
         case CmdMoveFrameFocus:
+#if defined(SOLOKPDF_PDFIUM)
+            CycleFrameFocus(win, IsShiftPressed() ? -1 : 1);
+#else
             if (!HwndIsFocused(win->hwndFrame)) {
                 HwndSetFocus(win->hwndFrame);
             } else if (win->uiState.sidebarVisible) {
                 FocusSidebarPanel(win->sidebarPanel);
             }
+#endif
             break;
 
         case CmdTranslateSelection:

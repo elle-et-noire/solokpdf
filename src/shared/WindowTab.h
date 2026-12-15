@@ -250,6 +250,7 @@ struct WindowTab {
 #endif
     // text of win->hwndFrame when the tab is selected
     Str frameTitle;
+    Str pdfTitle;
     // an array of ids for ToC items that have been expanded/collapsed by user
     Vec<int> tocState;
     Str readAloudText;

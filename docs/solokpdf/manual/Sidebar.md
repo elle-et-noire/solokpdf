@@ -16,6 +16,7 @@ The sidebar on the left shows one view at a time: the document's Outline, page T
 - Click a view icon at the top of the sidebar to switch views. Running the command of the view on show (`F12` for the Outline) closes the sidebar.
 - Right-click the sidebar header to switch views, set the view's options or turn on **Auto-hide Sidebar** (also in **View → Window Layout**).
 - Drag the sidebar's edge to resize it. In a narrow window it narrows to leave the document room, and gets your width back when the window grows.
+- **Settings → Toolbar and sidebar → Compact Reader Lists** fits more Outline and Find results on screen.
 
 ## Use the outline
 
@@ -44,6 +45,7 @@ The Annotations view lists every annotation as a card, in reading order: its col
 - Click a card to go to the annotation and select it.
 - Click the comment, or press `F2`, to edit it in place. `Enter` commits, `Shift + Enter` adds a line, `Esc` reverts.
 - `Delete` removes the selected cards. Right-click for **Go to Annotation Page** and **Copy Marked Text**.
+- **Compact Annotation Cards** in **Settings → Toolbar and sidebar** shows a one-line quote and comment on unselected cards. Select a card to see more.
 
 ## Filter annotations
 

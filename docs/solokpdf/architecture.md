@@ -1,6 +1,8 @@
 # SolokPDF の現行設計
 
 E21 の色方針、E19 の描画結果、E22 のキャッシュ、E18 の読み取り契約、E20 の文書寿命を反映した Win32 版の責務と状態。
+
+閲覧画面の表示、入力、AI Chat の操作と検証条件は [閲覧画面の操作仕様](reader-ux.md) に記載する。
 初回点検は [レビュー結果](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/archive/full-review-results.md)、評価基準は [下記](#レビューの評価観点)、
 実装・検証は [履歴](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#e21-color-stage-policy-2026-11-10)を参照する。
 

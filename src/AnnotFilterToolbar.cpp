@@ -42,6 +42,7 @@
 #include "MainWindow.h"
 #include "AIChatTypes.h"
 #include "WindowTab.h"
+#include "AIChatPanel.h"
 #include "Commands.h"
 #include "AnnotSearch.h"
 #include "AnnotEditToolbar.h"
@@ -78,6 +79,9 @@ constexpr int kMaxPendingQuotePages = 4;
 // an item of the context menu that the shared list menu doesn't have
 constexpr int kMenuGoToPage = 100;
 constexpr int kMenuCopyQuote = 101;
+#if defined(SOLOKPDF_PDFIUM)
+constexpr int kMenuChatQuote = 102;
+#endif
 
 struct AnnotFilterToolbar;
 
@@ -319,7 +323,7 @@ static bool FillQuotes(AnnotFilterToolbar* f) {
         }
         card->quotePending = false;
         str::ReplaceWithCopy(&card->quote, quote);
-        changed = changed || len(quote) > 0;
+        changed = true;
     }
     SidebarPanel* panel = f->win->sidebarPanel;
     bool anyPending = false;
@@ -533,8 +537,9 @@ static CardLayout LayoutCard(AnnotFilterToolbar* f, Gfx* gfx, AnnotCard* card, i
     int y = m.padY;
     l.header = {x, y, textDx, std::max(m.lineDy, m.iconDx)};
     y = l.header.Bottom();
+    bool compact = gSettings->compactAnnotationCards && !selected && !IsEditingCard(f, card);
     if (len(card->quote) > 0) {
-        int h = gfx ? gfx->MeasureWrappedHeight(QuoteTextTemp(card), lb->font, textDx) : m.lineDy;
+        int h = gfx && !compact ? gfx->MeasureWrappedHeight(QuoteTextTemp(card), lb->font, textDx) : m.lineDy;
         h = std::min(std::max(h, m.lineDy), kQuoteLines * m.lineDy);
         l.quote = {x, y + m.lineGap, textDx, h};
         y = l.quote.Bottom();
@@ -543,7 +548,7 @@ static CardLayout LayoutCard(AnnotFilterToolbar* f, Gfx* gfx, AnnotCard* card, i
     if (IsEditingCard(f, card)) {
         commentDy = kEditLines * m.lineDy + 2 * m.lineGap;
     } else if (len(card->comment) > 0) {
-        int h = gfx ? gfx->MeasureWrappedHeight(card->comment, lb->font, textDx) : m.lineDy;
+        int h = gfx && !compact ? gfx->MeasureWrappedHeight(card->comment, lb->font, textDx) : m.lineDy;
         commentDy = std::min(std::max(h, m.lineDy), kCommentLines * m.lineDy);
     } else if (ShowsCommentPlaceholder(f, card, selected)) {
         commentDy = m.lineDy;
@@ -622,6 +627,12 @@ void AnnotCardsList::Paint(VirtPaintCtx& ctx) {
         return;
     }
     Str msg = len(f->cards) > 0 ? Tr("No matching annotations") : Tr("No annotations");
+    for (AnnotCard* card : f->cards) {
+        if (card->quotePending) {
+            msg = Tr("Searching annotation text…");
+            break;
+        }
+    }
     Rect r = ctx.content;
     r.dy = std::min(r.dy, DpiScaleByDpi(dpi, 48));
     Color bg = GetColor(kColListBg);
@@ -1073,6 +1084,11 @@ static void ShowCardMenu(AnnotFilterToolbar* f, int idx, Point screen) {
     if (len(quote) > 0) {
         AppendMenuW(menu, MF_STRING, kMenuCopyQuote, CWStrTemp(Tr("Copy Marked Text")));
     }
+#if defined(SOLOKPDF_PDFIUM)
+    if ((len(quote) > 0 || len(card->comment) > 0) && CanAddChatQuote(tab)) {
+        AppendMenuW(menu, MF_STRING, kMenuChatQuote, CWStrTemp(Tr("Add Quote to AI Chat")));
+    }
+#endif
     for (const AnnotListMenuItem& it : items) {
         UINT flags = MF_STRING | (it.disabled ? MF_GRAYED : 0);
         AppendMenuW(menu, flags, (UINT)it.id, ToWStrTemp(it.title).s);
@@ -1101,6 +1117,15 @@ static void ShowCardMenu(AnnotFilterToolbar* f, int idx, Point screen) {
         CopyTextToClipboard(quote);
         return;
     }
+#if defined(SOLOKPDF_PDFIUM)
+    if (cmd == kMenuChatQuote) {
+        Str comment = Contents(annot);
+        Str text = len(quote) == 0 ? comment : len(comment) == 0 ? quote : fmt("%s\n\n%s", quote, comment);
+        int page = PageNo(annot);
+        AddChatQuote(tab, page, page, text);
+        return;
+    }
+#endif
     switch ((AnnotListMenu)cmd) {
         case AnnotListMenu::CopyComment:
             CopyTextToClipboard(Contents(annot));
@@ -1272,6 +1297,7 @@ void AnnotsViewColorsAndDpi(MainWindow* win, int dpi) {
         ApplyCtrlColors(f->commentEdit);
     }
     MeasureCards(f);
+    PlaceCommentEdit(f);
     lb->Invalidate();
     f->dots->Invalidate();
 }

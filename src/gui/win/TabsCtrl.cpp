@@ -13,8 +13,8 @@
 #include "gui/Gfx.h"
 #include "gui/GuiColors.h"
 #include "gui/VirtCtrl.h"
-#include "gui/win/TabsCtrl.h"
 #include "AppHelpersCommon.h"
+#include "gui/win/TabsCtrl.h"
 
 // Forward declaration - defined in MainWindow.cpp
 struct MainWindow;
@@ -350,6 +350,9 @@ void TabCtrl::Paint(VirtPaintCtx& ctx) {
     // hovered, the muted ✕ takes the title's color over a soft fill (ADR-029)
     closeBtn->SetColor(kColCloseCircleHover, AccentColor(tabBgCol, 10));
     closeBtn->SetColor(kColCloseXHover, TabTextColorForBackground(tabsCtrl->GetColor(kColTabText), tabBgCol));
+    if (IsSelected() && GetFocus() == hwnd && !rTxt.IsEmpty()) {
+        gfx->DrawFocusRect(rTxt);
+    }
 #endif
 }
 
@@ -992,6 +995,11 @@ void TabsCtrl::Paint(VirtPaintCtx&) {
 }
 
 LRESULT TabsCtrl::WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+#if defined(SOLOKPDF_PDFIUM)
+    if (msg == WM_SETFOCUS || msg == WM_KILLFOCUS) {
+        ScheduleRepaint();
+    }
+#endif
     if (msg == WM_MOUSEACTIVATE) {
         HWND frame = GetAncestor(hwnd, GA_ROOT);
         if (frame && HwndGetForeground() == frame) {

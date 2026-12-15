@@ -349,6 +349,9 @@ struct SettingsApplyState {
     bool markdownPreserveLineBreaks = false;
     bool htmlUseFixedPageUI = false;
     bool fullPathInTitle = false;
+    bool usePdfTitleInTabs = false;
+    bool compactReaderLists = false;
+    bool compactAnnotationCards = false;
     bool explorerQuickLook = false;
     bool reloadModifiedDocuments = false;
     bool autoGenerateTOC = false;
@@ -370,6 +373,7 @@ struct SettingsApplyState {
 TempStr UiFontsSnapshotTemp();
 SettingsApplyState GetSettingsApplyState();
 void ApplyChangedSettingsAndRelayout(const SettingsApplyState& before);
+void CycleFrameFocus(MainWindow*, int direction);
 
 void SwitchToDisplayMode(MainWindow* win, DisplayMode displayMode, bool keepContinuous = false);
 void OnDocumentVerticalScrollIntent(MainWindow* win, bool down);

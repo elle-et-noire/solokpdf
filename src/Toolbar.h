@@ -158,6 +158,7 @@ struct ToolbarVirt {
     // how many main buttons come before the tools in the row
     int annotationToolsAt = 0;
     VirtCtrl* annotationMore = nullptr;
+    VirtCtrl* mainMore = nullptr;
     // main buttons hidden to make room for the tools (FitAnnotationTools);
     // only YieldToAnnotTools() adds and RestoreYielded() removes, showing them
     Vec<ToolbarYielded> yieldedItems;

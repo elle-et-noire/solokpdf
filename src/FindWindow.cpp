@@ -42,6 +42,13 @@
 
 constexpr int kFindWinMinEditDx = 48;
 
+static int FindResultRowDy(PlatformFont* font, int dpi) {
+    constexpr int kCompactPaddingDip = 1;
+    return gSettings->compactReaderLists
+               ? PlatformFontMeasureText(font, StrL("Ag")).dy + DpiScaleByDpi(dpi, kCompactPaddingDip)
+               : 0;
+}
+
 struct FindWindowWnd;
 
 struct DeferredGoToFindMatchData {
@@ -319,6 +326,8 @@ bool FindWindowWnd::Create(MainWindow* mainWin) {
         auto* c = new VirtListBox();
         c->font = platformFont;
         c->dpi = GetDpi();
+        c->itemDy = FindResultRowDy(c->font, c->dpi);
+        c->showFocusRing = true;
         c->onDrawItem = MkMethod1<FindWindowWnd, VirtListBox::DrawItemEvent*, &FindWindowWnd::DrawResultItem>(this);
         c->onSelectionChanged = MkMethod0<FindWindowWnd, &FindWindowWnd::OnResultSelected>(this);
         c->onDoubleClick = MkMethod0<FindWindowWnd, &FindWindowWnd::OnResultSelected>(this);
@@ -403,6 +412,7 @@ void FindWindowWnd::UpdateDpi(int dpi) {
     status->font = appFont;
     results->font = appFont;
     results->dpi = dpi;
+    results->itemDy = FindResultRowDy(appFont, dpi);
 
     int pad = DpiScaleByDpi(dpi, kFindWinPadding);
     int gap = DpiScaleByDpi(dpi, kFindWinGap);
@@ -796,6 +806,14 @@ void FindWindowWnd::ApplyDarkMode() {
 
 void FindWindowWnd::UpdateTheme() {
     WindowBase::UpdateTheme();
+    int itemDy = FindResultRowDy(results->font, GetDpi());
+    if (results->itemDy != itemDy) {
+        int oldDy = results->GetItemHeight();
+        int oldScroll = results->scrollY;
+        results->itemDy = itemDy;
+        results->ScrollTo(MulDiv(oldScroll, results->GetItemHeight(), oldDy));
+        results->Invalidate();
+    }
     UpdatePagesLabel();
     // the icons are drawn in the theme's text color, so re-render them
     UpdateButtonIcons();
@@ -887,6 +905,14 @@ void FindWindowWnd::OnKeyDown(KeyEvent* ev) {
             HideFindWindow(win);
             ev->didHandle = true;
             break;
+#if defined(SOLOKPDF_PDFIUM)
+        case VK_F6:
+            if (!ev->isCtrl && !ev->isAlt) {
+                CycleFrameFocus(win, ev->isShift ? -1 : 1);
+                ev->didHandle = true;
+            }
+            break;
+#endif
         case VK_RETURN: {
             // The combo owns Enter while its history is open (accepting the
             // highlighted entry also closes the dropdown).
@@ -1022,7 +1048,9 @@ void ShowFindWindow(MainWindow* win, const Str* query) {
     if (IsFindBarVisible(win)) {
         wasFinding = win->findThread != nullptr;
         wasCounting = win->findCountThread != nullptr;
+        HWND previousFocus = win->findReturnFocus;
         HideFindBar(win);
+        win->findReturnFocus = previousFocus;
     }
     // Capture before we re-point findEdit at this window's (possibly empty) edit.
     // CLI -search writes the term into the hidden compact bar; without this the
@@ -1034,6 +1062,7 @@ void ShowFindWindow(MainWindow* win, const Str* query) {
     if (!win->findWindow) {
         return;
     }
+    RememberFindFocus(win);
     FindWindowWnd* w = win->findWindow;
     win->findEdit = w->edit; // make this the active find edit
     win->findPagesEdit = w->editPages;
@@ -1077,6 +1106,28 @@ void ShowFindWindow(MainWindow* win, const Str* query) {
     }
 }
 
+void RememberFindFocus(MainWindow* win) {
+    if (!win->findReturnFocus) {
+        HWND focus = HwndThreadFocus();
+        HWND frame = win->hwndFrame;
+        win->findReturnFocus = focus && IsChild(frame, focus) ? focus : frame;
+    }
+}
+
+void MoveFocusAfterFind(MainWindow* win, HWND popup, FindWindowDismissal dismissal) {
+    HWND target = win->hwndFrame;
+    if (dismissal == FindWindowDismissal::Close) {
+        HWND previous = win->findReturnFocus;
+        win->findReturnFocus = nullptr;
+        if (previous && IsChild(target, previous) && IsWindowVisible(previous) && IsWindowEnabled(previous)) {
+            target = previous;
+        }
+    }
+    if (!HwndMoveFocus(popup, target) && target != win->hwndFrame) {
+        HwndMoveFocus(popup, win->hwndFrame);
+    }
+}
+
 void HideFindWindow(MainWindow* win, FindWindowDismissal dismissal) {
     if (!win->findWindow) {
         return;
@@ -1095,8 +1146,7 @@ void HideFindWindow(MainWindow* win, FindWindowDismissal dismissal) {
         }
         AbortFinding(win, true);
     }
-    // the focus in the window goes to the frame; one elsewhere stays
-    HwndMoveFocus(win->findWindow->hwnd, win->hwndFrame);
+    MoveFocusAfterFind(win, win->findWindow->hwnd, dismissal);
     ShowWindow(win->findWindow->hwnd, SW_HIDE);
     ScheduleRepaint(win, 0);
 }

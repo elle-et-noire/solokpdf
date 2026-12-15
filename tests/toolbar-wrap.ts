@@ -7,12 +7,23 @@
 import { join } from "node:path";
 import { type ControlClient, ControlCommand } from "./control.ts";
 import { APP_NAME, cmdId, pollUntil, ROOT, runStandalone, tmpPath, USE_NG, writeAppdata } from "./util.ts";
-import { clickAt, findCanvas, killAndWait, launchControlled, paletteState, waitForPalette } from "./win-automation.ts";
+import {
+  clickAt,
+  findCanvas,
+  killAndWait,
+  launchControlled,
+  paletteState,
+  waitForContextMenu,
+  waitForPalette,
+} from "./win-automation.ts";
 import {
   captureWindowToPng,
   enumWindows,
   findChildWindow,
   getClientRect,
+  getMenuItemCount,
+  getMenuItemId,
+  getPopupMenuHandle,
   getWindowRect,
   getWindowPid,
   getWindowText,
@@ -21,8 +32,10 @@ import {
   postMessage,
   sendMessage,
   sleep,
+  VK_ESCAPE,
   WM_COMMAND,
   WM_CLOSE,
+  WM_KEYDOWN,
 } from "./winapi.ts";
 
 // wide enough for one row with every annotation tool at 125%, and too narrow for it
@@ -128,6 +141,22 @@ async function checkDefaultButtons(
   }
   if (!wide && wideButtons.some((cmd) => buttonRect(raw, cmd))) {
     throw new Error(`A wide-window button is visible in the narrow toolbar: ${raw}`);
+  }
+  if (!wide) {
+    const more = /^toolbar-more visible=1 rect=(\d+),0,(\d+),(\d+)/m.exec(raw);
+    if (!more) throw new Error(`The narrow toolbar has no More actions button in its first row: ${raw}`);
+    await clickAt(hwnd, Math.floor((+more[1]! + +more[2]!) / 2), Math.floor(+more[3]! / 2), 0, 0, client);
+    const popup = await waitForContextMenu(3000, frame);
+    if (!popup) throw new Error("More actions did not open its menu");
+    const menu = getPopupMenuHandle(popup);
+    try {
+      const commands = Array.from({ length: getMenuItemCount(menu) }, (_, i) => getMenuItemId(menu, i));
+      for (const hidden of ["CmdProperties", "CmdCommandPalette"]) {
+        if (!commands.includes(cmdId(hidden))) throw new Error(`${hidden} is missing from More actions`);
+      }
+    } finally {
+      postMessage(popup, WM_KEYDOWN, VK_ESCAPE, 0);
+    }
   }
   if (wide) {
     checkGroupedLayout(raw, hwnd);

@@ -20,6 +20,11 @@ enum class VirtTreeText {
     Label
 };
 
+enum class TreeDensity {
+    Standard,
+    Compact
+};
+
 struct VirtTreeSelectionChanged {
     TreeItem previous = TreeModel::kNullItem;
     TreeItem selected = TreeModel::kNullItem;
@@ -98,7 +103,7 @@ struct VirtTree {
     void SetAccessibleName(Str);
     void SetBounds(Rect);
     void SetModel(TreeModel*);
-    void SetFont(PlatformFont*, int dpi, int bottomPaddingDip);
+    void SetFont(PlatformFont*, int dpi, int bottomPaddingDip, TreeDensity = TreeDensity::Standard);
     void SetWrapText(bool wrap);
     void Remeasure(int dpi = 0);
     bool GetItemRect(TreeItem, VirtTreeRect, Rect&);
@@ -161,6 +166,7 @@ struct VirtTree {
     i64 wheelRestY = 0;
     i64 wheelRestX = 0;
     int bottomPad = 0;
+    int rowPadDip = 0;
     int contentDx = 0;
     int measureDpi = 0;
     VirtTreeMetrics metrics;

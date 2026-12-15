@@ -29,5 +29,7 @@ TempStr FindResultsOrderResultTemp(Str term, int startPage, int* exitCodeOut = n
 TempStr FindWindowContentsResultTemp(int* exitCodeOut = nullptr);
 
 TempStr AppendCmdAccel(Str base, int cmd);
+void RememberFindFocus(MainWindow* win);
+void MoveFocusAfterFind(MainWindow* win, HWND popup, FindWindowDismissal dismissal);
 void FindHistoryCommitted(MainWindow* win, DropDown* edit, bool suppressed);
 void FindTextChanged(MainWindow* win, bool suppressed);

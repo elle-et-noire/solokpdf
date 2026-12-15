@@ -51,24 +51,63 @@ void UpdateTabPageText(WindowTab* tab) {
     tab->win->tabsCtrl->SetPageText(idx, TabPageSuffixTemp(tab));
 }
 
+static Str TabLabel(int idx, const Vec<WindowTab*>& peers, const Vec<Str>& labels) {
+    WindowTab* tab = peers[idx];
+    Str title = labels[idx];
+    if (len(tab->filePath) == 0 || tab->displayName || gSettings->fullPathInTitle) {
+        return title;
+    }
+
+    Str dir;
+    Str folder;
+    bool fullDir = false;
+    for (int i = 0; i < len(peers); i++) {
+        Str other = peers[i]->filePath;
+        if (i == idx || !str::EqI(title, labels[i]) || len(other) == 0 || str::EqI(tab->filePath, other)) {
+            continue;
+        }
+        if (str::IsNull(dir)) {
+            dir = path::GetDirTemp(tab->filePath);
+            folder = path::GetBaseNameTemp(dir);
+        }
+        Str otherDir = path::GetDirTemp(other);
+        if (str::EqI(dir, otherDir)) {
+            return fmt("%s | %s", path::GetBaseNameTemp(tab->filePath), title);
+        }
+        fullDir |= str::EqI(folder, path::GetBaseNameTemp(otherDir));
+    }
+    return dir ? fmt("%s | %s", fullDir || len(folder) == 0 ? dir : folder, title) : title;
+}
+
+static void UpdateTabLabels(MainWindow* win, WindowTab* refresh) {
+    auto peers = win->Tabs();
+    Vec<Str> labels;
+    for (WindowTab* tab : peers) {
+        VecAppend(labels, tab->GetTabTitle());
+    }
+    for (int i = 0; i < len(peers); i++) {
+        WindowTab* tab = peers[i];
+        TabInfo* ti = win->tabsCtrl->GetTab(i);
+        Str title = TabLabel(i, peers, labels);
+        if (tab != refresh && str::Eq(ti->text, title)) {
+            continue;
+        }
+        Str tooltip = ti->tooltip;
+        if (tab == refresh) {
+            bool dirty = tab->AsFixed() && EngineHasUnsavedAnnotations(tab->AsFixed()->GetEngine());
+            tooltip = MakeTabTooltipTemp(tab->filePath, dirty);
+        }
+        ti->fitToLabel = tab->IsAboutTab();
+        win->tabsCtrl->SetTextAndTooltip(i, title, tooltip);
+    }
+}
+
 static void UpdateTabTitle(WindowTab* tab) {
     if (!tab) {
         return;
     }
     MainWindow* win = tab->win;
-    int idx = win->GetTabIdx(tab);
-    Str title = tab->GetTabTitle();
-    bool dirty = false;
-    if (tab->AsFixed()) {
-        dirty = EngineHasUnsavedAnnotations(tab->AsFixed()->GetEngine());
-    }
-    TempStr tooltip = MakeTabTooltipTemp(tab->filePath, dirty);
-    // a "+" Home tab a document was opened in is sized like the other documents
-    TabInfo* ti = win->tabsCtrl->GetTab(idx);
-    if (ti) {
-        ti->fitToLabel = tab->IsAboutTab();
-    }
-    win->tabsCtrl->SetTextAndTooltip(idx, title, tooltip);
+    UpdateTabLabels(win, tab);
     UpdateTabPageText(tab);
 }
 
@@ -77,9 +116,7 @@ void UpdateTabTitles(MainWindow* win) {
     if (!win || !win->tabsCtrl) {
         return;
     }
-    for (WindowTab* tab : win->Tabs()) {
-        UpdateTabTitle(tab);
-    }
+    UpdateTabLabels(win, nullptr);
 }
 
 int GetTabbarHeight(HWND hwnd, float factor) {
@@ -161,6 +198,7 @@ void RemoveTab(WindowTab* tab) {
     // when the last document closes (formerly a special case; now UpdateTabWidth
     // itself treats Home-only as "no tabs").
     UpdateTabWidth(win);
+    UpdateTabLabels(win, nullptr);
 
     int nTabs = win->TabCount();
     if (nTabs < 1) {
@@ -728,6 +766,7 @@ WindowTab* AddTabToWindow(MainWindow* win, WindowTab* tab, bool deferUpdate) {
     if (!deferUpdate) {
         tabs->SetSelected(insertedIdx);
         UpdateTabWidth(win);
+        UpdateTabLabels(win, nullptr);
     }
     return tab;
 }

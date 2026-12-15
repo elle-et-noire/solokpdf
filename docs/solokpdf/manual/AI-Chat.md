@@ -48,6 +48,8 @@ All of these are under **Settings → AI chat**. If a CLI is not installed, choo
 
 ## Add PDFs to a question
 
+To quote selected text, choose **Add Quote to AI Chat** on the selection toolbar. The same action is on annotation cards. It inserts the quote, document name and page into the question draft for you to review before sending.
+
 Click **+** below the input to add the current PDF. On Home, **+** shows the list of open PDFs. Use **AI Chat: Add PDF...** in the command palette to pick another open PDF. Each PDF gets a row above the input with its name, toggles and **×**.
 
 - **Path** (link icon) gives a CLI provider a verified temporary copy of the selected PDF version.

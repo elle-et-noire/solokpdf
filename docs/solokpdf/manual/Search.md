@@ -16,7 +16,7 @@ Find text in a document, list every match in the Find window, and send selected 
 - Type and press `Enter`; `F3` and `Shift + F3`, or the bar's arrows, go to the next and previous match. The bar shows the match count.
 - The bar's buttons turn on match case and whole words.
 - `Alt + Down` opens the search history, `Alt + Up` closes it.
-- `Esc` or the bar's ✕ closes the bar.
+- `Esc` closes an open search-history list first, then the bar. The bar's close button also returns focus to the control you used before Find, if it is still available.
 
 Matches are painted in `SearchMatchColor` and the current one in `CurrentSearchMatchColor`; see [Themes](Themes.md#make-your-own-theme).
 

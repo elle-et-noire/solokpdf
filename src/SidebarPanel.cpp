@@ -13,6 +13,7 @@
 #include "gui/Gfx.h"
 #include "gui/GuiColors.h"
 #include "gui/VirtCtrl.h"
+#include "gui/win/ChromeCtrl.h"
 
 #include "Settings.h"
 #include "AppSettings.h"
@@ -31,6 +32,7 @@
 #include "SvgIcons.h"
 #include "Favorites.h"
 #include "Commands.h"
+#include "Accelerators.h"
 #include "PageThumbnails.h"
 #include "TableOfContents.h"
 #include "SignatureUI.h"
@@ -41,8 +43,7 @@
 constexpr int kViewIconDx = 16;
 #if defined(SOLOKPDF_PDFIUM)
 constexpr int kViewIconPad = 6;
-// the highlight's corners: a diameter, as FillRoundedRect takes it
-constexpr int kViewIconRound = 8;
+constexpr int kViewIconRound = 2 * kCtrlRadiusDip;
 #else
 constexpr int kViewIconPad = 3;
 #endif
@@ -79,6 +80,29 @@ static Str ViewName(SidebarView v) {
         default:
             return Tr("Favorites");
     }
+}
+
+static int ViewCommand(SidebarView v) {
+    switch (v) {
+        case SidebarView::Bookmarks:
+            return CmdToggleBookmarks;
+        case SidebarView::Thumbnails:
+            return CmdToggleThumbnails;
+        case SidebarView::Annotations:
+            return CmdFindAnnotation;
+        case SidebarView::Signatures:
+            return CmdShowSignatures;
+        case SidebarView::Layers:
+            return CmdToggleLayers;
+        default:
+            return CmdFavoriteToggle;
+    }
+}
+
+static void SetViewTooltip(VirtIconButton* button, Str name, int cmd) {
+    TempStr keys = ShortcutsForCmdTemp(cmd, 1);
+    button->SetUiaName(name);
+    button->SetTooltip(len(keys) > 0 ? fmt("%s (%s)", name, keys) : name);
 }
 
 // the window's controls for a view, and the layout that stacks them
@@ -854,9 +878,10 @@ void UpdateSidebarPanelsText(MainWindow* win) {
             continue;
         }
         for (int i = 0; i < kSidebarViewCount; i++) {
-            p->viewBtns[i]->SetTooltip(ViewName((SidebarView)i));
+            auto view = (SidebarView)i;
+            SetViewTooltip(p->viewBtns[i], ViewName(view), ViewCommand(view));
         }
-        p->searchBtn->SetTooltip(Tr("Search Outline"));
+        SetViewTooltip(p->searchBtn, Tr("Search Outline"), CmdToggleOutlineSearch);
     }
 }
 

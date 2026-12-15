@@ -1008,6 +1008,12 @@ struct Settings {
     int tabWidth;
     // Make all tabs the same width.
     bool tabsEqualWidth;
+    // Use the PDF title as the tab label when available.
+    bool usePdfTitleInTabs;
+    // Fit more rows into the Outline and Find results.
+    bool compactReaderLists;
+    // Show one line each of the quote and comment on unselected cards.
+    bool compactAnnotationCards;
     // from settings with stacked sidebar panels; ignored, the sidebar
     // shows one view
     int tocDy;

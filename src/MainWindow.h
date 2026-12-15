@@ -304,6 +304,7 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
     Edit* findPagesEdit = nullptr;
     FindBarWnd* findBar = nullptr;       // compact toolbar overlay
     FindWindowWnd* findWindow = nullptr; // floating window variant (SearchUIFloating)
+    HWND findReturnFocus = nullptr;
     // owned by the toolbar layout
     Edit* pageEdit = nullptr;
     // chapter number edit, next to pageEdit; only for HasChapters() docs

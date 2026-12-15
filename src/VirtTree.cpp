@@ -26,6 +26,7 @@ static constexpr int kRowPadDip = 10;
 #else
 static constexpr int kRowPadDip = 6;
 #endif
+static constexpr int kCompactRowPadDip = 4;
 
 struct VirtTree::Guard {
     VirtTree* tree;
@@ -67,6 +68,7 @@ bool VirtTree::Create(HWND parent, WStr className, TreeModel* model, PlatformFon
     if (!host) return false;
     font = initialFont;
     bottomPad = DpiScaleByDpi(DpiGetForHwnd(parent), bottomPaddingDip);
+    rowPadDip = kRowPadDip;
     state.SetModel(model);
     hotItem = TreeModel::kNullItem;
     if (!Measure()) return false;
@@ -170,10 +172,11 @@ void VirtTree::SetBounds(Rect bounds) {
     UpdateBars();
 }
 
-void VirtTree::SetFont(PlatformFont* newFont, int dpi, int bottomPaddingDip) {
+void VirtTree::SetFont(PlatformFont* newFont, int dpi, int bottomPaddingDip, TreeDensity density) {
     font = newFont;
     if (dpi <= 0) dpi = DpiGetForHwnd(host->native);
     bottomPad = DpiScaleByDpi(dpi, bottomPaddingDip);
+    rowPadDip = density == TreeDensity::Compact ? kCompactRowPadDip : kRowPadDip;
     Remeasure(dpi);
 }
 
@@ -482,7 +485,7 @@ bool VirtTree::Measure(int dpi) {
     DpiScope scope(host->native);
     if (dpi <= 0) dpi = DpiGetForHwnd(host->native);
     measureDpi = dpi;
-    state.rowDy = PlatformFontMeasureText(font, StrL("Ag")).dy + DpiScaleByDpi(dpi, kRowPadDip);
+    state.rowDy = PlatformFontMeasureText(font, StrL("Ag")).dy + DpiScaleByDpi(dpi, rowPadDip);
     VecReset(state.rowOffsets);
     metrics.Reset(len(state.nodes));
     return MeasureRows();
@@ -570,7 +573,7 @@ void VirtTree::LayoutRows(int viewport) {
     wrapWidth = viewport;
     state.rowOffsets[0] = 0;
     contentDx = 0;
-    int padding = DpiScaleByDpi(measureDpi, kRowPadDip);
+    int padding = DpiScaleByDpi(measureDpi, rowPadDip);
     // The drawing backend's line can be taller than gdi's, which rowDy is made
     // of: a one-line title keeps the row height every row has, more lines add
     // the backend's lines. Paint lets the last line into the bottom padding.
@@ -823,7 +826,7 @@ void VirtTree::Paint(VirtHostPaintEvent* ev) {
         u32 flags = rtl ? gfxTextRight | gfxTextRtl : gfxTextLeft;
         if (wrapText) {
             flags |= gfxTextWrap;
-            int pad = DpiScaleByDpi(measureDpi, kRowPadDip) / 2;
+            int pad = DpiScaleByDpi(measureDpi, rowPadDip) / 2;
             textRect.y += pad;
             textRect.dy -= pad;
         } else {
@@ -978,7 +981,7 @@ VirtTreeTestRow VirtTree::TestRow(int row) const {
         int textDy = gfx->MeasureWrappedHeight(state.model->Text(info.item), metrics.fonts[node], width);
         delete gfx;
         ReleaseDC(Hwnd(), dc);
-        int pad = DpiScaleByDpi(measureDpi, kRowPadDip) / 2;
+        int pad = DpiScaleByDpi(measureDpi, rowPadDip) / 2;
         info.overflow = textDy - (state.RowHeight(row) - pad);
     }
     return info;

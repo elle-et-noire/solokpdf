@@ -7,6 +7,7 @@ struct El;
 } // namespace gpui
 
 struct MainWindow;
+struct WindowTab;
 struct AIChatProvider;
 struct TabStop;
 struct VirtCtrl;
@@ -38,6 +39,8 @@ void RefreshAIChatSettings(MainWindow* win);
 void AIChatTabClosed(MainWindow* win);
 void AIChatHistoryPageSource(MainWindow* win, Str source);
 #if defined(SOLOKPDF_PDFIUM)
+bool CanAddChatQuote(WindowTab* tab);
+void AddChatQuote(WindowTab* tab, int first, int last, Str text);
 bool AttachChatPdfForTest(MainWindow* win, Str path);
 #endif
 void UpdateAIChatScrollbar(MainWindow* win);

@@ -6,26 +6,27 @@
 
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { cmdId, makePdf, pollUntil, runStandalone, USE_NG, writeAppdata } from "./util.ts";
+import { cmdId, makeOneLinePdf, pollUntil, runStandalone, USE_NG, writeAppdata } from "./util.ts";
 import { chatPdfRows, clickChatSourceButton } from "./ai-chat-ui.ts";
 import { killAndWait, launchControlled, sendCommandSync } from "./win-automation.ts";
 import {
   enumChildWindows,
   ES_MULTILINE,
   getClassName,
+  getControlText,
   getParentWindow,
   getWindowLong,
   getWorkArea,
   GWL_STYLE,
 } from "./winapi.ts";
 
-function chatPanel(frame: number): number {
+function chatInput(frame: number): number {
   let input = 0;
   enumChildWindows(frame, (hwnd) => {
     if (getClassName(hwnd) === "Edit" && getWindowLong(hwnd, GWL_STYLE) & ES_MULTILINE) input = hwnd;
     return !input;
   });
-  return input ? getParentWindow(input) : 0;
+  return input;
 }
 
 const kDpi = 150;
@@ -57,7 +58,8 @@ export async function testit(): Promise<void> {
     `ShowToc = false\nAIChatSidebarDx = ${kChatDx}\nRestoreSession = false\n`,
   );
   const pdf = join(appdata, "a.pdf");
-  writeFileSync(pdf, makePdf(2, 601, 0, 0), "latin1");
+  const quote = "A quote for the question";
+  writeFileSync(pdf, makeOneLinePdf(quote));
   const { proc, client, frame } = await launchControlled(
     ["-appdata", appdata, "-window-pos", `${kFrameDx}x700@0x0`, pdf],
     {
@@ -68,7 +70,8 @@ export async function testit(): Promise<void> {
     await client.waitForRenderIdle();
     await client.setNotificationsEnabled(false);
     sendCommandSync(frame, cmdId("CmdAIChatWithCustomAPI"));
-    const panel = await pollUntil(() => chatPanel(frame), Boolean, { error: "ai-chat-narrow-wrap: no chat panel" });
+    const input = await pollUntil(() => chatInput(frame), Boolean, { error: "ai-chat-narrow-wrap: no chat input" });
+    const panel = getParentWindow(input);
     await clickChatSourceButton(client, panel, "add-pdf");
     await pollUntil(
       async () => (await chatPdfRows(client, panel)).length,
@@ -83,6 +86,13 @@ export async function testit(): Promise<void> {
       { error: (r) => `ai-chat-narrow-wrap: past the ${r.panelDx}px panel: ${r.over.join(", ")}` },
     );
     if (got.panelDx > kChatDx) throw new Error(`ai-chat-narrow-wrap: panel ${got.panelDx}px wide`);
+    sendCommandSync(frame, cmdId("CmdSelectCurrentPage"));
+    sendCommandSync(frame, cmdId("CmdAIChatAddQuote"));
+    await pollUntil(
+      () => getControlText(input),
+      (text) => text.includes(`a.pdf · page 1`) && text.includes(`> ${quote}`),
+      { error: (text) => `The quoted text and page were not added to the draft: ${text}` },
+    );
     console.log(`ai-chat-narrow-wrap: OK (panel ${got.panelDx}px)`);
   } finally {
     await client.quit().catch(() => {});

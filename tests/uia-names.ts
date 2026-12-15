@@ -5,11 +5,12 @@
 //
 // Run: bun tests/uia-names.ts [--no-build]
 
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { waitForHome } from "./control.ts";
 import {
   cmdId,
+  makeMinimalPdf,
   makePdf,
   ROOT,
   runStandalone,
@@ -149,6 +150,27 @@ export async function testit(): Promise<void> {
       // a second tab shows the tab strip
       sendCommandSync(frame, cmdId("CmdNewTab"));
       check("tabs", frame, ["Tabs", "doc.pdf", "New Tab"]);
+    } finally {
+      await client.quit().catch(() => {});
+      client.close();
+      await killAndWait(proc);
+    }
+  }
+  {
+    const titleAppdata = writeAppdata("uia-tab-pdf-titles", "UsePdfTitleInTabs = true\nRestoreSession = false\n");
+    const paths = ["Draft", "Final"].map((folder) => {
+      const dir = join(titleAppdata, folder);
+      mkdirSync(dir, { recursive: true });
+      const file = join(dir, "report.pdf");
+      writeFileSync(file, makeMinimalPdf("Annual Report"));
+      return file;
+    });
+    const { proc, client, frame } = await launchControlled(["-appdata", titleAppdata, ...paths]);
+    try {
+      await client.waitForRenderIdle();
+      sendCommandSync(frame, cmdId("CmdPrevTab"));
+      await client.waitForRenderIdle();
+      check("duplicate PDF tab titles", frame, ["Draft | Annual Report", "Final | Annual Report"]);
     } finally {
       await client.quit().catch(() => {});
       client.close();
