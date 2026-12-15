@@ -1204,12 +1204,15 @@ void CommandPaletteBaseUpdateTheme() {
     wnd->UpdateTheme();
 }
 
-void CommandPaletteOnAnnotationsChanged() {
+void CommandPaletteOnAnnotationsChanged(WindowTab* source) {
     CommandPaletteWnd* wnd = gCommandPaletteWnd;
     if (!wnd || wnd->tabsOnly || !wnd->hwnd || !wnd->win) {
         return;
     }
     if (!IsMainWindowValidAndNotClosing(wnd->win)) {
+        return;
+    }
+    if (source && wnd->win->CurrentTab() != source) {
         return;
     }
     int nPrev = len(wnd->annotations);
@@ -1654,17 +1657,21 @@ void CommandPaletteWnd::CollectToc(MainWindow* mainWin) {
 }
 
 void CommandPaletteWnd::CollectAnnotations(MainWindow* mainWin) {
-    annotations.Reset();
     WindowTab* tab = mainWin ? mainWin->CurrentTab() : nullptr;
     if (!tab) {
+        annotations.Reset();
         return;
     }
     EngineBase* engine = tab->GetEngine();
     if (!EngineSupportsAnnotations(engine)) {
+        annotations.Reset();
         return;
     }
     Vec<Annotation*> annots;
-    EngineMupdfGetLoadedAnnotations(engine, annots);
+    if (!EngineMupdfTryGetLoadedAnnotations(engine, annots)) {
+        return;
+    }
+    annotations.Reset();
     for (Annotation* a : annots) {
         if (!a) {
             continue;

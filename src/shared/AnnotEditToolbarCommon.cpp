@@ -502,13 +502,13 @@ bool SameRectF(RectF a, RectF b) {
     return a.x == b.x && a.y == b.y && a.dx == b.dx && a.dy == b.dy;
 }
 
-void OnAnnotsProgress(WindowTab* tab) {
-    // posted from the load thread: the tab may have closed since
-    if (!IsWindowTabValid(tab) || !IsMainWindowValidAndNotClosing(tab->win)) {
+static void OnAnnotsProgress(WindowTab* tab, u64 loadId) {
+    if (!IsWindowTabValid(tab) || tab->documentLoadId != loadId || !IsMainWindowValidAndNotClosing(tab->win) ||
+        tab->win->CurrentTab() != tab) {
         return;
     }
     RefreshAnnotFilterAnnotations(tab->win);
-    CommandPaletteOnAnnotationsChanged();
+    CommandPaletteOnAnnotationsChanged(tab);
 }
 
 // Dump selected-annotation and loaded-annot count for tests (issue-5933, issue-6023).
@@ -779,7 +779,7 @@ static void AddAnnotPage(Vec<int>& pages, int pageNo, int pageCount) {
 // Pages the background loader should finish first: current page (toolbar page
 // even when visibleRatio is still 0), every page overlapping the viewport, and
 // a context-menu annotation's page.
-void CollectPriorityAnnotPages(WindowTab* tab, Annotation* extra, Vec<int>& pages) {
+static void CollectPriorityAnnotPages(WindowTab* tab, Annotation* extra, Vec<int>& pages) {
     VecReset(pages);
     if (!tab) {
         return;
@@ -812,15 +812,13 @@ void StartLoadingAnnotationsForUi(WindowTab* tab) {
         return;
     }
     EngineBase* engine = dm->GetEngine();
-    if (!EngineSupportsAnnotations(engine) || !engine->MayHaveAnnotations()) {
+    if (!EngineSupportsAnnotations(engine) || engine->annotScanState != AnnotScanState::Idle ||
+        !engine->MayHaveAnnotations()) {
         return;
     }
     Vec<int> firstPages;
     CollectPriorityAnnotPages(tab, tab->selectedAnnotation, firstPages);
-    for (int pageNo : firstPages) {
-        EngineMupdfLoadAnnotsForPage(engine, pageNo);
-    }
-    EngineMupdfStartLoadAllAnnotations(engine, firstPages, MkFunc0(OnAnnotsProgress, tab));
+    EngineMupdfStartLoadAllAnnotations(engine, firstPages, tab->documentLoadId, MkFunc1(OnAnnotsProgress, tab));
 }
 
 // how wide the stroke of an ink annotation is, from the Thickness slider of

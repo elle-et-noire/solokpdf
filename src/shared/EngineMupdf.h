@@ -233,11 +233,6 @@ class EngineMupdf : public EngineBase {
     bool headingTocStarted = false;
     bool headingTocDone = false;
     bool headingTocGenerated = false;
-    AtomicInt annotLoadCancel = 0;
-    bool annotLoadStarted = false;
-    bool annotLoadDone = false;
-    Func0 annotLoadDoneCb;
-    Vec<int> annotLoadFirstPages;
     TocItem* pendingHeadingToc = nullptr;
     int pendingHeadingTocIdCounter = 0;
 

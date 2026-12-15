@@ -75,7 +75,6 @@ void CollectAnnotationHoverRows(Annotation* annot, AnnotationHoverRows& rows);
 Color AnnotationHoverBg();
 Color AnnotationHoverText();
 bool SameRectF(RectF a, RectF b);
-void OnAnnotsProgress(WindowTab* tab);
 TempStr ColorDumpTemp(PdfColor c);
 
 Color PdfToWinColor(PdfColor c);
@@ -86,7 +85,6 @@ PdfColor OpaquePdfColor(PdfColor c);
 void CollectItems(Annotation* annot, Vec<AnnotEditItem>& out);
 TempStr ChipLabelTemp(const AnnotEditItem& item);
 void ScheduleShowSelectedAnnotationView(WindowTab* tab);
-void CollectPriorityAnnotPages(WindowTab* tab, Annotation* extra, Vec<int>& pages);
 
 // implemented by each app
 void ShowSelectedAnnotationView(WindowTab* tab);

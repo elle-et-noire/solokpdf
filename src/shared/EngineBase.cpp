@@ -1790,11 +1790,15 @@ int EngineBase::TextGeneration() {
 
 // The UI thread's switch; an engine's annotation editor draws some of its pages (PDFium).
 void EngineBase::SetHideAnnotations(bool hide) {
-    hideAnnotations = hide;
+    AtomicBoolSet(&hideAnnotations, hide);
     EngineBase* editor = HasAnnotationEditor() ? AnnotationEditor(EditorLoad::IfLoaded) : nullptr;
     if (editor && editor != this) {
-        editor->hideAnnotations = hide;
+        AtomicBoolSet(&editor->hideAnnotations, hide);
     }
+}
+
+bool EngineBase::AnnotationsHidden() const {
+    return AtomicBoolGet(&hideAnnotations);
 }
 
 // number of pages the loaded document contains. Comes from the chapter table

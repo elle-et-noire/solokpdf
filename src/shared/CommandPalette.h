@@ -39,7 +39,7 @@ WindowTab* CommandPaletteHighlightedTab(MainWindow* win);
 void PaletteCollectTabs(MainWindow* win, bool mru, Vec<WindowTab*>& out, int& currTabIdx);
 
 // the document's annotations changed: the `*` list is stale
-void CommandPaletteOnAnnotationsChanged();
+void CommandPaletteOnAnnotationsChanged(WindowTab* source = nullptr);
 void CommandPaletteOnSettingsReloaded();
 TempStr CommandPaletteStateTemp(int* exitCodeOut);
 

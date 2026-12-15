@@ -9,6 +9,16 @@ struct IPageDestination;
 struct TocItem;
 struct PropValue;
 struct PageTextCache;
+struct AnnotScan;
+
+enum class AnnotScanState {
+    Idle,
+    Running,
+    Stopping,
+    Paused,
+    Complete,
+    Failed
+};
 struct PdfRenderSource;
 enum class DocProp : u8;
 enum class WidgetCursorKind;
@@ -614,6 +624,9 @@ class EngineBase {
 
     Arena* arena = nullptr;
     AtomicRefCount refCount = 1; // starts life as acquired
+    // UI-thread state. The active scan owns a reference to this engine.
+    AnnotScan* annotScan = nullptr;
+    AnnotScanState annotScanState = AnnotScanState::Idle;
     // the default file extension for a document like
     // the currently loaded one (e.g. L".pdf")
     Str defaultExt;
@@ -637,7 +650,6 @@ class EngineBase {
     // (e.g. after a content edit); holders compare it before using a pointer
     AtomicInt elementsGeneration = 0;
     int logicalPageCount = 0;
-    bool hideAnnotations = false;
     bool disableAntiAlias = false;
     bool disableAutoLinks = false;
     int pageCount = -1;
@@ -734,6 +746,7 @@ class EngineBase {
     void InvalidateAllText();
     int TextGeneration();
     void SetHideAnnotations(bool hide);
+    bool AnnotationsHidden() const;
     virtual void ReleaseThreadContext() {}
     // pages where clipping doesn't help are rendered in larger tiles
     virtual bool HasClipOptimizations(int /*pageNo*/) { return false; }
@@ -812,6 +825,8 @@ class EngineBase {
 
   protected:
     virtual ~EngineBase();
+
+    mutable AtomicBool hideAnnotations = 0;
 
     void SetPageCountFromChapters();
 

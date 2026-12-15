@@ -2848,8 +2848,14 @@ class EnginePdfium : public EngineBase {
             return nullptr;
         }
         // it draws pages an applied redaction rewrote; SetHideAnnotations keeps this in step
-        res->hideAnnotations = hideAnnotations;
+        bool hidden = AnnotationsHidden();
+        res->SetHideAnnotations(hidden);
         InterlockedExchangePointer((void* volatile*)&editor, res);
+        // A toolbar toggle can race the worker that publishes the editor.
+        while (hidden != AnnotationsHidden()) {
+            hidden = AnnotationsHidden();
+            res->SetHideAnnotations(hidden);
+        }
         return res;
     }
 
@@ -3138,7 +3144,7 @@ class EnginePdfium : public EngineBase {
             }
             profile.Mark(StrL("draw"));
             // FPDF_ANNOT draws every annotation but form field widgets, which only this draws
-            if (drawForm && drawAnnots && !hideAnnotations && status == FPDF_RENDER_DONE &&
+            if (drawForm && drawAnnots && !AnnotationsHidden() && status == FPDF_RENDER_DONE &&
                 !AtomicIntGet(&cookie->aborted)) {
                 gPdfium.FPDF_FFLDraw(drawForm, bmp, page, -(int)x, -(int)y, dx, dy, rotation, flags);
                 TestRenderPark(RenderPark::Widgets, args.pageNo, PdfiumCookie::IsCanceled,
@@ -3263,7 +3269,7 @@ class EnginePdfium : public EngineBase {
         // read once: a tile must not get annotations from both engines
         EngineBase* annotEditor = AnnotationEditor(EditorLoad::IfLoaded);
         PdfRenderParts parts =
-            !hideAnnotations && !annotEditor ? PdfRenderParts::ContentsAndAnnotations : PdfRenderParts::Contents;
+            !AnnotationsHidden() && !annotEditor ? PdfRenderParts::ContentsAndAnnotations : PdfRenderParts::Contents;
         PageDrawResult result = DrawPage(args, pixmap, x, y, full, parts, cookie, profile);
         if (result.status == DrawStatus::NeedsMupdf) {
             result = DrawMupdf(args, pixmap, x, y, full, parts, cookie, profile);
@@ -3291,7 +3297,7 @@ class EnginePdfium : public EngineBase {
         }
         pixmap->xres = pixmap->yres = args.zoom * fileDPI;
         profile.Mark(StrL("alpha"));
-        if (annotEditor && !hideAnnotations) {
+        if (annotEditor && !AnnotationsHidden()) {
             float m[6];
             TileMatrix(args.pageNo, args.zoom, args.rotation, x, y, full, m);
             bool drawn = EngineMupdfDrawAnnotations(annotEditor, args.pageNo, m, pixmap, args.target, args.darkProfile,

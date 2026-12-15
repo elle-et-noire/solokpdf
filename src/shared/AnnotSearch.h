@@ -57,5 +57,4 @@ void SetAnnotListText(AnnotListFilter&, Str text);
 Color AnnotListColor(Annotation*);
 bool AnnotListHasColor(const AnnotListFilter&, Color);
 void ToggleAnnotListColor(AnnotListFilter&, Color);
-bool AnnotListMatches(const AnnotListFilter&, Annotation*, Str quote);
 void SortAnnotsByPosition(Vec<Annotation*>&);

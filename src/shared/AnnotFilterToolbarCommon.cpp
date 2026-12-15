@@ -33,17 +33,6 @@ WindowTab* FilterTab(AnnotFilterToolbarBase* f) {
     return f && f->win ? f->win->CurrentTab() : nullptr;
 }
 
-void LoadAnnotations(AnnotFilterToolbarBase* f) {
-    VecReset(f->annotations);
-    WindowTab* tab = FilterTab(f);
-    DisplayModel* dm = tab ? tab->AsFixed() : nullptr;
-    EngineBase* engine = dm ? dm->GetEngine() : nullptr;
-    if (!engine) {
-        return;
-    }
-    EngineMupdfGetLoadedAnnotations(engine, f->annotations);
-}
-
 Annotation* VisibleAnnotAt(AnnotFilterToolbarBase* f, int idx) {
     if (!f || !VecIsValidIndex(f->visibleAnnots, idx)) {
         return nullptr;

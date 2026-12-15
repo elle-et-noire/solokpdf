@@ -46,6 +46,8 @@ Right-click a thumbnail to go to its page, add or remove a favorite, save the pa
 
 The Annotations view lists every annotation as a card, in reading order: its color, type, page, marked text and comment.
 
+Cards appear as their pages are indexed. You can search the cards already shown, choose **Stop annotation scan**, or continue with **Resume annotation scan**.
+
 - Open it with **Tools → Annotations → Find Annotation** or its view icon.
 - Click a card to go to the annotation and select it.
 - Click the comment, or press `F2`, to edit it in place. `Enter` commits, `Shift + Enter` adds a line, `Esc` reverts.

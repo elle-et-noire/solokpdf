@@ -242,18 +242,9 @@ void ToggleAnnotListColor(AnnotListFilter& f, Color col) {
     VecAppend(f.colors, col);
 }
 
-bool AnnotListMatches(const AnnotListFilter& f, Annotation* annot, Str quote) {
-    if (!annot) {
-        return false;
-    }
-    if (len(f.colors) > 0 && !AnnotListHasColor(f, AnnotListColor(annot))) {
-        return false;
-    }
-    return AnnotMatchesFieldsQuote(Author(annot), Contents(annot), quote, Type(annot), f.match);
-}
-
 struct AnnotPos {
     Annotation* annot;
+    RectF bounds;
     int idx;
 };
 
@@ -263,8 +254,8 @@ static int CmpAnnotPos(const AnnotPos* a, const AnnotPos* b) {
     if (pa != pb) {
         return pa < pb ? -1 : 1;
     }
-    RectF ra = GetBounds(a->annot);
-    RectF rb = GetBounds(b->annot);
+    RectF ra = a->bounds;
+    RectF rb = b->bounds;
     if (ra.y != rb.y) {
         return ra.y < rb.y ? -1 : 1;
     }
@@ -278,7 +269,7 @@ static int CmpAnnotPos(const AnnotPos* a, const AnnotPos* b) {
 void SortAnnotsByPosition(Vec<Annotation*>& annots) {
     Vec<AnnotPos> pos;
     for (int i = 0; i < len(annots); i++) {
-        VecAppend(pos, AnnotPos{annots[i], i});
+        VecAppend(pos, AnnotPos{annots[i], GetBounds(annots[i]), i});
     }
     VecSort(pos, CmpAnnotPos);
     for (int i = 0; i < len(pos); i++) {

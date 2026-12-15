@@ -75,6 +75,7 @@ constexpr int kDotGap = 8;
 constexpr UINT_PTR kQuoteTimerId = 0x4154;
 constexpr UINT kQuoteRetryMs = 150;
 constexpr int kMaxPendingQuotePages = 4;
+constexpr int kQuotesPerTick = 24;
 
 // an item of the context menu that the shared list menu doesn't have
 constexpr int kMenuGoToPage = 100;
@@ -92,11 +93,14 @@ struct AnnotCard {
     // the text under a markup's quads
     Str quote;
     bool quotePending = false;
+    Vec<RectF> quads;
+    Str author;
     // Contents() as measured, to see when it changes
     Str comment;
     Color color = kColorUnset;
     ~AnnotCard() {
         str::Free(quote);
+        str::Free(author);
         str::Free(comment);
     }
 };
@@ -142,6 +146,8 @@ struct AnnotColorDots : VirtCtrl {
 struct AnnotFilterToolbar : AnnotFilterToolbarBase {
     Edit* searchEdit = nullptr;
     AnnotColorDots* dots = nullptr;
+    VirtButton* scanButton = nullptr;
+    ILayout* scanRow = nullptr;
     // owns the cards' model
     AnnotCardsList* list = nullptr;
     ILayout* dotsRow = nullptr;
@@ -154,6 +160,9 @@ struct AnnotFilterToolbar : AnnotFilterToolbarBase {
     WindowTab* loadedTab = nullptr;
     u64 loadedId = 0;
     bool stale = true;
+    bool retryCards = false;
+    bool quotesPaused = false;
+    int pendingQuotes = 0;
     // the comment being edited in place
     Edit* commentEdit = nullptr;
     AnnotationTarget editTarget;
@@ -162,8 +171,9 @@ struct AnnotFilterToolbar : AnnotFilterToolbarBase {
     int dpi = 96;
 };
 
-static void ReloadCards(AnnotFilterToolbar* f);
+static void ReloadCards(AnnotFilterToolbar* f, ListViewport viewport);
 static void ApplyFilter(AnnotFilterToolbar* f, ListViewport viewport);
+static void UpdateScanButton(AnnotFilterToolbar* f);
 static void MeasureCards(AnnotFilterToolbar* f);
 static void PlaceCommentEdit(AnnotFilterToolbar* f);
 static void EndCommentEdit(AnnotFilterToolbar* f, bool accept);
@@ -252,14 +262,14 @@ static bool GlyphInQuads(Rect glyph, const Vec<RectF>& quads) {
 // The text a markup marks, from the page text the engine extracted in the
 // background: reading the list never extracts on this thread. pending: the
 // page's text isn't there yet
-static TempStr MarkedTextTemp(EngineBase* engine, Annotation* annot, bool& pending) {
+static TempStr MarkedTextTemp(EngineBase* engine, AnnotCard* card, bool& pending) {
     pending = false;
-    if (!engine || !AnnotationIsTextMarkup(Type(annot))) {
+    if (!engine || len(card->quads) == 0) {
         return {};
     }
     int textLen = 0;
     Rect* coords = nullptr;
-    PageHit<Str> hit = engine->CachedTextForPage(PageNo(annot), &textLen, &coords);
+    PageHit<Str> hit = engine->CachedTextForPage(PageNo(card->annot), &textLen, &coords);
     if (hit.busy) {
         pending = true;
         return {};
@@ -268,7 +278,6 @@ static TempStr MarkedTextTemp(EngineBase* engine, Annotation* annot, bool& pendi
     if (len(text) == 0 || !coords) {
         return {};
     }
-    Vec<RectF> quads = GetQuadPointsAsRect(annot);
     str::Builder out;
     int byteIdx = 0;
     for (int i = 0; i < textLen && byteIdx < len(text); i++) {
@@ -282,7 +291,7 @@ static TempStr MarkedTextTemp(EngineBase* engine, Annotation* annot, bool& pendi
             }
             continue;
         }
-        if (GlyphInQuads(coords[i], quads)) {
+        if (GlyphInQuads(coords[i], card->quads)) {
             out.Append(Str(text.s + start, byteIdx - start));
         }
     }
@@ -299,12 +308,32 @@ static void CALLBACK QuoteTimerProc(HWND hwnd, UINT, UINT_PTR id, DWORD) {
     }
 }
 
+static void ScheduleCardRetry(AnnotFilterToolbar* f) {
+    if (auto* panel = f->win->sidebarPanel) {
+        SetTimer(panel->hwnd, kQuoteTimerId, kQuoteRetryMs, QuoteTimerProc);
+    }
+}
+
+static void StopCardRetry(AnnotFilterToolbar* f) {
+    if (auto* panel = f->win->sidebarPanel) {
+        KillTimer(panel->hwnd, kQuoteTimerId);
+    }
+}
+
 // fills the quotes whose page text is ready; asks for at most
 // kMaxPendingQuotePages pages at a time. Returns whether any changed
 static bool FillQuotes(AnnotFilterToolbar* f) {
+    if (f->quotesPaused || f->pendingQuotes == 0) {
+        return false;
+    }
     EngineBase* engine = TabEngine(FilterTab(f));
+    if (!engine || engine->annotScanState == AnnotScanState::Stopping ||
+        engine->annotScanState == AnnotScanState::Paused) {
+        return false;
+    }
     Vec<int> pendingPages;
     bool changed = false;
+    int checked = 0;
     for (AnnotCard* card : f->cards) {
         if (!card->quotePending) {
             continue;
@@ -315,7 +344,7 @@ static bool FillQuotes(AnnotFilterToolbar* f) {
             continue;
         }
         bool pending = false;
-        TempStr quote = waiting ? TempStr{} : MarkedTextTemp(engine, card->annot, pending);
+        TempStr quote = waiting ? TempStr{} : MarkedTextTemp(engine, card, pending);
         if (waiting || pending) {
             if (!waiting) {
                 VecAppend(pendingPages, pageNo);
@@ -323,16 +352,15 @@ static bool FillQuotes(AnnotFilterToolbar* f) {
             continue;
         }
         card->quotePending = false;
+        f->pendingQuotes--;
         str::ReplaceWithCopy(&card->quote, quote);
         changed = true;
+        if (++checked == kQuotesPerTick) {
+            break;
+        }
     }
-    SidebarPanel* panel = f->win->sidebarPanel;
-    bool anyPending = false;
-    for (AnnotCard* card : f->cards) {
-        anyPending = anyPending || card->quotePending;
-    }
-    if (anyPending && panel) {
-        SetTimer(panel->hwnd, kQuoteTimerId, kQuoteRetryMs, QuoteTimerProc);
+    if (f->pendingQuotes) {
+        ScheduleCardRetry(f);
     }
     return changed;
 }
@@ -340,6 +368,14 @@ static bool FillQuotes(AnnotFilterToolbar* f) {
 static void PostedQuoteRetry(MainWindow* win) {
     AnnotFilterToolbar* f = IsMainWindowValidAndNotClosing(win) ? win->annotFilterToolbar : nullptr;
     if (!f || !IsViewShown(f)) {
+        return;
+    }
+    WindowTab* tab = FilterTab(f);
+    if (tab != f->loadedTab || (tab && tab->documentLoadId != f->loadedId)) {
+        return;
+    }
+    if (f->retryCards) {
+        ReloadCards(f, ListViewport::Keep);
         return;
     }
     if (FillQuotes(f)) {
@@ -354,34 +390,46 @@ static void FreeCards(AnnotFilterToolbar* f) {
     VecReset(f->visibleCards);
     VecReset(f->annotations);
     VecReset(f->visibleAnnots);
+    f->pendingQuotes = 0;
 }
 
-// re-reads the annotations the engine has loaded; never loads the editor
-static void ReloadCards(AnnotFilterToolbar* f) {
-    WindowTab* tab = FilterTab(f);
+static void ReadCards(AnnotFilterToolbar* f, Vec<Annotation*>* loaded) {
     FreeCards(f);
-    f->loadedTab = tab;
-    f->loadedId = tab ? tab->documentLoadId : 0;
-    f->stale = false;
     Vec<Annotation*> all;
-    LoadAnnotations(f);
-    for (Annotation* annot : f->annotations) {
+    for (Annotation* annot : *loaded) {
         if (IsListedAnnot(annot)) {
             VecAppend(all, annot);
         }
     }
     SortAnnotsByPosition(all);
-    VecReset(f->annotations);
     VecAppendVec(f->annotations, all);
     for (Annotation* annot : f->annotations) {
         auto* card = new AnnotCard();
         card->annot = annot;
-        card->quotePending = AnnotationIsTextMarkup(Type(annot));
+        if (AnnotationIsTextMarkup(Type(annot))) {
+            card->quads = GetQuadPointsAsRect(annot);
+            card->quotePending = len(card->quads) > 0;
+            f->pendingQuotes += card->quotePending;
+        }
+        card->author = str::Dup(Author(annot));
         card->comment = str::Dup(Contents(annot));
         card->color = AnnotListColor(annot);
         VecAppend(f->cards, card);
     }
+}
+
+// Keep the reader's current cards while a worker holds the annotation locks.
+static void ReloadCards(AnnotFilterToolbar* f, ListViewport viewport) {
+    EngineBase* engine = TabEngine(FilterTab(f));
+    f->retryCards = !EngineMupdfVisitAnnots(engine, MkFunc1(ReadCards, f));
+    if (f->retryCards) {
+        ScheduleCardRetry(f);
+        UpdateScanButton(f);
+        return;
+    }
+    f->stale = false;
     FillQuotes(f);
+    ApplyFilter(f, viewport);
 }
 
 // the colors in use, in the order their first annotations appear
@@ -414,6 +462,60 @@ static Annotation* SelectedAnnot(AnnotFilterToolbar* f) {
     return tab ? tab->selectedAnnotation : nullptr;
 }
 
+static AnnotScanState CurrentScan(AnnotFilterToolbar* f) {
+    auto* engine = TabEngine(FilterTab(f));
+    return engine ? engine->annotScanState : AnnotScanState::Idle;
+}
+
+static void UpdateScanButton(AnnotFilterToolbar* f) {
+    AnnotScanState scan = CurrentScan(f);
+    Str label;
+    if (scan == AnnotScanState::Stopping) {
+        label = Tr("Stopping annotation scan…");
+    } else if (scan == AnnotScanState::Paused || f->quotesPaused) {
+        label = Tr("Resume annotation scan");
+    } else if (scan == AnnotScanState::Failed) {
+        label = Tr("Retry annotation scan");
+    } else if (scan == AnnotScanState::Running || f->pendingQuotes) {
+        label = Tr("Stop annotation scan");
+    }
+    bool shown = label && IsViewShown(f);
+    Visibility vis = shown ? Visibility::Visible : Visibility::Collapse;
+    auto* button = f->scanButton;
+    button->SetIsEnabled(scan != AnnotScanState::Stopping);
+    if (str::Eq(button->s, label) && f->scanRow->GetVisibility() == vis) {
+        return;
+    }
+    button->SetText(label);
+    button->SetIsVisible(shown);
+    f->scanRow->SetVisibility(vis);
+    RelayoutSidebarPanel(f->win->sidebarPanel);
+}
+
+static void ToggleScan(AnnotFilterToolbar* f) {
+    WindowTab* tab = FilterTab(f);
+    auto* engine = TabEngine(tab);
+    if (!engine || !IsViewShown(f) || engine->annotScanState == AnnotScanState::Stopping) {
+        return;
+    }
+    AnnotScanState scan = engine->annotScanState;
+    if (scan == AnnotScanState::Paused || scan == AnnotScanState::Failed || f->quotesPaused) {
+        f->quotesPaused = false;
+        if (scan == AnnotScanState::Paused || scan == AnnotScanState::Failed) {
+            engine->annotScanState = AnnotScanState::Idle;
+            StartLoadingAnnotationsForUi(tab);
+        }
+        ReloadCards(f, ListViewport::Keep);
+    } else if (scan == AnnotScanState::Running || f->pendingQuotes) {
+        EngineMupdfCancelLoadAllAnnotations(engine);
+        StopCardRetry(f);
+        f->retryCards = false;
+        f->quotesPaused = true;
+    }
+    UpdateScanButton(f);
+    f->list->Invalidate();
+}
+
 // runs the filter, keeping the selected cards and, with Keep, the scroll position
 static void ApplyFilter(AnnotFilterToolbar* f, ListViewport viewport) {
     AnnotCardsList* lb = f->list;
@@ -431,7 +533,10 @@ static void ApplyFilter(AnnotFilterToolbar* f, ListViewport viewport) {
     VecReset(f->visibleCards);
     VecReset(f->visibleAnnots);
     for (AnnotCard* card : f->cards) {
-        if (AnnotListMatches(f->filter, card->annot, card->quote)) {
+        if (len(f->filter.colors) > 0 && !AnnotListHasColor(f->filter, card->color)) {
+            continue;
+        }
+        if (AnnotMatchesFieldsQuote(card->author, card->comment, card->quote, Type(card->annot), f->filter.match)) {
             VecAppend(f->visibleCards, card);
             VecAppend(f->visibleAnnots, card->annot);
         }
@@ -456,6 +561,7 @@ static void ApplyFilter(AnnotFilterToolbar* f, ListViewport viewport) {
         lb->ScrollTo(scrollY);
     }
     EditSetCueText(f->searchEdit, fmt(Tr("Search %d annotations").s, len(f->cards)));
+    UpdateScanButton(f);
     PlaceCommentEdit(f);
     lb->Invalidate();
 }
@@ -465,13 +571,24 @@ static void ApplyFilter(AnnotFilterToolbar* f, ListViewport viewport) {
 static void EnsureCardsLoaded(AnnotFilterToolbar* f) {
     WindowTab* tab = FilterTab(f);
     u64 loadId = tab ? tab->documentLoadId : 0;
-    if (!f->stale && f->loadedTab == tab && f->loadedId == loadId) {
+    if (f->loadedTab == tab && f->loadedId == loadId) {
+        if (f->stale && !f->quotesPaused) {
+            ReloadCards(f, ListViewport::Keep);
+        } else if (FillQuotes(f)) {
+            ApplyFilter(f, ListViewport::Keep);
+        }
+        UpdateScanButton(f);
         return;
     }
     EndCommentEdit(f, true);
+    StopCardRetry(f);
+    FreeCards(f);
+    f->loadedTab = tab;
+    f->loadedId = loadId;
+    f->quotesPaused = false;
+    f->list->SetModel(f->list->model);
     StartLoadingAnnotationsForUi(tab);
-    ReloadCards(f);
-    ApplyFilter(f, ListViewport::Reset);
+    ReloadCards(f, ListViewport::Reset);
 }
 
 //--- the cards' layout
@@ -628,11 +745,15 @@ void AnnotCardsList::Paint(VirtPaintCtx& ctx) {
         return;
     }
     Str msg = len(f->cards) > 0 ? Tr("No matching annotations") : Tr("No annotations");
-    for (AnnotCard* card : f->cards) {
-        if (card->quotePending) {
-            msg = Tr("Searching annotation text…");
-            break;
-        }
+    AnnotScanState scan = CurrentScan(f);
+    if (f->quotesPaused || scan == AnnotScanState::Paused || scan == AnnotScanState::Stopping) {
+        msg = Tr("Annotation scan incomplete");
+    } else if (scan == AnnotScanState::Failed) {
+        msg = Tr("Could not read annotations");
+    } else if (scan == AnnotScanState::Running || f->retryCards) {
+        msg = Tr("Loading annotations…");
+    } else if (f->pendingQuotes) {
+        msg = Tr("Searching annotation text…");
     }
     Rect r = ctx.content;
     r.dy = std::min(r.dy, DpiScaleByDpi(dpi, 48));
@@ -1178,6 +1299,10 @@ static void OnSearchTextChanged(AnnotFilterToolbar* f) {
     ApplyFilter(f, ListViewport::Reset);
 }
 
+static void OnScanClick(AnnotFilterToolbar* f, VirtMouseEvent*) {
+    ToggleScan(f);
+}
+
 // Down moves into the cards; Esc clears the search, then leaves for the document
 static LRESULT CALLBACK WndProcAnnotSearch(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR data) {
     auto* f = (AnnotFilterToolbar*)data;
@@ -1258,6 +1383,13 @@ void CreateAnnotsView(MainWindow* win) {
     f->dotsRow = PadSidebarItem(f->dots, parent);
     f->dotsRow->SetVisibility(Visibility::Collapse);
     vbox->AddChild(f->dotsRow);
+    f->scanButton = new VirtButton({}, lb->font);
+    f->scanButton->ctrlSurface = CtrlSurface::Chrome;
+    f->scanButton->onClick = MkFunc1(OnScanClick, f);
+    f->scanButton->SetIsVisible(false);
+    f->scanRow = PadSidebarItem(f->scanButton, parent);
+    f->scanRow->SetVisibility(Visibility::Collapse);
+    vbox->AddChild(f->scanRow);
     vbox->AddChild(lb, 1);
     f->layout = vbox;
     AnnotsViewColorsAndDpi(win, f->dpi);
@@ -1291,6 +1423,7 @@ void AnnotsViewColorsAndDpi(MainWindow* win, int dpi) {
     f->dpi = dpi;
     AnnotCardsList* lb = f->list;
     lb->font = GetAppFontForDpi(dpi);
+    f->scanButton->font = lb->font;
     lb->dpi = dpi;
     lb->SetColor(kColListText, ThemeWindowTextColor());
     lb->SetColor(kColListBg, ThemeChromeColor());
@@ -1317,6 +1450,9 @@ void UpdateAnnotsView(MainWindow* win, bool shown) {
     f->dots->SetIsVisible(shown);
     if (!shown) {
         EndCommentEdit(f, true);
+        StopCardRetry(f);
+        f->scanButton->SetIsVisible(false);
+        f->scanRow->SetVisibility(Visibility::Collapse);
         return;
     }
     EnsureCardsLoaded(f);
@@ -1363,17 +1499,13 @@ bool IsFloatingAnnotListVisible(MainWindow* win) {
 }
 
 // the selection on the page, a changed comment or color, a theme
-void UpdateAnnotFilterToolbar(MainWindow* win) {
-    AnnotFilterToolbar* f = win ? win->annotFilterToolbar : nullptr;
-    if (!f || !IsViewShown(f) || win->isBeingClosed) {
-        return;
-    }
-    if (FilterTab(f) != f->loadedTab) {
-        EnsureCardsLoaded(f);
-        return;
-    }
+struct CardChanges {
+    AnnotFilterToolbar* view;
     bool changed = false;
-    for (AnnotCard* card : f->cards) {
+};
+
+static void ReadCardChanges(CardChanges* changes, Vec<Annotation*>*) {
+    for (AnnotCard* card : changes->view->cards) {
         if (!AnnotationIsLive(card->annot)) {
             continue;
         }
@@ -1382,15 +1514,33 @@ void UpdateAnnotFilterToolbar(MainWindow* win) {
         if (!str::Eq(comment, card->comment) || color != card->color) {
             str::ReplaceWithCopy(&card->comment, comment);
             card->color = color;
-            changed = true;
+            changes->changed = true;
         }
+    }
+}
+
+void UpdateAnnotFilterToolbar(MainWindow* win) {
+    AnnotFilterToolbar* f = win ? win->annotFilterToolbar : nullptr;
+    if (!f || !IsViewShown(f) || win->isBeingClosed) {
+        return;
+    }
+    WindowTab* tab = FilterTab(f);
+    if (tab != f->loadedTab || (tab && tab->documentLoadId != f->loadedId)) {
+        EnsureCardsLoaded(f);
+        return;
+    }
+    CardChanges changes{f};
+    if (len(f->cards) > 0 && !EngineMupdfVisitAnnots(TabEngine(tab), MkFunc1(ReadCardChanges, &changes)) &&
+        !f->quotesPaused) {
+        f->retryCards = true;
+        ScheduleCardRetry(f);
     }
     AnnotCardsList* lb = f->list;
     Annotation* sel = SelectedAnnot(f);
     int idx = sel ? VecFind(f->visibleAnnots, sel) : -1;
     bool caretMoved = idx >= 0 && lb->GetCurrentSelection() != idx;
     // a move or a resize changes neither: it repaints only
-    if (!changed && !caretMoved) {
+    if (!changes.changed && !caretMoved) {
         lb->Invalidate();
         return;
     }
@@ -1408,9 +1558,12 @@ void ClearAnnotFilterAnnotations(MainWindow* win) {
         return;
     }
     EndCommentEdit(f, false);
+    StopCardRetry(f);
     FreeCards(f);
     f->loadedTab = nullptr;
     f->stale = true;
+    f->retryCards = false;
+    f->quotesPaused = false;
     f->list->SetModel(f->list->model);
     f->list->Invalidate();
     PostForWindow(win, PostedRefreshAnnots, "RefreshAnnotFilterAnnots");
@@ -1422,13 +1575,22 @@ void RefreshAnnotFilterAnnotations(MainWindow* win) {
     if (!f) {
         return;
     }
-    f->stale = true;
     if (!IsViewShown(f)) {
+        f->stale = true;
+        return;
+    }
+    WindowTab* tab = FilterTab(f);
+    if (tab != f->loadedTab || (tab && tab->documentLoadId != f->loadedId)) {
+        EnsureCardsLoaded(f);
+        return;
+    }
+    if (f->quotesPaused) {
+        UpdateScanButton(f);
+        f->list->Invalidate();
         return;
     }
     // an edit in progress keeps its card: it is found by editTarget
-    ReloadCards(f);
-    ApplyFilter(f, ListViewport::Keep);
+    ReloadCards(f, ListViewport::Keep);
 }
 
 void DeleteAnnotFilterToolbar(MainWindow* win) {
@@ -1441,6 +1603,7 @@ void DeleteAnnotFilterToolbar(MainWindow* win) {
         f->commentEdit = nullptr;
         delete edit;
     }
+    StopCardRetry(f);
     FreeCards(f);
     // the layout owns the search box, the dots and the list, which owns the model
     delete f->layout;
@@ -1488,6 +1651,8 @@ void AnnotFilterTestAction(MainWindow* win, Str action, int arg, int) {
     } else if (str::EqI(action, StrL("color")) && arg >= 0 && arg < len(f->dots->colors)) {
         ToggleAnnotListColor(f->filter, f->dots->colors[arg]);
         ApplyFilter(f, ListViewport::Reset);
+    } else if (str::EqI(action, StrL("scan"))) {
+        ToggleScan(f);
     }
 }
 
@@ -1503,10 +1668,10 @@ TempStr AnnotFilterToolbarStateTemp(MainWindow* win) {
     HWND edit = f->commentEdit ? f->commentEdit->hwnd : nullptr;
     out.Append(
         fmt("annotFilter sidebarVisible=%d nAll=%d nVisible=%d sel=%d nSel=%d panel=%d search=%d "
-            "searchFocused=%d commentEdit=%d stale=%d\n",
+            "searchFocused=%d commentEdit=%d stale=%d pendingQuotes=%d scanButton=%s\n",
             shown ? 1 : 0, len(f->cards), len(f->visibleCards), lb->GetCurrentSelection(), lb->SelectedCount(),
             (int)(intptr_t)panel, (int)(intptr_t)f->searchEdit->hwnd, f->searchEdit->IsFocused() ? 1 : 0,
-            (int)(intptr_t)edit, f->stale ? 1 : 0));
+            (int)(intptr_t)edit, f->stale ? 1 : 0, f->pendingQuotes, f->scanButton->s));
     if (!shown) {
         return ToStrTemp(out);
     }

@@ -189,15 +189,6 @@ void EngineMupdfCancelHeadingToc(EngineBase* engine) {
     e->headingTocDoneCb = {};
 }
 
-void EngineMupdfCancelLoadAllAnnotations(EngineBase* engine) {
-    EngineMupdf* e = AnnotEngineMupdf(engine, EditorLoad::IfLoaded);
-    if (!e) {
-        return;
-    }
-    // the load thread reads annotLoadDoneCb: leave it alone, the flag is enough
-    AtomicIntSet(&e->annotLoadCancel, 1);
-}
-
 // lets the UI ask without pulling in mupdf headers (declared in EngineAll.h)
 Str EngineEbookFontUnavailable(EngineBase* engine) {
     EngineMupdf* e = AsEngineMupdf(engine);
@@ -9337,7 +9328,7 @@ Pixmap* EngineMupdf::RenderPage(RenderPageArgs& args) {
     CadMinLineWidthScope cadMinLineWidth(ctx, zoom, CadEnhanceActive(), cadHairlineVector);
 
     // Only normal View rendering shares this display list.
-    bool useCache = (args.target == RenderTarget::View) && !hideAnnotations;
+    bool useCache = (args.target == RenderTarget::View) && !AnnotationsHidden();
 
     fz_rect pRect;
     fz_matrix ctm;
@@ -9478,7 +9469,7 @@ Pixmap* EngineMupdf::RenderPage(RenderPageArgs& args) {
                 fz_enable_device_hints(ctx, dev, FZ_DONT_INTERPOLATE_IMAGES);
             }
             dev = PdfDrawWrap(ctx, dev, args.darkProfile, ctm, ibounds);
-            if (hideAnnotations) {
+            if (AnnotationsHidden()) {
                 pdf_run_page_contents_with_usage(ctx, pdfpage, dev, fz_identity, usageZ, fzcookie);
                 pdf_run_page_widgets_with_usage(ctx, pdfpage, dev, fz_identity, usageZ, fzcookie);
             } else {
@@ -13014,8 +13005,32 @@ void EngineMupdfGetLoadedAnnotations(EngineBase* engine, Vec<Annotation*>& annot
 }
 
 bool EngineMupdfAnnotsLoadDone(EngineBase* engine) {
-    EngineMupdf* e = AnnotEngineMupdf(engine, EditorLoad::IfLoaded);
-    return e && e->annotLoadDone;
+    return engine && engine->annotScanState == AnnotScanState::Complete;
+}
+
+// Read a snapshot of the loaded wrappers and their fields without waiting for the scan.
+bool EngineMupdfVisitAnnots(EngineBase* engine, const Func1<Vec<Annotation*>*>& visit) {
+    Vec<Annotation*> annots;
+    auto* e = AnnotEngineMupdf(engine, EditorLoad::IfLoaded);
+    if (!e || !e->pdfdoc) {
+        visit.Call(&annots);
+        return true;
+    }
+    if (!e->pagesLock.TryLock()) {
+        return false;
+    }
+    defer {
+        e->pagesLock.Unlock();
+    };
+    if (!e->docLock.TryLock()) {
+        return false;
+    }
+    defer {
+        e->docLock.Unlock();
+    };
+    AppendLoadedAnnotations(e, annots);
+    visit.Call(&annots);
+    return true;
 }
 
 // Like EngineMupdfGetLoadedAnnotations but does not wait for pagesLock.
@@ -13054,178 +13069,132 @@ bool EngineGetAnnotations(EngineBase* engine, Vec<Annotation*>& annotsOut) {
     return true;
 }
 
-static void AnnotLoadFinished(EngineMupdf* e) {
-    e->annotLoadDone = true;
-    Func0 cb = e->annotLoadDoneCb;
-    if (!AtomicIntGet(&e->annotLoadCancel)) {
-        cb.Call();
+struct AnnotScan {
+    EngineBase* source = nullptr;
+    Vec<int> firstPages;
+    u64 loadId = 0;
+    Func1<u64> onProgress;
+    AtomicRefCount refs = 1;
+    AtomicInt cancel = 0;
+    bool complete = false;
+};
+
+static void ReleaseAnnotScan(AnnotScan* job) {
+    if (AtomicRefCountDec(&job->refs) == 0) {
+        job->source->Release();
+        delete job;
+        AtomicIntDec(&gDangerousThreadCount);
     }
-    AtomicIntDec(&gDangerousThreadCount);
-    e->Release();
 }
 
-static void AnnotLoadProgressUi(EngineMupdf* e) {
-    Func0 cb = e->annotLoadDoneCb;
-    if (!AtomicIntGet(&e->annotLoadCancel) && cb.IsValid()) {
-        cb.Call();
+static void AnnotScanProgress(AnnotScan* job) {
+    if (job->source->annotScan == job && !AtomicIntGet(&job->cancel)) {
+        job->onProgress.Call(job->loadId);
     }
-    e->Release();
+    ReleaseAnnotScan(job);
 }
 
-static void PostAnnotLoadProgress(EngineMupdf* e) {
-    if (AtomicIntGet(&e->annotLoadCancel)) {
-        return;
-    }
-    if (!e->annotLoadDoneCb.IsValid()) {
-        return;
-    }
-    e->AddRef();
-    auto fn = MkFunc0(AnnotLoadProgressUi, e);
-    uitask::Post(fn, "AnnotLoadProgress");
+static void FinishAnnotScan(AnnotScan* job) {
+    auto* source = job->source;
+    source->annotScan = nullptr;
+    auto result = job->complete ? AnnotScanState::Complete : AnnotScanState::Failed;
+    source->annotScanState = AtomicIntGet(&job->cancel) ? AnnotScanState::Paused : result;
+    job->onProgress.Call(job->loadId);
+    ReleaseAnnotScan(job);
 }
 
-static int CountLoadedAnnots(EngineMupdf* e) {
-    int n = 0;
-    ScopedRecursiveMutex scope(&e->pagesLock);
-    ForEachPageInfo(e, [&n](FzPageInfo* pi) {
-        if (pi && pi->annotsLoaded) {
-            n += len(pi->annotations);
-        }
-    });
-    return n;
+void EngineMupdfCancelLoadAllAnnotations(EngineBase* engine) {
+    if (engine && engine->annotScanState == AnnotScanState::Running) {
+        AtomicIntSet(&engine->annotScan->cancel, 1);
+        engine->annotScanState = AnnotScanState::Stopping;
+    }
 }
 
-static int LoadAnnotsForPageNo(EngineMupdf* e, int pageNo) {
+constexpr int kAnnotScanLockRetryMs = 10;
+constexpr int kAnnotScanUpdateMs = 250;
+
+static int LoadAnnotsForPageNo(AnnotScan* job, EngineMupdf* e, int pageNo) {
     if (pageNo < 1 || pageNo > e->pageCount) {
         return 0;
     }
-    int before = 0;
-    {
-        ScopedRecursiveMutex scope(&e->pagesLock);
-        FzPageInfo* pi = e->PageInfoByPageNo(pageNo);
-        if (pi && pi->annotsLoaded) {
-            return 0;
+    while (!AtomicIntGet(&job->cancel)) {
+        if (e->pagesLock.TryLock()) {
+            defer {
+                e->pagesLock.Unlock();
+            };
+            FzPageInfo* pi = e->PageInfoByPageNo(pageNo);
+            if (pi && pi->annotsLoaded) {
+                return 0;
+            }
+            bool busy = false;
+            pi = e->GetFzPageInfoCanFail(pageNo, &busy);
+            if (!busy) {
+                return pi ? len(pi->annotations) : 0;
+            }
         }
-        if (pi) {
-            before = len(pi->annotations);
-        }
+        SleepInMs(kAnnotScanLockRetryMs);
     }
-    FzPageInfo* pi = e->GetFzPageInfo(pageNo, true);
-    if (!pi) {
-        return 0;
-    }
-    int after = len(pi->annotations);
-    if (after < before) {
-        return 0;
-    }
-    return after - before;
+    return 0;
 }
 
-static void AnnotLoadThread(EngineMupdf* e) {
-    Vec<int> first = e->annotLoadFirstPages;
-    int nPages = e->pageCount;
+static void RunAnnotScan(AnnotScan* job) {
+    defer {
+        uitask::Post(MkFunc0(FinishAnnotScan, job), "FinishAnnotScan");
+    };
+    if (AtomicIntGet(&job->cancel)) {
+        return;
+    }
+    auto* e = AnnotEngineMupdf(job->source, EditorLoad::Load);
+    if (!e || !e->pdfdoc) {
+        return;
+    }
+    defer {
+        e->ReleaseThreadContext();
+    };
     int nSincePost = 0;
-    bool postedAny = false;
     TimeStamp lastPost = TimeGet();
-
     auto maybePost = [&](bool force) {
-        if (AtomicIntGet(&e->annotLoadCancel)) {
+        if (AtomicIntGet(&job->cancel) ||
+            (!force && (nSincePost == 0 || TimeSinceInMs(lastPost) < kAnnotScanUpdateMs))) {
             return;
         }
-        if (!force && nSincePost < 16) {
-            return;
-        }
-        if (!force && postedAny && TimeSinceInMs(lastPost) < 1000) {
-            return;
-        }
-        if (!force && nSincePost < 1) {
-            return;
-        }
-        if (force && CountLoadedAnnots(e) == 0 && nSincePost == 0) {
-            return;
-        }
-        logf("AnnotLoadProgress: force=%d nSincePost=%d loaded=%d\n", (int)force, nSincePost, CountLoadedAnnots(e));
-        PostAnnotLoadProgress(e);
+        AtomicRefCountAdd(&job->refs);
+        uitask::Post(MkFunc0(AnnotScanProgress, job), "AnnotScanProgress");
         nSincePost = 0;
         lastPost = TimeGet();
-        postedAny = true;
     };
-
-    for (int pageNo : first) {
-        if (AtomicIntGet(&e->annotLoadCancel)) {
-            break;
+    for (int pageNo : job->firstPages) {
+        if (AtomicIntGet(&job->cancel)) {
+            return;
         }
-        nSincePost += LoadAnnotsForPageNo(e, pageNo);
+        nSincePost += LoadAnnotsForPageNo(job, e, pageNo);
     }
     // Current / visible pages: show them immediately, even if fewer than 16.
     maybePost(true);
 
-    for (int i = 1; i <= nPages; i++) {
-        if (AtomicIntGet(&e->annotLoadCancel)) {
-            break;
+    for (int i = 1; i <= e->pageCount; i++) {
+        if (AtomicIntGet(&job->cancel)) {
+            return;
         }
-        nSincePost += LoadAnnotsForPageNo(e, i);
+        nSincePost += LoadAnnotsForPageNo(job, e, i);
         maybePost(false);
     }
-    e->ReleaseThreadContext();
-    if (AtomicIntGet(&e->annotLoadCancel)) {
-        AtomicIntDec(&gDangerousThreadCount);
-        e->Release();
-        return;
-    }
-    auto fn = MkFunc0(AnnotLoadFinished, e);
-    uitask::Post(fn, "AnnotLoadFinished");
+    job->complete = true;
 }
 
-// Loads one page's annotation wrappers (page + annot dicts, not stext).
-void EngineMupdfLoadAnnotsForPage(EngineBase* engine, int pageNo) {
-    EngineMupdf* e = AnnotEngineMupdf(engine, EditorLoad::Load);
-    if (!e || pageNo < 1 || pageNo > e->pageCount) {
+void EngineMupdfStartLoadAllAnnotations(EngineBase* engine, const Vec<int>& firstPages, u64 loadId,
+                                        const Func1<u64>& onProgress) {
+    if (!engine || engine->annotScanState != AnnotScanState::Idle) {
         return;
     }
-    FzPageInfo* pi = e->GetFzPageInfo(pageNo, true);
-    if (!pi) {
-        logf("EngineMupdfLoadAnnotsForPage: page %d failed\n", pageNo);
-    }
-}
-
-void EngineMupdfStartLoadAllAnnotations(EngineBase* engine, const Vec<int>& firstPages, const Func0& onProgress) {
-    EngineMupdf* e = AnnotEngineMupdf(engine, EditorLoad::Load);
-    if (!e || !e->pdfdoc) {
-        return;
-    }
-    // a running load thread reads annotLoadDoneCb, so set it only before it starts
-    if (e->annotLoadDone || e->annotLoadStarted) {
-        return;
-    }
-    e->annotLoadDoneCb = onProgress;
-    bool allLoaded = true;
-    {
-        // PDF is always single-chapter (annotations are PDF-only)
-        ScopedRecursiveMutex scope(&e->pagesLock);
-        for (FzPageInfo* pi : *e->chapterPages[0]) {
-            if (!pi || !pi->annotsLoaded) {
-                allLoaded = false;
-                break;
-            }
-        }
-    }
-    if (allLoaded) {
-        e->annotLoadStarted = true;
-        e->annotLoadDone = true;
-        return;
-    }
-    e->annotLoadFirstPages = firstPages;
-    e->annotLoadStarted = true;
-    e->AddRef();
+    auto* job = new AnnotScan{engine, firstPages, loadId, onProgress};
+    engine->annotScan = job;
+    engine->annotScanState = AnnotScanState::Running;
+    engine->AddRef();
     AtomicIntInc(&gDangerousThreadCount);
-    auto fn = MkFunc0(AnnotLoadThread, e);
-    ThreadHandle th = StartThread(fn, StrL("LoadAnnots"));
+    ThreadHandle th = StartThread(MkFunc0(RunAnnotScan, job), StrL("LoadAnnots"));
     if (!th) {
-        AtomicIntDec(&gDangerousThreadCount);
-        e->Release();
-        e->annotLoadDone = true;
-        onProgress.Call();
+        FinishAnnotScan(job);
         return;
     }
     SafeCloseThreadHandle(&th);

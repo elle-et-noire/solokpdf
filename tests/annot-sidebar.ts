@@ -6,10 +6,11 @@
 //
 // Run: bun tests/annot-sidebar.ts [--no-build]
 
+import { strict as assert } from "node:assert";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlClient, ControlCommand } from "./control.ts";
-import { assemblePdf, cmdId, runStandalone, SLOW_BUILD_FACTOR, tmpPath } from "./util.ts";
+import { APP_NAME, assemblePdf, cmdId, pollUntil, runStandalone, SLOW_BUILD_FACTOR, tmpPath } from "./util.ts";
 import { captureWindowToPng, sendText, sleep, VK_DELETE } from "./winapi.ts";
 import {
   clickAt,
@@ -152,6 +153,57 @@ async function checkQuit(pdf: string, dir: string): Promise<void> {
   }
 }
 
+async function checkPausedScan(pdf: string, dir: string): Promise<void> {
+  const other = join(dir, "other.pdf");
+  writeFileSync(other, makePdf().replace("second page note", "second page test"), "latin1");
+  const { proc, client, frame } = await launchControlled(["-view", "single page", "-zoom", "fit page", other, pdf], {
+    env: { SOLOKPDF_ENGINE: "pdfium" },
+  });
+  try {
+    await client.waitForRenderIdle();
+    assert.equal((await client.request(ControlCommand.TestCurrentPdf, ["editor-text", 1]))[0], 0);
+    assert.equal((await client.request(ControlCommand.TestCurrentPdf, ["cached-text", 1]))[0], 0);
+    const holdMs = 4000 * SLOW_BUILD_FACTOR;
+    assert.equal((await client.request(ControlCommand.TestCurrentPdf, ["hold-render-lock", holdMs]))[0], 0);
+    const until = Date.now() + holdMs;
+    sendCommandSync(frame, cmdId("CmdFindAnnotation"));
+    await waitFor(
+      client,
+      "scan did not show the first page while the next page was busy",
+      (s) =>
+        s.nAll === 2 && s.cards[0]?.quote.includes("Alpha beta") && s.raw.includes("scanButton=Stop annotation scan"),
+    );
+    await setSearch(client, "epsilon", 1);
+    await client.selectTab(0);
+    sendCommandSync(frame, cmdId("CmdFindAnnotation"));
+    await waitFor(client, "the second document did not show its own cards", (s) => s.visible && s.nAll === 3);
+    await setSearch(client, "page test", 1);
+    sendCommandSync(frame, cmdId("CmdGoToNextPage"));
+    await pollUntil(
+      () => client.chapterInfo(),
+      (chapter) => chapter.page === 2,
+    );
+
+    await client.selectTab(1);
+    await setSearch(client, "", 2);
+    await state(client, ["scan"]);
+    await waitFor(client, "the scan did not stop", (s) => s.raw.includes("scanButton=Resume annotation scan"));
+    assert.ok(Date.now() < until, "tab, page and filter actions waited for the editor lock");
+    await sleep(Math.max(0, until - Date.now()) + 200);
+    const paused = await state(client);
+    assert.equal(paused.nAll, 2, paused.raw);
+    assert.match(paused.cards[0]?.quote ?? "", /Alpha beta/);
+
+    await state(client, ["scan"]);
+    await waitFor(client, "the scan did not finish after resuming", (s) => s.nAll === 3);
+    const original = await setSearch(client, "page note", 1);
+    assert.equal(original.cards[0]?.note, "second page note");
+  } finally {
+    client.close();
+    await killAndWait(proc);
+  }
+}
+
 export async function testit(): Promise<void> {
   const dir = tmpPath("annot-sidebar");
   rmSync(dir, { recursive: true, force: true });
@@ -259,6 +311,7 @@ export async function testit(): Promise<void> {
   }
 
   await checkQuit(pdf, dir);
+  if (APP_NAME === "SolokPDF") await checkPausedScan(pdf, dir);
 }
 
 if (import.meta.main) {
