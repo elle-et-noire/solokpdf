@@ -2,6 +2,7 @@
 License: GPLv3 */
 
 enum class DocumentColorsFollowTheme;
+struct Theme;
 
 void SetTheme(Str name);
 void SetCurrentThemeFromSettings();
@@ -13,6 +14,8 @@ void EndThemePreview();
 int ThemeGetCount();
 Str ThemeGetNameAt(int idx);
 int ThemeGetCurrentIndex();
+const Theme* ThemeCurrentDefinition();
+bool ThemeNameExists(Str name);
 void ToggleLightDarkTheme();
 Str CycleTheme(int step);
 Str ToggleLightDarkThemeTargetName();

@@ -38,6 +38,7 @@ enum class SettingCtrl {
     // arrays and other values only the settings file edits
     External,
     ToolbarLayout,
+    ThemeEditor,
 };
 
 // where a choice list's values come from
@@ -99,6 +100,7 @@ enum class SettingNote {
 SettingNote SettingNoteFor(SettingItem* item);
 TempStr SettingGroupTemp(Str group);
 SettingCtrl SettingCtrlFor(SettingItem* item);
+Str SettingActionLabel(SettingCtrl ctrl);
 SettingChoices SettingChoicesFor(SettingItem* item);
 TempStr SettingValueLabelTemp(SettingItem* item, Str detected);
 TempStr SettingSummaryTemp(SettingItem* item);

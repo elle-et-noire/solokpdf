@@ -796,6 +796,10 @@ int ThemeGetCurrentIndex() {
     return gCurrThemeIndex;
 }
 
+const Theme* ThemeCurrentDefinition() {
+    return gCurrentTheme;
+}
+
 enum class ThemeApply {
     SavePreference,
     Preview
@@ -891,6 +895,10 @@ static int GetThemeByName(Str name) {
         }
     }
     return -1;
+}
+
+bool ThemeNameExists(Str name) {
+    return str::EqI(name, StrL("System")) || GetThemeByName(name) >= 0 || HasCustomThemeNamed(name);
 }
 
 // true if Windows "choose your default app mode" is set to dark

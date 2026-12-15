@@ -458,6 +458,7 @@ import { testit as signCertify } from "./sign-certify.ts";
 import { testit as commandPaletteTheme } from "./command-palette-theme.ts";
 import { testit as controlColorRoles } from "./control-color-roles.ts";
 import { testit as themeOpenWindows } from "./theme-open-windows.ts";
+import { testit as themeEditor } from "./theme-editor.ts";
 import { testit as commandPaletteDeleteTab } from "./command-palette-delete-tab.ts";
 import { testit as issue6104 } from "./issue-6104.ts";
 import { testit as issue6106 } from "./issue-6106.ts";
@@ -1107,6 +1108,7 @@ export const tests: NamedTest[] = [
   ["command-palette-theme", commandPaletteTheme],
   ["control-color-roles", controlColorRoles],
   ["theme-open-windows", themeOpenWindows],
+  ["theme-editor", themeEditor],
   ["command-palette-delete-tab", commandPaletteDeleteTab],
   ["issue-6104", issue6104],
   ["issue-6106", issue6106],

@@ -92,10 +92,6 @@ static Str NoteLabel(SettingNote note) {
     }
 }
 
-static Str EditFileLabel() {
-    return Tr("Edit in settings file");
-}
-
 static int Dip(const PageRowCtx& ctx, int v) {
     return DpiScaleByDpi(ctx.dpi, v);
 }
@@ -111,6 +107,7 @@ static CtrlRole RoleFor(SettingCtrl c) {
             return CtrlRole::DropDown;
         case SettingCtrl::External:
         case SettingCtrl::ToolbarLayout:
+        case SettingCtrl::ThemeEditor:
             return CtrlRole::Button;
         default:
             return CtrlRole::Field;
@@ -128,14 +125,14 @@ static Size CtrlSize(Gfx* gfx, SettingItem* item, const PageRowCtx& ctx, int wid
         return sz;
     }
     if (c == SettingCtrl::External) {
-        sz = {gfx->MeasureText(EditFileLabel(), PageValueFont()).dx + 2 * m.padX, m.dy};
+        sz = {gfx->MeasureText(SettingActionLabel(c), PageValueFont()).dx + 2 * m.padX, m.dy};
         int summaryDx =
             std::min(gfx->MeasureText(SettingSummaryTemp(item), PageValueFont()).dx, Dip(ctx, kSummaryMaxDx));
         *columnDx = sz.dx + Dip(ctx, kCtrlGapDx) / 2 + summaryDx;
         return sz;
     }
-    if (c == SettingCtrl::ToolbarLayout) {
-        sz = {gfx->MeasureText(Tr("Edit Buttons..."), PageValueFont()).dx + 2 * m.padX, m.dy};
+    if (c == SettingCtrl::ToolbarLayout || c == SettingCtrl::ThemeEditor) {
+        sz = {gfx->MeasureText(SettingActionLabel(c), PageValueFont()).dx + 2 * m.padX, m.dy};
         *columnDx = sz.dx;
         return sz;
     }
@@ -408,8 +405,9 @@ static void DrawCtrl(Gfx* gfx, SettingItem* item, const PageRowCtx& ctx, const P
             return;
         }
         case SettingCtrl::ToolbarLayout:
+        case SettingCtrl::ThemeEditor:
             PaintCtrlFrame(gfx, p.ctrl, CtrlSurface::Dialog, role, m, look);
-            gfx->DrawText(Tr("Edit Buttons..."), p.ctrl, gfxTextCenter | gfxTextVCenter, PageValueFont(),
+            gfx->DrawText(SettingActionLabel(c), p.ctrl, gfxTextCenter | gfxTextVCenter, PageValueFont(),
                           CtrlTextColor(CtrlSurface::Dialog, look, role));
             return;
         case SettingCtrl::External: {
@@ -417,7 +415,7 @@ static void DrawCtrl(Gfx* gfx, SettingItem* item, const PageRowCtx& ctx, const P
             u32 flags = gfxTextVCenter | gfxTextEllipsis | (ctx.rtl ? gfxTextRtl : gfxTextRight);
             gfx->DrawText(SettingSummaryTemp(item), p.summary, flags, PageValueFont(), ctx.muted);
             PaintCtrlFrame(gfx, p.ctrl, CtrlSurface::Dialog, role, m, look);
-            gfx->DrawText(EditFileLabel(), p.ctrl, gfxTextCenter | gfxTextVCenter, PageValueFont(),
+            gfx->DrawText(SettingActionLabel(c), p.ctrl, gfxTextCenter | gfxTextVCenter, PageValueFont(),
                           CtrlTextColor(CtrlSurface::Dialog, look, role));
             return;
         }

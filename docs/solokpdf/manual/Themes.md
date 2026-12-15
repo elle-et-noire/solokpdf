@@ -33,7 +33,11 @@ Choose **Follow Windows** (`Theme = System`). SolokPDF switches between the ligh
 
 ## Make your own theme
 
-Open **Settings → Open Settings File** and add an entry to `Themes`:
+Open **Settings → Appearance → Themes → Edit Themes...** to copy the current theme. Enter a new name and adjust the canvas, accent and text colors using `#RRGGBB`. The preview also shows the UI font, font size, chat line spacing and compact list options. Font size and chat spacing take `0` for the default, or `9`–`96` pixels and `1`–`3` times the normal line height, respectively.
+
+Use **Apply Theme Colors** and **Apply Display Settings** to choose what **Apply** saves. **Cancel** discards the draft. **Export...** saves the draft as a versioned `.soloktheme` file. **Import...** opens it in the editor for review. If the name is taken, give the theme a new one before applying its colors.
+
+To edit the complete palette, open **Settings → Open Settings File** and add or update an entry in `Themes`:
 
 ```
 Themes [

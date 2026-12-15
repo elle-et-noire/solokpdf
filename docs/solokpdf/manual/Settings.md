@@ -20,7 +20,7 @@ Each setting is a row with its name, a description and a control:
 - A drop-down for a choice, the theme, a font or the file picker.
 - A text box for text and numbers. `Enter` or leaving the box applies it; `Esc` reverts. Refused text keeps the old value and shows why below the row.
 - A swatch for a color: click it for the annotation palette and **Custom...**.
-- A list (an array) shows its count and **Edit in settings file**.
+- Most lists show their item count and **Edit in settings file**. **Themes** and **Toolbar Custom Layout** open dedicated editors.
 
 A row that says **Restart required** takes effect after a restart. One that says **Applies to documents opened after the change** leaves open documents as they are.
 
@@ -52,7 +52,7 @@ Colors of the app and the page come from the theme; see [Themes](Themes.md). Col
 
 ## Edit the settings file
 
-**Open Settings File**, below the categories, opens `SolokPDF-settings.txt` for entries the page can't edit, such as custom themes and external viewers. SolokPDF reloads the file when you save it.
+**Open Settings File**, below the categories, opens `SolokPDF-settings.txt` for entries such as complete theme palettes and external viewers. SolokPDF reloads the file when you save it.
 
 Where the file lives: see [Portable use](Portable-use.md#find-your-settings).
 

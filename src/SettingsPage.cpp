@@ -489,6 +489,9 @@ SettingCtrl SettingCtrlFor(SettingItem* item) {
     if (str::Eq(item->name, StrL("ToolbarCustomLayout"))) {
         return SettingCtrl::ToolbarLayout;
     }
+    if (str::Eq(item->name, StrL("Themes"))) {
+        return SettingCtrl::ThemeEditor;
+    }
 #endif
     if (IsExternalType(item->type)) {
         return SettingCtrl::External;
@@ -507,6 +510,19 @@ SettingCtrl SettingCtrlFor(SettingItem* item) {
             return SettingCtrl::Choice;
     }
     return item->type == SettingType::Color ? SettingCtrl::Color : SettingCtrl::Text;
+}
+
+Str SettingActionLabel(SettingCtrl ctrl) {
+    switch (ctrl) {
+        case SettingCtrl::External:
+            return Tr("Edit in settings file");
+        case SettingCtrl::ToolbarLayout:
+            return Tr("Edit Buttons...");
+        case SettingCtrl::ThemeEditor:
+            return Tr("Edit Themes...");
+        default:
+            return {};
+    }
 }
 
 static Str LayoutLabel(int i) {

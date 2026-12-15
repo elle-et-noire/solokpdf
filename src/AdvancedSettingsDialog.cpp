@@ -43,6 +43,7 @@
 #include "EngineBase.h"
 #include "MainWindow.h"
 #include "Theme.h"
+#include "ThemeEditor.h"
 #include "DarkMode.h"
 #include "Version.h"
 #include "SumatraConfig.h"
@@ -332,6 +333,7 @@ static VirtUiaRole SettingUiaRole(SettingItem* item) {
             return VirtUiaRole::ComboBox;
         case SettingCtrl::External:
         case SettingCtrl::ToolbarLayout:
+        case SettingCtrl::ThemeEditor:
             return VirtUiaRole::Button;
         default:
             return VirtUiaRole::Edit;
@@ -346,8 +348,8 @@ static TempStr SettingUiaValueTemp(AdvancedSettingsWnd* wnd, SettingItem* item) 
     if (ctrl == SettingCtrl::External) {
         return SettingSummaryTemp(item);
     }
-    if (ctrl == SettingCtrl::ToolbarLayout) {
-        return str::DupTemp(Tr("Edit Buttons..."));
+    if (Str action = SettingActionLabel(ctrl)) {
+        return str::DupTemp(action);
     }
     Str detected = len(wnd->detectedEditors) > 0 ? wnd->detectedEditors[0] : Str();
     return SettingValueLabelTemp(item, detected);
@@ -814,6 +816,10 @@ void AdvancedSettingsWnd::ActivateRow(int lbIdx) {
             CommitEditors();
             ShowToolbarLayoutEditor(hwnd);
             return;
+        case SettingCtrl::ThemeEditor:
+            CommitEditors();
+            ShowThemeEditor(hwnd);
+            return;
         case SettingCtrl::Choice:
         case SettingCtrl::EditableChoice:
             BeginEditEnum(idx);
@@ -913,7 +919,11 @@ bool AdvancedSettingsWnd::RestoreSelectedDefault() {
         return len(model->ArgAt(lbIdx)) == 0 && ChangeHotkeys([cmdId] { return ResetHotkeys(cmdId); });
     }
     SettingItem* item = model->ItemAt(lbIdx);
-    if (!item || !SettingEnabled(item, items) || SettingCtrlFor(item) == SettingCtrl::External) {
+    if (!item || !SettingEnabled(item, items)) {
+        return false;
+    }
+    SettingCtrl ctrl = SettingCtrlFor(item);
+    if (ctrl == SettingCtrl::External || ctrl == SettingCtrl::ThemeEditor) {
         return false;
     }
     CommitEditors();
@@ -937,7 +947,8 @@ void AdvancedSettingsWnd::ShowRowMenu(int idx, Point pt) {
     }
     SettingItem* item = model->ItemAt(idx);
     if (!item || editCreating) return;
-    bool external = SettingCtrlFor(item) == SettingCtrl::External;
+    SettingCtrl ctrl = SettingCtrlFor(item);
+    bool external = ctrl == SettingCtrl::External || ctrl == SettingCtrl::ThemeEditor;
     HWND owner = hwnd;
     HMENU menu = CreatePopupMenu();
     if (!external) {
