@@ -485,6 +485,11 @@ SettingChoices SettingChoicesFor(SettingItem* item) {
 }
 
 SettingCtrl SettingCtrlFor(SettingItem* item) {
+#ifdef SOLOKPDF_PDFIUM
+    if (str::Eq(item->name, StrL("ToolbarCustomLayout"))) {
+        return SettingCtrl::ToolbarLayout;
+    }
+#endif
     if (IsExternalType(item->type)) {
         return SettingCtrl::External;
     }

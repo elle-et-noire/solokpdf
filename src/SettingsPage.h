@@ -37,6 +37,7 @@ enum class SettingCtrl {
     Color,
     // arrays and other values only the settings file edits
     External,
+    ToolbarLayout,
 };
 
 // where a choice list's values come from

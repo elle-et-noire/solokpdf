@@ -9,9 +9,18 @@ struct ToolbarButtonInfo {
     Str toolTip;
     Str svgIcon; // custom SVG from settings
     bool isText = false;
+    bool isCustom = false;
 };
 constexpr int kMaxCustomButtons = 127;
 constexpr int kMaxLayoutButtons = 64;
+
+struct ToolbarChoices {
+    StrVec ids;
+    Vec<ToolbarButtonInfo> buttons;
+    int defaultCount = 0;
+};
+
+constexpr Str kExplicitToolbarLayout = StrL("@Explicit");
 
 // those are not real commands but we have to refer to toolbar buttons
 // is by a command. those are just background for area to be
@@ -25,8 +34,6 @@ constexpr int ToolbarGroupId = (int)CmdLast + 20;
 // the annotation tools' color button: the color of the tool in use (ADR-029)
 constexpr int AnnotColorMenuId = (int)CmdLast + 21;
 
-extern int gLayoutButtonsCount;
-extern ToolbarButtonInfo gCustomButtons[kMaxCustomButtons + 1];
 Color TbBgColor();
 Color TbTextColor();
 Color TbIconColor();
@@ -42,7 +49,6 @@ int TotalButtonsCount();
 int OriginalCommandId(int cmdId);
 TempStr ToolbarTipTemp(int cmdId, Str tip, bool translate);
 int ToolbarModeForWindow(MainWindow* win);
-void PopulateCustomToolbarButtons();
 int HoverPyramidTopRow(int n);
 struct ZoomHoverLevel {
     float zoom;
@@ -59,9 +65,10 @@ bool CanCreateAnnotFromSelection(MainWindow* win, int cmdId);
 bool SameColorAndAlpha(Color a, Color b);
 TempStr AnnotColorNameTemp(Color col);
 
-extern ToolbarButtonInfo gLayoutButtons[kMaxLayoutButtons];
-extern bool gLayoutParsed;
 extern bool gUsesDefaultToolbarLayout;
+void CollectToolbarChoices(ToolbarChoices& choices);
+int FindToolbarChoice(const ToolbarChoices& choices, Str id);
+bool ReadToolbarLayout(Str value, const ToolbarChoices& choices, StrVec& ids);
 void PopulateToolbarLayout();
 ToolbarButtonInfo& GetToolbarButtonInfoByIdx(int idx);
 void EnsureAnnotPresetColor(int cmdId, Color col);

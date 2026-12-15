@@ -271,9 +271,9 @@ void UpdateToolbarButtonsToolTipsForWindow(MainWindow* win) {
     if (!tb) {
         return;
     }
-    for (int i = 0; i < gLayoutButtonsCount; i++) {
-        const ToolbarButtonInfo& bi = gLayoutButtons[i];
-        if (len(bi.toolTip) == 0 || bi.isText) {
+    for (int i = 0; i < TotalButtonsCount(); i++) {
+        const ToolbarButtonInfo& bi = GetToolbarButtonInfoByIdx(i);
+        if (len(bi.toolTip) == 0 || bi.isText || bi.isCustom) {
             continue;
         }
         VirtCtrl* w = ToolbarItemAt(win, i);
@@ -1129,7 +1129,7 @@ TempStr ToolbarButtonsResultTemp(int* exitCodeOut) {
         Str text{};
         if (auto* b = AsVirtButton(w)) {
             text = b->s;
-        } else if (i >= gLayoutButtonsCount) {
+        } else if (i < TotalButtonsCount() && GetToolbarButtonInfoByIdx(i).isCustom) {
             text = GetToolbarButtonInfoByIdx(i).toolTip;
         } else if (w && w->tooltip) {
             text = w->tooltip;
@@ -3264,7 +3264,7 @@ static bool FitAnnotationTools(MainWindow* win, int rowDx) {
         ShowAnnotSeparators(tb);
         SetShown(tb->annotationSep, false);
     }
-    if (tb->grouped) {
+    if (tb->grouped && gUsesDefaultToolbarLayout) {
         while (row->MinIntrinsicHeight(rowDx) > tb->rowDy && YieldNextMainButtons(tb, nextYield)) {
         }
     }
@@ -3397,7 +3397,8 @@ static void ShowToolbarMore(MainWindow* win) {
         if (!yielded) {
             continue;
         }
-        Str text = trans::GetTranslation(GetToolbarButtonInfoByIdx(i).toolTip);
+        const ToolbarButtonInfo& button = GetToolbarButtonInfoByIdx(i);
+        Str text = button.isCustom ? button.toolTip : trans::GetTranslation(button.toolTip);
         if (w->id == PageViewMenuId) {
             Vec<ToolbarHoverMenuItem> items;
             CollectPageViewItems(win, items);
@@ -3435,7 +3436,6 @@ static void OpenToolbarMore(MainWindow* win, VirtMouseEvent* ev) {
 // (re)build the tree of virtual controls the toolbar is made of, one per button
 static void BuildToolbarLayout(MainWindow* win) {
     PopulateToolbarLayout();
-    PopulateCustomToolbarButtons();
 
     ToolbarVirt* tb = win->toolbarVirt;
     VecReset(tb->items);
@@ -3460,8 +3460,8 @@ static void BuildToolbarLayout(MainWindow* win) {
     int labelGap = DpiScale(kCtrlLabelGapDip);
     tb->rowDy = ToolbarRowDy(tb->iconSize);
     tb->grouped = false;
-    for (int i = 0; i < gLayoutButtonsCount; i++) {
-        tb->grouped |= gLayoutButtons[i].cmdId == ToolbarGroupId;
+    for (int i = 0; i < TotalButtonsCount(); i++) {
+        tb->grouped |= GetToolbarButtonInfoByIdx(i).cmdId == ToolbarGroupId;
     }
     if (tb->grouped) {
         tb->fillDx = std::max(DpiScale(kTbFillDip), tb->iconSize + (2 * DpiScale(kTbFillPadDip)));
@@ -3544,7 +3544,7 @@ static void BuildToolbarLayout(MainWindow* win) {
     for (int i = 0; i < n; i++) {
         const ToolbarButtonInfo& bi = GetToolbarButtonInfoByIdx(i);
         VirtCtrl* w = nullptr;
-        bool noTranslate = i >= gLayoutButtonsCount;
+        bool noTranslate = bi.isCustom;
         if (bi.cmdId == PageInfoId) {
             auto* label = new VirtText(Tr("Page:"), tb->platformFont);
             label->isRtl = box->rtl;
@@ -3639,7 +3639,7 @@ static void BuildToolbarLayout(MainWindow* win) {
         addAnnotationTools();
     }
 #if defined(SOLOKPDF_PDFIUM)
-    if (tb->grouped && gUsesDefaultToolbarLayout) {
+    {
         auto* more = new VirtIconButton();
         more->padding = {cyPad, iconPad, cyPad, iconPad};
         SetToolbarIconPixmaps(more, Str(gIconMenu), tb->iconSize);
@@ -4050,7 +4050,7 @@ static bool ToolbarContextMenu(MainWindow* win, Point pt) {
             RunCommandPalette(win, StrL("=ToolbarSize"), 0);
             break;
         case kTbMenuButtons:
-            RunCommandPalette(win, StrL("=ToolbarCustomLayout"), 0);
+            ShowToolbarSettings(win);
             break;
     }
     return true;

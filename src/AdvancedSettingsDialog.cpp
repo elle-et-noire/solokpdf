@@ -331,6 +331,7 @@ static VirtUiaRole SettingUiaRole(SettingItem* item) {
         case SettingCtrl::EditableChoice:
             return VirtUiaRole::ComboBox;
         case SettingCtrl::External:
+        case SettingCtrl::ToolbarLayout:
             return VirtUiaRole::Button;
         default:
             return VirtUiaRole::Edit;
@@ -344,6 +345,9 @@ static TempStr SettingUiaValueTemp(AdvancedSettingsWnd* wnd, SettingItem* item) 
     }
     if (ctrl == SettingCtrl::External) {
         return SettingSummaryTemp(item);
+    }
+    if (ctrl == SettingCtrl::ToolbarLayout) {
+        return str::DupTemp(Tr("Edit Buttons..."));
     }
     Str detected = len(wnd->detectedEditors) > 0 ? wnd->detectedEditors[0] : Str();
     return SettingValueLabelTemp(item, detected);
@@ -805,6 +809,10 @@ void AdvancedSettingsWnd::ActivateRow(int lbIdx) {
             return;
         case SettingCtrl::External:
             OpenSettingsFileInEditor();
+            return;
+        case SettingCtrl::ToolbarLayout:
+            CommitEditors();
+            ShowToolbarLayoutEditor(hwnd);
             return;
         case SettingCtrl::Choice:
         case SettingCtrl::EditableChoice:
@@ -2042,6 +2050,7 @@ void SyncAdvancedSettingsDialog() {
         return;
     }
     wnd->SyncFromSettings();
+    SyncToolbarLayoutEditor();
 }
 
 //--- test hooks
@@ -2641,6 +2650,19 @@ void ShowHotkeysSettings(MainWindow* win, Str filter) {
     wnd->editHotkeySearch->SetText(filter);
     wnd->HotkeyQueryChanged();
     wnd->SetFocusTo(wnd->editHotkeySearch);
+}
+
+void ShowToolbarSettings(MainWindow* win) {
+    ShowAdvancedSettingsDialog(win);
+    auto* wnd = gAdvancedSettingsWnd;
+    if (!wnd || !wnd->hwnd) {
+        return;
+    }
+    int item = FindItemByName(wnd, StrL("ToolbarCustomLayout"));
+    int row = item >= 0 ? ShowItemRow(wnd, item, kCatToolbar) : -1;
+    if (row >= 0) {
+        wnd->ActivateRow(row);
+    }
 }
 
 static int CmdOfAccel(int id) {

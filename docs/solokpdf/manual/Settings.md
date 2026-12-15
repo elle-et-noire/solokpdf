@@ -45,7 +45,9 @@ Colors of the app and the page come from the theme; see [Themes](Themes.md). Col
 ## Customize the toolbar
 
 - Right-click the toolbar's blank area for its display, position, size and button settings.
-- `ToolbarCustomLayout` lists the buttons and their order: command IDs separated by spaces, `|` for a separator, `PageInfo` for the page box, `PageView` for the layout drop-down and `Spacer` for a flexible gap. Empty uses the standard layout.
+- In **Toolbar and sidebar → Toolbar Custom Layout → Edit Buttons…**, check the items to show. Drag a row, use **Move Up** and **Move Down**, or press `Alt + Up` and `Alt + Down` to reorder it. Use **Add Another** to repeat a button, separator or space. **Restore Default** brings back the standard toolbar.
+- The editor applies changes as you make them. Each unavailable entry stays in the saved layout so it can work again when its command becomes available.
+- `ToolbarCustomLayout` stores command names separated by spaces. Use `|` for a separator, `PageInfo` for the page box, `PageView` for the layout drop-down and `Spacer` for a flexible gap. An empty value uses the standard layout. The editor writes `@Explicit` before the chosen items. It uses `Custom/…` references for configured buttons, including their command arguments. Layouts without `@Explicit` still append configured buttons.
 - A `Shortcuts` entry with `ToolbarText` or `ToolbarSvgIcon` adds a button for its command; see [Hotkeys and command palette](Hotkeys-and-command-palette.md#give-a-command-an-argument).
 
 ## Edit the settings file

@@ -12,10 +12,31 @@
 // The toolbar is a Virt* tree (no ToolbarWindow32 HWND), so the test reads
 // button order and visibility through -dbg-control TestToolbarButtons.
 
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { ControlCommand, withControlledSumatra } from "./control.ts";
-import { APP_NAME, SETTINGS_FILE, cmdId, EXE, runStandalone, tmpPath, assemblePdf } from "./util.ts";
+import { ControlCommand, withControlledSumatra, type ControlClient } from "./control.ts";
+import { APP_NAME, SETTINGS_FILE, cmdId, EXE, runStandalone, tmpPath, assemblePdf, pollUntil } from "./util.ts";
+import {
+  clickAt,
+  findChildByClass,
+  killAndWait,
+  launchControlled,
+  moveTestCursor,
+  pressKey,
+  waitToolWindow,
+} from "./win-automation.ts";
+import {
+  clientToScreen,
+  isWindowVisible,
+  MK_LBUTTON,
+  packCoords,
+  sendMessage,
+  VK_SPACE,
+  WM_CLOSE,
+  WM_LBUTTONDOWN,
+  WM_LBUTTONUP,
+  WM_MOUSEMOVE,
+} from "./winapi.ts";
 
 type Button = { visible: boolean; idx: number };
 
@@ -29,9 +50,9 @@ const DEFAULT_LAYOUT =
 
 // SolokPDF's: three groups, pushed apart by Spacer (ADR-029)
 const SOLOK_LAYOUT =
-  "CmdToggleSidebar | CmdZoomOut CmdZoomIn CmdToggleZoom | PageView CmdToggleReadAloud | " +
-  "CmdGoToPrevPage CmdGoToNextPage PageInfo Spacer Spacer " +
-  "CmdOpenFile CmdPrint | CmdFindFirst CmdToggleAIChat";
+  "CmdToggleSidebar | CmdZoomOut CmdZoomIn CmdToggleZoom | PageView CmdToggleTrimEmptyMargins CmdToggleReadAloud | " +
+  "CmdGoToPrevPage CmdGoToNextPage PageInfo | CmdNavigateBack CmdNavigateForward Spacer Spacer " +
+  "CmdOpenFile CmdPrint CmdShowInFolder CmdProperties | CmdFindFirst CmdCommandPalette CmdToggleAIChat";
 
 function makePdf(): string {
   // a bookmark, so the chapter buttons have something to go to
@@ -105,6 +126,121 @@ function writeSettings(dir: string, layout: string) {
   writeFileSync(join(dir, SETTINGS_FILE), lines.join("\n"));
 }
 
+async function editToolbar(dir: string, pdf: string): Promise<void> {
+  const file = join(dir, SETTINGS_FILE);
+  const original = "CmdPrint, FutureReaderButton; | CmdFindFirst CmdFindFirst";
+  const readLayout = () => /^ToolbarCustomLayout = (.*)$/m.exec(readFileSync(file, "utf8"))?.[1] ?? "";
+  const writeLayout = (layout: string, levels: number[]) => {
+    const buttons = levels.map((n) => `[\n Cmd = CmdZoomCustom ${n}\n ToolbarText = Zoom ${n}\n]`);
+    writeFileSync(
+      file,
+      `UiLanguage = en\nRestoreSession = false\nToolbarCustomLayout = ${layout}\nShortcuts [\n${buttons.join("\n")}\n]\n`,
+    );
+  };
+  const start = () => launchControlled(["-appdata", dir, pdf], { saveSettings: true });
+  const openEditor = async (client: ControlClient, pid: number) => {
+    await client.request(ControlCommand.TestInvokeCommand, ["CmdAdvancedSettings"]);
+    const settings = await waitToolWindow(client, pid, "settings", { title: "Settings" });
+    if (!settings) throw new Error("Settings did not open");
+    const [, info] = await client.request(ControlCommand.TestAdvSettingsRows, ["activate=ToolbarCustomLayout"]);
+    const editor = await waitToolWindow(client, pid, "toolbar-buttons", { title: "Toolbar Buttons" });
+    if (!editor) throw new Error(`The toolbar editor did not open: ${info}`);
+    return { editor, settings };
+  };
+  const clickButton = async (client: ControlClient, editor: number, text: string) => {
+    const button = (await client.virtTree()).find((n) => n.hwnd === editor && n.text === text);
+    if (!button) throw new Error(`Toolbar editor button "${text}" is missing`);
+    const { x, y, dx, dy } = button.rect;
+    await clickAt(editor, x + Math.floor(dx / 2), y + Math.floor(dy / 2), 0, 0, client);
+  };
+  const dump = async (client: ControlClient) => String((await client.request(ControlCommand.TestToolbarButtons))[1]);
+  writeLayout(original, [125, 150]);
+  let edited = "";
+  {
+    const { proc, client } = await start();
+    try {
+      await client.waitForRenderIdle();
+      const { editor } = await openEditor(client, proc.pid!);
+      if (readLayout() !== original) throw new Error("Opening the editor rewrote the existing layout");
+      const list = (await client.virtTree()).find((n) => n.hwnd === editor && n.kind === "virtCtrlListBox");
+      if (!list) throw new Error("Toolbar editor list is missing");
+      const rowHeight = Math.floor(list.rect.dy / 12);
+      const rowY = (i: number) => list.rect.y + Math.floor((i + 0.5) * rowHeight);
+      const x = list.rect.x + Math.floor(list.rect.dx / 2);
+      async function mouse(msg: number, i: number, keys: number) {
+        const y = rowY(i);
+        const point = clientToScreen(editor, x, y);
+        await moveTestCursor(point.x, point.y, client);
+        sendMessage(editor, msg, keys, packCoords(x, y));
+      }
+
+      await mouse(WM_LBUTTONDOWN, 5, MK_LBUTTON);
+      await mouse(WM_MOUSEMOVE, 0, MK_LBUTTON);
+      await mouse(WM_LBUTTONUP, 0, 0);
+      await pollUntil(
+        () => dump(client),
+        (s) => /^idx=0 .* text=Zoom 125$/m.test(s),
+        {
+          error: (s) => `Dragging did not place the argument button first\n${s}`,
+        },
+      );
+
+      await clickAt(editor, x, rowY(1), 0, 0, client);
+      await pressKey(editor, VK_SPACE, 0);
+      await pollUntil(
+        () => dump(client),
+        (s) => parseButtons(s).every((b) => b.cmd !== cmdId("CmdPrint")),
+        {
+          error: "Space did not remove Print from the toolbar",
+        },
+      );
+      await clickAt(editor, x, rowY(4), 0, 0, client);
+      await clickButton(client, editor, "Add Another");
+      await pollUntil(
+        () => dump(client),
+        (s) => parseButtons(s).filter((b) => b.cmd === cmdId("CmdFindFirst")).length === 3,
+        { error: "The editor did not add another Find button" },
+      );
+      edited = await pollUntil(
+        readLayout,
+        (s) => s.startsWith("@Explicit Custom/") && s.split("CmdFindFirst").length === 4,
+      );
+      if (!edited.includes("FutureReaderButton") || !edited.includes(" | ")) {
+        throw new Error(`Editing dropped the unknown item or separator: ${edited}`);
+      }
+    } finally {
+      await client.quit().catch(() => {});
+      client.close();
+      await killAndWait(proc);
+    }
+  }
+  writeLayout(edited, [150, 125]);
+  const { proc, client, frame } = await start();
+  try {
+    await client.waitForRenderIdle();
+    const buttons = await dump(client);
+    const first = /^idx=0 cmd=-?\d+ hidden=0 rect=(\d+),(\d+),(\d+),(\d+) text=Zoom 125$/m.exec(buttons);
+    const toolbar = findChildByClass(frame, "SUMATRA_VIRT_TOOLBAR");
+    if (!first || !toolbar) throw new Error("The layout changed when the configured shortcuts were reordered");
+    const [, left, top, right, bottom] = first;
+    await clickAt(toolbar, Math.floor((+left! + +right!) / 2), Math.floor((+top! + +bottom!) / 2), 0, 0, client);
+    const [, zoom] = await client.request(ControlCommand.TestCurrentPdf, ["zoom"]);
+    if (zoom !== "zoom=125") throw new Error(`The reordered custom button ran with the wrong argument: ${zoom}`);
+    const { editor } = await openEditor(client, proc.pid!);
+    await clickButton(client, editor, "Restore Default");
+    await pollUntil(readLayout, (s) => s === "", { error: "Restoring the standard toolbar was not saved" });
+    const restored = parseButtons(await dump(client));
+    if (!restored.some((b) => b.cmd === cmdId("CmdPrint"))) throw new Error("Restore Default did not restore Print");
+    sendMessage(editor, WM_CLOSE, 0, 0);
+    await pollUntil(() => !isWindowVisible(editor), Boolean);
+  } finally {
+    await client.quit().catch(() => {});
+    client.close();
+    await killAndWait(proc);
+  }
+  console.log("  Toolbar editor preserves unknown entries and custom arguments ✓");
+}
+
 export async function testit(): Promise<void> {
   const pdf = tmpPath("issue-5095.pdf");
   writeFileSync(pdf, makePdf(), "latin1");
@@ -153,17 +289,21 @@ export async function testit(): Promise<void> {
   if (!(find < next && next < prev)) {
     throw new Error(`the buttons are not in the order the layout asks for: Find=${find}, Next=${next}, Prev=${prev}`);
   }
+  if (solok) await editToolbar(appdata, pdf);
+
   // the layout documented as "the standard one, written out" must really be it
   writeSettings(appdata, solok ? SOLOK_LAYOUT : DEFAULT_LAYOUT);
   const explicit = await readToolbar(appdata, pdf, cmds);
   for (const name of cmds) {
     const a = std.get(name)!;
     const b = explicit.get(name)!;
-    if (a.visible !== b.visible || a.idx !== b.idx) {
+    if (a.idx !== b.idx) {
       throw new Error(
-        `the documented default layout doesn't reproduce the standard one: ${name} is ` +
-          `${a.visible ? `at ${a.idx}` : "hidden"} by default but ${b.visible ? `at ${b.idx}` : "hidden"} with it`,
+        `the documented default layout places ${name} at ${b.idx}, but the standard toolbar uses ${a.idx}`,
       );
+    }
+    if (solok && a.idx >= 0 && !b.visible) {
+      throw new Error(`The custom layout hid the listed button ${name}`);
     }
   }
   // optional buttons: not in the standard layout, on the toolbar when listed

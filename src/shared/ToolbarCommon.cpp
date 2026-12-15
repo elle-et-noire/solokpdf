@@ -3,6 +3,7 @@
 
 #include "base/Base.h"
 #include "gui/Dpi.h"
+#include "base/Crypto.h"
 #include "base/File.h"
 #include "base/UITask.h"
 #include "gui/UIModels.h"
@@ -41,16 +42,7 @@
 #include "Toolbar.h"
 #include "ToolbarCommon.h"
 
-int gLayoutButtonsCount = 0;
-
-// 128 should be more than enough
-// we use static array so that we don't have to generate
-// code for Vec<ToolbarButtonInfo>
-
-// +1 to ensure there's always space for WarningsMsgId button
-ToolbarButtonInfo gCustomButtons[kMaxCustomButtons + 1];
-
-static int gCustomButtonsCount = 0;
+static Vec<ToolbarButtonInfo> gLayoutButtons;
 
 // the canvas, as the selected tab above it: one surface with the document
 Color TbBgColor() {
@@ -115,7 +107,7 @@ bool HasToolbarButtonContent(const ToolbarButtonInfo& tbi) {
 }
 
 int TotalButtonsCount() {
-    return gLayoutButtonsCount + gCustomButtonsCount;
+    return len(gLayoutButtons);
 }
 
 int OriginalCommandId(int cmdId) {
@@ -177,18 +169,20 @@ static TempStr CustomCommandToolbarToolTipTemp(CustomCommand* cmd, Str fallback)
     return StrL("External Viewer");
 }
 
-void PopulateCustomToolbarButtons() {
-    gCustomButtonsCount = 0;
+static void CollectCustomButtons(Vec<ToolbarButtonInfo>& buttons) {
     for (Shortcut* shortcut : *gSettings->shortcuts) {
-        if (gCustomButtonsCount >= kMaxCustomButtons) {
+        if (len(buttons) >= kMaxCustomButtons) {
             break;
+        }
+        if (shortcut->cmdId <= CmdNone || !FindCustomCommand(shortcut->cmdId)) {
+            continue;
         }
         if (!str::IsEmptyOrWhiteSpace(shortcut->toolbarSvgIcon)) {
             ToolbarButtonInfo tbi;
             tbi.cmdId = shortcut->cmdId;
             tbi.svgIcon = shortcut->toolbarSvgIcon;
             tbi.toolTip = ShortcutToolbarToolTipTemp(shortcut);
-            gCustomButtons[gCustomButtonsCount++] = tbi;
+            VecAppend(buttons, tbi);
             continue;
         }
         if (!str::IsEmptyOrWhiteSpace(shortcut->toolbarText)) {
@@ -196,7 +190,7 @@ void PopulateCustomToolbarButtons() {
             tbi.cmdId = shortcut->cmdId;
             tbi.toolTip = shortcut->toolbarText;
             tbi.isText = true;
-            gCustomButtons[gCustomButtonsCount++] = tbi;
+            VecAppend(buttons, tbi);
         }
     }
 
@@ -210,7 +204,7 @@ void PopulateCustomToolbarButtons() {
     }
     VecReverse(customCmds);
     for (CustomCommand* cc : customCmds) {
-        if (gCustomButtonsCount >= kMaxCustomButtons) {
+        if (len(buttons) >= kMaxCustomButtons) {
             break;
         }
         Str svgIcon = GetCommandStringArg(cc, kCmdArgToolbarSvgIcon, {});
@@ -220,7 +214,7 @@ void PopulateCustomToolbarButtons() {
             tbi.cmdId = cc->id;
             tbi.svgIcon = svgIcon;
             tbi.toolTip = CustomCommandToolbarToolTipTemp(cc, tbText);
-            gCustomButtons[gCustomButtonsCount++] = tbi;
+            VecAppend(buttons, tbi);
             continue;
         }
         if (str::IsEmptyOrWhiteSpace(tbText)) {
@@ -230,7 +224,7 @@ void PopulateCustomToolbarButtons() {
         tbi.cmdId = cc->id;
         tbi.toolTip = tbText;
         tbi.isText = true;
-        gCustomButtons[gCustomButtonsCount++] = tbi;
+        VecAppend(buttons, tbi);
     }
 }
 
@@ -495,8 +489,6 @@ static ToolbarButtonInfo gToolbarButtons[] = {
 #endif
 };
 
-constexpr int kButtonsCount = dimof(gToolbarButtons);
-
 #if defined(SOLOKPDF_PDFIUM)
 // SolokPDF's default, as Zotero's reader: a left, a centered and a right group
 // (ADR-029). The annotation tools are the center group (ADR-031).
@@ -536,123 +528,162 @@ static ToolbarButtonInfo gOptionalToolbarButtons[] = {
     {gIconChapterNext, CmdGoToNextChapter, TrN("Next Chapter")},
 };
 
-// The built-in buttons actually on the toolbar, which is gToolbarButtons unless
-// ToolbarCustomLayout asks for a different set / order (issue #5095). A layout
-// can repeat a button, so allow for more than the default count.
-
-ToolbarButtonInfo gLayoutButtons[kMaxLayoutButtons];
-
-static Str gLayoutParsedFrom;
-
-bool gLayoutParsed = false;
 bool gUsesDefaultToolbarLayout = false;
 
-// Work out which built-in buttons the toolbar has, and in which order. Empty
-// ToolbarCustomLayout (the default) means the standard layout; otherwise the
-// setting lists the buttons the user wants: a command name puts that button
-// there, `|` a separator, `PageInfo` the page number box, and leaving a button
-// out is how you hide it (issue #5095).
-void PopulateToolbarLayout() {
-    Str setting = gSettings->toolbarCustomLayout;
-    if (gLayoutParsed && str::Eq(setting, gLayoutParsedFrom)) {
-        return;
+static Str BuiltInToolbarId(int cmd) {
+    switch (cmd) {
+        case 0:
+            return StrL("|");
+        case PageInfoId:
+            return StrL("PageInfo");
+        case ToolbarGroupId:
+            return StrL("Spacer");
+        case PageViewMenuId:
+            return StrL("PageView");
+        default:
+            return GetCommandName(cmd);
     }
-    str::Free(gLayoutParsedFrom);
-    gLayoutParsedFrom = str::Dup(setting);
-    gLayoutParsed = true;
-    gUsesDefaultToolbarLayout = false;
-    gLayoutButtonsCount = 0;
+}
 
-    auto addButton = [](const ToolbarButtonInfo& tbi) {
-        if (gLayoutButtonsCount < kMaxLayoutButtons) {
-            gLayoutButtons[gLayoutButtonsCount++] = tbi;
-        }
+// Runtime command IDs change on reload. Identify configured buttons by their
+// definition, arguments and label, without copying argument text to the layout.
+static TempStr CustomToolbarId(const ToolbarButtonInfo& button) {
+    CustomCommand* cmd = FindCustomCommand(button.cmdId);
+    str::Builder key;
+    auto add = [&key](Str s) {
+        key.Append(fmt("%d:", len(s)));
+        key.Append(s);
     };
-    auto useDefaultLayout = [&addButton]() {
-        gUsesDefaultToolbarLayout = true;
-#if defined(SOLOKPDF_PDFIUM)
-        for (const ToolbarButtonInfo& tbi : gSolokToolbarButtons) {
-            addButton(tbi);
+    add(GetCommandName(cmd->origId));
+    add(cmd->definition);
+    add(cmd->name);
+    add(button.toolTip);
+    add(button.svgIcon);
+    for (CommandArg* arg = cmd->firstArg; arg; arg = arg->next) {
+        if (arg->type == CommandArg::Type::String) {
+            add(arg->name);
+            add(arg->strVal);
         }
+    }
+    u8 digest[32];
+    CalcSHA2Digest(ToStrTemp(key), digest);
+    return str::JoinTemp(StrL("Custom/"), str::MemToHexTemp(Str((char*)digest, sizeof(digest))));
+}
+
+void CollectToolbarChoices(ToolbarChoices& choices) {
+    auto add = [&choices](const ToolbarButtonInfo& button) {
+        choices.ids.Append(BuiltInToolbarId(button.cmdId));
+        VecAppend(choices.buttons, button);
+    };
+#if defined(SOLOKPDF_PDFIUM)
+    auto& defaults = gSolokToolbarButtons;
 #else
-        for (const ToolbarButtonInfo& tbi : gToolbarButtons) {
-            addButton(tbi);
-        }
+    auto& defaults = gToolbarButtons;
 #endif
-    };
-
-    if (str::IsEmptyOrWhiteSpace(setting)) {
-        useDefaultLayout();
-        return;
+    for (const ToolbarButtonInfo& button : defaults) {
+        add(button);
     }
+    choices.defaultCount = len(choices.buttons);
+    for (const ToolbarButtonInfo& button : gToolbarButtons) {
+        if (choices.ids.Find(BuiltInToolbarId(button.cmdId)) < 0) {
+            add(button);
+        }
+    }
+    for (const ToolbarButtonInfo& button : gOptionalToolbarButtons) {
+        add(button);
+    }
+    Vec<ToolbarButtonInfo> custom;
+    CollectCustomButtons(custom);
+    for (ToolbarButtonInfo button : custom) {
+        TempStr base = CustomToolbarId(button);
+        TempStr id = base;
+        for (int n = 2; choices.ids.Find(id) >= 0; n++) {
+            id = fmt("%s/%d", base, n);
+        }
+        button.isCustom = true;
+        choices.ids.Append(id);
+        VecAppend(choices.buttons, button);
+    }
+}
 
-    // commas and semicolons are a natural way to write a list, so accept them
-    TempStr normalized = str::ReplaceTemp(setting, StrL(","), StrL(" "));
+int FindToolbarChoice(const ToolbarChoices& choices, Str id) {
+    if (str::EqI(id, StrL("Separator"))) {
+        id = StrL("|");
+    }
+    int i = choices.ids.FindI(id);
+    if (i >= 0) {
+        return i;
+    }
+    int cmd = GetCommandIdByName(id);
+    return cmd > CmdNone ? choices.ids.Find(BuiltInToolbarId(cmd)) : -1;
+}
+
+// Unknown tokens stay in the list for the editor. Legacy layouts append
+// configured buttons as before. Explicit layouts place only listed buttons.
+bool ReadToolbarLayout(Str value, const ToolbarChoices& choices, StrVec& ids) {
+    TempStr normalized = str::ReplaceTemp(value, StrL(","), StrL(" "));
     normalized = str::ReplaceTemp(normalized, StrL(";"), StrL(" "));
-    StrVec names;
-    Split(&names, normalized, StrL(" "), true);
-    for (Str name : names) {
-        Str tok = name;
-        str::TrimWSInPlace(tok, str::TrimOpt::Both);
-        if (len(tok) == 0) {
+    StrVec tokens;
+    Split(&tokens, normalized, StrL(" "), true);
+    bool explicitLayout = false;
+    bool first = true;
+    bool hasButton = false;
+    for (Str id : tokens) {
+        str::TrimWSInPlace(id, str::TrimOpt::Both);
+        if (len(id) == 0) {
             continue;
         }
-        if (str::Eq(tok, StrL("|")) || str::EqI(tok, StrL("Separator"))) {
-            addButton({nullptr, 0, {}});
-            continue;
-        }
-        if (str::EqI(tok, StrL("PageInfo"))) {
-            addButton({nullptr, PageInfoId, {}});
-            continue;
-        }
-#if defined(SOLOKPDF_PDFIUM)
-        // the default layout's pseudo buttons, so it can be written out (ADR-029)
-        if (str::EqI(tok, StrL("Spacer"))) {
-            addButton({nullptr, ToolbarGroupId, {}});
-            continue;
-        }
-        if (str::EqI(tok, StrL("PageView"))) {
-            addButton({gIconPageView, PageViewMenuId, TrN("Page View")});
-            continue;
-        }
-#endif
-        int cmdId = GetCommandIdByName(tok);
-        const ToolbarButtonInfo* found = nullptr;
-        for (int i = 0; i < kButtonsCount && cmdId != CmdNone; i++) {
-            if (gToolbarButtons[i].cmdId == cmdId) {
-                found = &gToolbarButtons[i];
-                break;
+        if (first) {
+            first = false;
+            explicitLayout = str::EqI(id, kExplicitToolbarLayout);
+            if (explicitLayout) {
+                continue;
             }
         }
-#if defined(SOLOKPDF_PDFIUM)
-        for (int i = 0; !found && i < dimof(gSolokToolbarButtons) && cmdId != CmdNone; i++) {
-            if (gSolokToolbarButtons[i].cmdId == cmdId) {
-                found = &gSolokToolbarButtons[i];
-            }
-        }
-#endif
-        for (int i = 0; !found && i < dimof(gOptionalToolbarButtons) && cmdId != CmdNone; i++) {
-            if (gOptionalToolbarButtons[i].cmdId == cmdId) {
-                found = &gOptionalToolbarButtons[i];
-            }
-        }
-        if (!found) {
-            logf("ToolbarCustomLayout: no built-in toolbar button for '%s'\n", tok);
-            continue;
-        }
-        addButton(*found);
+        hasButton |= FindToolbarChoice(choices, id) >= 0;
+        ids.Append(id);
     }
-    if (gLayoutButtonsCount == 0) {
-        logf("ToolbarCustomLayout: nothing usable in '%s', using the standard layout\n", setting);
-        useDefaultLayout();
+    if (explicitLayout) {
+        return false;
+    }
+    if (!hasButton) {
+        for (int i = 0; i < choices.defaultCount; i++) {
+            ids.InsertAt(i, choices.ids[i]);
+        }
+    }
+    for (int i = choices.defaultCount; i < len(choices.buttons); i++) {
+        if (choices.buttons[i].isCustom && ids.FindI(choices.ids[i]) < 0) {
+            ids.Append(choices.ids[i]);
+        }
+    }
+    return !hasButton;
+}
+
+void PopulateToolbarLayout() {
+    ToolbarChoices choices;
+    CollectToolbarChoices(choices);
+    StrVec ids;
+    gUsesDefaultToolbarLayout = ReadToolbarLayout(gSettings->toolbarCustomLayout, choices, ids);
+    VecReset(gLayoutButtons);
+    int builtInCount = 0;
+    int customCount = 0;
+    for (Str id : ids) {
+        int i = FindToolbarChoice(choices, id);
+        if (i < 0) {
+            continue;
+        }
+        const ToolbarButtonInfo& button = choices.buttons[i];
+        int& count = button.isCustom ? customCount : builtInCount;
+        int limit = button.isCustom ? kMaxCustomButtons : kMaxLayoutButtons;
+        if (count < limit) {
+            VecAppend(gLayoutButtons, button);
+            count++;
+        }
     }
 }
 
 ToolbarButtonInfo& GetToolbarButtonInfoByIdx(int idx) {
-    if (idx < gLayoutButtonsCount) {
-        return gLayoutButtons[idx];
-    }
-    return gCustomButtons[idx - gLayoutButtonsCount];
+    return gLayoutButtons[idx];
 }
 
 #if defined(SUMATRA_NG)

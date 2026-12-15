@@ -110,6 +110,7 @@ static CtrlRole RoleFor(SettingCtrl c) {
         case SettingCtrl::EditableChoice:
             return CtrlRole::DropDown;
         case SettingCtrl::External:
+        case SettingCtrl::ToolbarLayout:
             return CtrlRole::Button;
         default:
             return CtrlRole::Field;
@@ -131,6 +132,11 @@ static Size CtrlSize(Gfx* gfx, SettingItem* item, const PageRowCtx& ctx, int wid
         int summaryDx =
             std::min(gfx->MeasureText(SettingSummaryTemp(item), PageValueFont()).dx, Dip(ctx, kSummaryMaxDx));
         *columnDx = sz.dx + Dip(ctx, kCtrlGapDx) / 2 + summaryDx;
+        return sz;
+    }
+    if (c == SettingCtrl::ToolbarLayout) {
+        sz = {gfx->MeasureText(Tr("Edit Buttons..."), PageValueFont()).dx + 2 * m.padX, m.dy};
+        *columnDx = sz.dx;
         return sz;
     }
     int dx = ClampI(width * kFieldSharePct / 100, Dip(ctx, kFieldMinDx), Dip(ctx, kFieldMaxDx));
@@ -401,6 +407,11 @@ static void DrawCtrl(Gfx* gfx, SettingItem* item, const PageRowCtx& ctx, const P
             PaintCtrlSwitch(gfx, p.ctrl, CtrlSurface::Dialog, m, look, check, ctx.rtl ? CtrlFlow::Rtl : CtrlFlow::Ltr);
             return;
         }
+        case SettingCtrl::ToolbarLayout:
+            PaintCtrlFrame(gfx, p.ctrl, CtrlSurface::Dialog, role, m, look);
+            gfx->DrawText(Tr("Edit Buttons..."), p.ctrl, gfxTextCenter | gfxTextVCenter, PageValueFont(),
+                          CtrlTextColor(CtrlSurface::Dialog, look, role));
+            return;
         case SettingCtrl::External: {
             // the summary sits against the button
             u32 flags = gfxTextVCenter | gfxTextEllipsis | (ctx.rtl ? gfxTextRtl : gfxTextRight);

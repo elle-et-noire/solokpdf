@@ -275,6 +275,7 @@ function sumatrapdf_files()
     "AddFavoriteDialog.*",
     "OpenFromUrlDialog.*",
     "AdvancedSettingsDialog.*",
+    "ToolbarLayoutEditor.cpp",
     "SettingsPage.*",
     "SettingsPageDraw.*",
     "Hotkeys.*",
