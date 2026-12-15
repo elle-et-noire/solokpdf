@@ -23,7 +23,14 @@ import {
   vcvarsPath,
   writeAppdata,
 } from "./util.ts";
-import { activateTestFrame, killAndWait, launchControlled, sendCommandSync, waitToolWindow } from "./win-automation.ts";
+import {
+  activateTestFrame,
+  killAndWait,
+  launchControlled,
+  pressKey,
+  sendCommandSync,
+  waitToolWindow,
+} from "./win-automation.ts";
 import {
   enumChildWindows,
   enumWindows,
@@ -40,6 +47,7 @@ import {
   sendMessage,
   sendText,
   sleep,
+  VK_DOWN,
 } from "./winapi.ts";
 
 const kTag = "uia-names";
@@ -115,17 +123,47 @@ function check(state: string, hwnd: number, want: string[]): void {
   console.log(`${kTag}: ${state}: ${elems.length} elements named`);
 }
 
-async function checkPageAnnouncement(frame: number): Promise<void> {
-  const observer = Bun.spawn([gClient, String(frame), "--observe-page"], { stdout: "pipe" });
+async function checkUiaEvent(hwnd: number, kind: string, trigger: () => void | Promise<void>): Promise<void> {
+  const observer = Bun.spawn([gClient, String(hwnd), `--observe-${kind}`], { stdout: "pipe", stderr: "pipe" });
+  const error = new Response(observer.stderr).text();
   try {
     const { value } = await observer.stdout.getReader().read();
-    if (!value || new TextDecoder().decode(value).trim() !== "READY") throw new Error("UIA listener did not start");
-    sendCommandSync(frame, cmdId("CmdGoToNextPage"));
-    if ((await observer.exited) !== 0) throw new Error("Page 2 UIA notification was not received");
-    sendCommandSync(frame, cmdId("CmdGoToPrevPage"));
+    if (!value || new TextDecoder().decode(value).trim() !== "READY") {
+      throw new Error(`UIA ${kind} listener did not start: ${await error}`);
+    }
+    await trigger();
+    if ((await observer.exited) !== 0) throw new Error(`UIA ${kind} event was not received: ${await error}`);
   } finally {
     if (observer.exitCode === null) observer.kill();
   }
+}
+
+async function checkPageAnnouncement(frame: number): Promise<void> {
+  await checkUiaEvent(frame, "page", () => {
+    sendCommandSync(frame, cmdId("CmdGoToNextPage"));
+  });
+  sendCommandSync(frame, cmdId("CmdGoToPrevPage"));
+}
+
+async function checkAnnotationEvents(client: ControlClient, frame: number): Promise<void> {
+  const state = async () => String((await client.request(ControlCommand.TestAnnotFilter, ["state"]))[1]);
+  const ready = await pollUntil(
+    state,
+    (out) => out.includes("nVisible=1") && out.includes("sel=-1") && out.includes("searchFocused=1"),
+  );
+  const search = Number(/\bsearch=(\d+)/.exec(ready)?.[1]);
+  if (!search) throw new Error(`Annotations search missing: ${ready}`);
+  const cardStatus = () => uiaElements(frame).find((el) => el.type === 50007 && el.name === "Square, Page 1")?.status;
+  if (cardStatus() !== "Collapsed") throw new Error("Unselected compact card did not report Collapsed");
+  await checkUiaEvent(frame, "annotation", () => pressKey(search, VK_DOWN, 0));
+  if (cardStatus() !== "Expanded") throw new Error("Selected compact card did not report Expanded");
+  sendText(search, "no matching annotation");
+  await pollUntil(
+    () => uiaElements(frame).find((el) => el.type === 50008 && el.name === "Annotations")?.status,
+    (status) => status === "No matching annotations",
+  );
+  sendText(search, "");
+  await pollUntil(state, (out) => out.includes("nVisible=1"));
 }
 
 async function checkSidebarStates(client: ControlClient, frame: number, pid: number): Promise<void> {
@@ -343,6 +381,9 @@ async function checkFindDock(): Promise<void> {
     });
     await checkState();
 
+    await checkUiaEvent(find, "toggle", () => {
+      sendCommandSync(frame, cmdId("CmdFindToggleMatchCase"));
+    });
     await invoke("Dock Find in Sidebar");
     await pollUntil(sidebar, Boolean, { error: "Find did not dock a second time" });
     sendCommandSync(frame, cmdId("CmdNewTab"));
@@ -369,7 +410,7 @@ export async function testit(): Promise<void> {
   writeFileSync(pdf, makePdf(3, 601, 2, 1), "latin1");
   writeFileSync(
     join(appdata, SETTINGS_FILE),
-    `UiLanguage = en\nRestoreSession = false\nShowToc = true\nFileStates [\n[\n FilePath = ${pdf}\n OpenCount = 3\n]\n]\n`,
+    `UiLanguage = en\nRestoreSession = false\nShowToc = true\nCompactAnnotationCards = true\nFileStates [\n[\n FilePath = ${pdf}\n OpenCount = 3\n]\n]\n`,
   );
 
   // Home, then Settings over it
@@ -417,6 +458,7 @@ export async function testit(): Promise<void> {
         "Sidebar (Ctrl + Shift + B)",
       ]);
       sendCommandSync(frame, cmdId("CmdFindAnnotation"));
+      if (APP_NAME === "SolokPDF") await checkAnnotationEvents(client, frame);
       check("Annotations", frame, ["Annotations", "Square, Page 1"]);
       sendCommandSync(frame, cmdId("CmdAIChatWithCustomAPI"));
       check("AI Chat", frame, ["Ask about this document...", "Send", "Conversation", "Model"]);

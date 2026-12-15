@@ -106,14 +106,108 @@ static HRESULT ObservePageChange(IUIAutomation* uia, IUIAutomationElement* root)
     return hr;
 }
 
+struct ReaderEvents : IUIAutomationEventHandler,
+                      IUIAutomationFocusChangedEventHandler,
+                      IUIAutomationPropertyChangedEventHandler {
+    LONG refs = 1;
+    HANDLE selection = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    HANDLE focus = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    HANDLE toggle = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+
+    ~ReaderEvents() {
+        CloseHandle(selection);
+        CloseHandle(focus);
+        CloseHandle(toggle);
+    }
+
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void** out) override {
+        if (iid == __uuidof(IUnknown) || iid == __uuidof(IUIAutomationEventHandler)) {
+            *out = static_cast<IUIAutomationEventHandler*>(this);
+        } else if (iid == __uuidof(IUIAutomationFocusChangedEventHandler)) {
+            *out = static_cast<IUIAutomationFocusChangedEventHandler*>(this);
+        } else if (iid == __uuidof(IUIAutomationPropertyChangedEventHandler)) {
+            *out = static_cast<IUIAutomationPropertyChangedEventHandler*>(this);
+        } else {
+            *out = nullptr;
+            return E_NOINTERFACE;
+        }
+        AddRef();
+        return S_OK;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return InterlockedIncrement(&refs); }
+    ULONG STDMETHODCALLTYPE Release() override {
+        ULONG count = InterlockedDecrement(&refs);
+        if (!count) delete this;
+        return count;
+    }
+
+    static bool Named(IUIAutomationElement* sender, const wchar_t* expected) {
+        BSTR name = nullptr;
+        sender->get_CurrentName(&name);
+        bool matches = name && wcsstr(name, expected) == name;
+        SysFreeString(name);
+        return matches;
+    }
+
+    HRESULT STDMETHODCALLTYPE HandleAutomationEvent(IUIAutomationElement* sender, EVENTID id) override {
+        if (id == UIA_SelectionItem_ElementSelectedEventId && Named(sender, L"Square, Page 1")) SetEvent(selection);
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE HandleFocusChangedEvent(IUIAutomationElement* sender) override {
+        if (Named(sender, L"Square, Page 1")) SetEvent(focus);
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE HandlePropertyChangedEvent(IUIAutomationElement* sender, PROPERTYID id,
+                                                         VARIANT value) override {
+        if (id == UIA_ToggleToggleStatePropertyId && value.vt == VT_I4 && value.lVal == ToggleState_On &&
+            Named(sender, L"Match Case")) {
+            SetEvent(toggle);
+        }
+        return S_OK;
+    }
+};
+
+static HRESULT ObserveReaderChange(IUIAutomation* uia, IUIAutomationElement* root, bool annotation) {
+    auto* handler = new ReaderEvents();
+    HRESULT hr;
+    if (annotation) {
+        hr = uia->AddAutomationEventHandler(UIA_SelectionItem_ElementSelectedEventId, root, TreeScope_Subtree, nullptr,
+                                            handler);
+        if (SUCCEEDED(hr)) hr = uia->AddFocusChangedEventHandler(nullptr, handler);
+    } else {
+        PROPERTYID id = UIA_ToggleToggleStatePropertyId;
+        hr = uia->AddPropertyChangedEventHandlerNativeArray(root, TreeScope_Subtree, nullptr, handler, &id, 1);
+    }
+    if (SUCCEEDED(hr)) {
+        puts("READY");
+        fflush(stdout);
+        HANDLE handles[] = {handler->selection, handler->focus};
+        DWORD result =
+            annotation ? WaitForMultipleObjects(2, handles, TRUE, 8000) : WaitForSingleObject(handler->toggle, 8000);
+        if (result != WAIT_OBJECT_0) {
+            fprintf(stderr, "UIA event timeout (selection=%d focus=%d toggle=%d)\n",
+                    WaitForSingleObject(handler->selection, 0) == WAIT_OBJECT_0,
+                    WaitForSingleObject(handler->focus, 0) == WAIT_OBJECT_0,
+                    WaitForSingleObject(handler->toggle, 0) == WAIT_OBJECT_0);
+            hr = E_FAIL;
+        }
+    }
+    uia->RemoveAllEventHandlers();
+    handler->Release();
+    return hr;
+}
+
 int wmain(int argc, WCHAR** argv) {
     if (argc < 2 || argc > 3) {
         return 2;
     }
     CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     bool observePage = argc == 3 && wcscmp(argv[2], L"--observe-page") == 0;
+    bool observeAnnotation = argc == 3 && wcscmp(argv[2], L"--observe-annotation") == 0;
+    bool observeToggle = argc == 3 && wcscmp(argv[2], L"--observe-toggle") == 0;
     IUIAutomation* uia = nullptr;
-    const CLSID& clsid = observePage ? __uuidof(CUIAutomation8) : __uuidof(CUIAutomation);
+    const CLSID& clsid =
+        observePage || observeAnnotation || observeToggle ? __uuidof(CUIAutomation8) : __uuidof(CUIAutomation);
     HRESULT hr = CoCreateInstance(clsid, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&uia));
     if (FAILED(hr) || !uia) {
         fprintf(stderr, "UI Automation unavailable\n");
@@ -127,6 +221,8 @@ int wmain(int argc, WCHAR** argv) {
     }
     if (observePage) {
         hr = ObservePageChange(uia, root);
+    } else if (observeAnnotation || observeToggle) {
+        hr = ObserveReaderChange(uia, root, observeAnnotation);
     } else if (argc == 3) {
         hr = InvokeNamed(uia, root, argv[2]);
     } else {

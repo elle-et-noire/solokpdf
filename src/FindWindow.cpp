@@ -529,14 +529,14 @@ void FindWindowWnd::RefreshResults(bool allowNavigation) {
     if (sel >= 0) {
         // the document already sits on a match (find-as-you-type found it): just
         // mirror it in the list, no navigation
-        results->SetCurrentSelection(sel);
+        results->SetCurrentSelection(sel, ListSelectionEvent::Silent);
     } else if (len(win->findMatches) > 0) {
         // find-as-you-type gave up (it self-cancels for matches on far pages),
         // so the document isn't on a match. Drive selection + navigation off the
         // full count instead: go to the first match at/after the current page,
         // like find-as-you-type would have.
         sel = FindFirstMatchFromPage(win);
-        results->SetCurrentSelection(sel);
+        results->SetCurrentSelection(sel, ListSelectionEvent::Silent);
         // streamed partial updates must not navigate: OnResultSelected joins
         // the in-flight count worker (GoToFindMatch), which would cancel the
         // very scan that's producing these results
@@ -1336,11 +1336,9 @@ static void FindWindowSetBtnChecked(MainWindow* win, int idx, bool checked) {
         return;
     }
     VirtIconButton* b = win->findWindow->btns[idx];
-    if (!b || b->isSelected == checked) {
-        return;
+    if (b) {
+        b->SetSelected(checked);
     }
-    b->isSelected = checked;
-    b->Invalidate();
 }
 
 void FindWindowSetMatchCaseChecked(MainWindow* win, bool checked) {

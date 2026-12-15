@@ -11,7 +11,7 @@ import {
   sendCommandSync,
   waitForFocusClass,
 } from "./win-automation.ts";
-import { getControlText, sendText, sleep } from "./winapi.ts";
+import { getControlText, getFocusedHwnd, sendText, sleep, VK_ESCAPE, VK_RETURN } from "./winapi.ts";
 
 export async function testit(): Promise<void | TestSkip> {
   if (!IS_WIN || USE_NG || !canActivateTestFrame()) {
@@ -50,6 +50,10 @@ export async function testit(): Promise<void | TestSkip> {
     if (started.code !== 0) throw new Error(`find ime-start: ${started.value}`);
     try {
       await waitComposition(0);
+      await pressKey(find, VK_ESCAPE);
+      if (getFocusedHwnd(frame) !== find) throw new Error("IME Escape dismissed Find");
+      await pressKey(find, VK_RETURN);
+      if (getControlText(find) !== "") throw new Error("IME Enter searched uncommitted text");
       await expect("ime-cancel", /ok=1/);
       await sleep(100);
       if (getControlText(find) !== "") throw new Error(`find cancel: ${getControlText(find)}`);

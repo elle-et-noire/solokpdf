@@ -23,6 +23,14 @@
 
 //--- VirtCtrl
 
+void (*gVirtUiaChanged)(VirtCtrl*, VirtUiaChange, int) = nullptr;
+
+void NotifyVirtUia(VirtCtrl* control, VirtUiaChange change, int detail) {
+    if (control && control->root && gVirtUiaChanged) {
+        gVirtUiaChanged(control, change, detail);
+    }
+}
+
 static Kind kindVirtCtrl = "virtCtrl";
 
 VirtCtrl::VirtCtrl() {
@@ -584,6 +592,7 @@ void VirtCtrl::SetIsEnabled(bool isEnabled) {
     }
     SetFlag(vwfEnabled, isEnabled);
     Invalidate();
+    NotifyVirtUia(this, VirtUiaChange::Enabled);
 }
 
 bool VirtCtrl::IsEnabled() const {
@@ -949,6 +958,13 @@ void VirtRoot::SetFocus(VirtCtrl* w) {
         focused->SetFlag(vwfFocused, true);
         focused->OnFocusChanged(true);
         focused->Invalidate();
+    }
+    NotifyUiaFocus();
+}
+
+void VirtRoot::NotifyUiaFocus() {
+    if (::GetFocus() == hwnd) {
+        NotifyVirtUia(focused, VirtUiaChange::Focus);
     }
 }
 
@@ -2139,6 +2155,10 @@ void VirtListBox::ToggleSelected(int idx) {
     selected[idx] = selected[idx] ? 0 : 1;
 }
 
+Str VirtListBox::UiaItemStatus(int) {
+    return {};
+}
+
 // Exclusive of other items; caret at `to`, anchor at `from`.
 void VirtListBox::SelectRange(int from, int to) {
     int n = ItemsCount();
@@ -2179,14 +2199,22 @@ void VirtListBox::SelectAll() {
         anchorIdx = selIdx;
     }
     Invalidate();
+    NotifyVirtUia(this, VirtUiaChange::SelectionInvalidated);
     onSelectionChanged.Call();
 }
 
-bool VirtListBox::SetCurrentSelection(int idx) {
+bool VirtListBox::SetCurrentSelection(int idx, ListSelectionEvent events) {
     if (idx < 0) {
         idx = -1;
     } else if (idx >= ItemsCount()) {
         return false;
+    }
+    int prev = selIdx;
+    bool notify = events == ListSelectionEvent::Notify;
+    bool changed = prev != idx;
+    if (notify && multiSelect && !changed) {
+        int count = SelectedCount();
+        changed = idx < 0 ? count != 0 : count != 1 || !IsSelected(idx);
     }
     selIdx = idx;
     anchorIdx = idx;
@@ -2205,6 +2233,12 @@ bool VirtListBox::SetCurrentSelection(int idx) {
     }
     Invalidate();
     EnsureVisible(idx);
+    if (notify && changed) {
+        NotifyVirtUia(this, idx >= 0 ? VirtUiaChange::Selected : VirtUiaChange::SelectionInvalidated, idx);
+    }
+    if (notify && root && root->focused == this && prev != idx) {
+        root->NotifyUiaFocus();
+    }
     return true;
 }
 
@@ -2224,6 +2258,7 @@ void VirtListBox::ApplyClick(int idx, bool ctrl, bool shift) {
         SelectAndNotify(idx);
         return;
     }
+    int prev = selIdx;
     if (shift) {
         if (anchorIdx < 0) {
             anchorIdx = (selIdx >= 0) ? selIdx : idx;
@@ -2237,6 +2272,12 @@ void VirtListBox::ApplyClick(int idx, bool ctrl, bool shift) {
     } else {
         SetCurrentSelection(idx);
     }
+    if (ctrl || shift) {
+        NotifyVirtUia(this, VirtUiaChange::SelectionInvalidated);
+        if (root && root->focused == this && prev != selIdx) {
+            root->NotifyUiaFocus();
+        }
+    }
     onSelectionChanged.Call();
 }
 
@@ -2245,6 +2286,7 @@ void VirtListBox::ApplyNav(int idx, bool ctrl, bool shift) {
         SelectAndNotify(idx);
         return;
     }
+    int prev = selIdx;
     if (shift) {
         if (anchorIdx < 0) {
             anchorIdx = (selIdx >= 0) ? selIdx : idx;
@@ -2256,6 +2298,12 @@ void VirtListBox::ApplyNav(int idx, bool ctrl, bool shift) {
         Invalidate();
     } else {
         SetCurrentSelection(idx);
+    }
+    if (shift) {
+        NotifyVirtUia(this, VirtUiaChange::SelectionInvalidated);
+    }
+    if ((ctrl || shift) && root && root->focused == this && prev != selIdx) {
+        root->NotifyUiaFocus();
     }
     onSelectionChanged.Call();
 }
@@ -3271,6 +3319,17 @@ bool VirtIconButton::UiaIsOn() {
     return isSelected;
 }
 
+void VirtIconButton::SetSelected(bool selected) {
+    if (isSelected == selected) {
+        return;
+    }
+    isSelected = selected;
+    Invalidate();
+    if (isToggle) {
+        NotifyVirtUia(this, VirtUiaChange::Toggle);
+    }
+}
+
 int VirtIconButton::DropdownDx() const {
     return hasDropdown ? DpiScale(12) : 0;
 }
@@ -4090,6 +4149,10 @@ bool VirtTreeOnMessage(HWND hwnd, VirtRoot* root, UINT msg, WPARAM wp, LPARAM lp
     }
     if (msg == WM_GETOBJECT) {
         return gVirtUiaGetObject && gVirtUiaGetObject(root, wp, lp, res);
+    }
+    if (msg == WM_SETFOCUS) {
+        root->NotifyUiaFocus();
+        return false;
     }
     if (msg == WM_SETCURSOR) {
         Point pt = HwndGetCursorPos(hwnd);

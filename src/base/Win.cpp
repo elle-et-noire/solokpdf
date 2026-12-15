@@ -11,6 +11,7 @@
 
 #include <aclapi.h>
 #include <float.h> // for _clearfp / _controlfp_s in MaskFpExceptions
+#include <imm.h>
 #include <mlang.h>
 #include "base/Pixmap.h"
 #include "base/Win.h"
@@ -32,6 +33,20 @@ WINUSERAPI HDWP WINAPI DeferWindowPos(HDWP hWinPosInfo, HWND hWnd, HWND hWndInse
                                       UINT uFlags);
 }
 #include "base/Launch.h"
+
+#pragma comment(lib, "imm32.lib")
+
+bool HwndImeComposing(HWND hwnd) {
+    HIMC context = ImmGetContext(hwnd);
+    if (!context) {
+        return false;
+    }
+    DWORD lists = 0;
+    bool active = ImmGetCompositionStringW(context, GCS_COMPSTR, nullptr, 0) > 0 ||
+                  (ImmGetCandidateListCountW(context, &lists) > 0 && lists > 0);
+    ImmReleaseContext(hwnd, context);
+    return active;
+}
 
 //--- subclass ids
 

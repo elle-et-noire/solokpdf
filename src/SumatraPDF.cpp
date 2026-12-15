@@ -15852,6 +15852,15 @@ static int RunMessageLoop() {
     MSG msg;
 
     while (GetMessage(&msg, nullptr, 0, 0)) {
+        // Let the input field finish or cancel conversion before reader shortcuts run.
+        bool imeKey =
+            (msg.message == WM_KEYDOWN && (msg.wParam == VK_ESCAPE || msg.wParam == VK_RETURN || msg.wParam == VK_UP ||
+                                           msg.wParam == VK_DOWN || msg.wParam == VK_TAB)) ||
+            (msg.message == WM_CHAR && (msg.wParam == VK_ESCAPE || msg.wParam == '\r'));
+        if (imeKey && msg.hwnd == GetFocus() && HwndImeComposing(msg.hwnd)) {
+            DispatchMessage(&msg);
+            continue;
+        }
         if (PreTranslateMessage(msg)) {
             continue;
         }

@@ -16,6 +16,7 @@
 
 extern bool (*gVirtUiaGetObject)(VirtRoot*, WPARAM, LPARAM, LRESULT&);
 extern void (*gVirtUiaFree)(VirtRoot*);
+extern void (*gVirtUiaChanged)(VirtCtrl*, VirtUiaChange, int);
 static void HwndSetUiaNameImpl(HWND hwnd, Str name);
 
 struct VirtUiaRootProvider : IRawElementProviderSimple, IRawElementProviderFragment, IRawElementProviderFragmentRoot {
@@ -238,7 +239,9 @@ static void CollectCtrl(VirtUiaSource* src, VirtCtrl* w, int parent, Rect clip, 
         self = len(out);
         VecAppend(out, n);
         if (n.role == VirtUiaRole::List) {
-            src->ListItems((VirtListBox*)w, self, out);
+            auto* list = (VirtListBox*)w;
+            out[self].status = list->UiaItemStatus(-1);
+            src->ListItems(list, self, out);
             return;
         }
     }
@@ -311,10 +314,14 @@ void VirtUiaSource::ListItems(VirtListBox* list, int parent, Vec<VirtUiaNode>& o
         node.item = i;
         node.parent = parent;
         node.name = list->model->Item(i);
+        node.status = list->UiaItemStatus(i);
         node.rect = list->ItemRect(i);
         node.on = list->IsSelected(i);
         node.enabled = list->IsEnabled();
-        node.focused = node.on && out[parent].focused;
+        node.focused = i == list->GetCurrentSelection() && out[parent].focused;
+        if (node.focused) {
+            out[parent].focused = false;
+        }
         VecAppend(out, node);
     }
 }
@@ -324,7 +331,8 @@ void VirtUiaSource::Activate(const VirtUiaNode& node) {
     VirtCtrl* w = node.ctrl;
     if (node.role == VirtUiaRole::ListItem) {
         auto* list = (VirtListBox*)w;
-        if (list->GetCurrentSelection() == node.item) {
+        if (list->GetCurrentSelection() == node.item && list->IsSelected(node.item) &&
+            (!list->multiSelect || list->SelectedCount() == 1)) {
             return;
         }
         list->SetCurrentSelection(node.item);
@@ -360,10 +368,66 @@ static void VirtUiaFree(VirtRoot* root) {
     delete root->uia;
 }
 
+static void VirtUiaChanged(VirtCtrl* control, VirtUiaChange change, int detail) {
+    VirtRoot* root = control->root;
+    if (!IsWindowVisible(root->hwnd) || !UiaClientsAreListening()) {
+        return;
+    }
+    for (VirtCtrl* parent = control; parent; parent = parent->parent) {
+        if (!parent->IsVisible()) {
+            return;
+        }
+    }
+    VirtUiaRole role = CtrlRole(control);
+    if (role == VirtUiaRole::None) {
+        return;
+    }
+    auto* provider = UiaProviderForRoot(root);
+    if (change == VirtUiaChange::Focus) {
+        IRawElementProviderFragment* focus = nullptr;
+        provider->GetFocus(&focus);
+        if (focus) {
+            IRawElementProviderSimple* element = nullptr;
+            if (SUCCEEDED(focus->QueryInterface(IID_PPV_ARGS(&element)))) {
+                UiaRaiseAutomationEvent(element, UIA_AutomationFocusChangedEventId);
+                element->Release();
+            }
+            focus->Release();
+        }
+        return;
+    }
+
+    VirtUiaNode node;
+    node.ctrl = control;
+    node.item = detail;
+    auto* element = new VirtUiaElem(provider, node);
+    if (change == VirtUiaChange::Selected || change == VirtUiaChange::SelectionInvalidated) {
+        EVENTID event = change == VirtUiaChange::Selected ? UIA_SelectionItem_ElementSelectedEventId
+                                                          : UIA_Selection_InvalidatedEventId;
+        UiaRaiseAutomationEvent(element, event);
+    } else {
+        VARIANT oldValue{}, newValue{};
+        PROPERTYID id = UIA_IsEnabledPropertyId;
+        if (change == VirtUiaChange::Enabled) {
+            SetBool(&newValue, control->IsEnabled());
+            SetBool(&oldValue, !control->IsEnabled());
+        } else {
+            id = UIA_ToggleToggleStatePropertyId;
+            bool on = control->UiaIsOn();
+            oldValue.vt = newValue.vt = VT_I4;
+            oldValue.lVal = on ? ToggleState_Off : ToggleState_On;
+            newValue.lVal = on ? ToggleState_On : ToggleState_Off;
+        }
+        UiaRaiseAutomationPropertyChangedEvent(element, id, oldValue, newValue);
+    }
+    element->Release();
+}
+
 // every VirtRoot's controls are UI Automation elements, from the first request on
 void InitVirtUia() {
     gVirtUiaGetObject = VirtUiaGetObject;
     gVirtUiaFree = VirtUiaFree;
+    gVirtUiaChanged = VirtUiaChanged;
     gHwndSetUiaName = HwndSetUiaNameImpl;
 }
 
@@ -723,6 +787,9 @@ HRESULT STDMETHODCALLTYPE VirtUiaElem::GetPropertyValue(PROPERTYID id, VARIANT* 
             break;
         case UIA_NamePropertyId:
             return SetBstr(out, n.name);
+        case UIA_ItemStatusPropertyId:
+            if (n.status) return SetBstr(out, n.status);
+            break;
         case UIA_ValueValuePropertyId:
             if (n.role == VirtUiaRole::ComboBox || n.role == VirtUiaRole::Edit) return SetBstr(out, n.value);
             break;

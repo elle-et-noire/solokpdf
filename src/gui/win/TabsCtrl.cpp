@@ -397,7 +397,8 @@ Str TabCtrl::UiaName() {
 }
 
 bool TabCtrl::UiaIsOn() {
-    return IsSelected();
+    int idx = Idx();
+    return idx >= 0 && idx == tabsCtrl->selectedIdx;
 }
 
 //--- TabsPlusBtn: the "+" after the tabs
@@ -1488,6 +1489,9 @@ int TabsCtrl::SetSelected(int idx) {
     ReportIf(idx < 0 || idx >= nTabs);
     int prevSelectedIdx = selectedIdx;
     selectedIdx = idx;
+    if (prevSelectedIdx != idx) {
+        NotifyVirtUia(TabCtrlAt(idx), VirtUiaChange::Selected);
+    }
 #if defined(SOLOKPDF_PDFIUM)
     if (vroot && GetFocus() == hwnd) vroot->SetFocus(TabCtrlAt(idx));
 #endif

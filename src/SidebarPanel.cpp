@@ -803,8 +803,8 @@ static void UpdateViewIcons(SidebarPanel* p, int dpi) {
         VirtIconButton* b = p->viewBtns[i];
         SidebarView v = (SidebarView)i;
         StyleReaderIcon(b, Str(ViewIcon(v)), ReaderIconRole::View, dpi, bg);
-        b->isSelected = p->view == v && p->hosted && p->hosted != p->propertiesLayout && p->hosted != p->findSlot;
         b->isToggle = true;
+        b->SetSelected(p->view == v && p->hosted && p->hosted != p->propertiesLayout && p->hosted != p->findSlot);
         b->SetIsEnabled(IsSidebarViewAvailable(p->win, v));
         if (IsDocumentOnlyView(v)) {
             // only where it can be shown: other documents have no use for it
@@ -814,8 +814,8 @@ static void UpdateViewIcons(SidebarPanel* p, int dpi) {
     }
     VirtIconButton* search = p->searchBtn;
     StyleReaderIcon(search, Str(gIconSearch), ReaderIconRole::Action, dpi, bg);
-    search->isSelected = p->win->tocSearchShown;
     search->isToggle = true;
+    search->SetSelected(p->win->tocSearchShown);
     search->SetIsVisible(ShowsSearchBtn(p));
     search->Invalidate();
     p->headerStrut->dy = DpiScaleByDpi(dpi, kReaderTargetDip);

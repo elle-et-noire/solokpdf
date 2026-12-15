@@ -117,6 +117,7 @@ struct AnnotCardsList : VirtListBox {
     int measuredDx = 0;
 
     int ContentDx();
+    Str UiaItemStatus(int idx) override;
     void SetBounds(Rect) override;
     void Paint(VirtPaintCtx&) override;
     void DrawCard(DrawItemEvent* ev);
@@ -548,7 +549,7 @@ static void ApplyFilter(AnnotFilterToolbar* f, ListViewport viewport) {
     }
     int caret = sel ? VecFind(f->visibleAnnots, sel) : -1;
     if (caret >= 0) {
-        lb->SetCurrentSelection(caret);
+        lb->SetCurrentSelection(caret, ListSelectionEvent::Silent);
     }
     for (Annotation* a : keepSel) {
         int i = VecFind(f->visibleAnnots, a);
@@ -738,22 +739,44 @@ void AnnotCardsList::SetBounds(Rect r) {
     }
 }
 
-// with no cards: why there are none
-void AnnotCardsList::Paint(VirtPaintCtx& ctx) {
-    VirtListBox::Paint(ctx);
-    if (!f || ItemsCount() > 0 || !FilterTab(f)) {
-        return;
+Str AnnotCardsList::UiaItemStatus(int idx) {
+    if (idx >= 0) {
+        AnnotCard* card = VisibleCardAt(f, idx);
+        if (!gSettings->compactAnnotationCards || !card) {
+            return {};
+        }
+        return IsSelected(idx) || IsEditingCard(f, card) ? Tr("Expanded") : Tr("Collapsed");
     }
-    Str msg = len(f->cards) > 0 ? Tr("No matching annotations") : Tr("No annotations");
+    if (!FilterTab(f)) {
+        return {};
+    }
     AnnotScanState scan = CurrentScan(f);
     if (f->quotesPaused || scan == AnnotScanState::Paused || scan == AnnotScanState::Stopping) {
-        msg = Tr("Annotation scan incomplete");
-    } else if (scan == AnnotScanState::Failed) {
-        msg = Tr("Could not read annotations");
-    } else if (scan == AnnotScanState::Running || f->retryCards) {
-        msg = Tr("Loading annotations…");
-    } else if (f->pendingQuotes) {
-        msg = Tr("Searching annotation text…");
+        return Tr("Annotation scan incomplete");
+    }
+    if (scan == AnnotScanState::Failed) {
+        return Tr("Could not read annotations");
+    }
+    if (scan == AnnotScanState::Running || f->retryCards) {
+        return Tr("Loading annotations…");
+    }
+    if (f->pendingQuotes) {
+        return Tr("Searching annotation text…");
+    }
+    if (ItemsCount() > 0) {
+        return {};
+    }
+    return len(f->cards) > 0 ? Tr("No matching annotations") : Tr("No annotations");
+}
+
+void AnnotCardsList::Paint(VirtPaintCtx& ctx) {
+    VirtListBox::Paint(ctx);
+    if (ItemsCount() > 0) {
+        return;
+    }
+    Str msg = UiaItemStatus(-1);
+    if (len(msg) == 0) {
+        return;
     }
     Rect r = ctx.content;
     r.dy = std::min(r.dy, DpiScaleByDpi(dpi, 48));
@@ -1017,7 +1040,8 @@ static void QueueEndCommentEdit(AnnotFilterToolbar* f, bool accept) {
 
 // Enter commits, Shift+Enter starts a new line, Esc reverts
 static void OnCommentEditWndProc(AnnotFilterToolbar* f, ControlBase::WndProcEvent* ev) {
-    if (ev->msg == WM_KEYDOWN && (ev->wparam == VK_ESCAPE || (ev->wparam == VK_RETURN && !IsShiftPressed()))) {
+    if (ev->msg == WM_KEYDOWN && (ev->wparam == VK_ESCAPE || (ev->wparam == VK_RETURN && !IsShiftPressed())) &&
+        !HwndImeComposing(f->commentEdit->hwnd)) {
         QueueEndCommentEdit(f, ev->wparam == VK_RETURN);
         ev->didHandle = true;
         ev->result = 0;
@@ -1306,6 +1330,9 @@ static void OnScanClick(AnnotFilterToolbar* f, VirtMouseEvent*) {
 // Down moves into the cards; Esc clears the search, then leaves for the document
 static LRESULT CALLBACK WndProcAnnotSearch(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR data) {
     auto* f = (AnnotFilterToolbar*)data;
+    if (msg == WM_KEYDOWN && (wp == VK_DOWN || wp == VK_ESCAPE || wp == VK_RETURN) && HwndImeComposing(hwnd)) {
+        return DefSubclassProc(hwnd, msg, wp, lp);
+    }
     if (msg == WM_KEYDOWN && wp == VK_DOWN) {
         AnnotCardsList* lb = f->list;
         if (lb->ItemsCount() > 0) {

@@ -4,6 +4,7 @@
 //
 // Run: bun tests/toolbar-wrap.ts [--no-build]
 
+import { copyFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { type ControlClient, ControlCommand } from "./control.ts";
 import { APP_NAME, cmdId, pollUntil, ROOT, runStandalone, tmpPath, USE_NG, writeAppdata } from "./util.ts";
@@ -21,9 +22,13 @@ import {
   enumWindows,
   findChildWindow,
   getClientRect,
+  getMenuItemChecked,
   getMenuItemCount,
+  getMenuItemDisabled,
   getMenuItemId,
+  getMenuItemText,
   getPopupMenuHandle,
+  getSubMenu,
   getWindowRect,
   getWindowPid,
   getWindowText,
@@ -42,6 +47,7 @@ import {
 const kWideDx = 1400;
 const kNarrowDx = 430;
 const kScalePercent = 125;
+const kMinWidthScale = 200;
 const wideButtons = ["CmdNavigateBack", "CmdNavigateForward", "CmdToggleTrimEmptyMargins", "CmdCommandPalette"];
 const customLayout =
   "CmdOpenFile CmdPrint | PageInfo CmdGoToPrevPage CmdGoToNextPage | CmdNavigateBack CmdNavigateForward | " +
@@ -254,15 +260,42 @@ async function checkDefaultButtons(
   );
 }
 
-async function measure(dx: number, png: string, custom = false): Promise<Measured> {
-  const pdf = join(ROOT, "ext", "a-zlib", "zlib.3.pdf");
+async function checkAnnotationOverflow(client: ControlClient, frame: number, hwnd: number, raw: string): Promise<void> {
+  const more = /^toolbar-more visible=1 rect=(\d+),0,(\d+),(\d+) selected=1$/m.exec(raw);
+  if (!more || !/^annotation-more visible=0 /m.test(raw)) {
+    throw new Error(`The minimum-size toolbar needs one marked overflow button:\n${raw}`);
+  }
+  await clickAt(hwnd, Math.floor((+more[1]! + +more[2]!) / 2), Math.floor(+more[3]! / 2), 0, 0, client);
+  const popup = await waitForContextMenu(3000, frame);
+  if (!popup) throw new Error("More actions did not open at minimum width");
+  try {
+    const menu = getPopupMenuHandle(popup);
+    const rows = Array.from({ length: getMenuItemCount(menu) }, (_, i) => i);
+    const submenu = rows.find((i) => getMenuItemText(menu, i) === "Annotations");
+    if (submenu === undefined) throw new Error("More actions did not include the Annotations submenu");
+    const tools = getSubMenu(menu, submenu);
+    const actions = Array.from({ length: getMenuItemCount(tools) }, (_, i) => getMenuItemId(tools, i));
+    const save = actions.indexOf(cmdId("CmdSaveAnnotations"));
+    const brush = actions.indexOf(cmdId("CmdAnnotationHighlightBrush"));
+    if (save < 0 || getMenuItemDisabled(tools, save) || brush < 0 || !getMenuItemChecked(tools, brush)) {
+      throw new Error("Annotation overflow did not offer Save and the checked highlighter");
+    }
+  } finally {
+    postMessage(popup, WM_KEYDOWN, VK_ESCAPE, 0);
+  }
+}
+
+async function measure(dx: number, png: string, custom = false, scale = kScalePercent): Promise<Measured> {
+  const input = join(ROOT, "ext", "a-zlib", "zlib.3.pdf");
   const settings =
     "RestoreSession = false\nToolbar = show\nFilePicker = sumatrapdf\n" +
     (custom ? `ToolbarCustomLayout = ${customLayout}\n` : "");
-  const appdata = writeAppdata(`toolbar-wrap-${dx}`, settings);
+  const appdata = writeAppdata(`toolbar-wrap-${dx}-${scale}`, settings);
+  const pdf = join(appdata, "zlib.3.pdf");
+  copyFileSync(input, pdf);
   const { proc, client, frame } = await launchControlled(
     ["-appdata", appdata, "-window-pos", `${dx}x700@0x0`, "-view", "single page", "-zoom", "fit page", pdf],
-    APP_NAME === "SolokPDF" ? { env: { SUMATRA_DPI_OVERRIDE: String(kScalePercent) } } : undefined,
+    APP_NAME === "SolokPDF" ? { env: { SUMATRA_DPI_OVERRIDE: String(scale) } } : undefined,
   );
   try {
     await client.waitForRenderIdle();
@@ -280,7 +313,8 @@ async function measure(dx: number, png: string, custom = false): Promise<Measure
     if (hwnd) {
       captureWindowToPng(hwnd, tmpPath(png));
     }
-    if (APP_NAME === "SolokPDF" && !custom) {
+    const atMinimum = scale === kMinWidthScale;
+    if (APP_NAME === "SolokPDF" && !custom && !atMinimum) {
       await checkDefaultButtons(client, frame, hwnd, dx, proc.pid!);
       await checkTabCloseTarget(client);
     }
@@ -296,7 +330,7 @@ async function measure(dx: number, png: string, custom = false): Promise<Measure
     const raw = String((await client.request(ControlCommand.TestToolbarButtons, []))[1]);
     const moreRect = /^annotation-more visible=1 rect=(\d+),(\d+),(\d+),(\d+)/m.exec(raw);
     const more = !!moreRect;
-    if (moreRect && !custom) {
+    if (moreRect && !custom && !atMinimum) {
       const hidden = /^annotation-idx=\d+ cmd=([1-9]\d*) hidden=1 .* text=(.*?) tip=/m.exec(raw);
       if (!hidden) throw new Error(`toolbar-wrap: the overflow button shows with every tool on the row: ${raw}`);
       const [, x, y, right, bottom] = moreRect.map(Number);
@@ -316,8 +350,33 @@ async function measure(dx: number, png: string, custom = false): Promise<Measure
         `^annotation-idx=\\d+ cmd=${cmdId("CmdSaveAnnotations")} hidden=0 enabled=\\d rect=(\\d+),(\\d+),(\\d+),(\\d+).* tip=.*zlib\\.3\\.pdf`,
         "m",
       ).exec(raw);
-      if (!save || +save[3]! > getClientRect(hwnd).right || +save[4]! > editDy) {
+      if (!atMinimum && (!save || +save[3]! > getClientRect(hwnd).right || +save[4]! > editDy)) {
         throw new Error(`The annotation save button is clipped or lacks its destination: ${raw}`);
+      }
+      if (dx === kNarrowDx && !custom) {
+        const highlighter = cmdId("CmdAnnotationHighlightBrush");
+        sendMessage(frame, WM_COMMAND, highlighter, 0);
+        const readButtons = async () => String((await client.request(ControlCommand.TestToolbarButtons, []))[1]);
+        const placed = await pollUntil(readButtons, (dump) =>
+          dump.includes(`annotation-selected cmd=${highlighter}\n`),
+        );
+        if (atMinimum) {
+          await checkAnnotationOverflow(client, frame, hwnd, placed);
+          return { dy, editDy, top, editTop, more, readingMore };
+        }
+        const saveId = cmdId("CmdSaveAnnotations");
+        const target = new RegExp(
+          `^annotation-idx=\\d+ cmd=${saveId} hidden=0 enabled=1 rect=(\\d+),(\\d+),(\\d+),(\\d+)`,
+          "m",
+        ).exec(placed);
+        if (!target) throw new Error(`Cannot save an annotation while the highlighter is active:\n${placed}`);
+        const [, x, y, right, bottom] = target.map(Number);
+        await clickAt(hwnd, Math.floor((x! + right!) / 2), Math.floor((y! + bottom!) / 2), 0, 0, client);
+        await pollUntil(
+          () => readFileSync(pdf).equals(readFileSync(input)),
+          (unchanged) => !unchanged,
+          { error: "Clicking Save during placement did not write the annotation" },
+        );
       }
     }
     return { dy, editDy, top, editTop, more, readingMore };
@@ -340,6 +399,7 @@ export async function testit(): Promise<void> {
     const custom = await measure(kNarrowDx, "toolbar-wrap-custom.png", true);
     if (custom.dy <= row) throw new Error(`The custom toolbar did not wrap: ${JSON.stringify(custom)}`);
     all.push(custom);
+    all.push(await measure(kNarrowDx, "toolbar-wrap-minimum.png", false, kMinWidthScale));
   } else if (narrow.dy < row * 2) {
     throw new Error(`toolbar-wrap: a narrow window should wrap the toolbar onto more rows (${row} -> ${narrow.dy})`);
   }

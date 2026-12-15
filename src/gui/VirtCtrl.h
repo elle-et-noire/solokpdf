@@ -60,6 +60,14 @@ enum class VirtUiaRole : u8 {
 };
 
 struct VirtUiaSource;
+enum class VirtUiaChange : u8 {
+    Focus,
+    Selected,
+    SelectionInvalidated,
+    Enabled,
+    Toggle
+};
+void NotifyVirtUia(VirtCtrl*, VirtUiaChange, int detail = -1);
 
 enum VirtHitFlags : u32 {
     vhfIncludeDisabled = 1 << 0,
@@ -373,6 +381,7 @@ struct VirtRoot {
     void UpdateTooltip(Point ptWindow);
     void HideTooltip();
     void SetFocus(VirtCtrl*);
+    void NotifyUiaFocus();
     bool TabNavigate(bool backwards);
     void SetCapture(VirtCtrl*);
     void ReleaseCapture();
@@ -464,6 +473,10 @@ struct ScrollBox : VirtCtrl {
 };
 
 struct VirtListBox;
+enum class ListSelectionEvent : u8 {
+    Notify,
+    Silent
+};
 
 struct VirtListScrollbar {
     virtual ~VirtListScrollbar() = default;
@@ -556,8 +569,9 @@ struct VirtListBox : VirtCtrl {
     // rows of their own heights, one per item; empty: every row is GetItemHeight() tall
     void SetRowHeights(const Vec<int>& heights);
     int GetCurrentSelection();
+    virtual Str UiaItemStatus(int idx);
     // -1 clears the selection; doesn't call onSelectionChanged
-    bool SetCurrentSelection(int);
+    bool SetCurrentSelection(int, ListSelectionEvent = ListSelectionEvent::Notify);
     bool IsSelected(int idx);
     int SelectedCount();
     void GetSelectedIndices(Vec<int>& out);
@@ -844,6 +858,7 @@ struct VirtIconButton : VirtCtrl {
     VirtIconButton();
     ~VirtIconButton() override = default;
 
+    void SetSelected(bool);
     int DropdownDx() const;
     Size GetIdealSize() override;
     bool UiaIsOn() override;

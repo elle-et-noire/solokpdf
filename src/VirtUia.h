@@ -14,6 +14,7 @@
 struct VirtUiaNode {
     VirtUiaRole role = VirtUiaRole::Button;
     Str name;
+    Str status;
     // ComboBox / Edit: the value shown
     Str value;
     // window coords; empty when scrolled out of view

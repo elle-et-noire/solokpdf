@@ -157,13 +157,7 @@ static void SetPdfAnnotationButtonSelectedByIdx(MainWindow* win, int idx, bool i
     if (!ib) {
         return;
     }
-    // a button with a selected state is a toggle for screen readers
-    ib->isToggle = true;
-    if (ib->isSelected == isSelected) {
-        return;
-    }
-    ib->isSelected = isSelected;
-    ib->Invalidate();
+    ib->SetSelected(isSelected);
 }
 
 // true if the tools have to be fitted again; FitAnnotationTools() shows them
@@ -248,11 +242,7 @@ static void SetToolbarButtonCheckedByIdx(MainWindow* win, int idx, bool isChecke
         return;
     }
     ib->isToggle = true;
-    if (ib->isSelected == isChecked) {
-        return;
-    }
-    ib->isSelected = isChecked;
-    ib->Invalidate();
+    ib->SetSelected(isChecked);
 }
 
 void SetToolbarButtonCheckedState(MainWindow* win, int cmdId, bool isChecked) {
@@ -453,8 +443,7 @@ void ToolbarUpdateStateForWindow(MainWindow* win, bool setButtonsVisibility) {
     }
 
     bool showPdfAnnotationsToolbar = ctx.supportsAnnots && !home;
-    // During a placement only its own tool stays enabled (ADR-026): the other
-    // tools and their color drop-downs would act mid-placement.
+    // Keep the active tool, its color and Save available during placement.
     int placingCmdId = IsPlacingAnnotation(win) ? OriginalCommandId(win->annotPlacement.cmdId) : 0;
     if (win->toolbarVirt && IsAnnotColorCmd(placingCmdId)) {
         win->toolbarVirt->colorToolCmdId = placingCmdId;
@@ -466,23 +455,24 @@ void ToolbarUpdateStateForWindow(MainWindow* win, bool setButtonsVisibility) {
             continue;
         }
         bool colorButton = bi.cmdId == AnnotColorMenuId;
+        bool saveButton = bi.cmdId == CmdSaveAnnotations;
         CommandState state = CommandVisibility::Show;
         if (!colorButton) {
             state = GetCommandState(bi.cmdId, ctx, CommandSurface::Toolbar);
         }
         bool remove = CommandShouldRemove(state.visibility);
         // ADR-031
-        if (bi.cmdId == CmdSaveAnnotations && !ctx.hasUnsavedAnnotations) {
+        if (saveButton && !ctx.hasUnsavedAnnotations) {
             remove = true;
         }
         annotVisibilityChanged |= SetPdfAnnotationButtonHiddenByIdx(win, i, remove);
         bool placing = placingCmdId != 0 && OriginalCommandId(bi.cmdId) == placingCmdId;
         bool colorOfPlacing = colorButton && win->toolbarVirt && win->toolbarVirt->colorToolCmdId == placingCmdId;
-        bool modeAllows = placingCmdId == 0 || placing || colorOfPlacing;
+        bool modeAllows = placingCmdId == 0 || placing || colorOfPlacing || saveButton;
         bool enabled = showPdfAnnotationsToolbar && modeAllows && !CommandShouldDisable(state.visibility) && !remove;
         SetPdfAnnotationButtonEnabledByIdx(win, i, enabled);
         SetPdfAnnotationButtonSelectedByIdx(win, i, placing);
-        if (bi.cmdId == CmdSaveAnnotations) {
+        if (saveButton) {
             TempStr tip = SaveAnnotationsLabel(win->CurrentTab());
             SetPdfAnnotationButtonToolTipByIdx(win, i, ToolbarTipTemp(bi.cmdId, tip, false));
         }
@@ -1190,7 +1180,8 @@ TempStr ToolbarButtonsResultTemp(int* exitCodeOut) {
     if (VirtCtrl* more = tb->mainMore) {
         Rect r = more->BoundsInWindow();
         bool shown = more->GetVisibility() == Visibility::Visible;
-        out.Append(fmt("toolbar-more visible=%d rect=%d,%d,%d,%d\n", shown ? 1 : 0, r.x, r.y, r.x + r.dx, r.y + r.dy));
+        out.Append(fmt("toolbar-more visible=%d rect=%d,%d,%d,%d selected=%d\n", shown ? 1 : 0, r.x, r.y, r.x + r.dx,
+                       r.y + r.dy, more->UiaIsOn() ? 1 : 0));
     }
     if (VirtCtrl* more = tb->annotationMore) {
         Rect r = more->BoundsInWindow();
@@ -1277,7 +1268,7 @@ static void OnToolbarButtonClicked(MainWindow* win, VirtMouseEvent* ev) {
     }
     // clicking the tool being placed ends the placement, as Esc does
     ToolbarVirt* tbv = win->toolbarVirt;
-    if (tbv && IsPlacingAnnotation(win) && VecContains(tbv->annotationItems, w)) {
+    if (cmdId != CmdSaveAnnotations && tbv && IsPlacingAnnotation(win) && VecContains(tbv->annotationItems, w)) {
         if (ev->button != 1 && w->IsEnabled()) {
             CancelAnnotationPlacement(win);
             ev->didHandle = true;
@@ -1417,6 +1408,10 @@ static void PostedHideHoverDropdown(MainWindow* win) {
     }
 }
 
+static void PostedCancelPlacement(MainWindow* win) {
+    CancelAnnotationPlacement(win);
+}
+
 static void OnHoverRowClicked(MainWindow* win, VirtMouseEvent* ev) {
     VirtCtrl* w = ev ? ev->target : nullptr;
     if (!w || !w->IsEnabled()) {
@@ -1426,6 +1421,10 @@ static void OnHoverRowClicked(MainWindow* win, VirtMouseEvent* ev) {
     // the click is being handled by the drop-down's own window, so it can only
     // be torn down once that returns
     PostForWindow(win, PostedHideHoverDropdown, "HideToolbarHoverDropdown");
+    if (IsPlacingAnnotation(win) && OriginalCommandId(win->annotPlacement.cmdId) == cmdId) {
+        PostForWindow(win, PostedCancelPlacement, "CancelAnnotationPlacement");
+        return;
+    }
     PickAnnotTool(win, cmdId);
     ToolbarPostCommand(win, cmdId);
 }
@@ -1908,7 +1907,7 @@ static void ToolbarHoverDropdownOnMouseMove(MainWindow* win, const Point* client
         cmdId = w->id;
     }
     // except annotation buttons disabled by a placement mode
-    if (w && IsPlacingAnnotation(win) && VecContains(tb->annotationItems, w)) {
+    if (w && w->id != CmdSaveAnnotations && IsPlacingAnnotation(win) && VecContains(tb->annotationItems, w)) {
         cmdId = 0;
     }
 
@@ -3199,9 +3198,20 @@ static bool YieldNextMainButtons(ToolbarVirt* tb, int& next) {
     return false;
 }
 
+static void SetOverflowStatus(VirtCtrl* w, Str status) {
+    auto* button = AsVirtIconButton(w);
+    if (!button) {
+        return;
+    }
+    button->SetSelected(len(status) > 0);
+    Str name = len(status) > 0 ? fmt("%s (%s)", button->tooltip, status) : Str{};
+    if (!str::Eq(name, button->UiaName())) {
+        button->SetUiaName(name);
+    }
+}
+
 static void MarkAnnotationMore(MainWindow* win, const Vec<int>& order) {
     ToolbarVirt* tb = win->toolbarVirt;
-    auto* more = AsVirtIconButton(tb->annotationMore);
     int active = IsPlacingAnnotation(win) ? OriginalCommandId(win->annotPlacement.cmdId) : 0;
     bool unsaved = false;
     bool activeTool = false;
@@ -3212,19 +3222,17 @@ static void MarkAnnotationMore(MainWindow* win, const Vec<int>& order) {
             activeTool |= w->id == active;
         }
     }
-    more->isSelected = unsaved || activeTool;
-    Str name = StrL("");
+    Str status;
     if (unsaved && activeTool) {
-        name = Tr("More Edit PDF tools (active tool and unsaved changes)");
+        status = Tr("active tool and unsaved changes");
     } else if (unsaved) {
-        name = Tr("More Edit PDF tools (unsaved changes)");
+        status = Tr("unsaved changes");
     } else if (activeTool) {
-        name = Tr("More Edit PDF tools (active tool)");
+        status = Tr("active tool");
     }
-    if (!str::Eq(name, more->UiaName())) {
-        more->SetUiaName(name);
-        more->Invalidate();
-    }
+    bool separate = IsShown(tb->annotationMore);
+    SetOverflowStatus(tb->annotationMore, separate ? status : Str{});
+    SetOverflowStatus(tb->mainMore, separate ? Str{} : status);
 }
 
 // Main buttons in kYieldToAnnotTools make room for the overflow button, and
@@ -3351,28 +3359,29 @@ static bool FitAnnotationTools(MainWindow* win, int rowDx) {
             }
         };
 
-        // the tool in use and Save end what the user started: they outrank the
-        // buttons that yield (ADR-013), which make room for them before any
-        // other tool does, so the other tools keep the room they had
+        // Reserve space for both the active tool and Save before the optional tools.
         int firstCmdId = OriginalCommandId(gPdfAnnotationButtons[order[0]].cmdId);
         bool placing = IsPlacingAnnotation(win) && OriginalCommandId(win->annotPlacement.cmdId) == firstCmdId;
-        bool makeRoom = placing || firstCmdId == CmdSaveAnnotations;
-        VirtCtrl* first = tb->annotationItems[order[0]];
-        fillByRank(makeRoom ? 1 : 0);
-        if (makeRoom) {
-            SetShown(first, true);
+        int priorityCount = placing ? 1 : 0;
+        if (priorityCount < len(order) && gPdfAnnotationButtons[order[priorityCount]].cmdId == CmdSaveAnnotations) {
+            priorityCount++;
         }
-        if (makeRoom && !fits() && !yieldUntilFits()) {
-            // the main buttons can't make enough room: the other tools take what it leaves
+        fillByRank(priorityCount);
+        for (int i = 0; i < priorityCount; i++) {
+            SetShown(tb->annotationItems[order[i]], true);
+        }
+        if (priorityCount > 0 && !fits() && !yieldUntilFits()) {
             showTools(0, false);
             SetShown(tb->annotationSep, ContentBeforeTools(tb));
             if (showMore()) {
-                SetShown(first, true);
-                if (fits() || yieldUntilFits()) {
-                    addWhileFits(1);
-                } else {
-                    SetShown(first, false);
+                for (int i = 0; i < priorityCount; i++) {
+                    VirtCtrl* w = tb->annotationItems[order[i]];
+                    SetShown(w, true);
+                    if (!fits() && !yieldUntilFits()) {
+                        SetShown(w, false);
+                    }
                 }
+                addWhileFits(priorityCount);
             }
         }
         ShowAnnotSeparators(tb);
@@ -3386,12 +3395,8 @@ static bool FitAnnotationTools(MainWindow* win, int rowDx) {
     return changed;
 }
 
-static void BuildAnnotMoreHoverMenu(MainWindow* win, ToolbarHoverBuildEvent* ev) {
-    ToolbarVirt* tb = win ? win->toolbarVirt : nullptr;
-    if (!tb) {
-        return;
-    }
-    Vec<ToolbarHoverMenuItem> items;
+static void CollectHiddenAnnotActions(MainWindow* win, Vec<ToolbarHoverMenuItem>& items) {
+    ToolbarVirt* tb = win->toolbarVirt;
     for (int i = 0; i < len(tb->annotationItems); i++) {
         const ToolbarButtonInfo& bi = gPdfAnnotationButtons[i];
         VirtCtrl* w = tb->annotationItems[i];
@@ -3399,15 +3404,47 @@ static void BuildAnnotMoreHoverMenu(MainWindow* win, ToolbarHoverBuildEvent* ev)
         if (!HasToolbarButtonContent(bi) || colorButton || !tb->annotationAvailable[i] || IsShown(w)) {
             continue;
         }
-        VecAppend(items, {Str(bi.icon), trans::GetTranslation(bi.toolTip), bi.cmdId, w->IsEnabled()});
+        Str label = bi.cmdId == CmdSaveAnnotations ? SaveAnnotationsLabel(win->CurrentTab())
+                                                   : trans::GetTranslation(bi.toolTip);
+        VecAppend(items, {Str(bi.icon), label, bi.cmdId, w->IsEnabled(), w->UiaIsOn()});
     }
-    ev->layout = NewToolbarHoverMenu(win, items);
+}
+
+static void BuildAnnotMoreHoverMenu(MainWindow* win, ToolbarHoverBuildEvent* ev) {
+    if (win && win->toolbarVirt) {
+        Vec<ToolbarHoverMenuItem> items;
+        CollectHiddenAnnotActions(win, items);
+        ev->layout = NewToolbarHoverMenu(win, items);
+    }
 }
 
 #if defined(SOLOKPDF_PDFIUM)
 static void AddOverflowAction(HMENU menu, int cmd, Str label, bool enabled, bool checked) {
     UINT flags = (enabled ? MF_ENABLED : MF_GRAYED) | (checked ? MF_CHECKED : MF_UNCHECKED);
     AppendMenuW(menu, flags, cmd, ToWStrTemp(AppendAccelKeyToMenuStringTemp(label, cmd)).s);
+}
+
+// The narrowest row can fit just one overflow button.
+static void AddAnnotationOverflow(MainWindow* win, HMENU menu) {
+    ToolbarVirt* tb = win->toolbarVirt;
+    if (!tb->annotationsShown || IsShown(tb->annotationMore)) {
+        return;
+    }
+    Vec<ToolbarHoverMenuItem> items;
+    CollectHiddenAnnotActions(win, items);
+    if (len(items) == 0) {
+        return;
+    }
+    HMENU tools = CreatePopupMenu();
+    if (!tools) {
+        return;
+    }
+    for (const auto& item : items) {
+        AddOverflowAction(tools, item.cmdId, item.text, item.enabled, item.isCurrent);
+    }
+    if (!AppendMenuW(menu, MF_POPUP, (UINT_PTR)tools, ToWStrTemp(Tr("Annotations")).s)) {
+        DestroyMenu(tools);
+    }
 }
 
 static void ShowToolbarMore(MainWindow* win) {
@@ -3452,6 +3489,7 @@ static void ShowToolbarMore(MainWindow* win) {
             AddOverflowAction(menu, w->id, text, w->IsEnabled(), b && b->isSelected);
         }
     }
+    AddAnnotationOverflow(win, menu);
     Rect button = HwndMapLtrClientRectToScreen(win->hwndToolbar, tb->mainMore->BoundsInWindow());
     TPMPARAMS placement{sizeof(placement)};
     placement.rcExclude = ToRECT(button);
@@ -3460,6 +3498,10 @@ static void ShowToolbarMore(MainWindow* win) {
                                frame, &placement);
     DestroyMenu(menu);
     if (cmd && IsMainWindowValidAndNotClosing(win)) {
+        if (IsPlacingAnnotation(win) && OriginalCommandId(win->annotPlacement.cmdId) == cmd) {
+            CancelAnnotationPlacement(win);
+            return;
+        }
         ToolbarPostCommand(win, cmd);
     }
 }
@@ -3549,6 +3591,7 @@ static void BuildToolbarLayout(MainWindow* win) {
                 } else {
                     ib = new VirtIconButton();
                 }
+                ib->isToggle = CommandUsesPlacementMode(bi.cmdId);
                 ib->padding = iconPadding(annotIconPad);
                 SetToolbarIconPixmaps(ib, Str(bi.icon), tb->iconSize);
                 w = ib;

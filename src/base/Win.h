@@ -198,6 +198,7 @@ void CbSetCurrentSelection(HWND, int);
 // the edit an editable (CBS_DROPDOWN) combo keeps its text in. CbEdit*Selection
 // is the text selected in there, as opposed to CbGetCurrentSelection above
 HWND CbEditHwnd(HWND);
+bool HwndImeComposing(HWND);
 void CbEditSelectAll(HWND);
 void CbEditSelectText(HWND, int start, int end);
 void CbEditGetSelection(HWND, int& start, int& end);

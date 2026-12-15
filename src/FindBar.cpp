@@ -1008,11 +1008,9 @@ static void FindBarSetBtnChecked(MainWindow* win, int idx, bool checked) {
         return;
     }
     VirtIconButton* b = win->findBar->btns[idx];
-    if (!b || b->isSelected == checked) {
-        return;
+    if (b) {
+        b->SetSelected(checked);
     }
-    b->isSelected = checked;
-    b->Invalidate();
 }
 
 // reflect match-case toggle state on the bar's button
