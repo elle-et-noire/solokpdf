@@ -7612,20 +7612,23 @@ static bool ChatGoesBelow(MainWindow* win, int frameDx, bool laySidebar) {
     return frameDx < need;
 }
 
-// the least height of the panel under the document: kChatBelowMinDip, or
-// what its controls take at width dx, so none is cut off at the window's edge
-static int ChatBelowMinDy(MainWindow* win, int dx) {
-    return std::max(DpiScale(kChatBelowMinDip), AIChatMinDy(win, dx));
+static int ChatBelowMinDy(MainWindow* win, int dx, ChatDensity density) {
+    return std::max(DpiScale(kChatBelowMinDip), AIChatMinDy(win, dx, density));
 }
 
 // the height chosen for the panel under the document, dx wide; the document keeps kChatBelowMinDip
 static int ChatBelowDy(MainWindow* win, int contentDy, int dx) {
-    if (win->aiChatDy <= 0) {
-        win->aiChatDy = contentDy * 2 / 5;
+    int regularDy = ChatBelowMinDy(win, dx, ChatDensity::Regular);
+    int compactDy = ChatBelowMinDy(win, dx, ChatDensity::Compact);
+    int preferredDy = win->aiChatDy > 0 ? win->aiChatDy : std::max(contentDy * 2 / 5, regularDy);
+    int docMinDy = std::min(DpiScale(kChatBelowMinDip), contentDy / 2);
+    int maxDy = std::max(contentDy - kSplitterDx - docMinDy, 0);
+    if (maxDy < compactDy) {
+        constexpr int kShortDocumentDip = 64;
+        int available = contentDy - kSplitterDx - std::min(docMinDy, DpiScale(kShortDocumentDip));
+        maxDy = std::max(maxDy, std::min(compactDy, available));
     }
-    int docMinDy = DpiScale(kChatBelowMinDip);
-    int maxDy = std::max(contentDy - kSplitterDx - std::min(docMinDy, contentDy / 2), 0);
-    return limitValue(win->aiChatDy, std::min(ChatBelowMinDy(win, dx), maxDy), maxDy);
+    return limitValue(preferredDy, std::min(compactDy, maxDy), maxDy);
 }
 
 void UpdateSidePanelButtons(MainWindow* win) {
@@ -9503,7 +9506,7 @@ static void OnAIChatBelowSplitterMove(VirtSplitter::MoveEvent* ev) {
     Rect panel = win->aiChatBelowSlot->lastBounds;
     int y = HwndGetCursorPos(win->hwndFrame).y;
     int dy = panel.y + panel.dy - y - kSplitterDx;
-    if (dy < ChatBelowMinDy(win, panel.dx) || y - doc.y < DpiScale(kChatBelowMinDip)) {
+    if (dy < ChatBelowMinDy(win, panel.dx, ChatDensity::Compact) || y - doc.y < DpiScale(kChatBelowMinDip)) {
         ev->resizeAllowed = false;
         return;
     }

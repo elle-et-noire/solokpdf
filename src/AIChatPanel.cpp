@@ -471,8 +471,123 @@ static bool UpdateChatEditMode(MainWindow* win) {
 
 static void CutSendHole(MainWindow* win);
 
-static void CapChatSourceRows(MainWindow* win, int dx);
+static int ChatSourceHeight(MainWindow* win, int dx);
 static void ClipChatSourceEdits(MainWindow* win);
+static AIChatSourceRow* FocusedChatSource(MainWindow* win);
+static void ShowChatSourceRow(AIChatSourceRow* row);
+static bool HasChatApproval(AIChatProvider*);
+
+constexpr int kChatTranscriptDip = 80;
+constexpr int kShortTranscriptDip = 24;
+constexpr int kChatInputLines = 3;
+
+struct ChatChoice {
+    DropDown* combo;
+    Str label;
+    bool available;
+};
+
+struct ChatChoices {
+    ChatChoice rows[3];
+};
+
+static ChatChoices OptionalChatChoices(MainWindow* win) {
+    auto* chat = CurrentChat(win);
+    auto* p = CurrentProvider(win);
+    bool codex = p && p->backend == AIChatBackend::Codex;
+    return {{
+        {win->aiChatEffortCombo, Tr("Reasoning effort"), chat && codex},
+        {win->aiChatOptionCombo, codex ? Tr("Sandbox") : Tr("Reasoning effort"),
+         chat && p && p->backend != AIChatBackend::CustomAPI},
+        {win->aiChatApprovalCombo, Tr("Approval"), chat && HasChatApproval(p)},
+    }};
+}
+
+static int ChatPdfCount(MainWindow* win) {
+    auto* chat = CurrentChat(win);
+    return chat ? len(chat->attachments) : 0;
+}
+
+static int ChatControlsDy(MainWindow* win, int dx, ChatDensity density) {
+    bool compact = density == ChatDensity::Compact;
+    auto choices = OptionalChatChoices(win);
+    ILayout* controls[] = {choices.rows[0].combo, choices.rows[1].combo, choices.rows[2].combo, win->aiChatMore,
+                           win->aiChatSourceScroll};
+    Visibility before[dimof(controls)];
+    for (int i = 0; i < dimof(controls); i++) before[i] = controls[i]->visibility;
+    auto* input = win->aiChatInput;
+    auto* sources = win->aiChatSourceScroll;
+    int savedLines = input->idealSizeLines;
+    int savedMaxDy = sources->maxDy;
+    int modelMaxDx = win->aiChatModelCombo->maxDx;
+    int approvalMaxDx = win->aiChatApprovalCombo->maxDx;
+    defer {
+        for (int i = 0; i < dimof(controls); i++) controls[i]->visibility = before[i];
+        input->idealSizeLines = savedLines;
+        sources->maxDy = savedMaxDy;
+        win->aiChatModelCombo->maxDx = modelMaxDx;
+        win->aiChatApprovalCombo->maxDx = approvalMaxDx;
+    };
+
+    // Measure the candidate layout without changing any HWND's visibility or focus.
+    bool more = ChatPdfCount(win) > 0;
+    for (const auto& choice : choices.rows) {
+        more |= choice.available;
+        choice.combo->visibility = !compact && choice.available ? Visibility::Visible : Visibility::Collapse;
+    }
+    win->aiChatMore->visibility = compact && more ? Visibility::Visible : Visibility::Collapse;
+    sources->visibility = !compact && ChatPdfCount(win) > 0 ? Visibility::Visible : Visibility::Collapse;
+    auto* layout = (Padding*)win->aiChatLayout;
+    const auto& pad = layout->insets;
+    int innerDx = std::max(dx - pad.left - pad.right, 1);
+    win->aiChatModelCombo->maxDx = dx;
+    win->aiChatApprovalCombo->maxDx = dx;
+    sources->maxDy = ChatSourceHeight(win, innerDx);
+    input->idealSizeLines = compact ? 1 : kChatInputLines;
+    return layout->child->MinIntrinsicHeight(innerDx) + pad.top + pad.bottom;
+}
+
+static void FitChatControls(MainWindow* win, Rect rc) {
+    int dpi = DpiGetForHwnd(win->hwndAiChatBox);
+    win->aiChatCompact = rc.dy < AIChatMinDy(win, rc.dx, ChatDensity::Regular);
+    bool compact = win->aiChatCompact;
+    int pdfs = ChatPdfCount(win);
+    if (!compact || !pdfs) win->aiChatReviewSources = false;
+    auto choices = OptionalChatChoices(win);
+    bool more = pdfs > 0;
+    int keptDy = 0;
+    for (const auto& choice : choices.rows) {
+        more |= choice.available;
+        bool keepFocus = compact && (choice.combo->IsFocused() || CbIsDropped(choice.combo));
+        choice.combo->SetIsVisible(choice.available && (!compact || keepFocus));
+        if (keepFocus && choice.available) keptDy = std::max(keptDy, choice.combo->GetIdealSize().dy);
+    }
+    if ((!compact || !more) && AIChatVirtFocus(win) == win->aiChatMore) EditSetFocus(win->aiChatInput);
+    win->aiChatMore->SetIsVisible(compact && more);
+    if (compact && more) {
+        Str noun = pdfs == 1 ? StrL("PDF attachment") : StrL("PDF attachments");
+        Str tip = pdfs ? fmt("Chat options · %d %s", pdfs, noun) : StrL("Chat options");
+        if (!str::Eq(tip, win->aiChatMore->UiaName())) {
+            win->aiChatMore->SetUiaName(tip);
+            win->aiChatMore->SetTooltip(tip);
+        }
+    }
+
+    win->aiChatInput->idealSizeLines = compact ? 1 : kChatInputLines;
+    auto* sources = win->aiChatSourceScroll;
+    const auto& pad = ((Padding*)win->aiChatLayout)->insets;
+    int cap = ChatSourceHeight(win, std::max(rc.dx - pad.left - pad.right, 1));
+    if (compact) {
+        bool review = win->aiChatReviewSources || FocusedChatSource(win);
+        int gap = DpiScaleByDpi(dpi, kCtrlRowGapDip);
+        int available = std::max(0, rc.dy - ChatControlsDy(win, rc.dx, ChatDensity::Compact) - keptDy - gap);
+        int room = std::max(available - DpiScaleByDpi(dpi, kShortTranscriptDip),
+                            std::min(available, DpiScaleByDpi(dpi, kReaderTargetDip)));
+        cap = review ? std::min(cap, room) : 0;
+    }
+    sources->maxDy = cap;
+    sources->SetIsVisible(cap > 0);
+}
 
 static void LayoutAIChatBox(MainWindow* win) {
     if (!win->aiChatLayout) {
@@ -486,12 +601,18 @@ static void LayoutAIChatBox(MainWindow* win) {
     UpdateChatEditMode(win);
     win->aiChatModelCombo->maxDx = rc.dx;
     win->aiChatApprovalCombo->maxDx = rc.dx;
-    int rowsDx = win->aiChatSourceScroll->lastBounds.dx;
-    CapChatSourceRows(win, rowsDx > 0 ? rowsDx : rc.dx);
+    int lines = win->aiChatInput->idealSizeLines;
+    FitChatControls(win, rc);
     LayoutTreeToSize(win->hwndAiChatBox, win->aiChatLayout, {rc.dx, rc.dy}, &win->aiChatRoot);
     EnableVirtUia(win->aiChatRoot);
     CutSendHole(win);
     ClipChatSourceEdits(win);
+    if (win->aiChatSourceScroll->IsVisible()) {
+        if (auto* focused = FocusedChatSource(win)) ShowChatSourceRow(focused);
+    }
+    if (lines != win->aiChatInput->idealSizeLines && GetFocus() == win->aiChatInput->hwnd) {
+        SendMessageW(win->aiChatInput->hwnd, EM_SCROLLCARET, 0, 0);
+    }
 
     // the webview is created lazily so it's not part of the layout; a flex
     // spacer reserves its area and we position it into the spacer's bounds
@@ -785,6 +906,7 @@ static void UpdateChatIcons(MainWindow* win) {
     bool send = str::Eq(win->aiChatActionBtn->name, StrL("Send"));
     StyleChatButton(win->aiChatActionBtn, send ? gIconArrowUp : kChatStopIcon);
     StyleChatButton(win->aiChatAddSource, gIconPlus);
+    StyleChatButton(win->aiChatMore, gIconMenu);
     for (auto* row : win->aiChatSourceRows) StyleChatSourceRow(row);
     PlaceSendInInput(win);
 }
@@ -1001,6 +1123,7 @@ static void PopulateSessionCombo(MainWindow* win) {
 
 static void SelectConversation(MainWindow* win, AIChatTabState* chat) {
     AIChatTabState* previous = CurrentChat(win);
+    if (previous != chat) win->aiChatReviewSources = false;
     win->aiChatConversation = chat;
     win->aiChatRenaming = false;
     if (previous != chat) DropUnsentChat(previous);
@@ -1492,7 +1615,7 @@ static AIChatAttachment* RowSource(AIChatSourceRow* row) {
 constexpr int kChatRowsShown = 4;
 
 // at most kChatRowsShown rows show, at the width they get; the rest scroll
-static void CapChatSourceRows(MainWindow* win, int dx) {
+static int ChatSourceHeight(MainWindow* win, int dx) {
     int dy = 0;
     int shown = 0;
     for (auto* row : win->aiChatSourceRows) {
@@ -1501,24 +1624,41 @@ static void CapChatSourceRows(MainWindow* win, int dx) {
         dy += row->box->MinIntrinsicHeight(dx) + (shown > 0 ? win->aiChatSourceList->gap : 0);
         shown++;
     }
-    win->aiChatSourceScroll->maxDy = dy;
+    return dy;
+}
+
+static AIChatSourceRow* FocusedChatSource(MainWindow* win) {
+    HWND focus = GetFocus();
+    VirtCtrl* virt = AIChatVirtFocus(win);
+    for (auto* row : win->aiChatSourceRows) {
+        if (focus == row->range->hwnd || (virt && (virt == row->name || virt == row->remove))) return row;
+        for (auto* opt : row->opts) {
+            if (virt == opt) return row;
+        }
+    }
+    return nullptr;
 }
 
 // The page boxes are windows, which the rows' scroll box doesn't clip: each
 // is cut to its part inside the box
 static void ClipChatSourceEdits(MainWindow* win) {
-    Rect view = win->aiChatSourceScroll->lastBounds;
+    auto* scroll = win->aiChatSourceScroll;
+    Rect view = scroll->lastBounds;
     for (auto* row : win->aiChatSourceRows) {
+        HWND child = row->range->hwnd;
+        bool visible = scroll->IsVisible() && row->range->IsVisible();
+        if (HwndIsWindowStyleSet(child, WS_VISIBLE) != visible) ShowWindow(child, visible ? SW_SHOWNA : SW_HIDE);
+        if (!visible) continue;
         Rect r = row->range->lastBounds;
         Rect shown = r.Intersect(view);
         if (r.IsEmpty() || (shown.dx == r.dx && shown.dy == r.dy)) {
-            SetWindowRgn(row->range->hwnd, nullptr, TRUE);
+            SetWindowRgn(child, nullptr, TRUE);
             continue;
         }
         HRGN rgn = shown.IsEmpty() ? CreateRectRgn(0, 0, 0, 0)
                                    : CreateRectRgn(shown.x - r.x, shown.y - r.y, shown.x - r.x + shown.dx,
                                                    shown.y - r.y + shown.dy);
-        SetWindowRgn(row->range->hwnd, rgn, TRUE);
+        SetWindowRgn(child, rgn, TRUE);
     }
 }
 
@@ -1527,6 +1667,7 @@ static void ShowChatSourceRow(AIChatSourceRow* row) {
     ScrollBox* scroll = row->win->aiChatSourceScroll;
     Rect view = scroll->lastBounds;
     Rect box = row->box->lastBounds;
+    if (GetFocus() == row->range->hwnd) box = row->range->lastBounds;
     if (box.y < view.y) {
         scroll->ScrollBy(box.y - view.y);
     } else if (box.Bottom() > view.Bottom()) {
@@ -1537,13 +1678,74 @@ static void ShowChatSourceRow(AIChatSourceRow* row) {
 // the wheel over the rows scrolls them; their controls don't take it
 static bool ChatRowsWheel(MainWindow* win, WPARAM wp, LPARAM lp) {
     ScrollBox* scroll = win->aiChatSourceScroll;
-    if (!scroll || scroll->MaxScrollY() == 0) return false;
+    if (!scroll || !scroll->IsVisible() || scroll->MaxScrollY() == 0) return false;
     Point pt = HwndScreenToClient(win->hwndAiChatBox, {GET_X_LPARAM(lp), GET_Y_LPARAM(lp)});
     if (!scroll->lastBounds.Contains(pt)) return false;
     VirtMouseEvent ev{.target = scroll, .hit = scroll};
     ev.wheelDelta = GET_WHEEL_DELTA_WPARAM(wp);
     scroll->OnMouseWheel(&ev);
     return ev.didHandle;
+}
+
+static void ShowChatOptions(MainWindow* win) {
+    auto* chat = CurrentChat(win);
+    HWND panel = win->hwndAiChatBox;
+    if (!chat || !win->aiChatMore || !win->aiChatMore->IsVisible() || !IsWindowVisible(panel)) return;
+    HMENU menu = CreatePopupMenu();
+    if (!menu) return;
+    defer {
+        DestroyMenu(menu);
+    };
+    constexpr int kReviewPdfs = 1;
+    constexpr int kFirstChoice = 2;
+    int pdfs = ChatPdfCount(win);
+    if (pdfs) {
+        Str label = fmt("PDF attachments (%d)", pdfs);
+        UINT flags = MF_STRING | (win->aiChatSourceScroll->IsVisible() ? MF_CHECKED : MF_UNCHECKED);
+        AppendMenuW(menu, flags, kReviewPdfs, ToWStrTemp(label).s);
+    }
+    struct Pick {
+        DropDown* combo;
+        int index;
+    };
+    Vec<Pick> picks;
+    StrVec labels;
+    auto choices = OptionalChatChoices(win);
+    for (const auto& choice : choices.rows) {
+        if (!choice.available || len(choice.combo->items) == 0) continue;
+        HMENU items = CreatePopupMenu();
+        if (!items) continue;
+        int selected = CbGetCurrentSelection(choice.combo);
+        for (int i = 0; i < len(choice.combo->items); i++) {
+            UINT flags = MF_STRING | (i == selected ? MF_CHECKED : MF_UNCHECKED);
+            Str label = choice.combo->items[i];
+            AppendMenuW(items, flags, kFirstChoice + len(picks), ToWStrTemp(label).s);
+            VecAppend(picks, Pick{choice.combo, i});
+            labels.Append(label);
+        }
+        UINT flags = MF_POPUP | (IsWindowEnabled(choice.combo->hwnd) ? MF_ENABLED : MF_GRAYED);
+        AppendMenuW(menu, flags, (UINT_PTR)items, ToWStrTemp(choice.label).s);
+    }
+    Rect anchor = HwndMapLtrClientRectToScreen(panel, win->aiChatMore->BoundsInWindow());
+    TPMPARAMS placement{sizeof(placement)};
+    placement.rcExclude = ToRECT(anchor);
+    Str conversation = str::Dup(chat->conversationId);
+    AutoFree freeConversation(conversation.s);
+    int cmd = TrackPopupMenuEx(menu, TPM_RETURNCMD | TPM_VERTICAL, anchor.x, anchor.y, win->hwndFrame, &placement);
+    if (!cmd || !IsMainWindowValidAndNotClosing(win) || win->hwndAiChatBox != panel || !IsWindowVisible(panel)) return;
+    chat = CurrentChat(win);
+    if (!chat || !str::Eq(chat->conversationId, conversation) || !win->aiChatCompact) return;
+    if (cmd == kReviewPdfs) {
+        win->aiChatReviewSources = !win->aiChatSourceScroll->IsVisible();
+        LayoutAIChatBox(win);
+        return;
+    }
+    int idx = cmd - kFirstChoice;
+    if (idx < 0 || idx >= len(picks) || ChatIsWorking(chat)) return;
+    auto [combo, item] = picks[idx];
+    if (!IsWindowEnabled(combo->hwnd) || item >= len(combo->items) || !str::Eq(combo->items[item], labels[idx])) return;
+    CbSetCurrentSelection(combo, item);
+    if (combo->onSelectionChanged.IsValid()) combo->onSelectionChanged.Call();
 }
 
 static TempStr SourceItemsTemp(const AIChatAttachment& source) {
@@ -1607,6 +1809,10 @@ static void AttachChatPdf(MainWindow* win, WindowTab* tab) {
     }
     VecAppend(chat->attachments, source);
     UpdateAIChatPanelForCurrentTab(win);
+    if (win->aiChatCompact && !win->aiChatSourceScroll->IsVisible()) {
+        win->aiChatReviewSources = true;
+        LayoutAIChatBox(win);
+    }
     SyncChatViews(chat, win, len(chat->chatLog));
 }
 
@@ -1815,8 +2021,6 @@ void UpdateAIChatPanelForCurrentTab(MainWindow* win) {
     bool supported = st != nullptr;
     bool working = supported && ChatIsWorking(st);
     bool enableOptions = supported && !working;
-    bool codex = win->aiChatProvider == (int)AIChatBackend::Codex;
-    bool custom = win->aiChatProvider == (int)AIChatBackend::CustomAPI;
     EnableWindow(win->aiChatProviderCombo->hwnd, supported);
 
     if (win->aiChatInput) {
@@ -1841,14 +2045,11 @@ void UpdateAIChatPanelForCurrentTab(MainWindow* win) {
         EnableWindow(win->aiChatModelCombo->hwnd, enableOptions);
     }
     if (win->aiChatEffortCombo) {
-        win->aiChatEffortCombo->SetIsVisible(supported && codex);
         EnableWindow(win->aiChatEffortCombo->hwnd, enableOptions);
     }
     if (win->aiChatOptionCombo) {
-        win->aiChatOptionCombo->SetIsVisible(supported && !custom);
         EnableWindow(win->aiChatOptionCombo->hwnd, enableOptions);
     }
-    win->aiChatApprovalCombo->SetIsVisible(supported && HasChatApproval(CurrentProvider(win)));
     EnableWindow(win->aiChatApprovalCombo->hwnd, enableOptions);
     UpdateChatSources(win);
     win->aiChatDetailsBtn->SetIsEnabled(supported);
@@ -3621,6 +3822,7 @@ static void SendAIChatMessage(MainWindow* win) {
         PageRange pages;
         Str range = source.includePage || source.includeText || source.includeImage ? source.range : Str{};
         if (!GetAIChatPages(range, source.page, engine, pages)) {
+            win->aiChatReviewSources = true;
             UpdateAIChatPanelForCurrentTab(win);
             HwndSetFocus(win->aiChatSourceRows[i]->range->hwnd);
             WebViewAddError(win, fmt("Enter a valid page or range for %s.", path::GetBaseNameTemp(source.path)));
@@ -3934,13 +4136,13 @@ void RelayoutAIChatPanel(MainWindow* win) {
     }
 }
 
-int AIChatMinDy(MainWindow* win, int dx) {
+int AIChatMinDy(MainWindow* win, int dx, ChatDensity density) {
     if (!win || !win->aiChatLayout) {
         return 0;
     }
-    constexpr int kMinTranscriptDip = 80;
-    int transcriptDy = DpiScaleByDpi(DpiGetForHwnd(win->hwndAiChatBox), kMinTranscriptDip);
-    return win->aiChatLayout->MinIntrinsicHeight(dx) + transcriptDy;
+    int dip = density == ChatDensity::Compact ? kShortTranscriptDip : kChatTranscriptDip;
+    int transcriptDy = DpiScaleByDpi(DpiGetForHwnd(win->hwndAiChatBox), dip);
+    return ChatControlsDy(win, dx, density) + transcriptDy;
 }
 
 // --- Lazy WebView2 init ---
@@ -4710,7 +4912,7 @@ void CreateAIChatPanel(MainWindow* win) {
         Edit::CreateArgs args;
         args.parent = win->hwndAiChatBox;
         args.isMultiLine = true;
-        args.idealSizeLines = 3;
+        args.idealSizeLines = kChatInputLines;
         args.ctrlSurface = CtrlSurface::Chrome;
         args.cueText = StrL("Ask about this document...");
         args.font = font;
@@ -4730,6 +4932,10 @@ void CreateAIChatPanel(MainWindow* win) {
     win->aiChatAddSource = NewChatButton(kChatAddPdf, MkFunc0(+addPdf, win));
     win->aiChatAddSource->SetFlag(vwfNoMouseFocus, true);
     win->aiChatAddSource->name = StrL("add-pdf");
+    auto options = [](MainWindow* win) { PostForWindow(win, ShowChatOptions, "ShowChatOptions"); };
+    win->aiChatMore = NewChatButton(StrL("Chat options"), MkFunc0(+options, win));
+    win->aiChatMore->name = StrL("chat-options");
+    win->aiChatMore->SetIsVisible(false);
     win->aiChatSourceList = new VBox();
     win->aiChatSourceList->alignCross = CrossAxisAlign::Stretch;
     win->aiChatSourceScroll = new ScrollBox(win->aiChatSourceList);
@@ -4794,6 +5000,7 @@ void CreateAIChatPanel(MainWindow* win) {
         actions->alignCross = CrossAxisAlign::CrossCenter;
         actions->AddChild(win->aiChatAddSource);
         actions->AddChild(win->aiChatModelCombo);
+        actions->AddChild(win->aiChatMore);
         actions->AddChild(win->aiChatEffortCombo);
         actions->AddChild(win->aiChatOptionCombo);
         actions->AddChild(win->aiChatApprovalCombo);
@@ -5263,6 +5470,9 @@ void DestroyAIChatPanel(MainWindow* win) {
     win->aiChatSourceList = nullptr;
     win->aiChatSourceScroll = nullptr;
     win->aiChatAddSource = nullptr;
+    win->aiChatMore = nullptr;
+    win->aiChatCompact = false;
+    win->aiChatReviewSources = false;
     win->aiChatSendSlot = nullptr;
     win->aiChatSendHole = {};
     win->aiChatContextNotice = nullptr;

@@ -382,6 +382,9 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
     ScrollBox* aiChatSourceScroll = nullptr;
     Vec<AIChatSourceRow*> aiChatSourceRows;
     VirtIconButton* aiChatAddSource = nullptr;
+    VirtIconButton* aiChatMore = nullptr;
+    bool aiChatCompact = false;
+    bool aiChatReviewSources = false;
     // Padding(send button) in the input's corner, and its cutout in the input's
     // window region (input window coordinates)
     Padding* aiChatSendSlot = nullptr;

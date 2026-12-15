@@ -9,9 +9,17 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { chatPdfRange, chatPdfRows, clickChatSourceButton } from "./ai-chat-ui.ts";
 import { type ControlClient, ControlCommand, type LayoutRect } from "./control.ts";
 import { cmdId, makePdf, pollUntil, runStandalone, SETTINGS_FILE, USE_NG, writeAppdata } from "./util.ts";
-import { killAndWait, launchControlled, moveTestCursor, sendCommandSync } from "./win-automation.ts";
+import {
+  choosePopupCommand,
+  killAndWait,
+  launchControlled,
+  moveTestCursor,
+  sendCommandSync,
+  waitForContextMenu,
+} from "./win-automation.ts";
 import {
   captureWindowPixels,
   clientToScreen,
@@ -20,6 +28,11 @@ import {
   getClassName,
   getClientRect,
   getControlText,
+  getFocusedHwnd,
+  getMenuItemId,
+  getMenuItemText,
+  getParentWindow,
+  getPopupMenuHandle,
   getWindowLong,
   getWindowRect,
   getWorkArea,
@@ -30,6 +43,8 @@ import {
   packCoords,
   sendMessage,
   sendText,
+  VK_RETURN,
+  WM_KEYDOWN,
   WM_LBUTTONDOWN,
   WM_LBUTTONUP,
   WM_MOUSEMOVE,
@@ -50,6 +65,8 @@ const kDragDy = 40;
 // room between the chat panel's edges and its controls (kSidebarPadX)
 const kChatPadDip = 6;
 const kDraft = "draft that survives the move";
+const EM_GETSEL = 0x00b0;
+const EM_SETSEL = 0x00b1;
 
 type Place = { sidebar: boolean; place: "below" | "beside" | "hidden"; chat: LayoutRect; raw: string };
 
@@ -80,12 +97,12 @@ async function want(client: ControlClient, what: string, where: Place["place"]):
 }
 
 // the frame's client area this wide
-function resizeClient(frame: number, dx: number): void {
+function resizeClient(frame: number, dx: number, height = kFrameDy): void {
   const outer = getWindowRect(frame);
   const client = getClientRect(frame);
   const extra = outer.right - outer.left - (client.right - client.left);
   const work = getWorkArea();
-  moveWindow(frame, work.left, work.top, dx + extra, kFrameDy);
+  moveWindow(frame, work.left, work.top, dx + extra, height);
 }
 
 function chatInput(frame: number): number {
@@ -198,6 +215,109 @@ async function transcriptLeft(client: ControlClient): Promise<number> {
   return Number(res);
 }
 
+async function transcriptHeight(client: ControlClient): Promise<number> {
+  const [status, res] = await client.request(ControlCommand.TestAIChat, [
+    "eval",
+    "document.scrollingElement.clientHeight",
+  ]);
+  if (status !== 0) throw new Error(`${kTag}: ${res}`);
+  return Number(res);
+}
+
+async function toggleCompactPdfs(client: ControlClient, frame: number, panel: number, count: number) {
+  await clickChatSourceButton(client, panel, "chat-options");
+  const popup = await waitForContextMenu(3000, frame);
+  if (!popup) throw new Error(`${kTag}: compact chat options did not open`);
+  const menu = getPopupMenuHandle(popup);
+  if (getMenuItemText(menu, 0) !== "PDF attachments (1)" || !choosePopupCommand(popup, getMenuItemId(menu, 0)))
+    throw new Error(`${kTag}: no PDF attachments option`);
+  await pollUntil(
+    async () => (await chatPdfRows(client, panel)).length,
+    (n) => n === count,
+    { error: (n) => `${kTag}: the menus left ${n} PDF rows, expected ${count}` },
+  );
+}
+
+async function checkCompactChat(client: ControlClient, frame: number, input: number): Promise<number> {
+  const dx = kBesideDx - 90;
+  resizeClient(frame, dx);
+  const taller = (await place(client)).chat.dy + 2 * kDragDy;
+  await dragChatSplitter(client, frame, 2 * kDragDy);
+  await pollUntil(
+    async () => (await place(client)).chat.dy,
+    (dy) => Math.abs(dy - taller) <= 2,
+    {
+      error: (dy) => `${kTag}: could not make room for the attachments and transcript (height ${dy})`,
+    },
+  );
+  const panel = getParentWindow(input);
+  await clickChatSourceButton(client, panel, "add-pdf");
+  await pollUntil(
+    async () => (await chatPdfRows(client, panel)).length,
+    (n) => n === 1,
+    { error: `${kTag}: the newly attached PDF did not show` },
+  );
+  const range = await chatPdfRange(client, panel, 0);
+  sendText(range, "2");
+  const before = await focusName(client);
+  sendMessage(input, EM_SETSEL, 2, 7);
+  const selection = sendMessage(input, EM_GETSEL, 0, 0);
+
+  resizeClient(frame, dx, 365);
+  await pollUntil(
+    async () => (await chatPdfRows(client, panel)).length,
+    (n) => n === 0,
+    {
+      error: `${kTag}: the short panel did not fold the PDF list`,
+    },
+  );
+  const short = await place(client);
+  checkChatPadding(short.raw, short.chat, frame);
+  if (isWindowVisible(range)) throw new Error(`${kTag}: the folded page range is still visible`);
+  if (
+    (await focusName(client)) !== before ||
+    getControlText(input) !== kDraft ||
+    sendMessage(input, EM_GETSEL, 0, 0) !== selection
+  )
+    throw new Error(`${kTag}: the short panel disturbed the question or its focus`);
+  await pollUntil(
+    () => transcriptHeight(client),
+    (dy) => dy >= 24,
+    { error: (dy) => `${kTag}: only ${dy}px of transcript in the short panel (${short.chat.dy}px)` },
+  );
+  await pollUntil(
+    () => transcriptLeft(client),
+    (left) => left <= 1,
+    { error: (left) => `${kTag}: the short panel left ${left}px below the transcript end` },
+  );
+
+  await toggleCompactPdfs(client, frame, panel, 1);
+  if (!isWindowVisible(range) || getControlText(range) !== "2")
+    throw new Error(`${kTag}: the unfolded PDF lost its page range`);
+  sendText(range, "999");
+  await toggleCompactPdfs(client, frame, panel, 0);
+  sendMessage(input, WM_KEYDOWN, VK_RETURN, 0);
+  await pollUntil(() => isWindowVisible(range) && getFocusedHwnd(frame) === range, Boolean, {
+    error: `${kTag}: the invalid page range did not reopen for editing`,
+  });
+  sendText(range, "2");
+  resizeClient(frame, dx);
+  await pollUntil(
+    async () => (await chatPdfRows(client, panel)).length,
+    (n) => n === 1,
+    { error: `${kTag}: restoring the frame height did not unfold the PDF list` },
+  );
+  await pollUntil(
+    () => transcriptHeight(client),
+    (dy) => dy >= 80,
+    { error: (dy) => `${kTag}: restoring the frame height left only ${dy}px of transcript` },
+  );
+  if (getControlText(input) !== kDraft || getControlText(range) !== "2") {
+    throw new Error(`${kTag}: restoring height lost the question or the PDF page range`);
+  }
+  return taller;
+}
+
 export async function testit(): Promise<void> {
   if (USE_NG) {
     console.log(`SKIP ${kTag}: Win32 layout`);
@@ -269,16 +389,17 @@ export async function testit(): Promise<void> {
     );
 
     await dragChatSplitter(client, frame, kDragDy);
-    const dragged = await pollUntil(
+    await pollUntil(
       async () => (await place(client)).chat.dy,
       (dy) => Math.abs(dy - shrunk - kDragDy) <= 2,
       { error: (dy) => `${kTag}: dragging the splitter ${kDragDy}px up left the chat ${dy}px (was ${shrunk}px)` },
     );
+    const restored = await checkCompactChat(client, frame, input);
     await client.quit();
     quit = true;
     const saved = /^AIChatPanelDy = (\d+)$/m.exec(readFileSync(join(appdata, SETTINGS_FILE), "utf8"))?.[1];
-    if (Math.abs(Number(saved) - dragged) > 2)
-      throw new Error(`${kTag}: saved AIChatPanelDy ${saved}, shown ${dragged}`);
+    if (Math.abs(Number(saved) - restored) > 2)
+      throw new Error(`${kTag}: saved AIChatPanelDy ${saved}, shown ${restored}`);
     console.log(`${kTag}: OK`);
   } finally {
     if (!quit) await client.quit().catch(() => {});
