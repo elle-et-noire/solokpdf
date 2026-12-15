@@ -651,7 +651,7 @@ static NO_INLINE void VerifyWindowTab(MainWindow* win, WindowTab* tdata) {
             expectedSidebar = tdata->showTocPresentation;
         }
     }
-    expectedSidebar |= PropertiesDockVisible(win);
+    expectedSidebar |= PropertiesDockVisible(win) || FindDockVisible(win);
     // Heading TOC is generated after the document is shown. Until that finishes
     // the sidebar stays hidden (uiState.sidebarVisible) but the tab keeps the
     // caller's showToc preference so we can open it when headings arrive.

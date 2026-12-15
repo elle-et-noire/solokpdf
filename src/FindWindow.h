@@ -14,6 +14,7 @@ enum class FindWindowDismissal {
 void ShowFindWindow(MainWindow* win, const Str* query = nullptr);
 void HideFindWindow(MainWindow* win, FindWindowDismissal dismissal = FindWindowDismissal::Close);
 bool IsFindWindowVisible(MainWindow* win);
+void UpdateFindDockDpi(MainWindow* win, int dpi);
 void FindWindowSetStatus(MainWindow* win, Str s, int totalHits = -1);
 void FindWindowSetMatchCaseChecked(MainWindow* win, bool checked);
 void FindWindowSetMatchWholeWordChecked(MainWindow* win, bool checked);

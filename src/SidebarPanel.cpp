@@ -40,6 +40,8 @@
 #include "LayersUI.h"
 #include "AnnotFilterToolbar.h"
 #include "DocumentProperties.h"
+#include "FindBar.h"
+#include "FindWindow.h"
 #include "SidebarPanel.h"
 
 constexpr int kViewIconDx = 16;
@@ -190,7 +192,7 @@ bool IsSidebarViewAvailable(MainWindow* win, SidebarView v) {
 
 SidebarPanel* SidebarPanelShowing(MainWindow* win, SidebarView v) {
     SidebarPanel* p = win->sidebarPanel;
-    if (p && win->uiState.sidebarVisible && p->view == v && !PropertiesDockVisible(win)) {
+    if (p && win->uiState.sidebarVisible && p->view == v && !PropertiesDockVisible(win) && !FindDockVisible(win)) {
         return p;
     }
     return nullptr;
@@ -246,11 +248,30 @@ void ApplySidebarPanels(MainWindow* win) {
 }
 
 bool PropertiesDockVisible(MainWindow* win) {
-    if (!win->sidebarPanel || !win->sidebarPanel->propertiesDocked || !win->ctrl || win->InPresentation()) {
+    if (!win->sidebarPanel || !win->sidebarPanel->propertiesDocked || !win->ctrl || win->InPresentation() ||
+        FindDockVisible(win)) {
         return false;
     }
     WindowTab* tab = win->CurrentTab();
     return tab && tab->ctrl == win->ctrl;
+}
+
+HWND FindDockHwnd(MainWindow* win) {
+    auto* p = win->sidebarPanel;
+    return p && p->findSlot ? p->findSlot->hwnd : nullptr;
+}
+
+bool FindDockVisible(MainWindow* win) {
+    return FindDockHwnd(win) && win->IsDocLoaded() && !win->InPresentation();
+}
+
+void SetSidebarFind(MainWindow* win, HWND hwnd) {
+    auto* p = win->sidebarPanel;
+    if (!p->findSlot) {
+        p->findSlot = new HwndSlot();
+    }
+    p->findSlot->hwnd = hwnd;
+    SetTocVisibility(win, RequestedVisible(win), SidebarResizeFrame::Adjust);
 }
 
 bool ShowPropertiesDock(MainWindow* win) {
@@ -273,6 +294,9 @@ bool ShowPropertiesDock(MainWindow* win) {
         HwndSetUiaName(edit->hwnd, Tr("Document Properties"));
         p->propertiesEdit = edit;
         p->propertiesLayout = PadSidebarTree(edit, p->hwnd);
+    }
+    if (FindDockVisible(win)) {
+        HideFindBar(win);
     }
     p->propertiesDocked = true;
     SetTocVisibility(win, RequestedVisible(win), SidebarResizeFrame::Adjust);
@@ -329,6 +353,9 @@ void ShowSidebarView(MainWindow* win, SidebarView v) {
     }
     SidebarPanel* p = win->sidebarPanel;
     if (!SidebarPanelShowing(win, v)) {
+        if (FindDockVisible(win)) {
+            HideFindBar(win);
+        }
         p->propertiesDocked = false;
         if (tab) {
             tab->sidebarView = v;
@@ -350,6 +377,10 @@ bool IsSidebarShown(MainWindow* win) {
 }
 
 void ToggleSidebar(MainWindow* win) {
+    if (FindDockVisible(win)) {
+        HideFindBar(win);
+        return;
+    }
     if (PropertiesDockVisible(win) && ClosePropertiesDock(win)) {
         return;
     }
@@ -371,7 +402,7 @@ static void OnViewClick(SidebarPanel* p, SidebarView v) {
     if (!tab || !IsSidebarViewAvailable(win, v)) {
         return;
     }
-    if (PropertiesDockVisible(win)) {
+    if (PropertiesDockVisible(win) || FindDockVisible(win)) {
         ShowSidebarView(win, v);
         return;
     }
@@ -412,7 +443,7 @@ static void OnAnnotationsClick(SidebarPanel* p, VirtMouseEvent*) {
 static bool ShowsSearchBtn(SidebarPanel* p) {
     MainWindow* win = p->win;
     bool outline = p->view == SidebarView::Bookmarks && p->hosted;
-    return p->kind == SidebarPanelKind::Sidebar && !PropertiesDockVisible(win) && outline &&
+    return p->kind == SidebarPanelKind::Sidebar && !PropertiesDockVisible(win) && !FindDockVisible(win) && outline &&
            IsSidebarViewAvailable(win, SidebarView::Bookmarks);
 }
 
@@ -523,7 +554,7 @@ static void ShowSidebarHeaderMenu(SidebarPanel* p, Point screen) {
             if (IsSidebarViewAvailable(win, v)) {
                 int id = kSidebarFirstView + (int)v;
                 MenuAppendString(menu, ViewName(v), id);
-                MenuSetChecked(menu, id, v == view && !PropertiesDockVisible(win));
+                MenuSetChecked(menu, id, v == view && !PropertiesDockVisible(win) && !FindDockVisible(win));
             }
         }
     }
@@ -565,6 +596,9 @@ Point SidebarListMenuPos(VirtListBox* list, int row) {
 // where the keyboard goes in the panel: its tree, or the panel for thumbnails
 HWND SidebarPanelFocusHwnd(SidebarPanel* p) {
     MainWindow* win = p->win;
+    if (p->hosted && p->hosted == p->findSlot) {
+        return win->findEdit->hwnd;
+    }
     if (p->hosted && p->hosted == p->propertiesLayout) {
         return p->propertiesEdit->hwnd;
     }
@@ -596,7 +630,7 @@ void FocusSidebarPanel(SidebarPanel* p) {
         return;
     }
     HwndSetFocus(SidebarPanelFocusHwnd(p));
-    if (p->hosted && p->hosted == p->propertiesLayout) {
+    if (p->hosted && (p->hosted == p->propertiesLayout || p->hosted == p->findSlot)) {
         return;
     }
     if (p->view == SidebarView::Thumbnails && p->root) {
@@ -793,7 +827,7 @@ static void UpdateViewIcons(SidebarPanel* p, int dpi) {
         VirtIconButton* b = p->viewBtns[i];
         SidebarView v = (SidebarView)i;
         StyleHeaderIcon(b, Str(ViewIcon(v)), dpi);
-        b->isSelected = p->view == v && p->hosted && p->hosted != p->propertiesLayout;
+        b->isSelected = p->view == v && p->hosted && p->hosted != p->propertiesLayout && p->hosted != p->findSlot;
         b->isToggle = true;
         b->SetIsEnabled(IsSidebarViewAvailable(p->win, v));
         if (IsDocumentOnlyView(v)) {
@@ -875,6 +909,7 @@ void DeleteSidebarPanel(SidebarPanel* p) {
     delete p->layout;
     delete p->root;
     delete p->propertiesLayout;
+    delete p->findSlot;
     delete p;
 }
 
@@ -931,16 +966,21 @@ void AttachSidebarViews(MainWindow* win) {
         hostOf[(int)SidebarView::Favorites] = favTab;
     }
     bool properties = PropertiesDockVisible(win);
-    if (!properties && !hostOf[(int)side->view]) {
+    bool find = FindDockVisible(win);
+    if (!properties && !find && !hostOf[(int)side->view]) {
         hostOf[(int)side->view] = side;
     }
     SidebarPanel* panels[] = {side, favTab};
     for (SidebarPanel* p : panels) {
         ILayout* view = nullptr;
-        if (hostOf[(int)p->view] == p) {
+        if (p == side && find) {
+            view = side->findSlot;
+        } else if (p == side && properties) {
+            view = side->propertiesLayout;
+        } else if (hostOf[(int)p->view] == p) {
             view = ViewLayout(win, p->view);
         }
-        HostView(p, properties && p == side ? side->propertiesLayout : view);
+        HostView(p, view);
     }
     UpdatePropertiesDock(side);
     // leaving the Outline hides its search: it starts hidden when shown again
@@ -1009,6 +1049,7 @@ void UpdateSidebarPanelsIcons(MainWindow* win) {
 }
 
 void UpdateSidebarPanelsDpi(MainWindow* win, int dpi) {
+    UpdateFindDockDpi(win, dpi);
     SidebarPanel* panels[] = {win->sidebarPanel, win->favoritesTabPanel};
     for (SidebarPanel* p : panels) {
         if (!p) {

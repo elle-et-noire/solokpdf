@@ -24,6 +24,8 @@ Matches use `SearchMatchColor` and the current one uses `CurrentSearchMatchColor
 
 `Ctrl + Shift + F`, the find bar's window button or its menu opens a floating window that lists every match with its excerpt. Click a match to go to it; right-click to copy its excerpt. Switching between the bar and the window keeps the query and the matches.
 
+Choose **Dock Find in Sidebar** in the Find window to show the list beside the document. **Float Find** moves it back. Both positions keep the query, page range and selected match. Press `Esc` in Find to close it and return to the previous sidebar view. Switching document tabs also closes Find.
+
 ## Search or translate the selection
 
 Select text, right-click and open **Selection Actions → Search with** or **Translate with**. The same are in **Tools → Selection**.

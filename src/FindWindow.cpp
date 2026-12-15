@@ -37,10 +37,13 @@
 #include "Theme.h"
 #include "DarkMode.h"
 #include "AppHelpersCommon.h"
+#include "WindowTab.h"
+#include "SidebarPanel.h"
 #include "FindWindowCommon.h"
 #include "FindWindow.h"
 
 constexpr int kFindWinMinEditDx = 48;
+constexpr int kFindWinPagesEditDx = 160;
 
 static int FindResultRowDy(PlatformFont* font, int dpi) {
     constexpr int kCompactPaddingDip = 1;
@@ -79,15 +82,14 @@ struct FindWindowWnd : WindowBase {
     VirtText* status = nullptr;
     MinDxBox* statusBox = nullptr;
     MinDxBox* pagesBox = nullptr;
-    HBox* toolsLayout = nullptr;
+    Wrap* toolsLayout = nullptr;
     Wrap* headerLayout = nullptr;
-    Spacer* pagesLabelGap = nullptr;
+    Wrap* pagesLayout = nullptr;
     Spacer* headerPagesGap = nullptr;
     Spacer* pagesResultsGap = nullptr;
     Padding* rootPadding = nullptr;
     int layoutDpi = 96;
-    // prev / next / match-case / match-whole-word / unpin(dock)
-    VirtIconButton* btns[5]{};
+    VirtIconButton* btns[6]{};
     VirtListBox* results = nullptr;
     StrVec filterWords; // search term(s) to highlight in snippets
     Vec<u8> hlScratch;  // reused highlight mask for DrawMaybeHighlightedText
@@ -105,6 +107,9 @@ struct FindWindowWnd : WindowBase {
     int savedTopOffset = 0;
     // programmatic SetText must not kick find-as-you-type (CLI -search restore)
     bool suppressTextChanged = false;
+    HWND dockFocus = nullptr;
+    VirtCtrl* dockVirtFocus = nullptr;
+    HWND focusBeforeDockLayout = nullptr;
 
     FindWindowWnd() = default;
     ~FindWindowWnd() override;
@@ -121,6 +126,10 @@ struct FindWindowWnd : WindowBase {
     void UpdateTheme() override;
     void ApplyDarkMode() override;
     void UpdatePagesLabel();
+    bool IsDocked() const;
+    bool Reparent(HWND sidebar);
+    void ToggleDock();
+    void RestoreFocus(HWND target, VirtCtrl* control);
 
     void OnTextChanged();
     void OnHistoryCommitted();
@@ -185,27 +194,34 @@ FindWindowWnd::~FindWindowWnd() {
 // the pixmaps belong to the icon cache, which re-renders them for the current
 // theme and size
 // the window's buttons, in order; btns[], the icons and these must line up
-constexpr int kFindWinBtnCmds[] = {CmdFindPrev, CmdFindNext, CmdFindToggleMatchCase, CmdFindToggleMatchWholeWord,
-                                   kFindWinPinCmdId};
+constexpr DWORD kFindPopupStyle = WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_CLIPCHILDREN;
+constexpr int kFindWinBtnCmds[] = {
+    CmdFindPrev, CmdFindNext, CmdFindToggleMatchCase, CmdFindToggleMatchWholeWord, kFindWinPinCmdId, kFindWinDockCmdId};
 constexpr int kFindWinBtnCount = dimof(kFindWinBtnCmds);
 static_assert(dimof(FindWindowWnd::btns) == kFindWinBtnCount);
 
 void FindWindowWnd::UpdateButtonIcons(int dpi) {
-    static const char* icons[] = {gIconChevronUp, gIconChevronDown, gIconMatchCase, gIconMatchWholeWord,
-                                  gIconArrowsDiagonalMinimize};
+    static const char* icons[] = {
+        gIconChevronUp, gIconChevronDown, gIconMatchCase, gIconMatchWholeWord, gIconArrowsDiagonalMinimize,
+        gIconSidebar};
     if (dpi <= 0) {
         dpi = GetDpi();
     }
     int isz = RoundUp(DpiScaleByDpi(dpi, 16), 4);
     Color bg = GetColor(kColWinBg);
+    bool docked = IsDocked();
     static_assert(dimof(icons) == kFindWinBtnCount);
     for (int i = 0; i < kFindWinBtnCount; i++) {
         auto* b = btns[i];
         if (!b) {
             continue;
         }
-        Str svg = Str(icons[i]);
+        bool placement = b->id == kFindWinDockCmdId;
+        Str svg = Str(placement && docked ? gIconArrowsDiagonal : icons[i]);
         b->pixmap = GetCachedPixmapForSvg(svg, isz, isz);
+        if (placement) {
+            b->SetTooltip(docked ? Tr("Float Find") : Tr("Dock Find in Sidebar"));
+        }
         if (b->isToggle) {
             Color fill = ApplyIconToggleColors(b, bg);
             b->pixmapSelected =
@@ -264,7 +280,7 @@ bool FindWindowWnd::Create(MainWindow* mainWin) {
         // (their DCs get clipped to the control, not to this window), so e.g.
         // the results listbox can't paint its partially visible bottom row
         // below itself onto this window
-        args.style = WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_CLIPCHILDREN;
+        args.style = kFindPopupStyle;
         args.exStyle = WS_EX_TOOLWINDOW; // small caption, off the taskbar
         args.isRtl = IsUIRtl();
         args.pos = FindWindowPlacementRect(win);
@@ -302,6 +318,7 @@ bool FindWindowWnd::Create(MainWindow* mainWin) {
         args.isRtl = IsUIRtl();
         editPages = new Edit();
         editPages->Create(args);
+        HwndSetUiaName(editPages->hwnd, Tr("Page range"));
         editPages->onTextChanged = MkMethod0<FindWindowWnd, &FindWindowWnd::OnTextChanged>(this);
     }
 
@@ -328,6 +345,7 @@ bool FindWindowWnd::Create(MainWindow* mainWin) {
         c->dpi = GetDpi();
         c->itemDy = FindResultRowDy(c->font, c->dpi);
         c->showFocusRing = true;
+        c->SetUiaName(Tr("Find Results"));
         c->onDrawItem = MkMethod1<FindWindowWnd, VirtListBox::DrawItemEvent*, &FindWindowWnd::DrawResultItem>(this);
         c->onSelectionChanged = MkMethod0<FindWindowWnd, &FindWindowWnd::OnResultSelected>(this);
         c->onDoubleClick = MkMethod0<FindWindowWnd, &FindWindowWnd::OnResultSelected>(this);
@@ -349,15 +367,15 @@ void FindWindowWnd::BuildLayout() {
     int minEditDx = DpiScale(kFindWinMinEditDx);
     edit->idealDx = minEditDx;
     edit->maxDx = minEditDx;
-    int pagesDx = DpiScale(160);
+    int pagesDx = DpiScale(kFindWinPagesEditDx);
     editPages->idealDx = pagesDx;
     editPages->maxDx = pagesDx;
 
-    // status + buttons stay together so they wrap as a unit under the edit
-    auto* tools = new HBox();
+    auto* tools = new Wrap();
     toolsLayout = tools;
     tools->alignCross = CrossAxisAlign::CrossCenter;
-    tools->gap = status->font->averageCharWidth;
+    tools->colGap = status->font->averageCharWidth;
+    tools->rowGap = gap;
     statusBox = new MinDxBox(status, FindStatusDx(status->font, 0, false));
     tools->AddChild(statusBox);
     for (VirtIconButton* b : btns) {
@@ -372,11 +390,12 @@ void FindWindowWnd::BuildLayout() {
     header->AddChild(edit, 1);
     header->AddChild(tools);
 
-    auto* pagesRow = new HBox();
+    auto* pagesRow = new Wrap();
+    pagesLayout = pagesRow;
     pagesRow->alignCross = CrossAxisAlign::CrossCenter;
+    pagesRow->colGap = gap;
+    pagesRow->rowGap = gap;
     pagesRow->AddChild(pagesLabel);
-    pagesLabelGap = new Spacer(gap, 0);
-    pagesRow->AddChild(pagesLabelGap);
     pagesBox = new MinDxBox(editPages, pagesDx);
     pagesRow->AddChild(pagesBox);
 
@@ -419,14 +438,16 @@ void FindWindowWnd::UpdateDpi(int dpi) {
     int minEditDx = DpiScaleByDpi(dpi, kFindWinMinEditDx);
     edit->idealDx = minEditDx;
     edit->maxDx = minEditDx;
-    int pagesDx = DpiScaleByDpi(dpi, 160);
+    int pagesDx = DpiScaleByDpi(dpi, kFindWinPagesEditDx);
     editPages->idealDx = pagesDx;
     editPages->maxDx = pagesDx;
     pagesBox->dx = pagesDx;
-    toolsLayout->gap = appFont->averageCharWidth;
+    toolsLayout->colGap = appFont->averageCharWidth;
+    toolsLayout->rowGap = gap;
     headerLayout->colGap = gap;
     headerLayout->rowGap = gap;
-    pagesLabelGap->dx = gap;
+    pagesLayout->colGap = gap;
+    pagesLayout->rowGap = gap;
     headerPagesGap->dy = gap;
     pagesResultsGap->dy = pad;
     rootPadding->insets = Insets{pad, pad, pad, pad};
@@ -460,7 +481,17 @@ void FindWindowWnd::Layout() {
     if (!layout) {
         return;
     }
+    int start, end;
+    CbEditGetSelection(edit, start, end);
+    bool wasSuppressed = suppressTextChanged;
+    suppressTextChanged = true;
     DoLayout();
+    int layoutStart, layoutEnd;
+    CbEditGetSelection(edit, layoutStart, layoutEnd);
+    if (layoutStart != start || layoutEnd != end) {
+        CbEditSelectText(edit, start, end);
+    }
+    suppressTextChanged = wasSuppressed;
     // Erase margins (and any area the list just vacated when shrinking) so
     // snippet/page-number pixels don't ghost at the bottom/side of the window
     // when the dialog is resized narrower than the previous text (#5796).
@@ -790,7 +821,7 @@ void FindWindowWnd::UpdatePagesLabel() {
 }
 
 void FindWindowWnd::SavePos() {
-    if (!HwndIsVisible(hwnd)) {
+    if (IsDocked() || !HwndIsVisible(hwnd)) {
         return;
     }
     Rect r = HwndWindowRect(hwnd);
@@ -801,7 +832,9 @@ void FindWindowWnd::SavePos() {
 // baked into an image list at the current text color, so rebuild it; the
 // controls and caption also need recoloring.
 void FindWindowWnd::ApplyDarkMode() {
-    DarkModeReapplyToPopupWindow(hwnd);
+    if (!IsDocked()) {
+        DarkModeReapplyToPopupWindow(hwnd);
+    }
 }
 
 void FindWindowWnd::UpdateTheme() {
@@ -829,10 +862,10 @@ void FindWindowWnd::OnHistoryCommitted() {
 
 void FindWindowWnd::OnSize(WindowBase::SizeEvent* ev) {
     if (ev->msg == WM_SIZE) {
-        // autoLayout already reflowed `layout`; erase so snippet pixels
-        // don't ghost when the dialog shrinks (#5796)
-        HwndInvalidate(hwnd, true);
-        if (ev->type == SIZE_RESTORED) {
+        if (!ev->size.IsEmpty()) {
+            Layout();
+        }
+        if (ev->type == SIZE_RESTORED && !IsDocked()) {
             // Restoring an owned floating window can expose the document
             // without causing the canvas to repaint. Find-match highlights
             // are canvas overlays, so redraw them explicitly (#6065).
@@ -916,7 +949,7 @@ void FindWindowWnd::OnKeyDown(KeyEvent* ev) {
         case VK_RETURN: {
             // The combo owns Enter while its history is open (accepting the
             // highlighted entry also closes the dropdown).
-            if (historyDropped) {
+            if (historyDropped || (ev->hwnd == hwnd && vroot && AsVirtButton(vroot->focused))) {
                 break;
             }
             FindNextOrPrev(!ev->isShift);
@@ -984,7 +1017,10 @@ void FindWindowWnd::OnCommand(WindowBase::CommandEvent* ev) {
             FindToggleMatchWholeWord(win);
             break;
         case kFindWinPinCmdId:
-            HwndSendCommand(win->hwndFrame, CmdToggleFindWindow); // dock back to the compact toolbar bar
+            HwndSendCommand(win->hwndFrame, CmdToggleFindWindow);
+            break;
+        case kFindWinDockCmdId:
+            ToggleDock();
             break;
         default:
             return;
@@ -994,9 +1030,9 @@ void FindWindowWnd::OnCommand(WindowBase::CommandEvent* ev) {
 
 //--- public API
 
-// The floating, movable/resizable find UI (see SearchUIFloating).
 FindWindowWnd* CreateFindWindow(MainWindow* win) {
     auto* w = new FindWindowWnd();
+    w->autoLayout = false;
     w->onCommand = MkMethod1<FindWindowWnd, WindowBase::CommandEvent*, &FindWindowWnd::OnCommand>(w);
 #ifdef SOLOKPDF_PDFIUM
     w->onWndProc = MkMethod1<FindWindowWnd, WindowBase::WndProcEvent*, &FindWindowWnd::OnResultMenu>(w);
@@ -1038,6 +1074,104 @@ void DeleteFindWindow(MainWindow* win) {
 static void PositionFindWindow(FindWindowWnd* w) {
     Rect r = FindWindowPlacementRect(w->win);
     SetWindowPos(w->hwnd, AppWindowZOrder(w->hwnd, HWND_TOP), r.x, r.y, r.dx, r.dy, SWP_NOACTIVATE);
+    // Use the destination monitor's scale even while hidden (#5998).
+    w->UpdateDpi(DpiGetForPoint(r.x + r.dx / 2, r.y + r.dy / 2));
+}
+
+bool FindWindowWnd::IsDocked() const {
+    return (GetWindowLongPtrW(hwnd, GWL_STYLE) & WS_CHILD) != 0;
+}
+
+bool FindWindowWnd::Reparent(HWND sidebar) {
+    LONG_PTR prevStyle = GetWindowLongPtrW(hwnd, GWL_STYLE);
+    LONG_PTR style = sidebar ? WS_CHILD | WS_CLIPSIBLINGS | WS_CLIPCHILDREN : kFindPopupStyle;
+    if (sidebar) {
+        SetWindowLongPtrW(hwnd, GWL_STYLE, style);
+    }
+    SetLastError(ERROR_SUCCESS);
+    if (!SetParent(hwnd, sidebar) && GetLastError() != ERROR_SUCCESS) {
+        SetWindowLongPtrW(hwnd, GWL_STYLE, prevStyle);
+        return false;
+    }
+    if (!sidebar) {
+        SetWindowLongPtrW(hwnd, GWL_STYLE, style);
+        SetWindowLongPtrW(hwnd, GWLP_HWNDPARENT, (LONG_PTR)win->hwndFrame);
+    }
+    SetWindowPos(hwnd, nullptr, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+    UpdateButtonIcons();
+    return true;
+}
+
+static void RestoreDockFocus(MainWindow* win) {
+    auto* w = win->findWindow;
+    if (!w) {
+        return;
+    }
+    HWND target = w->dockFocus;
+    VirtCtrl* control = w->dockVirtFocus;
+    w->dockFocus = nullptr;
+    w->dockVirtFocus = nullptr;
+    if (target && FindDockVisible(win) && IsWindowVisible(target) && HwndThreadFocus() == w->focusBeforeDockLayout &&
+        HwndRootOwner(GetActiveWindow()) == win->hwndFrame) {
+        w->RestoreFocus(target, control);
+    }
+}
+
+void FindWindowWnd::RestoreFocus(HWND target, VirtCtrl* control) {
+    HwndSetFocus(target);
+    if (control && GetFocus() == hwnd) {
+        vroot->SetFocus(control);
+    }
+}
+
+void FindWindowWnd::ToggleDock() {
+    auto* panel = win->sidebarPanel;
+    if (!panel || win->InPresentation() || !win->IsDocLoaded()) {
+        return;
+    }
+    bool dock = !IsDocked();
+    HWND focus = HwndThreadFocus();
+    HWND target = focus && (focus == hwnd || IsChild(hwnd, focus)) ? focus : nullptr;
+    VirtCtrl* control = focus == hwnd && vroot ? vroot->focused : nullptr;
+    // The same controls and scan move. Keep the top row when moving between DPIs.
+    int oldRowDy = results->GetItemHeight();
+    int oldScroll = results->scrollY;
+    int findStart, findEnd, pagesStart, pagesEnd;
+    CbEditGetSelection(edit, findStart, findEnd);
+    EditGetSelection(editPages, pagesStart, pagesEnd);
+    SavePos();
+    suppressTextChanged = true;
+    ShowWindow(hwnd, SW_HIDE);
+    if (Reparent(dock ? panel->hwnd : nullptr)) {
+        SetSidebarFind(win, dock ? hwnd : nullptr);
+        if (dock) {
+            UpdateDpi(DpiGetForHwnd(panel->hwnd));
+        } else {
+            PositionFindWindow(this);
+            DarkModeApplyToPopupWindow(hwnd);
+        }
+    }
+    ShowWindow(hwnd, SW_SHOWNA);
+    Layout();
+    CbEditSelectText(edit, findStart, findEnd);
+    EditSelectText(editPages, pagesStart, pagesEnd);
+    suppressTextChanged = false;
+    results->ScrollTo(MulDiv(oldScroll, results->GetItemHeight(), oldRowDy));
+    if (target && IsDocked()) {
+        dockFocus = target;
+        dockVirtFocus = control;
+        focusBeforeDockLayout = HwndThreadFocus();
+        PostForWindow(win, RestoreDockFocus, "RestoreDockFocus");
+    } else if (target) {
+        RestoreFocus(target, control);
+    }
+}
+
+void UpdateFindDockDpi(MainWindow* win, int dpi) {
+    auto* w = win->findWindow;
+    if (w && w->IsDocked()) {
+        w->UpdateDpi(dpi);
+    }
 }
 
 void ShowFindWindow(MainWindow* win, const Str* query) {
@@ -1074,11 +1208,9 @@ void ShowFindWindow(MainWindow* win, const Str* query) {
     w->UpdatePagesLabel();
     FindWindowSetMatchCaseChecked(win, win->findMatchCase);
     FindWindowSetMatchWholeWordChecked(win, win->findMatchWholeWord);
-    PositionFindWindow(w);
-    // Hidden-window DPI queries keep the caller's scale; use the monitor we
-    // actually placed the window on (issue #5998).
-    Rect wr = HwndWindowRect(w->hwnd);
-    w->UpdateDpi(DpiGetForPoint(wr.x + (wr.dx / 2), wr.y + (wr.dy / 2)));
+    if (!w->IsDocked()) {
+        PositionFindWindow(w);
+    }
     w->Layout();
     ShowAppWindow(w->hwnd, SW_SHOW);
     if (!gForTesting) {
@@ -1132,7 +1264,10 @@ void HideFindWindow(MainWindow* win, FindWindowDismissal dismissal) {
     if (!win->findWindow) {
         return;
     }
-    win->findWindow->SavePos();
+    auto* w = win->findWindow;
+    w->SavePos();
+    w->dockFocus = nullptr;
+    w->dockVirtFocus = nullptr;
     // Cancel any deferred GoToFindMatch so it cannot run after the document/tab
     // that owned these matches is gone (issue #5807).
     AtomicIntInc(&win->findWindow->pendingNavEpoch);
@@ -1146,13 +1281,27 @@ void HideFindWindow(MainWindow* win, FindWindowDismissal dismissal) {
         }
         AbortFinding(win, true);
     }
-    MoveFocusAfterFind(win, win->findWindow->hwnd, dismissal);
-    ShowWindow(win->findWindow->hwnd, SW_HIDE);
+    HWND focusSource = w->hwnd;
+    if (w->IsDocked()) {
+        HWND focus = HwndThreadFocus();
+        bool hadFocus = focus == w->hwnd || IsChild(w->hwnd, focus);
+        SetSidebarFind(win, nullptr);
+        // If closing the dock hid the whole sidebar, its relayout focused the frame.
+        if (hadFocus && HwndThreadFocus() == win->hwndFrame) {
+            focusSource = win->hwndFrame;
+        }
+    }
+    MoveFocusAfterFind(win, focusSource, dismissal);
+    ShowWindow(w->hwnd, SW_HIDE);
+    if (w->IsDocked()) {
+        w->Reparent(nullptr);
+    }
     ScheduleRepaint(win, 0);
 }
 
 bool IsFindWindowVisible(MainWindow* win) {
-    return win->findWindow && HwndIsVisible(win->findWindow->hwnd);
+    auto* w = win->findWindow;
+    return w && (w->IsDocked() ? FindDockVisible(win) : HwndIsVisible(w->hwnd));
 }
 
 void FindWindowSetStatus(MainWindow* win, Str s, int totalHits) {

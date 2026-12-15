@@ -12,3 +12,4 @@ constexpr int kFindBarCloseCmdId = (int)CmdLast + 50;
 constexpr int kFindWinPinCmdId = (int)CmdLast + 51;
 constexpr int kFindBarPinCmdId = (int)CmdLast + 52;
 constexpr int kFindWinCloseCmdId = (int)CmdLast + 53;
+constexpr int kFindWinDockCmdId = (int)CmdLast + 54;

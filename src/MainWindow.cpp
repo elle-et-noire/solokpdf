@@ -797,8 +797,8 @@ KeyTarget GetKeyTarget(MainWindow* win, HWND hwnd) {
         return KeyTarget::Document;
     }
 
-    // Owned find popups and their children keep text input, including their chrome.
-    if (!::IsChild(win->hwndFrame, hwnd)) {
+    HWND findDock = FindDockHwnd(win);
+    if (!::IsChild(win->hwndFrame, hwnd) || (findDock && (findDock == hwnd || ::IsChild(findDock, hwnd)))) {
         return KeyTarget::Input;
     }
 

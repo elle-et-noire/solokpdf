@@ -39,6 +39,8 @@
 #include "DarkMode.h"
 #include "AppHelpersCommon.h"
 #include "FindWindowCommon.h"
+#include "WindowTab.h"
+#include "SidebarPanel.h"
 #include "FindBar.h"
 
 // the bar's buttons, in order; btns[], the icons and these must line up
@@ -780,7 +782,7 @@ void HideFindBar(MainWindow* win) {
             dm->textSearch->Reset();
         }
     }
-    if (IsFindWindowVisible(win)) {
+    if (IsFindWindowVisible(win) || FindDockHwnd(win)) {
         HideFindWindow(win);
         return;
     }

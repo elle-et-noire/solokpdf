@@ -7558,7 +7558,7 @@ static void UpdateCaptionOverlay(MainWindow* win, CaptionUpdate update);
 // SidebarAutoHide: a shown sidebar floats over the canvas instead of taking
 // its own column (#5819). Not over a Favorites tab, nor in presentation.
 static bool SidebarFloats(MainWindow* win) {
-    if (!gSettings->sidebarAutoHide || win->InPresentation()) {
+    if (!gSettings->sidebarAutoHide || win->InPresentation() || FindDockVisible(win)) {
         return false;
     }
     WindowTab* tab = win->CurrentTab();
@@ -8780,6 +8780,9 @@ void EnterFullScreen(MainWindow* win, bool presentation) {
         if (!win->IsDocLoaded()) {
             return;
         }
+        if (FindDockVisible(win)) {
+            HideFindBar(win);
+        }
 
         if (IsZoomed(win->hwndFrame)) {
             win->windowStateBeforePresentation = WIN_STATE_MAXIMIZED;
@@ -9087,7 +9090,9 @@ void CycleFrameFocus(MainWindow* win, int direction) {
     HWND sidebar = win->uiState.sidebarVisible && win->sidebarPanel ? win->sidebarPanel->hwnd : nullptr;
     HWND tabs = win->tabsVisible && win->tabsCtrl ? win->tabsCtrl->hwnd : nullptr;
     HWND chat = win->uiState.aiChatVisible ? win->hwndAiChatBox : nullptr;
-    HWND find = IsFindUIVisible(win) && win->findEdit ? GetAncestor(win->findEdit->hwnd, GA_ROOT) : nullptr;
+    HWND find = IsFindUIVisible(win) && win->findEdit && !FindDockVisible(win)
+                    ? GetAncestor(win->findEdit->hwnd, GA_ROOT)
+                    : nullptr;
     HWND focus = HwndThreadFocus();
     Vec<HWND> areas;
     VecAppend(areas, frame);
@@ -9669,7 +9674,7 @@ void SetTocVisibility(MainWindow* win, bool visible, SidebarResizeFrame resizeFr
         tab->showTocPresentation = visible;
     }
 
-    visible |= PropertiesDockVisible(win);
+    visible |= PropertiesDockVisible(win) || FindDockVisible(win);
 
     // the sidebar going away takes the focus with it
     if (!visible && SidebarPanelHasFocus(panel)) {

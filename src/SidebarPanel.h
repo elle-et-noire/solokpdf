@@ -39,6 +39,7 @@ struct SidebarPanel {
     ILayout* propertiesLayout = nullptr;
     u64 propertiesDocId = 0;
     bool propertiesDocked = false;
+    HwndSlot* findSlot = nullptr;
 };
 
 SidebarPanel* CreateSidebarPanel(MainWindow*, SidebarPanelKind);
@@ -59,6 +60,9 @@ void ToggleSidebar(MainWindow*);
 bool ShowPropertiesDock(MainWindow*);
 bool ClosePropertiesDock(MainWindow*);
 bool PropertiesDockVisible(MainWindow*);
+bool FindDockVisible(MainWindow*);
+HWND FindDockHwnd(MainWindow*);
+void SetSidebarFind(MainWindow*, HWND);
 Point SidebarListMenuPos(VirtListBox*, int row);
 void FocusSidebarPanel(SidebarPanel*);
 HWND SidebarPanelFocusHwnd(SidebarPanel*);

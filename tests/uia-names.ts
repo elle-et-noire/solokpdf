@@ -7,12 +7,13 @@
 
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { waitForHome } from "./control.ts";
+import { ControlCommand, waitForHome } from "./control.ts";
 import {
   APP_NAME,
   cmdId,
   makeMinimalPdf,
   makePdf,
+  pollUntil,
   ROOT,
   runStandalone,
   SETTINGS_FILE,
@@ -23,7 +24,20 @@ import {
   writeAppdata,
 } from "./util.ts";
 import { killAndWait, launchControlled, sendCommandSync, waitToolWindow } from "./win-automation.ts";
-import { enumChildWindows, getClassName, getControlText, isWindowVisible, sleep } from "./winapi.ts";
+import {
+  enumChildWindows,
+  enumWindows,
+  findChildWindow,
+  getClassName,
+  getControlText,
+  getParentWindow,
+  getRootWindow,
+  getWindowPid,
+  getWindowText,
+  isWindowVisible,
+  sendMessage,
+  sleep,
+} from "./winapi.ts";
 
 const kTag = "uia-names";
 // UIA control type ids a screen reader announces by name (UIAutomationClient.h)
@@ -169,6 +183,89 @@ async function checkPropertiesDock(): Promise<void> {
   }
 }
 
+async function checkFindDock(): Promise<void> {
+  const appdata = writeAppdata(
+    "uia-find-dock",
+    "UiLanguage = en\nRestoreSession = false\nShowToc = false\nSidebarDx = 160\nScrollbars = windows\n",
+  );
+  const pdf = join(ROOT, "ext", "a-zlib", "zlib.3.pdf");
+  const { proc, client, frame } = await launchControlled(["-appdata", appdata, pdf]);
+  const term = "the";
+  const getResults = async () => {
+    const [, info] = await client.request(ControlCommand.TestFindResultsOrder, [term, 1]);
+    return String(info);
+  };
+  const matchState = (output: string) => /^OK n=[1-9]\d* sel=\d+ pages=[\d,]+/.exec(output)?.[0];
+  try {
+    await client.waitForRenderIdle();
+    const original = await pollUntil(getResults, (out) => !!matchState(out), {
+      error: (out) => `Find results did not load: ${out}`,
+    });
+    let find = 0;
+    enumWindows((hwnd) => {
+      if (getWindowPid(hwnd) === proc.pid && isWindowVisible(hwnd) && getWindowText(hwnd) === "Find") {
+        find = hwnd;
+        return false;
+      }
+      return true;
+    });
+    const combo = find && findChildWindow(find, "ComboBox");
+    const search = combo && findChildWindow(combo, "Edit");
+    if (!find || !search) throw new Error("Floating Find controls are missing");
+    const EM_GETSEL = 0x00b0;
+    const EM_SETSEL = 0x00b1;
+    sendMessage(search, EM_SETSEL, 1, 2);
+    const selection = sendMessage(search, EM_GETSEL, 0, 0);
+    const scrollbar = findChildWindow(find, "ScrollBar");
+    if (!scrollbar) throw new Error("Find results scrollbar is missing");
+    const WM_VSCROLL = 0x0115;
+    const SB_LINEDOWN = 1;
+    sendMessage(find, WM_VSCROLL, SB_LINEDOWN, scrollbar);
+    const scrollPosition = (out: string) => / scroll=(\d+)/.exec(out)?.[1];
+    const scroll = scrollPosition(await getResults());
+    if (!Number(scroll)) throw new Error("Find results did not scroll before docking");
+    const invoke = async (name: string) => {
+      if ((await Bun.spawn([gClient, String(find), name]).exited) !== 0) {
+        throw new Error(`Could not invoke "${name}" through UI Automation`);
+      }
+    };
+    const sidebar = () => {
+      const parent = getParentWindow(find);
+      return parent && parent !== frame && getParentWindow(parent) === frame && isWindowVisible(find);
+    };
+    const checkState = async () => {
+      if (getControlText(search) !== term || sendMessage(search, EM_GETSEL, 0, 0) !== selection) {
+        throw new Error("Moving Find changed the search field or its selection");
+      }
+      const results = await getResults();
+      if (matchState(results) !== matchState(original) || scrollPosition(results) !== scroll) {
+        throw new Error("Moving Find changed the result list or its selection");
+      }
+    };
+
+    await invoke("Dock Find in Sidebar");
+    await pollUntil(sidebar, Boolean, { error: "Find did not dock in the sidebar" });
+    await checkState();
+    check("docked Find", find, ["Find", "Page range", "Find Results", "Float Find"]);
+    await invoke("Float Find");
+    await pollUntil(() => getRootWindow(find) === find && isWindowVisible(find), Boolean, {
+      error: "Find did not return to a floating window",
+    });
+    await checkState();
+
+    await invoke("Dock Find in Sidebar");
+    await pollUntil(sidebar, Boolean, { error: "Find did not dock a second time" });
+    sendCommandSync(frame, cmdId("CmdNewTab"));
+    await pollUntil(() => !isWindowVisible(find), Boolean, { error: "Find stayed visible after leaving the tab" });
+    const [, state] = await client.request(ControlCommand.TestFindUiState, ["state"]);
+    if (!String(state).includes("matches=0")) throw new Error("Find matches survived the tab switch");
+  } finally {
+    await client.quit().catch(() => {});
+    client.close();
+    await killAndWait(proc);
+  }
+}
+
 export async function testit(): Promise<void> {
   if (USE_NG || process.platform !== "win32") return;
   if (!Bun.which("cl") && !vcvarsPath()) {
@@ -260,7 +357,10 @@ export async function testit(): Promise<void> {
       await killAndWait(proc);
     }
   }
-  if (APP_NAME === "SolokPDF") await checkPropertiesDock();
+  if (APP_NAME === "SolokPDF") {
+    await checkPropertiesDock();
+    await checkFindDock();
+  }
   if (failures.length) throw new Error(`${kTag}: ${failures.join("\n\n")}`);
 }
 
