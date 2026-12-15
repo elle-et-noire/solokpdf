@@ -900,7 +900,7 @@ TempStr AIChatModelDisplayNameTemp(Str model, Str defaultDisplay) {
 
 Str AIChatHtml() {
     return StrL(R"CHAT(<!DOCTYPE html><html><head><meta charset='utf-8'>
-<meta http-equiv='Content-Security-Policy' content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src data:">
+<meta http-equiv='Content-Security-Policy' content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src data:; img-src 'self'">
 <script src='markdown-it.min.js'></script>
 <script src='chat-markdown.min.js'></script>
 <link rel='stylesheet' href='chat-math.min.css'>
@@ -966,6 +966,15 @@ hr { border: none; border-top: 1px solid var(--border); margin: 0.8em 0; }
 a { color: var(--link); }
 .citation, .pdf-link { color: var(--link); font: inherit; padding: 0; border: 0; background: none;
   cursor: pointer; text-decoration: underline; overflow-wrap: anywhere; }
+#chat-excerpts { margin-top: 8px; font-size: 0.85em; }
+#chat-excerpts summary { cursor: pointer; color: var(--link); }
+#chat-excerpts button, #citation-preview button { font: inherit; color: var(--fg); background: var(--bg);
+  border: 1px solid var(--border); border-radius: 4px; margin: 4px 6px 0 0; }
+#chat-excerpts img { display: block; max-width: 100%; max-height: 240px; object-fit: contain; }
+#citation-preview { background: var(--bg); color: var(--fg); border: 1px solid var(--border);
+  max-width: 90%; max-height: 90%; overflow: auto; }
+#citation-preview::backdrop { background: rgb(0 0 0 / 45%); }
+.excerpt-text { white-space: pre-wrap; margin: 6px 0; }
 pre { background: var(--code-bg); padding: 8px; border-radius: 6px; overflow-x: auto; margin: 0 0 0.6em 0;
   font-size: 0.92em; line-height: 1.4; }
 code { font-family: Consolas, 'Cascadia Mono', monospace; background: var(--code-bg); padding: 1px 4px;
@@ -974,11 +983,85 @@ pre code { background: none; padding: 0; font-size: 1em; }
 table { border-collapse: collapse; margin: 0 0 0.6em 0; }
 th, td { border: 1px solid var(--border); padding: 3px 6px; text-align: left; vertical-align: top; }
 th { background: var(--code-bg); }
-</style></head><body><div id='chat'></div>
+</style></head><body><div id='chat' tabindex='-1'></div>
 <div id='chat-progress' class='turn-status' hidden><span role='status'></span><span aria-hidden='true'></span></div>
+<section id='chat-excerpts' aria-label='PDF excerpts to send' hidden></section>
+<dialog id='citation-preview' aria-label='PDF source preview'>
+  <p class='citation-label'></p><p class='turn-status'></p><div class='excerpt-text'></div>
+  <button type='button' class='open-source'>Open in PDF</button><button type='button' class='close-preview' autofocus>Close</button>
+</dialog>
 <script>
 var chatDiv = document.getElementById('chat');
 var chatProgress = document.getElementById('chat-progress');
+var excerptList = document.getElementById('chat-excerpts');
+var citationPreview = document.getElementById('citation-preview');
+citationPreview.querySelector('.close-preview').onclick = () => citationPreview.close();
+function setChatExcerpts(excerpts, working, preparing = false) {
+  var position = chatScrollPosition();
+  var viewId = chatViewId;
+  var open = new Set([...excerptList.querySelectorAll('details[open]')].map(row => row.dataset.id));
+  var existing = new Set([...excerptList.querySelectorAll('details')].map(row => row.dataset.id));
+  excerptList.replaceChildren();
+  excerptList.hidden = !excerpts.length && !preparing;
+  if (preparing) {
+    var status = document.createElement('div');
+    status.setAttribute('role', 'status');
+    status.textContent = 'Preparing PDF excerpt…';
+    excerptList.append(status);
+  }
+  for (const excerpt of excerpts) {
+    var row = document.createElement('details');
+    row.dataset.id = excerpt.id;
+    row.open = open.has(excerpt.id);
+    var summary = document.createElement('summary');
+    summary.textContent = excerpt.label + (excerpt.image ? ' · Image excerpt' : ' · Text excerpt');
+    var version = document.createElement('div');
+    version.className = 'turn-status';
+    version.textContent = excerpt.version;
+    row.append(summary, version);
+    if (excerpt.image) {
+      var image = document.createElement('img');
+      image.src = 'preview-' + excerpt.id + '.png';
+      image.alt = excerpt.label + ' image excerpt';
+      row.append(image);
+    } else {
+      var text = document.createElement('div');
+      text.className = 'excerpt-text';
+      text.textContent = excerpt.text;
+      row.append(text);
+    }
+    var remove = document.createElement('button');
+    remove.type = 'button';
+    remove.textContent = 'Remove';
+    remove.setAttribute('aria-label', 'Remove excerpt from ' + excerpt.label);
+    remove.disabled = !!working;
+    remove.onclick = () => window.__sumatra__.notify('removeChatExcerpt', viewId, excerpt.id);
+    row.append(remove);
+    excerptList.append(row);
+  }
+  restoreChatScroll(excerpts.some(excerpt => !existing.has(excerpt.id)) ? null : position);
+}
+function previewCitation(source) {
+  citationPreview.querySelector('.citation-label').textContent = source.document + ' · ' + source.pageLabel;
+  citationPreview.querySelector('.turn-status').textContent =
+    source.aw > 0 && source.ah > 0 ? 'Selected area' : 'Exact location unavailable';
+  citationPreview.querySelector('.excerpt-text').textContent = source.text || '';
+  var viewId = chatViewId;
+  citationPreview.querySelector('.open-source').onclick = () => {
+    citationPreview.close();
+    window.__sumatra__.notify('openChatCitation', viewId, source.id, 0, '');
+  };
+  citationPreview.showModal();
+}
+function transcriptTabStops() {
+  return [...document.querySelectorAll('a[href],button,summary')].filter(
+    el => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length > 0);
+}
+function focusChatTranscript(direction) {
+  var stops = transcriptTabStops();
+  var target = stops.at(direction < 0 ? -1 : 0) || chatDiv;
+  target.focus();
+}
 function setChatSaveError(failed) {
   var error = document.getElementById('chat-save-error');
   if (!failed) {
@@ -1069,7 +1152,7 @@ function addPageSource(sources) {
   for (var source of sources) {
     if (typeof source.id === 'string' && Number.isSafeInteger(source.page) && source.page > 0) {
       pageSources.set(source.id, source);
-      if (typeof source.path === 'string' && source.path) pdfSources.set(pathKey(source.path), source);
+      if (!source.excerpt && typeof source.path === 'string' && source.path) pdfSources.set(pathKey(source.path), source);
       if (typeof source.copy === 'string' && source.copy) pdfSources.set(pathKey(source.copy), source);
     }
   }
@@ -1108,7 +1191,7 @@ function linkButton(className, method, target, page, dest) {
   button.addEventListener('click', () => window.__sumatra__.notify(method, viewId, target, page, dest));
   return button;
 }
-function attachmentLink(id, label) {
+function attachmentLink(id, label, excerpt) {
   var link = document.createElement('a');
   link.href = '#';
   link.className = 'attachment-link';
@@ -1116,14 +1199,15 @@ function attachmentLink(id, label) {
   var viewId = chatViewId;
   link.addEventListener('click', (event) => {
     event.preventDefault();
-    window.__sumatra__.notify('openChatCitation', viewId, id, 0, '');
+    if (excerpt) previewCitation(excerpt);
+    else window.__sumatra__.notify('openChatCitation', viewId, id, 0, '');
   });
   return link;
 }
 function renderAttachments(list, attachments) {
   for (var entry of attachments) {
     if (list.hasChildNodes()) list.append('\n');
-    if (chatViewId && entry.id) list.append(attachmentLink(entry.id, entry.label));
+    if (chatViewId && entry.id) list.append(attachmentLink(entry.id, entry.label, entry.excerpt ? entry : null));
     else list.append(entry.label);
   }
 }
@@ -1162,8 +1246,16 @@ function citationTarget(attributes) {
   var label = page ? name + ' · page ' + page : name;
   var button;
   if (source) {
-    button = linkButton('citation', 'openChatCitation', source.id, 0, '');
-    label = source.document + ' · page ' + source.page;
+    if (source.excerpt) {
+      button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'citation';
+      button.onclick = () => previewCitation(source);
+      label = source.document + ' · ' + source.pageLabel;
+    } else {
+      button = linkButton('citation', 'openChatCitation', source.id, 0, '');
+      label = source.document + ' · page ' + source.page;
+    }
   } else if (attached) {
     button = linkButton('citation', 'openChatCitation', attached.id, page, '');
     if (!page) label = name + ' · page ' + attached.page;
@@ -1498,8 +1590,14 @@ function resolveApproval(card, outcome) {
   d.querySelector('.approval-actions').textContent = outcome;
 }
 document.addEventListener('keydown', (e) => {
+  if (citationPreview.open) return;
   var deny = e.key === 'Escape' && chatDiv.querySelector('.approval:not(.resolved) button.deny');
   if (deny) deny.click();
+  if (e.key !== 'Tab' || e.ctrlKey || e.altKey || e.metaKey) return;
+  var stops = transcriptTabStops();
+  if (stops.length && document.activeElement !== stops.at(e.shiftKey ? 0 : -1)) return;
+  e.preventDefault();
+  window.__sumatra__.notify('leaveChatTranscript', chatViewId, '', e.shiftKey ? -1 : 1);
 });
 function mathNode({content, displayMode, source, map}) {
   var node = document.createElement('span');
@@ -1642,6 +1740,8 @@ function finishChatTurn(label, seconds, time) {
   restoreChatScroll(position);
 }
 function clearChat(viewId = 0) {
+  citationPreview.close();
+  setChatExcerpts([], false);
   setChatProgress('');
   setChatSaveError(false);
   chatDiv.innerHTML = '';

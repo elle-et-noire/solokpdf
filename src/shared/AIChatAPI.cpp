@@ -327,6 +327,30 @@ void AIChatCancelAPI(AIChatTabState* state) {
 AIChatPastedImages::~AIChatPastedImages() {
     for (Str png : pngs) str::Free(png);
 }
+
+void AIChatExcerpt::Free() {
+    str::Free(id);
+    str::Free(path);
+    str::Free(pageLabel);
+    str::Free(version);
+    str::Free(text);
+    str::Free(png);
+}
+
+AIChatExcerpt AIChatExcerpt::Copy() const {
+    AIChatExcerpt result = *this;
+    result.id = str::Dup(id);
+    result.path = str::Dup(path);
+    result.pageLabel = str::Dup(pageLabel);
+    result.version = str::Dup(version);
+    result.text = str::Dup(text);
+    result.png = str::Dup(png);
+    return result;
+}
+
+AIChatExcerpts::~AIChatExcerpts() {
+    for (auto& excerpt : items) excerpt.Free();
+}
 #endif
 
 AIChatTabState::~AIChatTabState() {
@@ -344,11 +368,13 @@ AIChatTabState::~AIChatTabState() {
     str::Free(sessionTitle);
     str::Free(pendingQuestion);
     delete pendingImages;
+    delete pendingExcerpts;
     delete prompts;
     for (const auto& draft : drafts) {
         str::Free(draft.sessionId);
         str::Free(draft.text);
         delete draft.images;
+        delete draft.excerpts;
     }
 #endif
 }

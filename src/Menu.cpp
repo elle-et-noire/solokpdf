@@ -36,6 +36,7 @@
 #include "MainWindow.h"
 #include "Selection.h"
 #include "AIChatTypes.h"
+#include "AIChatPanel.h"
 #include "WindowTab.h"
 #include "Commands.h"
 #include "ExternalViewers.h"
@@ -532,6 +533,7 @@ static MenuDef solokContextSelection[] = {
     {TrN("Count &Words"), CmdCountWords},
     {TrN("Show Selected Te&xt"), CmdShowSelectedText},
     {TrN("Add Quote to AI Chat"), CmdAIChatAddQuote},
+    {TrN("Attach Selection to AI Chat"), CmdAIChatAttachSelection},
     {StrL(kMenuSeparator)},
     {TrN("&Translate with"), (UINT_PTR)menuDefTranslateWith},
     {TrN("S&earch with"), (UINT_PTR)menuDefSearchWith},
@@ -1443,7 +1445,7 @@ static void MenuUpdateStateForWindow(MainWindow* win, HMENU menu) {
     MenuUpdateZoom(win, menu);
 
     if (win->IsDocLoaded() && tab) {
-        MenuSetEnabled(menu, CmdNavigateBack, tab->ctrl->CanNavigate(-1));
+        MenuSetEnabled(menu, CmdNavigateBack, CanReturnFromChat(win) || tab->ctrl->CanNavigate(-1));
         MenuSetEnabled(menu, CmdNavigateForward, tab->ctrl->CanNavigate(1));
     }
 

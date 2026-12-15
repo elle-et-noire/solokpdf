@@ -89,10 +89,35 @@ struct AIChatPastedImages {
     int bytes = 0;
 };
 
+struct AIChatExcerpt {
+    Str id;
+    Str path;
+    Str pageLabel;
+    Str version;
+    Str text;
+    Str png;
+    RectF area;
+    u64 loadId = 0;
+    int first = 0;
+    int last = 0;
+    int generation = 0;
+    int elements = 0;
+    bool unsaved = false;
+
+    void Free();
+    AIChatExcerpt Copy() const;
+};
+
+struct AIChatExcerpts {
+    ~AIChatExcerpts();
+    Vec<AIChatExcerpt> items;
+};
+
 struct AIChatDraft {
     Str sessionId;
     Str text;
     AIChatPastedImages* images = nullptr;
+    AIChatExcerpts* excerpts = nullptr;
 };
 
 enum class ChatVersionState : u8 {
@@ -141,6 +166,8 @@ struct AIChatTabState {
     bool titlePending = false;
     Str pendingQuestion;
     AIChatPastedImages* pendingImages = nullptr;
+    AIChatExcerpts* pendingExcerpts = nullptr;
+    bool capturingExcerpt = false;
     bool apiHasPages = false;
     bool apiConversationChanged = false;
     bool turnFailed = false;
@@ -201,6 +228,11 @@ struct WindowTab {
 #if !defined(SUMATRA_NG)
     Str chatDiskVersion;
     ChatVersionState chatVersionState = ChatVersionState::None;
+    RectF chatCitationArea;
+    u64 chatCitationLoadId = 0;
+    int chatCitationPage = 0;
+    int chatCitationGeneration = 0;
+    int chatCitationElements = 0;
 #endif
     // network-drive copy progress while loading (-1 = not in copy phase)
     i64 loadCopyBytesCopied = -1;

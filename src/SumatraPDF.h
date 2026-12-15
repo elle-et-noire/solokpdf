@@ -159,7 +159,7 @@ enum class SidebarResizeFrame {
 void SetTocVisibility(MainWindow* win, bool tocVisible, SidebarResizeFrame = SidebarResizeFrame::Keep);
 void UpdateSidePanelButtons(MainWindow*);
 void RememberFavTreeExpansionState(MainWindow* win);
-void AdvanceFocus(MainWindow* win);
+void AdvanceFocus(MainWindow* win, int direction = 0);
 void SetCurrentLanguageAndRefreshUI(Str langCode);
 void UpdateDocumentColors();
 void MaybeRedrawHomePage();

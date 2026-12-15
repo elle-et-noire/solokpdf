@@ -9048,11 +9048,11 @@ static int FocusedStopIdx(MainWindow* win, Vec<FrameFocusStop>& ring) {
     return -1;
 }
 
-void AdvanceFocus(MainWindow* win) {
+void AdvanceFocus(MainWindow* win, int direction) {
     // Tab order: Frame -> Chapter -> Page -> Sidebar -> AI Chat's controls -> Frame -> ...
 
     bool hasToolbar = !win->IsFullScreenOrPresentation() && gSettings->showToolbar && win->IsDocLoaded();
-    int direction = IsShiftPressed() ? -1 : 1;
+    if (direction == 0) direction = IsShiftPressed() ? -1 : 1;
 
     Vec<FrameFocusStop> ring;
     VecAppend(ring, FrameFocusStop{win->hwndFrame});
@@ -9072,6 +9072,8 @@ void AdvanceFocus(MainWindow* win) {
     for (TabStop& ts : chatStops) {
         VecAppend(ring, ts.vwnd ? FrameFocusStop{win->hwndAiChatBox, ts.vwnd} : FrameFocusStop{ts.ctrl->hwnd});
     }
+    WebviewWnd* chatView = win->aiChatWebViewReady ? win->aiChatWebView : nullptr;
+    if (chatView && IsWindowVisible(chatView->hwnd)) VecAppend(ring, FrameFocusStop{chatView->hwnd});
 
     int n = len(ring);
     int i = FocusedStopIdx(win, ring);
@@ -9080,6 +9082,11 @@ void AdvanceFocus(MainWindow* win) {
     }
     i = wrapIdx(i + direction, n);
     FocusAIChatVirt(win, ring[i].vwnd);
+    if (chatView && ring[i].hwnd == chatView->hwnd) {
+        chatView->Focus();
+        chatView->Eval(fmt("focusChatTranscript(%d)", direction));
+        return;
+    }
     if (!ring[i].vwnd) {
         HwndSetFocus(ring[i].hwnd);
     }
@@ -11621,6 +11628,7 @@ static LRESULT FrameOnCommand(MainWindow* win, HWND hwnd, UINT msg, WPARAM wp, L
         case CmdAIChatNewConversation:
         case CmdAIChatAddPdf:
         case CmdAIChatAddQuote:
+        case CmdAIChatAttachSelection:
         case CmdAIChatSend:
         case CmdAIChatStop:
         case CmdAIChatCheckCodexAccess:
@@ -13138,6 +13146,7 @@ static LRESULT FrameOnCommand(MainWindow* win, HWND hwnd, UINT msg, WPARAM wp, L
             break;
 
         case CmdNavigateBack:
+            if (ReturnFromChat(win)) break;
             if (ctrl) {
                 ctrl->Navigate(-1);
             }

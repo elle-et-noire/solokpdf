@@ -3345,7 +3345,13 @@ static bool DrawDocument(MainWindow* win, HDC hdc, Rect rcArea) {
     PaintMeasurement(win, &gfx);
 
 #if defined(SOLOKPDF_PDFIUM)
-    // Draw both edges over the paper overlays so the current hit survives a selection.
+    if (curTab && curTab->chatCitationLoadId == curTab->documentLoadId && curTab->chatCitationPage > 0 &&
+        dm->PageVisible(curTab->chatCitationPage) && curTab->chatCitationGeneration == engine->TextGeneration() &&
+        curTab->chatCitationElements == engine->ElementsGeneration()) {
+        VecAppend(currentFindRects, dm->CvtToScreen(curTab->chatCitationPage, curTab->chatCitationArea));
+    }
+
+    // Draw both edges over paper overlays so the frame survives a selection.
     if (len(currentFindRects) > 0) {
         int edge = DpiScaleByDpi(DpiGetForHwnd(win->hwndCanvas), 1);
         bool highContrast = ThemeUsesHighContrastColors();

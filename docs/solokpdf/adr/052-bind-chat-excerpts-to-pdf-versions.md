@@ -25,5 +25,5 @@ date: "2026-12-15"
 
 ## 参照
 
-- 2026-12-15 確認。`FindChatCitation`、`ShowChatCitation`、`StartCitationCheck` が既存のページ参照を解決する。 [AIChatPanel.cpp](../../../src/AIChatPanel.cpp) · [AI Chat マニュアル](../manual/AI-Chat.md#follow-citations-and-links)
+- 2026-12-15 確認。`CaptureChatExcerpt` と `PrepareChatExcerpt` が添付内容を開いている PDF の版に結び付ける。`ShowChatCitation` が対象の版と範囲を解決する。 [AIChatPanel.cpp](../../../src/AIChatPanel.cpp) · [AI Chat マニュアル](../manual/AI-Chat.md#follow-citations-and-links)
 - [閲覧画面の操作仕様「AI Chat と出典」](../reader-ux.md#ai-chat-と出典)

@@ -24,6 +24,7 @@
 #include "Selection.h"
 #include "AnnotPlacement.h"
 #include "AIChatTypes.h"
+#include "AIChatPanel.h"
 #include "WindowTab.h"
 #include "Tabs.h"
 #include "Commands.h"
@@ -907,6 +908,9 @@ bool IsCmdEnabled(MainWindow* win, int cmdId, AppCommandCtx* ctx) {
             return win->ctrl->CurrentPageNo() > 1;
 
         case CmdNavigateBack:
+#if !defined(SUMATRA_NG)
+            if (CanReturnFromChat(win)) return true;
+#endif
             return win->ctrl->CanNavigate(-1);
         case CmdNavigateForward:
             return win->ctrl->CanNavigate(1);

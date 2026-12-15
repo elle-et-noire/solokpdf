@@ -412,6 +412,7 @@ const commandsRaw = [
     "CmdAIChatPickModel", "AI Chat: Choose Model",
     "CmdSettingsHelp", "Settings: Help",
     "CmdAIChatAddQuote", "Add Quote to AI Chat",
+    "CmdAIChatAttachSelection", "Attach Selection to AI Chat",
 ];
 
 // removed slots are dropped: nothing outside the generators should see them

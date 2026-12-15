@@ -81,6 +81,7 @@ constexpr int kMenuGoToPage = 100;
 constexpr int kMenuCopyQuote = 101;
 #if defined(SOLOKPDF_PDFIUM)
 constexpr int kMenuChatQuote = 102;
+constexpr int kMenuChatExcerpt = 103;
 #endif
 
 struct AnnotFilterToolbar;
@@ -1087,6 +1088,7 @@ static void ShowCardMenu(AnnotFilterToolbar* f, int idx, Point screen) {
 #if defined(SOLOKPDF_PDFIUM)
     if ((len(quote) > 0 || len(card->comment) > 0) && CanAddChatQuote(tab)) {
         AppendMenuW(menu, MF_STRING, kMenuChatQuote, CWStrTemp(Tr("Add Quote to AI Chat")));
+        AppendMenuW(menu, MF_STRING, kMenuChatExcerpt, CWStrTemp(Tr("Attach Annotation to AI Chat")));
     }
 #endif
     for (const AnnotListMenuItem& it : items) {
@@ -1118,11 +1120,14 @@ static void ShowCardMenu(AnnotFilterToolbar* f, int idx, Point screen) {
         return;
     }
 #if defined(SOLOKPDF_PDFIUM)
-    if (cmd == kMenuChatQuote) {
+    if (cmd == kMenuChatQuote || cmd == kMenuChatExcerpt) {
         Str comment = Contents(annot);
         Str text = len(quote) == 0 ? comment : len(comment) == 0 ? quote : fmt("%s\n\n%s", quote, comment);
         int page = PageNo(annot);
-        AddChatQuote(tab, page, page, text);
+        if (cmd == kMenuChatQuote)
+            AddChatQuote(tab, page, page, text);
+        else
+            AttachChatQuote(tab, page, GetBounds(annot), text);
         return;
     }
 #endif

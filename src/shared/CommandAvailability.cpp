@@ -585,9 +585,11 @@ CommandVisibility GetCommandVisibility(int cmdId, const AppCommandCtx& ctx, Comm
     if (origCmdId == CmdInsertTextSnippet && !ctx.supportsAnnots) {
         return CommandVisibility::Hide;
     }
-    if (origCmdId == CmdAIChatAddQuote) {
+    if (origCmdId == CmdAIChatAddQuote || origCmdId == CmdAIChatAttachSelection) {
 #if defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
-        return ctx.aiChatAvailable && ctx.aiChatSupported && ctx.hasTextSelection && HasPermission(Perm::CopySelection)
+        bool selected =
+            origCmdId == CmdAIChatAddQuote ? ctx.hasTextSelection : ctx.hasTextSelection || ctx.hasDrawnRectSelection;
+        return ctx.aiChatAvailable && ctx.aiChatSupported && selected && HasPermission(Perm::CopySelection)
                    ? CommandVisibility::Show
                    : CommandVisibility::Hide;
 #else

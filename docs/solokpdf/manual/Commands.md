@@ -396,4 +396,5 @@ CmdAIChatDetails,,AI Chat: Details
 CmdAIChatPickModel,,AI Chat: Choose Model
 CmdSettingsHelp,,Settings: Help
 CmdAIChatAddQuote,,Add Quote to AI Chat
+CmdAIChatAttachSelection,,Attach Selection to AI Chat
 ```

@@ -32,7 +32,14 @@ import {
   USE_NG,
   writeAppdata,
 } from "./util.ts";
-import { canActivateTestFrame, clickAt, FRAME_CLASS, moveTestCursor, sendCommandSync } from "./win-automation.ts";
+import {
+  activateTestFrame,
+  canActivateTestFrame,
+  clickAt,
+  FRAME_CLASS,
+  moveTestCursor,
+  sendCommandSync,
+} from "./win-automation.ts";
 import {
   enumChildWindows,
   enumWindows,
@@ -52,6 +59,7 @@ import {
   sendMessage,
   sendText,
   VK_RETURN,
+  VK_TAB,
   waitForTopWindow,
   WM_CLOSE,
   WM_CHAR,
@@ -158,10 +166,107 @@ function reportChat(body: Session): Session {
 
 type Page = { document: string; source: string; page?: number; text?: string };
 type PdfContext = { documents: { id: string; pages?: number[]; path?: string }[]; pages: Page[] };
+type Messages = { role: string; content: string }[];
 
 function pdfContext(prompt: string): PdfContext | undefined {
   const json = prompt.split("\n").find((line) => line.startsWith('{"documents":'));
   return json ? JSON.parse(json) : undefined;
+}
+
+async function checkExcerpts(port: number, requests: Messages[]): Promise<void> {
+  const appdata = writeAppdata(
+    "ai-chat-excerpts",
+    `AIChatSidebarDx = 460\nRestoreSession = false\nReloadModifiedDocuments = false\nSmoothScroll = false\nCustomAI [\n BaseURL = http://127.0.0.1:${port}/v1\n Model = fixture\n]\n`,
+  );
+  const source = join(appdata, "Source.pdf");
+  const other = join(appdata, "Other.pdf");
+  const pdf = makeTopBottomPdf(3);
+  writeFileSync(source, pdf);
+  writeFileSync(other, pdf);
+  const requestCount = requests.length;
+  await withControlledSumatra(
+    EXE,
+    reportChat(async (client, proc) => {
+      const frame = await waitForTopWindow(proc.pid!, FRAME_CLASS);
+      const input = await openChat(client, frame);
+      const current = async () => (await client.request(ControlCommand.TestCurrentTab, []))[1];
+      const rows = () =>
+        chatResult(client, "[...document.querySelectorAll('#chat-excerpts details')].map(row => row.textContent)");
+      await client.selectTab(0);
+      const attach = async (page: number, count: number) => {
+        await client.seedTextSelection(page, 0, 10);
+        sendCommandSync(frame, cmdId("CmdAIChatAttachSelection"));
+        return await pollUntil(rows, (result) => Array.isArray(result) && result.length === count);
+      };
+      assert.match(String(await attach(1, 1)), /Source\.pdf · page 1/);
+      assert.match(String(await attach(2, 2)), /Source\.pdf · page 2/);
+      await chatResult(client, "document.querySelector('#chat-excerpts button').click(); true");
+      const preview = String(await pollUntil(rows, (result) => Array.isArray(result) && result.length === 1));
+      assert.match(preview, /Source\.pdf · page 2/);
+      assert.equal(requests.length, requestCount);
+      assert.equal(getControlText(input), "");
+      await client.selectTab(1);
+      sendCommandSync(frame, cmdId("CmdZoomIn"));
+      sendCommandSync(frame, cmdId("CmdScrollDown"));
+      const origin = await current();
+      const scroll = async () => (await client.request(ControlCommand.TestScrollState, []))[1];
+      const originScroll = await scroll();
+      assert.equal(origin, `path=${other} page=1`);
+      send(input, "Explain the excerpt");
+      await pollUntil(
+        () => requests.length,
+        (n) => n === requestCount + 1,
+      );
+      const context = pdfContext(requests.at(-1)!.at(-1)!.content)!;
+      assert.deepEqual(context.documents, []);
+      assert.equal(context.pages.length, 1);
+      assert.equal(context.pages[0]?.page, 2);
+      assert.ok(context.pages[0]?.text);
+      assert.ok(preview.includes(context.pages[0]!.text!));
+      await pollUntil(() => chatResult(client, "!!document.querySelector('.citation')"), Boolean);
+      if (canActivateTestFrame()) {
+        await activateTestFrame(client);
+        await client.request(ControlCommand.TestFocusState, ["shift-down"]);
+        try {
+          sendMessage(frame, WM_CHAR, VK_TAB, 0);
+        } finally {
+          await client.request(ControlCommand.TestFocusState, ["shift-up"]);
+        }
+        await pollUntil(
+          () => chatResult(client, "document.hasFocus() && document.activeElement.matches('button, a')"),
+          Boolean,
+          { error: "Shift+Tab from the document did not reach the chat transcript" },
+        );
+      }
+      const openPreview = () => chatResult(client, "document.querySelector('.citation').click(); true");
+      const openSource = () =>
+        chatResult(client, "setTimeout(() => document.querySelector('.open-source').click(), 0); true");
+      await openPreview();
+      assert.equal(await current(), origin);
+      assert.equal(await scroll(), originScroll);
+      assert.equal(await chatResult(client, "document.querySelector('#citation-preview').open"), true);
+      assert.equal(
+        await chatResult(client, "document.querySelector('#citation-preview .turn-status').textContent"),
+        "Selected area",
+      );
+      await openSource();
+      await pollUntil(current, (tab) => tab === `path=${source} page=2`);
+      sendCommandSync(frame, cmdId("CmdNavigateBack"));
+      await pollUntil(current, (tab) => tab === origin);
+      assert.equal(await scroll(), originScroll);
+
+      await client.selectTab(0);
+      sendCommandSync(frame, cmdId("CmdClose"));
+      writeFileSync(source, pdf.toString("latin1").replace("page 2 top", "page 2 NEW"), "latin1");
+      await openPreview();
+      await openSource();
+      const prompt = await waitForTopWindow(proc.pid!, "#32770");
+      assert.equal(getWindowText(prompt), "PDF version differs");
+      postMessage(prompt, WM_COMMAND, IDOK, 0);
+      await pollUntil(current, (tab) => tab === `path=${source} page=2`);
+    }),
+    ["-appdata", appdata, source, other],
+  );
 }
 
 async function checkHistorySave(port: number): Promise<void> {
@@ -220,7 +325,7 @@ async function checkHistorySave(port: number): Promise<void> {
 
 export async function testit(): Promise<void> {
   if (process.platform !== "win32" || USE_NG || APP_NAME !== "SolokPDF") return;
-  const requests: { role: string; content: string }[][] = [];
+  const requests: Messages[] = [];
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
@@ -236,9 +341,10 @@ export async function testit(): Promise<void> {
       });
     },
   });
-  if (process.argv.includes("--history-save-only")) {
+  if (process.argv.includes("--history-save-only") || process.argv.includes("--excerpts-only")) {
     try {
-      await checkHistorySave(server.port);
+      if (process.argv.includes("--excerpts-only")) await checkExcerpts(server.port, requests);
+      else await checkHistorySave(server.port);
     } finally {
       server.stop(true);
     }
@@ -515,6 +621,7 @@ export async function testit(): Promise<void> {
       }),
       ["-appdata", appdata],
     );
+    await checkExcerpts(server.port, requests);
   } finally {
     server.stop(true);
   }

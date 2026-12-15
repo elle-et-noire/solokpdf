@@ -50,6 +50,8 @@ All of these are under **Settings → AI chat**. If a CLI is not installed, choo
 
 To quote selected text, choose **Add Quote to AI Chat** on the selection toolbar. The same action is on annotation cards. It inserts the quote, document name and page into the question draft for you to review before sending.
 
+To attach an excerpt, choose **Attach Selection to AI Chat** in the selection menu or command palette. Select text or draw a rectangle on one page. Codex and Claude Code can receive rectangle images. On an annotation card, choose **Attach Annotation to AI Chat** to attach its quote and comment. Expand each excerpt above the question input to review its contents, page label and PDF version, or remove it before sending.
+
 Click **+** below the input to add the current PDF. On Home, **+** shows the list of open PDFs. Use **AI Chat: Add PDF...** in the command palette to pick another open PDF. Each PDF gets a row above the input with its name, toggles and **×**.
 
 - **Path** (link icon) gives a CLI provider a verified temporary copy of the selected PDF version.
@@ -80,7 +82,8 @@ Below each sent question, the attachment links show the PDFs' names, selected pa
 
 ## Follow citations and links
 
-- Click a citation to go to the cited PDF and page, when that version is open or on disk.
+- Click an excerpt citation to preview it without moving the document. **Open in PDF** takes you to the cited page and frames the area when its location and version match. Use **Navigate Back** to return to the original view. If the version changed, you can choose to open the current page.
+- Whole-PDF citations go to the cited page when that version is open or on disk.
 - A link in a reply to a local PDF (`file:///C:/…/x.pdf#page=3`, or a path) opens it in SolokPDF at that page, switching to its tab if open. Other local files and network paths stay text; nothing is run.
 - Other links open in your browser.
 

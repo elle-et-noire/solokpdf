@@ -31,6 +31,8 @@ void OnAIChatToggle(MainWindow* win, int providerId);
 void OnAIChatTabChanged(MainWindow* win);
 #if !defined(SUMATRA_NG)
 bool CanCloseAIChat(MainWindow* win);
+bool CanReturnFromChat(MainWindow* win);
+bool ReturnFromChat(MainWindow* win);
 void WaitForAIChatCopies();
 void ToggleDocumentChat(MainWindow* win);
 void RunAIChatCommand(MainWindow* win, int cmdId);
@@ -41,6 +43,7 @@ void AIChatHistoryPageSource(MainWindow* win, Str source);
 #if defined(SOLOKPDF_PDFIUM)
 bool CanAddChatQuote(WindowTab* tab);
 void AddChatQuote(WindowTab* tab, int first, int last, Str text);
+void AttachChatQuote(WindowTab* tab, int page, RectF area, Str text);
 bool AttachChatPdfForTest(MainWindow* win, Str path);
 #endif
 void UpdateAIChatScrollbar(MainWindow* win);

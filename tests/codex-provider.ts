@@ -618,6 +618,40 @@ async function checkClaudePages(mockDir: string): Promise<void> {
     if (!readFileSync(captured, "utf8").includes("page_number"))
       throw new Error("Claude was not told how to cite a page read from the path");
     await checkPdfLinks(run.client, chat, doc, links.other);
+
+    await run.client.selectTab(0);
+    sendCommandSync(run.frame, cmdId("CmdGoToFirstPage"));
+    await expectTab(run.client, doc, 1);
+    const [selected, selection] = await run.client.request(ControlCommand.TestDrawRectSelection, ["top"]);
+    assert.equal(selected, 0, String(selection));
+    sendCommandSync(run.frame, cmdId("CmdAIChatAttachSelection"));
+    const size = await pollUntil(
+      () =>
+        evalChat<number[]>(
+          chat,
+          "[...document.querySelectorAll('#chat-excerpts img')].flatMap(i => [i.naturalWidth, i.naturalHeight])",
+        ),
+      (value) => value.length === 2 && value.every((n) => n > 0),
+      { error: "The selected area did not appear as an image preview" },
+    );
+    const excerptQuestion = "check page citations for the image excerpt";
+    sendText(input, excerptQuestion);
+    sendMessage(input, WM_KEYDOWN, VK_RETURN, 0);
+    const excerptPrompt = await pollUntil(
+      () => readFileSync(captured, "utf8"),
+      (value) => value.includes(excerptQuestion),
+    );
+    const [excerptText, excerptImage] = JSON.parse(excerptPrompt).message.content;
+    const excerptContext = readPdfContext(excerptText.text);
+    assert.deepEqual(excerptContext.documents, []);
+    assert.equal(excerptContext.pages.length, 1);
+    assert.equal(excerptContext.pages[0].page, 1);
+    assert.equal(excerptImage.source.media_type, "image/png");
+    const png = Buffer.from(excerptImage.source.data, "base64");
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], size);
+    const fullPage = Buffer.from(image.source.data, "base64");
+    assert.ok(size[0] < fullPage.readUInt32BE(16) && size[1] < fullPage.readUInt32BE(20));
+    await waitForChatIdle(chat);
   } finally {
     run.client.close();
     await killAndWait(run.proc);

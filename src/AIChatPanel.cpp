@@ -44,6 +44,7 @@
 #include "AIChatTypes.h"
 #include "WindowTab.h"
 #include "Selection.h"
+#include "TextSelection.h"
 #include "SumatraConfig.h"
 #include "SumatraPDF.h"
 #include "Commands.h"
@@ -69,6 +70,8 @@ constexpr u32 kChatStopTimeoutMs = 5000;
 constexpr int kChatImageBudget = 12 * 1024 * 1024;
 constexpr int kChatMaxImageBytes = 3 * 1024 * 1024;
 constexpr int kChatMaxPastedImages = 4;
+constexpr int kChatMaxExcerpts = 4;
+constexpr int kChatMaxQuoteBytes = 8 * 1024;
 // page text budgets (ADR-018): a text file only stops runaway sizes; Grok and
 // Antigravity get the prompt on a command line, which holds 32,767 characters
 constexpr int kChatTextFileCap = 50 * 1024 * 1024;
@@ -84,6 +87,7 @@ constexpr int kChatTitleRunes = 50;
 
 static Vec<AIChatTabState*> gChatConversations;
 static bool gChatConversationsLoaded = false;
+static AIChatExcerpts* ChatDraftExcerpts(AIChatTabState* st);
 
 AIChatTabState* CurrentChat(MainWindow* win) {
     return win ? win->aiChatConversation : nullptr;
@@ -261,6 +265,7 @@ static AIChatDraft gUnsentDraft;
 static void FreeUnsentDraft() {
     str::Free(gUnsentDraft.text);
     delete gUnsentDraft.images;
+    delete gUnsentDraft.excerpts;
     gUnsentDraft = {};
 }
 
@@ -269,7 +274,7 @@ static AIChatTabState* NewConversation(int provider) {
     chat->provider = provider;
     chat->conversationId = str::Dup(AIChatGenerateSessionIdTemp());
     chat->workingDir = str::Dup(ChatDirectoryTemp(chat->conversationId));
-    if (gUnsentDraft.text || gUnsentDraft.images) {
+    if (gUnsentDraft.text || gUnsentDraft.images || gUnsentDraft.excerpts) {
         VecAppend(chat->drafts, gUnsentDraft);
         gUnsentDraft = {};
     }
@@ -358,6 +363,16 @@ static bool AIChatGetResource(void* ctx, Str path, WebViewResourceResult* res) {
         if (ChatStartupTracing()) data = ChatStartupHtml(data);
         mime = StrL("text/html; charset=utf-8");
         res->ownsData = false;
+    } else if (str::StartsWith(path, StrL("preview-"))) {
+        auto* excerpts = ChatDraftExcerpts(CurrentChat((MainWindow*)ctx));
+        if (!excerpts) return false;
+        for (const auto& excerpt : excerpts->items) {
+            if (!AIChatPathIs(path, fmt("preview-%s.png", excerpt.id))) continue;
+            data = str::Dup(excerpt.png);
+            mime = StrL("image/png");
+            res->ownsData = true;
+            break;
+        }
     } else {
         data = AIChatAssetData(path, &mime);
     }
@@ -516,12 +531,14 @@ static void DropUnsentChat(AIChatTabState* chat) {
         if (CurrentChat(win) == chat) return;
     }
     for (auto& draft : chat->drafts) {
-        if (len(draft.text) == 0 && !draft.images) continue;
+        if (len(draft.text) == 0 && !draft.images && !draft.excerpts) continue;
         FreeUnsentDraft();
         gUnsentDraft.text = draft.text;
         gUnsentDraft.images = draft.images;
+        gUnsentDraft.excerpts = draft.excerpts;
         draft.text = {};
         draft.images = nullptr;
+        draft.excerpts = nullptr;
         break;
     }
     VecRemove(gChatConversations, chat);
@@ -553,11 +570,17 @@ static AIChatPastedImages* ChatDraftImages(AIChatTabState* st) {
     return draft ? draft->images : nullptr;
 }
 
+static AIChatExcerpts* ChatDraftExcerpts(AIChatTabState* st) {
+    auto* draft = st ? ChatDraftEntry(st) : nullptr;
+    return draft ? draft->excerpts : nullptr;
+}
+
 static void RemoveChatDraft(AIChatTabState* st, int i) {
     auto& draft = st->drafts[i];
     str::Free(draft.sessionId);
     str::Free(draft.text);
     delete draft.images;
+    delete draft.excerpts;
     VecRemoveAt(st->drafts, i);
 }
 
@@ -568,7 +591,7 @@ static void SetChatDraft(AIChatTabState* st, Str id, Str text) {
         return;
     }
     auto& draft = st->drafts[i];
-    if (text || draft.images)
+    if (text || draft.images || draft.excerpts)
         str::ReplaceWithCopy(&draft.text, text);
     else
         RemoveChatDraft(st, i);
@@ -583,7 +606,19 @@ static void SetChatDraftImages(AIChatTabState* st, AIChatPastedImages* images) {
     auto& draft = st->drafts[i];
     delete draft.images;
     draft.images = images;
-    if (len(draft.text) == 0 && !images) RemoveChatDraft(st, i);
+    if (len(draft.text) == 0 && !images && !draft.excerpts) RemoveChatDraft(st, i);
+}
+
+static void SetChatExcerpts(AIChatTabState* st, AIChatExcerpts* excerpts) {
+    int i = ChatDraftIndex(st, st->sessionId);
+    if (i < 0) {
+        if (excerpts) VecAppend(st->drafts, AIChatDraft{str::Dup(st->sessionId), {}, nullptr, excerpts});
+        return;
+    }
+    auto& draft = st->drafts[i];
+    delete draft.excerpts;
+    draft.excerpts = excerpts;
+    if (len(draft.text) == 0 && !draft.images && !excerpts) RemoveChatDraft(st, i);
 }
 
 enum class ChatDraftResult {
@@ -592,13 +627,17 @@ enum class ChatDraftResult {
 };
 
 static void FinishChatDraft(AIChatTabState* st, ChatDraftResult result) {
-    if (result == ChatDraftResult::Restore && len(ChatDraft(st)) == 0 && !ChatDraftImages(st)) {
+    if (result == ChatDraftResult::Restore && len(ChatDraft(st)) == 0 && !ChatDraftImages(st) &&
+        !ChatDraftExcerpts(st)) {
         SetChatDraft(st, st->sessionId, st->pendingQuestion);
         SetChatDraftImages(st, st->pendingImages);
+        SetChatExcerpts(st, st->pendingExcerpts);
     } else {
         delete st->pendingImages;
+        delete st->pendingExcerpts;
     }
     st->pendingImages = nullptr;
+    st->pendingExcerpts = nullptr;
     str::FreePtr(&st->pendingQuestion);
 }
 
@@ -792,8 +831,9 @@ static void UpdateChatAction(MainWindow* win) {
     bool stopping = working && st->stopDeadline != 0;
     Str label = working ? (stopping ? kChatStopping : StrL("Stop")) : StrL("Send");
     auto* button = win->aiChatActionBtn;
-    bool hasDraft = len(text) > 0 || (st && ChatDraftImages(st));
-    button->SetIsEnabled(IsWindowEnabled(win->aiChatInput->hwnd) && (working ? !stopping : hasDraft));
+    bool hasDraft = len(text) > 0 || (st && ChatDraftImages(st)) || ChatDraftExcerpts(st);
+    button->SetIsEnabled(st && IsWindowEnabled(win->aiChatInput->hwnd) &&
+                         (working ? !stopping : hasDraft && !st->capturingExcerpt));
     if (str::Eq(label, button->name)) return;
     button->name = label;
     button->SetUiaName(label);
@@ -814,6 +854,36 @@ static void UpdatePastedImages(MainWindow* win) {
     bool show = images && IsWindowEnabled(win->aiChatInput->hwnd);
     button->SetIsVisible(show);
     button->Invalidate();
+}
+
+static void UpdateChatExcerpts(MainWindow* win) {
+    if (!win->aiChatWebViewReady) return;
+    auto* chat = CurrentChat(win);
+    auto* excerpts = ChatDraftExcerpts(chat);
+    str::Builder items;
+    if (excerpts) {
+        for (const auto& excerpt : excerpts->items) {
+            if (len(items)) items.AppendChar(',');
+            Str label = fmt("%s · %s", path::GetBaseNameTemp(excerpt.path), excerpt.pageLabel);
+            Str version = excerpt.unsaved   ? StrL("Open PDF version, includes unsaved changes")
+                          : excerpt.version ? StrL("Saved PDF version at selection")
+                                            : StrL("Open PDF version at selection");
+            items.Append(fmt("{id:'%s',label:'%s',version:'%s',text:'%s',image:%d}", excerpt.id,
+                             AIChatJsEscapeTemp(label), version, AIChatJsEscapeTemp(excerpt.text),
+                             len(excerpt.png) > 0));
+        }
+    }
+    WebViewEval(win,
+                fmt("setChatExcerpts([%s],%d,%d)", ToStr(items), ChatIsWorking(chat), chat && chat->capturingExcerpt),
+                false);
+}
+
+static void RefreshChatExcerpts(AIChatTabState* chat) {
+    for (auto* win : gWindows) {
+        if (CurrentChat(win) != chat || !win->uiState.aiChatVisible) continue;
+        UpdateChatExcerpts(win);
+        UpdateChatAction(win);
+    }
 }
 
 static void RemovePastedImage(MainWindow* win) {
@@ -1822,6 +1892,7 @@ void UpdateAIChatPanelForCurrentTab(MainWindow* win) {
     win->aiChatDetailsBtn->SetIsEnabled(supported);
     UpdateChatProgress(win);
     UpdatePastedImages(win);
+    UpdateChatExcerpts(win);
     UpdateChatAction(win);
     UpdateChatScope(win);
     UpdateRenameSession(win);
@@ -2344,6 +2415,7 @@ struct AIChatPromptWriter {
     Str question;
     Str sourcePrefix;
     Vec<AIChatPageJob> documents;
+    AIChatExcerpts excerpts;
     int pageImageBudget = kChatImageBudget;
     int textBudget = 0;
     // set when the CLI reads page text from files here instead of the prompt
@@ -2385,16 +2457,16 @@ static Str AIChatPageTextTemp(EngineBase* engine, int pageNo, int budget, bool& 
     return str::DupTemp(text);
 }
 
-static Str RenderChatPagePng(EngineBase* engine, int pageNo) {
+static Str RenderChatPagePng(EngineBase* engine, int pageNo, RectF* area = nullptr, int rotation = 0) {
     constexpr double kMaxImageSide = 1600;
     constexpr double kMaxImageZoom = 2;
-    RectF box = engine->PageMediabox(pageNo);
+    RectF box = area ? *area : engine->PageMediabox(pageNo);
     double side = box.dx > box.dy ? box.dx : box.dy;
     if (!isfinite(side) || side <= 0) return {};
     double fitZoom = kMaxImageSide / side;
     float zoom = (float)(fitZoom < kMaxImageZoom ? fitZoom : kMaxImageZoom);
     // The open engine renders applied redactions as part of the page.
-    RenderPageArgs args(pageNo, zoom, 0, nullptr, RenderTarget::Export);
+    RenderPageArgs args(pageNo, zoom, rotation, area, RenderTarget::Export);
     Pixmap* page = PixmapToBgra(engine->RenderPage(args));
     Str png = EncodePngFromPixmap(page);
     FreePixmap(page);
@@ -2458,6 +2530,23 @@ static TempStr ChatSourceFileJsonTemp(const AIChatPageJob& job) {
     return fmt("\"path\":\"%s\",\"version\":\"%s\",\"loadId\":\"%u\",\"generation\":%d,\"elements\":%d%s",
                json::EscapeStrTemp(doc.path), job.reopenable ? json::EscapeStrTemp(doc.version) : Str{}, doc.loadId,
                doc.generation, doc.elements, alias);
+}
+
+static TempStr ExcerptIdTemp(AIChatPromptWriter* writer, int index) {
+    return fmt("%s-E%d", writer->sourcePrefix, index);
+}
+
+static void AppendExcerptSource(str::Builder& out, AIChatPromptWriter* writer, const AIChatExcerpt& excerpt, int index,
+                                Str label) {
+    const RectF& area = excerpt.area;
+    out.Append(
+        fmt("{\"id\":\"%s\",\"document\":\"%s\",\"label\":\"%s\",\"pageLabel\":\"%s\",\"page\":%d,"
+            "\"path\":\"%s\",\"version\":\"%s\",\"loadId\":\"%u\",\"generation\":%d,\"elements\":%d,"
+            "\"excerpt\":true,\"text\":\"%s\",\"ax\":%f,\"ay\":%f,\"aw\":%f,\"ah\":%f}",
+            ExcerptIdTemp(writer, index), json::EscapeStrTemp(path::GetBaseNameTemp(excerpt.path)),
+            json::EscapeStrTemp(label), json::EscapeStrTemp(excerpt.pageLabel), excerpt.first,
+            json::EscapeStrTemp(excerpt.path), excerpt.version, excerpt.loadId, excerpt.generation, excerpt.elements,
+            json::EscapeStrTemp(excerpt.text), area.x, area.y, area.dx, area.dy));
 }
 
 // Adds one PDF's selected pages. Inline text and the text file share the byte
@@ -2592,7 +2681,7 @@ static void CollectAIChatPages(AIChatPromptWriter* ctx, const AIChatPageJob& job
 
 static TempStr ChatPromptTemp(AIChatPromptWriter* ctx) {
     auto* data = ctx->prepared;
-    if (!data || !len(data->documents)) return ctx->question;
+    if (!data || (!len(data->documents) && !len(data->pages))) return ctx->question;
     // a CLI given a path reads pages that have no source id, so it cites them by path
     Str pathCitation = data->hasPath ? StrL(
                                            " A PDF path names a verified copy. Cite a page of that copy as "
@@ -3182,6 +3271,10 @@ static void AddChatQuestion(MainWindow* win, AIChatTabState* chat, AIChatPromptW
         ChatDraftEntry(chat)->images = nullptr;
         chat->pendingImages = images;
     }
+    if (auto* excerpts = ChatDraftExcerpts(chat)) {
+        ChatDraftEntry(chat)->excerpts = nullptr;
+        chat->pendingExcerpts = excerpts;
+    }
     if (str::Eq(ChatDraft(chat), question)) SetChatDraft(chat, chat->sessionId, {});
     if (len(chat->sessionTitle) == 0) {
         Str title = ShortenStringUtf8Temp(str::NormalizeWSTemp(question), kChatTitleRunes);
@@ -3197,6 +3290,13 @@ static void AddChatQuestion(MainWindow* win, AIChatTabState* chat, AIChatPromptW
         attachments.AppendChar(index == 0 ? '[' : ',');
         attachments.Append(fmt("{\"id\":\"%s-D%d\",\"label\":\"%s\",\"page\":%d,%s}", writer->sourcePrefix, ++index,
                                json::EscapeStrTemp(label), job.pages.start, ChatSourceFileJsonTemp(job)));
+    }
+    int excerptIndex = 0;
+    for (const auto& excerpt : writer->excerpts.items) {
+        attachments.AppendChar(index++ == 0 ? '[' : ',');
+        Str label = fmt("%s · %s · %s", path::GetBaseNameTemp(excerpt.path), excerpt.pageLabel,
+                        excerpt.png ? StrL("Image excerpt") : StrL("Text excerpt"));
+        AppendExcerptSource(attachments, writer, excerpt, ++excerptIndex, label);
     }
     if (index) attachments.AppendChar(']');
     if (CurrentChat(win) == chat && win->uiState.aiChatVisible) {
@@ -3385,6 +3485,36 @@ static Str PrepareChatPdf(AIChatPromptWriter* writer, AIChatPageJob& job, int in
     return ChangedChatPdfTemp(doc.path);
 }
 
+static Str PrepareChatExcerpts(AIChatPromptWriter* writer, HANDLE cancel, int& budget, int& imageBudget) {
+    auto& out = *writer->prepared;
+    int index = 0;
+    for (auto& excerpt : writer->excerpts.items) {
+        if (WaitForSingleObject(cancel, 0) == WAIT_OBJECT_0) return {};
+        AutoArenaSavepoint saved;
+        int image = 0;
+        if (excerpt.png) {
+            if (len(excerpt.png) > imageBudget ||
+                !AddChatImage(writer, fmt("excerpt-%d.png", index + 1), excerpt.png)) {
+                return StrL("Could not attach the selected image. Remove it or reduce the selection.");
+            }
+            imageBudget -= len(excerpt.png);
+            image = ++out.imageCount;
+        }
+        if (len(excerpt.text) > budget) return StrL("The excerpts exceed the attachment text limit.");
+        budget -= len(excerpt.text);
+        if (len(out.sources)) out.sources.AppendChar(',');
+        if (len(out.pages)) out.pages.AppendChar(',');
+        AppendExcerptSource(out.sources, writer, excerpt, ++index, {});
+        out.pages.Append(fmt("{\"document\":\"%s\",\"source\":\"%s\",\"page\":%d",
+                             json::EscapeStrTemp(path::GetBaseNameTemp(excerpt.path)), ExcerptIdTemp(writer, index),
+                             excerpt.first));
+        if (excerpt.text) out.pages.Append(fmt(",\"text\":\"%s\"", json::EscapeStrTemp(excerpt.text)));
+        if (image) out.pages.Append(fmt(",\"image\":%d", image));
+        out.pages.AppendChar('}');
+    }
+    return {};
+}
+
 static void PrepareChatPages(AIChatTurnDraft* draft) {
     ChatPerfSpan profile(StrL("prepare-attachments"));
     auto* writer = draft->writer;
@@ -3397,6 +3527,11 @@ static void PrepareChatPages(AIChatTurnDraft* draft) {
     int textBudget = writer->textBudget;
     int imageBudget = writer->pageImageBudget;
     int imagePages = kAIChatMaxImagePages;
+    if (Str issue = PrepareChatExcerpts(writer, draft->cancel, textBudget, imageBudget)) {
+        draft->prepareError = str::Dup(issue);
+        uitask::Post(MkFunc0(SendPreparedChat, draft), "SendPreparedChat");
+        return;
+    }
     int index = 0;
     for (auto& job : writer->documents) {
         if (WaitForSingleObject(draft->cancel, 0) == WAIT_OBJECT_0) break;
@@ -3453,14 +3588,19 @@ static bool StartChatPages(AIChatTabState* st, AIChatTurnDraft* draft) {
 static void SendAIChatMessage(MainWindow* win) {
     auto* p = CurrentProvider(win);
     auto* chat = CurrentChat(win);
-    if (!p || !chat || !win->aiChatInput || ChatIsWorking(chat)) return;
+    if (!p || !chat || !win->aiChatInput || ChatIsWorking(chat) || chat->capturingExcerpt) return;
     Str input = win->aiChatInput->GetTextTemp();
     Str question = input;
     str::TrimWsBoth(question);
     auto* images = ChatDraftImages(chat);
+    auto* excerpts = ChatDraftExcerpts(chat);
     if (len(question) == 0) {
-        if (!images) return;
-        input = len(images->pngs) == 1 ? StrL("Describe the attached image.") : StrL("Describe the attached images.");
+        if (!images && !excerpts) return;
+        if (excerpts)
+            input = StrL("Explain the attached PDF excerpts.");
+        else
+            input =
+                len(images->pngs) == 1 ? StrL("Describe the attached image.") : StrL("Describe the attached images.");
     }
 
     StrVec models;
@@ -3496,6 +3636,15 @@ static void SendAIChatMessage(MainWindow* win) {
     writer->question = str::Dup(input);
     writer->sourcePrefix = str::Dup(AIChatGenerateSessionIdTemp());
     writer->textBudget = ChatTextBudget(chat);
+    if (excerpts) {
+        for (const auto& excerpt : excerpts->items) {
+            if (excerpt.png && !CanSendImage(win)) {
+                WebViewAddError(win, StrL("Send image excerpts with Codex or Claude Code."));
+                return;
+            }
+            VecAppend(writer->excerpts.items, excerpt.Copy());
+        }
+    }
     int i = -1;
     for (auto& source : chat->attachments) {
         i++;
@@ -3538,7 +3687,7 @@ static void SendAIChatMessage(MainWindow* win) {
     if (images) writer->pageImageBudget -= images->bytes;
     AIChatLog(p->logger, StrL(">>> user"), input);
     AIChatLog(p->logger, StrL(">>> cwd"), args.dir);
-    if (len(writer->documents)) {
+    if (len(writer->documents) || len(writer->excerpts.items)) {
         if (StartChatPages(chat, draft)) {
             draft = nullptr;
         } else {
@@ -3870,6 +4019,8 @@ struct ChatCitation {
     int page = 0;
     int generation = 0;
     int elements = 0;
+    RectF area;
+    bool excerpt = false;
 };
 
 static ChatCitation FindChatCitation(AIChatTabState* chat, Str id) {
@@ -3892,6 +4043,12 @@ static ChatCitation FindChatCitation(AIChatTabState* chat, Str id) {
             if (json::PathMatch(key, StrL("*"), StrL("/page"))) citation.page = ParseInt(value.value);
             if (json::PathMatch(key, StrL("*"), StrL("/generation"))) citation.generation = ParseInt(value.value);
             if (json::PathMatch(key, StrL("*"), StrL("/elements"))) citation.elements = ParseInt(value.value);
+            if (json::PathMatch(key, StrL("*"), StrL("/excerpt")))
+                citation.excerpt = str::Eq(value.value, StrL("true"));
+            if (json::PathMatch(key, StrL("*"), StrL("/ax"))) str::Parse(value.value, "%f", &citation.area.x);
+            if (json::PathMatch(key, StrL("*"), StrL("/ay"))) str::Parse(value.value, "%f", &citation.area.y);
+            if (json::PathMatch(key, StrL("*"), StrL("/aw"))) str::Parse(value.value, "%f", &citation.area.dx);
+            if (json::PathMatch(key, StrL("*"), StrL("/ah"))) str::Parse(value.value, "%f", &citation.area.dy);
         }
         if (reader.Ok() && match) return citation;
     }
@@ -3927,6 +4084,43 @@ static ChatLinkArgs ParseChatLinkArgs(Str params) {
     return args;
 }
 
+static void RemoveChatExcerpt(ChatCitationClick* click) {
+    defer {
+        str::Free(click->params);
+        delete click;
+    };
+    auto* win = AIChatFindMainWindowByFrame(click->frame);
+    if (!IsMainWindowValidAndNotClosing(win)) return;
+    auto args = ParseChatLinkArgs(click->params);
+    auto* chat = CurrentChat(win);
+    auto* excerpts = ChatDraftExcerpts(chat);
+    if (!excerpts || args.viewId != win->aiChatCitationViewId || ChatIsWorking(chat)) return;
+    for (int i = 0; i < len(excerpts->items); i++) {
+        auto& excerpt = excerpts->items[i];
+        if (!str::Eq(excerpt.id, args.target)) continue;
+        excerpt.Free();
+        VecRemoveAt(excerpts->items, i);
+        if (!len(excerpts->items)) SetChatExcerpts(chat, nullptr);
+        RefreshChatExcerpts(chat);
+        EditSetFocus(win->aiChatInput);
+        return;
+    }
+}
+
+static void LeaveChatTranscript(ChatCitationClick* click) {
+    defer {
+        str::Free(click->params);
+        delete click;
+    };
+    auto* win = AIChatFindMainWindowByFrame(click->frame);
+    if (!IsMainWindowValidAndNotClosing(win) || !win->aiChatWebViewReady) return;
+    auto args = ParseChatLinkArgs(click->params);
+    HWND view = win->aiChatWebView->hwnd;
+    HWND focus = GetFocus();
+    if (args.viewId != win->aiChatCitationViewId || (focus != view && !IsChild(view, focus))) return;
+    if (args.page == 1 || args.page == -1) AdvanceFocus(win, args.page);
+}
+
 struct ChatCitationCheck {
     HWND frame;
     int viewId;
@@ -3938,6 +4132,7 @@ struct ChatCitationCheck {
     bool confirmed = false;
     bool pending = false;
     bool sourceWasOpen = false;
+    bool openCurrent = false;
 
     ~ChatCitationCheck() {
         file::Close(file);
@@ -3956,13 +4151,110 @@ static MainWindow* ChatCitationWindow(const ChatCitationCheck* check) {
 
 static bool StartCitationCheck(ChatCitationCheck* check);
 
-static void SelectChatCitation(WindowTab* tab, MainWindow* win, int page) {
+struct ChatReturnPoint {
+    u64 from = 0;
+    ScrollState origin;
+    u64 to = 0;
+    ScrollState arrival;
+};
+
+static Vec<ChatReturnPoint> gChatReturns;
+
+static int FindChatReturn(MainWindow* win) {
+    auto* tab = win->CurrentTab();
+    auto* dm = tab ? tab->AsFixed() : nullptr;
+    if (!dm) return -1;
+    for (int i = len(gChatReturns) - 1; i >= 0; i--) {
+        const auto& point = gChatReturns[i];
+        if (point.to != tab->documentLoadId) continue;
+        if (point.arrival.zoom == dm->GetZoomVirtual() && point.arrival == dm->GetScrollState() &&
+            FindChatDocument(point.from))
+            return i;
+        break;
+    }
+    return -1;
+}
+
+bool CanReturnFromChat(MainWindow* win) {
+    return FindChatReturn(win) >= 0;
+}
+
+bool ReturnFromChat(MainWindow* win) {
+    int index = FindChatReturn(win);
+    if (index < 0) return false;
+    ChatReturnPoint point = gChatReturns[index];
+    VecRemoveAt(gChatReturns, index);
+    auto* tab = FindChatDocument(point.from);
+    if (!tab) return false;
+    win->CurrentTab()->chatCitationPage = 0;
+    win->RedrawCanvas();
+    SelectTabInWindow(tab);
+    if (auto* source = FindChatDocument(point.from)) {
+        if (source->win != win) SetForegroundWindow(source->win->hwndFrame);
+        if (auto* dm = source->AsFixed()) {
+            dm->SetZoomVirtual(point.origin.zoom, nullptr);
+            dm->SetScrollState(point.origin);
+        }
+    }
+    return true;
+}
+
+static ChatReturnPoint CaptureChatReturn(MainWindow* win, const ChatCitation& citation) {
+    ChatReturnPoint point;
+    auto* tab = win->CurrentTab();
+    if (!citation.excerpt || !tab || !tab->AsFixed()) return point;
+    point.from = tab->documentLoadId;
+    point.origin = tab->AsFixed()->GetScrollState();
+    point.origin.zoom = tab->AsFixed()->GetZoomVirtual();
+    return point;
+}
+
+static void VisitCitationArea(WindowTab* tab, const ChatCitation& citation, ChatReturnPoint point) {
+    auto* dm = tab->AsFixed();
+    if (!dm || !dm->ValidPageNo(citation.page)) return;
+    if (point.from == tab->documentLoadId && point.from) dm->AddNavPoint(true);
+    auto* engine = dm->GetEngine();
+    RectF area = citation.area;
+    if (!isfinite(area.x) || !isfinite(area.y) || !isfinite(area.dx) || !isfinite(area.dy) || area.dx <= 0 ||
+        area.dy <= 0 || area.Intersect(engine->PageMediabox(citation.page)) != area)
+        area = {};
+    if (area.IsEmpty()) {
+        if (citation.excerpt) {
+            NotificationCreateArgs notice;
+            SetNotifWindow(notice, tab->win);
+            notice.msg = StrL("Exact source location unavailable");
+            notice.timeoutMs = kNotifDefaultTimeOut;
+            ShowNotification(notice);
+        }
+        dm->GoToPage(citation.page, true);
+        tab->chatCitationPage = 0;
+    } else {
+        dm->ScrollTo(citation.page, area, 0);
+        tab->chatCitationPage = citation.page;
+        tab->chatCitationLoadId = tab->documentLoadId;
+        tab->chatCitationArea = area;
+        tab->chatCitationGeneration = engine->TextGeneration();
+        tab->chatCitationElements = engine->ElementsGeneration();
+    }
+    tab->win->RedrawCanvas();
+    if (point.from && point.from != tab->documentLoadId) {
+        point.to = tab->documentLoadId;
+        point.arrival = dm->GetScrollState();
+        point.arrival.zoom = dm->GetZoomVirtual();
+        constexpr int kMaxChatReturns = 50;
+        if (len(gChatReturns) == kMaxChatReturns) VecRemoveAt(gChatReturns, 0);
+        VecAppend(gChatReturns, point);
+        ScheduleUiUpdate(tab->win);
+    }
+}
+
+static void SelectChatCitation(WindowTab* tab, MainWindow* win, const ChatCitation& citation) {
+    auto point = CaptureChatReturn(win, citation);
     u64 loadId = tab->documentLoadId;
     SelectTabInWindow(tab);
     if (auto* current = FindChatDocument(loadId)) {
         if (current->win != win) SetForegroundWindow(current->win->hwndFrame);
-        auto* dm = current->AsFixed();
-        if (dm && dm->ValidPageNo(page)) dm->GoToPage(page, true);
+        VisitCitationArea(current, citation, point);
     }
 }
 
@@ -3978,15 +4270,30 @@ static void ShowChatCitation(ChatCitationCheck* check) {
     if (!win) return;
     auto& citation = check->citation;
     auto* tab = FindChatDocument(citation.loadId);
-    if (check->sourceWasOpen && !tab) return;
+    if (check->sourceWasOpen && !tab && !citation.excerpt) return;
     bool verified = check->verified && check->version.stamp == file::GetVersion(citation.path);
-    if (tab && str::EqI(tab->filePath, citation.path) && tab->GetEngine()->TextGeneration() == citation.generation &&
-        tab->GetEngine()->ElementsGeneration() == citation.elements && (len(citation.version) == 0 || verified)) {
-        SelectChatCitation(tab, win, citation.page);
+    if (!check->openCurrent && tab && str::EqI(tab->filePath, citation.path) &&
+        tab->GetEngine()->TextGeneration() == citation.generation &&
+        tab->GetEngine()->ElementsGeneration() == citation.elements &&
+        (citation.excerpt || len(citation.version) == 0 || verified)) {
+        SelectChatCitation(tab, win, citation);
         return;
     }
     Str label = fmt("%s · page %d", path::GetBaseNameTemp(citation.path), citation.page);
     if (!verified) {
+        if (citation.excerpt && !check->confirmed && check->version.stamp.size > 0) {
+            file::Close(check->file);
+            check->file = file::kInvalidFileHandle;
+            Str prompt = fmt("%s\n\nThe cited version differs from the current PDF. Open the current version?", label);
+            if (MessageBoxW(check->frame, CWStrTemp(ToWStrTemp(prompt)), L"PDF version differs", MB_OKCANCEL) == IDOK &&
+                ChatCitationWindow(check)) {
+                check->confirmed = true;
+                check->openCurrent = true;
+                citation.area = {};
+                if (StartCitationCheck(check)) check = nullptr;
+            }
+            return;
+        }
         MessageBoxW(check->frame, CWStrTemp(ToWStrTemp(label)), L"Cited PDF version is unavailable", MB_OK);
         return;
     }
@@ -4005,7 +4312,7 @@ static void ShowChatCitation(ChatCitationCheck* check) {
                 if ((!loaded || !(*loaded == check->version.stamp)) &&
                     !str::Eq(candidate->chatDiskVersion, citation.version))
                     continue;
-                SelectChatCitation(candidate, win, citation.page);
+                SelectChatCitation(candidate, win, citation);
                 return;
             }
         }
@@ -4017,21 +4324,21 @@ static void ShowChatCitation(ChatCitationCheck* check) {
         return;
     }
 
+    auto point = CaptureChatReturn(win, citation);
     LoadArgs args(citation.path, win);
     win = LoadDocument(&args);
     auto* current = IsMainWindowValidAndNotClosing(win) ? win->CurrentTab() : nullptr;
     auto* dm = current ? current->AsFixed() : nullptr;
     const auto* loaded = dm ? dm->GetEngine()->PdfSourceVersion() : nullptr;
-    if (loaded && *loaded == check->version.stamp && str::EqI(current->filePath, citation.path) &&
-        dm->ValidPageNo(citation.page))
-        dm->GoToPage(citation.page, true);
+    if (loaded && *loaded == check->version.stamp && str::EqI(current->filePath, citation.path))
+        VisitCitationArea(current, citation, point);
 }
 
 static void CheckChatCitation(ChatCitationCheck* check) {
     check->file =
         check->confirmed ? file::OpenReadOnly(check->citation.path) : file::OpenSharedRead(check->citation.path);
-    check->verified =
-        HashChatFile(check->file, check->version) && MatchesChatVersion(check->citation.version, check->version);
+    check->verified = HashChatFile(check->file, check->version) &&
+                      (check->openCurrent || MatchesChatVersion(check->citation.version, check->version));
     uitask::Post(MkFunc0(ShowChatCitation, check), "ShowChatCitation");
 }
 
@@ -4059,7 +4366,7 @@ static void OpenChatCitation(ChatCitationClick* click) {
     ChatLinkArgs link = ParseChatLinkArgs(click->params);
     if (!chat || link.viewId != win->aiChatCitationViewId || len(link.target) == 0) return;
     ChatCitation citation = FindChatCitation(chat, link.target);
-    if (link.page > 0) citation.page = link.page;
+    if (!citation.excerpt && link.page > 0) citation.page = link.page;
     if (len(citation.path) == 0 || citation.page < 1) return;
     citation.path = str::Dup(citation.path);
     citation.version = str::Dup(citation.version);
@@ -4067,7 +4374,7 @@ static void OpenChatCitation(ChatCitationClick* click) {
     win->aiChatCitationRequest = ++nextRequest;
     auto* check = new ChatCitationCheck{click->frame, link.viewId, win->aiChatCitationRequest, citation};
     check->sourceWasOpen = FindChatDocument(citation.loadId) != nullptr;
-    if (len(citation.version) == 0 || !StartCitationCheck(check)) {
+    if ((!citation.excerpt && len(citation.version) == 0) || !StartCitationCheck(check)) {
         ShowChatCitation(check);
     }
 }
@@ -4171,6 +4478,14 @@ static void EnsureWebViewReady(MainWindow* win) {
         if (str::Eq(method, StrL("openChatCitation"))) {
             auto* click = new ChatCitationClick{win->hwndFrame, str::Dup(params)};
             uitask::Post(MkFunc0(OpenChatCitation, click), "OpenChatCitation");
+        }
+        if (str::Eq(method, StrL("removeChatExcerpt"))) {
+            auto* click = new ChatCitationClick{win->hwndFrame, str::Dup(params)};
+            uitask::Post(MkFunc0(RemoveChatExcerpt, click), "RemoveChatExcerpt");
+        }
+        if (str::Eq(method, StrL("leaveChatTranscript"))) {
+            auto* click = new ChatCitationClick{win->hwndFrame, str::Dup(params)};
+            uitask::Post(MkFunc0(LeaveChatTranscript, click), "LeaveChatTranscript");
         }
         if (str::Eq(method, StrL("openChatLink"))) {
             auto* click = new ChatCitationClick{win->hwndFrame, str::Dup(params)};
@@ -4615,8 +4930,7 @@ void AddChatQuote(WindowTab* tab, int first, int last, Str text) {
         !IsWindowEnabled(win->aiChatInput->hwnd)) {
         return;
     }
-    constexpr int kMaxQuoteBytes = 8 * 1024;
-    if (len(source) > kMaxQuoteBytes) {
+    if (len(source) > kChatMaxQuoteBytes) {
         WebViewAddError(win, StrL("Select a shorter quote to add to the question."));
         return;
     }
@@ -4648,6 +4962,183 @@ static void AddChatQuoteFromSelection(MainWindow* win) {
         AddChatQuote(tab, pages[0].pageNo, VecLast(pages).pageNo, text);
     }
 }
+
+static TempStr ExcerptPageLabel(WindowTab* tab, int first, int last) {
+    Str start = tab->ctrl->GetPageLabeTemp(first);
+    return first == last ? fmt("page %s", start) : fmt("pages %s–%s", start, tab->ctrl->GetPageLabeTemp(last));
+}
+
+static AIChatExcerpt CaptureChatExcerpt(WindowTab* tab, int first, int last, RectF area, Str text) {
+    auto* engine = tab->GetEngine();
+    AIChatExcerpt excerpt;
+    excerpt.id = str::Dup(AIChatGenerateSessionIdTemp());
+    excerpt.path = str::Dup(tab->filePath);
+    excerpt.pageLabel = str::Dup(ExcerptPageLabel(tab, first, last));
+    excerpt.text = str::Dup(text);
+    excerpt.area = area;
+    excerpt.loadId = tab->documentLoadId;
+    excerpt.first = first;
+    excerpt.last = last;
+    excerpt.generation = engine->TextGeneration();
+    excerpt.elements = engine->ElementsGeneration();
+    excerpt.unsaved = EngineHasUnsavedAnnotations(engine);
+    return excerpt;
+}
+
+static AIChatTabState* StartExcerptDraft(MainWindow* win) {
+    if (!ShowChatPanel(win) || !IsMainWindowValidAndNotClosing(win)) return nullptr;
+    auto* chat = CurrentChat(win);
+    if (!chat || ChatIsWorking(chat) || chat->capturingExcerpt) return nullptr;
+    auto* excerpts = ChatDraftExcerpts(chat);
+    if (excerpts && len(excerpts->items) >= kChatMaxExcerpts) {
+        WebViewAddError(win, fmt("Attach up to %d excerpts per message.", kChatMaxExcerpts));
+        return nullptr;
+    }
+    return chat;
+}
+
+static void KeepChatExcerpt(AIChatTabState* chat, AIChatExcerpt& excerpt) {
+    auto* excerpts = ChatDraftExcerpts(chat);
+    if (!excerpts) {
+        excerpts = new AIChatExcerpts();
+        SetChatExcerpts(chat, excerpts);
+    }
+    VecAppend(excerpts->items, excerpt);
+    excerpt = {};
+    RefreshChatExcerpts(chat);
+}
+
+struct ChatExcerptJob {
+    AIChatExcerpt excerpt;
+    Str conversationId;
+    EngineBase* engine;
+    file::Version loaded;
+    int rotation;
+
+    ~ChatExcerptJob() {
+        excerpt.Free();
+        str::Free(conversationId);
+        engine->Release();
+    }
+};
+
+static void FinishChatExcerpt(ChatExcerptJob* job) {
+    defer {
+        delete job;
+        AtomicIntDec(&gDangerousThreadCount);
+    };
+    for (auto* chat : gChatConversations) {
+        if (!str::Eq(chat->conversationId, job->conversationId)) continue;
+        chat->capturingExcerpt = false;
+        bool sameEdits = job->engine->TextGeneration() == job->excerpt.generation &&
+                         job->engine->ElementsGeneration() == job->excerpt.elements;
+        if (job->excerpt.text || (sameEdits && job->excerpt.png)) {
+            KeepChatExcerpt(chat, job->excerpt);
+            return;
+        }
+        RefreshChatExcerpts(chat);
+        for (auto* win : gWindows) {
+            if (CurrentChat(win) == chat && win->uiState.aiChatVisible)
+                WebViewAddError(win, StrL("Could not prepare the image excerpt. Select the area again."));
+        }
+        return;
+    }
+}
+
+static void PrepareChatExcerpt(ChatExcerptJob* job) {
+    auto& excerpt = job->excerpt;
+    bool diskBacked = job->loaded.size > 0;
+    HANDLE file = diskBacked ? file::OpenSharedRead(excerpt.path) : file::kInvalidFileHandle;
+    defer {
+        file::Close(file);
+    };
+    bool sameVersion = diskBacked && job->loaded == file::GetVersion(file);
+    if (sameVersion && !excerpt.unsaved) {
+        ChatFileVersion version;
+        if (HashChatFile(file, version) && job->loaded == version.stamp)
+            excerpt.version = str::Dup(FormatChatVersionTemp(version));
+    }
+    if (!len(excerpt.text) && (!diskBacked || sameVersion)) {
+        excerpt.png = RenderChatPagePng(job->engine, excerpt.first, &excerpt.area, job->rotation);
+        if (len(excerpt.png) > kChatMaxImageBytes || (diskBacked && !(job->loaded == file::GetVersion(file))))
+            str::FreePtr(&excerpt.png);
+    }
+    job->engine->ReleaseThreadContext();
+    uitask::Post(MkFunc0(FinishChatExcerpt, job), "FinishChatExcerpt");
+}
+
+static void StageChatExcerpt(WindowTab* tab, int first, int last, RectF area, Str text) {
+    auto excerpt = CaptureChatExcerpt(tab, first, last, area, text);
+    defer {
+        excerpt.Free();
+    };
+    auto* win = tab->win;
+    auto* chat = StartExcerptDraft(win);
+    if (!chat) return;
+    if (len(excerpt.text) > kChatMaxQuoteBytes) {
+        WebViewAddError(win, StrL("Select a shorter excerpt to attach."));
+        return;
+    }
+    if (!len(excerpt.text) && !CanSendImage(win)) {
+        WebViewAddError(win, StrL("Attach image excerpts with Codex or Claude Code."));
+        return;
+    }
+    tab = FindChatDocument(excerpt.loadId);
+    if (!tab) return;
+    auto* engine = tab->GetEngine();
+    const auto* loaded = engine->PdfSourceVersion();
+    int rotation = tab->AsFixed()->PageRotation(excerpt.first);
+    engine->AddRef();
+    auto* job = new ChatExcerptJob{excerpt, str::Dup(chat->conversationId), engine, loaded ? *loaded : file::Version{},
+                                   rotation};
+    excerpt = {};
+    chat->capturingExcerpt = true;
+    RefreshChatExcerpts(chat);
+    EditSetFocus(win->aiChatInput);
+    AtomicIntInc(&gDangerousThreadCount);
+    ThreadHandle thread = StartThread(MkFunc0(PrepareChatExcerpt, job), StrL("PrepareChatExcerpt"));
+    if (thread)
+        SafeCloseThreadHandle(&thread);
+    else
+        FinishChatExcerpt(job);
+}
+
+void AttachChatQuote(WindowTab* tab, int page, RectF area, Str text) {
+    if (!len(text) || !CanAddChatQuote(tab) || !tab->AsFixed()->ValidPageNo(page)) return;
+    StageChatExcerpt(tab, page, page, area.Intersect(tab->GetEngine()->PageMediabox(page)), text);
+}
+
+static void StageChatImage(WindowTab* tab, const SelectionOnPage& selection) {
+    int page = selection.pageNo;
+    if (!tab->AsFixed()->ValidPageNo(page)) return;
+    RectF area = selection.rect.Intersect(tab->GetEngine()->PageMediabox(page));
+    if (!area.IsEmpty()) StageChatExcerpt(tab, page, page, area, {});
+}
+
+static void AttachChatSelection(MainWindow* win) {
+    auto* tab = win->CurrentTab();
+    if (!CanAddChatQuote(tab) || !tab->selectionOnPage || !len(*tab->selectionOnPage)) return;
+    const auto& pages = *tab->selectionOnPage;
+    if (!len(tab->AsFixed()->textSelection->result)) {
+        if (!IsDrawnRectSelection(win)) return;
+        if (len(pages) == 1)
+            StageChatImage(tab, pages[0]);
+        else if (StartExcerptDraft(win))
+            WebViewAddError(win, StrL("Select an image area on one page."));
+        return;
+    }
+    bool isText = false;
+    Str text = GetSelectedTextTemp(tab, StrL("\n"), isText);
+    if (!isText || !len(text)) return;
+    int first = pages[0].pageNo;
+    int last = VecLast(pages).pageNo;
+    RectF area;
+    if (first == last) {
+        for (const auto& part : pages) area = area.Union(part.rect);
+        area = area.Intersect(tab->GetEngine()->PageMediabox(first));
+    }
+    StageChatExcerpt(tab, first, last, area, text);
+}
 #endif
 
 // CmdAIChat*: the panel's buttons run these too, so a key does what the click does
@@ -4655,6 +5146,10 @@ void RunAIChatCommand(MainWindow* win, int cmdId) {
 #if defined(SOLOKPDF_PDFIUM)
     if (cmdId == CmdAIChatAddQuote) {
         AddChatQuoteFromSelection(win);
+        return;
+    }
+    if (cmdId == CmdAIChatAttachSelection) {
+        AttachChatSelection(win);
         return;
     }
 #endif
