@@ -29,6 +29,7 @@ extern const char* gIconRedo;
 extern const char* gIconSearch;
 extern const char* gIconFindAnnotation;
 extern const char* gIconCommandPalette;
+extern const char* gIconTrimMargins;
 extern const char* gIconChevronUp;
 extern const char* gIconChevronDown;
 extern const char* gIconClose;

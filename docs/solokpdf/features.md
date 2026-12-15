@@ -27,8 +27,9 @@ Debug and prerelease builds also show Debug.
   their panel is open; Page View is a drop-down of page layouts and
   rotation. In a narrow window Print, Open, read aloud, page view, toggle
   zoom, AI Chat, zoom, the page arrows and finally the sidebar button make
-  room; the page box, search and the tools' ⌄ stay. Go To offers history Back and
-  Forward.
+  room; the page box, search and the tools' ⌄ stay. When space permits, the
+  toolbar also shows Trim Empty Margins, history Back and Forward, and Command
+  Palette.
   Custom toolbars keep upstream's look and can wrap onto additional rows;
   `ToolbarCustomLayout` also takes `PageView` and `Spacer` (a flexible gap),
   and a layout with spacers takes the default's look and stays on one row.

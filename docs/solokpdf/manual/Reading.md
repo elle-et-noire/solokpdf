@@ -14,6 +14,7 @@ Lay out pages, zoom, move through a document and read it full screen. Most of th
 
 - **View → Single Page**, **Facing**, **Book View** and **Show Pages Continuously**, or `Ctrl + 6`, `Ctrl + 7`, `Ctrl + 8` and `C`.
 - The toolbar's Page View drop-down offers the layouts and rotation.
+- When space permits, **Trim Empty Margins** is beside Page View. The button is highlighted while trimming is on.
 - Rotate with `[` and `]` (**View → Rotate Left / Rotate Right**).
 - **View → Page Display** has the rest: manga mode, uniform page width, trimming empty margins, reading columns, mirroring and the reading bar.
 - Right-click outside the page for zoom and layout.
@@ -36,6 +37,7 @@ The default zoom is **Default Zoom** under **Settings → Commonly used**.
 - `G` or `Ctrl + G` goes to a page number; the toolbar's page box does too.
 - **Go To → Next Chapter / Previous Chapter** move by chapter.
 - `Backspace` and `Shift + Backspace` (or `Alt + Left` / `Alt + Right`) go back and forward through the places you jumped from.
+- A wide toolbar also has **Previous Reading Position** and **Next Reading Position** buttons beside the page box.
 - Type a number before a scroll or page key to repeat it: `3J` scrolls three lines. The count shows at the bottom right; `Esc` clears it.
 
 `KeyScrollLineAmount` sets how far one key press scrolls.

@@ -8532,6 +8532,7 @@ static void ToggleTrimEmptyMargins(MainWindow* win) {
     ScrollState state = dm->GetScrollState();
     dm->SetTrimEmptyMargins(!dm->GetTrimEmptyMargins());
     dm->SetScrollState(state);
+    SetToolbarButtonCheckedState(win, CmdToggleTrimEmptyMargins, dm->GetTrimEmptyMargins());
 }
 
 static void ToggleFreePan(MainWindow* win) {

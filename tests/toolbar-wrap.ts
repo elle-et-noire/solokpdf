@@ -7,7 +7,7 @@
 import { join } from "node:path";
 import { type ControlClient, ControlCommand } from "./control.ts";
 import { APP_NAME, cmdId, pollUntil, ROOT, runStandalone, tmpPath, USE_NG, writeAppdata } from "./util.ts";
-import { clickAt, findCanvas, killAndWait, launchControlled } from "./win-automation.ts";
+import { clickAt, findCanvas, killAndWait, launchControlled, paletteState, waitForPalette } from "./win-automation.ts";
 import {
   captureWindowToPng,
   enumWindows,
@@ -29,6 +29,7 @@ import {
 const kWideDx = 1400;
 const kNarrowDx = 430;
 const kScalePercent = 125;
+const wideButtons = ["CmdNavigateBack", "CmdNavigateForward", "CmdToggleTrimEmptyMargins", "CmdCommandPalette"];
 const customLayout =
   "CmdOpenFile CmdPrint | PageInfo CmdGoToPrevPage CmdGoToNextPage | CmdNavigateBack CmdNavigateForward | " +
   "CmdZoomFitWidthAndContinuous CmdZoomFitPageAndSinglePage CmdRotateLeft CmdRotateRight CmdZoomOut CmdZoomIn | " +
@@ -102,15 +103,32 @@ function checkGroupedLayout(raw: string, hwnd: number): void {
 }
 
 // the page arrows yield last (ADR-013)
-async function checkDefaultButtons(client: ControlClient, hwnd: number, wide: boolean, pid: number): Promise<void> {
-  const raw = String((await client.request(ControlCommand.TestToolbarButtons, []))[1]);
-  const button = (name: string) => {
-    const r = buttonRect(raw, name);
-    if (!r) throw new Error(`${name} is missing or unnamed: ${raw}`);
-    if (r.y !== 0 || r.right > getClientRect(hwnd).right) throw new Error(`${name} is outside the first row: ${raw}`);
+async function checkDefaultButtons(
+  client: ControlClient,
+  frame: number,
+  hwnd: number,
+  width: number,
+  pid: number,
+): Promise<void> {
+  const wide = width > kNarrowDx;
+  const readButtons = async () => String((await client.request(ControlCommand.TestToolbarButtons, []))[1]);
+  const raw = await readButtons();
+  const button = (name: string, layout = raw) => {
+    const r = buttonRect(layout, name);
+    if (!r) throw new Error(`${name} is missing or unnamed: ${layout}`);
+    if (r.y !== 0 || r.right > getClientRect(hwnd).right)
+      throw new Error(`${name} is outside the first row: ${layout}`);
     return { x: Math.floor((r.x + r.right) / 2), y: Math.floor((r.y + r.bottom) / 2) };
   };
   for (const cmd of ["CmdFindFirst", "CmdToggleSidebar"]) button(cmd);
+  for (const cmd of ["Highlight", "Underline", "Squiggly", "StrikeOut"]) {
+    if (new RegExp(`^annotation-idx=\\d+ cmd=${cmdId(`CmdCreateAnnot${cmd}`)} `, "m").test(raw)) {
+      throw new Error(`${cmd} is still in the annotation tools or overflow: ${raw}`);
+    }
+  }
+  if (!wide && wideButtons.some((cmd) => buttonRect(raw, cmd))) {
+    throw new Error(`A wide-window button is visible in the narrow toolbar: ${raw}`);
+  }
   if (wide) {
     checkGroupedLayout(raw, hwnd);
     for (const [cmd, title] of [
@@ -141,7 +159,7 @@ async function checkDefaultButtons(client: ControlClient, hwnd: number, wide: bo
     ["CmdGoToPrevPage", 1],
   ] as const) {
     if (!wide && !buttonRect(raw, cmd)) continue;
-    const at = button(cmd);
+    const at = button(cmd, await readButtons());
     await clickAt(hwnd, at.x, at.y, 0, 0, client);
     await pollUntil(
       () => client.chapterInfo(),
@@ -149,6 +167,45 @@ async function checkDefaultButtons(client: ControlClient, hwnd: number, wide: bo
       { error: `${cmd} did not go to page ${page}` },
     );
   }
+  if (width !== kWideDx) return;
+  if (!new RegExp(`^annotation-idx=\\d+ cmd=${cmdId("CmdAnnotationHighlightBrush")} hidden=0 `, "m").test(raw)) {
+    throw new Error(`Highlighter is missing from the wide toolbar: ${raw}`);
+  }
+
+  for (const cmd of wideButtons) button(cmd);
+  await client.goToLocation(0, 2);
+  for (const [cmd, page] of [
+    ["CmdNavigateBack", 1],
+    ["CmdNavigateForward", 2],
+  ] as const) {
+    const at = button(cmd);
+    await clickAt(hwnd, at.x, at.y, 0, 0, client);
+    await pollUntil(
+      () => client.chapterInfo(),
+      (loc) => loc.page === page,
+      { error: `${cmd} did not return to page ${page}` },
+    );
+  }
+  await client.goToLocation(0, 1);
+
+  const selected = new RegExp(`^button-selected cmd=${cmdId("CmdToggleTrimEmptyMargins")}$`, "m");
+  for (const enabled of [true, false]) {
+    const trim = button("CmdToggleTrimEmptyMargins", await readButtons());
+    await clickAt(hwnd, trim.x, trim.y, 0, 0, client);
+    await pollUntil(readButtons, (dump) => selected.test(dump) === enabled, {
+      error: (dump) => `Trim Empty Margins button selected state did not become ${enabled}:\n${dump}`,
+    });
+  }
+
+  const palette = button("CmdCommandPalette", await readButtons());
+  await clickAt(hwnd, palette.x, palette.y, 0, 0, client);
+  const opened = await waitForPalette(client, frame);
+  if (!opened.palette) throw new Error("The toolbar button did not open the command palette");
+  postMessage(opened.palette, WM_CLOSE, 0, 0);
+  await pollUntil(
+    () => paletteState(client),
+    (state) => !state.open,
+  );
 }
 
 async function measure(dx: number, png: string, custom = false): Promise<Measured> {
@@ -177,7 +234,7 @@ async function measure(dx: number, png: string, custom = false): Promise<Measure
     if (hwnd) {
       captureWindowToPng(hwnd, tmpPath(png));
     }
-    if (APP_NAME === "SolokPDF" && !custom) await checkDefaultButtons(client, hwnd, dx > kNarrowDx, proc.pid!);
+    if (APP_NAME === "SolokPDF" && !custom) await checkDefaultButtons(client, frame, hwnd, dx, proc.pid!);
     const readingMore = /^annotation-more visible=1 /m.test(
       String((await client.request(ControlCommand.TestToolbarButtons, []))[1]),
     );

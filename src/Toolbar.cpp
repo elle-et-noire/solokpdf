@@ -531,6 +531,8 @@ void ToolbarUpdateStateForWindow(MainWindow* win, bool setButtonsVisibility) {
     SetPdfAnnotationsToolbarVisible(win, showPdfAnnotationsToolbar);
     UpdateSidePanelButtons(win);
     SetToolbarButtonCheckedState(win, CmdFindFirst, IsFindBarVisible(win));
+    DisplayModel* dm = win->AsFixed();
+    SetToolbarButtonCheckedState(win, CmdToggleTrimEmptyMargins, dm && dm->GetTrimEmptyMargins());
 
     if (win->hwndToolbar && FitAnnotationTools(win, ToolbarRowDx(HwndClientRect(win->hwndToolbar).dx))) {
         annotVisibilityChanged = true;
@@ -1129,6 +1131,9 @@ TempStr ToolbarButtonsResultTemp(int* exitCodeOut) {
         out.Append(fmt("idx=%d cmd=%d hidden=%d rect=%d,%d,%d,%d text=%s\n", i, w ? w->id : 0, hidden ? 1 : 0, r.x, r.y,
                        r.x + r.dx, r.y + r.dy, text));
         out.Append(fmt("button-enabled idx=%d enabled=%d text=%s\n", i, w && w->IsEnabled() ? 1 : 0, text));
+        if (auto* ib = AsVirtIconButton(w); ib && ib->isSelected) {
+            out.Append(fmt("button-selected cmd=%d\n", w->id));
+        }
         if (w && w->id == ToolbarGroupId) {
             out.Append(fmt("group-gap idx=%d hidden=%d rect=%d,%d,%d,%d\n", i, hidden ? 1 : 0, r.x, r.y, r.x + r.dx,
                            r.y + r.dy));
@@ -3025,6 +3030,12 @@ static const YieldPair kYieldToAnnotTools[] = {
     {CmdZoomOut, CmdZoomIn},
 };
 
+static const YieldPair kWideButtons[] = {
+    {CmdToggleTrimEmptyMargins, 0},
+    {CmdCommandPalette, 0},
+    {CmdNavigateBack, CmdNavigateForward},
+};
+
 // The grouped layout's buttons that make room, in a narrow window for the main
 // row too; the page box and search stay. The sidebar toggle closes an open
 // sidebar, so it goes last, after the page arrows (ADR-029)
@@ -3095,24 +3106,28 @@ static void TidyYieldedSeparators(ToolbarVirt* tb) {
     }
 }
 
+static bool YieldButtons(ToolbarVirt* tb, YieldPair pair) {
+    bool yielded = false;
+    for (int i = 0; i < len(tb->items); i++) {
+        VirtCtrl* w = tb->items[i];
+        int cmdId = OriginalCommandId(GetToolbarButtonInfoByIdx(i).cmdId);
+        if (TakesSpace(w) && cmdId != 0 && (cmdId == pair.cmdId || cmdId == pair.cmdId2)) {
+            YieldToAnnotTools(tb, w);
+            yielded = true;
+        }
+    }
+    if (yielded) {
+        TidyYieldedSeparators(tb);
+    }
+    return yielded;
+}
+
 // false when none are left
 static bool YieldNextMainButtons(ToolbarVirt* tb, int& next) {
     const YieldPair* pairs = tb->grouped ? kYieldGrouped : kYieldToAnnotTools;
     int n = tb->grouped ? dimofi(kYieldGrouped) : dimofi(kYieldToAnnotTools);
-    for (; next < n; next++) {
-        const YieldPair& pair = pairs[next];
-        bool yielded = false;
-        for (int i = 0; i < len(tb->items); i++) {
-            VirtCtrl* w = tb->items[i];
-            int cmdId = OriginalCommandId(GetToolbarButtonInfoByIdx(i).cmdId);
-            if (TakesSpace(w) && cmdId != 0 && (cmdId == pair.cmdId || cmdId == pair.cmdId2)) {
-                YieldToAnnotTools(tb, w);
-                yielded = true;
-            }
-        }
-        if (yielded) {
-            TidyYieldedSeparators(tb);
-            next++;
+    while (next < n) {
+        if (YieldButtons(tb, pairs[next++])) {
             return true;
         }
     }
@@ -3147,14 +3162,8 @@ static bool FitAnnotationTools(MainWindow* win, int rowDx) {
         SetShown(w, false);
     }
 
-    // the grouped layout keeps one row: in a narrow window buttons make room
     Wrap* row = tb->buttonRow;
     int nextYield = 0;
-    if (tb->grouped) {
-        while (row->MinIntrinsicHeight(rowDx) > tb->rowDy && YieldNextMainButtons(tb, nextYield)) {
-        }
-    }
-
     Vec<int> order;
     for (int i = 0; i < len(tb->annotationItems); i++) {
         if (!HasToolbarButtonContent(gPdfAnnotationButtons[i]) || !tb->annotationAvailable[i]) {
@@ -3166,6 +3175,33 @@ static bool FitAnnotationTools(MainWindow* win, int rowDx) {
             at--;
         }
         VecInsertAt(order, at, i);
+    }
+
+    auto showTools = [&](int from, bool shown) {
+        for (int i = from; i < len(order); i++) {
+            SetShown(tb->annotationItems[order[i]], shown);
+        }
+    };
+    if (tb->grouped && gUsesDefaultToolbarLayout) {
+        // The wide buttons use only the room left by the existing controls and tools.
+        if (tb->annotationsShown && len(order) > 0) {
+            SetShown(tb->annotationSep, ContentBeforeTools(tb));
+            showTools(0, true);
+            ShowAnnotSeparators(tb);
+        }
+        for (YieldPair pair : kWideButtons) {
+            if (row->MinIntrinsicHeight(rowDx) <= tb->rowDy) {
+                break;
+            }
+            YieldButtons(tb, pair);
+        }
+        showTools(0, false);
+        ShowAnnotSeparators(tb);
+        SetShown(tb->annotationSep, false);
+    }
+    if (tb->grouped) {
+        while (row->MinIntrinsicHeight(rowDx) > tb->rowDy && YieldNextMainButtons(tb, nextYield)) {
+        }
     }
 
     if (tb->annotationsShown && len(order) > 0) {
@@ -3186,11 +3222,6 @@ static bool FitAnnotationTools(MainWindow* win, int rowDx) {
             RestoreYielded(tb, from);
             nextYield = fromYield;
             return false;
-        };
-        auto showTools = [&](int from, bool shown) {
-            for (int i = from; i < len(order); i++) {
-                SetShown(tb->annotationItems[order[i]], shown);
-            }
         };
         auto addWhileFits = [&](int from) {
             for (int i = from; i < len(order); i++) {

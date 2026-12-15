@@ -61,6 +61,7 @@ TempStr AnnotColorNameTemp(Color col);
 
 extern ToolbarButtonInfo gLayoutButtons[kMaxLayoutButtons];
 extern bool gLayoutParsed;
+extern bool gUsesDefaultToolbarLayout;
 void PopulateToolbarLayout();
 ToolbarButtonInfo& GetToolbarButtonInfoByIdx(int idx);
 void EnsureAnnotPresetColor(int cmdId, Color col);

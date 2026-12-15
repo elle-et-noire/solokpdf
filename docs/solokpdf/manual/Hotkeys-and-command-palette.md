@@ -4,7 +4,7 @@ Run any command by name from the command palette, and assign your own keys under
 
 **Press `Ctrl + K` and type part of a command's name.** At a glance:
 
-- **Command palette:** `Ctrl + K` or **Tools → Command Palette**.
+- **Command palette:** `Ctrl + K`, **Tools → Command Palette**, or the button beside Find when the toolbar has room.
 - **Palette modes:** `@` tabs, `#` history, `$` favorites, `%` outline, `&` thumbnails, `*` annotations, `=` settings.
 - **Change a key:** **Settings → Hotkeys** (also **Settings → Customize Keyboard Shortcuts…**).
 - **See the keys:** `F1` or `?`; the full list is in [Keyboard shortcuts](Keyboard-shortcuts.md).

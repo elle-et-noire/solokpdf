@@ -310,6 +310,11 @@ const char* gIconCommandPalette = SOLOK_ICON(
   <path d="M7 9a2 2 0 1 1 2 -2v10a2 2 0 1 1 -2 -2h10a2 2 0 1 1 -2 2v-10a2 2 0 1 1 2 2h-10" />
 </svg>)");
 
+const char* gIconTrimMargins =
+    R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M5 3v3h14V3M5 21v-3h14v3M8 10h8M8 14h8" />
+</svg>)";
+
 // https://github.com/tabler/tabler-icons/blob/main/icons/outline/chevron-up.svg
 const char* gIconChevronUp = SOLOK_ICON(
     kLucideChevronUp,

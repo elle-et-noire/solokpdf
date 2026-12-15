@@ -508,11 +508,15 @@ static ToolbarButtonInfo gSolokToolbarButtons[] = {
     {gIconZoomToggle, CmdToggleZoom, TrN("Toggle Zoom")},
     {nullptr, 0, {}},
     {gIconPageView, PageViewMenuId, TrN("Page View")},
+    {gIconTrimMargins, CmdToggleTrimEmptyMargins, TrN("Trim Empty Margins")},
     {gIconSpeak, CmdToggleReadAloud, TrN("Read Aloud")},
     {nullptr, 0, {}},
     {gIconPagePrev, CmdGoToPrevPage, TrN("Previous Page")},
     {gIconPageNext, CmdGoToNextPage, TrN("Next Page")},
     {nullptr, PageInfoId, {}},
+    {nullptr, 0, {}},
+    {gIconNavigateBack, CmdNavigateBack, TrN("Previous Reading Position")},
+    {gIconNavigateForward, CmdNavigateForward, TrN("Next Reading Position")},
     {nullptr, ToolbarGroupId, {}},
     {nullptr, ToolbarGroupId, {}},
     {gIconFileOpen, CmdOpenFile, TrN("Open")},
@@ -521,6 +525,7 @@ static ToolbarButtonInfo gSolokToolbarButtons[] = {
     {gIconProperties, CmdProperties, TrN("Properties")},
     {nullptr, 0, {}},
     {gIconSearch, CmdFindFirst, TrN("Find")},
+    {gIconCommandPalette, CmdCommandPalette, TrN("Command Palette")},
     {gIconAIChatPanel, CmdToggleAIChat, TrN("AI Chat")},
 };
 #endif
@@ -540,6 +545,7 @@ ToolbarButtonInfo gLayoutButtons[kMaxLayoutButtons];
 static Str gLayoutParsedFrom;
 
 bool gLayoutParsed = false;
+bool gUsesDefaultToolbarLayout = false;
 
 // Work out which built-in buttons the toolbar has, and in which order. Empty
 // ToolbarCustomLayout (the default) means the standard layout; otherwise the
@@ -554,6 +560,7 @@ void PopulateToolbarLayout() {
     str::Free(gLayoutParsedFrom);
     gLayoutParsedFrom = str::Dup(setting);
     gLayoutParsed = true;
+    gUsesDefaultToolbarLayout = false;
     gLayoutButtonsCount = 0;
 
     auto addButton = [](const ToolbarButtonInfo& tbi) {
@@ -562,6 +569,7 @@ void PopulateToolbarLayout() {
         }
     };
     auto useDefaultLayout = [&addButton]() {
+        gUsesDefaultToolbarLayout = true;
 #if defined(SOLOKPDF_PDFIUM)
         for (const ToolbarButtonInfo& tbi : gSolokToolbarButtons) {
             addButton(tbi);
@@ -712,11 +720,11 @@ ToolbarButtonInfo gPdfAnnotationButtons[] = {
     {gIconAnnotHighlightBrush, CmdAnnotationHighlightBrush, TrN("Highlighter: select text to highlight it")},
 #if !defined(SOLOKPDF_PDFIUM)
     {gIconAnnotInk, CmdCreateAnnotInk, TrN("Ink")},
-#endif
     {gIconAnnotHighlight, CmdCreateAnnotHighlight, TrN("Highlight Selection")},
     {gIconAnnotUnderline, CmdCreateAnnotUnderline, TrN("Underline")},
     {gIconAnnotSquiggly, CmdCreateAnnotSquiggly, TrN("Squiggly")},
     {gIconAnnotStrikeOut, CmdCreateAnnotStrikeOut, TrN("Strike Out")},
+#endif
     {nullptr, 0, {}},
     {gIconAnnotText, CmdCreateAnnotText, TrN("Text")},
     {gIconAnnotFreeText, CmdCreateAnnotFreeText, TrN("Free Text")},

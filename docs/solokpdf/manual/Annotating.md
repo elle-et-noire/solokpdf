@@ -6,7 +6,7 @@ Highlight, underline, add notes, draw and stamp on a PDF. There is no edit mode:
 
 - **Highlight:** select text, then a color dot on the selection toolbar, or press `A`.
 - **Underline:** select text, then `U`.
-- **Tools:** Highlighter, Highlight, Underline, Squiggly, Strike Out, Note, Free Text and Ink on the toolbar; shapes, stamps and redaction under **Tools → Annotations**.
+- **Tools:** Highlighter, Note, Free Text and Ink on the toolbar; shapes, stamps and redaction under **Tools → Annotations**.
 - **Delete:** select an annotation, then `Ctrl + Delete`.
 - **Undo:** `Ctrl + Z`; redo `Ctrl + Shift + Z`.
 - **Save:** the toolbar's Save button or `Ctrl + Shift + S`.
@@ -15,14 +15,14 @@ Highlight, underline, add notes, draw and stamp on a PDF. There is no edit mode:
 
 - Select text. The selection toolbar shows Copy and a dot per highlight color; click a dot to highlight in that color. That color becomes the highlight color.
 - Or press `A` (highlight) or `U` (underline). `Shift + A` and `Shift + U` also select the new annotation.
-- Or right-click the selection and choose **Highlight**.
+- Or right-click the selection and choose **Highlight**. For other markup, choose **Annotations → Create From Selection**.
 - Or pick the Highlighter on the toolbar and select text: each selection becomes a highlight.
 
 The selection toolbar's ⌄ menu has Underline, Squiggly, Strike Out, a text note, Translate and Read Aloud.
 
 ## Use the annotation tools
 
-The toolbar holds Highlighter, Highlight, Underline, Squiggly and Strike Out, then Note (Text), Free Text and Ink, then the color button. Tools that don't fit go in the ⌄ drop-down.
+The toolbar holds Highlighter, Note (Text), Free Text and Ink, then the color button. Tools that don't fit go in the ⌄ drop-down.
 
 **Tools → Annotations** has the rest: **Shapes** (Line, Polyline, Square, Circle, Polygon), Stamp, Caret, File Attachment, Redact and Apply Redactions.
 
