@@ -25,5 +25,5 @@ Win32 のツールバー、タブ、サイドバー、検索と AI Chat は個�
 
 ## 参照
 
-- 2026-12-15 確認。`ChromeIconPx`、`StyleHeaderIcon`、`TabCtrl::LayoutCloseBtn` が各領域の寸法を決めている。 [Toolbar.cpp](../../../src/Toolbar.cpp) · [SidebarPanel.cpp](../../../src/SidebarPanel.cpp) · [TabsCtrl.cpp](../../../src/gui/win/TabsCtrl.cpp)
+- 2026-12-15 確認。`GetReaderIconMetrics` がアイコンと押せる領域を定義する。`StyleReaderIcon` がテーマ色を割り当て、`VirtIconButton::Paint` がオンの塗りとフォーカス枠を描く。 [ChromeCtrl.cpp](../../../src/gui/win/ChromeCtrl.cpp) · [DarkMode.cpp](../../../src/DarkMode.cpp) · [VirtCtrl.cpp](../../../src/gui/VirtCtrl.cpp)
 - [閲覧画面の操作仕様「外観と状態」](../reader-ux.md#外観と状態)

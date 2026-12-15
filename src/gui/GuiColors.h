@@ -53,6 +53,8 @@ enum {
     kColIconBtnBgSelected,
     kColIconBtnChevron,
     kColIconBtnChevronDisabled,
+    kColIconBtnFocus,
+    kColIconBtnFocusSelected,
     kColIconBtnCount,
 };
 extern Color gColsIconBtn[kColIconBtnCount];

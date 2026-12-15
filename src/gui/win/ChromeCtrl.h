@@ -23,9 +23,13 @@ enum class CtrlRole {
 
 // spacing between controls (DIP): side by side, between rows, a label and its field
 constexpr int kCtrlGapDip = 4;
+constexpr int kCtrlGroupGapDip = 8;
 constexpr int kCtrlRowGapDip = 4;
 constexpr int kCtrlLabelGapDip = 4;
 constexpr int kCtrlRadiusDip = 4;
+constexpr int kReaderIconDip = 20;
+constexpr int kReaderViewIconDip = 16;
+constexpr int kReaderTargetDip = 28;
 // a check box's or radio button's side
 constexpr int kCtrlCheckDip = 16;
 // an on/off switch: a pill track with a round knob
@@ -41,6 +45,16 @@ struct CtrlMetrics {
     int radius = 0;
     int chevronDx = 0;
     int dpi = 0;
+};
+
+enum class ReaderIconRole {
+    Action,
+    View,
+};
+
+struct ReaderIconMetrics {
+    int glyph = 0;
+    Insets padding;
 };
 
 // a check box's or radio button's state, and which of the two it is
@@ -68,6 +82,7 @@ struct CtrlLook {
 };
 
 CtrlMetrics GetCtrlMetrics(CtrlRole, PlatformFont*, int dpi);
+ReaderIconMetrics GetReaderIconMetrics(ReaderIconRole, int dpi);
 const Color* CtrlPalette(CtrlSurface);
 Color CtrlFillColor(CtrlSurface, CtrlRole, CtrlLook);
 Color CtrlTextColor(CtrlSurface, CtrlLook, CtrlRole = CtrlRole::Field);

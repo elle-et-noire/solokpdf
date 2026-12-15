@@ -42,8 +42,6 @@ Color TbHoverColor();
 Color TbSubtleBgColor();
 Color TbSelectedColor();
 Color TbEdgeColor();
-int ToolbarCyPad();
-int ToolbarRowDy(int iconSize);
 bool HasToolbarButtonContent(const ToolbarButtonInfo& tbi);
 int TotalButtonsCount();
 int OriginalCommandId(int cmdId);

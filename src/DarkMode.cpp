@@ -18,6 +18,7 @@
 #include "gui/Gfx.h"
 #include "gui/GuiColors.h"
 #include "gui/VirtCtrl.h"
+#include "gui/win/ChromeCtrl.h"
 
 #include "Settings.h"
 #include "AppSettings.h"
@@ -28,6 +29,7 @@
 #include "MainWindow.h"
 #include "AppTools.h"
 #include "Theme.h"
+#include "SvgIcons.h"
 #include "gui/win/TabsCtrl.h"
 
 #include "DarkModeSubclass.h" // IWYU pragma: keep
@@ -61,7 +63,22 @@ Color ApplyIconToggleColors(VirtIconButton* button, Color bg) {
     Color fill = ThemeUsesHighContrastColors() ? SysHighlightBgColor() : ThemePressedColorOn(bg);
     button->SetColor(kColIconBtnBgHover, ThemeHoverColorOn(bg));
     button->SetColor(kColIconBtnBgSelected, fill);
+    button->SetColor(kColIconBtnFocus, ThemeFocusColorOn(bg));
+    button->SetColor(kColIconBtnFocusSelected, ThemeSelectionText(fill, ThemeWindowTextColor()));
     return fill;
+}
+
+void StyleReaderIcon(VirtIconButton* button, Str svg, ReaderIconRole role, int dpi, Color bg) {
+    ReaderIconMetrics m = GetReaderIconMetrics(role, dpi);
+    button->padding = m.padding;
+    button->highlightRadius = 2 * DpiScaleByDpi(dpi, kCtrlRadiusDip);
+    Color text = ThemeWindowTextColor();
+    Color selected = ApplyIconToggleColors(button, bg);
+    Color hover = ThemeUsesHighContrastColors() ? SysHighlightTextColor() : text;
+    button->pixmap = GetCachedPixmapForSvg(svg, m.glyph, m.glyph, ThemeMutedTextOn(bg), bg);
+    button->pixmapHover = GetCachedPixmapForSvg(svg, m.glyph, m.glyph, hover, ThemeHoverColorOn(bg));
+    button->pixmapDisabled = GetCachedPixmapForSvg(svg, m.glyph, m.glyph, ThemeWindowTextDisabledColor(), bg);
+    button->pixmapSelected = GetCachedPixmapForSvg(svg, m.glyph, m.glyph, ThemeSelectionText(selected, text), selected);
 }
 
 void DarkModeInit() {

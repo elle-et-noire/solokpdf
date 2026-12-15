@@ -848,6 +848,7 @@ struct VirtIconButton : VirtCtrl {
     Size GetIdealSize() override;
     bool UiaIsOn() override;
     void Paint(VirtPaintCtx&) override;
+    void OnActivateKey(VirtKeyEvent*);
     void OnMouseEnter();
     void OnMouseLeave();
     void OnMouseMove(VirtMouseEvent*);

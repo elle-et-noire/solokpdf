@@ -100,6 +100,8 @@ void GuiSetDefaultColorsFromSystem() {
     gColsIconBtn[kColIconBtnBgSelected] = AccentColor(ctlBg, 36);
     gColsIconBtn[kColIconBtnChevron] = ctlText;
     gColsIconBtn[kColIconBtnChevronDisabled] = disabledText;
+    gColsIconBtn[kColIconBtnFocus] = ctlText;
+    gColsIconBtn[kColIconBtnFocusSelected] = ctlText;
 
     gColsCloseBtn[kColCloseX] = kColCloseXDef;
     gColsCloseBtn[kColCloseXHover] = kColCloseXHoverDef;

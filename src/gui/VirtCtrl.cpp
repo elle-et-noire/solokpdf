@@ -3251,11 +3251,20 @@ VirtIconButton::VirtIconButton() {
     onMouseEnter = MkMethod0<VirtIconButton, &VirtIconButton::OnMouseEnter>(this);
     onMouseLeave = MkMethod0<VirtIconButton, &VirtIconButton::OnMouseLeave>(this);
     onMouseMove = MkMethod1<VirtIconButton, VirtMouseEvent*, &VirtIconButton::OnMouseMove>(this);
+    onKeyDown = MkMethod1<VirtIconButton, VirtKeyEvent*, &VirtIconButton::OnActivateKey>(this);
     cursor = CursorId::Hand;
 
     kind = kindVirtCtrlIconButton;
     colorDefaults = gColsIconBtn;
     nColors = kColIconBtnCount;
+}
+
+void VirtIconButton::OnActivateKey(VirtKeyEvent* ev) {
+    if ((ev->vkey == VK_RETURN || ev->vkey == VK_SPACE) && !ev->isAlt && !ev->isCtrl && IsEnabled() &&
+        onClick.IsValid()) {
+        UiaActivate();
+        ev->didHandle = true;
+    }
 }
 
 bool VirtIconButton::UiaIsOn() {
@@ -3298,7 +3307,8 @@ void VirtIconButton::Paint(VirtPaintCtx& ctx) {
     // a toggled-on button keeps its color under the mouse
     Color bgHover = GetColor(kColIconBtnBgHover);
     bool onDrop = dropDx > 0 && hoverOnDropdown;
-    if (enabled && HasFlag(vwfHovered) && bgHover != kColorUnset && (onDrop || !showsSelected)) {
+    bool showsHover = enabled && HasFlag(vwfHovered) && bgHover != kColorUnset && (onDrop || !showsSelected);
+    if (showsHover) {
         Rect hi = onDrop ? drop : action;
         ctx.gfx->FillRoundedRect(hi, highlightRadius, bgHover);
     }
@@ -3329,6 +3339,10 @@ void VirtIconButton::Paint(VirtPaintCtx& ctx) {
         float pt = 14.f * (float)DpiGet() / 96.f;
         PlatformFont* font = GetPlatformFont(StrL("Segoe UI"), pt, PlatformFontStyle::Regular);
         ctx.gfx->DrawText(StrL("\xE2\x96\xBE"), drop, gfxTextCenter | gfxTextVCenter, font, col);
+    }
+    if (enabled && HasFlag(vwfFocused)) {
+        Color col = GetColor(showsSelected || showsHover ? kColIconBtnFocusSelected : kColIconBtnFocus);
+        DrawSelectionOutline(ctx.gfx, hiRect, highlightRadius, DpiScale(2), col);
     }
 }
 

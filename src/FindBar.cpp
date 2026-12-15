@@ -15,6 +15,7 @@
 #include "gui/Gfx.h"
 #include "gui/GuiColors.h"
 #include "gui/VirtCtrl.h"
+#include "gui/win/ChromeCtrl.h"
 
 #include "Settings.h"
 #include "AppSettings.h"
@@ -153,9 +154,11 @@ void FindBarWnd::UpdateButtonIcons(int dpi) {
     static const char* icons[] = {gIconChevronUp,      gIconChevronDown,    gIconMatchCase,
                                   gIconMatchWholeWord, gIconArrowsDiagonal, gIconClose};
     if (dpi <= 0) {
-        dpi = GetDpi();
+        dpi = DpiGetForHwnd(hwnd);
     }
+#if !defined(SOLOKPDF_PDFIUM)
     int isz = RoundUp(DpiScaleByDpi(dpi, 16), 4);
+#endif
     Color bg = GetColor(kColWinBg);
     static_assert(dimof(icons) == kFindBarBtnCount);
     for (int i = 0; i < kFindBarBtnCount; i++) {
@@ -164,12 +167,17 @@ void FindBarWnd::UpdateButtonIcons(int dpi) {
             continue;
         }
         Str svg = Str(icons[i]);
+#if defined(SOLOKPDF_PDFIUM)
+        StyleReaderIcon(b, svg, ReaderIconRole::Action, dpi, bg);
+#else
         b->pixmap = GetCachedPixmapForSvg(svg, isz, isz);
+        b->padding = IconButtonPadding(dpi);
         if (b->isToggle) {
             Color fill = ApplyIconToggleColors(b, bg);
             b->pixmapSelected =
                 GetCachedPixmapForSvg(svg, isz, isz, ThemeSelectionText(fill, ThemeWindowTextColor()), fill);
         }
+#endif
     }
 }
 
@@ -186,7 +194,9 @@ void FindBarWnd::CreateButtons() {
     for (int i = 0; i < kFindBarBtnCount; i++) {
         auto* b = new VirtIconButton();
         b->id = cmds[i];
-        b->padding = IconButtonPadding(DpiGet());
+#if defined(SOLOKPDF_PDFIUM)
+        b->SetFlag(vwfFocusable, true);
+#endif
         b->SetTooltip(FindBarButtonTooltip(cmds[i]));
         b->onClick = MkFunc1(FindBarButtonClicked, this);
         b->isToggle = cmds[i] == CmdFindToggleMatchCase || cmds[i] == CmdFindToggleMatchWholeWord;
@@ -482,11 +492,6 @@ void FindBarWnd::UpdateDpi(int dpi) {
     if (statusBox && status) {
         statusBox->dx = FindStatusDx(status->font, statusTotalHits, statusCapped);
     }
-    for (VirtIconButton* b : btns) {
-        if (b) {
-            b->padding = IconButtonPadding(dpi);
-        }
-    }
     int newBarDx = barDx > 0 ? MulDiv(barDx, dpi, prevDpi) : 0;
     layoutDpi = dpi;
     UpdateButtonIcons(dpi);
@@ -542,6 +547,10 @@ void FindBarWnd::OnKeyDown(KeyEvent* ev) {
             break;
 #endif
         case VK_RETURN:
+            if (ev->hwnd == hwnd && vroot && AsVirtIconButton(vroot->focused)) {
+                break;
+            }
+            [[fallthrough]];
         case VK_F3:
             // Enter forces a pending debounced search to start now (find the
             // first match) instead of advancing to the next one (issue #4626)

@@ -77,10 +77,10 @@ function checkGroupedLayout(raw: string, hwnd: number): void {
   if (!m) throw new Error(`no toolbar metrics: ${raw}`);
   const [grouped, row, fill, icon, dpi] = m.slice(1).map(Number) as [number, number, number, number, number];
   const scale = (dip: number) => Math.trunc((dip * dpi + 48) / 96);
-  const wantIcon = Math.ceil(scale(18) / 4) * 4;
+  const wantIcon = scale(20);
   const wantFill = Math.max(scale(32), wantIcon + 2 * scale(6));
   const got = JSON.stringify({ grouped, row, fill, icon });
-  const want = JSON.stringify({ grouped: 1, row: wantFill + scale(8), fill: wantFill, icon: wantIcon });
+  const want = JSON.stringify({ grouped: 1, row: wantFill + scale(4), fill: wantFill, icon: wantIcon });
   if (got !== want) throw new Error(`toolbar metrics at ${dpi} dpi: ${got}, want ${want}`);
 
   const names = ["CmdToggleSidebar", "CmdZoomOut", "CmdZoomIn", "CmdToggleZoom", "CmdGoToPrevPage"];
@@ -112,6 +112,23 @@ function checkGroupedLayout(raw: string, hwnd: number): void {
   }
   if (edit.x < g1r! || edit.right > g2x! || Math.abs(g1r! - g1x! - (g2r! - g2x!)) > 1) {
     throw new Error(`the tools are not centered between the groups: ${JSON.stringify({ g1x, g1r, edit, g2x, g2r })}`);
+  }
+}
+
+async function checkTabCloseTarget(client: ControlClient): Promise<void> {
+  const cls = "SumatraTabsCtrlClass";
+  const items = await client.virtTree(cls);
+  const close = items.find((item) => item.kind === "virtCtrlCloseButton")?.rect;
+  const tab = items.find(
+    (item) =>
+      item.kind === "tabCtrl" && close && close.x >= item.rect.x && close.x + close.dx <= item.rect.x + item.rect.dx,
+  )?.rect;
+  if (!tab || !close || close.y !== tab.y || close.dy !== tab.dy)
+    throw new Error(`The tab's close target does not span its height: ${JSON.stringify(items)}`);
+  const x = close.x + Math.floor(close.dx / 2);
+  for (const y of [close.y, close.y + close.dy - 1]) {
+    const hit = await client.virtHit(cls, x, y);
+    if (hit?.kind !== "virtCtrlCloseButton") throw new Error(`The tab's close target missed (${x}, ${y})`);
   }
 }
 
@@ -263,7 +280,10 @@ async function measure(dx: number, png: string, custom = false): Promise<Measure
     if (hwnd) {
       captureWindowToPng(hwnd, tmpPath(png));
     }
-    if (APP_NAME === "SolokPDF" && !custom) await checkDefaultButtons(client, frame, hwnd, dx, proc.pid!);
+    if (APP_NAME === "SolokPDF" && !custom) {
+      await checkDefaultButtons(client, frame, hwnd, dx, proc.pid!);
+      await checkTabCloseTarget(client);
+    }
     const readingMore = /^annotation-more visible=1 /m.test(
       String((await client.request(ControlCommand.TestToolbarButtons, []))[1]),
     );

@@ -26,6 +26,7 @@ struct SidebarPanel {
     UINT_PTR subclassId = 0;
     // VBox(header, view); the view's layout isn't owned, it's the window's
     VBox* layout = nullptr;
+    Wrap* header = nullptr;
     VirtRoot* root = nullptr;
     VirtIconButton* viewBtns[kSidebarViewCount]{};
     VirtIconButton* searchBtn = nullptr;

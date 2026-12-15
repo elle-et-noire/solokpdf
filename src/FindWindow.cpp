@@ -15,6 +15,7 @@
 #include "gui/Gfx.h"
 #include "gui/GuiColors.h"
 #include "gui/VirtCtrl.h"
+#include "gui/win/ChromeCtrl.h"
 
 #include "Settings.h"
 #include "SumatraConfig.h"
@@ -205,9 +206,11 @@ void FindWindowWnd::UpdateButtonIcons(int dpi) {
         gIconChevronUp, gIconChevronDown, gIconMatchCase, gIconMatchWholeWord, gIconArrowsDiagonalMinimize,
         gIconSidebar};
     if (dpi <= 0) {
-        dpi = GetDpi();
+        dpi = DpiGetForHwnd(hwnd);
     }
+#if !defined(SOLOKPDF_PDFIUM)
     int isz = RoundUp(DpiScaleByDpi(dpi, 16), 4);
+#endif
     Color bg = GetColor(kColWinBg);
     bool docked = IsDocked();
     static_assert(dimof(icons) == kFindWinBtnCount);
@@ -218,15 +221,20 @@ void FindWindowWnd::UpdateButtonIcons(int dpi) {
         }
         bool placement = b->id == kFindWinDockCmdId;
         Str svg = Str(placement && docked ? gIconArrowsDiagonal : icons[i]);
-        b->pixmap = GetCachedPixmapForSvg(svg, isz, isz);
         if (placement) {
             b->SetTooltip(docked ? Tr("Float Find") : Tr("Dock Find in Sidebar"));
         }
+#if defined(SOLOKPDF_PDFIUM)
+        StyleReaderIcon(b, svg, ReaderIconRole::Action, dpi, bg);
+#else
+        b->pixmap = GetCachedPixmapForSvg(svg, isz, isz);
+        b->padding = IconButtonPadding(dpi);
         if (b->isToggle) {
             Color fill = ApplyIconToggleColors(b, bg);
             b->pixmapSelected =
                 GetCachedPixmapForSvg(svg, isz, isz, ThemeSelectionText(fill, ThemeWindowTextColor()), fill);
         }
+#endif
     }
 }
 
@@ -240,11 +248,12 @@ static void FindWindowButtonClicked(FindWindowWnd* w, VirtMouseEvent* ev) {
 
 void FindWindowWnd::CreateButtons() {
     const int* cmds = kFindWinBtnCmds;
-    int pad = DpiScale(4);
     for (int i = 0; i < kFindWinBtnCount; i++) {
         auto* b = new VirtIconButton();
         b->id = cmds[i];
-        b->padding = Insets{pad, pad, pad, pad};
+#if defined(SOLOKPDF_PDFIUM)
+        b->SetFlag(vwfFocusable, true);
+#endif
         b->SetTooltip(FindWindowButtonTooltip(cmds[i]));
         b->onClick = MkFunc1(FindWindowButtonClicked, this);
         b->isToggle = cmds[i] == CmdFindToggleMatchCase || cmds[i] == CmdFindToggleMatchWholeWord;
@@ -374,7 +383,7 @@ void FindWindowWnd::BuildLayout() {
     auto* tools = new Wrap();
     toolsLayout = tools;
     tools->alignCross = CrossAxisAlign::CrossCenter;
-    tools->colGap = status->font->averageCharWidth;
+    tools->colGap = DpiScale(kCtrlGapDip);
     tools->rowGap = gap;
     statusBox = new MinDxBox(status, FindStatusDx(status->font, 0, false));
     tools->AddChild(statusBox);
@@ -442,7 +451,7 @@ void FindWindowWnd::UpdateDpi(int dpi) {
     editPages->idealDx = pagesDx;
     editPages->maxDx = pagesDx;
     pagesBox->dx = pagesDx;
-    toolsLayout->colGap = appFont->averageCharWidth;
+    toolsLayout->colGap = DpiScaleByDpi(dpi, kCtrlGapDip);
     toolsLayout->rowGap = gap;
     headerLayout->colGap = gap;
     headerLayout->rowGap = gap;
@@ -452,12 +461,6 @@ void FindWindowWnd::UpdateDpi(int dpi) {
     pagesResultsGap->dy = pad;
     rootPadding->insets = Insets{pad, pad, pad, pad};
     statusBox->dx = MulDiv(statusBox->dx, dpi, layoutDpi);
-    int buttonPad = DpiScaleByDpi(dpi, 4);
-    for (VirtIconButton* button : btns) {
-        if (button) {
-            button->padding = Insets{buttonPad, buttonPad, buttonPad, buttonPad};
-        }
-    }
     layoutDpi = dpi;
     UpdateButtonIcons(dpi);
     Layout();
@@ -949,7 +952,8 @@ void FindWindowWnd::OnKeyDown(KeyEvent* ev) {
         case VK_RETURN: {
             // The combo owns Enter while its history is open (accepting the
             // highlighted entry also closes the dropdown).
-            if (historyDropped || (ev->hwnd == hwnd && vroot && AsVirtButton(vroot->focused))) {
+            if (historyDropped ||
+                (ev->hwnd == hwnd && vroot && (AsVirtButton(vroot->focused) || AsVirtIconButton(vroot->focused)))) {
                 break;
             }
             FindNextOrPrev(!ev->isShift);

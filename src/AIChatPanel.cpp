@@ -698,17 +698,10 @@ struct ChatIconButton : VirtIconButton {
     Color fill = kColorUnset;
 
     void Paint(VirtPaintCtx& ctx) override {
-        bool focused = HasFlag(vwfFocused) && IsEnabled();
-        Rect r = ctx.bounds;
-        r.SubTB(highlightInsets.top, highlightInsets.bottom);
-        r.SubLR(highlightInsets.left, highlightInsets.right);
         if (fill != kColorUnset) {
             ctx.gfx->FillRect(ctx.bounds, fill);
-            if (focused) ctx.gfx->FillRoundShape(r, (float)highlightRadius, ThemeHoverColorOn(fill));
         }
         VirtIconButton::Paint(ctx);
-        if (focused && fill == kColorUnset)
-            ctx.gfx->FillRoundedRect(r, highlightRadius, kColorTransparent, ThemeMutedTextOn(ThemeChromeColor()));
     }
 };
 
@@ -718,14 +711,6 @@ static VirtIconButton* NewChatButton(Str label, const VirtMouseHandler& onClick)
     button->SetTooltip(label);
     button->SetFlag(vwfFocusable, true);
     button->onClick = onClick;
-    button->onKeyDown = MkFunc1Void(+[](VirtKeyEvent* ev) {
-        if (ev->vkey != VK_RETURN && ev->vkey != VK_SPACE) return;
-        auto* button = ev->target;
-        if (!button->IsEnabled()) return;
-        VirtMouseEvent click{.target = button, .hit = button};
-        button->onClick.Call(&click);
-        ev->didHandle = true;
-    });
     return button;
 }
 
@@ -738,26 +723,7 @@ constexpr int kSendInsetDip = 2;
 constexpr Str kChatSaveName = StrL("Save Name");
 
 static void StyleChatButton(VirtIconButton* button, const char* icon) {
-    int size = RoundUp(DpiScale(16), 4);
-    Color bg = ThemeChromeColor();
-    button->padding = DpiScaledInsets(5, 6);
-    ApplyCtrlStyle(button, CtrlSurface::Chrome, DpiGet());
-    button->pixmap = GetCachedPixmapForSvg(Str(icon), size, size, ThemeWindowTextColor(), bg);
-    button->pixmapDisabled = GetCachedPixmapForSvg(Str(icon), size, size, ThemeWindowTextDisabledColor(), bg);
-#if defined(SOLOKPDF_PDFIUM)
-    button->pixmapHover = button->pixmap;
-    button->pixmap = GetCachedPixmapForSvg(Str(icon), size, size, ThemeMutedTextOn(bg), bg);
-#endif
-}
-
-static void StyleChatToggle(VirtIconButton* button, const char* icon) {
-    StyleChatButton(button, icon);
-    int size = RoundUp(DpiScale(16), 4);
-    Color bg = ThemeChromeColor();
-    Color selBg = ApplyIconToggleColors(button, bg);
-    button->padding = IconButtonPadding(DpiGet());
-    button->pixmapSelected =
-        GetCachedPixmapForSvg(Str(icon), size, size, ThemeSelectionText(selBg, ThemeWindowTextColor()), selBg);
+    StyleReaderIcon(button, Str(icon), ReaderIconRole::Action, DpiGet(), ThemeChromeColor());
 }
 
 static void StyleChatSourceRow(AIChatSourceRow* row);
@@ -1774,16 +1740,12 @@ static AIChatSourceRow* NewChatSourceRow(MainWindow* win) {
 
 static void StyleChatSourceRow(AIChatSourceRow* row) {
     DpiSetFromHwnd(row->win->hwndAiChatBox);
-    auto* source = RowSource(row);
     for (int i = 0; i < kChatSourceOptCount; i++) {
         auto* b = row->opts[i];
         const char* icon = ChatSourceOptIcon((ChatSourceOpt)i);
-        StyleChatToggle(b, icon);
-        // a disabled toggle shows no fill, so one that is on keeps a strong icon
-        if (source && ChatSourceFlag(*source, (ChatSourceOpt)i)) b->pixmapDisabled = b->pixmapHover;
+        StyleChatButton(b, icon);
     }
     StyleChatButton(row->remove, gIconClose);
-    row->remove->padding = IconButtonPadding(DpiGet());
 }
 
 // Path needs a CLI and a file on disk; text and images need copying allowed (or

@@ -6,8 +6,8 @@
 
 import { resolve } from "node:path";
 import { ControlCommand, withControlledSumatra, type ControlClient } from "./control.ts";
-import { APP_NAME, EXE, runStandalone, SLOW_BUILD_FACTOR } from "./util.ts";
-import { sleep } from "./winapi.ts";
+import { APP_NAME, EXE, pollUntil, runStandalone, SLOW_BUILD_FACTOR } from "./util.ts";
+import { getClientRect, getWindowText, sleep } from "./winapi.ts";
 
 const PDF = resolve("ext/a-zlib/zlib.3.pdf");
 const TERM = "the";
@@ -53,6 +53,34 @@ async function waitResults(client: ControlClient): Promise<string> {
   throw new Error(`find-float-switch-results: the floating window never listed the results: ${last}`);
 }
 
+async function checkFindButtonTargets(client: ControlClient): Promise<void> {
+  const findButtons = async () =>
+    (await client.virtTree()).filter((row) => row.kind === "virtCtrlIconButton" && getWindowText(row.hwnd) === "Find");
+  const buttons = await pollUntil(findButtons, (rows) => rows.length === 6);
+  const hwnd = buttons[0]!.hwnd;
+  for (const dpi of [96, 120, 144, 192]) {
+    const [status, report] = await client.request(ControlCommand.TestDpi, ["window", hwnd, dpi]);
+    if (status !== 0) throw new Error(`Find DPI change failed: ${report}`);
+    const target = Math.round((28 * dpi) / 96);
+    const clientRect = getClientRect(hwnd);
+    await pollUntil(
+      findButtons,
+      (rows) =>
+        rows.length === 6 &&
+        rows.every(
+          ({ rect }) =>
+            rect.dx === target &&
+            rect.dy === target &&
+            rect.x >= 0 &&
+            rect.y >= 0 &&
+            rect.x + rect.dx <= clientRect.right &&
+            rect.y + rect.dy <= clientRect.bottom,
+        ),
+      { error: (rows) => `Find targets at ${dpi} DPI: ${JSON.stringify(rows.map(({ rect }) => rect))}` },
+    );
+  }
+}
+
 export async function testit(): Promise<void> {
   await withControlledSumatra(
     EXE,
@@ -75,6 +103,7 @@ export async function testit(): Promise<void> {
       if (n !== nMatches) {
         throw new Error(`find-float-switch-results: the list has ${n} rows, the bar found ${nMatches}: ${out}`);
       }
+      if (APP_NAME === "SolokPDF") await checkFindButtonTargets(client);
 
       await uiState(client, "toggle-first");
       s = await waitUi(

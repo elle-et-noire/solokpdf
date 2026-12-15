@@ -299,7 +299,26 @@ int ChromeIconPx(int dpi) {
     if (dpi <= 0) {
         dpi = DpiGet();
     }
+#if defined(SOLOKPDF_PDFIUM)
+    // Round the configured size in DIP so the default stays 20 at every DPI.
+    return DpiScaleByDpi(dpi, RoundUp(gSettings->toolbarSize, 4));
+#else
     return RoundUp(DpiScaleByDpi(dpi, gSettings->toolbarSize), 4);
+#endif
+}
+
+int ToolbarIconSize() {
+    return ChromeIconPx(DpiGet());
+}
+
+static int ToolbarRowDy(int iconSize) {
+    // Preserve the Win32 toolbar's vertical padding in ungrouped layouts.
+    int pad = 6 + DpiScale(2);
+    int dy = iconSize + 2 * pad;
+#if defined(SOLOKPDF_PDFIUM)
+    dy = std::max(dy, DpiScale(kReaderTargetDip));
+#endif
+    return dy;
 }
 
 Pixmap* ChromeIconPixmap(ChromeIcon icon, int px, Color fg) {
@@ -933,8 +952,9 @@ static void ApplyToolbarItemColors(VirtCtrl* w) {
 static void SetToolbarIconPixmaps(VirtIconButton* ib, Str svg, int sz) {
     Color bg = TbBgColor();
     Color selBg = ApplyIconToggleColors(ib, bg);
+    Color hover = ThemeUsesHighContrastColors() ? SysHighlightTextColor() : TbTextColor();
     ib->pixmap = GetCachedPixmapForSvg(svg, sz, sz, TbIconColor(), bg);
-    ib->pixmapHover = GetCachedPixmapForSvg(svg, sz, sz, TbTextColor(), bg);
+    ib->pixmapHover = GetCachedPixmapForSvg(svg, sz, sz, hover, ThemeHoverColorOn(bg));
     ib->pixmapDisabled = GetCachedPixmapForSvg(svg, sz, sz, TbDisabledColor(), bg);
     ib->pixmapSelected = GetCachedPixmapForSvg(svg, sz, sz, ThemeSelectionText(selBg, TbTextColor()), selBg);
 }
@@ -942,8 +962,6 @@ static void SetToolbarIconPixmaps(VirtIconButton* ib, Str svg, int sz) {
 // insets (DIP) of a button's hover / toggled fill
 constexpr int kTbHighlightInsetX = 2;
 constexpr int kTbHighlightInsetY = 4;
-// a diameter, as FillRoundedRect takes it: the chrome's corners
-constexpr int kTbHighlightCorner = 2 * kCtrlRadiusDip;
 
 static void ApplyToolbarItemShape(ToolbarVirt* tb, VirtCtrl* w) {
     int dx = DpiScale(kTbHighlightInsetX);
@@ -953,14 +971,17 @@ static void ApplyToolbarItemShape(ToolbarVirt* tb, VirtCtrl* w) {
         dy = dx;
     }
     Insets in{dy, dx, dy, dx};
+    if (tb->grouped) {
+        in.right = in.bottom = tb->rowDy - tb->fillDx - dx;
+    }
     if (auto* ib = AsVirtIconButton(w)) {
         ib->highlightInsets = in;
-        ib->highlightRadius = DpiScale(kTbHighlightCorner);
+        ib->highlightRadius = 2 * DpiScale(kCtrlRadiusDip);
         return;
     }
     if (auto* b = AsVirtButton(w)) {
         b->bgInsets = in;
-        b->cornerRadius = DpiScale(kTbHighlightCorner);
+        b->cornerRadius = 2 * DpiScale(kCtrlRadiusDip);
     }
 }
 
@@ -2900,15 +2921,13 @@ static void OnToolbarMouseLeave(MainWindow* win) {
 }
 
 // The grouped layout (ADR-029): the icon in a square fill at least
-// kTbFillDip wide, centered in a cell kTbCellGapDip wider (the row's height).
+// kTbFillDip wide, centered in a cell that includes the control gap.
 // A thin line kTbSepDxDip wide between groups of buttons, at least
-// kTbGroupGapDip between the left, center and right groups.
+// kCtrlGroupGapDip between the left, center and right groups.
 constexpr int kTbFillDip = 32;
 constexpr int kTbFillPadDip = 6;
-constexpr int kTbCellGapDip = 8;
 constexpr int kTbSepDxDip = 15;
 constexpr int kTbSepLineDyDip = 20;
-constexpr int kTbGroupGapDip = 8;
 
 static void PaintToolbarSeparator(VirtCustom* sep, VirtPaintCtx* ctx) {
     Rect r = ctx->bounds;
@@ -2932,7 +2951,7 @@ static VirtCtrl* MakeToolbarSeparator(ToolbarVirt* tb) {
 // the free width between two groups: flex in the row
 static VirtCtrl* MakeToolbarGroupGap(ToolbarVirt* tb) {
     auto* gap = new VirtCustom();
-    gap->idealSize = {DpiScale(kTbGroupGapDip), tb->rowDy};
+    gap->idealSize = {DpiScale(kCtrlGroupGapDip), tb->rowDy};
     gap->SetFlag(vwfNoHitTest, true);
     return gap;
 }
@@ -3454,7 +3473,6 @@ static void BuildToolbarLayout(MainWindow* win) {
     win->pageEdit = nullptr;
     win->chapterEdit = nullptr;
 
-    int cyPad = ToolbarCyPad();
     int iconPad = DpiScale(6);
     int pageGap = DpiScale(kTextPaddingRight) + DpiScale(kButtonSpacingX);
     int labelGap = DpiScale(kCtrlLabelGapDip);
@@ -3465,11 +3483,19 @@ static void BuildToolbarLayout(MainWindow* win) {
     }
     if (tb->grouped) {
         tb->fillDx = std::max(DpiScale(kTbFillDip), tb->iconSize + (2 * DpiScale(kTbFillPadDip)));
-        tb->rowDy = tb->fillDx + DpiScale(kTbCellGapDip);
-        cyPad = (tb->rowDy - tb->iconSize) / 2;
-        iconPad = cyPad;
+        tb->rowDy = tb->fillDx + DpiScale(kCtrlGapDip);
+        iconPad = (tb->rowDy - tb->iconSize) / 2;
         pageGap = 0;
     }
+    int cyPad = (tb->rowDy - tb->iconSize) / 2;
+    auto iconPadding = [&](int pad) {
+        int spaceX = tb->grouped ? tb->rowDy - tb->iconSize : 2 * pad;
+#if defined(SOLOKPDF_PDFIUM)
+        spaceX = std::max(spaceX, DpiScale(kReaderTargetDip) - tb->iconSize);
+#endif
+        int left = spaceX / 2;
+        return Insets{cyPad, spaceX - left, tb->rowDy - tb->iconSize - cyPad, left};
+    };
     Color fg = TbTextColor();
 
     auto* box = new Wrap();
@@ -3505,7 +3531,7 @@ static void BuildToolbarLayout(MainWindow* win) {
                 } else {
                     ib = new VirtIconButton();
                 }
-                ib->padding = {cyPad, annotIconPad, cyPad, annotIconPad};
+                ib->padding = iconPadding(annotIconPad);
                 SetToolbarIconPixmaps(ib, Str(bi.icon), tb->iconSize);
                 w = ib;
             }
@@ -3526,7 +3552,7 @@ static void BuildToolbarLayout(MainWindow* win) {
         }
 
         auto* more = new VirtIconButton();
-        more->padding = {cyPad, annotIconPad, cyPad, annotIconPad};
+        more->padding = iconPadding(annotIconPad);
         SetToolbarIconPixmaps(more, Str(gIconChevronDown), tb->iconSize);
         ApplyToolbarItemColors(more);
         ApplyToolbarItemShape(tb, more);
@@ -3615,7 +3641,7 @@ static void BuildToolbarLayout(MainWindow* win) {
             w = b;
         } else {
             auto* ib = new VirtIconButton();
-            ib->padding = {cyPad, iconPad, cyPad, iconPad};
+            ib->padding = iconPadding(iconPad);
             ib->hasDropdown = (bi.cmdId == CmdToggleReadAloud);
             SetToolbarIconPixmaps(ib, bi.svgIcon ? bi.svgIcon : Str(bi.icon), tb->iconSize);
             w = ib;
@@ -3641,7 +3667,7 @@ static void BuildToolbarLayout(MainWindow* win) {
 #if defined(SOLOKPDF_PDFIUM)
     {
         auto* more = new VirtIconButton();
-        more->padding = {cyPad, iconPad, cyPad, iconPad};
+        more->padding = iconPadding(iconPad);
         SetToolbarIconPixmaps(more, Str(gIconMenu), tb->iconSize);
         ApplyToolbarItemColors(more);
         ApplyToolbarItemShape(tb, more);

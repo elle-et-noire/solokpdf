@@ -44,14 +44,6 @@
 #include "FindWindow.h"
 #include "SidebarPanel.h"
 
-constexpr int kViewIconDx = 16;
-#if defined(SOLOKPDF_PDFIUM)
-constexpr int kViewIconPad = 6;
-constexpr int kViewIconRound = 2 * kCtrlRadiusDip;
-#else
-constexpr int kViewIconPad = 3;
-#endif
-
 static const char* ViewIcon(SidebarView v) {
     switch (v) {
         case SidebarView::Bookmarks:
@@ -806,27 +798,14 @@ ILayout* PadSidebarTree(ILayout* item, HWND parent) {
     return new Padding(item, Insets{dy, dx, 0, dx});
 }
 
-static void StyleHeaderIcon(VirtIconButton* b, Str svg, int dpi) {
-    Color bg = ThemeChromeColor();
-    int sz = RoundUp(DpiScaleByDpi(dpi, kViewIconDx), 4);
-    int pad = DpiScaleByDpi(dpi, kViewIconPad);
-    b->pixmap = GetCachedPixmapForSvg(svg, sz, sz);
-#if defined(SOLOKPDF_PDFIUM)
-    b->pixmap = GetCachedPixmapForSvg(svg, sz, sz, ThemeMutedTextOn(bg));
-    b->pixmapHover = GetCachedPixmapForSvg(svg, sz, sz, ThemeWindowTextColor());
-    b->highlightRadius = DpiScaleByDpi(dpi, kViewIconRound);
-#endif
-    b->pixmapDisabled = GetCachedPixmapForSvg(svg, sz, sz, ThemeWindowTextDisabledColor());
-    Color selBg = ApplyIconToggleColors(b, bg);
-    b->pixmapSelected = GetCachedPixmapForSvg(svg, sz, sz, ThemeSelectionText(selBg, ThemeWindowTextColor()), selBg);
-    b->padding = Insets{pad, pad, pad, pad};
-}
-
 static void UpdateViewIcons(SidebarPanel* p, int dpi) {
+    Color bg = ThemeChromeColor();
+    p->header->colGap = DpiScaleByDpi(dpi, kCtrlGapDip);
+    p->header->rowGap = p->header->colGap;
     for (int i = 0; i < kSidebarViewCount; i++) {
         VirtIconButton* b = p->viewBtns[i];
         SidebarView v = (SidebarView)i;
-        StyleHeaderIcon(b, Str(ViewIcon(v)), dpi);
+        StyleReaderIcon(b, Str(ViewIcon(v)), ReaderIconRole::View, dpi, bg);
         b->isSelected = p->view == v && p->hosted && p->hosted != p->propertiesLayout && p->hosted != p->findSlot;
         b->isToggle = true;
         b->SetIsEnabled(IsSidebarViewAvailable(p->win, v));
@@ -837,12 +816,14 @@ static void UpdateViewIcons(SidebarPanel* p, int dpi) {
         b->Invalidate();
     }
     VirtIconButton* search = p->searchBtn;
-    StyleHeaderIcon(search, Str(gIconSearch), dpi);
+    StyleReaderIcon(search, Str(gIconSearch), ReaderIconRole::Action, dpi, bg);
     search->isSelected = p->win->tocSearchShown;
     search->isToggle = true;
     search->SetIsVisible(ShowsSearchBtn(p));
     search->Invalidate();
-    p->headerStrut->dy = ChromeIconPx(dpi);
+    p->headerStrut->dy = DpiScaleByDpi(dpi, kReaderTargetDip);
+    p->headerStrut->SetVisibility(
+        search->IsVisible() || p->kind == SidebarPanelKind::FavoritesTab ? Visibility::Visible : Visibility::Collapse);
 }
 
 SidebarPanel* CreateSidebarPanel(MainWindow* win, SidebarPanelKind kind) {
@@ -859,9 +840,10 @@ SidebarPanel* CreateSidebarPanel(MainWindow* win, SidebarPanelKind kind) {
     p->hwnd = CreateWindowExW(0, WC_STATIC, L"", style, 0, 0, dx, 0, win->hwndFrame, nullptr, hmod, nullptr);
 
     // [B][T][F] ... [S]; the Favorites tab has neither
-    auto* header = new HBox();
-    header->alignMain = MainAxisAlign::MainStart;
+    auto* header = new Wrap();
+    p->header = header;
     header->alignCross = CrossAxisAlign::CrossCenter;
+    header->rtl = IsUIRtl();
     using ClickFn = void (*)(SidebarPanel*, VirtMouseEvent*);
     const ClickFn onClick[] = {OnBookmarksClick,  OnThumbnailsClick, OnFavoritesClick,
                                OnSignaturesClick, OnLayersClick,     OnAnnotationsClick};

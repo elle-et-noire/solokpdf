@@ -93,16 +93,6 @@ Color TbEdgeColor() {
     return ThemeEdgeColor();
 }
 
-// Old Win32 toolbar: TBMETRICS.cyPad defaults to 6, then we added DpiScale(2).
-// TB_SETBUTTONSIZE cannot go below image + 2*cyPad, so that was the bar height.
-int ToolbarCyPad() {
-    return 6 + DpiScale(2);
-}
-
-int ToolbarRowDy(int iconSize) {
-    return iconSize + (2 * ToolbarCyPad());
-}
-
 bool HasToolbarButtonContent(const ToolbarButtonInfo& tbi) {
     return tbi.icon || tbi.isText || !str::IsEmptyOrWhiteSpace(tbi.svgIcon);
 }
@@ -227,10 +217,6 @@ static void CollectCustomButtons(Vec<ToolbarButtonInfo>& buttons) {
         tbi.isText = true;
         VecAppend(buttons, tbi);
     }
-}
-
-int ToolbarIconSize() {
-    return RoundUp(DpiScale(gSettings->toolbarSize), 4);
 }
 
 // The widest row of the pyramid: the smallest w with 1+2+...+w >= n, so the

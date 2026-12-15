@@ -8,6 +8,7 @@
 
 struct MainWindow;
 struct VirtIconButton;
+enum class ReaderIconRole;
 
 // darkmodelib is in use and drawing something other than the classic look. For
 // the few places that have to draw differently themselves
@@ -19,6 +20,7 @@ void DarkModeInit();
 // push the current theme's palette into darkmodelib
 void DarkModeApplyThemeColors();
 Color ApplyIconToggleColors(VirtIconButton*, Color bg);
+void StyleReaderIcon(VirtIconButton*, Str svg, ReaderIconRole, int dpi, Color bg);
 void DarkModeRememberTreeViewStyle();
 
 // a dialog or other window: theme it and its children

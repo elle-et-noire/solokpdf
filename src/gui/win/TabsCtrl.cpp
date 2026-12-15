@@ -13,6 +13,7 @@
 #include "gui/Gfx.h"
 #include "gui/GuiColors.h"
 #include "gui/VirtCtrl.h"
+#include "gui/win/ChromeCtrl.h"
 #include "AppHelpersCommon.h"
 #include "gui/win/TabsCtrl.h"
 
@@ -100,6 +101,10 @@ TabCtrl::TabCtrl() {
     onMouseUp = MkMethod1<TabCtrl, VirtMouseEvent*, &TabCtrl::OnMouseUp>(this);
     onGetTooltip = MkMethod1<TabCtrl, VirtTooltipEvent*, &TabCtrl::OnGetTooltip>(this);
     uiaRole = VirtUiaRole::TabItem;
+#if defined(SOLOKPDF_PDFIUM)
+    SetFlag(vwfFocusable, true);
+    SetFlag(vwfNoMouseFocus, true);
+#endif
     closeBtn = new VirtCloseButton();
     closeBtn->onClick = MkMethod1<TabCtrl, VirtMouseEvent*, &TabCtrl::OnCloseClick>(this);
     closeBtn->visibility = Visibility::Collapse;
@@ -185,11 +190,12 @@ void TabCtrl::SetBounds(Rect r) {
     int closeDy = closeDx;
     int closePad = CloseGlyphPad(closeDx);
     // Keep the glyph inside the tab when tabs are very narrow.
-    if (closeDx + closePad > dx && dx > 0) {
-        closeDx = std::min(closeDx, std::max(DpiScale(12), dx - 2));
+    if (closeDx + closePad > dx) {
+        closeDx = limitValue(dx - 2, 0, closeDx);
         closeDy = closeDx;
-        closePad = std::max(1, (dx - closeDx) / 2);
+        closePad = std::max(0, (dx - closeDx) / 2);
     }
+    closeBtn->iconPx = std::min(closeBtn->iconPx, closeDx);
     int closeY = (dy - closeDy) / 2;
 
     // Hit target: at least ~40 DIP wide (touch-friendly), full tab height.
@@ -197,6 +203,9 @@ void TabCtrl::SetBounds(Rect r) {
     int minHitDx = DpiScale(40);
     int hitDx = std::max(closeDx + (2 * closePad), minHitDx);
     hitDx = std::min(hitDx, std::max(closeDx + closePad, dx / 2));
+#if defined(SOLOKPDF_PDFIUM)
+    hitDx = std::max(hitDx, std::min(DpiScale(kReaderTargetDip), dx / 2));
+#endif
     hitDx = std::min(hitDx, dx);
 
     bool isRtl = IsTabsRtl(hwnd);
@@ -350,8 +359,11 @@ void TabCtrl::Paint(VirtPaintCtx& ctx) {
     // hovered, the muted ✕ takes the title's color over a soft fill (ADR-029)
     closeBtn->SetColor(kColCloseCircleHover, AccentColor(tabBgCol, 10));
     closeBtn->SetColor(kColCloseXHover, TabTextColorForBackground(tabsCtrl->GetColor(kColTabText), tabBgCol));
-    if (IsSelected() && GetFocus() == hwnd && !rTxt.IsEmpty()) {
-        gfx->DrawFocusRect(rTxt);
+    if (IsSelected() && GetFocus() == hwnd) {
+        Rect frame = r;
+        int edge = DpiScale(1);
+        frame.Inflate(-edge, -edge);
+        DrawSelectionOutline(gfx, frame, 2 * DpiScale(kCtrlRadiusDip), DpiScale(2), textColor);
     }
 #endif
 }
@@ -427,7 +439,8 @@ void TabsPlusBtn::Paint(VirtPaintCtx& ctx) {
     if (HasFlag(vwfHovered)) {
         bgCol = AccentColor(bgCol, 10);
         int in = DpiScale(4);
-        gfx->FillRoundedRect({r.x + in, r.y + in, r.dx - (2 * in), r.dy - (2 * in)}, DpiScale(8), bgCol);
+        int radius = 2 * DpiScale(kCtrlRadiusDip);
+        gfx->FillRoundedRect({r.x + in, r.y + in, r.dx - (2 * in), r.dy - (2 * in)}, radius, bgCol);
         col = TabTextColorForBackground(tabsCtrl->GetColor(kColTabText), bgCol);
     }
 #else
@@ -639,9 +652,12 @@ void TabsCtrl::LayoutTabs() {
         // (issue #5861). The parent hides the control when there are no tabs.
         return;
     }
-    // the "+" is square and always there. Fit-to-label tabs take what their label
+    // The "+" is always there. Fit-to-label tabs take what their label
     // needs, the others share the rest
     int plusDx = dy;
+#if defined(SOLOKPDF_PDFIUM)
+    plusDx = std::max(plusDx, DpiScale(kReaderTargetDip));
+#endif
     int availDx = rect.dx - 5 - plusDx;
     int restDx = availDx;
     int nRest = 0;
@@ -996,8 +1012,8 @@ void TabsCtrl::Paint(VirtPaintCtx&) {
 
 LRESULT TabsCtrl::WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 #if defined(SOLOKPDF_PDFIUM)
-    if (msg == WM_SETFOCUS || msg == WM_KILLFOCUS) {
-        ScheduleRepaint();
+    if (vroot && (msg == WM_SETFOCUS || msg == WM_KILLFOCUS)) {
+        vroot->SetFocus(msg == WM_SETFOCUS ? TabCtrlAt(selectedIdx) : nullptr);
     }
 #endif
     if (msg == WM_MOUSEACTIVATE) {
@@ -1472,6 +1488,9 @@ int TabsCtrl::SetSelected(int idx) {
     ReportIf(idx < 0 || idx >= nTabs);
     int prevSelectedIdx = selectedIdx;
     selectedIdx = idx;
+#if defined(SOLOKPDF_PDFIUM)
+    if (vroot && GetFocus() == hwnd) vroot->SetFocus(TabCtrlAt(idx));
+#endif
     UpdateHover(tabHighlighted);
     HwndRepaintNow(hwnd);
     return prevSelectedIdx;

@@ -55,6 +55,14 @@ CtrlMetrics GetCtrlMetrics(CtrlRole role, PlatformFont* font, int dpi) {
     return m;
 }
 
+ReaderIconMetrics GetReaderIconMetrics(ReaderIconRole role, int dpi) {
+    int glyph = DpiScaleByDpi(dpi, role == ReaderIconRole::View ? kReaderViewIconDip : kReaderIconDip);
+    int space = DpiScaleByDpi(dpi, kReaderTargetDip) - glyph;
+    int before = space / 2;
+    int after = space - before;
+    return {glyph, {before, after, after, before}};
+}
+
 const Color* CtrlPalette(CtrlSurface surface) {
     GuiColorsInitIfNeeded();
     switch (surface) {
