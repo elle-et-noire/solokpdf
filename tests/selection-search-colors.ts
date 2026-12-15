@@ -42,6 +42,11 @@ async function check(query: string): Promise<void> {
     }
     const matches = Number(/matches=(\d+)/.exec(state)?.[1] ?? 0);
     if (matches < (query === "Selected" ? 2 : 1) || !/busy=0/.test(state)) throw new Error(`find not ready: ${state}`);
+    if (query === "Selected") {
+      // Activate the first match before selecting the same word.
+      const [code, result] = await client.request(ControlCommand.TestGoToFindMatch, [query, query]);
+      if (code !== 0) throw new Error(`could not activate first match: ${result}`);
+    }
     await client.seedTextSelection(1, 0, 8);
     const selection = String((await client.request(ControlCommand.TestSelectionVars, ["${selection}"]))[1] ?? "");
     if (!/^expanded=Selected$/m.test(selection)) throw new Error(`unexpected selection ${selection}`);
@@ -59,13 +64,15 @@ async function check(query: string): Promise<void> {
     const bottom = top + Number(match[4]) + 4;
     repaintWindow(canvas);
     let selected = 0,
-      search = 0;
+      search = 0,
+      outline = 0;
     const deadline = Date.now() + 8000 * SLOW_BUILD_FACTOR;
     while (Date.now() < deadline) {
       if (!captureWindowToPng(canvas, shot)) throw new Error("capture failed");
       const image = loadPng(shot);
-      selected = search = 0;
-      for (let y = 0; y < image.h; y++)
+      selected = search = outline = 0;
+      for (let y = 0; y < image.h; y++) {
+        let edge = 0;
         for (let x = 0; x < image.w; x++) {
           const [r, g, b] = pngPixel(image, x, y);
           const inside = x >= left && x < right && y >= top && y < bottom;
@@ -78,12 +85,33 @@ async function check(query: string): Promise<void> {
           )
             selected++;
           if (!inside && r > 240 && g > 150 && b >= 120 && b <= 135) search++;
+          // A straight black edge, with a white edge next to it, stays visible over the selection.
+          if (
+            query === "Selected" &&
+            x >= left &&
+            x < right &&
+            Math.min(Math.abs(y - top), Math.abs(y - bottom)) <= 5 &&
+            r === 0 &&
+            g === 0 &&
+            b === 0
+          ) {
+            const white = (dy: number) =>
+              pngPixel(image, x, y + dy)
+                .slice(0, 3)
+                .every((c) => c === 255);
+            edge = white(-1) || white(1) ? edge + 1 : 0;
+            outline = Math.max(outline, edge);
+          } else {
+            edge = 0;
+          }
         }
-      if (selected > 10 && search > 10) break;
+      }
+      if (selected > 10 && search > 10 && (query !== "Selected" || outline > 10)) break;
       await sleep(50);
     }
-    if (selected <= 10 || search <= 10) throw new Error(`${query}: selected=${selected} search=${search}`);
-    console.log(`${query}: selected=${selected} search=${search}`);
+    const summary = `${query}: selected=${selected} search=${search} outline=${outline}`;
+    if (selected <= 10 || search <= 10 || (query === "Selected" && outline <= 10)) throw new Error(summary);
+    console.log(summary);
   } finally {
     client.close();
     await killAndWait(proc);

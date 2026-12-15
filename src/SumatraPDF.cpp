@@ -1674,6 +1674,10 @@ void ControllerCallbackHandler::PageNoChanged(DocController* ctrl, int pageNo) {
             UpdateToolbarPageText(win, win->ctrl->PageCount(), true);
         }
         UpdateTabPageText(win->CurrentTab());
+#if defined(SOLOKPDF_PDFIUM)
+        TempStr pageLabel = ctrl->GetPageLabeTemp(pageNo);
+        AnnounceWindowStatus(win->frameRoot, fmt(Tr("Page %s").s, pageLabel), StrL("Page"));
+#endif
     }
 
     // Markdown multi-file: each .md is a "page". Keep tab path/title/tooltip and
@@ -3598,6 +3602,13 @@ static void SetTabLoadError(WindowTab* tab, Str path) {
     logf("SetTabLoadError: '%s': %s\n", path, tab->loadErrorReason);
     // the tab title paints in red while in error state
     UpdateTabIsError(tab);
+#if defined(SOLOKPDF_PDFIUM)
+    if (IsCurrentTab(tab->win, tab)) {
+        Str name = path::GetBaseNameTemp(path);
+        AnnounceWindowStatus(tab->win->frameRoot, fmt(Tr("Error loading %s: %s").s, name, tab->loadErrorReason),
+                             StrL("Document load"));
+    }
+#endif
 }
 
 static void ShowFileNotFound(MainWindow* win, Str path, bool noSavePrefs, bool showWin) {
@@ -3605,6 +3616,9 @@ static void ShowFileNotFound(MainWindow* win, Str path, bool noSavePrefs, bool s
     nargs.win = win;
     nargs.warning = true;
     nargs.msg = fmt(Tr("File %s not found").s, path);
+#if defined(SOLOKPDF_PDFIUM)
+    AnnounceWindowStatus(win->frameRoot, nargs.msg, StrL("Document load"));
+#endif
     nargs.plainText = true; // `path` is not ours, don't parse it as tip markup
     ShowNotification(nargs);
     LoadDocumentMarkNotExist(win, path, noSavePrefs, showWin);
@@ -3677,6 +3691,9 @@ void ShowErrorLoadingNotification(MainWindow* win, Str path, bool noSavePrefs, b
     nargs.plainText = true;
     nargs.warning = true;
     nargs.timeoutMs = 1000 * 5;
+#if defined(SOLOKPDF_PDFIUM)
+    AnnounceWindowStatus(win->frameRoot, nargs.msg, StrL("Document load"));
+#endif
     ShowNotification(nargs);
     LoadDocumentMarkNotExist(win, path, noSavePrefs, showWin);
 }
@@ -3847,6 +3864,12 @@ MainWindow* LoadDocumentFinish(LoadArgs* args) {
         file::DeleteZoneIdentifier(fullPath);
     }
 
+#if defined(SOLOKPDF_PDFIUM)
+    if (!lazyLoad && currTab->ctrl) {
+        AnnounceWindowStatus(win->frameRoot, fmt(Tr("Opened %s").s, path::GetBaseNameTemp(fullPath)),
+                             StrL("Document load"));
+    }
+#endif
     return win;
 }
 
@@ -5366,23 +5389,29 @@ bool CommitTabInput(WindowTab* tab) {
     return same();
 }
 
-static void ShowSavedAnnotationsNotification(HWND hwndParent, Str path) {
+static void ShowSavedAnnotationsNotification(MainWindow* win, Str path) {
     str::Builder msg;
     msg.Append(fmt(Tr("Saved annotations to '%s'").s, path));
     NotificationCreateArgs nargs;
-    nargs.hwndParent = hwndParent;
+    nargs.hwndParent = win->hwndCanvas;
     nargs.font = GetDefaultGuiFont();
     nargs.timeoutMs = 5000;
     nargs.msg = ToStr(msg);
     nargs.plainText = true; // `path` is not ours, don't parse it as tip markup
+#if defined(SOLOKPDF_PDFIUM)
+    AnnounceWindowStatus(win->frameRoot, nargs.msg, StrL("Save annotations"));
+#endif
     ShowNotification(nargs);
 }
 
-static void ShowSavedAnnotationsFailedNotification(HWND hwndParent, Str path, Str mupdfErr) {
+static void ShowSavedAnnotationsFailedNotification(MainWindow* win, Str path, Str mupdfErr) {
     str::Builder msg;
     msg.Append(fmt(Tr("Failed to save '%s': %s").s, path, mupdfErr));
+#if defined(SOLOKPDF_PDFIUM)
+    AnnounceWindowStatus(win->frameRoot, ToStr(msg), StrL("Save annotations"));
+#endif
     // both `path` and the mupdf error come from the document, so no markup
-    ShowPlainWarningNotification(hwndParent, ToStr(msg), 0);
+    ShowPlainWarningNotification(win->hwndCanvas, ToStr(msg), 0);
 }
 
 struct ShowErrorData {
@@ -5396,7 +5425,7 @@ static void ShowSaveAnnotationError(ShowErrorData* d, Str err) {
     if (!win) {
         return;
     }
-    ShowSavedAnnotationsFailedNotification(win->hwndCanvas, d->path, err);
+    ShowSavedAnnotationsFailedNotification(win, d->path, err);
 }
 
 bool SaveAnnotationsToExistingFile(WindowTab* tab) {
@@ -5433,7 +5462,7 @@ bool SaveAnnotationsToExistingFile(WindowTab* tab) {
         return false;
     }
     MarkSavedForAutoReload(tab);
-    ShowSavedAnnotationsNotification(win->hwndCanvas, path);
+    ShowSavedAnnotationsNotification(win, path);
 
     ReloadDocument(win, false);
     return true;
@@ -5594,7 +5623,7 @@ bool SaveAnnotationsToMaybeNewPdfFile(WindowTab* tab) {
     args.forceReuse = true;
     LoadDocument(&args);
 
-    ShowSavedAnnotationsNotification(win->hwndCanvas, newPath);
+    ShowSavedAnnotationsNotification(win, newPath);
     if (sel.valid) {
         Annotation* match = FindMatchingAnnotation(tab, sel);
         SetSelectedAnnotation(tab, match);
@@ -9267,7 +9296,7 @@ static void OnFrameKeyEsc(MainWindow* win) {
     // FindBarWnd::OnKeyDown (e.g. after closing the F1 help window, which
     // activates the frame instead of the find field).
     if (IsFindUIVisible(win)) {
-        HideFindBar(win);
+        DismissFindFromUser(win);
         return;
     }
     if (ReadingAutoScrollIsOn(win)) {
@@ -9639,6 +9668,8 @@ void SetTocVisibility(MainWindow* win, bool visible, SidebarResizeFrame resizeFr
     } else if (win->windowMode == WindowMode::Presentation) {
         tab->showTocPresentation = visible;
     }
+
+    visible |= PropertiesDockVisible(win);
 
     // the sidebar going away takes the focus with it
     if (!visible && SidebarPanelHasFocus(panel)) {
@@ -12461,7 +12492,7 @@ static LRESULT FrameOnCommand(MainWindow* win, HWND hwnd, UINT msg, WPARAM wp, L
             break;
 
         case CmdCloseFindBar:
-            HideFindBar(win);
+            DismissFindFromUser(win);
             break;
 
         case CmdCloseNotification:
@@ -12590,6 +12621,11 @@ static LRESULT FrameOnCommand(MainWindow* win, HWND hwnd, UINT msg, WPARAM wp, L
             break;
 
         case CmdProperties: {
+#if defined(SOLOKPDF_PDFIUM)
+            if (PropertiesDockVisible(win)) {
+                ClosePropertiesDock(win);
+            }
+#endif
             ShowProperties(win->hwndFrame, win->ctrl);
             break;
         }

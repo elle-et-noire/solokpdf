@@ -870,7 +870,7 @@ void FindWindowWnd::OnGetMinMaxInfo(WindowBase::GetMinMaxInfoEvent* ev) {
 
 void FindWindowWnd::OnClose(WindowBase::CloseEvent* /*ev*/) {
     // the caption close button hides the bar instead of destroying it
-    HideFindWindow(win);
+    DismissFindFromUser(win);
     // WmEvent.didHandle defaults true -> skip WindowBase::Destroy()
 }
 
@@ -902,7 +902,7 @@ void FindWindowWnd::OnKeyDown(KeyEvent* ev) {
             if (historyDropped) {
                 break;
             }
-            HideFindWindow(win);
+            DismissFindFromUser(win);
             ev->didHandle = true;
             break;
 #if defined(SOLOKPDF_PDFIUM)

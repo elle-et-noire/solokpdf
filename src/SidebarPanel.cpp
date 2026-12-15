@@ -29,6 +29,7 @@
 #include "Translations.h"
 #include "Theme.h"
 #include "DarkMode.h"
+#include "Notifications.h"
 #include "SvgIcons.h"
 #include "Favorites.h"
 #include "Commands.h"
@@ -38,6 +39,7 @@
 #include "SignatureUI.h"
 #include "LayersUI.h"
 #include "AnnotFilterToolbar.h"
+#include "DocumentProperties.h"
 #include "SidebarPanel.h"
 
 constexpr int kViewIconDx = 16;
@@ -188,7 +190,7 @@ bool IsSidebarViewAvailable(MainWindow* win, SidebarView v) {
 
 SidebarPanel* SidebarPanelShowing(MainWindow* win, SidebarView v) {
     SidebarPanel* p = win->sidebarPanel;
-    if (p && win->uiState.sidebarVisible && p->view == v) {
+    if (p && win->uiState.sidebarVisible && p->view == v && !PropertiesDockVisible(win)) {
         return p;
     }
     return nullptr;
@@ -243,15 +245,91 @@ void ApplySidebarPanels(MainWindow* win) {
     SetTocVisibility(win, RequestedVisible(win));
 }
 
+bool PropertiesDockVisible(MainWindow* win) {
+    if (!win->sidebarPanel || !win->sidebarPanel->propertiesDocked || !win->ctrl || win->InPresentation()) {
+        return false;
+    }
+    WindowTab* tab = win->CurrentTab();
+    return tab && tab->ctrl == win->ctrl;
+}
+
+bool ShowPropertiesDock(MainWindow* win) {
+    auto* p = win->sidebarPanel;
+    if (!p || !win->IsDocLoaded() || win->InPresentation()) {
+        return false;
+    }
+    if (!p->propertiesEdit) {
+        Edit::CreateArgs args;
+        args.parent = p->hwnd;
+        args.isMultiLine = true;
+        args.isRtl = IsUIRtl();
+        args.font = GetDefaultGuiFont();
+        auto* edit = new Edit();
+        if (!edit->Create(args)) {
+            delete edit;
+            return false;
+        }
+        SendMessageW(edit->hwnd, EM_SETREADONLY, TRUE, 0);
+        HwndSetUiaName(edit->hwnd, Tr("Document Properties"));
+        p->propertiesEdit = edit;
+        p->propertiesLayout = PadSidebarTree(edit, p->hwnd);
+    }
+    p->propertiesDocked = true;
+    SetTocVisibility(win, RequestedVisible(win), SidebarResizeFrame::Adjust);
+    FocusSidebarPanel(p);
+    return true;
+}
+
+bool ClosePropertiesDock(MainWindow* win) {
+    auto* p = win->sidebarPanel;
+    if (!p || !p->propertiesDocked) {
+        return false;
+    }
+    bool hadFocus = SidebarPanelHasFocus(p);
+    p->propertiesDocked = false;
+    SetTocVisibility(win, RequestedVisible(win), SidebarResizeFrame::Adjust);
+    if (hadFocus) {
+        HwndSetFocus(win->hwndFrame);
+    }
+    return true;
+}
+
+#if defined(SOLOKPDF_PDFIUM)
+static Str UnavailableViewReason(MainWindow* win, SidebarView v) {
+    if (v == SidebarView::Favorites) {
+        return Tr("Favorites are unavailable with the current permissions");
+    }
+    if (!win->IsDocLoaded()) {
+        return Tr("Open a document first");
+    }
+    switch (v) {
+        case SidebarView::Bookmarks:
+            return Tr("This document has no outline");
+        case SidebarView::Signatures:
+            return Tr("This document has no signatures");
+        case SidebarView::Layers:
+            return Tr("This document has no layers");
+        case SidebarView::Annotations:
+            return Tr("Annotation tools are unavailable for this document");
+        default:
+            return Tr("Thumbnails are unavailable for this document");
+    }
+}
+#endif
+
 // Home without a tab shows only Favorites
 void ShowSidebarView(MainWindow* win, SidebarView v) {
     WindowTab* tab = win->CurrentTab();
     bool homeView = tab || v == SidebarView::Favorites;
     if (!homeView || !IsSidebarViewAvailable(win, v)) {
+#if defined(SOLOKPDF_PDFIUM)
+        ShowWarningNotification(win, UnavailableViewReason(win, v), kNotifDefaultTimeOut);
+#endif
         return;
     }
     SidebarPanel* p = win->sidebarPanel;
     if (!SidebarPanelShowing(win, v)) {
+        p->propertiesDocked = false;
         if (tab) {
             tab->sidebarView = v;
         }
@@ -272,6 +350,9 @@ bool IsSidebarShown(MainWindow* win) {
 }
 
 void ToggleSidebar(MainWindow* win) {
+    if (PropertiesDockVisible(win) && ClosePropertiesDock(win)) {
+        return;
+    }
     if (IsSidebarShown(win)) {
         SetTocVisibility(win, false, SidebarResizeFrame::Adjust);
         return;
@@ -288,6 +369,10 @@ static void OnViewClick(SidebarPanel* p, SidebarView v) {
     MainWindow* win = p->win;
     WindowTab* tab = win->CurrentTab();
     if (!tab || !IsSidebarViewAvailable(win, v)) {
+        return;
+    }
+    if (PropertiesDockVisible(win)) {
+        ShowSidebarView(win, v);
         return;
     }
     // the shown view's tab focuses it, as the other tabs do theirs
@@ -327,7 +412,8 @@ static void OnAnnotationsClick(SidebarPanel* p, VirtMouseEvent*) {
 static bool ShowsSearchBtn(SidebarPanel* p) {
     MainWindow* win = p->win;
     bool outline = p->view == SidebarView::Bookmarks && p->hosted;
-    return p->kind == SidebarPanelKind::Sidebar && outline && IsSidebarViewAvailable(win, SidebarView::Bookmarks);
+    return p->kind == SidebarPanelKind::Sidebar && !PropertiesDockVisible(win) && outline &&
+           IsSidebarViewAvailable(win, SidebarView::Bookmarks);
 }
 
 // Shows the Outline search field below the header, or hides it and clears
@@ -437,7 +523,7 @@ static void ShowSidebarHeaderMenu(SidebarPanel* p, Point screen) {
             if (IsSidebarViewAvailable(win, v)) {
                 int id = kSidebarFirstView + (int)v;
                 MenuAppendString(menu, ViewName(v), id);
-                MenuSetChecked(menu, id, v == view);
+                MenuSetChecked(menu, id, v == view && !PropertiesDockVisible(win));
             }
         }
     }
@@ -479,6 +565,9 @@ Point SidebarListMenuPos(VirtListBox* list, int row) {
 // where the keyboard goes in the panel: its tree, or the panel for thumbnails
 HWND SidebarPanelFocusHwnd(SidebarPanel* p) {
     MainWindow* win = p->win;
+    if (p->hosted && p->hosted == p->propertiesLayout) {
+        return p->propertiesEdit->hwnd;
+    }
     switch (p->view) {
         case SidebarView::Bookmarks:
             return win->tocTreeView->FocusHwnd();
@@ -507,6 +596,9 @@ void FocusSidebarPanel(SidebarPanel* p) {
         return;
     }
     HwndSetFocus(SidebarPanelFocusHwnd(p));
+    if (p->hosted && p->hosted == p->propertiesLayout) {
+        return;
+    }
     if (p->view == SidebarView::Thumbnails && p->root) {
         p->root->SetFocus(p->win->pageThumbs);
     }
@@ -701,7 +793,7 @@ static void UpdateViewIcons(SidebarPanel* p, int dpi) {
         VirtIconButton* b = p->viewBtns[i];
         SidebarView v = (SidebarView)i;
         StyleHeaderIcon(b, Str(ViewIcon(v)), dpi);
-        b->isSelected = p->view == v && p->hosted;
+        b->isSelected = p->view == v && p->hosted && p->hosted != p->propertiesLayout;
         b->isToggle = true;
         b->SetIsEnabled(IsSidebarViewAvailable(p->win, v));
         if (IsDocumentOnlyView(v)) {
@@ -782,12 +874,32 @@ void DeleteSidebarPanel(SidebarPanel* p) {
     p->layout->children[1].layout = p->noView;
     delete p->layout;
     delete p->root;
+    delete p->propertiesLayout;
     delete p;
 }
 
 static void HostView(SidebarPanel* p, ILayout* view) {
     p->hosted = view;
     p->layout->children[1].layout = view ? view : p->noView;
+}
+
+static void UpdatePropertiesDock(SidebarPanel* p) {
+    auto* edit = p->propertiesEdit;
+    if (!edit) {
+        return;
+    }
+    bool show = p->hosted == p->propertiesLayout;
+    if (show) {
+        WindowTab* tab = p->win->CurrentTab();
+        if (p->propertiesDocId == 0 || p->propertiesDocId != tab->documentLoadId) {
+            p->propertiesDocId = tab->documentLoadId;
+            edit->SetText(DocumentPropertiesSummaryTemp(tab->ctrl));
+            EditSetCursorPos(edit, 0);
+        }
+        edit->SetColors(ThemeWindowTextColor(), ThemeWindowBackgroundColor());
+    }
+    ShowWindow(edit->hwnd, show ? SW_SHOWNA : SW_HIDE);
+    edit->SetIsVisible(show);
 }
 
 // shows a view's native controls in host, or hides them
@@ -818,7 +930,8 @@ void AttachSidebarViews(MainWindow* win) {
     if (favTabActive) {
         hostOf[(int)SidebarView::Favorites] = favTab;
     }
-    if (!hostOf[(int)side->view]) {
+    bool properties = PropertiesDockVisible(win);
+    if (!properties && !hostOf[(int)side->view]) {
         hostOf[(int)side->view] = side;
     }
     SidebarPanel* panels[] = {side, favTab};
@@ -827,8 +940,9 @@ void AttachSidebarViews(MainWindow* win) {
         if (hostOf[(int)p->view] == p) {
             view = ViewLayout(win, p->view);
         }
-        HostView(p, view);
+        HostView(p, properties && p == side ? side->propertiesLayout : view);
     }
+    UpdatePropertiesDock(side);
     // leaving the Outline hides its search: it starts hidden when shown again
     if (!hostOf[(int)SidebarView::Bookmarks]) {
         SetTocSearchShown(win, false);
@@ -901,6 +1015,13 @@ void UpdateSidebarPanelsDpi(MainWindow* win, int dpi) {
             continue;
         }
         UpdateViewIcons(p, dpi);
+        if (p->propertiesEdit) {
+            p->propertiesEdit->SetFont(GetDefaultGuiFont());
+            auto* padding = (Padding*)p->propertiesLayout;
+            int dx = DpiScaleByDpi(dpi, kSidebarPadX);
+            int dy = DpiScaleByDpi(dpi, kSidebarPadY);
+            padding->insets = Insets{dy, dx, 0, dx};
+        }
         // force a layout even if the panel's size in pixels is unchanged
         p->layout->lastBounds = {};
     }

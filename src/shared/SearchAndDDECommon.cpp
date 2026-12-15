@@ -1261,6 +1261,11 @@ void BrowserFindAllResultReceived(MainWindow* win, Str payload) {
     win->browserFindTotal = total;
     win->findCountHasSnippets = true;
     BrowserFindUpdateStatus(win, md, win->browserFindPageCurrent, total); // also refreshes the results list
+#if !defined(SUMATRA_NG)
+    if (!win->findDebouncePending) {
+        AnnounceFindCount(win, total, FindCountAccuracy::Exact);
+    }
+#endif
     // Enable/disable Find Next/Prev once we know whether any matches exist.
     ToolbarUpdateStateForWindow(win, false);
 }
@@ -2814,21 +2819,13 @@ bool FindFlushPendingSearch(MainWindow* win) {
 bool gIsStartup = false;
 StrVec gDdeOpenOnStartup;
 
-void PaintCurrentFindMatch(MainWindow* win, DisplayModel* dm, TextSearch* ts, PaintRef ctx) {
-    if (!ts || len(ts->result) == 0) {
-        return;
-    }
+static void PaintCurrentFindFill(PaintRef ctx, Rect clipRc, Vec<Rect>& currentRects) {
     u8 alpha = kSelectionDefaultAlpha;
     Color currentColor = ThemeCurrentSearchOverlay(alpha);
-    Rect clipRc = FindPaintClipRc(win, dm);
-    Vec<Rect> currentRects;
-    AppendTextSelScreenRects(dm, clipRc, &ts->result, currentRects);
-    if (len(currentRects) > 0) {
-        PaintTransparentRectangles(ctx, clipRc, currentRects, currentColor, alpha);
-    }
+    PaintTransparentRectangles(ctx, clipRc, currentRects, currentColor, alpha);
 }
 
-void PaintAllFindMatches(MainWindow* win, PaintRef ctx) {
+void PaintAllFindMatches(MainWindow* win, PaintRef ctx, Vec<Rect>& currentRects) {
     if (!win->IsDocLoaded() || !win->AsFixed()) {
         return;
     }
@@ -2851,16 +2848,15 @@ void PaintAllFindMatches(MainWindow* win, PaintRef ctx) {
         return;
     }
     TextSearch* ts = dm->textSearch;
+    Rect clipRc = FindPaintClipRc(win, dm);
     // After the find UI is closed, still highlight the active match so F3 /
     // FindNext navigation is visible (issue #5802). The full match list was
     // cleared on hide; only paint the current TextSearch hit.
-    if (!IsFindUIVisible(win)) {
-        PaintCurrentFindMatch(win, dm, ts, ctx);
-        return;
-    }
-    if (!win->findCountValid && len(win->findMatches) == 0) {
-        // count still running: at least highlight the current match
-        PaintCurrentFindMatch(win, dm, ts, ctx);
+    if (!IsFindUIVisible(win) || (!win->findCountValid && len(win->findMatches) == 0)) {
+        if (ts) {
+            AppendTextSelScreenRects(dm, clipRc, &ts->result, currentRects);
+        }
+        PaintCurrentFindFill(ctx, clipRc, currentRects);
         return;
     }
     if (len(win->findMatches) == 0) {
@@ -2884,12 +2880,7 @@ void PaintAllFindMatches(MainWindow* win, PaintRef ctx) {
         currentKey = MatchKey(ts->startPage, ts->startGlyph);
     }
 
-    u8 alpha = kSelectionDefaultAlpha;
-    Color currentColor = ThemeCurrentSearchOverlay(alpha);
-
-    Rect clipRc = FindPaintClipRc(win, dm);
     Vec<Rect> otherRects;
-    Vec<Rect> currentRects;
     Vec<FindMatchPaintPageRect>& positions = gFindMatchPaintCache.positions;
     for (int i = 0; i < len(gFindMatchPaintCache.entries); i++) {
         const FindMatchPaintRects& entry = gFindMatchPaintCache.entries[i];
@@ -2905,9 +2896,7 @@ void PaintAllFindMatches(MainWindow* win, PaintRef ctx) {
     if (len(currentRects) == 0 && ts && len(ts->result) > 0) {
         AppendTextSelScreenRects(dm, clipRc, &ts->result, currentRects);
     }
-    if (len(currentRects) > 0) {
-        PaintTransparentRectangles(ctx, clipRc, currentRects, currentColor, alpha);
-    }
+    PaintCurrentFindFill(ctx, clipRc, currentRects);
 }
 
 void PaintForwardSearchMark(MainWindow* win, PaintRef ctx) {

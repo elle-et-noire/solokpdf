@@ -15,8 +15,13 @@ The sidebar on the left shows one view at a time: the document's Outline, page T
 - Press `Ctrl + Shift + B` or click the toolbar's sidebar button.
 - Click a view icon at the top of the sidebar to switch views. Running the command of the view on show (`F12` for the Outline) closes the sidebar.
 - Right-click the sidebar header to switch views, set the view's options or turn on **Auto-hide Sidebar** (also in **View → Window Layout**).
+- If a shortcut requests an unavailable view, a notification explains why.
 - Drag the sidebar's edge to resize it. In a narrow window it narrows to leave the document room, and gets your width back when the window grows.
 - **Settings → Toolbar and sidebar → Compact Reader Lists** fits more Outline and Find results on screen.
+
+## Dock document properties
+
+Press `Ctrl + D` and choose **Dock in Sidebar** to follow the active document. Select and copy any of the displayed properties. Press `Ctrl + D` again to open the floating window with details such as fonts and certificates.
 
 ## Use the outline
 

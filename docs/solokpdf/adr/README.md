@@ -59,6 +59,7 @@ SolokPDF Win32 版のエンジンの役割分担、文書の所有権、互換�
 | [ADR-050 キーはフォーカス中の領域から処理する](050-route-keys-by-focus.md)                                     | Proposed   |
 | [ADR-051 テーマの色とアプリの表示設定を別々に適用する](051-separate-theme-and-layout-preferences.md)           | Proposed   |
 | [ADR-052 AI Chat の選択と引用を PDF の版に結び付ける](052-bind-chat-excerpts-to-pdf-versions.md)               | Proposed   |
+| [ADR-053 ドックした Properties は現在の文書に追従する](053-follow-active-document-in-properties-dock.md)       | Proposed   |
 
 既存判断の根拠、見送り理由、検証結果と残件は[設計判断の棚卸し](inventory.md)を参照してください。
 

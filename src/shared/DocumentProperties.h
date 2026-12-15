@@ -20,4 +20,5 @@ bool IsPropertiesDialogVisible();
 gpui::El* PropertiesDialogBuild(MainWindow* win, gpui::Ctx* cx);
 TempStr PropertiesDialogButtonsTemp(int* exitCodeOut);
 TempStr DocumentPropertiesTextTemp(DocController* ctrl);
+TempStr DocumentPropertiesSummaryTemp(DocController* ctrl);
 TempStr PropertiesDialogTextTemp(int* exitCodeOut);

@@ -3330,7 +3330,8 @@ static bool DrawDocument(MainWindow* win, HDC hdc, Rect rcArea) {
     // so it isn't drawn twice; PaintAllFindMatches no-ops unless actively
     // searching). Using "else if" here hid the normal selection highlight
     // when all-match painting was on (issue #5737).
-    PaintAllFindMatches(win, &gfx);
+    Vec<Rect> currentFindRects;
+    PaintAllFindMatches(win, &gfx, currentFindRects);
     if (win->showSelection) {
         PaintSelection(win, &gfx);
     }
@@ -3342,6 +3343,24 @@ static bool DrawDocument(MainWindow* win, HDC hdc, Rect rcArea) {
     ReadingBarPaint(win, &gfx);
     PaintSignatureMarks(win, &gfx);
     PaintMeasurement(win, &gfx);
+
+#if defined(SOLOKPDF_PDFIUM)
+    // Draw both edges over the paper overlays so the current hit survives a selection.
+    if (len(currentFindRects) > 0) {
+        int edge = DpiScaleByDpi(DpiGetForHwnd(win->hwndCanvas), 1);
+        bool highContrast = ThemeUsesHighContrastColors();
+        Color outer = highContrast ? ThemeWindowBackgroundColor() : MkRgb(255, 255, 255);
+        Color inner = highContrast ? ThemeWindowTextColor() : MkRgb(0, 0, 0);
+        gfx.PushClip(win->canvasRc);
+        for (Rect r : currentFindRects) {
+            r.Inflate(edge * 2, edge * 2);
+            gfx.DrawRect(r, inner, edge);
+            r.Inflate(edge, edge);
+            gfx.DrawRect(r, outer, edge);
+        }
+        gfx.PopClip();
+    }
+#endif
 
     if (win->fwdSearchMark.show) {
         PaintForwardSearchMark(win, &gfx);

@@ -337,10 +337,7 @@ void VirtUiaSource::Activate(const VirtUiaNode& node) {
     w->UiaActivate();
 }
 
-static bool VirtUiaGetObject(VirtRoot* root, WPARAM wp, LPARAM lp, LRESULT& res) {
-    if ((LONG)lp != UiaRootObjectId) {
-        return false;
-    }
+static VirtUiaRootProvider* UiaProviderForRoot(VirtRoot* root) {
     EnableVirtUia(root);
     VirtUiaSource* src = root->uia;
     if (!src->provider) {
@@ -348,7 +345,14 @@ static bool VirtUiaGetObject(VirtRoot* root, WPARAM wp, LPARAM lp, LRESULT& res)
         src->provider->src = src;
         src->provider->hwnd = root->hwnd;
     }
-    res = UiaReturnRawElementProvider(root->hwnd, wp, lp, src->provider);
+    return src->provider;
+}
+
+static bool VirtUiaGetObject(VirtRoot* root, WPARAM wp, LPARAM lp, LRESULT& res) {
+    if ((LONG)lp != UiaRootObjectId) {
+        return false;
+    }
+    res = UiaReturnRawElementProvider(root->hwnd, wp, lp, UiaProviderForRoot(root));
     return true;
 }
 
@@ -361,6 +365,27 @@ void InitVirtUia() {
     gVirtUiaGetObject = VirtUiaGetObject;
     gVirtUiaFree = VirtUiaFree;
     gHwndSetUiaName = HwndSetUiaNameImpl;
+}
+
+// Report a completed operation without moving keyboard focus.
+void AnnounceWindowStatus(VirtRoot* root, Str message, Str activity) {
+    if (!root || !IsWindowVisible(root->hwnd) || !UiaClientsAreListening()) {
+        return;
+    }
+    auto uia = GetModuleHandleW(L"UIAutomationCore.dll");
+    auto raise = (decltype(&UiaRaiseNotificationEvent))GetProcAddress(uia, "UiaRaiseNotificationEvent");
+    if (!raise) {
+        return;
+    }
+    WStr text = ToWStrTemp(message);
+    WStr id = ToWStrTemp(activity);
+    BSTR display = SysAllocStringLen(text.s, len(text));
+    BSTR source = SysAllocStringLen(id.s, len(id));
+    if (display && source) {
+        raise(UiaProviderForRoot(root), NotificationKind_Other, NotificationProcessing_MostRecent, display, source);
+    }
+    SysFreeString(display);
+    SysFreeString(source);
 }
 
 // gives the root's controls their elements from `src`, which the root owns

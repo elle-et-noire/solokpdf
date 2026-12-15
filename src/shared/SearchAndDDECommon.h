@@ -159,6 +159,11 @@ Str HandleCmdCommand(HWND hwnd, Str cmd, bool* ack);
 Str HandleOpenCmd(Str cmd, bool* ack);
 void FindDebounceStop(MainWindow* win);
 void BrowserFindStatusShown(MainWindow* win);
+enum class FindCountAccuracy {
+    Exact,
+    AtLeast
+};
+void AnnounceFindCount(MainWindow* win, int count, FindCountAccuracy accuracy);
 TempStr FindPagesEditTextTemp(MainWindow* win);
 
 // what find marks are painted on: GDI+ in orig, gpui in ng
@@ -168,5 +173,3 @@ using PaintRef = gpui::PaintCtx*;
 using PaintRef = Gfx*;
 #endif
 Rect FindPaintClipRc(MainWindow* win, DisplayModel* dm);
-
-void PaintCurrentFindMatch(MainWindow* win, DisplayModel* dm, TextSearch* ts, PaintRef ctx);

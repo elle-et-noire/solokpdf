@@ -61,7 +61,8 @@ void ShowForwardSearchResult(MainWindow* win, Str fileName, int line, int col, i
 void ShowLinkDestHighlight(MainWindow* win, int pageNo, RectF dest);
 void PaintForwardSearchMark(MainWindow* win, Gfx* gfx);
 TempStr LinkDestHighlightResultTemp(int* exitCodeOut);
-void PaintAllFindMatches(MainWindow* win, Gfx* gfx);
+void PaintAllFindMatches(MainWindow* win, Gfx* gfx, Vec<Rect>& currentRects);
+void DismissFindFromUser(MainWindow* win);
 void InvalidateFindMatchPaintCache();
 
 void FindPrev(MainWindow* win);

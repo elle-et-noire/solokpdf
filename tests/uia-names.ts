@@ -9,18 +9,21 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { waitForHome } from "./control.ts";
 import {
+  APP_NAME,
   cmdId,
   makeMinimalPdf,
   makePdf,
   ROOT,
   runStandalone,
   SETTINGS_FILE,
+  SLOW_BUILD_FACTOR,
   tmpPath,
   USE_NG,
   vcvarsPath,
   writeAppdata,
 } from "./util.ts";
 import { killAndWait, launchControlled, sendCommandSync, waitToolWindow } from "./win-automation.ts";
+import { enumChildWindows, getClassName, getControlText, isWindowVisible, sleep } from "./winapi.ts";
 
 const kTag = "uia-names";
 // UIA control type ids a screen reader announces by name (UIAutomationClient.h)
@@ -95,6 +98,77 @@ function check(state: string, hwnd: number, want: string[]): void {
   console.log(`${kTag}: ${state}: ${elems.length} elements named`);
 }
 
+async function checkPageAnnouncement(frame: number): Promise<void> {
+  const observer = Bun.spawn([gClient, String(frame), "--observe-page"], { stdout: "pipe" });
+  try {
+    const { value } = await observer.stdout.getReader().read();
+    if (!value || new TextDecoder().decode(value).trim() !== "READY") throw new Error("UIA listener did not start");
+    sendCommandSync(frame, cmdId("CmdGoToNextPage"));
+    if ((await observer.exited) !== 0) throw new Error("Page 2 UIA notification was not received");
+    sendCommandSync(frame, cmdId("CmdGoToPrevPage"));
+  } finally {
+    if (observer.exitCode === null) observer.kill();
+  }
+}
+
+async function waitForDock(frame: number, name: string): Promise<number> {
+  const deadline = Date.now() + 5000 * SLOW_BUILD_FACTOR;
+  do {
+    let edit = 0;
+    enumChildWindows(frame, (hwnd) => {
+      if (isWindowVisible(hwnd) && getClassName(hwnd) === "Edit" && getControlText(hwnd).includes(`Title: ${name}`)) {
+        edit = hwnd;
+        return false;
+      }
+      return true;
+    });
+    if (edit) return edit;
+    await sleep(40);
+  } while (Date.now() < deadline);
+  throw new Error(`Properties dock did not show ${name}`);
+}
+
+async function checkPropertiesDock(): Promise<void> {
+  const appdata = writeAppdata("uia-properties-dock", "RestoreSession = false\nShowToc = false\n");
+  const titles = ["First report", "Second report"];
+  const paths = titles.map((title) => {
+    const file = join(appdata, `${title}.pdf`);
+    writeFileSync(file, makeMinimalPdf(title));
+    return file;
+  });
+  const { proc, client, frame } = await launchControlled(["-appdata", appdata, ...paths]);
+  try {
+    await client.waitForRenderIdle();
+    const { count } = await client.selectTab();
+    await client.selectTab(count - 2);
+    await client.waitForRenderIdle();
+    sendCommandSync(frame, cmdId("CmdProperties"));
+    const opts = { title: "Document Properties" };
+    const floating = await waitToolWindow(client, proc.pid!, "properties", opts);
+    if (!floating) throw new Error("Document Properties window did not open");
+    const invoked = await Bun.spawn([gClient, String(floating), "Dock in Sidebar"]).exited;
+    if (invoked) throw new Error("Dock in Sidebar could not be invoked through UI Automation");
+    const edit = await waitForDock(frame, titles[0]!);
+    check("docked properties", frame, ["Document Properties"]);
+    if (isWindowVisible(floating)) throw new Error("Floating Properties stayed open after docking");
+    await client.selectTab(count - 1);
+    await client.waitForRenderIdle();
+    if ((await waitForDock(frame, titles[1]!)) !== edit) throw new Error("Switching tabs replaced the dock control");
+    const text = getControlText(edit);
+    for (const field of ["Number of Pages:", "File Size:", "Encrypted: No", "Signed: No"]) {
+      if (!text.includes(field)) throw new Error(`Properties dock is missing ${field}`);
+    }
+    sendCommandSync(frame, cmdId("CmdProperties"));
+    if (!(await waitToolWindow(client, proc.pid!, "properties", opts)) || isWindowVisible(edit)) {
+      throw new Error("Properties did not switch back to the floating window");
+    }
+  } finally {
+    await client.quit().catch(() => {});
+    client.close();
+    await killAndWait(proc);
+  }
+}
+
 export async function testit(): Promise<void> {
   if (USE_NG || process.platform !== "win32") return;
   if (!Bun.which("cl") && !vcvarsPath()) {
@@ -131,9 +205,18 @@ export async function testit(): Promise<void> {
   // a document with the Outline and the find bar, then Annotations and AI Chat
   {
     // -zoom shows a notification
-    const { proc, client, frame } = await launchControlled(["-appdata", appdata, "-zoom", "100", pdf]);
+    const { proc, client, frame } = await launchControlled([
+      "-appdata",
+      appdata,
+      "-view",
+      "single page",
+      "-zoom",
+      "fit page",
+      pdf,
+    ]);
     try {
       await client.waitForRenderIdle();
+      if (APP_NAME === "SolokPDF") await checkPageAnnouncement(frame);
       sendCommandSync(frame, cmdId("CmdFindFirst"));
       check("document", frame, [
         "Find",
@@ -177,6 +260,7 @@ export async function testit(): Promise<void> {
       await killAndWait(proc);
     }
   }
+  if (APP_NAME === "SolokPDF") await checkPropertiesDock();
   if (failures.length) throw new Error(`${kTag}: ${failures.join("\n\n")}`);
 }
 

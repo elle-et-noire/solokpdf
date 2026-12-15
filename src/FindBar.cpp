@@ -528,7 +528,7 @@ void FindBarWnd::OnKeyDown(KeyEvent* ev) {
             if (CbIsDropped(edit)) {
                 break;
             }
-            HideFindBar(win);
+            DismissFindFromUser(win);
             ev->didHandle = true;
             break;
 #if defined(SOLOKPDF_PDFIUM)

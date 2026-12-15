@@ -18,7 +18,7 @@ Find text in a document, list every match in the Find window, and send selected 
 - `Alt + Down` opens the search history, `Alt + Up` closes it.
 - `Esc` closes an open search-history list first, then the bar. The bar's close button also returns focus to the control you used before Find, if it is still available.
 
-Matches are painted in `SearchMatchColor` and the current one in `CurrentSearchMatchColor`; see [Themes](Themes.md#make-your-own-theme).
+Matches use `SearchMatchColor` and the current one uses `CurrentSearchMatchColor`. The current match also has an outline that stays visible over selected text. [Themes](Themes.md#make-your-own-theme)
 
 ## Use the Find window
 

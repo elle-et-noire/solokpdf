@@ -10,6 +10,8 @@
 #include "gui/UIModels.h"
 #include "gui/Layout.h"
 #include "gui/win/WinGui.h"
+#include "gui/Gfx.h"
+#include "gui/VirtCtrl.h"
 
 #include "Settings.h"
 #include "DisplayMode.h"
@@ -38,6 +40,7 @@
 #include "Favorites.h"
 #include "Translations.h"
 #include "Version.h"
+#include "VirtUia.h"
 #include "SearchAndDDE.h"
 #include "SearchAndDDECommon.h"
 
@@ -191,6 +194,31 @@ void FindCountShown(MainWindow* win) {
     // Enable/disable Find Next/Prev once we know whether any matches exist.
     ToolbarUpdateStateForWindow(win, false);
     ScheduleRepaint(win, 0);
+    if (IsFindUIVisible(win) && !win->findDebouncePending) {
+        auto accuracy = win->findCountCapped ? FindCountAccuracy::AtLeast : FindCountAccuracy::Exact;
+        AnnounceFindCount(win, len(win->findCountPositions), accuracy);
+    }
+}
+
+void AnnounceFindCount(MainWindow* win, int count, FindCountAccuracy accuracy) {
+    Str status = Tr("No matches found");
+    if (count == 1) {
+        status = Tr("1 match found");
+    } else if (count > 1) {
+        status =
+            fmt(accuracy == FindCountAccuracy::AtLeast ? Tr("At least %d matches found").s : Tr("%d matches found").s,
+                count);
+    }
+    AnnounceWindowStatus(win->frameRoot, status, StrL("Find"));
+}
+
+void DismissFindFromUser(MainWindow* win) {
+    bool counting = win->findDebouncePending || win->findCountThread ||
+                    (BrowserFindCtrl(win) && HasFindText(win) && win->browserFindTotal < 0);
+    if (counting && IsFindUIVisible(win)) {
+        AnnounceWindowStatus(win->frameRoot, Tr("Search canceled"), StrL("Find"));
+    }
+    HideFindBar(win);
 }
 
 // the find controls repaint themselves

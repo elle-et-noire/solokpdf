@@ -45,3 +45,4 @@ struct VirtUiaSource {
 void InitVirtUia();
 void EnableVirtUia(VirtRoot* root, VirtUiaSource* src = nullptr);
 void CollectVirtUiaNodes(VirtUiaSource* src, Vec<VirtUiaNode>& out);
+void AnnounceWindowStatus(VirtRoot* root, Str message, Str activity);

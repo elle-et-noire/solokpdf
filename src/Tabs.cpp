@@ -39,6 +39,7 @@
 #include "Theme.h"
 #include "Translations.h"
 #include "HomePage.h"
+#include "SidebarPanel.h"
 #include "Tabs.h"
 #include "MenuDefs.h"
 #include "TabsCommon.h"
@@ -643,20 +644,21 @@ static NO_INLINE void VerifyWindowTab(MainWindow* win, WindowTab* tdata) {
     if (tdata->IsNonDocumentTab()) {
         return;
     }
-    bool expectedTocVisibility = tdata->showToc; // if not in presentation mode
+    bool expectedSidebar = tdata->showToc;
     if (win->InPresentation()) {
-        expectedTocVisibility = false; // WindowMode::PresentationBlack, WindowMode::PresentationWhite
+        expectedSidebar = false; // WindowMode::PresentationBlack, WindowMode::PresentationWhite
         if (win->windowMode == WindowMode::Presentation) {
-            expectedTocVisibility = tdata->showTocPresentation;
+            expectedSidebar = tdata->showTocPresentation;
         }
     }
+    expectedSidebar |= PropertiesDockVisible(win);
     // Heading TOC is generated after the document is shown. Until that finishes
     // the sidebar stays hidden (uiState.sidebarVisible) but the tab keeps the
     // caller's showToc preference so we can open it when headings arrive.
     bool sidebarVisible = win->uiState.sidebarVisible;
-    if (sidebarVisible != expectedTocVisibility) {
+    if (sidebarVisible != expectedSidebar) {
         bool headingPending = EngineMupdfHeadingTocPending(tdata->GetEngine());
-        bool okPendingHide = headingPending && expectedTocVisibility && !sidebarVisible;
+        bool okPendingHide = headingPending && expectedSidebar && !sidebarVisible;
         ReportDebugIf(!okPendingHide);
     }
     ReportIf(tdata->canvasRc != win->canvasRc);

@@ -18,6 +18,7 @@
 #include "Settings.h"
 #include "AppSettings.h"
 #include "DocProperties.h"
+#include "DisplayMode.h"
 #include "DocController.h"
 #include "EngineBase.h"
 #include "base/GuessFileType.h"
@@ -35,6 +36,8 @@
 #include "EutlTrust.h"
 #include "SumatraDialogs.h"
 #include "shared/PdfToolsCommon.h"
+#include "WindowTab.h"
+#include "SidebarPanel.h"
 
 #include <wincrypt.h>
 #include "DocumentProperties.h"
@@ -49,6 +52,32 @@ TempStr DocumentPropertiesTextTemp(DocController* ctrl) {
     str::Builder out;
     GetPropsText(ctrl, out);
     return ToStrTemp(out);
+}
+
+TempStr DocumentPropertiesSummaryTemp(DocController* ctrl) {
+    str::Builder out;
+    Props props;
+    GetAllProps(ctrl, props);
+    AppendProp(out, Tr("Title:"), GetPropValueTemp(props, DocProp::Title));
+    AppendProp(out, Tr("Author:"), GetPropValueTemp(props, DocProp::Author));
+    Str path = ctrl->GetFilePath();
+    DisplayModel* dm = ctrl->AsFixed();
+    EngineBase* engine = dm ? dm->GetEngine() : nullptr;
+    bool isPdf = engine && IsPdfPageEngine(engine->kind);
+    AppendDateProp(out, Tr("Created:"), GetPropValueTemp(props, DocProp::CreationDate), isPdf);
+    AppendDateProp(out, Tr("Modified:"), GetPropValueTemp(props, DocProp::ModificationDate), isPdf);
+    AppendProp(out, Tr("Number of Pages:"), fmt("%d", ctrl->PageCount()));
+    i64 size = file::GetSize(path);
+    if (size >= 0) {
+        AppendProp(out, Tr("File Size:"), FormatFileSizeTransTemp(size));
+    }
+    AppendProp(out, Tr("File:"), PathForDisplayTemp(path));
+    if (isPdf) {
+        bool encrypted = engine->isPasswordProtected || EngineMupdfIsEncrypted(engine);
+        AppendProp(out, Tr("Encrypted:"), encrypted ? Tr("Yes") : Tr("No"));
+        AppendProp(out, Tr("Signed:"), EngineHasPdfSignatures(engine) ? Tr("Yes") : Tr("No"));
+    }
+    return str::ReplaceTemp(ToStr(out), StrL("\n"), StrL("\r\n"));
 }
 
 struct PropertiesWnd : WindowBase {
@@ -145,6 +174,19 @@ void DeletePropertiesWindow(HWND hwndParent) {
         w->Destroy();
     }
     w->ScheduleDelete();
+}
+
+static void DockFloatingProperties(MainWindow* win) {
+    if (FindPropertyWindowByHwnd(win->hwndFrame) && ShowPropertiesDock(win)) {
+        DeletePropertiesWindow(win->hwndFrame);
+        FocusSidebarPanel(win->sidebarPanel);
+    }
+}
+
+static void OnDockProperties(PropertiesWnd* w, VirtMouseEvent*) {
+    if (MainWindow* win = FindMainWindowByHwnd(w->hwndParent)) {
+        PostForWindow(win, DockFloatingProperties, "DockFloatingProperties");
+    }
 }
 
 void PropertiesWnd::CopyToClipboard(VirtMouseEvent*) {
@@ -430,6 +472,11 @@ bool PropertiesWnd::Create(HWND parent) {
         footer->alignCross = CrossAxisAlign::CrossCenter;
         footer->rtl = isRtl;
         footer->gap = DpiScale(kToolDlgGapDx);
+#if defined(SOLOKPDF_PDFIUM)
+        auto* dock = NewDlgButton(hwnd, Tr("Dock in Sidebar"), fontText, CtrlButton::Secondary);
+        dock->onClick = MkFunc1(OnDockProperties, this);
+        footer->AddChild(dock);
+#endif
         if (certs) {
             btnViewCert = NewDlgButton(hwnd, Tr("View Certificate..."), fontText, CtrlButton::Secondary);
             btnViewCert->onClick = MkMethod1<PropertiesWnd, VirtMouseEvent*, &PropertiesWnd::ViewCertificate>(this);

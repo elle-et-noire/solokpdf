@@ -35,6 +35,10 @@ struct SidebarPanel {
     ILayout* noView = nullptr;
     // the view's layout now in the panel (layout's second child)
     ILayout* hosted = nullptr;
+    Edit* propertiesEdit = nullptr;
+    ILayout* propertiesLayout = nullptr;
+    u64 propertiesDocId = 0;
+    bool propertiesDocked = false;
 };
 
 SidebarPanel* CreateSidebarPanel(MainWindow*, SidebarPanelKind);
@@ -52,6 +56,9 @@ void ShowSidebarView(MainWindow*, SidebarView);
 void HideSidebarView(MainWindow*, SidebarView);
 bool IsSidebarShown(MainWindow*);
 void ToggleSidebar(MainWindow*);
+bool ShowPropertiesDock(MainWindow*);
+bool ClosePropertiesDock(MainWindow*);
+bool PropertiesDockVisible(MainWindow*);
 Point SidebarListMenuPos(VirtListBox*, int row);
 void FocusSidebarPanel(SidebarPanel*);
 HWND SidebarPanelFocusHwnd(SidebarPanel*);
