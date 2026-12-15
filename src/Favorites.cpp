@@ -221,6 +221,11 @@ static void ApplyFavFilter(MainWindow* win) {
     gFavSelChangedByMouseClick = false;
     treeView->SetTreeModel(newModel);
     delete prevModel;
+    Str emptyText;
+    if (!treeView->FirstItem()) {
+        emptyText = HasFavorites() ? Tr("No matching favorites") : Tr("No favorites yet");
+    }
+    SetSidebarTreeEmptyText(treeView, emptyText);
     if (IsFavoritesTabActive(win)) {
         ExpandAllFavTree(win);
     }
@@ -287,12 +292,9 @@ static LRESULT CALLBACK WndProcFavFilterEdit(HWND hwnd, UINT msg, WPARAM wp, LPA
 }
 
 void PopulateFavTreeIfNeeded(MainWindow* win) {
-    TreeView* treeView = win->favTreeView;
-    if (treeView->treeModel) {
-        return;
+    if (!win->favTreeView->treeModel) {
+        ApplyFavFilter(win);
     }
-    TreeModel* tm = BuildFavTreeModel(win, GetFavFilterTemp(win));
-    treeView->SetTreeModel(tm);
 }
 
 // in a sidebar panel (independent of the Favorites tab)

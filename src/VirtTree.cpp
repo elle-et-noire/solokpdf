@@ -54,6 +54,7 @@ VirtTree::~VirtTree() {
     for (Guard* guard = guards; guard; guard = guard->previous) guard->tree = nullptr;
     str::Free(name);
     FreeAccess();
+    str::Free(emptyText);
     OverlayScrollbarDestroy(barX);
     OverlayScrollbarDestroy(barY);
     if (host) host->Dispose();
@@ -77,6 +78,7 @@ bool VirtTree::Create(HWND parent, WStr className, TreeModel* model, PlatformFon
     uiaData.scrollX = &scrollX;
     uiaData.scrollY = &scrollY;
     uiaData.bottomPad = &bottomPad;
+    uiaData.emptyText = &emptyText;
     uiaData.onScroll = MkMethod0<VirtTree, &VirtTree::RefreshScroll>(this);
     uiaData.onSelect = MkMethod1<VirtTree, VirtTreeSelectEvent*, &VirtTree::Select>(this);
     uiaData.onExpand = MkMethod1<VirtTree, VirtTreeExpandEvent*, &VirtTree::Expand>(this);
@@ -148,10 +150,30 @@ void VirtTree::SetAccessibleName(Str value) {
         return;
     }
     BSTR after = window ? VirtTreeName(window) : nullptr;
-    VirtTreeUiaNameChanged(uia, before, after);
+    VirtTreeUiaTextChanged(uia, UIA_NamePropertyId, before, after);
     if (guard.SameWindow() && window) NotifyWinEvent(EVENT_OBJECT_NAMECHANGE, window, OBJID_CLIENT, CHILDID_SELF);
     SysFreeString(before);
     SysFreeString(after);
+}
+
+void VirtTree::SetEmptyText(Str text) {
+    if (str::Eq(emptyText, text)) {
+        return;
+    }
+    bool announce = uia && UiaClientsAreListening();
+    WStr previous = announce ? ToWStrTemp(emptyText) : WStr{};
+    BSTR before = announce ? SysAllocStringLen(previous.s, len(previous)) : nullptr;
+    str::ReplaceWithCopy(&emptyText, text);
+    if (host) {
+        host->Invalidate();
+    }
+    if (announce) {
+        WStr current = ToWStrTemp(emptyText);
+        BSTR after = SysAllocStringLen(current.s, len(current));
+        VirtTreeUiaTextChanged(uia, UIA_ItemStatusPropertyId, before, after);
+        SysFreeString(after);
+        SysFreeString(before);
+    }
 }
 
 void VirtTree::SetModel(TreeModel* model) {
@@ -748,6 +770,12 @@ void VirtTree::Paint(VirtHostPaintEvent* ev) {
     ev->gfx->FillRect(rc, bg);
     int first = state.RowAt(scrollY.pos);
     if (first < 0) {
+        if (emptyText) {
+            int inset = DpiScaleByDpi(measureDpi, kRowPadDip);
+            Rect label = {inset, inset, std::max(0, rc.dx - 2 * inset), std::max(0, rc.dy - 2 * inset)};
+            u32 flags = gfxTextEllipsis | gfxTextWrap | (rtl ? gfxTextRight | gfxTextRtl : gfxTextLeft);
+            ev->gfx->DrawText(emptyText, label, flags, font, defaultText);
+        }
         return;
     }
     const int rowDy = state.rowDy;

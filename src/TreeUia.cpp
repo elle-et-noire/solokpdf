@@ -132,6 +132,11 @@ HRESULT STDMETHODCALLTYPE VirtTreeUia::GetPropertyValue(PROPERTYID id, VARIANT* 
         out->vt = VT_BSTR;
         out->bstrVal = VirtTreeName(data->hwnd);
         if (!out->bstrVal) return E_OUTOFMEMORY;
+    } else if (id == UIA_ItemStatusPropertyId && data->emptyText) {
+        WStr status = ToWStrTemp(*data->emptyText);
+        out->vt = VT_BSTR;
+        out->bstrVal = SysAllocStringLen(status.s, len(status));
+        if (!out->bstrVal) return E_OUTOFMEMORY;
     } else if (id == UIA_IsKeyboardFocusablePropertyId) {
         out->vt = VT_BOOL;
         out->boolVal = VARIANT_TRUE;
@@ -606,14 +611,14 @@ void VirtTreeUiaFocusRoot(VirtTreeUia* uia) {
 void VirtTreeUiaReset(VirtTreeUia* uia) {
     if (uia && uia->data) UiaRaiseStructureChangedEvent(uia, StructureChangeType_ChildrenInvalidated, nullptr, 0);
 }
-void VirtTreeUiaNameChanged(VirtTreeUia* uia, BSTR before, BSTR after) {
+void VirtTreeUiaTextChanged(VirtTreeUia* uia, int id, BSTR before, BSTR after) {
     if (!uia || !uia->data || !before || !after || !UiaClientsAreListening()) return;
     VARIANT oldValue{}, newValue{};
     oldValue.vt = newValue.vt = VT_BSTR;
     oldValue.bstrVal = before;
     newValue.bstrVal = after;
     uia->AddRef();
-    UiaRaiseAutomationPropertyChangedEvent(uia, UIA_NamePropertyId, oldValue, newValue);
+    UiaRaiseAutomationPropertyChangedEvent(uia, id, oldValue, newValue);
     uia->Release();
 }
 void VirtTreeUiaExpanded(VirtTreeUia* uia, TreeItem item, VirtTreeExpansion expansion) {

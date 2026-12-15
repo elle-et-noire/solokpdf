@@ -174,9 +174,10 @@ void GoToTocLink(GoToTocLinkData* d) {
     }
 }
 
-static void SetTocModel(MainWindow* win, TocTree* model) {
+static void SetTocModel(MainWindow* win, TocTree* model, Str emptyText = {}) {
     ++win->tocModelGeneration;
     win->tocTreeView->SetTreeModel(model);
+    SetSidebarTreeEmptyText(win->tocTreeView, emptyText);
 }
 
 void ClearTocBox(MainWindow* win) {
@@ -716,7 +717,12 @@ void LoadTocTree(MainWindow* win) {
         return;
     }
 
-    if (win->tocLoaded && win->tocTreeView && win->tocTreeView->treeModel) {
+    if (win->tocLoaded) {
+        return;
+    }
+
+    if (tab->ctrl && EngineMupdfHeadingTocPending(tab->GetEngine()) && !tab->ctrl->HasToc()) {
+        SetSidebarTreeEmptyText(win->tocTreeView, Tr("Building outline…"));
         return;
     }
 
@@ -732,6 +738,7 @@ void LoadTocTree(MainWindow* win) {
 
     auto* tocTree = tab->ctrl ? tab->ctrl->GetToc() : nullptr;
     if (!tocTree || !tocTree->root || !tocTree->root->child) {
+        SetSidebarTreeEmptyText(win->tocTreeView, {});
         return;
     }
 
@@ -757,23 +764,6 @@ void LoadTocTree(MainWindow* win) {
     if (SidebarPanel* p = SidebarPanelShowing(win, SidebarView::Bookmarks)) {
         RelayoutSidebarPanel(p);
     }
-}
-
-// TreeView items inserted while the sidebar is hidden or 0-sized stay blank
-// until the native control is rebuilt at a real size (resize used to unstick it).
-void RefreshTocTreeIfNeeded(MainWindow* win) {
-    if (!win || !win->tocLoaded || !win->tocTreeView) {
-        return;
-    }
-    WindowTab* tab = win->CurrentTab();
-    if (!tab || !tab->currToc || !tab->currToc->root) {
-        return;
-    }
-    SidebarPanel* p = SidebarPanelShowing(win, SidebarView::Bookmarks);
-    if (!p || HwndClientRect(p->hwnd).IsEmpty() || !HwndIsVisible(p->hwnd)) {
-        return;
-    }
-    SetTocModel(win, tab->currToc);
 }
 
 // The controller swapped in a different TocTree (the markdown / html TOC is
@@ -1023,7 +1013,7 @@ static void ApplyTocFilter(MainWindow* win, Str filter) {
 
     TocItem* filteredItems = FilterTocItemRec(origTree->root, words);
     if (!filteredItems) {
-        SetTocModel(win, nullptr);
+        SetTocModel(win, nullptr, Tr("No matching outline entries"));
         return;
     }
     // TreeView populates Root()'s children only (the root itself is invisible).

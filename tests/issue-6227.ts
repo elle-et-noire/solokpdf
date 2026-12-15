@@ -5,9 +5,9 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlClient, ControlCommand } from "./control.ts";
-import { cmdId, runStandalone, tmpPath } from "./util.ts";
-import { killAndWait, launchControlled, sendCommand } from "./win-automation.ts";
-import { sleep } from "./winapi.ts";
+import { APP_NAME, cmdId, pollUntil, runStandalone, tmpPath, USE_NG } from "./util.ts";
+import { killAndWait, launchControlled, sendCommand, sendCommandSync } from "./win-automation.ts";
+import { findVisibleChildWindow, sleep } from "./winapi.ts";
 import { makePdf } from "./issue-5724.ts";
 
 // exit code and text of navigating to the first TOC entry of the open document
@@ -38,6 +38,8 @@ export async function testit(): Promise<void> {
       if (!String(vis[1] ?? "").includes("vis=show")) {
         throw new Error(`issue-6227 (${engine}): command hidden: ${vis[1]}`);
       }
+      const checkSidebar = APP_NAME === "SolokPDF" && !USE_NG;
+      if (checkSidebar) sendCommandSync(frame, cmdId("CmdFavoriteToggle"));
       sendCommand(frame, cmdId("CmdAutoGenerateTOC"));
       const deadline = Date.now() + 10_000;
       let after = await firstTocEntry(client);
@@ -47,6 +49,11 @@ export async function testit(): Promise<void> {
       }
       if (after.code !== 0) {
         throw new Error(`issue-6227 (${engine}): CmdAutoGenerateTOC did not build a TOC: ${after.text}`);
+      }
+      if (checkSidebar) {
+        await pollUntil(() => findVisibleChildWindow(frame, "SumatraVirtualBookmarksTree"), Boolean, {
+          error: `issue-6227 (${engine}): the generated outline did not replace Favorites in the sidebar`,
+        });
       }
       console.log(`issue-6227 (${engine}): ${after.text}`);
     } finally {

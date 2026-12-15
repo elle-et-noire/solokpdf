@@ -3248,7 +3248,6 @@ void ShowMainWindow(MainWindow* win, int windowState) {
     // Hidden startup windows can miss the final titlebar/menu-bar geometry
     // until they become visible. Force one relayout before the first paint.
     RelayoutFrame(win);
-    RefreshTocTreeIfNeeded(win);
     UpdateWindow(win->hwndFrame);
     UpdateToolbarFindText(win);
     HwndEnsureOnScreen(win->hwndFrame);
@@ -9667,7 +9666,7 @@ void SetTocVisibility(MainWindow* win, bool visible, SidebarResizeFrame resizeFr
 
     if (visible && view == SidebarView::Bookmarks) {
         LoadTocTree(win);
-        visible = win->tocLoaded;
+        visible = win->tocLoaded || headingPending;
     }
     if (visible && view == SidebarView::Favorites) {
         PopulateFavTreeIfNeeded(win);
@@ -12207,13 +12206,8 @@ static LRESULT FrameOnCommand(MainWindow* win, HWND hwnd, UINT msg, WPARAM wp, L
             if (!fixed) {
                 break;
             }
-            // shown when the headings arrive (TocChanged), or now if the
-            // document already has a TOC
-            win->CurrentTab()->showToc = true;
             fixed->StartHeadingToc(HeadingTocStart::Always);
-            if (!EngineMupdfHeadingTocPending(fixed->GetEngine())) {
-                SetTocVisibility(win, true);
-            }
+            ShowSidebarView(win, SidebarView::Bookmarks);
             break;
         }
 

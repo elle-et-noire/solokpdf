@@ -168,7 +168,8 @@ static int ViewControls(MainWindow* win, SidebarView v, ControlBase* out[2]) {
 bool IsSidebarViewAvailable(MainWindow* win, SidebarView v) {
     switch (v) {
         case SidebarView::Bookmarks:
-            return win->IsDocLoaded() && win->ctrl && win->ctrl->HasToc();
+            return win->IsDocLoaded() && win->ctrl &&
+                   (win->ctrl->HasToc() || EngineMupdfHeadingTocPending(win->CurrentTab()->GetEngine()));
         case SidebarView::Thumbnails:
             return CanShowThumbnails(win->CurrentTab());
         case SidebarView::Signatures:
@@ -436,7 +437,7 @@ static bool ShowsSearchBtn(SidebarPanel* p) {
     MainWindow* win = p->win;
     bool outline = p->view == SidebarView::Bookmarks && p->hosted;
     return p->kind == SidebarPanelKind::Sidebar && !PropertiesDockVisible(win) && !FindDockVisible(win) && outline &&
-           IsSidebarViewAvailable(win, SidebarView::Bookmarks);
+           win->tocLoaded;
 }
 
 // Shows the Outline search field below the header, or hides it and clears
@@ -464,7 +465,7 @@ void SetTocSearchShown(MainWindow* win, bool show) {
 }
 
 static void ShowOutlineSearch(MainWindow* win) {
-    if (!SidebarPanelShowing(win, SidebarView::Bookmarks)) {
+    if (!win->tocLoaded || !SidebarPanelShowing(win, SidebarView::Bookmarks)) {
         return;
     }
     SetTocSearchShown(win, true);
@@ -647,7 +648,6 @@ void LayoutSidebarPanel(SidebarPanel* p) {
     if (rc.IsEmpty()) {
         return;
     }
-    bool firstLayout = p->layout->lastBounds.IsEmpty();
     if (p->layout->lastBounds.dx != rc.dx || p->layout->lastBounds.dy != rc.dy) {
         LayoutTreeToSize(p->hwnd, p->layout, {rc.dx, rc.dy}, &p->root);
         // a new layout drops the root's focus: the focused thumbnails keep it
@@ -655,9 +655,6 @@ void LayoutSidebarPanel(SidebarPanel* p) {
         if (thumbsFocused && p->root) {
             p->root->SetFocus(p->win->pageThumbs);
         }
-    }
-    if (firstLayout && p->view == SidebarView::Bookmarks) {
-        RefreshTocTreeIfNeeded(p->win);
     }
 }
 
@@ -965,8 +962,8 @@ void AttachSidebarViews(MainWindow* win) {
         HostView(p, view);
     }
     UpdatePropertiesDock(side);
-    // leaving the Outline hides its search: it starts hidden when shown again
-    if (!hostOf[(int)SidebarView::Bookmarks]) {
+    // A dock temporarily covers the tab's view without closing its search.
+    if (side->view != SidebarView::Bookmarks) {
         SetTocSearchShown(win, false);
     }
     for (int i = 0; i < kSidebarViewCount; i++) {

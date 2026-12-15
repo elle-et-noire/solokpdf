@@ -640,6 +640,8 @@ export const tests: NamedTest[] = [
   // first: it drives the home page, whose thumbnail selection follows the
   // mouse, so it is the one test that cares what the machine was doing before
   ["issue-5978", issue5978],
+  ["sidebar-thumbnails", sidebarThumbnails],
+  ["issue-5724", issue5724],
   ["codex-provider", codexProvider],
   ["ad-hoc-pdfium-source-lifetime", sourceLifetime],
   ["lint-posted-tasks", lintPostedTasks],
@@ -722,7 +724,6 @@ export const tests: NamedTest[] = [
   ["issue-6062", issue6062],
   ["issue-5918", issue5918],
   ["issue-1315", issue1315],
-  ["sidebar-thumbnails", sidebarThumbnails],
   ["issue-1909", issue1909],
   ["issue-6474", issue6474],
   ["issue-6476", issue6476],
@@ -951,7 +952,6 @@ export const tests: NamedTest[] = [
   ["issue-1744", issue1744],
   ["issue-3415", issue3415],
   ["issue-1201", issue1201],
-  ["issue-5724", issue5724],
   ["issue-6227", issue6227],
   ["issue-1189", issue1189],
   ["issue-5871", issue5871],

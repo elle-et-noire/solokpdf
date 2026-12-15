@@ -34,6 +34,8 @@ Press `Ctrl + D` and choose **Dock in Sidebar** to follow the active document. S
 
 Click the magnifier at the header's top right, press `Ctrl + Shift + O` or choose **Search Outline** in the outline menu. Type to filter the entries.
 
+The Outline reports when it is being built and when the search has no matches. If docked Find or Properties covers the Outline, closing the dock brings back the search and its results.
+
 `Esc` clears the text, then hides the field. Clicking the magnifier again hides it too, and hiding clears the filter.
 
 ## Browse thumbnails
@@ -71,6 +73,7 @@ Repeating `:a=` or `:t=` keeps either value; everything else must all match. `*`
 
 - Press `Ctrl + B` or choose **Favorites → Add to favorites** to remember the current page.
 - **Favorites → Show Favorites** shows them in the sidebar, **Show Favorites in Tab** in a tab of their own.
+- The list tells you when you have no favorites yet or when none match the search.
 - Click a favorite to go there. Right-click it to open it in a new tab, edit or remove it.
 - **Favorites → Edit Favorites…** edits them all. `$` opens them in the command palette.
 

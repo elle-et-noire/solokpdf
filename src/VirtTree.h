@@ -101,6 +101,7 @@ struct VirtTree {
     void SetColors(Color text, Color bg);
     void SetDirection(TreeDirection);
     void SetAccessibleName(Str);
+    void SetEmptyText(Str);
     void SetBounds(Rect);
     void SetModel(TreeModel*);
     void SetFont(PlatformFont*, int dpi, int bottomPaddingDip, TreeDensity = TreeDensity::Standard);
@@ -155,6 +156,7 @@ struct VirtTree {
     VirtTreeMsaa* msaa = nullptr;
     PlatformFont* font = nullptr;
     Str name;
+    Str emptyText;
     Color textColor = kColorUnset;
     Color bgColor = kColorUnset;
     VirtTreeBarMode mode = VirtTreeBarMode::Windows;

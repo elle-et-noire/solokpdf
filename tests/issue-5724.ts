@@ -4,9 +4,9 @@
 // Run: bun tests/issue-5724.ts [--no-build]
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import { ControlCommand, withControlledSumatra } from "./control.ts";
-import { EXE, runStandalone, tmpPath } from "./util.ts";
+import { EXE, runStandalone, SETTINGS_FILE, tmpPath } from "./util.ts";
 
 export function makePdf(opts: { outlines?: boolean }): Buffer {
   const enc = (s: string) => Buffer.from(s, "latin1");
@@ -96,8 +96,7 @@ export async function testit(): Promise<void> {
 
     const on = join(dir, `${engine}-on`);
     mkdirSync(on, { recursive: true });
-    const settingsName = `${basename(EXE, ".exe")}-settings.txt`;
-    writeFileSync(join(on, settingsName), "AutoGenerateTOC = true\n");
+    writeFileSync(join(on, SETTINGS_FILE), "AutoGenerateTOC = true\n");
     const got = await getToc(noOutline, on, engine);
     if (got !== expected) {
       throw new Error(`issue-5724 (${engine}): generated TOC mismatch.\nexpected:\n${expected}got:\n${got}`);

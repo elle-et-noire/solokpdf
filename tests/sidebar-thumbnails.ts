@@ -41,15 +41,15 @@ import {
 type Rect = { x: number; y: number; dx: number; dy: number };
 type View = "bookmarks" | "thumbnails" | "favorites";
 const views: View[] = ["bookmarks", "thumbnails", "favorites"];
-// orig's fourth and fifth view icons, Signatures and Layers, are off: the test
-// document isn't signed and has no layers
-const NO_SIG = USE_NG ? "" : "00";
+// The Win32 PDF supports Annotations. It has no signatures or layers.
+const WIN_ENABLED = "111001";
+const WIN_OTHER_VIEWS = "000";
 const WINDOW_POS = "900x700@20x0";
 type Panel = {
   hwnd: number;
   visible: boolean;
   view: View;
-  // per view icon, in order Bookmarks, Thumbnails, Favorites
+  // Bookmarks, Thumbnails, Favorites, then Signatures, Layers and Annotations on Win32
   enabled: string;
   selected: string;
   iconRects: Rect[];
@@ -244,7 +244,7 @@ async function ngStackedPanels(
   sendCommand(frame, cmdId("CmdToggleThumbnails"));
   await want("Thumbnails didn't show in the bottom panel", "bookmarks/thumbnails");
   let s = await sidebar(client);
-  if (s.bottom!.enabled !== `111${NO_SIG}` || s.bottom!.selected !== `010${NO_SIG}`) {
+  if (s.bottom!.enabled !== "111" || s.bottom!.selected !== "010") {
     throw new Error(`sidebar-thumbnails: want all view icons, Thumbnails selected: ${s.raw}`);
   }
   sendCommand(frame, cmdId("CmdToggleBookmarks"));
@@ -254,7 +254,7 @@ async function ngStackedPanels(
   sendCommand(frame, cmdId("CmdFavoriteToggle"));
   await want("Favorites didn't show in the middle panel", "bookmarks/favorites/thumbnails");
   s = await sidebar(client);
-  if (s.middle!.selected !== `001${NO_SIG}`) {
+  if (s.middle!.selected !== "001") {
     throw new Error(`sidebar-thumbnails: want Favorites selected in the middle panel: ${s.raw}`);
   }
   await clickIcon(async () => (await sidebar(client)).middle!, "thumbnails");
@@ -278,7 +278,7 @@ async function ngStackedPanels(
     await waitFor("clicking Thumbnails didn't repaint the sidebar", async () => frameOnScreen(await sidebar(client)));
   }
   s = await sidebar(client);
-  if (s.hwnd !== s.top.hwnd || s.top.selected !== `010${NO_SIG}` || s.bottom!.selected !== `100${NO_SIG}`) {
+  if (s.hwnd !== s.top.hwnd || s.top.selected !== "010" || s.bottom!.selected !== "100") {
     throw new Error(`sidebar-thumbnails: after the swap: ${s.raw}`);
   }
   await clickIcon(async () => (await sidebar(client)).bottom!, "thumbnails");
@@ -331,7 +331,7 @@ export async function testit(): Promise<void> {
       }
       await want("Thumbnails didn't replace Bookmarks", "thumbnails");
       let s = await sidebar(client);
-      if (s.top.enabled !== `111${NO_SIG}` || s.top.selected !== `010${NO_SIG}`) {
+      if (s.top.enabled !== WIN_ENABLED || s.top.selected !== `010${WIN_OTHER_VIEWS}`) {
         throw new Error(`sidebar-thumbnails: want all view icons, Thumbnails selected: ${s.raw}`);
       }
       sendCommand(frame, cmdId("CmdToggleBookmarks"));
@@ -343,7 +343,7 @@ export async function testit(): Promise<void> {
       sendCommand(frame, cmdId("CmdFavoriteToggle"));
       await want("Favorites didn't replace Bookmarks", "favorites");
       s = await sidebar(client);
-      if (s.top.selected !== `001${NO_SIG}`) {
+      if (s.top.selected !== `001${WIN_OTHER_VIEWS}`) {
         throw new Error(`sidebar-thumbnails: want Favorites selected: ${s.raw}`);
       }
 
@@ -357,7 +357,7 @@ export async function testit(): Promise<void> {
         );
       }
       s = await sidebar(client);
-      if (s.hwnd !== s.top.hwnd || s.top.selected !== `010${NO_SIG}`) {
+      if (s.hwnd !== s.top.hwnd || s.top.selected !== `010${WIN_OTHER_VIEWS}`) {
         throw new Error(`sidebar-thumbnails: after the switch: ${s.raw}`);
       }
       await clickIcon(async () => (await sidebar(client)).top, "bookmarks");

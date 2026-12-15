@@ -548,6 +548,12 @@ TreeView* CreateVirtualSidebarTree(SidebarTreeKind kind, Str name) {
     return new SidebarTree(kind, name);
 }
 
+void SetSidebarTreeEmptyText(TreeView* view, Str text) {
+    if (view) {
+        static_cast<SidebarTree*>(view)->tree.SetEmptyText(text);
+    }
+}
+
 void ApplyBookmarkRowSettings(TreeView* view) {
     if (!view) return;
     auto* tree = static_cast<SidebarTree*>(view);

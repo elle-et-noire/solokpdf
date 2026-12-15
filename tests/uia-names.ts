@@ -7,7 +7,7 @@
 
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { ControlCommand, waitForHome } from "./control.ts";
+import { ControlCommand, type ControlClient, waitForHome } from "./control.ts";
 import {
   APP_NAME,
   cmdId,
@@ -23,19 +23,22 @@ import {
   vcvarsPath,
   writeAppdata,
 } from "./util.ts";
-import { killAndWait, launchControlled, sendCommandSync, waitToolWindow } from "./win-automation.ts";
+import { activateTestFrame, killAndWait, launchControlled, sendCommandSync, waitToolWindow } from "./win-automation.ts";
 import {
   enumChildWindows,
   enumWindows,
   findChildWindow,
+  findVisibleChildWindow,
   getClassName,
   getControlText,
+  getFocusedHwnd,
   getParentWindow,
   getRootWindow,
   getWindowPid,
   getWindowText,
   isWindowVisible,
   sendMessage,
+  sendText,
   sleep,
 } from "./winapi.ts";
 
@@ -59,7 +62,7 @@ const kInteractive: Record<number, string> = {
   50031: "SplitButton",
 };
 
-type Elem = { type: number; name: string; offscreen: boolean };
+type Elem = { type: number; name: string; offscreen: boolean; status: string };
 
 let gClient = "";
 const failures: string[] = [];
@@ -86,8 +89,8 @@ function uiaElements(hwnd: number): Elem[] {
     .split(/\r?\n/)
     .filter((line) => line.includes("\t"))
     .map((line) => {
-      const [type = "", name = "", off = ""] = line.split("\t");
-      return { type: Number(type), name, offscreen: off === "1" };
+      const [type = "", name = "", off = "", status = ""] = line.split("\t");
+      return { type: Number(type), name, offscreen: off === "1", status };
     });
 }
 
@@ -123,6 +126,93 @@ async function checkPageAnnouncement(frame: number): Promise<void> {
   } finally {
     if (observer.exitCode === null) observer.kill();
   }
+}
+
+async function checkSidebarStates(client: ControlClient, frame: number, pid: number): Promise<void> {
+  const checkStatus = (name: string, status: string) =>
+    pollUntil(
+      () => uiaElements(frame).find((el) => el.type === 50023 && el.name === name && !el.offscreen)?.status,
+      (value) => value === status,
+      { error: (value) => `${name} status '${value}', expected '${status}'` },
+    );
+  const sidebarEdit = async (treeClass: string) => {
+    const tree = await pollUntil(() => findVisibleChildWindow(frame, treeClass), Boolean);
+    const panel = getParentWindow(getParentWindow(tree!));
+    return (await pollUntil(() => findVisibleChildWindow(panel, "Edit"), Boolean))!;
+  };
+  const noMatch = "does not match";
+  await activateTestFrame(client);
+  sendCommandSync(frame, cmdId("CmdToggleOutlineSearch"));
+  const outlineEdit = await sidebarEdit("SumatraVirtualBookmarksTree");
+  await pollUntil(
+    () => getFocusedHwnd(frame),
+    (focus) => focus === outlineEdit,
+    {
+      error: (focus) => `Outline search did not take focus (${focus}, expected ${outlineEdit})`,
+    },
+  );
+  sendText(outlineEdit, noMatch);
+  await checkStatus("Outline", "No matching outline entries");
+
+  const EM_GETSEL = 0x00b0;
+  const EM_SETSEL = 0x00b1;
+  sendMessage(outlineEdit, EM_SETSEL, 2, 5);
+  const selection = sendMessage(outlineEdit, EM_GETSEL, 0, 0);
+  sendCommandSync(frame, cmdId("CmdToggleFindWindow"));
+  sendCommandSync(frame, cmdId("CmdFindFirst"));
+  const find = await pollUntil(() => {
+    let hwnd = 0;
+    enumWindows((candidate) => {
+      if (getWindowPid(candidate) === pid && isWindowVisible(candidate) && getWindowText(candidate) === "Find") {
+        hwnd = candidate;
+        return false;
+      }
+      return true;
+    });
+    return hwnd;
+  }, Boolean);
+  if ((await Bun.spawn([gClient, String(find), "Dock Find in Sidebar"]).exited) !== 0) {
+    throw new Error("Find could not be docked over the Outline");
+  }
+  await pollUntil(() => !isWindowVisible(outlineEdit), Boolean);
+  const combo = findChildWindow(find, "ComboBox");
+  const findEdit = combo && findChildWindow(combo, "Edit");
+  await client.request(ControlCommand.TestFocusState, ["find-edit"]);
+  await pollUntil(
+    () => getFocusedHwnd(frame),
+    (focus) => focus === findEdit && !!findEdit,
+    {
+      error: (focus) => `Docked Find edit did not take focus (${focus}, expected ${findEdit})`,
+    },
+  );
+  sendCommandSync(frame, cmdId("CmdCloseFindBar"));
+  await pollUntil(
+    () => ({ visible: isWindowVisible(outlineEdit), focus: getFocusedHwnd(frame), findVisible: isWindowVisible(find) }),
+    (state) => state.visible && state.focus === outlineEdit,
+    {
+      error: (state) =>
+        `Closing docked Find did not restore Outline focus (${JSON.stringify(state)}, expected ${outlineEdit})`,
+    },
+  );
+  if (getControlText(outlineEdit) !== noMatch || sendMessage(outlineEdit, EM_GETSEL, 0, 0) !== selection) {
+    throw new Error("Docking Find changed the Outline query or selection");
+  }
+  await checkStatus("Outline", "No matching outline entries");
+  sendText(outlineEdit, "Target");
+  await checkStatus("Outline", "");
+  sendCommandSync(frame, cmdId("CmdToggleOutlineSearch"));
+  sendCommandSync(frame, cmdId("CmdToggleFindWindow"));
+
+  sendCommandSync(frame, cmdId("CmdFavoriteToggle"));
+  const favoritesEdit = await sidebarEdit("SumatraVirtualFavoritesTree");
+  await checkStatus("Favorites", "No favorites yet");
+  const [code, info] = await client.request(ControlCommand.TestFavoriteNav, ["add", 1]);
+  if (code !== 0) throw new Error(`Could not add favorite: ${info}`);
+  sendText(favoritesEdit, noMatch);
+  await checkStatus("Favorites", "No matching favorites");
+  sendText(favoritesEdit, "");
+  await checkStatus("Favorites", "");
+  sendCommandSync(frame, cmdId("CmdToggleBookmarks"));
 }
 
 async function waitForDock(frame: number, name: string): Promise<number> {
@@ -313,7 +403,10 @@ export async function testit(): Promise<void> {
     ]);
     try {
       await client.waitForRenderIdle();
-      if (APP_NAME === "SolokPDF") await checkPageAnnouncement(frame);
+      if (APP_NAME === "SolokPDF") {
+        await checkPageAnnouncement(frame);
+        await checkSidebarStates(client, frame, proc.pid!);
+      }
       sendCommandSync(frame, cmdId("CmdFindFirst"));
       check("document", frame, [
         "Find",

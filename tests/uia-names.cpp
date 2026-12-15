@@ -1,5 +1,5 @@
 // Prints the UI Automation elements under a window as a native client
-// (Narrator, NVDA) sees them, one per line: control type id, tab, name.
+// (Narrator, NVDA) sees them, with type, name, visibility and item status.
 // Built and run by uia-names.ts.
 #include <windows.h>
 #include <uiautomation.h>
@@ -17,12 +17,15 @@ static void Walk(IUIAutomationTreeWalker* walker, IUIAutomationElement* el, int 
     el->get_CurrentName(&name);
     BOOL offscreen = FALSE;
     el->get_CurrentIsOffscreen(&offscreen);
+    BSTR status = nullptr;
+    el->get_CurrentItemStatus(&status);
     // a name may hold a newline; the line format can't
     for (UINT i = 0; name && i < SysStringLen(name); i++) {
         if (name[i] == L'\n' || name[i] == L'\r' || name[i] == L'\t') name[i] = L' ';
     }
-    wprintf(L"%d\t%ls\t%d\n", (int)type, name ? name : L"", offscreen ? 1 : 0);
+    wprintf(L"%d\t%ls\t%d\t%ls\n", (int)type, name ? name : L"", offscreen ? 1 : 0, status ? status : L"");
     SysFreeString(name);
+    SysFreeString(status);
 
     IUIAutomationElement* child = nullptr;
     walker->GetFirstChildElement(el, &child);

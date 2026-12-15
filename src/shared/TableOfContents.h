@@ -36,7 +36,6 @@ void TocCollapseChapter(MainWindow*, TocItem*);
 void CreateToc(MainWindow*);
 void AppendTocSettings(HMENU);
 bool HandleTocSetting(int cmd);
-void RefreshTocTreeIfNeeded(MainWindow*);
 void UpdateTocExpansionState(Vec<int>& tocState, TreeView*, TocTree*);
 bool CanShowThumbnails(WindowTab*);
 void UpdateTocColors(MainWindow*);
