@@ -759,11 +759,21 @@ void CommandPaletteWnd::ExecuteCurrentSelection() {
     auto* m = (ListBoxModelCP*)listBox->model;
     ItemDataCP* data = m->strings.AtData(idx);
     i32 cmdId = data->cmdId;
+    if (data->block != CommandBlock::None) {
+        return;
+    }
     if (cmdId == CmdToggleBoolSetting) {
         SwitchToSettings();
         return;
     }
     if (cmdId != 0) {
+        AppCommandCtx ctx =
+            NewAppCommandCtx(win, Point{GET_X_LPARAM(gCursorPosLParam), GET_Y_LPARAM(gCursorPosLParam)});
+        if (GetCommandVisibility(cmdId, ctx, CommandSurface::Palette) != CommandVisibility::Show) {
+            CollectStrings(win);
+            QueryChanged();
+            return;
+        }
         bool noActivate = IsCmdInList(cmdId, gCommandsNoActivate);
         if (noActivate) {
             gHwndToActivateOnClose = nullptr;
@@ -1282,11 +1292,15 @@ TempStr CommandPaletteStateTemp(int* exitCodeOut) {
     int annotPage = 0;
     Str selText;
     Str selValue; // a setting row: its current value
+    Str selMeta;
     if (sel >= 0 && sel < n) {
         auto* model = (ListBoxModelCP*)wnd->listBox->model;
         selText = model->Item(sel);
         ItemDataCP* data = model->Data(sel);
         selectedCmdId = data ? data->cmdId : 0;
+        if (selectedCmdId) {
+            selMeta = PaletteRightColumnTemp(data);
+        }
         if (data && data->annot) {
             annotPage = data->annot->pageNo;
         }
@@ -1320,8 +1334,8 @@ TempStr CommandPaletteStateTemp(int* exitCodeOut) {
         Rect r = wnd->thumbnailCtrl->PageRect(thumbPage);
         out.Append(fmt("thumbRect=%d,%d,%d,%d ", r.x, r.y, r.dx, r.dy));
     }
-    out.Append(fmt("hwnd=%p edit=%p settingHelp=%d selValue=%s selText=%s\n", (void*)wnd->hwnd,
-                   (void*)wnd->editQuery->hwnd, (int)helpShown, selValue, selText));
+    out.Append(fmt("hwnd=%p edit=%p settingHelp=%d selMeta=%s selValue=%s selText=%s\n", (void*)wnd->hwnd,
+                   (void*)wnd->editQuery->hwnd, (int)helpShown, selMeta, selValue, selText));
     return finish(0);
 }
 
@@ -1741,15 +1755,20 @@ void CommandPaletteWnd::CollectStrings(MainWindow* mainWin) {
     for (int i = 0; i < gCommandsCount; i++) {
         Str name = gCommands[i].description;
         cmdId = gCommands[i].id;
-        if (!AllowCommand(ctx, (i32)cmdId)) {
+        CommandState state = GetCommandState(cmdId, ctx, CommandSurface::Palette);
+        if (state.visibility != CommandVisibility::Show && state.block == CommandBlock::None) {
             continue;
         }
         ReportIf(len(name) == 0);
         ItemDataCP data;
         data.cmdId = (i32)cmdId;
+        data.block = state.block;
         // test against the English name: a translation may not carry the prefix
         data.isDebug = str::StartsWith(name, StrL("Debug: "));
-        auto nameTranslated = trans::GetTranslation(name);
+        Str nameTranslated = SharedCommandLabel(cmdId);
+        if (len(nameTranslated) == 0) {
+            nameTranslated = trans::GetTranslation(name);
+        }
         auto nameUpdated = UpdateCommandNameTemp(mainWin, cmdId, nameTranslated);
         tempCommands.Append(nameUpdated, data);
     }
@@ -1758,7 +1777,8 @@ void CommandPaletteWnd::CollectStrings(MainWindow* mainWin) {
     for (int i = 0; i < gCommandAltDescsCount; i++) {
         Str name = gCommandAltDescs[i].description;
         cmdId = gCommandAltDescs[i].id;
-        if (!AllowCommand(ctx, (i32)cmdId)) {
+        CommandState state = GetCommandState(cmdId, ctx, CommandSurface::Palette);
+        if (state.visibility != CommandVisibility::Show) {
             continue;
         }
         ItemDataCP data;
@@ -1773,9 +1793,11 @@ void CommandPaletteWnd::CollectStrings(MainWindow* mainWin) {
         TempStr name = curr->name;
         cmdId = curr->id;
         if (cmdId > 0 && !str::IsEmptyOrWhiteSpace(name)) {
-            if (AllowCommand(ctx, cmdId)) {
+            CommandState state = GetCommandState(cmdId, ctx, CommandSurface::Palette);
+            if (state.visibility == CommandVisibility::Show || state.block != CommandBlock::None) {
                 ItemDataCP data;
                 data.cmdId = cmdId;
+                data.block = state.block;
                 name = RemovePrefixFromString(name);
                 tempCommands.Append(name, data);
             }
@@ -1786,14 +1808,22 @@ void CommandPaletteWnd::CollectStrings(MainWindow* mainWin) {
     SortNoCase(&tempCommands);
     int n = len(tempCommands);
     commands.Reset();
-    // dev-only commands go last instead of sitting in the middle of the list
-    // under "D"; each group keeps its alphabetical order
-    for (int pass = 0; pass < 2; pass++) {
-        bool wantDebug = (pass == 1);
-        for (int i = 0; i < n; i++) {
-            if (tempCommands.AtData(i)->isDebug == wantDebug) {
-                commands.AppendFrom(&tempCommands, i);
-            }
+    // Keep runnable reader commands first and developer commands last.
+    for (int i = 0; i < n; i++) {
+        const ItemDataCP* data = tempCommands.AtData(i);
+        if (!data->isDebug && data->block == CommandBlock::None) {
+            commands.AppendFrom(&tempCommands, i);
+        }
+    }
+    for (int i = 0; i < n; i++) {
+        const ItemDataCP* data = tempCommands.AtData(i);
+        if (!data->isDebug && data->block != CommandBlock::None) {
+            commands.AppendFrom(&tempCommands, i);
+        }
+    }
+    for (int i = 0; i < n; i++) {
+        if (tempCommands.AtData(i)->isDebug) {
+            commands.AppendFrom(&tempCommands, i);
         }
     }
 }
@@ -1843,6 +1873,9 @@ void CommandPaletteWnd::DrawListBoxItem(VirtListBox::DrawItemEvent* ev) {
         colBg = ThemeSelectionBg(colBg);
         colText = ThemeSelectionText(colBg, colText);
         gfx->FillRoundedRect(rc, DpiScale(kPaletteSelectionDiameter), colBg);
+    }
+    if (data->block != CommandBlock::None) {
+        colText = ThemeMutedTextOn(colBg);
     }
 
     // Gfx (Direct2D / GDI+) does not pick up WS_EX_LAYOUTRTL, so we lay the
@@ -1897,6 +1930,9 @@ void CommandPaletteWnd::DrawListBoxItem(VirtListBox::DrawItemEvent* ev) {
     if (hasRight) {
         int gap = DpiScale(8);
         rightW = gfx->MeasureText(rightStr, rightFont).dx;
+        if (data->block != CommandBlock::None) {
+            rightW = std::min(rightW, rc.dx / 2);
+        }
         if (data->filePath) {
             int nameW = gfx->MeasureText(itemText, lb->font).dx;
             int minDir = DpiScale(80);
@@ -1953,7 +1989,9 @@ void CommandPaletteWnd::DrawListBoxItem(VirtListBox::DrawItemEvent* ev) {
             rcRight.dx = rightW;
             rightFmt |= gfxTextRight;
         }
-        if (data->cmdId != 0) {
+        if (data->block != CommandBlock::None) {
+            gfx->DrawText(rightStr, rcRight, rightFmt | gfxTextEllipsis, rightFont, rightCol);
+        } else if (data->cmdId != 0) {
             DrawMaybeHighlightedText(gfx, rcRight, rightStr, filterWords, highlighted, colBg, false, false, rightFmt,
                                      rightFont, rightCol);
         } else {

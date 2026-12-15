@@ -7,6 +7,9 @@ Run any command by name from the command palette, and assign your own keys under
 - **Command palette:** `Ctrl + K`, **Tools → Command Palette**, or the button beside Find when the toolbar has room.
 - **Palette modes:** `@` tabs, `#` history, `$` favorites, `%` outline, `&` thumbnails, `*` annotations, `=` settings.
 - **Change a key:** **Settings → Hotkeys** (also **Settings → Customize Keyboard Shortcuts…**).
+
+Some commands stay in the results when they need a PDF, a selection, or saved edits. Their rows show what to do first. Enter runs available commands.
+
 - **See the keys:** `F1` or `?`; the full list is in [Keyboard shortcuts](Keyboard-shortcuts.md).
 
 ## Run a command from the palette

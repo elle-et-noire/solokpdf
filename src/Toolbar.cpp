@@ -379,6 +379,15 @@ static bool IsHomeToolbar(MainWindow* win) {
     return !win->IsDocLoaded() && (!win->CurrentTab() || win->IsCurrentTabAbout());
 }
 
+static TempStr SaveAnnotationsLabel(WindowTab* tab) {
+    TempStr base = tab ? path::GetBaseNameTemp(tab->filePath) : TempStr{};
+    Str label = SharedCommandLabel(CmdSaveAnnotations);
+    if (label) {
+        return base ? fmt("%s · %s", label, base) : TempStr(label);
+    }
+    return base ? fmt(Tr("Save changes to %s").s, base) : Tr("Save changes to existing PDF");
+}
+
 static void RestoreYielded(ToolbarVirt* tb, int idx);
 
 // TODO: this is called too often
@@ -400,12 +409,17 @@ void ToolbarUpdateStateForWindow(MainWindow* win, bool setButtonsVisibility) {
         auto& tb = GetToolbarButtonInfoByIdx(i);
         int cmdId = tb.cmdId;
         VirtCtrl* item = ToolbarItemAt(win, i);
+        Str shared = item ? SharedCommandLabel(OriginalCommandId(cmdId)) : Str{};
+        CommandBlock block = CommandBlock::None;
+        if (shared) {
+            block = GetCommandState(cmdId, ctx, CommandSurface::Toolbar).block;
+        }
         VecAppend(docShown, (u8)(item && item->GetVisibility() == Visibility::Visible));
         // cmdId 0 is a separator; GetCommandVisibility treats 0 as Hide, but
         // separators are always drawn. Which ones to drop is decided below,
         // by position, not by command availability.
         if (setButtonsVisibility && cmdId != WarningMsgId && cmdId != 0) {
-            bool hide = !IsCmdAvailable(win, cmdId, &ctx);
+            bool hide = !IsCmdAvailable(win, cmdId, &ctx) && block == CommandBlock::None;
             docShown[i] = !hide;
             if (home && (cmdId == PageInfoId || !IsCmdEnabled(win, cmdId, &ctx))) {
                 hide = true;
@@ -417,6 +431,12 @@ void ToolbarUpdateStateForWindow(MainWindow* win, bool setButtonsVisibility) {
         }
         bool isEnabled = IsCmdEnabled(win, cmdId, &ctx);
         SetToolbarButtonEnabledByIdx(win, i, isEnabled);
+        if (shared) {
+            TempStr tip = WithCommandBlock(ToolbarTipTemp(cmdId, tb.isCustom ? tb.toolTip : shared, false), block);
+            if (!str::Eq(item->tooltip, tip)) {
+                item->SetTooltip(tip);
+            }
+        }
 
         if (cmdId == CmdToggleReadAloud || cmdId == CmdPauseReadAloud) {
             bool speaking = TtsIsSpeaking();
@@ -446,11 +466,11 @@ void ToolbarUpdateStateForWindow(MainWindow* win, bool setButtonsVisibility) {
             continue;
         }
         bool colorButton = bi.cmdId == AnnotColorMenuId;
-        CommandVisibility v = CommandVisibility::Show;
+        CommandState state = CommandVisibility::Show;
         if (!colorButton) {
-            v = GetCommandVisibility(bi.cmdId, ctx, CommandSurface::Toolbar);
+            state = GetCommandState(bi.cmdId, ctx, CommandSurface::Toolbar);
         }
-        bool remove = CommandShouldRemove(v);
+        bool remove = CommandShouldRemove(state.visibility);
         // ADR-031
         if (bi.cmdId == CmdSaveAnnotations && !ctx.hasUnsavedAnnotations) {
             remove = true;
@@ -459,17 +479,11 @@ void ToolbarUpdateStateForWindow(MainWindow* win, bool setButtonsVisibility) {
         bool placing = placingCmdId != 0 && OriginalCommandId(bi.cmdId) == placingCmdId;
         bool colorOfPlacing = colorButton && win->toolbarVirt && win->toolbarVirt->colorToolCmdId == placingCmdId;
         bool modeAllows = placingCmdId == 0 || placing || colorOfPlacing;
-        bool enabled = showPdfAnnotationsToolbar && modeAllows && !CommandShouldDisable(v) && !remove;
+        bool enabled = showPdfAnnotationsToolbar && modeAllows && !CommandShouldDisable(state.visibility) && !remove;
         SetPdfAnnotationButtonEnabledByIdx(win, i, enabled);
         SetPdfAnnotationButtonSelectedByIdx(win, i, placing);
         if (bi.cmdId == CmdSaveAnnotations) {
-            // name the file it writes to, like the annotation list's Save button
-            WindowTab* tab = win->CurrentTab();
-            TempStr base = tab ? path::GetBaseNameTemp(tab->filePath) : TempStr{};
-            Str tip = Tr("Save changes to existing PDF");
-            if (len(base) > 0) {
-                tip = fmt(Tr("Save changes to %s").s, base);
-            }
+            TempStr tip = SaveAnnotationsLabel(win->CurrentTab());
             SetPdfAnnotationButtonToolTipByIdx(win, i, ToolbarTipTemp(bi.cmdId, tip, false));
         }
     }
@@ -2067,16 +2081,14 @@ static void BuildSaveHoverMenu(MainWindow* win, ToolbarHoverBuildEvent* ev) {
     AutoCall delCtx(DeleteBuildMenuCtx, ctx);
     bool dirty = ctx->hasUnsavedAnnotations;
 
-    TempStr base = tab ? path::GetBaseNameTemp(tab->filePath) : TempStr{};
-    Str saveText = Tr("Save changes to existing PDF");
-    if (len(base) > 0) {
-        saveText = fmt(Tr("Save changes to %s").s, base);
-    }
-
+    Str saveText = SaveAnnotationsLabel(tab);
+    Str saveNew = SharedCommandLabel(CmdSaveAnnotationsNewFile);
+    Str discard = SharedCommandLabel(CmdDiscardChanges);
     Vec<ToolbarHoverMenuItem> items;
     VecAppend(items, {Str(gIconSave), saveText, CmdSaveAnnotations, dirty});
-    VecAppend(items, {Str(gIconSaveToNewFile), Tr("Save changes to a new PDF"), CmdSaveAnnotationsNewFile, dirty});
-    VecAppend(items, {Str(gIconTrash), Tr("Discard changes"), CmdDiscardChanges, dirty});
+    VecAppend(items, {Str(gIconSaveToNewFile), saveNew ? saveNew : Tr("Save changes to a new PDF"),
+                      CmdSaveAnnotationsNewFile, dirty});
+    VecAppend(items, {Str(gIconTrash), discard ? discard : Tr("Discard changes"), CmdDiscardChanges, dirty});
     ev->layout = NewToolbarHoverMenu(win, items);
 }
 
@@ -3407,6 +3419,7 @@ static void ShowToolbarMore(MainWindow* win) {
     if (!menu) {
         return;
     }
+    AppCommandCtx ctx = NewAppCommandCtx(win);
     for (int i = 0; i < len(tb->items); i++) {
         VirtCtrl* w = tb->items[i];
         bool yielded = false;
@@ -3430,6 +3443,11 @@ static void ShowToolbarMore(MainWindow* win) {
                             ToWStrTemp(text).s);
             }
         } else {
+            Str shared = SharedCommandLabel(OriginalCommandId(w->id));
+            if (shared) {
+                text = WithCommandBlock(button.isCustom ? text : shared,
+                                        GetCommandState(w->id, ctx, CommandSurface::Toolbar).block);
+            }
             auto* b = AsVirtIconButton(w);
             AddOverflowAction(menu, w->id, text, w->IsEnabled(), b && b->isSelected);
         }

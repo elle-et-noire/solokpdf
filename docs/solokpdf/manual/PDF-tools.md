@@ -64,6 +64,8 @@ Press `Ctrl + P` and choose the pages in the Windows print dialog. To print a re
 
 **Tools → PDF Operations → Run PDF Script…** runs a JavaScript script on the document with MuPDF's PDF API. The dialog takes the script and its arguments and shows its output.
 
+Save current edits before opening Run PDF Script. The script receives the path to the saved PDF.
+
 ## Convert, compress and encrypt
 
 - **Convert to Images…** saves pages as images in the background; Cancel stops the rest.

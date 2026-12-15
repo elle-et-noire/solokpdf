@@ -203,7 +203,8 @@ async function underlineFromOverflow(client: ControlClient, bar: number, frame: 
     throw new Error(`selection-toolbar-stays: no color dots named for their color\n${raw}`);
   }
   const { popup, labels } = await openOverflow(client, bar, frame);
-  for (const want of ["Underline", "Squiggly", "Strike Out"]) {
+  const names = ["Underline", "Squiggly", "Strike Out"];
+  for (const want of APP_NAME === "SolokPDF" ? names.map((name) => `Create ${name} Annotation`) : names) {
     if (!labels.includes(want)) {
       postMessage(popup, WM_KEYDOWN, VK_ESCAPE, 0);
       throw new Error(`selection-toolbar-stays: ⌄ menu lacks ${want}: ${labels.join(", ")}`);

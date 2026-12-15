@@ -28,6 +28,7 @@
 #include "Canvas.h"
 #include "Selection.h"
 #include "Commands.h"
+#include "Accelerators.h"
 #include "CommandPalette.h"
 #include "CommandAvailability.h"
 #include "AppSettings.h"
@@ -276,7 +277,11 @@ static void ShowSelToolbarOverflow(SelectionToolbar* tb, Rect btn) {
             continue;
         }
         UINT flags = MF_STRING | (b.enabled ? 0 : MF_GRAYED);
-        AppendMenuW(menu, flags, (UINT)b.cmdId, CWStrTemp(ButtonLabel(b)));
+        TempStr label = ButtonLabel(b);
+        if (SharedCommandLabel(b.cmdId)) {
+            label = AppendAccelKeyToMenuStringTemp(label, b.cmdId);
+        }
+        AppendMenuW(menu, flags, (UINT)b.cmdId, CWStrTemp(label));
     }
     Point pt = HwndClientToScreen(tb->host->native, Point(btn.x, btn.y + btn.dy));
     int cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, win->hwndFrame, nullptr);
@@ -340,7 +345,8 @@ static void LayoutToolbar(SelectionToolbar* tb) {
             ib->pixmapDisabled = b.iconDisabled;
             ib->sideLen = rowDy;
             ib->hoverBg = hoverBg;
-            ib->SetTooltip(ButtonLabel(b));
+            Str label = ButtonLabel(b);
+            ib->SetTooltip(SharedCommandLabel(b.cmdId) ? ToolbarTipTemp(b.cmdId, label, false) : TempStr(label));
             ib->onClick = MkFunc1(OnSelToolbarButtonClicked, tb);
             w = ib;
         } else {

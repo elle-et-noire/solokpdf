@@ -107,7 +107,10 @@ int OriginalCommandId(int cmdId) {
 }
 
 TempStr ToolbarTipTemp(int cmdId, Str tip, bool translate) {
-    TempStr s = translate ? trans::GetTranslation(tip) : TempStr(tip);
+    TempStr s = translate ? SharedCommandLabel(cmdId) : TempStr{};
+    if (len(s) == 0) {
+        s = translate ? trans::GetTranslation(tip) : TempStr(tip);
+    }
     // some tips are menu strings: "Rotate &Left" shows as "Rotate Left" (#6469)
     s = ParseMenuAccelTextTemp(s).display;
     TempStr accelStr = AppendAccelKeyToMenuStringTemp({}, cmdId);

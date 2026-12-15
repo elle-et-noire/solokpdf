@@ -165,8 +165,8 @@ bool IsActivelySelecting(MainWindow* win) {
 #if !defined(SUMATRA_NG)
 // a dot per color of the toolbar's highlight drop-down
 static void AppendColorButtons(Vec<SelectionToolbarButton>& buttons, const AppCommandCtx& ctx, bool overflow) {
-    CommandVisibility v = GetCommandVisibility(CmdCreateAnnotHighlight, ctx, CommandSurface::Toolbar);
-    if (CommandShouldRemove(v)) {
+    CommandState state = GetCommandState(CmdCreateAnnotHighlight, ctx, CommandSurface::Toolbar);
+    if (CommandShouldRemove(state.visibility)) {
         return;
     }
     Vec<Color> colors;
@@ -175,7 +175,8 @@ static void AppendColorButtons(Vec<SelectionToolbarButton>& buttons, const AppCo
         SelectionToolbarButton b;
         b.cmdId = CmdCreateAnnotHighlight;
         b.color = col;
-        b.enabled = !CommandShouldDisable(v);
+        b.enabled = !CommandShouldDisable(state.visibility);
+        b.block = state.block;
         b.overflow = overflow;
         VecAppend(buttons, b);
     }
@@ -207,12 +208,13 @@ void InitButtons(Vec<SelectionToolbarButton>& buttons, MainWindow* win) {
         if (!cand) {
             continue;
         }
-        CommandVisibility v = GetCommandVisibility(cand->cmdId, ctx, CommandSurface::Toolbar);
-        if (CommandShouldRemove(v)) {
+        CommandState state = GetCommandState(cand->cmdId, ctx, CommandSurface::Toolbar);
+        if (CommandShouldRemove(state.visibility)) {
             continue;
         }
         SelectionToolbarButton b = *cand;
-        b.enabled = !CommandShouldDisable(v);
+        b.enabled = !CommandShouldDisable(state.visibility);
+        b.block = state.block;
         b.overflow = overflow;
         VecAppend(buttons, b);
     }
@@ -250,10 +252,14 @@ Str ButtonLabel(const SelectionToolbarButton& b) {
 #if !defined(SUMATRA_NG)
     if (b.color != kColorUnset) {
         // "Highlight: Yellow"
-        return fmt(Tr("Highlight: %s").s, AnnotColorNameTemp(b.color));
+        return WithCommandBlock(fmt(Tr("Highlight: %s").s, AnnotColorNameTemp(b.color)), b.block);
     }
 #endif
-    return len(b.userLabel) > 0 ? b.userLabel : Tr(b.label);
+    if (b.userLabel) {
+        return b.userLabel;
+    }
+    Str shared = SharedCommandLabel(b.cmdId);
+    return WithCommandBlock(shared ? shared : Tr(b.label), b.block);
 }
 
 // union of the on-screen parts of the selection, in canvas coordinates;

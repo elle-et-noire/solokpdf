@@ -23,6 +23,9 @@
 #include "SumatraConfig.h"
 #include "SumatraPDF.h"
 #include "Translations.h"
+#include "Notifications.h"
+#include "Commands.h"
+#include "CommandAvailability.h"
 #include "SumatraDialogs.h"
 #include "PDFScript.h"
 #include "shared/PdfToolsCommon.h"
@@ -601,6 +604,19 @@ static void CloseScriptWnd(WindowBase::CloseEvent*) {
 void ShowPDFScriptDialog(MainWindow* win) {
     auto* tab = win ? win->CurrentTab() : nullptr;
     if (!CanAccessDisk() || !tab || !tab->GetEngine() || !str::EqI(tab->GetEngine()->defaultExt, StrL(".pdf"))) return;
+#if defined(SOLOKPDF_PDFIUM)
+    // The dialog hands scripts the on-disk path. Publish pending input before checking it.
+    if (!CommitTabInput(tab) || !IsMainWindowValidAndNotClosing(win)) {
+        return;
+    }
+    CommandState state = GetCommandState(CmdRunPDFScript, NewAppCommandCtx(win), CommandSurface::Menu);
+    if (state.visibility != CommandVisibility::Show) {
+        if (state.block != CommandBlock::None) {
+            ShowTemporaryNotification(win, CommandBlockText(state.block));
+        }
+        return;
+    }
+#endif
     if (gScriptWnd) {
         HwndSetFocus(gScriptWnd->hwnd);
         return;

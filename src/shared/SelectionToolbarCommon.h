@@ -14,6 +14,7 @@ struct SelectionToolbarButton {
     Pixmap* icon = nullptr;
     Pixmap* iconDisabled = nullptr;
     bool enabled = true;
+    CommandBlock block = CommandBlock::None;
     // a color dot: highlights the selection in this color
     Color color = kColorUnset;
     // listed in the bar's ⌄ menu instead of on the bar

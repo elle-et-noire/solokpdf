@@ -1034,12 +1034,16 @@ HMENU BuildMenuFromDef(MenuDef* menuDef, HMENU menu, BuildMenuCtx* ctx) {
         // check after the submenu is built.
         bool removeMenu = false;
         bool disableMenu = false;
+        CommandBlock block = CommandBlock::None;
         // a null ctx means "don't auto-gate commands" -- the caller (e.g. the
         // ToC / Favorites context menus) does its own per-item filtering and
         // wants all items present. With an empty ctx, GetCommandIdState's
         // no-document gate would wrongly strip document-dependent commands.
         if (!isSubMenu && ctx) {
-            GetCommandIdState(ctx, cmdId, &removeMenu, &disableMenu);
+            CommandState state = GetCommandState(cmdId, *ctx, CommandSurface::Menu);
+            removeMenu = CommandShouldRemove(state.visibility);
+            disableMenu = CommandShouldDisable(state.visibility);
+            block = state.block;
         }
         if (ctx) {
             removeMenu |= !ctx->isCursorOnPage && (subMenuDef == menuDefCreateAnnotUnderCursor);
@@ -1143,6 +1147,11 @@ HMENU BuildMenuFromDef(MenuDef* menuDef, HMENU menu, BuildMenuCtx* ctx) {
             WCHAR* ws = CWStrTemp(title);
             AppendMenuW(menu, flags, (UINT_PTR)subMenu, ws);
         } else {
+            Str shared = SharedCommandLabel(cmdId);
+            if (shared && !str::Eq(ParseMenuAccelTextTemp(title).display, shared)) {
+                title = shared;
+            }
+            title = WithCommandBlock(title, block);
             // Ctrl+C / Ctrl+V are bound to CmdCopySelection and
             // CmdPasteClipboardImage, which hand off to these when an
             // annotation is what there is to copy or paste. Show the key the

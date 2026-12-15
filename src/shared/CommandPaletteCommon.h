@@ -24,6 +24,7 @@ enum {
 constexpr const char* kPaletteSettingValueSep = "=";
 struct ItemDataCP {
     i32 cmdId = 0;
+    CommandBlock block = CommandBlock::None;
     // a "Debug: ..." command; those are listed after all the others
     bool isDebug = false;
     WindowTab* tab = nullptr;
@@ -49,7 +50,6 @@ const u8* SettingRowPtr(const ItemDataCP* d);
 bool IsCmdInList(i32 cmdId, i32* ids);
 Str CommandPaletteSkipWS(Str s);
 int PaletteHelpKind(Str filter, bool smartTab);
-bool AllowCommand(const AppCommandCtx& ctx, i32 cmdId);
 TempStr ConvertPathForDisplayTemp(Str s);
 TempStr RemovePrefixFromString(Str s);
 void CollectTocRec(StrVecCP& toc, TocItem* ti, int indent, int currPageNo, int& bestIdx, int& bestPageNo);

@@ -17,6 +17,24 @@ enum class CommandSurface {
     Toolbar,
 };
 
+enum class CommandBlock {
+    None,
+    PdfOnly,
+    SelectText,
+    SelectTextOrArea,
+    TrimPages,
+    NoEdits,
+    SaveEdits,
+    NoText,
+};
+
+struct CommandState {
+    CommandVisibility visibility;
+    CommandBlock block = CommandBlock::None;
+
+    CommandState(CommandVisibility v, CommandBlock why = CommandBlock::None) : visibility(v), block(why) {}
+};
+
 struct AppCommandCtx {
     MainWindow* win = nullptr;
     WindowTab* tab = nullptr;
@@ -104,6 +122,10 @@ AppCommandCtx NewAppCommandCtx(MainWindow* win);
 AppCommandCtx NewAppCommandCtx(MainWindow* win, Point cursorPos);
 
 CommandVisibility GetCommandVisibility(int cmdId, const AppCommandCtx& ctx, CommandSurface surface);
+CommandState GetCommandState(int cmdId, const AppCommandCtx& ctx, CommandSurface surface);
+Str CommandBlockText(CommandBlock block);
+Str SharedCommandLabel(int cmdId);
+TempStr WithCommandBlock(Str label, CommandBlock block);
 
 bool CmdWorksWithoutDocument(int cmdId);
 #if !defined(SUMATRA_NG)

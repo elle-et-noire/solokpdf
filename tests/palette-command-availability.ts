@@ -1,6 +1,4 @@
-// Command palette must omit commands that cannot run in the current context
-// (Disable on the menu, Hide on the palette). Context-menu-only copy/show
-// commands have no page element after palette dispatch, so they stay hidden.
+// Contextual command reasons come from the same state as menu and toolbar enablement.
 
 import { strict as assert } from "node:assert";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -19,6 +17,7 @@ import {
 } from "./util.ts";
 import {
   getPopupMenuHandle,
+  getMenuItemAccel,
   getMenuItemChecked,
   getMenuItemCount,
   getMenuItemDisabled,
@@ -39,6 +38,7 @@ import {
   openSolokToolsMenu,
   paletteSetText,
   paletteState,
+  pressEnter,
   sendCommand,
   sendCommandSync,
   waitForContextMenu,
@@ -50,6 +50,12 @@ CheckForUpdates = false
 RestoreSession = false
 RememberOpenedFiles = false
 ShowMenubarWithTabs = true
+Shortcuts [
+  [
+    Cmd = CmdFindFirst
+    Key = Ctrl+Shift+F
+  ]
+]
 `;
 
 function makePdf(): string {
@@ -64,20 +70,73 @@ function makePdf(): string {
   ]);
 }
 
-async function vis(client: ControlClient, cmd: string, surface: "palette" | "menu"): Promise<string> {
+async function expectVis(
+  client: ControlClient,
+  cmd: string,
+  surface: "palette" | "menu" | "toolbar",
+  want: string,
+  reason?: string,
+): Promise<void> {
   const res = await client.request(ControlCommand.TestCommandVisibility, [cmd, surface]);
   const raw = String(res[1] ?? "");
   if (res[0] !== 0) {
     throw new Error(`palette-command-availability: ${cmd} ${surface}: ${raw.trim()}`);
   }
-  return /vis=(\w+)/.exec(raw)?.[1] ?? "";
+  assert.equal(/vis=(\w+)/.exec(raw)?.[1], want, `${cmd} ${surface}: ${raw}`);
+  if (reason !== undefined) {
+    assert.equal(/reason=(.*)$/.exec(raw)?.[1], reason, raw);
+  }
 }
 
-async function expectVis(client: ControlClient, cmd: string, surface: "palette" | "menu", want: string): Promise<void> {
-  const got = await vis(client, cmd, surface);
-  if (got !== want) {
-    throw new Error(`palette-command-availability: ${cmd} ${surface} vis=${got}, want ${want}`);
-  }
+async function closePopup(popup: number, frame: number): Promise<void> {
+  postMessage(popup, WM_KEYDOWN, VK_ESCAPE, 0);
+  await pollUntil(
+    () => waitForContextMenu(100, frame),
+    (menu) => !menu,
+  );
+}
+
+async function closePalette(client: ControlClient, edit: number): Promise<void> {
+  postMessage(edit, WM_KEYDOWN, VK_ESCAPE, 0);
+  await pollUntil(
+    () => paletteState(client),
+    (state) => !state.open,
+  );
+}
+
+function findMenuItem(menu: bigint, cmd: number): number {
+  const positions = Array.from({ length: getMenuItemCount(menu) }, (_, i) => i);
+  const pos = positions.find((i) => getMenuItemId(menu, i) === cmd);
+  assert.ok(pos !== undefined, `missing menu command ${cmd}`);
+  return pos;
+}
+
+async function checkFindLabel(client: ControlClient, frame: number): Promise<void> {
+  const goToMenu = 50002;
+  const find = cmdId("CmdFindFirst");
+  sendCommand(frame, goToMenu);
+  const popup = await waitForContextMenu(3000, frame);
+  assert.ok(popup, "Go To menu");
+  const menu = getPopupMenuHandle(popup);
+  const pos = findMenuItem(menu, find);
+  const label = getMenuItemText(menu, pos);
+  const key = getMenuItemAccel(menu, pos);
+  assert.equal(label, "Find...");
+  assert.equal(key, "Ctrl + Shift + F");
+  await closePopup(popup, frame);
+
+  const toolbar = String((await client.request(ControlCommand.TestToolbarButtons, []))[1] ?? "");
+  const findRow = toolbar.split("\n").find((line) => line.startsWith("idx=") && line.includes(` cmd=${find} `));
+  assert.ok(findRow?.endsWith(`text=${label} (${key})`), findRow);
+
+  sendCommand(frame, cmdId("CmdCommandPalette"));
+  const handles = await waitForPalette(client, frame);
+  await paletteSetText(client, handles, ">Find...");
+  const state = await paletteState(client);
+  assert.equal(state.cmd, find, state.raw);
+  assert.equal(state.selText, label, state.raw);
+  assert.ok(state.raw.includes(`selMeta=${key} selValue=`), state.raw);
+  await closePalette(client, handles.edit);
 }
 
 async function selectLineWithKeyboard(client: ControlClient, frame: number): Promise<void> {
@@ -133,11 +192,7 @@ async function checkTrimmedSave(client: ControlClient, frame: number, dir: strin
     const margins = positions(menu).find((i) => getMenuItemId(menu, i) === cmdId("CmdToggleTrimEmptyMargins"));
     assert.ok(margins !== undefined, mode);
     assert.equal(getMenuItemChecked(menu, margins), mode === "automatic", mode);
-    postMessage(popup, WM_KEYDOWN, VK_ESCAPE, 0);
-    await pollUntil(
-      () => waitForContextMenu(100, frame),
-      (menu) => !menu,
-    );
+    await closePopup(popup, frame);
 
     const toolsPopup = await openSolokToolsMenu(frame);
     const tools = getPopupMenuHandle(toolsPopup);
@@ -147,24 +202,23 @@ async function checkTrimmedSave(client: ControlClient, frame: number, dir: strin
     const save = positions(pdf).find((i) => getMenuItemId(pdf, i) === command);
     assert.ok(save !== undefined, mode);
     assert.equal(!getMenuItemDisabled(pdf, save), trimmed, mode);
-    postMessage(toolsPopup, WM_KEYDOWN, VK_ESCAPE, 0);
-    await pollUntil(
-      () => waitForContextMenu(100, frame),
-      (menu) => !menu,
-    );
+    const text = getMenuItemText(pdf, save).split("\t")[0];
+    assert.equal(text, trimmed ? "Save Trimmed Pages As..." : "Save Trimmed Pages As... (Trim pages first)");
+    await closePopup(toolsPopup, frame);
 
     sendCommand(frame, cmdId("CmdCommandPalette"));
     const handles = await waitForPalette(client, frame);
     assert.ok(handles.edit, mode);
     await paletteSetText(client, handles, "Save Trimmed Pages As");
     const state = await paletteState(client);
-    assert.equal(state.cmd, trimmed ? command : 0, state.raw);
-    assert.equal(state.items, trimmed ? 1 : 0, state.raw);
-    postMessage(handles.edit, WM_KEYDOWN, VK_ESCAPE, 0);
-    await pollUntil(
-      () => paletteState(client),
-      (s) => !s.open,
-    );
+    assert.equal(state.cmd, command, state.raw);
+    assert.equal(state.items, 1, state.raw);
+    if (!trimmed) {
+      assert.match(state.raw, /selMeta=Trim pages first/);
+      await pressEnter(handles.edit);
+      assert.equal((await paletteState(client)).cmd, command, "Enter keeps the unavailable row open");
+    }
+    await closePalette(client, handles.edit);
 
     const dst = join(dir, `${mode}.pdf`);
     await client.request(ControlCommand.TestSaveFileName, [dst]);
@@ -184,6 +238,8 @@ export async function testit(): Promise<void> {
   writeFileSync(pdf, makePdf(), "latin1");
   writeFileSync(join(dir, SETTINGS_FILE), SETTINGS);
 
+  const solok = APP_NAME === "SolokPDF" && !USE_NG;
+
   const { proc, client, frame } = await launchControlled([
     "-appdata",
     dir,
@@ -196,8 +252,12 @@ export async function testit(): Promise<void> {
   try {
     await client.waitForRenderIdle();
     await client.setNotificationsEnabled(false);
-    if (APP_NAME === "SolokPDF" && !USE_NG) {
+    if (solok) {
       await checkTrimmedSave(client, frame, dir);
+      await checkFindLabel(client, frame);
+      await expectVis(client, "CmdShowSelectedText", "palette", "disable", "Select text first");
+      await expectVis(client, "CmdCreateAnnotHighlight", "toolbar", "disable", "Select text or an area first");
+      await expectVis(client, "CmdRunPDFScript", "palette", "show", "");
     }
 
     const paletteHide = [
@@ -206,9 +266,6 @@ export async function testit(): Promise<void> {
       "CmdPasteAnnotation",
       "CmdUndo",
       "CmdRedo",
-      "CmdSaveAnnotations",
-      "CmdSaveAnnotationsNewFile",
-      "CmdDiscardChanges",
       "CmdShowErrors",
       "CmdCopyLinkTarget",
       "CmdCopyComment",
@@ -224,6 +281,9 @@ export async function testit(): Promise<void> {
     ];
     for (const cmd of paletteHide) {
       await expectVis(client, cmd, "palette", "hide");
+    }
+    for (const cmd of ["CmdSaveAnnotations", "CmdSaveAnnotationsNewFile", "CmdDiscardChanges"]) {
+      await expectVis(client, cmd, "palette", solok ? "disable" : "hide", solok ? "No unsaved edits" : undefined);
     }
     await expectVis(client, "CmdHideAnnotations", "palette", "show");
     await expectVis(client, "CmdToggleShowAnnotations", "palette", "show");
@@ -242,6 +302,7 @@ export async function testit(): Promise<void> {
 
     await selectLineWithKeyboard(client, frame);
     await expectVis(client, "CmdSearchGoogleLens", "palette", "show");
+    if (solok) await expectVis(client, "CmdShowSelectedText", "palette", "show", "");
 
     sendCommandSync(frame, cmdId("CmdCreateAnnotHighlight"));
     const deadline = Date.now() + 5_000 * SLOW_BUILD_FACTOR;
@@ -262,6 +323,21 @@ export async function testit(): Promise<void> {
     await expectVis(client, "CmdSaveAnnotations", "palette", "show");
     await expectVis(client, "CmdDiscardChanges", "palette", "show");
     await expectVis(client, "CmdCopyAnnotation", "palette", "hide");
+    if (solok) {
+      await expectVis(client, "CmdRunPDFScript", "menu", "disable", "Save current edits first");
+      sendCommand(frame, cmdId("CmdRunPDFScript"));
+      const script = await client.request(ControlCommand.TestPdfScript, ["state"]);
+      assert.equal(script[1], "NOTREADY no-dialog", "direct invocation must also require saved edits");
+      sendCommand(frame, cmdId("CmdCommandPalette"));
+      const handles = await waitForPalette(client, frame);
+      await paletteSetText(client, handles, ">Run PDF Script");
+      const state = await paletteState(client);
+      assert.equal(state.cmd, cmdId("CmdRunPDFScript"), state.raw);
+      assert.match(state.raw, /selMeta=Save current edits first/);
+      await closePalette(client, handles.edit);
+      sendCommandSync(frame, cmdId("CmdUndo"));
+      await expectVis(client, "CmdRunPDFScript", "palette", "show", "");
+    }
   } finally {
     client.close();
     await killAndWait(proc);

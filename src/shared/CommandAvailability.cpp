@@ -22,6 +22,7 @@
 #include "FileHistory.h"
 #include "Favorites.h"
 #include "UpdateCheck.h"
+#include "Translations.h"
 #include "CommandAvailability.h"
 
 // clang-format off
@@ -456,6 +457,58 @@ static CommandVisibility MapForSurface(CommandVisibility v, CommandSurface surfa
     return v;
 }
 
+static bool RequiresPdf(int cmdId) {
+    return cmdId == CmdPdfShowInfo || cmdId == CmdPdfBake || cmdId == CmdPdfCompress || cmdId == CmdPdfDecompress ||
+           cmdId == CmdPdfEncrypt || cmdId == CmdPdfDecrypt || cmdId == CmdPdfDeletePages ||
+           cmdId == CmdTogglePageBoxes || cmdId == CmdToggleEditPDF || cmdId == CmdMergePDF ||
+           cmdId == CmdRunPDFScript || cmdId == CmdSaveTrimmedPagesAs;
+}
+
+Str SharedCommandLabel(int cmdId) {
+#if defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
+    if (RequiresPdf(cmdId) || CmdIdInList(cmdId, createAnnotFromSelection) || cmdId == CmdFindFirst ||
+        cmdId == CmdShowSelectedText || cmdId == CmdTrimPagesToSelection || cmdId == CmdSaveAnnotations ||
+        cmdId == CmdSaveAnnotationsNewFile || cmdId == CmdDiscardChanges) {
+        return Tr(GetCommandDescription(cmdId));
+    }
+#endif
+    return {};
+}
+
+Str CommandBlockText(CommandBlock block) {
+    switch (block) {
+        case CommandBlock::PdfOnly:
+            return Tr("PDF only");
+        case CommandBlock::SelectText:
+            return Tr("Select text first");
+        case CommandBlock::SelectTextOrArea:
+            return Tr("Select text or an area first");
+        case CommandBlock::TrimPages:
+            return Tr("Trim pages first");
+        case CommandBlock::NoEdits:
+            return Tr("No unsaved edits");
+        case CommandBlock::SaveEdits:
+            return Tr("Save current edits first");
+        case CommandBlock::NoText:
+            return Tr("No searchable text");
+        default:
+            return {};
+    }
+}
+
+TempStr WithCommandBlock(Str label, CommandBlock block) {
+    Str reason = CommandBlockText(block);
+    return reason ? fmt("%s (%s)", label, reason) : TempStr(label);
+}
+
+static CommandState BlockCommand(CommandSurface surface, CommandBlock block) {
+#if defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
+    return {CommandVisibility::Disable, block};
+#else
+    return MapForSurface(CommandVisibility::Disable, surface);
+#endif
+}
+
 bool CmdWorksWithoutDocument(int cmdId) {
     return CmdIdInList(cmdId, gNoDocWhitelist);
 }
@@ -505,7 +558,7 @@ bool IsHotkeyCmd(int cmdId) {
 }
 #endif
 
-CommandVisibility GetCommandVisibility(int cmdId, const AppCommandCtx& ctx, CommandSurface surface) {
+CommandState GetCommandState(int cmdId, const AppCommandCtx& ctx, CommandSurface surface) {
     if ((cmdId == CmdCheckUpdate || cmdId == CmdInstallPrereleaseUpdate) && !kUpdateCheckEnabled) {
         return CommandVisibility::Hide;
     }
@@ -731,9 +784,14 @@ CommandVisibility GetCommandVisibility(int cmdId, const AppCommandCtx& ctx, Comm
         // a Shortcuts / toolbar entry is a clone with its own id: the command
         // it stands for decides, with all its checks (#6495)
         if (origCmdId && CmdWorksWithoutDocument(origCmdId)) {
-            return GetCommandVisibility(origCmdId, ctx, surface);
+            return GetCommandState(origCmdId, ctx, surface);
         }
         return CommandVisibility::Hide;
+    }
+
+    // A key binding without arguments can reuse the built-in command ID.
+    if (origCmdId && origCmdId != cmdId && SharedCommandLabel(origCmdId)) {
+        return GetCommandState(origCmdId, ctx, surface);
     }
 
     if (cmdId == CmdTogglePageGrid || cmdId == CmdConfigurePageGrid || cmdId == CmdToggleTransparencyGrid ||
@@ -759,7 +817,10 @@ CommandVisibility GetCommandVisibility(int cmdId, const AppCommandCtx& ctx, Comm
         return CommandVisibility::Hide;
     }
     // search has nothing to scan; the item stays, greyed, as in the Go To menu
-    if ((cmdId == CmdFindFirst || cmdId == CmdFindHistory) && ctx.isImageCollection) {
+    if (cmdId == CmdFindFirst && ctx.isImageCollection) {
+        return BlockCommand(surface, CommandBlock::NoText);
+    }
+    if (cmdId == CmdFindHistory && ctx.isImageCollection) {
         return MapForSurface(CommandVisibility::Disable, surface);
     }
 
@@ -797,9 +858,19 @@ CommandVisibility GetCommandVisibility(int cmdId, const AppCommandCtx& ctx, Comm
         return matches ? CommandVisibility::Show : CommandVisibility::Hide;
     }
 
-    if ((cmdId == CmdSelectionHandler) || (origCmdId == CmdSelectionHandler) ||
-        CmdIdInList(cmdId, disableIfNoSelection)) {
-        return ctx.hasSelection ? CommandVisibility::Show : MapForSurface(CommandVisibility::Disable, surface);
+    if (!ctx.hasSelection && (cmdId == CmdSelectionHandler || origCmdId == CmdSelectionHandler ||
+                              CmdIdInList(cmdId, disableIfNoSelection))) {
+        if ((!HasPermission(Perm::CopySelection) && CmdIdInList(cmdId, removeIfNoCopyPerms)) ||
+            (!HasPermission(Perm::InternetAccess) && CmdIdInList(cmdId, removeIfNoInternetPerms))) {
+            return CommandVisibility::Hide;
+        }
+        if (cmdId == CmdShowSelectedText || cmdId == CmdFindNextSel || cmdId == CmdFindPrevSel) {
+            return BlockCommand(surface, CommandBlock::SelectText);
+        }
+        if (cmdId == CmdTrimPagesToSelection && ctx.isFixedPage) {
+            return BlockCommand(surface, CommandBlock::SelectTextOrArea);
+        }
+        return MapForSurface(CommandVisibility::Disable, surface);
     }
 
     if (cmdId == CmdToggleMenuBar) {
@@ -817,7 +888,8 @@ CommandVisibility GetCommandVisibility(int cmdId, const AppCommandCtx& ctx, Comm
 
     bool canFillRect = cmdId == CmdCreateAnnotHighlight && ctx.hasDrawnRectSelection;
     if (!ctx.hasTextSelection && !canFillRect && CmdIdInList(cmdId, createAnnotFromSelection)) {
-        return MapForSurface(CommandVisibility::Disable, surface);
+        return BlockCommand(
+            surface, cmdId == CmdCreateAnnotHighlight ? CommandBlock::SelectTextOrArea : CommandBlock::SelectText);
     }
 
     if (ctx.isChm && CmdIdInList(cmdId, removeIfChm)) {
@@ -843,10 +915,12 @@ CommandVisibility GetCommandVisibility(int cmdId, const AppCommandCtx& ctx, Comm
         return CommandVisibility::Hide;
     }
     if (!ctx.isPdf) {
-        if (cmdId == CmdPdfShowInfo || cmdId == CmdPdfBake || cmdId == CmdPdfCompress || cmdId == CmdPdfDecompress ||
-            cmdId == CmdPdfEncrypt || cmdId == CmdPdfDecrypt || cmdId == CmdPdfDeletePages ||
-            cmdId == CmdTogglePageBoxes || cmdId == CmdToggleEditPDF || cmdId == CmdMergePDF ||
-            cmdId == CmdRunPDFScript || cmdId == CmdSaveTrimmedPagesAs) {
+        if (RequiresPdf(cmdId)) {
+#if defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
+            if (surface != CommandSurface::Menu && (cmdId != CmdRunPDFScript || CanAccessDisk())) {
+                return BlockCommand(surface, CommandBlock::PdfOnly);
+            }
+#endif
             return CommandVisibility::Hide;
         }
         // XPS, EPUB, ... (anything MuPDF opened) extract to a new PDF (#6509)
@@ -1023,11 +1097,13 @@ CommandVisibility GetCommandVisibility(int cmdId, const AppCommandCtx& ctx, Comm
     }
 
     if (cmdId == CmdSaveTrimmedPagesAs) {
-        return ctx.hasTrimmedPages ? CommandVisibility::Show : MapForSurface(CommandVisibility::Disable, surface);
+        return ctx.hasTrimmedPages ? CommandState(CommandVisibility::Show)
+                                   : BlockCommand(surface, CommandBlock::TrimPages);
     }
 
     if ((cmdId == CmdSaveAnnotations) || (cmdId == CmdSaveAnnotationsNewFile) || (cmdId == CmdDiscardChanges)) {
-        return ctx.hasUnsavedAnnotations ? CommandVisibility::Show : MapForSurface(CommandVisibility::Disable, surface);
+        return ctx.hasUnsavedAnnotations ? CommandState(CommandVisibility::Show)
+                                         : BlockCommand(surface, CommandBlock::NoEdits);
     }
 
     if (cmdId == CmdShowAnnotations) {
@@ -1092,6 +1168,12 @@ CommandVisibility GetCommandVisibility(int cmdId, const AppCommandCtx& ctx, Comm
     if (!HasPermission(Perm::CopySelection) && CmdIdInList(cmdId, removeIfNoCopyPerms)) {
         return CommandVisibility::Hide;
     }
+
+#if defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
+    if (cmdId == CmdRunPDFScript && ctx.hasUnsavedAnnotations) {
+        return BlockCommand(surface, CommandBlock::SaveEdits);
+    }
+#endif
 
     if (!ctx.cursorOnLinkTarget && cmdId == CmdCopyLinkTarget) {
         return CommandVisibility::Hide;
@@ -1184,6 +1266,10 @@ CommandVisibility GetCommandVisibility(int cmdId, const AppCommandCtx& ctx, Comm
     }
 
     return MapForSurface(CommandVisibility::Show, surface);
+}
+
+CommandVisibility GetCommandVisibility(int cmdId, const AppCommandCtx& ctx, CommandSurface surface) {
+    return GetCommandState(cmdId, ctx, surface).visibility;
 }
 
 void GetCommandIdState(AppCommandCtx* ctx, int cmdId, bool* removeOut, bool* disableOut) {

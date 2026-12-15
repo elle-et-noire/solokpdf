@@ -62,6 +62,7 @@ SolokPDF Win32 版のエンジンの役割分担、文書の所有権、互換�
 | [ADR-053 ドックした Properties は現在の文書に追従する](053-follow-active-document-in-properties-dock.md)       | Proposed   |
 | [ADR-054 本文検索は同じ Find をサイドバーと浮動表示で使う](054-move-find-between-sidebar-and-window.md)        | Proposed   |
 | [ADR-055 ツールバーの編集結果は並べた項目を保存する](055-save-explicit-toolbar-layout.md)                      | Proposed   |
+| [ADR-056 コマンドの利用条件を各表示面で共有する](056-share-command-availability.md)                            | Proposed   |
 
 既存判断の根拠、見送り理由、検証結果と残件は[設計判断の棚卸し](inventory.md)を参照してください。
 

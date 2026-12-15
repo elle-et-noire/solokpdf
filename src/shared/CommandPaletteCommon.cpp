@@ -95,10 +95,6 @@ int PaletteHelpKind(Str filter, bool smartTab) {
     return kHelpCommands;
 }
 
-bool AllowCommand(const AppCommandCtx& ctx, i32 cmdId) {
-    return CommandShouldShow(GetCommandVisibility(cmdId, ctx, CommandSurface::Palette));
-}
-
 TempStr ConvertPathForDisplayTemp(Str s) {
     return path::GetBaseNameTemp(s);
 }
@@ -607,7 +603,12 @@ int PaletteHelpHints(int kind, PaletteHint* out) {
 // chapter a toc entry or annotation goes to, a file's directory
 TempStr PaletteRightColumnTemp(ItemDataCP* data) {
     if (data->cmdId != 0) {
-        return CommandPaletteShortcutTemp(data->cmdId);
+        TempStr shortcut = CommandPaletteShortcutTemp(data->cmdId);
+        Str reason = CommandBlockText(data->block);
+        if (len(reason) == 0) {
+            return shortcut;
+        }
+        return shortcut ? fmt("%s  ·  %s", reason, shortcut) : TempStr(reason);
     }
     if (IsSettingRow(data) && len(data->settingPath) == 0) {
         return FormatSettingValueTemp(data->settingType, SettingRowPtr(data));

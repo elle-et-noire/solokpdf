@@ -3648,14 +3648,14 @@ static void ExecuteControlRequest(ControlRequest* req) {
                 pt = Point{x, y};
             }
             AppCommandCtx ctx = NewAppCommandCtx(gWindows[0], pt);
-            CommandVisibility vis = GetCommandVisibility(cmdId, ctx, surface);
+            CommandState state = GetCommandState(cmdId, ctx, surface);
             Str visName = StrL("show");
-            if (vis == CommandVisibility::Hide) {
+            if (state.visibility == CommandVisibility::Hide) {
                 visName = StrL("hide");
-            } else if (vis == CommandVisibility::Disable) {
+            } else if (state.visibility == CommandVisibility::Disable) {
                 visName = StrL("disable");
             }
-            AppendTestResult(req, 0, fmt("cmd=%s vis=%s", name, visName));
+            AppendTestResult(req, 0, fmt("cmd=%s vis=%s reason=%s", name, visName, CommandBlockText(state.block)));
             break;
         }
 

@@ -44,14 +44,13 @@ async function checkToolsMenu(frame: number, type: string, expected: string[]): 
   await sleep(525);
 }
 
-async function vis(client: { request: Function }, cmd: string): Promise<string> {
-  const res = await client.request(ControlCommand.TestCommandVisibility, [cmd, "menu"]);
+async function vis(client: { request: Function }, cmd: string, surface: "menu" | "palette"): Promise<string> {
+  const res = await client.request(ControlCommand.TestCommandVisibility, [cmd, surface]);
   const raw = String(res[1] ?? "");
   if (res[0] !== 0) {
     throw new Error(`pdf-only-menu-items: ${cmd}: ${raw.trim()}`);
   }
-  const m = /vis=(\w+)/.exec(raw);
-  return m?.[1] ?? "";
+  return raw;
 }
 
 export async function testit(): Promise<void> {
@@ -65,13 +64,21 @@ export async function testit(): Promise<void> {
         await client.waitForRenderIdle();
         const shown = [];
         for (const cmd of kPdfCmds) {
-          const v = await vis(client, cmd);
+          const raw = await vis(client, cmd, "menu");
+          const v = /vis=(\w+)/.exec(raw)?.[1];
           if (v === "show") {
             shown.push(cmd);
           }
           const want = kEpubCmds.includes(cmd) ? "show" : "hide";
           if (type === "epub" && v !== want) {
             throw new Error(`pdf-only-menu-items: epub ${cmd} vis=${v}, want ${want}`);
+          }
+          if (type === "epub" && checkNativeTools) {
+            const palette = await vis(client, cmd, "palette");
+            const wantPalette = want === "show" ? "vis=show" : "vis=disable reason=PDF only";
+            if (!palette.includes(wantPalette)) {
+              throw new Error(`pdf-only-menu-items: epub ${cmd} palette ${palette}, expected ${wantPalette}`);
+            }
           }
         }
         if (type === "pdf" && shown.length === 0) {
