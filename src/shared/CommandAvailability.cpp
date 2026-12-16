@@ -600,8 +600,9 @@ CommandState GetCommandState(int cmdId, const AppCommandCtx& ctx, CommandSurface
 #endif
     CustomCommand* cmd = FindCustomCommand(cmdId);
     int origCmdId = cmd ? cmd->origId : 0;
-#if defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
+    // the built-in command, however it's reached: a rule on it holds for a custom command running it
     int baseCmdId = cmd ? origCmdId : cmdId;
+#if defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
     if (baseCmdId == CmdChangeLanguage || baseCmdId == CmdContributeTranslation) {
         return CommandVisibility::Hide;
     }
@@ -638,10 +639,10 @@ CommandState GetCommandState(int cmdId, const AppCommandCtx& ctx, CommandSurface
     if (origCmdId == CmdInsertTextSnippet && !ctx.supportsAnnots) {
         return CommandVisibility::Hide;
     }
-    if (origCmdId == CmdAIChatAddQuote || origCmdId == CmdAIChatAttachSelection) {
+    if (baseCmdId == CmdAIChatAddQuote || baseCmdId == CmdAIChatAttachSelection) {
 #if defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
         bool selected =
-            origCmdId == CmdAIChatAddQuote ? ctx.hasTextSelection : ctx.hasTextSelection || ctx.hasDrawnRectSelection;
+            baseCmdId == CmdAIChatAddQuote ? ctx.hasTextSelection : ctx.hasTextSelection || ctx.hasDrawnRectSelection;
         return ctx.aiChatAvailable && ctx.aiChatSupported && selected && HasPermission(Perm::CopySelection)
                    ? CommandVisibility::Show
                    : CommandVisibility::Hide;
@@ -650,10 +651,10 @@ CommandState GetCommandState(int cmdId, const AppCommandCtx& ctx, CommandSurface
 #endif
     }
 
-    bool isChatCmd = cmdId == CmdToggleAIChat || origCmdId == CmdToggleAIChat;
-    isChatCmd |= cmdId == CmdAIChatFocusInput || cmdId == CmdAIChatNewConversation || cmdId == CmdAIChatAddPdf;
-    isChatCmd |= cmdId == CmdAIChatSend || cmdId == CmdAIChatStop || cmdId == CmdAIChatCheckCodexAccess;
-    isChatCmd |= cmdId == CmdAIChatRename || cmdId == CmdAIChatDetails || cmdId == CmdAIChatPickModel;
+    bool isChatCmd = baseCmdId == CmdToggleAIChat || baseCmdId == CmdAIChatFocusInput;
+    isChatCmd |= baseCmdId == CmdAIChatNewConversation || baseCmdId == CmdAIChatAddPdf || baseCmdId == CmdAIChatSend;
+    isChatCmd |= baseCmdId == CmdAIChatStop || baseCmdId == CmdAIChatCheckCodexAccess || baseCmdId == CmdAIChatRename;
+    isChatCmd |= baseCmdId == CmdAIChatDetails || baseCmdId == CmdAIChatPickModel;
     if (isChatCmd) {
 #if defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
         return ctx.aiChatAvailable ? CommandVisibility::Show : CommandVisibility::Hide;
@@ -661,8 +662,9 @@ CommandState GetCommandState(int cmdId, const AppCommandCtx& ctx, CommandSurface
         return CommandVisibility::Hide;
 #endif
     }
-    if (cmdId == CmdAIChatWithClaudeCode || cmdId == CmdAIChatWithGrokBuild || cmdId == CmdAIChatWithOpenAICodex ||
-        cmdId == CmdAIChatWithAntiGravity || cmdId == CmdAIChatWithCustomAPI) {
+    if (baseCmdId == CmdAIChatWithClaudeCode || baseCmdId == CmdAIChatWithGrokBuild ||
+        baseCmdId == CmdAIChatWithOpenAICodex || baseCmdId == CmdAIChatWithAntiGravity ||
+        baseCmdId == CmdAIChatWithCustomAPI) {
         if (!ctx.aiChatAvailable) {
             return CommandVisibility::Hide;
         }

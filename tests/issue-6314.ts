@@ -4,8 +4,8 @@
 // the ini exists without an AIChat = 1 line.
 //
 // Copies the exe next to a restrict ini, opens a PDF and counts the chat rows
-// the command palette offers (orig "AI Claude chat with document", ng "Claude
-// chat..."): the five backends (Custom AI since #6512) when AI is allowed, none when it is not.
+// the command palette offers: the five backends' (CmdAIChatWith*, Custom AI since
+// #6512) when AI is allowed, no AI chat row at all when it is not.
 //
 // Run: bun tests/issue-6314.ts [--no-build]
 
@@ -14,11 +14,17 @@ import { basename, dirname, join, resolve } from "node:path";
 import { ControlCommand, withControlledSumatra, type ControlClient } from "./control.ts";
 import { cmdId, EXE, runStandalone, tmpPath } from "./util.ts";
 import { paletteSetText, sendCommand, waitForFrame, waitForPalette, paletteState } from "./win-automation.ts";
-import { sleep } from "./winapi.ts";
+import { postMessage, sleep, VK_DOWN, WM_KEYDOWN } from "./winapi.ts";
 
 const PDF = resolve("ext/a-zlib/zlib.3.pdf");
 const AI_QUERY = ">chat";
-const AI_BACKENDS = 5;
+const AI_BACKENDS = [
+  "CmdAIChatWithClaudeCode",
+  "CmdAIChatWithGrokBuild",
+  "CmdAIChatWithOpenAICodex",
+  "CmdAIChatWithAntiGravity",
+  "CmdAIChatWithCustomAPI",
+];
 
 // what the exe needs beside it once copied out of the build directory
 const SIDE_BY_SIDE_DLLS = ["libsumatrapdf.dll", "clang_rt.asan_dynamic-x86_64.dll"].map((name) =>
@@ -46,19 +52,29 @@ function allowAll(overrides: Record<string, number>): string {
   return lines.join("\n") + "\n";
 }
 
-async function paletteItems(client: ControlClient, frame: number, query: string): Promise<number> {
+// the commands of the rows the palette shows for query, top to bottom
+async function paletteCmds(client: ControlClient, frame: number, query: string): Promise<number[]> {
   sendCommand(frame, cmdId("CmdCommandPalette"));
   const deadline = Date.now() + 8000;
-  let typed = false;
+  let handles: Awaited<ReturnType<typeof waitForPalette>> | null = null;
   for (;;) {
-    const state = await paletteState(client);
+    let state = await paletteState(client);
     if (state.open) {
-      if (!typed) {
-        await paletteSetText(client, await waitForPalette(client, frame), query);
-        typed = true;
+      if (!handles) {
+        handles = await waitForPalette(client, frame);
+        await paletteSetText(client, handles, query);
       }
       if (state.queryLen === query.length) {
-        return state.items;
+        const cmds: number[] = [];
+        for (let i = 0; i < state.items; i++) {
+          if (i > 0) postMessage(handles.edit, WM_KEYDOWN, VK_DOWN, 0);
+          while ((state = await paletteState(client)).sel !== i) {
+            if (Date.now() > deadline) throw new Error(`issue-6314: palette row ${i} never selected: ${state.raw}`);
+            await sleep(20);
+          }
+          cmds.push(state.cmd);
+        }
+        return cmds;
       }
     }
     if (Date.now() > deadline) {
@@ -68,7 +84,7 @@ async function paletteItems(client: ControlClient, frame: number, query: string)
   }
 }
 
-async function runCase(name: string, ini: string, wantAiRows: number, wantAiBit: number): Promise<void> {
+async function runCase(name: string, ini: string, wantBackends: number, wantAiBit: number): Promise<void> {
   const appDir = tmpPath(`issue-6314-${name}`);
   rmSync(appDir, { recursive: true, force: true });
   mkdirSync(appDir, { recursive: true });
@@ -95,11 +111,13 @@ async function runCase(name: string, ini: string, wantAiRows: number, wantAiBit:
       }
       const frame = await waitForFrame(proc.pid!);
       await client.waitForRenderIdle(30000);
-      const n = await paletteItems(client, frame, AI_QUERY);
-      if (n !== wantAiRows) {
-        throw new Error(`issue-6314: ${name}: the palette offers ${n} AI chat rows, want ${wantAiRows}`);
+      const cmds = await paletteCmds(client, frame, AI_QUERY);
+      const backends = AI_BACKENDS.map(cmdId);
+      const n = cmds.filter((c) => backends.includes(c)).length;
+      if (n !== wantBackends || (!wantBackends && cmds.length > 0)) {
+        throw new Error(`issue-6314: ${name}: the palette offers ${cmds.length} AI chat rows, ${n} backends`);
       }
-      console.log(`issue-6314: ${name}: aichat=${bit[1]}, ${n} AI chat rows`);
+      console.log(`issue-6314: ${name}: aichat=${bit[1]}, ${n} AI chat backends`);
     },
     [PDF],
     { cwd: appDir },
@@ -107,7 +125,7 @@ async function runCase(name: string, ini: string, wantAiRows: number, wantAiBit:
 }
 
 export async function testit(): Promise<void> {
-  await runCase("allowed", allowAll({}), AI_BACKENDS, 1);
+  await runCase("allowed", allowAll({}), AI_BACKENDS.length, 1);
   await runCase("aichat-off", allowAll({ AIChat: 0 }), 0, 0);
   await runCase("aichat-missing", allowAll({ AIChat: -1 }), 0, 0);
   await runCase("no-internet", allowAll({ InternetAccess: 0 }), 0, 1);
