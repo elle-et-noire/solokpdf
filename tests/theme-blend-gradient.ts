@@ -138,8 +138,9 @@ async function checkPatternMask(engine: string, maskFirst: boolean): Promise<voi
       console.log(`${engine}/${tag}: pattern image mask themed (${painted} pixels)`);
     };
     await checkCurrent([0, 148, 150], "dark");
+    // Light recolors nothing (ADR-028): the pattern keeps its own red
     for (const [theme, expected] of [
-      ["Light", [242, 0, 0]],
+      ["Light", [255, 0, 0]],
       ["Solarized Dark", [0, 148, 150]],
     ] as const) {
       const result = await client.request(ControlCommand.TestInvokeCommand, [`CmdSetTheme ${theme}`]);

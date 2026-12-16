@@ -76,6 +76,7 @@ export const notInPreReleaseTests: NamedTest[] = [
 ];
 
 export const slowTests: NamedTest[] = [
+  ["theme-pdfium-cache", themePdfiumCache],
   ["render-cache-shutdown", renderCacheShutdown],
   ["missing-source-unsaved", missingSourceUnsaved],
   ["ad-hoc-startup-diagnostics", startupDiagnostics],
@@ -83,7 +84,6 @@ export const slowTests: NamedTest[] = [
   ["pdfium-type3-alpha", pdfiumType3Alpha],
   ["theme-pdf-sources", themePdfSources],
   ["theme-fallback-geometry", themeFallbackGeometry],
-  ["theme-pdfium-cache", themePdfiumCache],
   ["theme-render-cancel", themeRenderCancel],
   ["theme-transparent-fallback", themeTransparentFallback],
   ["ad-hoc-paste-image-annot", pasteImageAnnot],

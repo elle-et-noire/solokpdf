@@ -4,6 +4,9 @@ import { ControlCommand } from "./control.ts";
 import { assemblePdf, runStandalone, SETTINGS_FILE, tmpPath, USE_NG } from "./util.ts";
 import { killAndWait, launchControlled } from "./win-automation.ts";
 
+// a theme that recolors documents; Light does not (ADR-028)
+const NEW_THEME = "Test Sepia";
+
 export async function testit(): Promise<void> {
   if (USE_NG) return;
   const dir = tmpPath("theme-pdfium-cache");
@@ -25,7 +28,8 @@ export async function testit(): Promise<void> {
   );
   writeFileSync(
     join(dir, SETTINGS_FILE),
-    "UiLanguage = en\nCheckForUpdates = false\nShowStartPage = false\nDefaultZoom = fit page\nDefaultDisplayMode = single page\nTheme = Solarized Dark\nDocumentColorsFollowTheme = smart\n",
+    "UiLanguage = en\nCheckForUpdates = false\nShowStartPage = false\nDefaultZoom = fit page\nDefaultDisplayMode = single page\nTheme = Solarized Dark\nDocumentColorsFollowTheme = smart\n" +
+      `Themes [\n [\n Name = ${NEW_THEME}\n TextColor = #3b2f2f\n BackgroundColor = #f4ecd8\n ]\n]\n`,
   );
   const { proc, client } = await launchControlled(["-appdata", dir, "-log-to-file", log, pdf], {
     env: { SOLOKPDF_ENGINE: "pdfium", SOLOKPDF_PROFILE: "1" },
@@ -54,7 +58,7 @@ export async function testit(): Promise<void> {
     await client.waitForRenderIdle();
     if (conversions() !== initial) throw new Error("view adjustments reconverted PDF contents");
 
-    await invoke("CmdSetTheme Light");
+    await invoke(`CmdSetTheme ${NEW_THEME}`);
     if (conversions() !== initial + 1) throw new Error("new theme did not convert the visible page once");
     await invoke("CmdSetTheme Solarized Dark");
     if (conversions() !== initial + 1) throw new Error("returning to the cached theme reconverted PDF contents");

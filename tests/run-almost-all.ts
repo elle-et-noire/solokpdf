@@ -633,6 +633,8 @@ export const tests: NamedTest[] = [
   // first: it drives the home page, whose thumbnail selection follows the
   // mouse, so it is the one test that cares what the machine was doing before
   ["issue-5978", issue5978],
+  ["selection-toolbar-contrast", selectionToolbarContrast],
+  ["theme-blend-gradient", themeBlendGradient],
   ["annot-color-dropdown", annotColorDropdown],
   ["annotation clipboard tests", annotationClipboardTests],
   ["annot-text-popup-reload", annotTextPopupReload],
@@ -1130,7 +1132,6 @@ export const tests: NamedTest[] = [
   ["issue-4662", issue4662],
   ["issue-6018", issue6018],
   ["selection-toolbar-stays", selectionToolbarStays],
-  ["selection-toolbar-contrast", selectionToolbarContrast],
   ["taskbar-icon-contrast", taskbarIconContrast],
   ["keyboard-select-yank-empty", keyboardSelectYankEmpty],
   ["selection-font-bbox", selectionFontBbox],
@@ -1158,7 +1159,6 @@ export const tests: NamedTest[] = [
   ["sidebar-cue-color", sidebarCueColor],
   ["sidebar-theme-colors", sidebarThemeColors],
   ["theme-control-background", themeControlBackground],
-  ["theme-blend-gradient", themeBlendGradient],
   ["theme-document-background", themeDocumentBackground],
   ["theme-dynamic-widget", themeDynamicWidget],
   ["theme-state-widget", themeStateWidget],
