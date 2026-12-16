@@ -387,7 +387,7 @@ export async function testit(): Promise<void> {
         // leaving an unsent conversation drops it; the next new one gets its input
         sendCommandSync(frame, cmdId("CmdAIChatNewConversation"));
         assert.deepEqual(chatSessions(panel), {
-          items: [firstTitle, "New conversation"],
+          items: ["New conversation", firstTitle],
           selected: "New conversation",
         });
         sendText(input, "Left draft");
@@ -594,12 +594,15 @@ export async function testit(): Promise<void> {
     attachmentEvent.details = comparedPdfs.join("\n");
     const legacyTitle = "Legacy attachments";
     legacy.title = legacyTitle;
+    // listed first on disk, used last: the list shows it above firstTitle
+    legacy.used += 1;
     writeFileSync(join(store, "00000000-0000-4000-8000-000000000001.json"), JSON.stringify(legacy));
     await withControlledSumatra(
       EXE,
       reportChat(async (client, proc) => {
         const frame = await waitForTopWindow(proc.pid!, FRAME_CLASS);
         const input = await openChat(client, frame);
+        assert.deepEqual(chatSessions(getParentWindow(input)).items, ["New conversation", legacyTitle, firstTitle]);
         for (const title of [legacyTitle, firstTitle]) {
           selectChatSession(getParentWindow(input), title);
           const restored = await pollUntil(

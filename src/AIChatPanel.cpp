@@ -145,12 +145,12 @@ static bool SaveConversation(AIChatTabState* chat) {
     }
     Str path = AIChatSessionFileTemp(kChatStore, chat->conversationId, StrL(".json"));
     Str data =
-        fmt("{\"provider\":%d,\"session\":\"%s\",\"title\":\"%s\",\"cwd\":\"%s\","
+        fmt("{\"provider\":%d,\"used\":%d,\"session\":\"%s\",\"title\":\"%s\",\"cwd\":\"%s\","
             "\"apiIdentity\":\"%s\",\"apiMessages\":\"%s\",\"apiHasPages\":%s,\"events\":[%s]}",
-            chat->provider, json::EscapeStrTemp(chat->sessionId), json::EscapeStrTemp(chat->sessionTitle),
-            json::EscapeStrTemp(chat->workingDir), json::EscapeStrTemp(chat->apiIdentity),
-            json::EscapeStrTemp(ToStr(chat->apiMessages)), chat->apiHasPages ? StrL("true") : StrL("false"),
-            ToStr(chat->transcript));
+            chat->provider, chat->lastUsed, json::EscapeStrTemp(chat->sessionId),
+            json::EscapeStrTemp(chat->sessionTitle), json::EscapeStrTemp(chat->workingDir),
+            json::EscapeStrTemp(chat->apiIdentity), json::EscapeStrTemp(ToStr(chat->apiMessages)),
+            chat->apiHasPages ? StrL("true") : StrL("false"), ToStr(chat->transcript));
     bool failed = !AIChatSaveSessionFile(path, data);
     if (failed != chat->historySaveFailed) {
         chat->historySaveFailed = failed;
@@ -209,6 +209,9 @@ static AIChatTabState* ReadConversation(Str path, Str id) {
         if (value.type == json::Type::Number && json::PathMatch(key, StrL("/provider"))) {
             chat->provider = ParseInt(value.value);
         }
+        if (value.type == json::Type::Number && json::PathMatch(key, StrL("/used"))) {
+            chat->lastUsed = ParseInt64(value.value);
+        }
         if (value.type == json::Type::Bool && json::PathMatch(key, StrL("/apiHasPages"))) {
             chat->apiHasPages = str::Eq(value.value, StrL("true"));
         }
@@ -253,10 +256,27 @@ static void LoadConversations() {
         if (entry->isDir || !str::EndsWithI(name, StrL(".json"))) continue;
         Str id = Str(name.s, len(name) - 5);
         Str path = AIChatSessionFileTemp(kChatStore, id, StrL(".json"));
-        if (path) {
-            if (auto* chat = ReadConversation(path, id)) VecAppend(gChatConversations, chat);
-        }
+        if (len(path) == 0) continue;
+        auto* chat = ReadConversation(path, id);
+        if (!chat) continue;
+        // files saved before "used" was stored
+        if (!chat->lastUsed) chat->lastUsed = (i64)FileTimeToU64(entry->modificationTime);
+        VecAppend(gChatConversations, chat);
     }
+
+    // oldest first, like conversations appended as they are used
+    VecSort(gChatConversations, [](AIChatTabState* const* a, AIChatTabState* const* b) {
+        i64 x = (*a)->lastUsed, y = (*b)->lastUsed;
+        return x < y ? -1 : x > y ? 1 : 0;
+    });
+}
+
+static void TouchConversation(AIChatTabState* chat) {
+    FILETIME now;
+    GetSystemTimeAsFileTime(&now);
+    chat->lastUsed = (i64)FileTimeToU64(now);
+    VecRemove(gChatConversations, chat);
+    VecAppend(gChatConversations, chat);
 }
 
 // the input of the last dropped unsent conversation, for the next new one
@@ -1106,7 +1126,9 @@ static void PopulateSessionCombo(MainWindow* win) {
     items.Append(StrL("+ New Session"));
     VecReset(win->aiChatSessions);
     int selected = 0;
-    for (auto* chat : gChatConversations) {
+    // most recently used first
+    for (int i = len(gChatConversations) - 1; i >= 0; i--) {
+        auto* chat = gChatConversations[i];
         if (chat->provider != win->aiChatProvider) continue;
         if (chat != CurrentChat(win) && IsUnsentChat(chat)) continue;
         VecAppend(win->aiChatSessions, chat);
@@ -1117,6 +1139,19 @@ static void PopulateSessionCombo(MainWindow* win) {
     CbSetCurrentSelection(win->aiChatSessionCombo, selected);
     win->aiChatSessionTitlesDirty = false;
     UpdateRenameSession(win);
+}
+
+// An open drop-down is refilled when it closes.
+static void UpdateSessionCombos(int provider) {
+    for (auto* win : gWindows) {
+        if (!IsMainWindowValidAndNotClosing(win) || win->aiChatProvider != provider || !win->aiChatSessionCombo)
+            continue;
+        if (SendMessageW(win->aiChatSessionCombo->hwnd, CB_GETDROPPEDSTATE, 0, 0)) {
+            win->aiChatSessionTitlesDirty = true;
+        } else {
+            PopulateSessionCombo(win);
+        }
+    }
 }
 
 static void SelectConversation(MainWindow* win, AIChatTabState* chat) {
@@ -3467,8 +3502,9 @@ static void AddChatQuestion(MainWindow* win, AIChatTabState* chat, AIChatPromptW
         RestoreChatEvent(chat, index ? kChatUserWithPdfs : StrL("user"), question, ToStr(attachments));
     }
     SyncChatViews(chat, win, from);
-    // the first question names the conversation: show it in the drop-down now
-    if (win->uiState.aiChatVisible) PopulateSessionCombo(win);
+    // the first question names the conversation and each one moves it to the top: show it now
+    TouchConversation(chat);
+    UpdateSessionCombos(chat->provider);
 }
 
 struct ChatTitleWork {
@@ -3493,16 +3529,7 @@ static void ApplyChatTitle(ChatTitleWork* work) {
         if (len(work->title) == 0) return;
         str::ReplaceWithCopy(&chat->sessionTitle, work->title);
         if (!ChatIsWorking(chat)) SaveConversation(chat);
-        for (auto* win : gWindows) {
-            if (!IsMainWindowValidAndNotClosing(win) || win->aiChatProvider != chat->provider ||
-                !win->aiChatSessionCombo)
-                continue;
-            if (SendMessageW(win->aiChatSessionCombo->hwnd, CB_GETDROPPEDSTATE, 0, 0)) {
-                win->aiChatSessionTitlesDirty = true;
-            } else {
-                PopulateSessionCombo(win);
-            }
-        }
+        UpdateSessionCombos(chat->provider);
         return;
     }
 }

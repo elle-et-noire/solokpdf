@@ -163,6 +163,8 @@ struct AIChatTabState {
     i64 usageTokens = -1;
     i64 contextLimit = 0;
     Str sessionTitle;
+    // FILETIME ticks of the last question; orders the conversation list
+    i64 lastUsed = 0;
     bool titlePending = false;
     Str pendingQuestion;
     AIChatPastedImages* pendingImages = nullptr;
