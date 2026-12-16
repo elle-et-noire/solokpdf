@@ -6,10 +6,12 @@ import {
   chatButton,
   chatPdfOption,
   chatPdfRows,
+  chatSessions,
   checkChatUsage,
   clickChatButton,
   clickChatPdfOption,
   openChatDetails,
+  selectChatSession,
   toggleChatPdfOption,
 } from "./ai-chat-ui.ts";
 import { ControlClient, ControlCommand, withControlledSumatra } from "./control.ts";
@@ -257,17 +259,19 @@ export async function testit(): Promise<void> {
           throw new Error("Custom AI did not preserve multi-turn history");
         }
         sendText(input, "draft for first conversation");
+        const firstTitle = chatSessions(panel).selected;
         chooseCombo(panel, session, 0);
         assert.equal(getControlText(input), "");
         sendMessage(input, WM_KEYDOWN, VK_UP, 0);
         assert.equal(getControlText(input), "");
         sendText(input, "draft for a new conversation");
-        chooseCombo(panel, session, 1);
+        selectChatSession(panel, firstTitle);
         assert.equal(getControlText(input), "draft for first conversation");
         sendText(input, "");
         sendMessage(input, WM_KEYDOWN, VK_UP, 0);
         assert.equal(getControlText(input), "second message");
-        chooseCombo(panel, session, 2);
+        // leaving the unsent conversation dropped it; the next new one gets its draft
+        chooseCombo(panel, session, 0);
         assert.equal(getControlText(input), "draft for a new conversation");
         await send("new session", 3);
         await idle();
