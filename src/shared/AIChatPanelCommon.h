@@ -26,7 +26,7 @@ void WebViewAddUser(MainWindow* win, Str text, Str attachments = {});
 void WebViewAddTool(MainWindow* win, Str text);
 void WebViewAddError(MainWindow* win, Str text);
 void WebViewFlushBlock(MainWindow* win);
-void WebViewClearChat(MainWindow* win);
+void WebViewClearChat(MainWindow* win, Str nextScript = {});
 #if !defined(SUMATRA_NG)
 void UpdateChatProgress(MainWindow* win);
 #endif

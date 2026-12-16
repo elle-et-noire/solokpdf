@@ -165,12 +165,13 @@ void WebViewFlushBlock(MainWindow* win) {
     WebViewEval(win, StrL("flushBlock()"));
 }
 
-void WebViewClearChat(MainWindow* win) {
+void WebViewClearChat(MainWindow* win, Str nextScript) {
 #if defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
-    WebViewEval(win, fmt("clearChat(%d)", ++win->aiChatCitationViewId), false);
+    Str clear = fmt("clearChat(%d)", ++win->aiChatCitationViewId);
 #else
-    WebViewEval(win, StrL("clearChat()"), false);
+    Str clear = StrL("clearChat()");
 #endif
+    WebViewEval(win, nextScript ? fmt("%s;\n%s", clear, nextScript) : clear, false);
 }
 
 void WebViewShowUnsupportedFileType(MainWindow* win) {

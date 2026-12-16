@@ -92,7 +92,8 @@ async function checkSendInInput(client: ControlClient, panel: number, input: num
   assert.equal(windowFromPoint(center.x, center.y), panel, `${kTag}: the input takes Send's clicks`);
   const inputOrigin = clientToScreen(input, 0, 0);
   assert.ok(isClientPointVisible(panel, cx, cy), `${kTag}: the panel can't draw Send`);
-  assert.ok(!isClientPointVisible(panel, cx, b.y - 4), `${kTag}: the panel draws over the input`);
+  const textX = Math.floor((box.x + b.x) / 2);
+  assert.ok(!isClientPointVisible(panel, textX, cy), `${kTag}: the panel draws over the input`);
 
   const text = "wrap ".repeat(80);
   sendText(input, text);

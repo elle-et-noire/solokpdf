@@ -344,8 +344,9 @@ async function checkFindDock(): Promise<void> {
     const EM_SETSEL = 0x00b1;
     sendMessage(search, EM_SETSEL, 1, 2);
     const selection = sendMessage(search, EM_GETSEL, 0, 0);
-    const scrollbar = findChildWindow(find, "ScrollBar");
-    if (!scrollbar) throw new Error("Find results scrollbar is missing");
+    const scrollbar = await pollUntil(() => findChildWindow(find, "ScrollBar"), Boolean, {
+      error: "Find results scrollbar is missing",
+    });
     const WM_VSCROLL = 0x0115;
     const SB_LINEDOWN = 1;
     sendMessage(find, WM_VSCROLL, SB_LINEDOWN, scrollbar);

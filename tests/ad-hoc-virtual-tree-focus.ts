@@ -27,6 +27,7 @@ import {
 } from "./winapi";
 
 const WM_CONTEXTMENU = 0x007b;
+const VK_F6 = 0x75;
 
 async function waitMenu(pid: number, timeout = 3000): Promise<number> {
   const deadline = Date.now() + timeout;
@@ -93,10 +94,23 @@ export async function testit(): Promise<void> {
     assert.ok(ids.includes(cmdId("CmdFavoriteDel")), `favorites keyboard menu lacks Delete Favorite: ${ids}`);
     await pressKey(popup, VK_ESCAPE, 100);
     assert.equal(await waitMenu(proc.pid!, 600), 0, "another menu opened after the favorites menu");
-    await pressKey(favorites, 0x75, 100); // VK_F6
-    assert.equal(getFocusedHwnd(frame), frame, "F6 did not move focus to the document");
-    await pressKey(frame, 0x75, 100);
-    assert.equal(getFocusedHwnd(frame), favorites, "F6 did not return focus to favorites");
+    const tabs = await pollUntil(() => findChildWindow(frame, "SumatraTabsCtrlClass"), Boolean, {
+      error: "Tab strip unavailable",
+    });
+    for (const [from, to] of [
+      [favorites, tabs],
+      [tabs, frame],
+      [frame, favorites],
+    ] as const) {
+      await pressKey(from, VK_F6, 0);
+      await pollUntil(
+        () => getFocusedHwnd(frame),
+        (hwnd) => hwnd === to,
+        {
+          error: `F6 did not move focus from ${getClassName(from)} to ${getClassName(to)}`,
+        },
+      );
+    }
     const before = String((await client.request(ControlCommand.TestCurrentTab, []))[1]);
     await client.request(ControlCommand.TestFocusState, ["ctrl-down"]);
     sendMessage(favorites, WM_KEYDOWN, VK_TAB, 0);

@@ -422,19 +422,15 @@ void UpdateAIChatScrollbar(MainWindow* win) {
     WebViewEval(win, js, false);
 }
 
-// The log from offset from, newline-separated JS commands, goes in one script:
-// replayChat renders each message once and scrolls once.
-static void ReplayChatLog(MainWindow* win, AIChatTabState* st, int from = 0) {
-    if (!st || len(st->chatLog) <= from) {
-        return;
-    }
-    if (!win->aiChatWebView || !win->aiChatWebViewReady) {
-        return;
+// replayChat renders the log from the requested offset in one script.
+static TempStr ChatReplayScript(AIChatTabState* st, int from) {
+    if (len(st->chatLog) <= from) {
+        return {};
     }
     Str log = ToStr(st->chatLog);
     Str rest(log.s + from, len(log) - from);
     Str historyError = from == 0 && st->historySaveFailed ? StrL("setChatSaveError(true);\n") : Str{};
-    win->aiChatWebView->Eval(fmt("replayChat(() => {\n%s%s})", rest, historyError));
+    return fmt("replayChat(() => {\n%s%s})", rest, historyError);
 }
 
 // --- Layout ---
@@ -1045,7 +1041,9 @@ static void OnChatInput(MainWindow* win) {
 void SyncChatViews(AIChatTabState* chat, MainWindow* origin, int from) {
     for (auto* win : gWindows) {
         if (win == origin || CurrentChat(win) != chat || !win->uiState.aiChatVisible) continue;
-        ReplayChatLog(win, chat, from);
+        if (win->aiChatWebViewReady) {
+            if (Str script = ChatReplayScript(chat, from)) WebViewEval(win, script, false);
+        }
         ShowChatDraft(win);
         UpdateAIChatPanelForCurrentTab(win);
     }
@@ -5414,8 +5412,7 @@ static void ShowConversation(MainWindow* win) {
     ChatStartupSpan profile(StrL("conversation-ui"));
     PopulateSessionCombo(win);
     ShowChatDraft(win);
-    WebViewClearChat(win);
-    ReplayChatLog(win, chat);
+    WebViewClearChat(win, win->aiChatWebViewReady ? ChatReplayScript(chat, 0) : Str{});
     UpdateAIChatPanelForCurrentTab(win);
     UpdateBackgroundChat(win);
 }

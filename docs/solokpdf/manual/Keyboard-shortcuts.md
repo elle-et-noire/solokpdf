@@ -74,7 +74,7 @@ Press `F1` or `?` to show your current keys in the app.
 | `Shift + F3` | Find Previous | `CmdFindPrev` |
 | `Ctrl + F3` | Find Next Selection | `CmdFindNextSel` |
 | `Ctrl + Shift + F3` | Find Previous Selection | `CmdFindPrevSel` |
-| `F6` / `Shift+F6` | Cycle focus through the document, sidebar, AI Chat, tabs and open Find | `CmdMoveFrameFocus` |
+| `F6`, `Shift + F6` | Move Frame Focus | `CmdMoveFrameFocus` |
 | `F7` | Select Text With Keyboard | `CmdSelectTextViaKeyboard` |
 | `F8` | Toggle Toolbar | `CmdToggleToolbar` |
 | `Shift + F8` | Toggle Caption | `CmdToggleCaption` |
@@ -112,6 +112,9 @@ Press `F1` or `?` to show your current keys in the app.
 | `C` | Toggle Continuous View | `CmdToggleContinuousView` |
 
 Note: `Shift + A` and `Shift + U` also select the new annotation.
+
+`F6` cycles focus through the document, sidebar, AI Chat, tabs and open Find.
+`Shift + F6` moves in reverse.
 
 ## Vim keys
 

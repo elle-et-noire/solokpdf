@@ -828,10 +828,6 @@ static TempStr MarkupAnnotsResultTemp(Str action, int x, int y, int* exitCodeOut
     if (!engine) {
         return finish(StrL("NOTREADY no-engine\n"), 2);
     }
-    if (engine->HasAnnotationEditor() &&
-        (engine->AnnotationEditor(EditorLoad::IfLoaded) || engine->HasPageAnnotations(dm->CurrentPageNo()))) {
-        StartLoadingAnnotationsForUi(tab);
-    }
     if (str::Eq(action, StrL("erase-ink"))) {
         AnnotationPlacementEraseAt(gWindows[0], Point(x, y));
     }
@@ -866,8 +862,11 @@ static TempStr MarkupAnnotsResultTemp(Str action, int x, int y, int* exitCodeOut
         return finish(StrL("OK\n"), 0);
     }
     Vec<Annotation*> annots;
-    if (engine->HasAnnotationEditor() && engine->AnnotationEditor(EditorLoad::IfLoaded)) {
+    if (engine->HasAnnotationEditor() &&
+        (engine->AnnotationEditor(EditorLoad::IfLoaded) || engine->HasPageAnnotations(dm->CurrentPageNo()))) {
+        // Return the requested annotations even while the editor is still loading in the background.
         EngineGetAnnotations(engine, annots);
+        StartLoadingAnnotationsForUi(tab);
     } else {
         EngineMupdfGetLoadedAnnotations(engine, annots);
     }

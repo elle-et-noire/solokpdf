@@ -97,11 +97,12 @@ export async function testit(): Promise<void> {
   const { proc, client, frame } = await launchControlled(["-appdata", dir, "-log-to-file", log, pdf]);
   const shot = (hwnd: number, name: string) => {
     const path = join(dir, `${name}.png`);
-    if (!captureWindowToPng(hwnd, path)) throw new Error(`${name}: capture failed`);
+    if (!captureWindowToPng(hwnd, path)) return undefined;
     const img = loadPng(path);
     const white = count(img, [255, 255, 255]);
     const red = count(img, [255, 0, 0]);
     let redX = img.w;
+    let redRight = 0;
     let redY = img.h;
     let redBottom = 0;
     for (let y = 60; y < img.h; y++) {
@@ -109,15 +110,29 @@ export async function testit(): Promise<void> {
         const p = (y * img.w + x) * img.nComp;
         if (Math.abs(img.data[p]! - 255) > 8 || img.data[p + 1]! > 8 || img.data[p + 2]! > 8) continue;
         redX = Math.min(redX, x);
+        redRight = Math.max(redRight, x);
         redY = Math.min(redY, y);
         redBottom = Math.max(redBottom, y);
       }
     }
-    if (red < 100 || redX < 22) throw new Error(`${name}: photo missing`);
-    const p = (Math.floor((redY + redBottom) / 2) * img.w + redX - 20) * img.nComp;
+    // The red square spans the middle half of the photo. Sample beyond its left edge.
+    const paperX = redX - Math.ceil((redRight - redX + 1) / 2) - 4;
+    if (red < 100 || paperX < 0) return undefined;
+    const p = (Math.floor((redY + redBottom) / 2) * img.w + paperX) * img.nComp;
     const paper = [img.data[p]!, img.data[p + 1]!, img.data[p + 2]!];
-    console.log(`${name}: white=${white} red=${red} paper=${paper}`);
-    return { white, red, paper: paper.reduce((sum, c) => sum + c, 0) };
+    return { white, red, paper };
+  };
+  const waitPaper = async (hwnd: number, name: string, theme: "dark" | "light") => {
+    const result = await pollUntil(
+      () => shot(hwnd, name),
+      (sample) => {
+        if (!sample) return false;
+        const brightness = sample.paper.reduce((sum, c) => sum + c, 0);
+        return theme === "dark" ? brightness <= 300 : brightness >= 600;
+      },
+      { error: (sample) => `${name}: expected ${theme} paper, saw ${JSON.stringify(sample) ?? "no photo"}` },
+    );
+    console.log(`${name}: white=${result!.white} red=${result!.red} paper=${result!.paper}`);
   };
   try {
     await client.setNotificationsEnabled(false);
@@ -132,8 +147,7 @@ export async function testit(): Promise<void> {
     }
     const match = /hwnd=(\d+)/.exec(raw);
     if (!match || !/rendered=[1-9]/.test(raw)) throw new Error(`F12 thumbnail missing: ${raw}`);
-    const f12 = shot(Number(match[1]), "f12-dark");
-    if (f12.paper > 300) throw new Error("F12 thumbnail lost dark paper");
+    await waitPaper(Number(match[1]), "f12-dark", "dark");
 
     sendCommandSync(frame, cmdId("CmdToggleGrayscale"));
     await sleep(150);
@@ -159,8 +173,7 @@ export async function testit(): Promise<void> {
     };
     await changeTheme("Light");
     const lightHwnd = await waitF12();
-    const f12Light = shot(lightHwnd, "f12-light");
-    if (f12Light.paper < 600) throw new Error("F12 thumbnail did not switch to light paper");
+    await waitPaper(lightHwnd, "f12-light", "light");
     await changeTheme("Solarized Dark");
     await waitF12();
 
@@ -174,10 +187,12 @@ export async function testit(): Promise<void> {
     await checkFailedReplacement(client, pngPath, log);
 
     const { idx: documentTab } = await client.selectTab();
-    await client.selectTab(0);
+    sendCommandSync(frame, cmdId("CmdNewTab"));
+    const { idx: homeTab } = await client.selectTab();
+    if (homeTab === documentTab) throw new Error("Home tab did not open");
+    await client.waitForHomePainted();
     const canvas = findCanvas(frame);
-    const original = shot(canvas, "home-original");
-    if (original.paper > 300) throw new Error("Home thumbnail lost dark paper");
+    await waitPaper(canvas, "home-original", "dark");
     await client.selectTab(documentTab);
     const adjust = async (brightness: number, contrast: number) => {
       const res = await client.request(ControlCommand.TestPageAdjust, [brightness, contrast]);
@@ -185,7 +200,7 @@ export async function testit(): Promise<void> {
     };
     // These adjustments shared a cache key with brightness=0, contrast=0.
     await adjust(1, -31);
-    await client.selectTab(0);
+    await client.selectTab(homeTab);
     const adjustedPath = join(dir, "home-adjusted.png");
     await pollUntil(
       () => captureWindowToPng(canvas, adjustedPath) && count(loadPng(adjustedPath), [217, 41, 41]) >= 100,
@@ -201,17 +216,13 @@ export async function testit(): Promise<void> {
       if (home.ready && home.entries >= 1) break;
       await sleep(50);
     }
-    await sleep(100);
-    const dark = shot(canvas, "home-dark");
-    if (dark.paper > 300) throw new Error("Home thumbnail lost dark paper");
+    await waitPaper(canvas, "home-dark", "dark");
 
     const neutral = loadPng(pngPath);
     if (count(neutral, [255, 255, 255]) < 1000) throw new Error("Home PNG is not theme neutral");
 
     await changeTheme("Light");
-    await sleep(150);
-    const light = shot(canvas, "home-light");
-    if (light.paper < 600) throw new Error("Home thumbnail did not return to light paper");
+    await waitPaper(canvas, "home-light", "light");
   } finally {
     await killAndWait(proc);
   }
@@ -224,14 +235,11 @@ export async function testit(): Promise<void> {
   try {
     const home = await reopened.client.homeSelection("thumbnails");
     if (!home.ready || home.entries !== 1) throw new Error(`saved Home thumbnail missing: ${home.raw}`);
-    await sleep(100);
-    const savedDark = shot(findCanvas(reopened.frame), "saved-home-dark");
-    if (savedDark.paper > 300) throw new Error("saved Home thumbnail lost dark paper");
+    const canvas = findCanvas(reopened.frame);
+    await waitPaper(canvas, "saved-home-dark", "dark");
     const changed = await reopened.client.request(ControlCommand.TestInvokeCommand, ["CmdSetTheme Light"]);
     if (changed[0] !== 0) throw new Error(`saved theme change failed: ${changed[1]}`);
-    await sleep(150);
-    const savedLight = shot(findCanvas(reopened.frame), "saved-home-light");
-    if (savedLight.paper < 600) throw new Error("saved Home thumbnail did not switch to light paper");
+    await waitPaper(canvas, "saved-home-light", "light");
   } finally {
     await killAndWait(reopened.proc);
   }

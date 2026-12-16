@@ -136,7 +136,7 @@ CmdHelpOpenKeyboardShortcuts,,Help: Keyboard Shortcuts
 CmdToggleKeyboardHelp,"F1, ?",Show Keyboard Shortcuts
 CmdHelpVisitWebsite,,SolokPDF on GitHub
 CmdHelpAbout,,Help: About SolokPDF...
-CmdMoveFrameFocus,F6,Move Frame Focus
+CmdMoveFrameFocus,"F6, Shift + F6",Move Frame Focus
 CmdFavoriteAdd,Ctrl + B,Add Favorite
 CmdFavoriteDel,,Delete Favorite
 CmdFavoriteToggle,,Toggle Favorites
