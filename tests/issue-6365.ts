@@ -204,11 +204,12 @@ export async function testit(): Promise<void> {
     const menu = USE_NG ? ngMenu(client) : origMenu(client);
 
     const labels = await menu.open();
+    // other items, such as AI Chat's, may come and go
     const expected = APP_NAME === "SolokPDF" ? ["Go to Annotation Page", ...MENU] : MENU;
-    const copy = expected.indexOf("Copy Comment");
-    const edit = expected.indexOf("Edit Note");
-    const remove = expected.indexOf("Delete Annotation");
-    if (JSON.stringify(labels) !== JSON.stringify(expected)) {
+    const copy = labels.indexOf("Copy Comment");
+    const edit = labels.indexOf("Edit Note");
+    const remove = labels.indexOf("Delete Annotation");
+    if (!expected.every((it) => labels.includes(it))) {
       menu.close();
       throw new Error(`issue-6365: menu ${JSON.stringify(labels)}, want ${JSON.stringify(expected)}`);
     }
