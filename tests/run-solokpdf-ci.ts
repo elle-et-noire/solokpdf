@@ -75,6 +75,7 @@ import { testit as windowBehind } from "./ad-hoc-b68-window.ts";
 import { testit as lintDesktopInput } from "./lint-desktop-input.ts";
 import { testit as lintAppInput } from "./lint-app-input.ts";
 import { testit as lintFzCatch } from "./lint-fz-catch.ts";
+import { testit as lintSingleWindow } from "./lint-single-window.ts";
 import { testit as lintHoverLookups } from "./lint-hover-lookups.ts";
 import { testit as lintSingleLookups } from "./lint-single-lookups.ts";
 import { testit as hiddenDesktop } from "./ad-hoc-b69-hidden-desktop.ts";
@@ -227,6 +228,7 @@ const tests: NamedTest[] = [
   ["ad-hoc-b69-shell-launch", shellLaunch],
   ["lint-desktop-input", lintDesktopInput],
   ["lint-fz-catch", lintFzCatch],
+  ["lint-single-window", lintSingleWindow],
   ["lint-hover-lookups", lintHoverLookups],
   ["lint-single-lookups", lintSingleLookups],
   ["ad-hoc-b68-window", windowBehind],

@@ -25,6 +25,7 @@ import { testit as lintCommandIds } from "./lint-command-ids.ts";
 import { testit as lintDesktopInput } from "./lint-desktop-input.ts";
 import { testit as lintAppInput } from "./lint-app-input.ts";
 import { testit as lintFzCatch } from "./lint-fz-catch.ts";
+import { testit as lintSingleWindow } from "./lint-single-window.ts";
 import { testit as lintHoverLookups } from "./lint-hover-lookups.ts";
 import { testit as lintSingleLookups } from "./lint-single-lookups.ts";
 import { testit as lintSystemClipboard } from "./lint-system-clipboard.ts";
@@ -874,6 +875,7 @@ export const tests: NamedTest[] = [
   ["lint-command-ids", lintCommandIds],
   ["lint-desktop-input", lintDesktopInput],
   ["lint-fz-catch", lintFzCatch],
+  ["lint-single-window", lintSingleWindow],
   ["lint-hover-lookups", lintHoverLookups],
   ["lint-system-clipboard", lintSystemClipboard],
   ["lint-control-ids", lintControlIds],
