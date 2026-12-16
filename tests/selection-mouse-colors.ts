@@ -191,10 +191,9 @@ async function check(mode: "off" | "smart", kerning = false, annotation = false,
     }
     await drag();
     const editorAfter = String((await client.request(ControlCommand.TestCurrentPdf, ["editor"]))[1]);
-    // the mouse-down hit test loads the editor only for a file with annotations (E69)
-    const wantEditor = annotation ? "editor=loaded" : "editor=none";
-    if (engine === "pdfium" && editorAfter !== wantEditor)
-      throw Error(`mouse-down: ${editorAfter}, want ${wantEditor}`);
+    // a drag that starts off any annotation never loads the editor (ADR-031)
+    if (engine === "pdfium" && editorAfter !== "editor=none")
+      throw Error(`mouse-down: ${editorAfter}, want editor=none`);
     await expectColored("drag");
     await client.request(ControlCommand.TestClipboardText, ["enable"]);
     sendCommandSync(frame, cmdId("CmdCopySelection"));
