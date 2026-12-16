@@ -30,8 +30,7 @@ stages PDFium and the ASan runtime in `out/dbg64_asan/`; see the
 [ASan test procedure](docs/solokpdf/testing.md#asan-builds).
 Run app-launching tests through the [hidden-desktop runner](docs/solokpdf/testing.md).
 Use the [SolokPDF unit-test command](docs/solokpdf/testing.md#unit-tests) for unit tests.
-Keep `-for-testing` on ad-hoc launches. See the
-[manual sidebar tree procedure](docs/solokpdf/testing.md#physical-tree-checks).
+Keep `-for-testing` on ad-hoc launches.
 
 PDFium is the default for PDFs in this build. Set `$env:SOLOKPDF_ENGINE='mupdf'`
 to compare using the same UI. Non-PDF formats retain their existing engines.

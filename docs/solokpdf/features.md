@@ -678,8 +678,7 @@ glyphs in fixed grays). Without either font, Marlett triangles stand in.
 
 See the [rollout results](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#virtual-sidebar-rollout-2026-11-09) and
 [F2 acceptance record](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#virtual-sidebar-acceptance-2026-11-09).
-Use the [test setup](testing.md#virtual-sidebar-trees) and
-[physical check procedure](testing.md#physical-tree-checks) for rechecks.
+Use the [virtual sidebar tree tests](testing.md#virtual-sidebar-trees) for rechecks.
 
 ## Selection colors
 

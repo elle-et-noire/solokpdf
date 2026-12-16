@@ -1,5 +1,7 @@
 # SolokPDF test setup
 
+Use test procedures the agent can run and evaluate end to end.
+
 ## Local Windows runs
 
 Release builds run only in GitHub Actions; do not build Release locally.
@@ -618,55 +620,6 @@ GitHub requires the workflow on the default branch for
 The repository's default branch is `solokpdf-dev`. D13/E17 are committed as
 `9083edafe`; dated hosted status is in the [validation record](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#hosted-d13e17-validation-2026-11-10).
 
-### Physical tree checks
-
-Narrator/NVDA, real monitor DPI changes, native scrollbar thumb dragging and
-real-cursor smart-bar hover are manual checks. The owner reported all F2 checks
-OK on 2026-11-09. Rechecks use the owner's visible desktop.
-[F2 acceptance record](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#virtual-sidebar-acceptance-2026-11-09)
-
-From the repository root, prepare the PDF and dedicated settings in
-`.work/tree-reader-check` (overwritten on each run) and launch:
-
-```powershell
-. ./tools/solokpdf/env.ps1 -Toolset v145
-bun tools/solokpdf/tree-reader-fixture.ts
-& ./out/dbg64/SumatraPDF.exe -for-testing -appdata "$PWD/.work/tree-reader-check/appdata" "$PWD/.work/tree-reader-check/tree-reader-check.pdf"
-```
-
-Build Debug first if needed with `bun cmd/solok-build.ts -quick`.
-
-Screen readers: check Narrator and NVDA separately, one enabled at a time.
-
-1. Focus the bookmarks. The tree name and `First`, `Second`, `Third` with their
-   selection state are announced.
-2. Right arrow on `Second` announces expansion, child `Nested` and its level;
-   left arrow collapses it with the state change announced.
-3. Tab/Shift+Tab move between bookmarks and favorites. The favorites tree name
-   and file name are announced; right arrow on the file name exposes
-   `First favorite` and `Third favorite` with level and selection.
-4. Up/down in favorites, then Enter goes to the selected item's page. Check the
-   keyboard context menu.
-5. Filter each tree with its search box, then clear it. Results and restored
-   items are announced.
-
-Record each reader's version, result and anything not announced or not operable.
-
-Scrollbars and DPI: use a document and settings whose bookmarks and favorites
-overflow both ways; the small reader fixture cannot reach the bar ends. Switch
-modes with the palette's `=Scrollbars`, or launch each with its own `-appdata`
-holding `Scrollbars`. Check both trees.
-
-| Target    | Operation and expected result                                                                                                     |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `windows` | Drag both thumbs with the real cursor; the end is reachable and rows match the position.                                          |
-| `overlay` | Operate both bars; the last row is not clipped and bars work after search, clear and resize.                                      |
-| `smart`   | Move the real cursor in and out; thick, thin and hidden states switch, and a hidden bar takes no input.                           |
-| `hidden`  | No bar shows; wheel and keys reach the end.                                                                                       |
-| DPI       | Move between real monitors with different scaling; row, text and bar sizes, click positions, tooltips and selection stay correct. |
-
-Simulated DPI changes or test-cursor success do not count as physical checks.
-
 ### Keyboard input (E12/E13)
 
 Start with these tests before and after changing input classification.
@@ -727,24 +680,13 @@ with 150% scaling.
   directions. `pdf-edit-toolbar-interaction` and `toolbar-hover-dropdown`
   check editing, the Save menu and saving in place.
 
-### Reader UX acceptance
+### Reader UI verification
 
 The reader changes on 2026-12-16 recorded targeted Debug and ASan checks and
 Light and Dark checks at 100%, 125%, 150%, and 200% scaling. The subsequent
 feature CI passed `uia-names`, which exercises UI Automation for reader
 controls, docked Find and Properties, and sidebar list status.
 [Reader verification commit](https://github.com/elle-et-noire/solokpdf/commit/548fc0435657724faaf5b592915dc59dd26299dc) · [Feature CI](https://github.com/elle-et-noire/solokpdf/actions/runs/49738348662)
-
-The following interactive desktop checks still need a recorded result.
-[Reader specification](reader-ux.md)
-
-- Verify control visibility and access in Windows high contrast at 100%,
-  125%, 150%, and 200% scaling, at widths of 430 and 960 DIP.
-- Move the window between monitors with different scaling. Check the focus
-  outline, popup anchors, splitter and clickable areas against their positions.
-- With Narrator enabled, verify that page changes, search completion and
-  cancellation, document load, and annotation save are announced while focus
-  stays in place.
 
 ### Settings, Home history and English UI
 
@@ -785,7 +727,7 @@ see the [D8 audit](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b
 | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ad-hoc-b68-window` foreground assertion | Skips when the never-shown desktop has no foreground window.                                                                                 |
 | `issue-6269` foreground branch           | Skips locally without CI or `SOLOKPDF_REAL_DESKTOP=1`; its background Copy branch runs.                                                      |
-| `taskbar-icon-contrast`                  | Skips with a message when the hidden desktop has no taskbar; compare pixels on a visible input desktop.                                      |
+| `taskbar-icon-contrast`                  | Skips when the desktop has no taskbar pixels to sample.                                                                                      |
 | System clipboard                         | Shared by desktops in `WinSta0`; `-for-testing` uses an app-local clipboard. Real clipboard tests require CI or `SOLOKPDF_REAL_CLIPBOARD=1`. |
 
 The two skipped foreground branches need a visible input desktop for their

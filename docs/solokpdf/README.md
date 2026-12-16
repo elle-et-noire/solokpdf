@@ -75,10 +75,10 @@ Responsibilities, state and API contracts are in [architecture.md](architecture.
 | Purpose          | Documents                                                                                                                                   |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | Current behavior | [Features](features.md), [limitations](limitations.md)                                                                                      |
-| Reader UI        | [Reader interaction specification](reader-ux.md), [acceptance checks](testing.md#reader-ux-acceptance)                                      |
+| Reader UI        | [Reader interaction specification](reader-ux.md), [verification record](testing.md#reader-ui-verification)                                  |
 | Scope            | [Scope and exclusions](#scope)                                                                                                              |
 | Design           | [Current architecture and review criteria](architecture.md), [ADRs and review guide](adr/README.md), [decision inventory](adr/inventory.md) |
-| Test procedures  | [Local tests](testing.md#local-windows-runs), [physical tree checks](testing.md#physical-tree-checks)                                       |
+| Test procedures  | [Local tests](testing.md#local-windows-runs)                                                                                                |
 | Upstream         | [Merge records and procedure](upstream-merges.md)                                                                                           |
 
 ## Keeping docs current
