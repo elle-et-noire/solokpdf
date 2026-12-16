@@ -98,6 +98,7 @@ int AIChatReadTurnPipe(HANDLE pipe, HANDLE process, char* buf, int size);
 bool AIChatCaptureTitle(Str cmdLine, Str cwd, str::Builder& out);
 bool AIChatStopJob(void* job);
 void AIChatReleaseJob(void* job);
+void AIChatEndReleasedJobs();
 AIChatJobState AIChatGetJobState(void* job);
 bool AIChatUsesPageContext(int provider);
 TempStr AIChatDocKeyTemp(Str document);

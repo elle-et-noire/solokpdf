@@ -2114,6 +2114,21 @@ void AIChatReleaseJob(void* job) {
     CloseHandle(job);
 }
 
+// At exit, gives CLIs of finished turns a moment to finish writing their session
+// (resuming needs it), then closes their jobs, which ends any still running.
+void AIChatEndReleasedJobs() {
+    constexpr DWORD kGraceMs = 3000;
+    constexpr DWORD kPollMs = 50;
+    DWORD start = GetTickCount();
+    while (GetTickCount() - start < kGraceMs) {
+        AIChatReleaseJob(nullptr);
+        if (len(gReleasedJobs) == 0) return;
+        Sleep(kPollMs);
+    }
+    for (HANDLE job : gReleasedJobs) CloseHandle(job);
+    VecReset(gReleasedJobs);
+}
+
 constexpr int kAIChatMaxCaptureBytes = 1024 * 1024;
 
 // Run cmdLine and collect its stdout and stderr into out. Stops after

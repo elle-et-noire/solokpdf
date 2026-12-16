@@ -329,6 +329,7 @@ void ShutdownAIChatForMainWindow(MainWindow* win) {
     VecReset(gChatConversations);
     gChatConversationsLoaded = false;
     FreeUnsentDraft();
+    AIChatEndReleasedJobs();
 }
 
 // The chat page with its theme in place: the WebView shows on load, before the
