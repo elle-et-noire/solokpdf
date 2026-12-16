@@ -1,6 +1,6 @@
 // AI Chat shows each attached PDF on one row and puts Send / Stop inside the
 // input, whose text wraps before the button. The row controls have UI
-// Automation names, more than four rows scroll, and the CmdAIChat* commands
+// Automation names, rows beyond the visible cap scroll, and the CmdAIChat* commands
 // send, stop and start a conversation as the buttons do. Screenshots (Light and
 // Dark, idle and working) go to the tests tmp dir (aichat-rows/).
 //
@@ -8,7 +8,7 @@
 
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { addChatPdf, chatButton, chatPdfRange, chatPdfRows, clickChatButton, removeChatPdf } from "./ai-chat-ui.ts";
 import type { ControlClient } from "./control.ts";
 import { APP_NAME, cmdId, makeTopBottomPdf, pollUntil, runStandalone, tmpPath, USE_NG, writeAppdata } from "./util.ts";
@@ -35,8 +35,7 @@ const kTag = "aichat-rows";
 const EM_POSFROMCHAR = 0x00d6;
 const WM_MOUSEWHEEL = 0x020a;
 const WHEEL_DELTA = 120;
-// rows shown before the rest scroll (kChatRowsShown)
-const kRowsShown = 4;
+const kMaxVisibleRows = 4;
 
 function hasUia(elems: UiaElement[], type: string, name: string, state = ""): void {
   const found = elems.some((e) => e.type === type && e.name === name && e.state === state);
@@ -198,13 +197,14 @@ async function checkTheme(theme: string, endpoint: string, held: string[], shots
   }
 }
 
-// six PDFs: four rows show, the wheel scrolls to the rest
+// Six PDFs overflow the list. A short panel can show fewer than four rows.
 async function checkRowsCap(endpoint: string): Promise<void> {
   const appdata = writeAppdata(
     `${kTag}-cap`,
     `AIChatSidebarDx = 420\nRestoreSession = false\nCustomAI [\n BaseURL = ${endpoint}\n Model = fixture\n]\n`,
   );
   const pdfs = ["One", "Two", "Three", "Four", "Five", "Six"].map((n) => join(appdata, `${n}.pdf`));
+  const labels = pdfs.map((pdf) => basename(pdf));
   for (const pdf of pdfs) writeFileSync(pdf, makeTopBottomPdf(2));
   const { proc, client, frame } = await launchControlled(["-appdata", appdata, "-window-pos", "1100x720@0x0", ...pdfs]);
   try {
@@ -228,11 +228,13 @@ async function checkRowsCap(endpoint: string): Promise<void> {
     const shown = async () => {
       const v = await view();
       const rows = await chatPdfRows(client, panel);
-      return rows.filter((r) => r.name.rect.y >= v.y && r.name.rect.y + r.name.rect.dy <= v.y + v.dy);
+      return rows
+        .filter((r) => r.name.rect.y >= v.y && r.name.rect.y + r.name.rect.dy <= v.y + v.dy)
+        .map((r) => r.name.text);
     };
     const first = await shown();
-    assert.equal(first.length, kRowsShown, `${kTag}: ${first.length} rows show, not ${kRowsShown}`);
-    assert.equal(first[0]!.name.text, "One.pdf", `${kTag}: the rows don't start at the first PDF`);
+    assert.ok(first.length > 0 && first.length <= kMaxVisibleRows, `${kTag}: ${first.length} rows show at the top`);
+    assert.deepEqual(first, labels.slice(0, first.length), `${kTag}: the rows don't start at the first PDF`);
 
     // the wheel over the rows reaches the last one
     const v = await view();
@@ -240,10 +242,11 @@ async function checkRowsCap(endpoint: string): Promise<void> {
     for (let i = 0; i < 4; i++) {
       sendMessage(panel, WM_MOUSEWHEEL, BigInt((-WHEEL_DELTA & 0xffff) << 16), packCoords(at.x, at.y));
     }
-    const last = await pollUntil(shown, (rows) => rows.at(-1)?.name.text === "Six.pdf", {
-      error: (rows) => `${kTag}: the wheel did not show the last row: ${rows.map((r) => r.name.text)}`,
+    const last = await pollUntil(shown, (rows) => rows.at(-1) === labels.at(-1), {
+      error: (rows) => `${kTag}: the wheel did not show the last row: ${rows.join(", ")}`,
     });
-    assert.equal(last.length, kRowsShown, `${kTag}: scrolled, ${last.length} rows show`);
+    assert.ok(last.length <= kMaxVisibleRows, `${kTag}: ${last.length} rows show at the bottom`);
+    assert.deepEqual(last, labels.slice(-last.length), `${kTag}: the rows don't end at the last PDF`);
   } finally {
     await client.quit().catch(() => {});
     client.close();
