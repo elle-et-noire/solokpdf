@@ -1,7 +1,7 @@
 // Resting the mouse on a toolbar button can open a drop-down, after the delay a
 // tooltip takes, and the tooltip gives way to it. Right-click opens it at once
-// if it is not already shown, and does not run the button's command. The Edit
-// PDF toolbar's Save button uses it for the three ways to end an editing
+// if it is not already shown, and does not run the button's command. The
+// annotation toolbar's Save button uses it for the three ways to end an editing
 // session, each row showing its keyboard shortcut; Save to a new PDF is no
 // longer its own button. The Zoom In / Zoom Out buttons use it for the zoom
 // levels, laid out as a pyramid: the widest row on top holding the middle of the
@@ -865,7 +865,15 @@ export async function testit(): Promise<void> {
     if (!USE_NG) await checkOpenButton(client, toolbar);
     await prepareAnnotEditing(client);
 
-    const save = await waitAnnotButton(client, cmdId("CmdSaveAnnotations"), "no Save button on the annotation toolbar");
+    // Save shows only with something to save (ADR-031)
+    sendMessage(frame, WM_COMMAND, cmdId("CmdCreateAnnotText"), packCoords(150, 300));
+    await waitAnnotCount(client, 2, "could not create an annotation to save");
+
+    const save2 = await waitAnnotButton(
+      client,
+      cmdId("CmdSaveAnnotations"),
+      "no Save button on the annotation toolbar",
+    );
     if ((await annotButtons(client)).some((b) => b.cmd === cmdId("CmdSaveAnnotationsNewFile"))) {
       throw new Error("toolbar-hover-dropdown: Save to a new PDF is still its own toolbar button");
     }
@@ -873,13 +881,6 @@ export async function testit(): Promise<void> {
     if (await menuShowing(client, pid)) {
       throw new Error("toolbar-hover-dropdown: the drop-down was up before anything was hovered");
     }
-
-    // something to save, so the rows are live
-    sendMessage(frame, WM_COMMAND, cmdId("CmdCreateAnnotText"), packCoords(150, 300));
-    await waitAnnotCount(client, 2, "could not create an annotation to save");
-
-    // creating it may have relaid out the row, so re-read where Save sits
-    const save2 = await waitAnnotButton(client, cmdId("CmdSaveAnnotations"), "Save button vanished");
     const cx = save2.x + Math.floor(save2.dx / 2);
     const cy = save2.y + Math.floor(save2.dy / 2);
     const menu = await hoverUntilMenu(client, toolbar, pid, cx, cy, "resting on Save did not open the drop-down");
@@ -920,14 +921,26 @@ export async function testit(): Promise<void> {
     }
     await clickMenuItem(client, frame, pid, discard, "clicking a row did not close the drop-down");
     await waitAnnotCount(client, 1, "the third row did not discard the changes");
-    if (!(await annotTip(client, cmdId("CmdSaveAnnotations")))) {
-      throw new Error("toolbar-hover-dropdown: the button did not get its tooltip back");
-    }
+    await pollUntil(
+      () => annotButtons(client),
+      (btns) => !btns.some((b) => b.cmd === cmdId("CmdSaveAnnotations") && !b.hidden && b.dx > 0),
+      { error: "toolbar-hover-dropdown: Save stayed after Discard" },
+    );
+
+    sendMessage(frame, WM_COMMAND, cmdId("CmdCreateAnnotText"), packCoords(180, 340));
+    await waitAnnotCount(client, 2, "could not create an annotation to save from the icon");
+    const save3 = await waitAnnotButton(
+      client,
+      cmdId("CmdSaveAnnotations"),
+      "Save button vanished before the icon click",
+    );
+    const sx = save3.x + Math.floor(save3.dx / 2);
+    const sy = save3.y + Math.floor(save3.dy / 2);
 
     // moving the mouse off it closes it too. A move message at a toolbar point
     // can hit another button and leave that button's drop-down up; a leave
     // follows the real cursor, which has to be off the frame.
-    await hoverUntilMenu(client, toolbar, pid, cx, cy, "the drop-down did not open a second time");
+    await hoverUntilMenu(client, toolbar, pid, sx, sy, "the drop-down did not open a second time");
     const awayDeadline = Date.now() + 6000 * SLOW_BUILD_FACTOR;
     for (;;) {
       const menu = await menuShowing(client, pid);
@@ -961,15 +974,6 @@ export async function testit(): Promise<void> {
 
     // clicking the Save icon itself must close the drop-down: the three rows
     // end the session, and after a save they no longer apply
-    sendMessage(frame, WM_COMMAND, cmdId("CmdCreateAnnotText"), packCoords(180, 340));
-    await waitAnnotCount(client, 2, "could not create an annotation to save from the icon");
-    const save3 = await waitAnnotButton(
-      client,
-      cmdId("CmdSaveAnnotations"),
-      "Save button vanished before the icon click",
-    );
-    const sx = save3.x + Math.floor(save3.dx / 2);
-    const sy = save3.y + Math.floor(save3.dy / 2);
     await rightClickToolbar(client, toolbar, sx, sy);
     await waitMenu(client, pid, true, "right-clicking Save did not open the drop-down before the icon click");
     if (USE_NG) {

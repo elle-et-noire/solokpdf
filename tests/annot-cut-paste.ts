@@ -236,6 +236,19 @@ function findMenuItem(items: MenuItem[], text: string): MenuItem | null {
   return null;
 }
 
+function findMenuCmd(items: MenuItem[], id: number): MenuItem | null {
+  for (const it of items) {
+    if (it.id === id) {
+      return it;
+    }
+    const found = it.items ? findMenuCmd(it.items, id) : null;
+    if (found) {
+      return found;
+    }
+  }
+  return null;
+}
+
 async function annotYear(client: ControlClient, x: number, y: number): Promise<string> {
   const raw = String((await client.request(ControlCommand.TestMarkupAnnots, []))[1] ?? "");
   for (const m of raw.matchAll(/type=Square[^\n]*screen=(-?\d+),(-?\d+),(\d+),(\d+)\nannotDate=(\d{4})/g)) {
@@ -343,15 +356,16 @@ export async function testit(): Promise<void> {
         requireUnavailable(margin, action, "blank space");
       }
     }
-    for (const name of ["Apply Redactions", "Save changes", "Save to new file", "Discard changes"]) {
-      if (!findMenuItem(menu, name)) {
-        throw new Error(`annot-cut-paste: "${name}" is not in the Annotations submenu`);
+    const fileCmds = ["CmdApplyRedactions", "CmdSaveAnnotations", "CmdSaveAnnotationsNewFile", "CmdDiscardChanges"];
+    for (const name of fileCmds) {
+      if (!findMenuCmd(menu, cmdId(name))) {
+        throw new Error(`annot-cut-paste: ${name} is not in the Annotations submenu`);
       }
     }
     // nothing has been edited yet and there are no redaction marks
-    for (const name of ["Apply Redactions", "Save changes", "Save to new file", "Discard changes"]) {
-      if (!findMenuItem(menu, name)!.disabled) {
-        throw new Error(`annot-cut-paste: "${name}" must be disabled with nothing to act on`);
+    for (const name of fileCmds) {
+      if (!findMenuCmd(menu, cmdId(name))!.disabled) {
+        throw new Error(`annot-cut-paste: ${name} must be disabled with nothing to act on`);
       }
     }
 

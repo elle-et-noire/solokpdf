@@ -4,7 +4,7 @@
 // annotation plus a handful of properties, a resize drag rewrites it on every
 // mouse move, and both must come back with a single Undo.
 //
-// Also covers the toolbar's Save, enabled only with something to save. Undo
+// Also covers the toolbar's Save, shown only with something to save. Undo
 // and Redo are in the Edit menu, not on the toolbar (ADR-029).
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -200,6 +200,13 @@ function wantButton(btns: Map<string, Button>, name: string, enabled: boolean): 
   return b;
 }
 
+// Save is shown only while there are unsaved edits (ADR-031)
+function wantNoSave(btns: Map<string, Button>): void {
+  if (btns.has("CmdSaveAnnotations")) {
+    throw new Error("annot-undo-redo: Save is shown with nothing to save");
+  }
+}
+
 function want(s: State, what: string, cond: boolean): void {
   if (!cond) {
     throw new Error(`annot-undo-redo: ${what}\n${s.raw}`);
@@ -243,12 +250,9 @@ export async function testit(): Promise<void> {
     want(s, "nothing was edited yet, so there is nothing to undo or redo", !s.canUndo && !s.canRedo);
 
     let btns = await toolbarButtons(client);
-    const saveBtn = wantButton(btns, "CmdSaveAnnotations", false);
+    wantNoSave(btns);
     if (btns.has("CmdUndo") || btns.has("CmdRedo")) {
       throw new Error("annot-undo-redo: Undo and Redo must not be on the toolbar");
-    }
-    if (!/square\.pdf/.test(saveBtn.tip)) {
-      throw new Error(`annot-undo-redo: Save tooltip must name the file, got "${saveBtn.tip}"`);
     }
 
     // The second toolbar row shrinks the canvas and Fit page re-lays out the
@@ -282,14 +286,17 @@ export async function testit(): Promise<void> {
     want(s, "a delete must be undoable", s.canUndo && !s.canRedo);
     want(s, "a delete leaves unsaved changes", s.modified);
     btns = await toolbarButtons(client);
-    wantButton(btns, "CmdSaveAnnotations", true);
+    const saveBtn = wantButton(btns, "CmdSaveAnnotations", true);
+    if (!/square\.pdf/.test(saveBtn.tip)) {
+      throw new Error(`annot-undo-redo: Save tooltip must name the file, got "${saveBtn.tip}"`);
+    }
 
     s = await undo(client, frame);
     want(s, "undo did not bring the annotation back", s.annotations === 1 && s.squares.length === 1);
     want(s, "after undoing the only change there is nothing left to undo", !s.canUndo && s.canRedo);
     want(s, "undoing every change leaves the document as it was on disk", !s.modified);
     btns = await toolbarButtons(client);
-    wantButton(btns, "CmdSaveAnnotations", false);
+    wantNoSave(btns);
     const back = s.squares[0]!;
     want(
       s,

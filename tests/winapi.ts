@@ -2779,7 +2779,7 @@ export function getMenuItemAccel(hmenu: bigint, pos: number): string {
   return parts.length > 1 ? parts[1]!.replace(/&/g, "") : "";
 }
 
-export type MenuItem = { text: string; accel?: string; items?: MenuItem[]; disabled?: boolean };
+export type MenuItem = { text: string; id?: number; accel?: string; items?: MenuItem[]; disabled?: boolean };
 
 export function getMenuItemDisabled(hmenu: bigint, pos: number): boolean {
   const st = user32.symbols.GetMenuState(hmenu, pos, MF_BYPOSITION);
@@ -2799,7 +2799,7 @@ export function readMenuTree(hmenu: bigint): MenuItem[] {
     if (sub) {
       out.push({ text, items: readMenuTree(sub) });
     } else if (text) {
-      const item: MenuItem = { text };
+      const item: MenuItem = { text, id: getMenuItemId(hmenu, i) };
       const accel = getMenuItemAccel(hmenu, i);
       if (accel) {
         item.accel = accel;

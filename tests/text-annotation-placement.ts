@@ -76,6 +76,31 @@ function textToolbarRect(dump: string): { x: number; y: number; dx: number; dy: 
   return { x, y, dx: +m[3]! - x, dy: +m[4]! - y };
 }
 
+// Save appearing makes the main buttons yield width and moves the tool, so
+// read where it is before each click.
+async function textButtonCenter(client: ControlClient): Promise<{ x: number; y: number }> {
+  // The annotation row is visible before gpui writes button bounds.
+  const buttonDeadline = Date.now() + 5_000 * SLOW_BUILD_FACTOR;
+  let textButton = { x: 0, y: 0, dx: 0, dy: 0 };
+  let toolbarDump = "";
+  for (;;) {
+    toolbarDump = String((await client.request(ControlCommand.TestToolbarButtons, []))[1] ?? "");
+    try {
+      textButton = textToolbarRect(toolbarDump);
+    } catch {
+      textButton = { x: 0, y: 0, dx: 0, dy: 0 };
+    }
+    if (textButton.dx > 0 && textButton.dy > 0) {
+      break;
+    }
+    if (Date.now() > buttonDeadline) {
+      throw new Error(`text-annotation-placement: Text toolbar button not laid out\n${toolbarDump}`);
+    }
+    await sleep(40);
+  }
+  return { x: textButton.x + Math.floor(textButton.dx / 2), y: textButton.y + Math.floor(textButton.dy / 2) };
+}
+
 // ng's palette is a gpui field, not an Edit. Type through the control pipe.
 export async function testit(): Promise<void> {
   const dir = tmpPath("text-annotation-placement");
@@ -106,27 +131,7 @@ export async function testit(): Promise<void> {
     const pagePoint = { x: Math.floor(canvasRect.right / 2), y: Math.floor(canvasRect.bottom / 2) };
 
     await prepareAnnotEditing(client);
-    // The annotation row is visible before gpui writes button bounds.
-    const buttonDeadline = Date.now() + 5_000 * SLOW_BUILD_FACTOR;
-    let textButton = { x: 0, y: 0, dx: 0, dy: 0 };
-    let toolbarDump = "";
-    for (;;) {
-      toolbarDump = String((await client.request(ControlCommand.TestToolbarButtons, []))[1] ?? "");
-      try {
-        textButton = textToolbarRect(toolbarDump);
-      } catch {
-        textButton = { x: 0, y: 0, dx: 0, dy: 0 };
-      }
-      if (textButton.dx > 0 && textButton.dy > 0) {
-        break;
-      }
-      if (Date.now() > buttonDeadline) {
-        throw new Error(`text-annotation-placement: Text toolbar button not laid out\n${toolbarDump}`);
-      }
-      await sleep(40);
-    }
-    const bx = textButton.x + Math.floor(textButton.dx / 2);
-    const by = textButton.y + Math.floor(textButton.dy / 2);
+    const { x: bx, y: by } = await textButtonCenter(client);
     if (USE_NG) {
       // The rect is already window dips. clickAt would scale it again.
       const res = await client.request(ControlCommand.TestInput, ["click", bx, by, 0, 0]);
@@ -205,9 +210,11 @@ export async function testit(): Promise<void> {
 
     if (!USE_NG) {
       const toolbar = findChildByClass(frame, "SUMATRA_VIRT_TOOLBAR");
-      await clickAt(toolbar, bx, by, 0);
+      let b = await textButtonCenter(client);
+      await clickAt(toolbar, b.x, b.y, 0);
       await waitForPlacement(client, true);
-      await clickAt(toolbar, bx, by, 0);
+      b = await textButtonCenter(client);
+      await clickAt(toolbar, b.x, b.y, 0);
       state = await waitForPlacement(client, false);
       if (state.notification || state.annotations !== 2) {
         throw new Error(`text-annotation-placement: clicking the tool again did not cancel\n${state.raw}`);

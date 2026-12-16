@@ -8,8 +8,26 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type ControlClient, ControlCommand, withControlledSumatra } from "./control.ts";
 import { EXE, SLOW_BUILD_FACTOR, USE_NG, cmdId, pollUntil, runStandalone, tmpPath } from "./util.ts";
-import { FRAME_CLASS, clickAt, findCanvas, sendCommandSync } from "./win-automation.ts";
-import { findTopWindow, getClientRect, isWindowVisible, sleep, waitForTopWindow } from "./winapi.ts";
+import {
+  FRAME_CLASS,
+  choosePopupCommand,
+  findCanvas,
+  moveTestCursor,
+  openContextMenu,
+  sendCommandSync,
+  waitForContextMenu,
+} from "./win-automation.ts";
+import {
+  VK_ESCAPE,
+  WM_KEYDOWN,
+  clientToScreen,
+  findTopWindow,
+  getClientRect,
+  isWindowVisible,
+  postMessage,
+  sleep,
+  waitForTopWindow,
+} from "./winapi.ts";
 
 const POPUP_CLASS = "SumatraAnnotTextPopup";
 // ng draws the card in the canvas; its overlay probe (ng's wire number) says
@@ -94,9 +112,9 @@ export async function testit(): Promise<void> {
       }
       await client.waitForRenderIdle();
 
-      // Click the square, not the canvas center. Fit-page and annotation load
-      // can both land after the first paint, and a moving cursor turns one
-      // click into a drag, so retry until the card is up.
+      // Show Comment from the square's context menu (ADR-031), not at the canvas
+      // center. Fit-page and annotation load can both land after the first
+      // paint, so retry until the card is up.
       const canvas = findCanvas(frame);
       let raw = "";
       const found = await pollUntil(
@@ -119,7 +137,13 @@ export async function testit(): Promise<void> {
         raw = await markup(client);
         sq = squareScreen(raw) ?? sq;
         const pt = hitPoint(canvas, sq);
-        await clickAt(canvas, pt.x, pt.y, 0, 0, client);
+        const s = clientToScreen(canvas, pt.x, pt.y);
+        await moveTestCursor(s.x, s.y, client);
+        openContextMenu(canvas, s.x, s.y);
+        const popup = await waitForContextMenu(1000);
+        if (popup && !choosePopupCommand(popup, cmdId("CmdShowAnnotationText"))) {
+          postMessage(popup, WM_KEYDOWN, VK_ESCAPE, 0);
+        }
         await sleep(50);
       }
 

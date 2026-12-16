@@ -327,15 +327,18 @@ async function testMarkup(): Promise<void> {
     await client.setNotificationsEnabled(false);
     await prepareAnnotEditing(client);
 
-    // a highlight over the text of page 1, which leaves it selected
+    // a highlight over the text of page 1, selected by a click (ADR-031)
     await client.seedTextSelection(1);
     sendCommandSync(frame, cmdId("CmdCreateAnnotHighlight"));
     await client.waitForRenderIdle();
+    const hl = parseRect(/type=Highlight[\s\S]*?screen=(-?\d+),(-?\d+),(\d+),(\d+)/.exec(await markupDump(client)));
+    await clickAt(findCanvas(frame), hl.x + Math.floor(hl.dx / 2), hl.y + Math.floor(hl.dy / 2), 0);
 
-    const dump = await toolbarDump(client);
-    if (!/annotEditToolbar visible=1/.test(dump)) {
-      throw new Error(`annot-color-dropdown: no annotation toolbar: ${dump}`);
-    }
+    const dump = await pollUntil(
+      () => toolbarDump(client),
+      (s) => /annotEditToolbar visible=1/.test(s),
+      { error: (s) => `annot-color-dropdown: no annotation toolbar: ${s}` },
+    );
     const items = chipNames(dump);
     if (!items.includes("color")) {
       throw new Error(`annot-color-dropdown: no color chip: ${dump}`);
