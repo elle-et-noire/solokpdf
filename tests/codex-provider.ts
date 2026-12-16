@@ -45,7 +45,6 @@ import {
 import {
   activateTestFrame,
   choosePopupCommand,
-  clickAt,
   FRAME_CLASS,
   killAndWait,
   launchControlled,
@@ -443,15 +442,10 @@ function selectCombo(panel: number, combo: number, value: string): void {
   sendMessage(panel, WM_COMMAND, CBN_SELCHANGE << 16, combo);
 }
 
-async function openChatDropdown(client: ControlClient, combo: number): Promise<void> {
-  if (process.env.SOLOKPDF_HIDDEN_DESKTOP) {
-    // The native combo box tracks the physical cursor on a mouse press.
-    sendMessage(combo, CB_SHOWDROPDOWN, 1, 0);
-  } else {
-    const rect = getWindowRect(combo);
-    const halfHeight = (rect.bottom - rect.top) >> 1;
-    await clickAt(combo, rect.right - rect.left - halfHeight, halfHeight, 0, 0, client);
-  }
+// The native combo box tracks the physical cursor on a mouse press, which is
+// not where the test cursor is on the hidden desktop or a CI runner.
+async function openChatDropdown(combo: number): Promise<void> {
+  sendMessage(combo, CB_SHOWDROPDOWN, 1, 0);
   await pollUntil(() => sendMessage(combo, CB_GETDROPPEDSTATE, 0, 0), Boolean, {
     error: "The chat dropdown did not open",
   });
@@ -1123,7 +1117,7 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
     await expectTab(run.client, b, 2);
 
     const combo = chatCombo(run.panel);
-    await openChatDropdown(run.client, combo);
+    await openChatDropdown(combo);
     sendMessage(combo, WM_KEYDOWN, VK_ESCAPE, 0);
     await clickChatButton(run.client, run.panel, "Rename");
     const rename = chatEdit(run.panel, true, run.input);
