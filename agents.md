@@ -297,6 +297,15 @@ When a change breaks an existing test, make the smallest edit that keeps the
 test's original intent (e.g. compare a list regardless of order when only its
 contents matter). Do not add new checks while fixing it.
 
+Assert the spec, not incidental details. These broke on every unrelated
+change:
+
+- built-in theme colors (Solarized, Dark, …) as literal RGB: define the theme in
+  the test's settings (`Themes [ [ Name = … ] ]`) and derive expectations from it
+- `CmdNextTheme` to reach a theme: use `CmdSetTheme <name>`
+- menu positions, item order or counts, and exact UI wording: find items by
+  command id and check that they exist and what running them does
+
 Tests live in tests/ and are run with bun (e.g. `bun tests/issue-5633.ts`). Naming convention, keyed by the GitHub issue number being tested:
 
 - the test script is `tests/issue-<number>.ts`
