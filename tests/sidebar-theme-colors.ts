@@ -75,12 +75,20 @@ async function waitSame(tree: number, other: number): Promise<[number, number]> 
   return s;
 }
 
+// a COLORREF reader over a PrintWindow capture; GetPixel reads flip on runners
+function capturePixels(hwnd: number): (x: number, y: number) => number {
+  const cap = captureWindowPixels(hwnd, "client");
+  if (!cap) throw new Error("sidebar-theme-colors: capture failed");
+  return (x, y) => {
+    const i = (y * cap.w + x) * 4;
+    return cap.data[i + 2]! | (cap.data[i + 1]! << 8) | (cap.data[i]! << 16);
+  };
+}
+
 function sampleToolbar(toolbar: number): { bg: number; edge: number } {
   const r = getClientRect(toolbar);
-  const [bg] = readWindowDCRow(toolbar, r.right - 5, 2, 1);
-  const [edge] = readWindowDCRow(toolbar, r.right - 5, r.bottom - 1, 1);
-  if (bg === undefined || edge === undefined) throw new Error("sidebar-theme-colors: toolbar read failed");
-  return { bg, edge };
+  const px = capturePixels(toolbar);
+  return { bg: px(r.right - 5, 2), edge: px(r.right - 5, r.bottom - 1) };
 }
 
 function barColors(pid: number, tree: number, canvas: number) {
@@ -120,7 +128,10 @@ function splitterOffCanvas(frame: number, tree: number, canvasWnd: number, canva
 
 function tabPixels(tabs: number, c: number): number {
   const r = getClientRect(tabs);
-  return readWindowDCRow(tabs, 0, r.bottom - 1, r.right).filter((p) => p === c).length;
+  const px = capturePixels(tabs);
+  let n = 0;
+  for (let x = 0; x < r.right; x++) if (px(x, r.bottom - 1) === c) n++;
+  return n;
 }
 
 async function waitFor<T>(read: () => T, ok: (v: T) => boolean): Promise<T> {
@@ -146,6 +157,9 @@ async function waitSigBar(frame: number): Promise<number> {
   return bar;
 }
 
+// kColBarProblemBg (#fff3b0) as a COLORREF; the bar's color for a signature with problems
+const SIG_WARNING_BG = 0xb0f3ff;
+
 const toggleToolbar = (frame: number) => sendMessage(frame, WM_COMMAND, cmdId("CmdToggleToolbar"), 0);
 
 async function testSigBar(): Promise<void> {
@@ -167,16 +181,15 @@ async function testSigBar(): Promise<void> {
     const sigBar = await waitSigBar(frame);
     const barRows = () => {
       const r = getClientRect(sigBar);
-      return {
-        bg: readWindowDCRow(sigBar, r.right - 2, 1, 1)[0]!,
-        edge: readWindowDCRow(sigBar, 2, r.bottom - 1, 1)[0]!,
-      };
+      const px = capturePixels(sigBar);
+      return { bg: px(r.right - 2, 1), edge: px(2, r.bottom - 1) };
     };
 
     const tb = sampleToolbar(toolbar);
-    const bar = await waitFor(barRows, (v) => v.bg !== tb.bg);
+    const bar = await waitFor(barRows, (v) => v.bg === SIG_WARNING_BG);
     const at = `toolbar ${hex(tb.bg)} / ${hex(tb.edge)}, signature bar ${hex(bar.bg)} / ${hex(bar.edge)}`;
-    if (bar.bg === tb.bg) throw new Error(`sidebar-theme-colors: signature bar not in its warning color: ${at}`);
+    if (bar.bg !== SIG_WARNING_BG)
+      throw new Error(`sidebar-theme-colors: signature bar not in its warning color: ${at}`);
     if (tb.edge !== tb.bg) throw new Error(`sidebar-theme-colors: a line below the toolbar: ${at}`);
     if (bar.edge !== bar.bg) throw new Error(`sidebar-theme-colors: a line below the signature bar: ${at}`);
 
