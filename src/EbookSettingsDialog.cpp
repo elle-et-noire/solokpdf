@@ -106,8 +106,10 @@ EbookSettingsWnd::~EbookSettingsWnd() {
     str::Free(customCssText);
 }
 
-static void ClearEbookSettingsWnd() {
-    gEbookSettingsWnd = nullptr;
+static void ClearEbookSettingsWnd(EbookSettingsWnd* wnd) {
+    if (gEbookSettingsWnd == wnd) {
+        gEbookSettingsWnd = nullptr;
+    }
 }
 
 static TempStr FromEditTextTemp(Str s) {
@@ -366,16 +368,15 @@ void EbookSettingsWnd::OnOk(VirtMouseEvent*) {
     }
 }
 
-static void OnClose(WindowBase::CloseEvent*) {
-    if (gEbookSettingsWnd) {
-        gEbookSettingsWnd->OnCancel();
+static void OnClose(WindowBase::CloseEvent* ev) {
+    auto* wnd = static_cast<EbookSettingsWnd*>((WindowBase*)ev->e->self);
+    if (!wnd->deleteScheduled) {
+        wnd->OnCancel();
     }
 }
 
-static void OnDestroy(WindowBase::DestroyEvent*) {
-    if (gEbookSettingsWnd) {
-        gEbookSettingsWnd->ScheduleDelete();
-    }
+static void OnDestroy(WindowBase::DestroyEvent* ev) {
+    ((WindowBase*)ev->e->self)->ScheduleDelete();
 }
 
 bool EbookSettingsWnd::Create(MainWindow* mainWin) {
@@ -518,7 +519,7 @@ void ShowEbookSettingsDialog(MainWindow* win) {
     // Usually Esc while editing CSS should not throw the edits away. EscToExit
     // is the explicit opt-in to close this window anyway.
     wnd->closeOnEsc = gSettings->escToExit;
-    wnd->onBeforeDelete = MkFunc0Void(ClearEbookSettingsWnd);
+    wnd->onDeleteScheduled = MkFunc0(ClearEbookSettingsWnd, wnd);
     wnd->onClose = MkFunc1Void<WindowBase::CloseEvent*>(OnClose);
     wnd->onDestroy = MkFunc1Void<WindowBase::DestroyEvent*>(OnDestroy);
     wnd->SetFont(GetAppFont());

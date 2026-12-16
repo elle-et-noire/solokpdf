@@ -53,8 +53,10 @@ struct ChangeLanguageWnd : WindowBase {
 
 static ChangeLanguageWnd* gChangeLanguageWnd = nullptr;
 
-static void ClearChangeLanguageWnd() {
-    gChangeLanguageWnd = nullptr;
+static void ClearChangeLanguageWnd(ChangeLanguageWnd* wnd) {
+    if (gChangeLanguageWnd == wnd) {
+        gChangeLanguageWnd = nullptr;
+    }
 }
 
 // Rebuild the list from the search box; keep the current UI language selected
@@ -121,16 +123,15 @@ void ChangeLanguageWnd::OnKeyDown(KeyEvent* ev) {
     }
 }
 
-static void OnClose(WindowBase::CloseEvent* /*ev*/) {
-    if (gChangeLanguageWnd) {
-        gChangeLanguageWnd->OnCancel();
+static void OnClose(WindowBase::CloseEvent* ev) {
+    auto* wnd = static_cast<ChangeLanguageWnd*>((WindowBase*)ev->e->self);
+    if (!wnd->deleteScheduled) {
+        wnd->OnCancel();
     }
 }
 
-static void OnDestroy(WindowBase::DestroyEvent* /*ev*/) {
-    if (gChangeLanguageWnd) {
-        gChangeLanguageWnd->ScheduleDelete();
-    }
+static void OnDestroy(WindowBase::DestroyEvent* ev) {
+    ((WindowBase*)ev->e->self)->ScheduleDelete();
 }
 
 bool ChangeLanguageWnd::Create(MainWindow* mainWin) {
@@ -195,7 +196,7 @@ void ShowChangeLanguageDialog(MainWindow* win) {
     }
     auto* wnd = new ChangeLanguageWnd();
     wnd->closeOnEsc = true;
-    wnd->onBeforeDelete = MkFunc0Void(ClearChangeLanguageWnd);
+    wnd->onDeleteScheduled = MkFunc0(ClearChangeLanguageWnd, wnd);
     wnd->onClose = MkFunc1Void<WindowBase::CloseEvent*>(OnClose);
     wnd->onDestroy = MkFunc1Void<WindowBase::DestroyEvent*>(OnDestroy);
     wnd->onKeyDown = MkMethod1<ChangeLanguageWnd, KeyEvent*, &ChangeLanguageWnd::OnKeyDown>(wnd);

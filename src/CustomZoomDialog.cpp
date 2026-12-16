@@ -63,8 +63,10 @@ struct CustomZoomWnd : WindowBase {
 
 static CustomZoomWnd* gCustomZoomWnd = nullptr;
 
-static void ClearCustomZoomWnd() {
-    gCustomZoomWnd = nullptr;
+static void ClearCustomZoomWnd(CustomZoomWnd* wnd) {
+    if (gCustomZoomWnd == wnd) {
+        gCustomZoomWnd = nullptr;
+    }
 }
 
 // the fewest rows the list is allowed to shrink to when the screen is too
@@ -204,16 +206,15 @@ void CustomZoomWnd::OnOk(VirtMouseEvent*) {
     ScheduleDelete();
 }
 
-static void OnClose(WindowBase::CloseEvent* /*ev*/) {
-    if (gCustomZoomWnd) {
-        gCustomZoomWnd->OnCancel();
+static void OnClose(WindowBase::CloseEvent* ev) {
+    auto* wnd = static_cast<CustomZoomWnd*>((WindowBase*)ev->e->self);
+    if (!wnd->deleteScheduled) {
+        wnd->OnCancel();
     }
 }
 
-static void OnDestroy(WindowBase::DestroyEvent* /*ev*/) {
-    if (gCustomZoomWnd) {
-        gCustomZoomWnd->ScheduleDelete();
-    }
+static void OnDestroy(WindowBase::DestroyEvent* ev) {
+    ((WindowBase*)ev->e->self)->ScheduleDelete();
 }
 
 bool CustomZoomWnd::Create(MainWindow* mainWin) {
@@ -321,7 +322,7 @@ void ShowCustomZoomDialog(MainWindow* win) {
     }
     auto* wnd = new CustomZoomWnd();
     wnd->closeOnEsc = true;
-    wnd->onBeforeDelete = MkFunc0Void(ClearCustomZoomWnd);
+    wnd->onDeleteScheduled = MkFunc0(ClearCustomZoomWnd, wnd);
     wnd->onClose = MkFunc1Void<WindowBase::CloseEvent*>(OnClose);
     wnd->onDestroy = MkFunc1Void<WindowBase::DestroyEvent*>(OnDestroy);
     wnd->SetFont(GetAppFont());

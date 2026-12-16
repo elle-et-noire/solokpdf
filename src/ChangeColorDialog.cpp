@@ -143,8 +143,10 @@ ChangeColorWnd::~ChangeColorWnd() {
     FreePixmap(hsvPx);
 }
 
-static void ClearChangeColorWnd() {
-    gChangeColorWnd = nullptr;
+static void ClearChangeColorWnd(ChangeColorWnd* wnd) {
+    if (gChangeColorWnd == wnd) {
+        gChangeColorWnd = nullptr;
+    }
 }
 
 static Pixmap* MakeHsvPixmap(int w, int h) {
@@ -664,16 +666,15 @@ void ChangeColorWnd::OnOk(VirtMouseEvent*) {
     Finish(CloseAction::Select);
 }
 
-static void OnClose(WindowBase::CloseEvent* /*ev*/) {
-    if (gChangeColorWnd) {
-        gChangeColorWnd->OnCancel();
+static void OnClose(WindowBase::CloseEvent* ev) {
+    auto* wnd = static_cast<ChangeColorWnd*>((WindowBase*)ev->e->self);
+    if (!wnd->deleteScheduled) {
+        wnd->OnCancel();
     }
 }
 
-static void OnDestroy(WindowBase::DestroyEvent* /*ev*/) {
-    if (gChangeColorWnd) {
-        gChangeColorWnd->ScheduleDelete();
-    }
+static void OnDestroy(WindowBase::DestroyEvent* ev) {
+    ((WindowBase*)ev->e->self)->ScheduleDelete();
 }
 
 static void SwatchClicked(ChangeColorWnd* wnd, VirtMouseEvent* ev) {
@@ -1003,7 +1004,7 @@ void ShowChangeBackgroundColorDialog(MainWindow* win) {
     auto* wnd = new ChangeColorWnd();
     wnd->SetTargetBackground(win);
     wnd->closeOnEsc = true;
-    wnd->onBeforeDelete = MkFunc0Void(ClearChangeColorWnd);
+    wnd->onDeleteScheduled = MkFunc0(ClearChangeColorWnd, wnd);
     wnd->onClose = MkFunc1Void<WindowBase::CloseEvent*>(OnClose);
     wnd->onDestroy = MkFunc1Void<WindowBase::DestroyEvent*>(OnDestroy);
     wnd->SetFont(GetAppFont());
@@ -1030,7 +1031,7 @@ void ShowChangeColorsDialog(ChangeColorsArgs* args) {
     auto* wnd = new ChangeColorWnd();
     wnd->SetTargetColors(args);
     wnd->closeOnEsc = true;
-    wnd->onBeforeDelete = MkFunc0Void(ClearChangeColorWnd);
+    wnd->onDeleteScheduled = MkFunc0(ClearChangeColorWnd, wnd);
     wnd->onClose = MkFunc1Void<WindowBase::CloseEvent*>(OnClose);
     wnd->onDestroy = MkFunc1Void<WindowBase::DestroyEvent*>(OnDestroy);
     wnd->SetFont(GetAppFont());

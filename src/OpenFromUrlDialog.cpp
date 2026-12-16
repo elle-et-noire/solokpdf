@@ -51,8 +51,10 @@ struct OpenFromUrlWnd : WindowBase {
 
 static OpenFromUrlWnd* gOpenFromUrlWnd = nullptr;
 
-static void ClearOpenFromUrlWnd() {
-    gOpenFromUrlWnd = nullptr;
+static void ClearOpenFromUrlWnd(OpenFromUrlWnd* wnd) {
+    if (gOpenFromUrlWnd == wnd) {
+        gOpenFromUrlWnd = nullptr;
+    }
 }
 
 void OpenFromUrlWnd::OnBrowse(VirtMouseEvent*) {
@@ -72,16 +74,15 @@ void OpenFromUrlWnd::OnOk(VirtMouseEvent*) {
     }
 }
 
-static void OnClose(WindowBase::CloseEvent* /*ev*/) {
-    if (gOpenFromUrlWnd) {
-        gOpenFromUrlWnd->OnCancel();
+static void OnClose(WindowBase::CloseEvent* ev) {
+    auto* wnd = static_cast<OpenFromUrlWnd*>((WindowBase*)ev->e->self);
+    if (!wnd->deleteScheduled) {
+        wnd->OnCancel();
     }
 }
 
-static void OnDestroy(WindowBase::DestroyEvent* /*ev*/) {
-    if (gOpenFromUrlWnd) {
-        gOpenFromUrlWnd->ScheduleDelete();
-    }
+static void OnDestroy(WindowBase::DestroyEvent* ev) {
+    ((WindowBase*)ev->e->self)->ScheduleDelete();
 }
 
 bool OpenFromUrlWnd::Create(MainWindow* win) {
@@ -136,7 +137,7 @@ void ShowOpenFromUrlDialog(MainWindow* win) {
     }
     auto* wnd = new OpenFromUrlWnd();
     wnd->closeOnEsc = true;
-    wnd->onBeforeDelete = MkFunc0Void(ClearOpenFromUrlWnd);
+    wnd->onDeleteScheduled = MkFunc0(ClearOpenFromUrlWnd, wnd);
     wnd->onClose = MkFunc1Void<WindowBase::CloseEvent*>(OnClose);
     wnd->onDestroy = MkFunc1Void<WindowBase::DestroyEvent*>(OnDestroy);
     wnd->SetFont(GetAppFont());

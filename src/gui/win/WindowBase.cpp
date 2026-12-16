@@ -914,11 +914,17 @@ static void DoScheduledDelete(WindowBase* w) {
 // both onClose and onDestroy is safe. onBeforeDelete runs right before the
 // delete, so the owner can clear the pointer it keeps to this window. Once
 // scheduled, the window must not be deleted any other way.
+// onDeleteScheduled runs now: a single-instance dialog's owner drops its "open
+// dialog" pointer here, so reopening before the delete creates a new window
+// instead of focusing this closing one.
 void WindowBase::ScheduleDelete() {
     if (deleteScheduled) {
         return;
     }
     deleteScheduled = true;
+    if (onDeleteScheduled.IsValid()) {
+        onDeleteScheduled.Call();
+    }
     auto fn = MkFunc0(DoScheduledDelete, this);
     uitask::Post(fn, "WindowBase::ScheduleDelete");
 }

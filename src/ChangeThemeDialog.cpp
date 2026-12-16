@@ -73,8 +73,10 @@ ChangeThemeWnd::~ChangeThemeWnd() {
     str::Free(startThemePref);
 }
 
-static void ClearChangeThemeWnd() {
-    gChangeThemeWnd = nullptr;
+static void ClearChangeThemeWnd(ChangeThemeWnd* wnd) {
+    if (gChangeThemeWnd == wnd) {
+        gChangeThemeWnd = nullptr;
+    }
 }
 
 // Put the dialog beside the main window instead of on top of it, so the page
@@ -208,16 +210,15 @@ void ChangeThemeWnd::OnChange(VirtMouseEvent*) {
     ScheduleDelete();
 }
 
-static void OnClose(WindowBase::CloseEvent* /*ev*/) {
-    if (gChangeThemeWnd) {
-        gChangeThemeWnd->OnCancel();
+static void OnClose(WindowBase::CloseEvent* ev) {
+    auto* wnd = static_cast<ChangeThemeWnd*>((WindowBase*)ev->e->self);
+    if (!wnd->deleteScheduled) {
+        wnd->OnCancel();
     }
 }
 
-static void OnDestroy(WindowBase::DestroyEvent* /*ev*/) {
-    if (gChangeThemeWnd) {
-        gChangeThemeWnd->ScheduleDelete();
-    }
+static void OnDestroy(WindowBase::DestroyEvent* ev) {
+    ((WindowBase*)ev->e->self)->ScheduleDelete();
 }
 
 bool ChangeThemeWnd::Create(MainWindow* mainWin) {
@@ -330,7 +331,7 @@ void ShowThemeDialog(MainWindow* win, bool documentColorsFollowThemeOnly) {
     auto* wnd = new ChangeThemeWnd();
     wnd->documentColorsFollowThemeOnly = documentColorsFollowThemeOnly;
     wnd->closeOnEsc = true;
-    wnd->onBeforeDelete = MkFunc0Void(ClearChangeThemeWnd);
+    wnd->onDeleteScheduled = MkFunc0(ClearChangeThemeWnd, wnd);
     wnd->onClose = MkFunc1Void<WindowBase::CloseEvent*>(OnClose);
     wnd->onDestroy = MkFunc1Void<WindowBase::DestroyEvent*>(OnDestroy);
     wnd->SetFont(GetAppFont());

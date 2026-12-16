@@ -235,7 +235,6 @@ struct AdvancedSettingsWnd : WindowBase {
     void PostedRefocusEditValue();
     void FocusRows();
     void CommitEditors();
-    void ScheduleClose();
 
     bool HandleEscapeKey(bool isEditingValue, bool isEditingEnum);
     bool HandleTabKey(bool backwards);
@@ -458,13 +457,10 @@ AdvancedSettingsWnd::~AdvancedSettingsWnd() {
     str::Free(colorPickName);
 }
 
-// Deletes the dialog on the next turn. From now on it is not the open dialog: opening
-// Settings again creates a new one instead of focusing this one.
-void AdvancedSettingsWnd::ScheduleClose() {
-    if (gAdvancedSettingsWnd == this) {
+static void ClearAdvancedSettingsWnd(AdvancedSettingsWnd* wnd) {
+    if (gAdvancedSettingsWnd == wnd) {
         gAdvancedSettingsWnd = nullptr;
     }
-    ScheduleDelete();
 }
 
 void PageListBox::OnPageMouseDown(VirtMouseEvent* ev) {
@@ -1673,7 +1669,7 @@ bool AdvancedSettingsWnd::HandleEscapeKey(bool isEditingValue, bool isEditingEnu
     } else if (isEditingEnum) {
         CloseEnumEdit(false);
     } else {
-        ScheduleClose();
+        ScheduleDelete();
     }
     return true;
 }
@@ -1831,14 +1827,12 @@ void AdvancedSettingsWnd::OnKeyDown(KeyEvent* ev) {
 // onDestroy and gAdvancedSettingsWnd would dangle. CloseEvent::didHandle
 // defaults to true, so returning skips that default Destroy()
 static void ScheduleAdvDelete(AdvancedSettingsWnd* wnd) {
-    if (!wnd || gAdvancedSettingsWnd != wnd) {
+    if (!wnd || wnd->deleteScheduled) {
         return;
     }
     // a text box being typed in commits, like leaving it
     wnd->CommitEditors();
-    if (gAdvancedSettingsWnd == wnd) {
-        wnd->ScheduleClose();
-    }
+    wnd->ScheduleDelete();
 }
 
 static void OnClose(WindowBase::CloseEvent* ev) {
@@ -1846,7 +1840,7 @@ static void OnClose(WindowBase::CloseEvent* ev) {
 }
 
 static void OnDestroy(WindowBase::DestroyEvent* ev) {
-    static_cast<AdvancedSettingsWnd*>((WindowBase*)ev->e->self)->ScheduleClose();
+    ((WindowBase*)ev->e->self)->ScheduleDelete();
 }
 
 // the last client size, reused when the window is reopened in the same process
@@ -2633,6 +2627,7 @@ void ShowAdvancedSettingsDialog(MainWindow* win) {
         return;
     }
     auto* wnd = new AdvancedSettingsWnd();
+    wnd->onDeleteScheduled = MkFunc0(ClearAdvancedSettingsWnd, wnd);
     wnd->onClose = MkFunc1Void<WindowBase::CloseEvent*>(OnClose);
     wnd->onDestroy = MkFunc1Void<WindowBase::DestroyEvent*>(OnDestroy);
     wnd->onSize = MkMethod1<AdvancedSettingsWnd, WindowBase::SizeEvent*, &AdvancedSettingsWnd::OnSize>(wnd);
@@ -3039,14 +3034,14 @@ bool RestrictedUseWnd::Create(HWND owner) {
     return true;
 }
 
-static void ClearRestrictedUseWnd() {
-    gRestrictedUseWnd = nullptr;
+static void ClearRestrictedUseWnd(RestrictedUseWnd* wnd) {
+    if (gRestrictedUseWnd == wnd) {
+        gRestrictedUseWnd = nullptr;
+    }
 }
 
-static void CloseRestrictedUseWnd(WindowBase::CloseEvent*) {
-    if (gRestrictedUseWnd) {
-        gRestrictedUseWnd->ScheduleDelete();
-    }
+static void CloseRestrictedUseWnd(WindowBase::CloseEvent* ev) {
+    ((WindowBase*)ev->e->self)->ScheduleDelete();
 }
 
 static void ShowRestrictedUseDialog(HWND owner) {
@@ -3069,7 +3064,7 @@ static void ShowRestrictedUseDialog(HWND owner) {
     }
     auto* wnd = new RestrictedUseWnd();
     wnd->closeOnEsc = true;
-    wnd->onBeforeDelete = MkFunc0Void(ClearRestrictedUseWnd);
+    wnd->onDeleteScheduled = MkFunc0(ClearRestrictedUseWnd, wnd);
     wnd->onClose = MkFunc1Void<WindowBase::CloseEvent*>(CloseRestrictedUseWnd);
     wnd->onKeyDown = MkMethod1<RestrictedUseWnd, KeyEvent*, &RestrictedUseWnd::OnKeyDown>(wnd);
     wnd->SetFont(GetAppFont());

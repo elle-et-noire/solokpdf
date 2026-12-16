@@ -51,8 +51,10 @@ struct InverseSearchWnd : WindowBase {
 
 static InverseSearchWnd* gInverseSearchWnd = nullptr;
 
-static void ClearInverseSearchWnd() {
-    gInverseSearchWnd = nullptr;
+static void ClearInverseSearchWnd(InverseSearchWnd* wnd) {
+    if (gInverseSearchWnd == wnd) {
+        gInverseSearchWnd = nullptr;
+    }
 }
 
 void InverseSearchWnd::FillCommands() {
@@ -93,16 +95,15 @@ void InverseSearchWnd::OnHelp(VirtMouseEvent*) {
     LaunchDocumentation(StrL("/LaTeX-integration"));
 }
 
-static void OnClose(WindowBase::CloseEvent* /*ev*/) {
-    if (gInverseSearchWnd) {
-        gInverseSearchWnd->OnCancel();
+static void OnClose(WindowBase::CloseEvent* ev) {
+    auto* wnd = static_cast<InverseSearchWnd*>((WindowBase*)ev->e->self);
+    if (!wnd->deleteScheduled) {
+        wnd->OnCancel();
     }
 }
 
-static void OnDestroy(WindowBase::DestroyEvent* /*ev*/) {
-    if (gInverseSearchWnd) {
-        gInverseSearchWnd->ScheduleDelete();
-    }
+static void OnDestroy(WindowBase::DestroyEvent* ev) {
+    ((WindowBase*)ev->e->self)->ScheduleDelete();
 }
 
 bool InverseSearchWnd::Create(MainWindow* mainWin) {
@@ -166,7 +167,7 @@ void ShowInverseSearchDialog(MainWindow* win) {
     }
     auto* wnd = new InverseSearchWnd();
     wnd->closeOnEsc = true;
-    wnd->onBeforeDelete = MkFunc0Void(ClearInverseSearchWnd);
+    wnd->onDeleteScheduled = MkFunc0(ClearInverseSearchWnd, wnd);
     wnd->onClose = MkFunc1Void<WindowBase::CloseEvent*>(OnClose);
     wnd->onDestroy = MkFunc1Void<WindowBase::DestroyEvent*>(OnDestroy);
     wnd->SetFont(GetAppFont());

@@ -69,8 +69,10 @@ BrightnessContrastWnd::~BrightnessContrastWnd() {
     str::Free(filePath);
 }
 
-static void ClearBrightnessContrastWnd() {
-    gBrightnessContrastWnd = nullptr;
+static void ClearBrightnessContrastWnd(BrightnessContrastWnd* wnd) {
+    if (gBrightnessContrastWnd == wnd) {
+        gBrightnessContrastWnd = nullptr;
+    }
 }
 
 WindowTab* BrightnessContrastWnd::TargetTab() {
@@ -106,16 +108,15 @@ void BrightnessContrastWnd::OnOk(VirtMouseEvent*) {
     ScheduleDelete();
 }
 
-static void OnClose(WindowBase::CloseEvent*) {
-    if (gBrightnessContrastWnd) {
-        gBrightnessContrastWnd->OnCancel();
+static void OnClose(WindowBase::CloseEvent* ev) {
+    auto* wnd = static_cast<BrightnessContrastWnd*>((WindowBase*)ev->e->self);
+    if (!wnd->deleteScheduled) {
+        wnd->OnCancel();
     }
 }
 
-static void OnDestroy(WindowBase::DestroyEvent*) {
-    if (gBrightnessContrastWnd) {
-        gBrightnessContrastWnd->ScheduleDelete();
-    }
+static void OnDestroy(WindowBase::DestroyEvent* ev) {
+    ((WindowBase*)ev->e->self)->ScheduleDelete();
 }
 
 static VirtSlider* NewAdjustSlider(BrightnessContrastWnd* wnd, int value) {
@@ -203,7 +204,7 @@ void ShowBrightnessContrastDialog(MainWindow* win) {
     }
     auto* wnd = new BrightnessContrastWnd();
     wnd->closeOnEsc = true;
-    wnd->onBeforeDelete = MkFunc0Void(ClearBrightnessContrastWnd);
+    wnd->onDeleteScheduled = MkFunc0(ClearBrightnessContrastWnd, wnd);
     wnd->onClose = MkFunc1Void<WindowBase::CloseEvent*>(OnClose);
     wnd->onDestroy = MkFunc1Void<WindowBase::DestroyEvent*>(OnDestroy);
     wnd->SetFont(GetAppFont());

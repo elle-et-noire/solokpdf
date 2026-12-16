@@ -454,6 +454,8 @@ struct WindowBase : HwndBase {
     // runs right before a ScheduleDelete()-ed window is deleted, so the owner
     // can clear the pointer it keeps to this window
     Func0 onBeforeDelete;
+    // runs once, when ScheduleDelete() is first called
+    Func0 onDeleteScheduled;
     AttachHandler onAttach;
     FocusHandler onFocus;
     ActivateHandler onActivate;
