@@ -62,7 +62,7 @@ async function check(mode: "off" | "smart", kerning = false, annotation = false,
   const custom = `Themes [\n [\n Name = Selection Test\n TextColor = ${mode === "smart" ? "#ffffff" : "#000000"}\n BackgroundColor = ${mode === "smart" ? "#193247" : "#ffffff"}\n SelectionBackgroundColor = #0066cc\n SelectionTextColor = #ff0000\n TextSelectionColor = #800066cc\n ]\n]\n`;
   writeFileSync(
     join(dir, SETTINGS_FILE),
-    `Theme = Selection Test\nRestoreSession = false\nCheckForUpdates = false\nSelectionToolbar = false\nDocumentColorsFollowTheme = ${mode}\n${theme}`,
+    `Theme = Selection Test\nRestoreSession = false\nCheckForUpdates = false\nSelectionToolbar = false\nDocumentColorsFollowTheme = ${mode}\n${custom}`,
   );
   const { proc, client, frame } = await launchControlled(
     ["-appdata", dir, "-log-to-file", join(dir, "selection.log"), pdf],
