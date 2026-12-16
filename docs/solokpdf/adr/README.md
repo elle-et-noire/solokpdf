@@ -55,16 +55,16 @@ SolokPDF Win32 版のエンジンの役割分担、文書の所有権、互換�
 | [ADR-046 Chat の Path 添付には検証済みコピーを渡す](046-prepare-verified-chat-pdf-copies.md)                   | Accepted   |
 | [ADR-047 印刷開始時の確定済み PDF 編集を出力する](047-print-committed-pdf-edits.md)                            | Accepted   |
 | [ADR-048 シンボル初期化は診断で必要になるまで遅らせる](048-defer-crash-symbols.md)                             | Accepted   |
-| [ADR-049 閲覧画面の部品は役割ごとの描画基準を共有する](049-share-reader-control-roles.md)                      | Proposed   |
-| [ADR-050 キーはフォーカス中の領域から処理する](050-route-keys-by-focus.md)                                     | Proposed   |
-| [ADR-051 テーマの色とアプリの表示設定を別々に適用する](051-separate-theme-and-layout-preferences.md)           | Proposed   |
-| [ADR-052 AI Chat の選択と引用を PDF の版に結び付ける](052-bind-chat-excerpts-to-pdf-versions.md)               | Proposed   |
-| [ADR-053 ドックした Properties は現在の文書に追従する](053-follow-active-document-in-properties-dock.md)       | Proposed   |
-| [ADR-054 本文検索は同じ Find をサイドバーと浮動表示で使う](054-move-find-between-sidebar-and-window.md)        | Proposed   |
-| [ADR-055 ツールバーの編集結果は並べた項目を保存する](055-save-explicit-toolbar-layout.md)                      | Proposed   |
-| [ADR-056 コマンドの利用条件を各表示面で共有する](056-share-command-availability.md)                            | Proposed   |
-| [ADR-057 注釈の索引は文書ごとに背景で更新する](057-scan-annotations-in-background.md)                          | Proposed   |
-| [ADR-058 サイドバーの空の一覧に状態を表示する](058-show-sidebar-list-status.md)                                | Proposed   |
+| [ADR-049 閲覧画面の部品は役割ごとの描画基準を共有する](049-share-reader-control-roles.md)                      | Accepted   |
+| [ADR-050 キーはフォーカス中の領域から処理する](050-route-keys-by-focus.md)                                     | Accepted   |
+| [ADR-051 テーマの色とアプリの表示設定を別々に適用する](051-separate-theme-and-layout-preferences.md)           | Accepted   |
+| [ADR-052 AI Chat の選択と引用を PDF の版に結び付ける](052-bind-chat-excerpts-to-pdf-versions.md)               | Accepted   |
+| [ADR-053 ドックした Properties は現在の文書に追従する](053-follow-active-document-in-properties-dock.md)       | Accepted   |
+| [ADR-054 本文検索は同じ Find をサイドバーと浮動表示で使う](054-move-find-between-sidebar-and-window.md)        | Accepted   |
+| [ADR-055 ツールバーの編集結果は並べた項目を保存する](055-save-explicit-toolbar-layout.md)                      | Accepted   |
+| [ADR-056 コマンドの利用条件を各表示面で共有する](056-share-command-availability.md)                            | Accepted   |
+| [ADR-057 注釈の索引は文書ごとに背景で更新する](057-scan-annotations-in-background.md)                          | Accepted   |
+| [ADR-058 サイドバーの空の一覧に状態を表示する](058-show-sidebar-list-status.md)                                | Accepted   |
 
 既存判断の根拠、見送り理由、検証結果と残件は[設計判断の棚卸し](inventory.md)を参照してください。
 

@@ -1,6 +1,6 @@
 ---
 id: "051"
-status: Proposed
+status: Accepted
 date: "2026-12-15"
 ---
 
@@ -26,6 +26,7 @@ SolokPDF では同じテーマを使いながら UI のフォント、本文の�
 
 ## 参照
 
+- 2026-12-16 に現行実装と照合して採用を確認。 [テーマ編集と色・表示設定の個別適用](https://github.com/elle-et-noire/solokpdf/commit/7b90d999c49bf68f35b70601addb1cf42d1f5ccb)
 - 2026-12-15 確認。編集画面は [`ShowThemeEditor`](../../../src/ThemeEditor.cpp)、適用処理は [`ApplyThemeDraft`](../../../src/ThemeEditorModel.cpp)、操作の検証は [theme-editor.ts](../../../tests/theme-editor.ts)。
 - 2026-12-15 確認。`Themes`、`UIFontSize` などの定義と、既存テーマの設定例を照合した。 [gen-settings.ts](../../../cmd/gen-settings.ts) · [Themes.md](../manual/Themes.md)
 - [閲覧画面の操作仕様「ツールバー・設定・ペイン」](../reader-ux.md#ツールバー設定ペイン)

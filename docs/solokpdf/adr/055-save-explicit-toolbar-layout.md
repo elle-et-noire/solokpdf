@@ -1,6 +1,6 @@
 ---
 id: "055"
-status: Proposed
+status: Accepted
 date: "2026-12-15"
 ---
 
@@ -27,4 +27,5 @@ date: "2026-12-15"
 
 ## 参照
 
+- 2026-12-16 に現行実装と照合して採用を確認。 [配置の編集と識別子の保存](https://github.com/elle-et-noire/solokpdf/commit/a6388566e6e55843c7bd153cce92e13a40123a99)
 - 2026-12-15 確認。[閲覧画面の操作仕様](../reader-ux.md#ツールバー設定ペイン) · [`ReadToolbarLayout` と `CustomToolbarId`](../../../src/shared/ToolbarCommon.cpp) · [回帰試験](../../../tests/issue-5095.ts)

@@ -1,6 +1,6 @@
 ---
 id: "057"
-status: Proposed
+status: Accepted
 date: "2026-12-16"
 ---
 
@@ -28,7 +28,6 @@ Annotations を開くと編集エンジンの初期化と表示ページの注�
 
 ## 参照
 
-2026-12-16 照合。
-
+- 2026-12-16 に現行実装と照合して採用を確認。 [注釈索引の非同期化と中断・再開](https://github.com/elle-et-noire/solokpdf/commit/6c4737748e7c796bbc9f11889774ec7039d6f55f)
 - `RunAnnotScan` と `EngineMupdfVisitAnnots`。 [EngineMupdf.cpp](../../../src/shared/EngineMupdf.cpp)
 - [タブ切り替えと中断・再開の試験](../../../tests/annot-sidebar.ts)

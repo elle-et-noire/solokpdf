@@ -1,6 +1,6 @@
 ---
 id: "050"
-status: Proposed
+status: Accepted
 date: "2026-12-15"
 ---
 
@@ -25,5 +25,6 @@ IME、候補、Vim とフレームが一回のキーを重ねて処理しない�
 
 ## 参照
 
+- 2026-12-16 に現行実装と照合して採用を確認。 [ペイン巡回と Find を閉じた後のフォーカス復帰](https://github.com/elle-et-noire/solokpdf/commit/69d1664835ac17b675256354e4b24a1dfacd3b66) · [IME と UI Automation の実装・検証](https://github.com/elle-et-noire/solokpdf/commit/548fc0435657724faaf5b592915dc59dd26299dc)
 - 2026-12-15 確認。`AdvanceFocus`、`OnFrameKeyEsc`、`HwndMoveFocus`、Find の `OnKeyDown` に既存の経路がある。 [SumatraPDF.cpp](../../../src/SumatraPDF.cpp) · [Win.cpp](../../../src/base/Win.cpp) · [FindBar.cpp](../../../src/FindBar.cpp) · [FindWindow.cpp](../../../src/FindWindow.cpp)
 - [閲覧画面の操作仕様「キーボードと通知」](../reader-ux.md#キーボードと通知)

@@ -1,6 +1,6 @@
 ---
 id: "049"
-status: Proposed
+status: Accepted
 date: "2026-12-15"
 ---
 
@@ -25,5 +25,6 @@ Win32 のツールバー、タブ、サイドバー、検索と AI Chat は個�
 
 ## 参照
 
+- 2026-12-16 に現行実装と照合して採用を確認。 [共通のアイコン寸法とサイドバーの折り返し](https://github.com/elle-et-noire/solokpdf/commit/54cde596e031a80106cea431cc0222dfed64bb37) · [フォーカスと操作状態の実装・検証](https://github.com/elle-et-noire/solokpdf/commit/548fc0435657724faaf5b592915dc59dd26299dc)
 - 2026-12-15 確認。`GetReaderIconMetrics` がアイコンと押せる領域を定義する。`StyleReaderIcon` がテーマ色を割り当て、`VirtIconButton::Paint` がオンの塗りとフォーカス枠を描く。 [ChromeCtrl.cpp](../../../src/gui/win/ChromeCtrl.cpp) · [DarkMode.cpp](../../../src/DarkMode.cpp) · [VirtCtrl.cpp](../../../src/gui/VirtCtrl.cpp)
 - [閲覧画面の操作仕様「外観と状態」](../reader-ux.md#外観と状態)

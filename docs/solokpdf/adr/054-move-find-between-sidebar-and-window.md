@@ -1,6 +1,6 @@
 ---
 id: "054"
-status: Proposed
+status: Accepted
 date: "2026-12-15"
 ---
 
@@ -25,4 +25,5 @@ date: "2026-12-15"
 
 ## 参照
 
+- 2026-12-16 に現行実装と照合して採用を確認。 [Find のドックと検索状態の保持](https://github.com/elle-et-noire/solokpdf/commit/edee4eb06e59e50d031b1643ebf045993fd64e22)
 - 2026-12-15 確認。[閲覧画面の操作仕様](../reader-ux.md#外観と状態) · [FindWindow.cpp の `ToggleDock`](../../../src/FindWindow.cpp) · [UI Automation の回帰試験](../../../tests/uia-names.ts)

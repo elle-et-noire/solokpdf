@@ -727,6 +727,25 @@ with 150% scaling.
   directions. `pdf-edit-toolbar-interaction` and `toolbar-hover-dropdown`
   check editing, the Save menu and saving in place.
 
+### Reader UX acceptance
+
+The reader changes on 2026-12-16 recorded targeted Debug and ASan checks and
+Light and Dark checks at 100%, 125%, 150%, and 200% scaling. The subsequent
+feature CI passed `uia-names`, which exercises UI Automation for reader
+controls, docked Find and Properties, and sidebar list status.
+[Reader verification commit](https://github.com/elle-et-noire/solokpdf/commit/548fc0435657724faaf5b592915dc59dd26299dc) · [Feature CI](https://github.com/elle-et-noire/solokpdf/actions/runs/49738348662)
+
+The following interactive desktop checks still need a recorded result.
+[Reader specification](reader-ux.md)
+
+- Verify control visibility and access in Windows high contrast at 100%,
+  125%, 150%, and 200% scaling, at widths of 430 and 960 DIP.
+- Move the window between monitors with different scaling. Check the focus
+  outline, popup anchors, splitter and clickable areas against their positions.
+- With Narrator enabled, verify that page changes, search completion and
+  cancellation, document load, and annotation save are announced while focus
+  stays in place.
+
 ### Settings, Home history and English UI
 
 Run these tests on the hidden desktop for changes to ADR-016, ADR-017 and ADR-033.

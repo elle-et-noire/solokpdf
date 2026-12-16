@@ -1,6 +1,6 @@
 ---
 id: "053"
-status: Proposed
+status: Accepted
 date: "2026-12-15"
 ---
 
@@ -24,4 +24,6 @@ Properties の浮動ウィンドウは開いた文書の詳細を表示する。
 
 ## 参照
 
+- 2026-12-16 に現行実装と照合して採用を確認。 [文書切り替えに追従する Properties ドック](https://github.com/elle-et-noire/solokpdf/commit/997b78c9753ab9a5447b35c675af361c043cd749)
 - 2026-12-15 確認。[閲覧画面の操作仕様](../reader-ux.md#外観と状態) · [SidebarPanel.cpp の `ShowPropertiesDock`](../../../src/SidebarPanel.cpp) · [DocumentProperties.cpp の `DocumentPropertiesSummaryTemp`](../../../src/DocumentProperties.cpp)
+- [ドックを維持したタブ切り替えの回帰試験](../../../tests/uia-names.ts)

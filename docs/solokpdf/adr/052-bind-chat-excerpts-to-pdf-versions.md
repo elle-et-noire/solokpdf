@@ -1,6 +1,6 @@
 ---
 id: "052"
-status: Proposed
+status: Accepted
 date: "2026-12-15"
 ---
 
@@ -25,5 +25,7 @@ date: "2026-12-15"
 
 ## 参照
 
+- 2026-12-16 に現行実装と照合して採用を確認。 [抜粋の作成、版の確認、出典のプレビューと移動](https://github.com/elle-et-noire/solokpdf/commit/c313be4e5f95fcc74cc38a01afb6b15b5f865510)
 - 2026-12-15 確認。`CaptureChatExcerpt` と `PrepareChatExcerpt` が添付内容を開いている PDF の版に結び付ける。`ShowChatCitation` が対象の版と範囲を解決する。 [AIChatPanel.cpp](../../../src/AIChatPanel.cpp) · [AI Chat マニュアル](../manual/AI-Chat.md#follow-citations-and-links)
+- [抜粋の送信と版が異なる出典の回帰試験](../../../tests/ai-chat-conversations.ts)
 - [閲覧画面の操作仕様「AI Chat と出典」](../reader-ux.md#ai-chat-と出典)

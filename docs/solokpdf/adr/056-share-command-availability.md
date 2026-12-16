@@ -1,6 +1,6 @@
 ---
 id: "056"
-status: Proposed
+status: Accepted
 date: "2026-12-16"
 ---
 
@@ -26,8 +26,7 @@ date: "2026-12-16"
 
 ## 参照
 
-2026-12-16 照合。
-
+- 2026-12-16 に現行実装と照合して採用を確認。 [コマンドの利用条件と理由の共通化](https://github.com/elle-et-noire/solokpdf/commit/3f5970043eec5c9adcd87b8586196b5462d23121)
 - [閲覧画面の仕様](../reader-ux.md#キーボードと通知)
 - `GetCommandState` と `CommandBlockText`。 [CommandAvailability.cpp](../../../src/shared/CommandAvailability.cpp)
 - [パレットとメニューの利用条件のテスト](../../../tests/palette-command-availability.ts) · [PDF 以外での表示のテスト](../../../tests/pdf-only-menu-items.ts)

@@ -1,6 +1,6 @@
 ---
 id: "058"
-status: Proposed
+status: Accepted
 date: "2026-12-16"
 ---
 
@@ -26,7 +26,6 @@ Outline は生成中と一致する項目なしを示す。Favorites は登録�
 
 ## 参照
 
-2026-12-16 照合。
-
+- 2026-12-16 に現行実装と照合して採用を確認。 [空の一覧の状態表示と Outline 検索の復帰](https://github.com/elle-et-noire/solokpdf/commit/cd88a864347c6f865e10cf20ab4b76ac31d3ff78)
 - `VirtTree::SetEmptyText` と `VirtTreeUia::GetPropertyValue`。 [VirtTree.cpp](../../../src/VirtTree.cpp) · [TreeUia.cpp](../../../src/TreeUia.cpp)
 - [サイドバーの状態とドックの回帰試験](../../../tests/uia-names.ts)
