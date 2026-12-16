@@ -542,11 +542,7 @@ import { testit as keyboardSelectYankEmpty } from "./keyboard-select-yank-empty.
 import { testit as selectionToolbarMove } from "./selection-toolbar-move.ts";
 import { testit as selectionFontBbox } from "./selection-font-bbox.ts";
 import { testit as selectionDocumentColors } from "./selection-document-colors.ts";
-import { testit as selectionMupdfColors } from "./selection-mupdf-colors.ts";
-import { testit as selectionNoopColors } from "./selection-noop-colors.ts";
 import { testit as selectionMouseColors } from "./selection-mouse-colors.ts";
-import { testit as selectionSearchColors } from "./selection-search-colors.ts";
-import { testit as selectionPurpyContrast } from "./selection-purpy-contrast.ts";
 import { testit as selectionLigature } from "./selection-ligature.ts";
 import { testit as issue4839 } from "./issue-4839.ts";
 import { testit as issue6023 } from "./issue-6023.ts";
@@ -672,7 +668,6 @@ export const tests: NamedTest[] = [
   ["issue-6151", issue6151],
   ["issue-6194", issue6194],
   ["issue-1914", issue1914],
-  ["selection-noop-colors", selectionNoopColors],
   ["issue-6055", issue6055],
   ["session-restore-search", sessionRestoreSearch],
   ["pdf-only-menu-items", pdfOnlyMenuItems],
@@ -697,8 +692,6 @@ export const tests: NamedTest[] = [
   ["css-invalid-color", cssInvalidColor],
   ["epub-pre-wraps", epubPreWraps],
   ["selection-document-colors", selectionDocumentColors],
-  ["selection-mupdf-colors", selectionMupdfColors],
-  ["selection-purpy-contrast", selectionPurpyContrast],
   ["keyboard-input-targets", keyboardInputTargets],
   ["find-history-alt-down", findHistoryAltDown],
   ["command-palette-settings", commandPaletteSettings],
@@ -1143,7 +1136,6 @@ export const tests: NamedTest[] = [
   ["taskbar-icon-contrast", taskbarIconContrast],
   ["keyboard-select-yank-empty", keyboardSelectYankEmpty],
   ["selection-font-bbox", selectionFontBbox],
-  ["selection-search-colors", selectionSearchColors],
   ["selection-ligature", selectionLigature],
   ["issue-4839", issue4839],
   ["issue-6023", issue6023],

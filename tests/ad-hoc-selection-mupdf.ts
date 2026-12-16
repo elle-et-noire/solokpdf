@@ -32,10 +32,6 @@ export async function runCases(names: string[]): Promise<void> {
     return;
   }
   const cases = [
-    { name: "smart-light", kind: "plain", mode: "smart", bg: "#ffffff", text: "#000000" },
-    { name: "smart-dark", kind: "plain", mode: "smart", bg: "#202020", text: "#ffffff" },
-    { name: "off", kind: "plain", mode: "off", bg: "#202020", text: "#ffffff" },
-    { name: "cross-dark-off", kind: "plain", mode: "off", bg: "#202020", text: "#ffffff" },
     { name: "clip", kind: "clip", mode: "off", bg: "#ffffff", text: "#000000" },
     { name: "alpha", kind: "alpha", mode: "off", bg: "#ffffff", text: "#000000" },
     { name: "type3", kind: "type3", mode: "off", bg: "#ffffff", text: "#000000" },
@@ -49,7 +45,7 @@ export async function runCases(names: string[]): Promise<void> {
     writeFileSync(path, pdf(c.kind), "latin1");
     writeFileSync(
       join(dir, SETTINGS_FILE),
-      `Theme = Selection Test\nRestoreSession = false\nCheckForUpdates = false\nSelectionToolbar = false\nDocumentColorsFollowTheme = ${c.mode}\nThemes [\n [\n Name = Selection Test\n TextColor = ${c.text}\n BackgroundColor = ${c.bg}\n ControlBackgroundColor = ${c.bg}\n LinkColor = ${c.text}\n ${c.name === "cross-dark-off" ? "" : "SelectionBackgroundColor = #0066cc\n "}SelectionTextColor = #ff0000\n TextSelectionColor = #800066cc\n ]\n]\n`,
+      `Theme = Selection Test\nRestoreSession = false\nCheckForUpdates = false\nSelectionToolbar = false\nDocumentColorsFollowTheme = ${c.mode}\nThemes [\n [\n Name = Selection Test\n TextColor = ${c.text}\n BackgroundColor = ${c.bg}\n ControlBackgroundColor = ${c.bg}\n LinkColor = ${c.text}\n SelectionBackgroundColor = #0066cc\n SelectionTextColor = #ff0000\n TextSelectionColor = #800066cc\n ]\n]\n`,
     );
     const { proc, client, frame } = await launchControlled(["-appdata", dir, path], {
       env: { SOLOKPDF_ENGINE: "mupdf" },

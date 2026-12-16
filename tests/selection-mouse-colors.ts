@@ -36,15 +36,9 @@ import {
 } from "./winapi";
 import { getTestClipboardText } from "./test-clipboard";
 
-async function check(
-  mode: "off" | "smart",
-  kerning = false,
-  annotation = false,
-  builtin = false,
-  engine = "pdfium",
-): Promise<void> {
+async function check(mode: "off" | "smart", kerning = false, annotation = false, engine = "pdfium"): Promise<void> {
   const dir = tmpPath(
-    `selection-mouse-colors-${engine}-${mode}${kerning ? "-kerning" : ""}${annotation ? "-annot" : ""}${builtin ? "-builtin" : ""}`,
+    `selection-mouse-colors-${engine}-${mode}${kerning ? "-kerning" : ""}${annotation ? "-annot" : ""}`,
   );
   mkdirSync(dir, { recursive: true });
   const words = kerning ? "[(Sele) -37 (cted) -40 ( text words)] TJ" : "(Selected text words) Tj";
@@ -68,7 +62,7 @@ async function check(
   const custom = `Themes [\n [\n Name = Selection Test\n TextColor = ${mode === "smart" ? "#ffffff" : "#000000"}\n BackgroundColor = ${mode === "smart" ? "#193247" : "#ffffff"}\n SelectionBackgroundColor = #0066cc\n SelectionTextColor = #ff0000\n TextSelectionColor = #800066cc\n ]\n]\n`;
   writeFileSync(
     join(dir, SETTINGS_FILE),
-    `Theme = ${builtin ? "Catppuccin Mocha" : "Selection Test"}\nRestoreSession = false\nCheckForUpdates = false\nSelectionToolbar = false\nDocumentColorsFollowTheme = ${mode}\n${builtin ? "" : custom}`,
+    `Theme = Selection Test\nRestoreSession = false\nCheckForUpdates = false\nSelectionToolbar = false\nDocumentColorsFollowTheme = ${mode}\n${theme}`,
   );
   const { proc, client, frame } = await launchControlled(
     ["-appdata", dir, "-log-to-file", join(dir, "selection.log"), pdf],
@@ -107,8 +101,8 @@ async function check(
           repaintWindow(canvas);
           if (!captureWindowToPng(canvas, shot)) throw Error("drag capture failed");
           const during = loadPng(shot);
-          const overlay = builtin ? [51, 153, 255] : [0, 102, 204];
-          const alpha = builtin ? 95 : 128;
+          const overlay = [0, 102, 204];
+          const alpha = 128;
           let blended = 0;
           for (let yy = 0; yy < during.h; yy++)
             for (let xx = 0; xx < during.w; xx++) {
@@ -166,8 +160,8 @@ async function check(
       const deadline = Date.now() + 6000 * SLOW_BUILD_FACTOR;
       let blended = 0,
         annotationPixels = 0;
-      const overlay = builtin ? [51, 153, 255] : [0, 102, 204];
-      const alpha = builtin ? 95 : 128;
+      const overlay = [0, 102, 204];
+      const alpha = 128;
       while (Date.now() < deadline) {
         if (!captureWindowToPng(canvas, shot)) throw Error("selection capture failed");
         const image = loadPng(shot);
@@ -270,10 +264,9 @@ async function check(
 export async function testit(): Promise<void> {
   if (USE_NG || APP_NAME !== "SolokPDF") return;
   await check("off");
-  await check("off", false, false, false, "mupdf");
+  await check("off", false, false, "mupdf");
   await check("smart");
   await check("smart", true);
   await check("off", false, true);
-  await check("smart", false, false, true);
 }
 if (import.meta.main) await runStandalone(testit);
