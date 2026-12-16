@@ -113,7 +113,12 @@ function contrast(a: Rgb, b: Rgb): number {
 }
 
 // Only the client area counts: the frame shows focus in the accent color.
-function editColors(hwnd: number, path: string): { bg: string; text: number; selection: number } {
+// The selection is the most common color absent from `unselected`, the same box's colors without one.
+function editColors(
+  hwnd: number,
+  path: string,
+  unselected?: Set<string>,
+): { bg: string; text: number; selection: number; colors: Set<string> } {
   if (!captureWindowToPng(hwnd, path)) throw new Error(`capture failed: ${path}`);
   const full = loadPng(path);
   const win = getWindowRect(hwnd);
@@ -132,9 +137,8 @@ function editColors(hwnd: number, path: string): { bg: string; text: number; sel
   for (let y = 2; y < img.h - 2; y++) {
     for (let x = 2; x < img.w - 2; x++) counts.set(key(at(x, y)), (counts.get(key(at(x, y))) ?? 0) + 1);
   }
-  const [bg, highlight] = [...counts].sort((a, b) => b[1] - a[1]).map(([k, n]) => ({ k, n }));
-  const minSelectionPixels = 50;
-  const sel = highlight && highlight.n >= minSelectionPixels ? highlight.k : "";
+  const [bg, ...rest] = [...counts].sort((a, b) => b[1] - a[1]).map(([k, n]) => ({ k, n }));
+  const sel = (unselected && rest.find(({ k }) => !unselected.has(k))?.k) || "";
   let [left, right] = [img.w, -1];
   for (let y = 2; y < img.h - 2 && sel; y++) {
     for (let x = 2; x < img.w - 2; x++) {
@@ -154,7 +158,7 @@ function editColors(hwnd: number, path: string): { bg: string; text: number; sel
       else text = Math.max(text, contrast(at(x, y), bgRgb));
     }
   }
-  return { bg: bg!.k, text, selection: sel ? selection : 0 };
+  return { bg: bg!.k, text, selection: sel ? selection : 0, colors: new Set(counts.keys()) };
 }
 
 async function checkChapterEdit(): Promise<void> {
@@ -198,8 +202,10 @@ Themes [
       if (boxes.length !== 2) throw new Error(`${theme}: expected chapter and page boxes, got ${boxes.length}`);
       const [chapter, page] = boxes.sort((a, b) => getWindowRect(a).left - getWindowRect(b).left) as [number, number];
       const want = theme === "Custom Test" ? "52739b" : editColors(page, join(dir, "page.png")).bg;
+      let focused: Set<string> | undefined;
       const expect = (state: string, minText: number, minSelection = 0) => {
-        const c = editColors(chapter, join(dir, `chapter-${state}.png`));
+        const c = editColors(chapter, join(dir, `chapter-${state}.png`), state === "selected" ? focused : undefined);
+        if (state === "focused") focused = c.colors;
         const failed = c.bg !== want || c.text < minText || c.selection < minSelection;
         const got = `bg=${c.bg} text=${c.text.toFixed(2)} selection=${c.selection.toFixed(2)}`;
         if (failed) throw new Error(`${theme} chapter ${state}: ${got}, expected bg=${want}`);
