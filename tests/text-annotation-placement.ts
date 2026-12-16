@@ -112,7 +112,15 @@ export async function testit(): Promise<void> {
   writeFileSync(pdf, makeBlankPdf(), "latin1");
   writeFileSync(
     join(appdata, SETTINGS_FILE),
-    "UiLanguage = en\nRestoreSession = false\nShowStartPage = false\nCheckForUpdates = false\n",
+    [
+      "UiLanguage = en",
+      "RestoreSession = false",
+      "ShowStartPage = false",
+      "CheckForUpdates = false",
+      // one main button leaves the row to the annotation tools in a narrow window
+      "ToolbarCustomLayout = CmdOpenFile",
+      "",
+    ].join("\n"),
   );
 
   const { proc, client, frame } = await launchControlled([
