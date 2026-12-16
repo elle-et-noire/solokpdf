@@ -574,7 +574,6 @@ import { testit as themeControlBackground } from "./theme-control-background.ts"
 import { testit as themeBlendGradient } from "./theme-blend-gradient.ts";
 import { testit as themeDocumentBackground } from "./theme-document-background.ts";
 import { testit as themeDynamicWidget } from "./theme-dynamic-widget.ts";
-import { testit as themeEncrypted } from "./theme-encrypted.ts";
 import { testit as themeStateWidget } from "./theme-state-widget.ts";
 import { testit as themeAnnotationFailure } from "./theme-annotation-failure.ts";
 import { testit as themeType3 } from "./theme-type3.ts";
@@ -1162,7 +1161,6 @@ export const tests: NamedTest[] = [
   ["theme-blend-gradient", themeBlendGradient],
   ["theme-document-background", themeDocumentBackground],
   ["theme-dynamic-widget", themeDynamicWidget],
-  ["theme-encrypted", themeEncrypted],
   ["theme-state-widget", themeStateWidget],
   ["theme-type3", themeType3],
   ["theme-pattern-colors", themePatternColors],

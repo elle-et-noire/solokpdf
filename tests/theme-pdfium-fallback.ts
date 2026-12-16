@@ -1,6 +1,5 @@
 import { testit as checkGradients } from "./theme-blend-gradient.ts";
 import { testit as checkDynamicWidgets } from "./theme-dynamic-widget.ts";
-import { testit as checkEncrypted } from "./theme-encrypted.ts";
 import { testit as checkPdfSources } from "./theme-pdf-sources.ts";
 import { testit as checkCancel } from "./theme-render-cancel.ts";
 import { testit as checkStateWidgets } from "./theme-state-widget.ts";
@@ -17,7 +16,6 @@ export async function testit(): Promise<void> {
     await checkDynamicWidgets();
     await checkType3();
     await checkCancel();
-    await checkEncrypted();
     await checkPdfSources();
   } finally {
     if (previous === undefined) delete process.env.SOLOKPDF_TEST_THEME_FALLBACK;

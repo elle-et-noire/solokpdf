@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlCommand } from "./control.ts";
-import { assemblePdf, loadPng, runStandalone, SETTINGS_FILE, tmpPath, USE_NG } from "./util.ts";
+import { assemblePdf, EXE, loadPng, runStandalone, SETTINGS_FILE, tmpPath, USE_NG } from "./util.ts";
 import { findCanvas, killAndWait, launchControlled } from "./win-automation.ts";
 import { captureWindowToPng } from "./winapi.ts";
 
@@ -18,17 +18,31 @@ function makePdf(): string {
   ]);
 }
 
-export async function testit(): Promise<void> {
+// smart document colors map the black appearance to the theme's TextColor
+const INK = [60, 180, 160];
+const PASSWORD = "theme-test-password";
+
+async function check(encrypted: boolean): Promise<void> {
   const engine = process.env.SOLOKPDF_ENGINE || "pdfium";
-  const dir = tmpPath(`theme-state-widget-${USE_NG ? "ng" : engine}`);
+  const dir = tmpPath(`theme-state-widget-${USE_NG ? "ng" : engine}${encrypted ? "-encrypted" : ""}`);
   mkdirSync(dir, { recursive: true });
-  const pdf = join(dir, "widget.pdf");
+  let pdf = join(dir, "widget.pdf");
   writeFileSync(pdf, makePdf(), "latin1");
+  if (encrypted) {
+    const plain = pdf;
+    pdf = join(dir, "encrypted.pdf");
+    const result = Bun.spawnSync([EXE, "clean", "-E", "aes-256", "-U", PASSWORD, "-O", "owner", plain, pdf]);
+    if (result.exitCode !== 0) throw new Error(`encrypt fixture: ${result.stderr}`);
+  }
   writeFileSync(
     join(dir, SETTINGS_FILE),
-    "UiLanguage = en\nCheckForUpdates = false\nShowStartPage = false\nHighlightFormFields = false\nDefaultZoom = fit page\nTheme = Solarized Dark\nDocumentColorsFollowTheme = smart\n",
+    "UiLanguage = en\nCheckForUpdates = false\nShowStartPage = false\nHighlightFormFields = false\nDefaultZoom = fit page\nTheme = Ink\nDocumentColorsFollowTheme = smart\n" +
+      "Themes [\n [\n Name = Ink\n TextColor = #3cb4a0\n BackgroundColor = #14283c\n ]\n]\n",
   );
-  const { proc, client, frame } = await launchControlled(["-appdata", dir, pdf], { env: { SOLOKPDF_ENGINE: engine } });
+  const { proc, client, frame } = await launchControlled(
+    ["-appdata", dir, ...(encrypted ? ["-pwd", PASSWORD] : []), pdf],
+    { env: { SOLOKPDF_ENGINE: engine } },
+  );
   try {
     await client.setNotificationsEnabled(false);
     const count = async (name: string): Promise<[number, number]> => {
@@ -40,14 +54,14 @@ export async function testit(): Promise<void> {
         red = 0;
       for (let i = 0; i < img.w * img.h; i++) {
         const p = i * img.nComp;
-        if ([131, 148, 150].every((v, c) => Math.abs(img.data[p + c]! - v) < 8)) themed++;
+        if (INK.every((v, c) => Math.abs(img.data[p + c]! - v) < 8)) themed++;
         if ([255, 0, 0].every((v, c) => Math.abs(img.data[p + c]! - v) < 8)) red++;
       }
       return [themed, red];
     };
     const before = await count("before");
     let after = before;
-    if (!USE_NG) {
+    if (!USE_NG && !encrypted) {
       const toggle = await client.toggleFormButton(1, 0);
       if (!toggle.toggled) throw new Error(`widget did not toggle: ${JSON.stringify(toggle)}`);
       const zoom = await client.request(ControlCommand.TestInvokeCommand, ["CmdZoomIn"]);
@@ -58,10 +72,17 @@ export async function testit(): Promise<void> {
     await client.quit();
     await proc.exited;
     if ([...before, ...after].some((n) => n < 500))
-      throw new Error(`${USE_NG ? "ng" : engine}: state colors before=${before}, after=${after}`);
+      throw new Error(
+        `${USE_NG ? "ng" : engine}${encrypted ? " encrypted" : ""}: state colors before=${before}, after=${after}`,
+      );
   } finally {
     await killAndWait(proc);
   }
+}
+
+export async function testit(): Promise<void> {
+  await check(false);
+  if (!USE_NG) await check(true);
 }
 
 if (import.meta.main) {
