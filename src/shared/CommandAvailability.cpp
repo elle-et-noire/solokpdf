@@ -602,8 +602,12 @@ CommandState GetCommandState(int cmdId, const AppCommandCtx& ctx, CommandSurface
     int origCmdId = cmd ? cmd->origId : 0;
     // the built-in command, however it's reached: a rule on it holds for a custom command running it
     int baseCmdId = cmd ? origCmdId : cmdId;
+    // the language dialog is removed (ADR-017)
+    if (baseCmdId == CmdChangeLanguage) {
+        return CommandVisibility::Hide;
+    }
 #if defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
-    if (baseCmdId == CmdChangeLanguage || baseCmdId == CmdContributeTranslation) {
+    if (baseCmdId == CmdContributeTranslation) {
         return CommandVisibility::Hide;
     }
     if (surface == CommandSurface::Palette &&

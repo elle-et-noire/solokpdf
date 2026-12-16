@@ -290,7 +290,6 @@ function sumatrapdf_files()
     "BrightnessContrastDialogCommon.*",
     "ChangeColorDialog.*",
     "ChangeColorDialogCommon.*",
-    "ChangeLanguageDialog.*",
     "ChangeScrollbarDialog.*",
     "ChangeThemeDialog.*",
     "CustomZoomDialog.*",

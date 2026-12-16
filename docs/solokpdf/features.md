@@ -531,7 +531,7 @@ Info, the outline, errors, fonts, render and cache info) are framed and padded
 like a field on their surface, the palette's help aligned with its query
 (before: a square 1 px line, or a native frame at the window's edges). Render
 info now wraps its lines.
-Go To Page's field, Change Language's search, and the multi-line panes of eBook
+Go To Page's field and the multi-line panes of eBook
 Settings (custom CSS), Translate (source and result), PDF Script (script and
 output, which keeps the muted text), Document Properties and Signature
 Properties are chrome fields on the dialog too; a pane that holds more lines

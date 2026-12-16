@@ -12172,12 +12172,6 @@ static LRESULT FrameOnCommand(MainWindow* win, HWND hwnd, UINT msg, WPARAM wp, L
             break;
         }
 
-        case CmdChangeLanguage:
-#ifndef SOLOKPDF_PDFIUM
-            ShowChangeLanguageDialog(win);
-#endif
-            break;
-
         case CmdToggleBookmarks:
         case CmdToggleTableOfContents:
             ToggleSidebarViewCmd(win, cmd, SidebarView::Bookmarks);
