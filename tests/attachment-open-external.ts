@@ -1,7 +1,8 @@
-// Clicking a FileAttachment annotation whose file SumatraPDF can't open itself
+// Ctrl+clicking a FileAttachment annotation whose file SumatraPDF can't open itself
 // must do something: the file is extracted to the temp dir and handed to the
 // shell, or, for a type the shell isn't allowed to open, shown in the file
 // manager. The temp path used to be rejected as a URL, so nothing happened.
+// A plain click selects the annotation (ADR-031).
 //
 // TMP points at a fresh dir so the extracted file can be checked. What happened
 // to it is read from the log: Explorer is unreliable without an interactive
@@ -16,6 +17,7 @@ import {
   getMenuItemId,
   getMenuItemText,
   getPopupMenuHandle,
+  MK_CONTROL,
   sleep,
 } from "./winapi.ts";
 import {
@@ -76,7 +78,7 @@ export async function testit(): Promise<void> {
     await client.waitForRenderIdle();
     const canvas = findCanvas(frame);
     const rc = getClientRect(canvas);
-    const click = () => clickAt(canvas, Math.floor(rc.right / 2), Math.floor(rc.bottom / 2));
+    const click = () => clickAt(canvas, Math.floor(rc.right / 2), Math.floor(rc.bottom / 2), 350, MK_CONTROL);
     await click();
 
     const extracted = join(tempDir, kAttachName);

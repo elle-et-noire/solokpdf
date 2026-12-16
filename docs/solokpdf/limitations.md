@@ -438,8 +438,9 @@ between abort checks have no established duration bound.
   annotation journal operation. Page render and hover leave it unloaded;
   PDFium supplies hover comments and authors, with MuPDF's line-break cleanup.
   Once an edited page is loaded, hover reads its new comments without blocking.
-  File attachment hits use PDFium until a click resolves the embedded file;
-  links take priority over overlapping comments. The markup diagnostic reads all
+  File attachment hits use PDFium until a Ctrl+click resolves and opens the
+  embedded file; a plain click selects the annotation (ADR-031). Links take
+  priority over overlapping comments. The markup diagnostic reads all
   pages. `issue-5329` passes on both engines after seeding the active settings
   file; annotation tooltips include authors when enabled (B26, B63).
 - Annotation lists (command palette, Annotations view, a picked tool) load the editor only

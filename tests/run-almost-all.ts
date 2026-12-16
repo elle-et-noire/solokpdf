@@ -633,6 +633,7 @@ export const tests: NamedTest[] = [
   // first: it drives the home page, whose thumbnail selection follows the
   // mouse, so it is the one test that cares what the machine was doing before
   ["issue-5978", issue5978],
+  ["attachment-open-external", attachmentOpenExternal],
   ["sidebar-theme-colors", sidebarThemeColors],
   ["codex-provider", codexProvider],
   ["issue-6118", issue6118],
@@ -1178,7 +1179,6 @@ export const tests: NamedTest[] = [
   ["appdata-invalid-dir", appdataInvalidDir],
   ["merge-struct-parents", mergeStructParents],
   ["reuse-instance-fullscreen", reuseInstanceFullscreen],
-  ["attachment-open-external", attachmentOpenExternal],
   ["file-link-no-dest", fileLinkNoDest],
   ["control-pipe-busy", controlPipeBusy],
   ["issue-6441", issue6441],
