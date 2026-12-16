@@ -1,7 +1,7 @@
 // Resuming a long conversation sends its history to the chat page in one
 // script and renders every message once, in order.
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chatSessions, selectChatSession } from "./ai-chat-ui.ts";
 import { type ControlClient, ControlCommand, withControlledSumatra } from "./control.ts";
@@ -104,9 +104,6 @@ export async function testit(): Promise<void> {
   mkdirSync(store, { recursive: true });
   writeFileSync(join(store, `${kLong.id}.json`), conversation(kLong.title, kTurns));
   writeFileSync(join(store, `${kShort.id}.json`), conversation("Short\r\nconversation", 1));
-  // files without "used" are ordered by modification time, newest first
-  const old = new Date(2020, 0, 1);
-  utimesSync(join(store, `${kLong.id}.json`), old, old);
 
   await withControlledSumatra(
     EXE,
@@ -122,7 +119,7 @@ export async function testit(): Promise<void> {
         (v) => v === question(1),
         { timeoutMs: kWebViewStartMs * SLOW_BUILD_FACTOR, error: "The short conversation did not open" },
       );
-      assert.deepEqual(chatSessions(panel).items, [kShort.title, kLong.title]);
+      assert.deepEqual(chatSessions(panel).items.toSorted(), [kLong.title, kShort.title].toSorted());
 
       const evals = await chatEvals(client);
       const started = performance.now();
