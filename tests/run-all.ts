@@ -49,7 +49,7 @@ import { testit as renderCacheShutdown } from "./render-cache-shutdown.ts";
 import { testit as smartScrollbarsAutohide } from "./smart-scrollbars-autohide.ts";
 import { testit as pasteImageAnnot } from "./ad-hoc-paste-image-annot.ts";
 import { testit as pngOptimize } from "./ad-hoc-png-optimize.ts";
-import { testit as themeLargePdf } from "./theme-large-pdf.ts";
+import { testit as themePdfSources } from "./theme-pdf-sources.ts";
 import { testit as themeFallbackTiles } from "./theme-fallback-tiles.ts";
 import { testit as themeFallbackGeometry } from "./theme-fallback-geometry.ts";
 import { testit as themePdfiumCache } from "./theme-pdfium-cache.ts";
@@ -85,7 +85,7 @@ export const slowTests: NamedTest[] = [
   ["pdfium-pattern-strokes", pdfiumPatternStrokes],
   ["pdfium-pattern-rendering", pdfiumPatternRendering],
   ["pdfium-type3-alpha", pdfiumType3Alpha],
-  ["theme-large-pdf", themeLargePdf],
+  ["theme-pdf-sources", themePdfSources],
   ["theme-fallback-tiles", themeFallbackTiles],
   ["theme-fallback-geometry", themeFallbackGeometry],
   ["theme-pdfium-cache", themePdfiumCache],
