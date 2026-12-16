@@ -76,21 +76,21 @@ async function uniformFill(tree: SidebarTree, row: number, not: number, what: st
   throw new Error(`toc-hover-colors: ${what}: left ${hex(ends[0])}, right ${hex(ends[1])}, background ${hex(not)}`);
 }
 
+// a selected icon button's glyph takes SelectionTextColor; its fill is no
+// longer SelectionBackgroundColor (ADR-026, 2026-12-12)
 async function selectedIcon(hwnd: number): Promise<void> {
   for (let attempt = 0; attempt < 2; attempt++) {
     const rc = getClientRect(hwnd);
     let green = 0;
-    let blue = 0;
     for (let y = 0; y < rc.bottom; y++) {
       for (const pixel of readWindowDCRow(hwnd, 0, y, rc.right)) {
-        if ((pixel & 0xffffff) === 0x00996633) blue++;
         if ((pixel & 255) < 80 && ((pixel >> 8) & 255) > 160 && ((pixel >> 16) & 255) < 80) green++;
       }
     }
-    if (green && blue) return;
+    if (green) return;
     await sleep(40);
   }
-  throw new Error("toc-hover-colors: toolbar lacks selection background or icon color");
+  throw new Error("toc-hover-colors: toolbar lacks the selected icon color");
 }
 
 export async function testit(): Promise<void> {

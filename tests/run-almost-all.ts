@@ -633,6 +633,7 @@ export const tests: NamedTest[] = [
   // first: it drives the home page, whose thumbnail selection follows the
   // mouse, so it is the one test that cares what the machine was doing before
   ["issue-5978", issue5978],
+  ["toc-hover-colors", tocHoverColors],
   ["selection-toolbar-contrast", selectionToolbarContrast],
   ["theme-blend-gradient", themeBlendGradient],
   ["annot-color-dropdown", annotColorDropdown],
@@ -662,7 +663,6 @@ export const tests: NamedTest[] = [
   ["palette-command-availability", paletteCommandAvailability],
   ["issue-6367", issue6367],
   ["issue-5979", issue5979],
-  ["toc-hover-colors", tocHoverColors],
   ["issue-6442", issue6442],
   ["lint-app-input", lintAppInput],
   ["app-unit-tests", appUnitTests],
