@@ -22,9 +22,10 @@ function makePdf(): string {
 const INK = [60, 180, 160];
 const PASSWORD = "theme-test-password";
 
-async function check(encrypted: boolean): Promise<void> {
+async function check(encrypted: boolean, fallback: boolean): Promise<void> {
   const engine = process.env.SOLOKPDF_ENGINE || "pdfium";
-  const dir = tmpPath(`theme-state-widget-${USE_NG ? "ng" : engine}${encrypted ? "-encrypted" : ""}`);
+  const variant = `${encrypted ? " encrypted" : ""}${fallback ? " fallback" : ""}`;
+  const dir = tmpPath(`theme-state-widget-${USE_NG ? "ng" : engine}${variant.replaceAll(" ", "-")}`);
   mkdirSync(dir, { recursive: true });
   let pdf = join(dir, "widget.pdf");
   writeFileSync(pdf, makePdf(), "latin1");
@@ -41,7 +42,7 @@ async function check(encrypted: boolean): Promise<void> {
   );
   const { proc, client, frame } = await launchControlled(
     ["-appdata", dir, ...(encrypted ? ["-pwd", PASSWORD] : []), pdf],
-    { env: { SOLOKPDF_ENGINE: engine } },
+    { env: { SOLOKPDF_ENGINE: engine, SOLOKPDF_TEST_THEME_FALLBACK: fallback ? "1" : "" } },
   );
   try {
     await client.setNotificationsEnabled(false);
@@ -72,17 +73,20 @@ async function check(encrypted: boolean): Promise<void> {
     await client.quit();
     await proc.exited;
     if ([...before, ...after].some((n) => n < 500))
-      throw new Error(
-        `${USE_NG ? "ng" : engine}${encrypted ? " encrypted" : ""}: state colors before=${before}, after=${after}`,
-      );
+      throw new Error(`${USE_NG ? "ng" : engine}${variant}: state colors before=${before}, after=${after}`);
   } finally {
     await killAndWait(proc);
   }
 }
 
 export async function testit(): Promise<void> {
-  await check(false);
-  if (!USE_NG) await check(true);
+  await check(false, false);
+  if (USE_NG) return;
+  await check(true, false);
+  // PDFium's own recolor when the MuPDF theme snapshot is unavailable
+  if ((process.env.SOLOKPDF_ENGINE || "pdfium") !== "pdfium") return;
+  await check(false, true);
+  await check(true, true);
 }
 
 if (import.meta.main) {

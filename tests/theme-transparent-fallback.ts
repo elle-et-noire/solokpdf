@@ -5,10 +5,8 @@ import { assemblePdf, loadPng, runStandalone, SETTINGS_FILE, tmpPath, USE_NG } f
 import { findCanvas, killAndWait, launchControlled } from "./win-automation.ts";
 import { captureWindowToPng } from "./winapi.ts";
 
-export async function testit(): Promise<void> {
-  if (USE_NG) return;
-  const patternStrokes = process.env.SOLOKPDF_TEST_PATTERN_STROKES === "1";
-  const dir = tmpPath("theme-transparent-fallback");
+async function check(patternStrokes: boolean): Promise<void> {
+  const dir = tmpPath(`theme-transparent-fallback${patternStrokes ? "-patterns" : ""}`);
   mkdirSync(dir, { recursive: true });
   const pdf = join(dir, "transparent.pdf");
   const stream =
@@ -119,6 +117,12 @@ export async function testit(): Promise<void> {
       throw new Error(`transparent-page pattern geometry differs: ${JSON.stringify(a)} / ${JSON.stringify(b)}`);
     }
   }
+}
+
+export async function testit(): Promise<void> {
+  if (USE_NG) return;
+  await check(false);
+  await check(true);
 }
 
 if (import.meta.main) {

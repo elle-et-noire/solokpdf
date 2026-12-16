@@ -7,10 +7,8 @@ import { captureWindowToPng } from "./winapi.ts";
 
 type Box = { x0: number; y0: number; x1: number; y1: number; count: number };
 
-export async function testit(): Promise<void> {
-  if (USE_NG) return;
-  const patternStrokes = process.env.SOLOKPDF_TEST_PATTERN_STROKES === "1";
-  const dir = tmpPath("theme-fallback-geometry");
+async function check(patternStrokes: boolean): Promise<void> {
+  const dir = tmpPath(`theme-fallback-geometry${patternStrokes ? "-patterns" : ""}`);
   mkdirSync(dir, { recursive: true });
   writeFileSync(
     join(dir, SETTINGS_FILE),
@@ -116,6 +114,13 @@ export async function testit(): Promise<void> {
       }
     }
   }
+}
+
+// pattern strokes: the MuPDF render and the fallback place them alike
+export async function testit(): Promise<void> {
+  if (USE_NG) return;
+  await check(false);
+  await check(true);
 }
 
 if (import.meta.main) {

@@ -3,10 +3,8 @@ import { join } from "node:path";
 import { assemblePdf, runStandalone, SETTINGS_FILE, tmpPath, USE_NG } from "./util.ts";
 import { killAndWait, launchControlled, takeStderr } from "./win-automation.ts";
 
-export async function testit(): Promise<void> {
-  if (USE_NG) return;
-  const patternStrokes = process.env.SOLOKPDF_TEST_PATTERN_STROKES === "1";
-  const dir = tmpPath("theme-render-cancel");
+async function check(patternStrokes: boolean, fallback: boolean): Promise<void> {
+  const dir = tmpPath(`theme-render-cancel${patternStrokes ? "-patterns" : ""}${fallback ? "-fallback" : ""}`);
   mkdirSync(dir, { recursive: true });
   const pdf = join(dir, "complex.pdf");
   const log = join(dir, "render.log");
@@ -31,7 +29,7 @@ export async function testit(): Promise<void> {
     `UiLanguage = en\nCheckForUpdates = false\nShowStartPage = false\nDefaultZoom = fit page\nTheme = Solarized Dark\nDocumentColorsFollowTheme = ${patternStrokes ? "off" : "smart"}\n`,
   );
   const { proc, client } = await launchControlled(["-appdata", dir, "-log-to-file", log, pdf], {
-    env: { SOLOKPDF_ENGINE: "pdfium", SOLOKPDF_PROFILE: "1" },
+    env: { SOLOKPDF_ENGINE: "pdfium", SOLOKPDF_PROFILE: "1", SOLOKPDF_TEST_THEME_FALLBACK: fallback ? "1" : "" },
   });
   try {
     const deadline = Date.now() + 15_000;
@@ -56,6 +54,13 @@ export async function testit(): Promise<void> {
   } finally {
     await killAndWait(proc);
   }
+}
+
+export async function testit(): Promise<void> {
+  if (USE_NG) return;
+  await check(false, false);
+  await check(true, false);
+  await check(false, true);
 }
 
 if (import.meta.main) {

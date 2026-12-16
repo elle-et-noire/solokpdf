@@ -50,14 +50,11 @@ import { testit as smartScrollbarsAutohide } from "./smart-scrollbars-autohide.t
 import { testit as pasteImageAnnot } from "./ad-hoc-paste-image-annot.ts";
 import { testit as pngOptimize } from "./ad-hoc-png-optimize.ts";
 import { testit as themePdfSources } from "./theme-pdf-sources.ts";
-import { testit as themeFallbackTiles } from "./theme-fallback-tiles.ts";
 import { testit as themeFallbackGeometry } from "./theme-fallback-geometry.ts";
 import { testit as themePdfiumCache } from "./theme-pdfium-cache.ts";
-import { testit as themePdfiumFallback } from "./theme-pdfium-fallback.ts";
 import { testit as themeRenderCancel } from "./theme-render-cancel.ts";
 import { testit as themeTransparentFallback } from "./theme-transparent-fallback.ts";
 import { testit as pdfiumPatternStrokes } from "./pdfium-pattern-strokes.ts";
-import { testit as pdfiumPatternRendering } from "./pdfium-pattern-rendering.ts";
 import { testit as pdfiumType3Alpha } from "./pdfium-type3-alpha.ts";
 
 // The slowest of the regular tests. They still run here and in the daily CI
@@ -83,13 +80,10 @@ export const slowTests: NamedTest[] = [
   ["missing-source-unsaved", missingSourceUnsaved],
   ["ad-hoc-startup-diagnostics", startupDiagnostics],
   ["pdfium-pattern-strokes", pdfiumPatternStrokes],
-  ["pdfium-pattern-rendering", pdfiumPatternRendering],
   ["pdfium-type3-alpha", pdfiumType3Alpha],
   ["theme-pdf-sources", themePdfSources],
-  ["theme-fallback-tiles", themeFallbackTiles],
   ["theme-fallback-geometry", themeFallbackGeometry],
   ["theme-pdfium-cache", themePdfiumCache],
-  ["theme-pdfium-fallback", themePdfiumFallback],
   ["theme-render-cancel", themeRenderCancel],
   ["theme-transparent-fallback", themeTransparentFallback],
   ["ad-hoc-paste-image-annot", pasteImageAnnot],

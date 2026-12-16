@@ -17,9 +17,12 @@ const kMaxStepError = 0.5;
 // the canvas edge holds scrollbars and the page border; scan the middle only
 const kMargin = 0.1;
 
+// plain strokes; pattern strokes; PDFium's own recolor when the MuPDF theme snapshot is unavailable
+type Mode = "plain" | "patterns" | "fallback";
+
 // hairlines one device pixel wide at any zoom, so a shift shows on a single row
-function diagonalPdf(): string {
-  const patterns = process.env.SOLOKPDF_TEST_PATTERN_STROKES === "1";
+function diagonalPdf(mode: Mode): string {
+  const patterns = mode === "patterns";
   const ops = [patterns ? "/PCS CS .3 /P SCN 0 w" : "0 w"];
   const pattern = "0 0 10 10 re f";
   for (let x = -792; x <= 612; x += 12) ops.push(`${x} 0 m ${x + 792} 792 l S`);
@@ -34,7 +37,7 @@ function diagonalPdf(): string {
 }
 
 // scrolled so the page center, a tile corner, is in view
-function seedSettings(path: string, pdf: string, zoom: string): void {
+function seedSettings(path: string, pdf: string, zoom: string, mode: Mode): void {
   writeFileSync(
     path,
     `UiLanguage = en
@@ -43,7 +46,7 @@ RestoreSession = false
 RememberOpenedFiles = true
 RememberStatePerDocument = true
 ShowStartPage = false
-${process.env.SOLOKPDF_TEST_PATTERN_STROKES ? "Theme = Light\nDocumentColorsFollowTheme = off\n" : process.env.SOLOKPDF_TEST_THEME_FALLBACK ? "Theme = Light Gray\nDocumentColorsFollowTheme = smart\n" : ""}
+${mode === "patterns" ? "Theme = Light\nDocumentColorsFollowTheme = off\n" : mode === "fallback" ? "Theme = Light Gray\nDocumentColorsFollowTheme = smart\n" : ""}
 FileStates [
   [
     FilePath = ${pdf}
@@ -60,12 +63,8 @@ FileStates [
   );
 }
 
-function lineCenters(img: PngImage, y: number, x0: number, x1: number): number[] {
-  const ink = process.env.SOLOKPDF_TEST_PATTERN_STROKES
-    ? kPatternInk
-    : process.env.SOLOKPDF_TEST_THEME_FALLBACK
-      ? 220
-      : kInk;
+function lineCenters(img: PngImage, y: number, x0: number, x1: number, mode: Mode): number[] {
+  const ink = mode === "patterns" ? kPatternInk : mode === "fallback" ? 220 : kInk;
   const centers: number[] = [];
   let sum = 0;
   let weight = 0;
@@ -86,18 +85,18 @@ function lineCenters(img: PngImage, y: number, x0: number, x1: number): number[]
   return centers;
 }
 
-function findBreaks(png: string): { rows: number; breaks: number[] } {
+function findBreaks(png: string, mode: Mode): { rows: number; breaks: number[] } {
   const img = loadPng(png);
   const x0 = Math.floor(img.w * kMargin);
   const x1 = img.w - x0;
   const y0 = Math.floor(img.h * kMargin);
   const rows: number[][] = [];
-  for (let y = y0; y < img.h - y0; y++) rows.push(lineCenters(img, y, x0, x1));
+  for (let y = y0; y < img.h - y0; y++) rows.push(lineCenters(img, y, x0, x1, mode));
   const lineRows = rows.filter((row) => row.length > 0).length;
   if (lineRows < rows.length / 2) throw new Error(`diagonal lines missing: ${lineRows}/${rows.length} rows`);
 
   // Rasterized pattern masks jitter between rows; a tile shift widens the whole line.
-  if (process.env.SOLOKPDF_TEST_PATTERN_STROKES) {
+  if (mode === "patterns") {
     const intercepts = rows.flatMap((row, i) => row.map((x) => x + y0 + i)).sort((a, b) => a - b);
     const breaks: number[] = [];
     let start = 0;
@@ -127,16 +126,18 @@ function findBreaks(png: string): { rows: number; breaks: number[] } {
   return { rows: rows.length, breaks };
 }
 
-async function breaksAt(engine: string, zoom: string): Promise<string> {
-  const dir = tmpPath(`pdfium-tiles/${engine}-${zoom}`);
+async function breaksAt(engine: string, zoom: string, mode: Mode): Promise<string> {
+  const dir = tmpPath(`pdfium-tiles/${mode}-${engine}-${zoom}`);
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
   const pdf = join(dir, "diagonal.pdf");
-  writeFileSync(pdf, diagonalPdf(), "latin1");
-  seedSettings(join(dir, "SolokPDF-settings.txt"), pdf, zoom);
+  writeFileSync(pdf, diagonalPdf(mode), "latin1");
+  seedSettings(join(dir, "SolokPDF-settings.txt"), pdf, zoom, mode);
 
   const args = ["-appdata", dir, "-log-to-file", join(dir, "log.txt"), pdf];
-  const { proc, client, frame } = await launchControlled(args, { env: { SOLOKPDF_ENGINE: engine } });
+  const { proc, client, frame } = await launchControlled(args, {
+    env: { SOLOKPDF_ENGINE: engine, SOLOKPDF_TEST_THEME_FALLBACK: mode === "fallback" ? "1" : "" },
+  });
   try {
     await client.setNotificationsEnabled(false);
     const idle = await client.waitForRenderIdle(30000);
@@ -144,9 +145,9 @@ async function breaksAt(engine: string, zoom: string): Promise<string> {
     if (!captureWindowToPng(findCanvas(frame), png)) throw new Error("capture failed");
     await client.quit();
     await proc.exited;
-    const { rows, breaks } = findBreaks(png);
+    const { rows, breaks } = findBreaks(png, mode);
     const res = /res=\d+/.exec(idle)?.[0] ?? "res=?";
-    const line = `${engine} ${zoom}% ${res}: ${breaks.length} broken rows of ${rows} [${breaks.slice(0, 6).join(" ")}] ${png}`;
+    const line = `${mode} ${engine} ${zoom}% ${res}: ${breaks.length} broken rows of ${rows} [${breaks.slice(0, 6).join(" ")}] ${png}`;
     console.log(line);
     return breaks.length === 0 ? "" : line;
   } catch (e) {
@@ -158,10 +159,12 @@ async function breaksAt(engine: string, zoom: string): Promise<string> {
 export async function testit(): Promise<void> {
   setProcessDpiAware();
   const failures: string[] = [];
-  for (const zoom of kZooms) {
-    for (const engine of ["pdfium", "mupdf"]) {
-      const failure = await breaksAt(engine, zoom);
-      if (failure) failures.push(failure);
+  for (const mode of ["plain", "patterns", "fallback"] as const) {
+    for (const zoom of kZooms) {
+      for (const engine of ["pdfium", "mupdf"]) {
+        const failure = await breaksAt(engine, zoom, mode);
+        if (failure) failures.push(failure);
+      }
     }
   }
   if (failures.length > 0) throw new Error(`tiles out of line:\n${failures.join("\n")}`);
