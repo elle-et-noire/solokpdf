@@ -235,6 +235,7 @@ struct AdvancedSettingsWnd : WindowBase {
     void PostedRefocusEditValue();
     void FocusRows();
     void CommitEditors();
+    void ScheduleClose();
 
     bool HandleEscapeKey(bool isEditingValue, bool isEditingEnum);
     bool HandleTabKey(bool backwards);
@@ -457,8 +458,13 @@ AdvancedSettingsWnd::~AdvancedSettingsWnd() {
     str::Free(colorPickName);
 }
 
-static void ClearAdvancedSettingsWnd() {
-    gAdvancedSettingsWnd = nullptr;
+// Deletes the dialog on the next turn. From now on it is not the open dialog: opening
+// Settings again creates a new one instead of focusing this one.
+void AdvancedSettingsWnd::ScheduleClose() {
+    if (gAdvancedSettingsWnd == this) {
+        gAdvancedSettingsWnd = nullptr;
+    }
+    ScheduleDelete();
 }
 
 void PageListBox::OnPageMouseDown(VirtMouseEvent* ev) {
@@ -1667,7 +1673,7 @@ bool AdvancedSettingsWnd::HandleEscapeKey(bool isEditingValue, bool isEditingEnu
     } else if (isEditingEnum) {
         CloseEnumEdit(false);
     } else {
-        ScheduleDelete();
+        ScheduleClose();
     }
     return true;
 }
@@ -1824,25 +1830,23 @@ void AdvancedSettingsWnd::OnKeyDown(KeyEvent* ev) {
 // unregisters the WindowBase before DestroyWindow(), so WM_DESTROY never reaches
 // onDestroy and gAdvancedSettingsWnd would dangle. CloseEvent::didHandle
 // defaults to true, so returning skips that default Destroy()
-static void ScheduleAdvDelete() {
-    if (!gAdvancedSettingsWnd) {
+static void ScheduleAdvDelete(AdvancedSettingsWnd* wnd) {
+    if (!wnd || gAdvancedSettingsWnd != wnd) {
         return;
     }
     // a text box being typed in commits, like leaving it
-    gAdvancedSettingsWnd->CommitEditors();
-    if (gAdvancedSettingsWnd) {
-        gAdvancedSettingsWnd->ScheduleDelete();
+    wnd->CommitEditors();
+    if (gAdvancedSettingsWnd == wnd) {
+        wnd->ScheduleClose();
     }
 }
 
-static void OnClose(WindowBase::CloseEvent* /*ev*/) {
-    ScheduleAdvDelete();
+static void OnClose(WindowBase::CloseEvent* ev) {
+    ScheduleAdvDelete(static_cast<AdvancedSettingsWnd*>((WindowBase*)ev->e->self));
 }
 
-static void OnDestroy(WindowBase::DestroyEvent* /*ev*/) {
-    if (gAdvancedSettingsWnd) {
-        gAdvancedSettingsWnd->ScheduleDelete();
-    }
+static void OnDestroy(WindowBase::DestroyEvent* ev) {
+    static_cast<AdvancedSettingsWnd*>((WindowBase*)ev->e->self)->ScheduleClose();
 }
 
 // the last client size, reused when the window is reopened in the same process
@@ -2515,12 +2519,11 @@ TempStr AdvSettingsRowsResultTemp(Str action, int arg, int* exitCodeOut) {
     }
     if (str::Eq(action, StrL("esc")) || str::Eq(action, StrL("close"))) {
         if (str::Eq(action, StrL("close"))) {
-            ScheduleAdvDelete();
+            ScheduleAdvDelete(wnd);
         } else {
             wnd->HandleEscapeKey(wnd->editValue != nullptr, wnd->dropDownValue != nullptr);
         }
-        bool closing = !gAdvancedSettingsWnd || gAdvancedSettingsWnd->deleteScheduled;
-        out.Append(fmt("closed=%d\n", closing ? 1 : 0));
+        out.Append(fmt("closed=%d\n", gAdvancedSettingsWnd != wnd ? 1 : 0));
         return finish(0);
     }
     if (str::Eq(action, StrL("state"))) {
@@ -2630,7 +2633,6 @@ void ShowAdvancedSettingsDialog(MainWindow* win) {
         return;
     }
     auto* wnd = new AdvancedSettingsWnd();
-    wnd->onBeforeDelete = MkFunc0Void(ClearAdvancedSettingsWnd);
     wnd->onClose = MkFunc1Void<WindowBase::CloseEvent*>(OnClose);
     wnd->onDestroy = MkFunc1Void<WindowBase::DestroyEvent*>(OnDestroy);
     wnd->onSize = MkMethod1<AdvancedSettingsWnd, WindowBase::SizeEvent*, &AdvancedSettingsWnd::OnSize>(wnd);
