@@ -246,8 +246,12 @@ void AIChatTabState::CloseProcess(ProcessClose mode) {
     SafeCloseHandle(&approvalAllow);
     SafeCloseHandle(&approvalDeny);
     if (processJob) {
-        if (terminateIfRunning) AIChatStopJob(processJob);
-        CloseHandle(processJob);
+        if (terminateIfRunning) {
+            AIChatStopJob(processJob);
+            CloseHandle(processJob);
+        } else {
+            AIChatReleaseJob(processJob);
+        }
         processJob = nullptr;
     }
 #endif

@@ -2016,9 +2016,20 @@ bool AIChatLaunchProcessWithStdoutPipe(Str cmdLine, Str cwd, AIChatProcessLaunch
     return AIChatLaunchProcessWithStdoutPipe(cmdLine, cwd, out, nullptr);
 }
 
+// A job whose processes end when its last handle closes, so a CLI can't outlive the app.
+static HANDLE NewKillOnCloseJob() {
+    HANDLE job = CreateJobObjectW(nullptr, nullptr);
+    if (!job) return nullptr;
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
+    limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+    if (SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof(limits))) return job;
+    CloseHandle(job);
+    return nullptr;
+}
+
 bool AIChatLaunchTurnProcess(Str cmdLine, Str cwd, AIChatPromptMode mode, AIChatProcessLaunchResult* out,
                              AIChatProvider* p) {
-    HANDLE job = CreateJobObjectW(nullptr, nullptr);
+    HANDLE job = NewKillOnCloseJob();
     if (!job) return false;
     if (AIChatLaunchWithPipe(cmdLine, cwd, job, mode, p, out)) return true;
     CloseHandle(job);
@@ -2042,14 +2053,11 @@ int AIChatReadTurnPipe(HANDLE pipe, HANDLE process, char* buf, int size) {
 }
 
 bool AIChatCaptureTitle(Str cmdLine, Str cwd, str::Builder& out) {
-    HANDLE job = CreateJobObjectW(nullptr, nullptr);
+    HANDLE job = NewKillOnCloseJob();
     if (!job) return false;
     defer {
         CloseHandle(job);
     };
-    JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
-    limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-    if (!SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof(limits))) return false;
 
     AIChatProcessLaunchResult launch;
     if (!AIChatLaunchWithPipe(cmdLine, cwd, job, AIChatPromptMode::Argument, nullptr, &launch)) return false;
@@ -2086,6 +2094,24 @@ AIChatJobState AIChatGetJobState(void* job) {
 
 bool AIChatStopJob(void* job) {
     return job && (TerminateJobObject(job, ERROR_CANCELLED) || AIChatGetJobState(job) == AIChatJobState::Exited);
+}
+
+// Jobs of finished turns whose CLI still runs (UI thread only). Closing a job
+// would kill its CLI, so it stays open until the CLI exits or the app does.
+static Vec<HANDLE> gReleasedJobs;
+
+void AIChatReleaseJob(void* job) {
+    for (int i = len(gReleasedJobs) - 1; i >= 0; i--) {
+        if (AIChatGetJobState(gReleasedJobs[i]) == AIChatJobState::Running) continue;
+        CloseHandle(gReleasedJobs[i]);
+        VecRemoveAtFast(gReleasedJobs, i);
+    }
+    if (!job) return;
+    if (AIChatGetJobState(job) == AIChatJobState::Running) {
+        VecAppend(gReleasedJobs, job);
+        return;
+    }
+    CloseHandle(job);
 }
 
 constexpr int kAIChatMaxCaptureBytes = 1024 * 1024;
