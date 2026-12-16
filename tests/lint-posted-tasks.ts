@@ -8,7 +8,7 @@
 // Also: a posted task or timer handler (and same-file callees, 3 deep) moves the focus
 // only after HwndMoveFocus / HwndRefocusWhenActive (E144, E146): it runs after the input,
 // when the focus may be in another app. A raw move after one is fine, e.g.
-// `if (HwndMoveFocus(hwnd, hwnd)) SetFocusTo(listBox)`. Calls into other files, COM
+// `if (HwndMoveFocus(hwnd, hwnd)) SetFocusTo(listBox)`, or a same-file helper making it. Calls into other files, COM
 // callbacks and window messages posted by hand aren't followed.
 //
 // Run standalone: bun tests/lint-posted-tasks.ts  (also runs in run-almost-all.ts)
@@ -85,6 +85,7 @@ function deferredFocusMoves(file: string): string[] {
     const body = bodyOf(text, name);
     if (body === null) return;
     let moved = false;
+    const callees: string[] = [];
     for (const raw of body.split("\n")) {
       const line = stripComment(raw);
       if (RAW_FOCUS.test(line) && !moved && !SOURCED.test(line)) {
@@ -92,18 +93,16 @@ function deferredFocusMoves(file: string): string[] {
       }
       const calls = [...line.matchAll(/(?<![\w.>])(\w+)\s*\(/g)].map((m) => m[1]!);
       moved = moved || SOURCED.test(line) || calls.some((c) => c !== name && sourced(c));
+      // a helper called after the move is a raw move after one: `if (KeepFocus()) FocusRows();`
+      callees.push(...calls.filter((c) => !moved || sourced(c)));
     }
     if (depth <= 1) return;
-    for (const m of stripCommentAll(body).matchAll(/(?<![\w.>])(\w+)\s*\(/g)) {
-      walk(m[1]!, depth - 1, `${path} > ${m[1]}`);
+    for (const c of callees) {
+      walk(c, depth - 1, `${path} > ${c}`);
     }
   };
   for (const root of roots) walk(root, DEPTH, root);
   return found;
-}
-
-function stripCommentAll(body: string): string {
-  return body.split("\n").map(stripComment).join("\n");
 }
 
 function* cppFiles(dir: string): Generator<string> {

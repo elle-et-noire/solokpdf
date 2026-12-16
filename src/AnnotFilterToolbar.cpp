@@ -1507,6 +1507,18 @@ static void FocusAnnotSearch(MainWindow* win) {
     }
 }
 
+// posted after the sidebar shows the view: another app or window that took the focus keeps it
+static void PostedFocusAnnotSearch(MainWindow* win) {
+    AnnotFilterToolbar* f = win->annotFilterToolbar;
+    if (!f || !IsViewShown(f)) {
+        return;
+    }
+    HWND edit = f->searchEdit->hwnd;
+    if (HwndMoveFocus(win->hwndFrame, edit) || HwndMoveFocus(nullptr, edit)) {
+        EditSelectAll(f->searchEdit);
+    }
+}
+
 // the sidebar shows the view at its next update
 void ShowAnnotFilterWindow(MainWindow* win) {
     if (IsSidebarViewShown(win, SidebarView::Annotations)) {
@@ -1514,7 +1526,7 @@ void ShowAnnotFilterWindow(MainWindow* win) {
         return;
     }
     ShowSidebarView(win, SidebarView::Annotations);
-    PostForWindow(win, FocusAnnotSearch, "FocusAnnotSearch");
+    PostForWindow(win, PostedFocusAnnotSearch, "FocusAnnotSearch");
 }
 
 void HideAnnotFilterWindow(MainWindow* win) {

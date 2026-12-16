@@ -578,7 +578,9 @@ static void FitChatControls(MainWindow* win, Rect rc) {
         choice.combo->SetIsVisible(choice.available && (!compact || keepFocus));
         if (keepFocus && choice.available) keptDy = std::max(keptDy, choice.combo->GetIdealSize().dy);
     }
-    if ((!compact || !more) && AIChatVirtFocus(win) == win->aiChatMore) EditSetFocus(win->aiChatInput);
+    if ((!compact || !more) && AIChatVirtFocus(win) == win->aiChatMore) {
+        HwndMoveFocus(win->hwndAiChatBox, win->aiChatInput->hwnd);
+    }
     win->aiChatMore->SetIsVisible(compact && more);
     if (compact && more) {
         Str noun = pdfs == 1 ? StrL("PDF attachment") : StrL("PDF attachments");
@@ -4291,7 +4293,8 @@ static void RemoveChatExcerpt(ChatCitationClick* click) {
         VecRemoveAt(excerpts->items, i);
         if (!len(excerpts->items)) SetChatExcerpts(chat, nullptr);
         RefreshChatExcerpts(chat);
-        EditSetFocus(win->aiChatInput);
+        // the focus another app or window took meanwhile stays there
+        HwndMoveFocus(win->hwndAiChatBox, win->aiChatInput->hwnd);
         return;
     }
 }
@@ -4442,7 +4445,8 @@ static void SelectChatCitation(WindowTab* tab, MainWindow* win, const ChatCitati
     u64 loadId = tab->documentLoadId;
     SelectTabInWindow(tab);
     if (auto* current = FindChatDocument(loadId)) {
-        if (current->win != win) SetForegroundWindow(current->win->hwndFrame);
+        // activates the citation's window only from the chat's: another app or window keeps the focus
+        if (current->win != win) HwndMoveFocus(win->hwndFrame, current->win->hwndFrame);
         VisitCitationArea(current, citation, point);
     }
 }
@@ -4606,7 +4610,7 @@ static void OpenChatLink(ChatCitationClick* click) {
     auto* target = LoadDocument(&load);
     auto* tab = IsMainWindowValidAndNotClosing(target) ? target->CurrentTab() : nullptr;
     if (!tab || !tab->ctrl || !path::IsSame(tab->filePath, path)) return;
-    if (target != win) SetForegroundWindow(target->hwndFrame);
+    if (target != win) HwndMoveFocus(win->hwndFrame, target->hwndFrame);
     if (len(dest) > 0) {
         target->linkHandler->GotoNamedDest(dest);
         return;

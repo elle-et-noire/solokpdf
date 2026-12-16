@@ -472,6 +472,18 @@ static void ShowOutlineSearch(MainWindow* win) {
     EditSetFocus(win->tocFilterEdit);
 }
 
+// posted after the sidebar shows the Outline: another app or window that took the focus keeps it
+static void PostedShowOutlineSearch(MainWindow* win) {
+    if (!win->tocLoaded || !SidebarPanelShowing(win, SidebarView::Bookmarks)) {
+        return;
+    }
+    SetTocSearchShown(win, true);
+    HWND edit = win->tocFilterEdit->hwnd;
+    if (!HwndMoveFocus(win->hwndFrame, edit)) {
+        HwndMoveFocus(nullptr, edit);
+    }
+}
+
 // CmdToggleOutlineSearch: the Outline with its search field focused, or the field
 // hidden and its filter cleared
 void ToggleOutlineSearch(MainWindow* win) {
@@ -489,7 +501,7 @@ void ToggleOutlineSearch(MainWindow* win) {
     }
     // the sidebar shows the Outline at its next update, which would hide a search shown now
     ShowSidebarView(win, SidebarView::Bookmarks);
-    PostForWindow(win, ShowOutlineSearch, "ShowOutlineSearch");
+    PostForWindow(win, PostedShowOutlineSearch, "ShowOutlineSearch");
 }
 
 static void OnSearchClick(SidebarPanel* p, VirtMouseEvent*) {

@@ -9687,7 +9687,7 @@ void SetTocVisibility(MainWindow* win, bool visible, SidebarResizeFrame resizeFr
 
     // the sidebar going away takes the focus with it
     if (!visible && SidebarPanelHasFocus(panel)) {
-        HwndSetFocus(win->hwndFrame);
+        HwndMoveFocus(panel->hwnd, win->hwndFrame);
     }
 
     bool wasVisible = win->uiState.sidebarVisible;
