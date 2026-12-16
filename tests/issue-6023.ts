@@ -56,6 +56,18 @@ async function annotationCount(client: ControlClient): Promise<{ count: number; 
   return { count: +count[1]!, raw };
 }
 
+// annotations are indexed in the background (ADR-057)
+async function waitAnnotationCount(client: ControlClient, want: number): Promise<{ count: number; raw: string }> {
+  const deadline = Date.now() + 4000 * SLOW_BUILD_FACTOR;
+  for (;;) {
+    const res = await annotationCount(client);
+    if (res.count === want || Date.now() > deadline) {
+      return res;
+    }
+    await sleep(25);
+  }
+}
+
 function parseMarkupDump(
   dump: string,
 ): { type: string; page: number; rects: { x: number; y: number; dx: number; dy: number }[] }[] {
@@ -90,7 +102,7 @@ export async function testit(): Promise<void> {
       await client.waitForRenderIdle();
       await client.setNotificationsEnabled(false);
 
-      const layoutBefore = await annotationCount(client);
+      const layoutBefore = await waitAnnotationCount(client, 1);
       if (layoutBefore.count !== 1) {
         throw new Error(`expected one initial annotation: ${layoutBefore.raw}`);
       }
@@ -134,7 +146,7 @@ export async function testit(): Promise<void> {
       }
 
       sendCommandSync(frame, cmdId("CmdCreateAnnotUnderline"));
-      const layoutAfter = await annotationCount(client);
+      const layoutAfter = await waitAnnotationCount(client, 2);
       if (layoutAfter.count !== 2) {
         const message = `annotation list did not add underline: before=${layoutBefore.raw} after=${layoutAfter.raw}`;
         sendCommandSync(frame, cmdId("CmdDiscardChanges"));

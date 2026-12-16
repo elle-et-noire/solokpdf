@@ -633,6 +633,7 @@ export const tests: NamedTest[] = [
   // first: it drives the home page, whose thumbnail selection follows the
   // mouse, so it is the one test that cares what the machine was doing before
   ["issue-5978", issue5978],
+  ["issue-6023", issue6023],
   ["toc-hover-colors", tocHoverColors],
   ["selection-toolbar-contrast", selectionToolbarContrast],
   ["theme-blend-gradient", themeBlendGradient],
@@ -1137,7 +1138,6 @@ export const tests: NamedTest[] = [
   ["selection-font-bbox", selectionFontBbox],
   ["selection-ligature", selectionLigature],
   ["issue-4839", issue4839],
-  ["issue-6023", issue6023],
   ["issue-6017", issue6017],
   ["issue-6025", issue6025],
   ["issue-5946", issue5946],
