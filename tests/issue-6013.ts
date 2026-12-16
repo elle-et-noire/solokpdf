@@ -133,11 +133,12 @@ export async function testit(): Promise<void> {
       }
     }
 
+    // inside the work area, or the app clamps it (as #6013 requires)
     const moved = {
       x: wa.left + 40,
       y: wa.top + 50,
-      dx: Math.max(480, helpR.right - helpR.left),
-      dy: Math.max(400, helpR.bottom - helpR.top),
+      dx: Math.min(Math.max(480, helpR.right - helpR.left), wa.right - wa.left - 40),
+      dy: Math.min(Math.max(400, helpR.bottom - helpR.top), wa.bottom - wa.top - 50),
     };
     setWindowPos(help, moved.x, moved.y, moved.dx, moved.dy);
     postMessage(help, WM_CLOSE, 0, 0);

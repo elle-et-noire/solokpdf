@@ -56,11 +56,18 @@ export async function testit(): Promise<void> {
   copyFileSync(SRC_PDF, pdf);
   writeFileSync(
     join(appData, SETTINGS_FILE),
-    ["UiLanguage = en", "CheckForUpdates = false", "RestoreSession = false", "EscToExit = true", ""].join("\n"),
+    [
+      "UiLanguage = en",
+      "CheckForUpdates = false",
+      "RestoreSession = false",
+      "EscToExit = true",
+      // one main button leaves the row to the annotation tools in a narrow work area
+      "ToolbarCustomLayout = CmdOpenFile",
+      "",
+    ].join("\n"),
   );
 
-  // wide enough for every annotation tool on the toolbar row
-  const { proc, client, frame } = await launchControlled(["-appdata", appData, "-window-pos", "1280x700@0x0", pdf], {
+  const { proc, client, frame } = await launchControlled(["-appdata", appData, pdf], {
     saveSettings: true,
   });
   try {

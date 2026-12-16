@@ -633,6 +633,9 @@ export const tests: NamedTest[] = [
   // first: it drives the home page, whose thumbnail selection follows the
   // mouse, so it is the one test that cares what the machine was doing before
   ["issue-5978", issue5978],
+  ["issue-6118", issue6118],
+  ["toolbar-wrap", toolbarWrap],
+  ["issue-6013", issue6013],
   ["pdf-tools-encrypted", pdfToolsEncrypted],
   ["issue-6365", issue6365],
   ["issue-6023", issue6023],
@@ -691,7 +694,6 @@ export const tests: NamedTest[] = [
   ["sign-undo", signUndo],
   ["build-cli", buildCli],
   ["theme-annotation-failure", themeAnnotationFailure],
-  ["toolbar-wrap", toolbarWrap],
   ["issue-6330", issue6330],
   ["issue-1293", issue1293],
   ["epub-first-page-image", epubFirstPageImage],
@@ -865,7 +867,6 @@ export const tests: NamedTest[] = [
   ["issue-6348", issue6348],
   ["issue-750", issue750],
   ["issue-5964", issue5964],
-  ["issue-6013", issue6013],
 
   // --- no Sumatra process -------------------------------------------------
   ["lint-command-ids", lintCommandIds],
@@ -1012,7 +1013,6 @@ export const tests: NamedTest[] = [
   ["epub-relayout-stale-page", epubRelayoutStalePage],
   ["epub-quit-during-layout", epubQuitDuringLayout],
   ["issue-5943", issue5943],
-  ["issue-6118", issue6118],
   ["issue-6120", issue6120],
   ["annot-filter-syntax", annotFilterSyntax],
   ["annot-sidebar", annotSidebar],

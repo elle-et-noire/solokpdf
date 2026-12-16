@@ -108,7 +108,10 @@ function checkGroupedLayout(raw: string, hwnd: number): void {
   const tools = [...raw.matchAll(/^annotation-idx=\d+ cmd=\d+ hidden=0 enabled=\d rect=(\d+),\d+,(\d+),/gm)];
   if (tools.length === 0) throw new Error(`no annotation tools on the wide toolbar: ${raw}`);
   const edit = { x: Number(tools[0]![1]), right: Number(tools[tools.length - 1]![2]) };
-  const rights = [...raw.matchAll(/^idx=\d+ cmd=\d+ hidden=0 rect=\d+,0,(\d+),/gm)].map((r) => Number(r[1]));
+  // the More actions button ends the row when buttons overflow
+  const rights = [...raw.matchAll(/^(?:idx=\d+ cmd=\d+ hidden=0|toolbar-more visible=1) rect=\d+,0,(\d+),/gm)].map(
+    (r) => Number(r[1]),
+  );
   const rowEnd = Math.max(...rights);
   if (rects.get("CmdToggleSidebar")!.x >= row / 2 || rowEnd <= getClientRect(hwnd).right - row / 2) {
     throw new Error(`the left and right groups are not at the edges: ${raw}`);
