@@ -982,11 +982,12 @@ export async function testit(): Promise<void> {
       await clickAt(toolbar, sx, sy, 0);
     }
     await waitMenu(client, pid, false, "clicking the Save icon did not close the drop-down");
+    // saving hides Save (ADR-031), which can bring another button's drop-down under the cursor
     const stayClosedUntil = Date.now() + 1500;
     while (Date.now() < stayClosedUntil) {
       await hoverToolbar(client, toolbar, sx, sy);
-      if (await menuShowing(client, pid)) {
-        throw new Error("toolbar-hover-dropdown: the drop-down came back while still on Save after the icon click");
+      if ((await menuShowing(client, pid)) && (await dropdownItems(client)).some((it) => it.cmd === discard)) {
+        throw new Error("toolbar-hover-dropdown: Save's drop-down came back after the icon click");
       }
       await sleep(100);
     }
