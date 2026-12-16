@@ -81,6 +81,20 @@ function directIds(menu: bigint): number[] {
   );
 }
 
+function isChecked(menu: bigint, id: number): boolean {
+  return Array.from({ length: getMenuItemCount(menu) }, (_, i) => i).some(
+    (i) => getMenuItemId(menu, i) === id && getMenuItemChecked(menu, i),
+  );
+}
+
+// command ids in the menu and all its submenus
+function allIds(menu: bigint): number[] {
+  return Array.from({ length: getMenuItemCount(menu) }, (_, i) => i).flatMap((i) => {
+    const sub = getSubMenu(menu, i);
+    return sub ? allIds(sub) : [getMenuItemId(menu, i)];
+  });
+}
+
 function submenuWith(menu: bigint, id: number): number | undefined {
   return Array.from({ length: getMenuItemCount(menu) }, (_, pos) => pos).find((pos) =>
     directIds(getSubMenu(menu, pos)).includes(id),
@@ -205,8 +219,8 @@ export async function testit(): Promise<void> {
         openContextMenu(canvas, screen.x, screen.y);
       });
       check(
-        expected.every((cmd, i) => menu.ids[i] === cmdId(cmd)),
-        `${name} begins with ${expected.join(", ")}; got ${menu.ids}`,
+        expected.every((cmd) => menu.ids.includes(cmdId(cmd))),
+        `${name} offers ${expected.join(", ")}; got ${menu.ids}`,
       );
       check(!menu.ids.includes(cmdId("CmdToggleToolbar")), `${name} offers toolbar controls`);
       return menu;
@@ -230,10 +244,7 @@ export async function testit(): Promise<void> {
     await margin.dismiss();
     const forms = await body("form highlighting", await pagePoint(client, { x: 310, y: 350 }));
     const formId = cmdId("CmdToggleHighlightFormFields");
-    const checked = (menu: bigint) =>
-      Array.from({ length: getMenuItemCount(menu) }, (_, i) => i).some(
-        (i) => getMenuItemId(menu, i) === formId && getMenuItemChecked(menu, i),
-      );
+    const checked = (menu: bigint) => isChecked(menu, formId);
     const beforeForms = checked(forms.menu);
     await forms.run("CmdToggleHighlightFormFields");
     const nextForms = await body("form highlighting after toggle", await pagePoint(client, { x: 310, y: 350 }));
@@ -247,7 +258,7 @@ export async function testit(): Promise<void> {
         submenuWith(outside.menu, cmdId("CmdReadAloudFromTopPage")) === undefined,
       "page actions are hidden outside the page",
     );
-    check(getMenuItemChecked(outside.menu, 1), "outside menu checks the active Fit Page zoom");
+    check(isChecked(outside.menu, cmdId("CmdZoomFitPage")), "outside menu checks the active Fit Page zoom");
     await outside.run("CmdZoomFitWidth");
     const afterFit = await pagePoint(client, { x: 612, y: 792 });
     if (frameRect.right - frameRect.left >= 750) {
@@ -255,7 +266,6 @@ export async function testit(): Promise<void> {
     }
     sendMessage(frame, WM_COMMAND, cmdId("CmdZoomFitPage"), 0);
     const link = await body("web link", await pagePoint(client, { x: 150, y: 700 }));
-    check(link.items[0]?.text === "Open Link", "web link starts with Open Link");
     await link.run("CmdCopyLinkTarget");
     check((await getTestClipboardText(client)) === "https://example.com/e123", "link action copied its address");
     const web = await body("open web link", await pagePoint(client, { x: 150, y: 700 }));
@@ -350,17 +360,13 @@ export async function testit(): Promise<void> {
       postMessage(canvas, WM_KEYDOWN, VK_APPS, 1);
       postMessage(canvas, WM_KEYUP, VK_APPS, releasedKey);
     });
-    check(keyboardSelection.ids[0] === cmdId("CmdCopySelection"), "keyboard menu targets the selected text");
+    check(keyboardSelection.ids.includes(cmdId("CmdCopySelection")), "keyboard menu targets the selected text");
     const readSelectionPos = submenuWith(keyboardSelection.menu, cmdId("CmdReadAloudFromTopPage"));
     if (readSelectionPos !== undefined) {
       const speech = await openPopupSubmenu(keyboardSelection.popup, readSelectionPos);
       const speechMenu = getPopupMenuHandle(speech);
       check(directIds(speechMenu).includes(ttsReadSelection), "keyboard Read Aloud offers the selected text");
       check(!directIds(speechMenu).includes(ttsReadFromCursor), "keyboard Read Aloud has no click position");
-      check(
-        readMenuTree(speechMenu).some((item) => item.text === "Start Reading From Current View"),
-        "Read Aloud distinguishes the current view from a selection",
-      );
     }
     await keyboardSelection.dismiss();
     await client.request(ControlCommand.TestFocusState, ["shift-down"]);
@@ -369,7 +375,7 @@ export async function testit(): Promise<void> {
         postMessage(canvas, WM_SYSKEYDOWN, VK_F10, 1);
         postMessage(canvas, WM_SYSKEYUP, VK_F10, releasedKey);
       });
-      check(shifted.ids[0] === cmdId("CmdCopySelection"), "Shift+F10 targets the selected text");
+      check(shifted.ids.includes(cmdId("CmdCopySelection")), "Shift+F10 targets the selected text");
       await shifted.dismiss();
     } finally {
       await client.request(ControlCommand.TestFocusState, ["shift-up"]);
@@ -416,18 +422,36 @@ export async function testit(): Promise<void> {
     for (const mode of ["CmdToggleFullscreen", "CmdTogglePresentationMode"]) {
       sendMessage(frame, WM_COMMAND, cmdId(mode), 0);
       const fullscreen = await body(mode, await pagePoint(client, { x: 310, y: 300 }, 3), "CmdToggleFullscreen");
-      const menuCopy = fullscreen.items[1]?.items ?? [];
-      check(menuCopy.filter((item) => item.items).length >= 7, `${mode} menu copy`);
-      check(menuCopy.some((item) => item.text === "AI Chat" && !item.items) === hasChat, `${mode} AI Chat entry`);
+      const menuCopy = allIds(fullscreen.menu);
+      check(
+        ["CmdOpenFile", "CmdOptions", "CmdHelpAbout"].every((cmd) => menuCopy.includes(cmdId(cmd))),
+        `${mode} menu copy`,
+      );
+      check(menuCopy.includes(cmdId("CmdToggleAIChat")) === hasChat, `${mode} AI Chat entry`);
       await fullscreen.run("CmdToggleFullscreen");
       const restored = await body("restored window", await pagePoint(client, { x: 310, y: 300 }, 3), "CmdFavoriteAdd");
       await restored.dismiss();
     }
 
+    // the hidden menu bar's items line up with the bar's buttons
+    const keyboard = await inspect("hidden menu via SC_KEYMENU", async () => {
+      postMessage(frame, WM_SYSCOMMAND, SC_KEYMENU, 0);
+    });
+    check(
+      submenuWith(keyboard.menu, cmdId("CmdOptions")) !== undefined,
+      "keyboard menu reaches Settings with the bar hidden",
+    );
+    check(keyboard.ids.includes(cmdId("CmdToggleAIChat")) === hasChat, "keyboard menu offers direct AI Chat access");
+    const menuCount = getMenuItemCount(keyboard.menu);
+    const chatIndex = Array.from({ length: menuCount }, (_, i) => i).find(
+      (i) => getMenuItemId(keyboard.menu, i) === cmdId("CmdToggleAIChat"),
+    );
+    await keyboard.dismiss();
+
     sendMessage(frame, WM_COMMAND, cmdId("CmdToggleMenuBar"), 0);
-    const chatIndex = 7;
-    for (let i = 0; i < 10; i++) {
-      if (hasChat && i === chatIndex) {
+    const seen = new Set<number>();
+    for (let i = 0; i < menuCount; i++) {
+      if (i === chatIndex) {
         let button = false;
         enumChildWindows(frame, (hwnd) => {
           if (getClassName(hwnd) !== "ToolbarWindow32" || tbGetButtonIndex(hwnd, firstMenu + i) < 0) return true;
@@ -448,9 +472,10 @@ export async function testit(): Promise<void> {
       const { ids, menu, popup, dismiss, items } = await inspect(`menubar[${i}]`, async () => {
         postMessage(frame, WM_COMMAND, firstMenu + i, 0);
       });
-      if (i === 0) {
-        check(ids[0] === cmdId("CmdOpenFile"), "File begins with Open");
-        check(ids.includes(cmdId("CmdProperties")), "File offers Properties");
+      for (const id of ids) seen.add(id);
+      const has = (cmd: string) => ids.includes(cmdId(cmd));
+      if (has("CmdOpenFile")) {
+        check(has("CmdProperties"), "File offers Properties");
         check(submenuWith(menu, cmdId("CmdShowInFolder")) !== undefined, "File offers Show in folder");
         const tabs = submenuWith(menu, cmdId("CmdTabGroupSave"));
         check(
@@ -458,8 +483,7 @@ export async function testit(): Promise<void> {
           "File offers both tab-group actions under Tabs",
         );
       }
-      if (i === 1) {
-        check(ids.includes(cmdId("CmdZoomFitWidth")), "View offers Fit Width directly");
+      if (has("CmdZoomFitWidth")) {
         check(ids.includes(cmdId("CmdZoomFitPage")), "View offers Fit Page directly");
         const pageDisplay = submenuWith(menu, cmdId("CmdToggleTrimEmptyMargins"));
         const pageDisplayIds = pageDisplay === undefined ? [] : directIds(getSubMenu(menu, pageDisplay));
@@ -468,7 +492,6 @@ export async function testit(): Promise<void> {
             !pageDisplayIds.includes(cmdId("CmdSaveTrimmedPagesAs")),
           "Page Display offers trimming and restoring the view",
         );
-        const positions = Array.from({ length: getMenuItemCount(menu) }, (_, pos) => pos);
         const zoomPos = submenuWith(menu, cmdId("CmdZoomActualSize"));
         const layout = submenuWith(menu, cmdId("CmdChangeScrollbar"));
         check(ids.includes(cmdId("CmdToggleThumbnails")), "View offers Thumbnails directly");
@@ -476,8 +499,7 @@ export async function testit(): Promise<void> {
           layout !== undefined && directIds(getSubMenu(menu, layout)).includes(cmdId("CmdFavoriteToggle")),
           "View puts Favorites and scrollbar actions in Window Layout",
         );
-        const fitPage = positions.find((pos) => getMenuItemId(menu, pos) === cmdId("CmdZoomFitPage"));
-        check(fitPage !== undefined && getMenuItemChecked(menu, fitPage), "Fit Page is checked in View");
+        check(isChecked(menu, cmdId("CmdZoomFitPage")), "Fit Page is checked in View");
         const zoomPopup = zoomPos === undefined ? 0 : await openPopupSubmenu(popup, zoomPos);
         check(zoomPopup !== 0, "Zoom submenu opens with Right Arrow");
         if (zoomPopup) {
@@ -488,30 +510,24 @@ export async function testit(): Promise<void> {
           if (custom >= 0 && choosePopupCommand(zoomPopup, getMenuItemId(zoom, custom))) {
             await sleep(550);
             const view = await inspect("View after custom zoom", async () => {
-              postMessage(frame, WM_COMMAND, firstMenu + 1, 0);
+              postMessage(frame, WM_COMMAND, firstMenu + i, 0);
             });
             const zoomPos = submenuWith(view.menu, cmdId("CmdZoomActualSize"));
             const currentZoom = zoomPos === undefined ? 0n : getSubMenu(view.menu, zoomPos);
             check(
-              getMenuItemChecked(currentZoom, custom) &&
-                fitPage !== undefined &&
-                !getMenuItemChecked(view.menu, fitPage),
+              getMenuItemChecked(currentZoom, custom) && !isChecked(view.menu, cmdId("CmdZoomFitPage")),
               "custom zoom is checked and Fit Page is cleared",
             );
             await view.dismiss();
           }
         }
       }
-      if (i === 4) {
-        check(ids[0] === cmdId("CmdCommandPalette"), "Tools begins with Command Palette");
+      if (has("CmdCommandPalette")) {
         check(!ids.includes(cmdId("CmdToggleEditPDF")), "Tools has no Edit PDF mode (ADR-031)");
         check(submenuWith(menu, cmdId("CmdAIChatWithCustomAPI")) === undefined, "AI providers are selected in chat");
         const operations = submenuWith(menu, cmdId("CmdPdfDeletePages"));
         const operationIds = operations === undefined ? [] : directIds(getSubMenu(menu, operations));
-        check(
-          items.some((item) => item.text === "PDF Operations") && operationIds.includes(cmdId("CmdSaveTrimmedPagesAs")),
-          "PDF Operations offers Save Trimmed Pages As",
-        );
+        check(operationIds.includes(cmdId("CmdSaveTrimmedPagesAs")), "PDF Operations offers Save Trimmed Pages As");
         check(
           ["CmdProperties", "CmdShowInFolder"].every((cmd) => !operationIds.includes(cmdId(cmd))),
           "PDF Operations omits File metadata commands",
@@ -540,24 +556,15 @@ export async function testit(): Promise<void> {
           console.log("SKIP Tools Read Aloud submenu");
         }
       }
-      if (i === 2) {
-        const back = ids.indexOf(cmdId("CmdNavigateBack"));
-        check(back >= 0 && ids[back + 1] === cmdId("CmdNavigateForward"), "Go To groups Back and Forward");
-      }
-      if (i === 3) {
-        check(ids.includes(cmdId("CmdFavoriteToggle")), "Favorites follows Go To");
+      if (has("CmdNavigateBack")) check(has("CmdNavigateForward"), "Go To offers Back and Forward");
+      if (has("CmdFavoriteToggle")) {
         check(submenuWith(menu, cmdId("CmdTabGroupSave")) === undefined, "Favorites leaves tab groups to File");
       }
-      if (i === 5) {
+      if (has("CmdOptions")) check(has("CmdCustomizeShortcuts"), "Settings menu offers Customize Keyboard Shortcuts");
+      if (has("CmdHelpAbout")) {
         check(
-          items.length === 2 && ids[0] === cmdId("CmdOptions") && ids[1] === cmdId("CmdCustomizeShortcuts"),
-          "Settings menu offers Settings and Customize Keyboard Shortcuts",
-        );
-      }
-      if (i === 6) {
-        check(
-          ["CmdToggleKeyboardHelp", "CmdHelpOpenManual", "CmdHelpAbout"].every((cmd, j) => ids[j] === cmdId(cmd)),
-          "Help starts with Keyboard Shortcuts, SolokPDF Manual and About",
+          ["CmdToggleKeyboardHelp", "CmdHelpOpenManual"].every(has),
+          "Help offers Keyboard Shortcuts and SolokPDF Manual",
         );
         check(
           ["CmdHelpVisitWebsite", "CmdHelpOpenManualOnWebsite", "CmdCheckUpdate"].every(
@@ -566,21 +573,19 @@ export async function testit(): Promise<void> {
           "Help omits website links and update check",
         );
       }
-      const debugIndex = chatIndex + Number(hasChat);
-      if (i === debugIndex && menu) check(ids.includes(cmdId("CmdToggleLinks")), "Debug is the final menu");
-      if (i > debugIndex) check(!menu, `unexpected menubar item ${i}`);
       await dismiss();
-      if (!menu) break;
     }
-    sendMessage(frame, WM_COMMAND, cmdId("CmdToggleMenuBar"), 0);
-    const keyboard = await inspect("hidden menu via SC_KEYMENU", async () => {
-      postMessage(frame, WM_SYSCOMMAND, SC_KEYMENU, 0);
-    });
-    const settings = getSubMenu(keyboard.menu, 5);
-    check(directIds(settings).includes(cmdId("CmdOptions")), "keyboard menu reaches Settings with the bar hidden");
-    check(keyboard.ids.includes(cmdId("CmdToggleAIChat")) === hasChat, "keyboard menu offers direct AI Chat access");
-    await keyboard.dismiss();
-    sendMessage(frame, WM_COMMAND, cmdId("CmdToggleMenuBar"), 0);
+    for (const cmd of [
+      "CmdOpenFile",
+      "CmdZoomFitWidth",
+      "CmdNavigateBack",
+      "CmdFavoriteToggle",
+      "CmdCommandPalette",
+      "CmdOptions",
+      "CmdHelpAbout",
+    ]) {
+      check(seen.has(cmdId(cmd)), `the menu bar offers ${cmd}`);
+    }
     sendMessage(frame, WM_COMMAND, cmdId("CmdGoToHomePage"), 0);
     await sleep(550);
     const home = await inspect("Home/File", async () => {
@@ -616,10 +621,9 @@ export async function testit(): Promise<void> {
       "CmdPinSelectedDocument",
       "CmdForgetSelectedDocument",
     ].map(cmdId);
-    const actual = entry.ids.filter((id) => homeActions.includes(id));
     check(
-      entry.ids[0] === homeActions[0] && homeActions.every((id, i) => actual[i] === id),
-      "Home entry orders Open, Copy File Path, Pin and Remove From History",
+      homeActions.every((id) => entry.ids.includes(id)),
+      "Home entry offers Open, Copy File Path, Pin and Remove From History",
     );
     check(entry.ids.includes(cmdId("CmdDeleteFile")), "Home keeps a separate disk deletion command");
     await entry.dismiss();

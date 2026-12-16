@@ -703,7 +703,7 @@ Run these tests on the hidden desktop for changes to ADR-016, ADR-017 and ADR-03
 - `ad-hoc-e88-home-focus-hover` checks that typing T on Home starts a search.
 - `recent-files-menu` checks that File omits history, Ctrl+Shift+T reopens a
   closed tab, and Home search opens the matching file from the keyboard.
-- `solok-menu-layout` checks menu placement and English labels with
+- `solok-menu-layout` checks menu contents, actions and English labels with
   `UiLanguage = ja`. `command-palette-settings` checks that the palette omits
   `UiLanguage`, including when a value is typed.
 
