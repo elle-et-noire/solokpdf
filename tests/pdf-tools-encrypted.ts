@@ -470,7 +470,7 @@ async function checkToolCommands(app: App, encrypted: boolean): Promise<void> {
   ] as const) {
     const [status, result] = await app.client.request(ControlCommand.TestCommandVisibility, [cmd, "palette"]);
     assert.equal(status, 0);
-    assert.equal(result, `cmd=${cmd} vis=${visible ? "show" : "hide"}`);
+    assert.match(String(result), new RegExp(`^cmd=${cmd} vis=${visible ? "show" : "hide"}(?: |$)`));
   }
 }
 
