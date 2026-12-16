@@ -278,11 +278,7 @@ struct SumatraPDFWebWnd : WindowBase {
     void FinishJob(OnlineJobResult* res);
 };
 
-static SumatraPDFWebWnd* gSumatraPDFWebWnd = nullptr;
-
-static void ClearSumatraPDFWebWnd() {
-    gSumatraPDFWebWnd = nullptr;
-}
+static SingleWindow<SumatraPDFWebWnd> gSumatraPDFWebWnd;
 
 static VirtText* NewOnlineNote(Str s, PlatformFont* font, TextRole role) {
     VirtText* t = NewVirtText({.s = s, .font = font, .role = role, .isRtl = IsUIRtl()});
@@ -451,7 +447,7 @@ void SumatraPDFWebWnd::FinishVerify(OnlineVerifyResult* res) {
 
 static void VerifyOnlineKeyDone(OnlineVerifyResult* res) {
     AutoDelete del(res);
-    SumatraPDFWebWnd* wnd = gSumatraPDFWebWnd;
+    SumatraPDFWebWnd* wnd = gSumatraPDFWebWnd.Get();
     if (!wnd || wnd->reqId != res->id) {
         return;
     }
@@ -757,7 +753,7 @@ void SumatraPDFWebWnd::FinishJob(OnlineJobResult* res) {
 
 static void OnlineJobDone(OnlineJobResult* res) {
     AutoDelete del(res);
-    SumatraPDFWebWnd* wnd = gSumatraPDFWebWnd;
+    SumatraPDFWebWnd* wnd = gSumatraPDFWebWnd.Get();
     if (!wnd || wnd->reqId != res->id) {
         return;
     }
@@ -926,18 +922,19 @@ void SumatraPDFWebWnd::OnOpen(VirtMouseEvent*) {
     StartJob(req);
 }
 
-static void CancelWebWnd() {
-    if (gSumatraPDFWebWnd) {
-        gSumatraPDFWebWnd->OnCancel();
+static void CancelWebWnd(WmEvent* e) {
+    auto* wnd = static_cast<SumatraPDFWebWnd*>((WindowBase*)e->self);
+    if (!wnd->deleteScheduled) {
+        wnd->OnCancel();
     }
 }
 
-static void OnClose(WindowBase::CloseEvent*) {
-    CancelWebWnd();
+static void OnClose(WindowBase::CloseEvent* ev) {
+    CancelWebWnd(ev->e);
 }
 
-static void OnDestroy(WindowBase::DestroyEvent*) {
-    CancelWebWnd();
+static void OnDestroy(WindowBase::DestroyEvent* ev) {
+    CancelWebWnd(ev->e);
 }
 
 bool SumatraPDFWebWnd::Create(MainWindow* mainWin) {
@@ -1029,16 +1026,15 @@ void ShowSumatraPDFWebDialog(MainWindow* win) {
     if (!CanAccessDisk() || !HasPermission(Perm::SavePreferences) || !HasPermission(Perm::InternetAccess)) {
         return;
     }
-    if (gSumatraPDFWebWnd) {
-        HwndSetFocus(gSumatraPDFWebWnd->hwnd);
-        if (gSumatraPDFWebWnd->edit) {
-            HwndSetFocus(gSumatraPDFWebWnd->edit->hwnd);
+    if (auto* open = gSumatraPDFWebWnd.Get()) {
+        HwndSetFocus(open->hwnd);
+        if (open->edit) {
+            HwndSetFocus(open->edit->hwnd);
         }
         return;
     }
     auto* wnd = new SumatraPDFWebWnd();
     wnd->closeOnEsc = true;
-    wnd->onBeforeDelete = MkFunc0Void(ClearSumatraPDFWebWnd);
     wnd->onClose = MkFunc1Void<WindowBase::CloseEvent*>(OnClose);
     wnd->onDestroy = MkFunc1Void<WindowBase::DestroyEvent*>(OnDestroy);
     wnd->SetFont(GetAppFont());
@@ -1047,7 +1043,7 @@ void ShowSumatraPDFWebDialog(MainWindow* win) {
         delete wnd;
         return;
     }
-    gSumatraPDFWebWnd = wnd;
+    gSumatraPDFWebWnd.Set(wnd);
     wnd->StartList();
     RunModalWindow(wnd->hwnd, win ? win->hwndFrame : nullptr);
 }

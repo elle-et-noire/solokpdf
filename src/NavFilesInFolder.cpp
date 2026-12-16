@@ -154,7 +154,7 @@ struct NavFilesInFolderWnd : WindowBase {
     void UpdateNavButtons();
 };
 
-static NavFilesInFolderWnd* gNavFilesWnd = nullptr;
+static SingleWindow<NavFilesInFolderWnd> gNavFilesWnd;
 static HWND gHwndToActivateOnNavClose = nullptr;
 
 NavFilesInFolderWnd::~NavFilesInFolderWnd() {
@@ -163,32 +163,36 @@ NavFilesInFolderWnd::~NavFilesInFolderWnd() {
     str::Free(pendingSelectPath);
 }
 
-static void SafeDeleteNavFilesWnd() {
-    if (!gNavFilesWnd) {
+// the focus in the window goes to the frame, activating it; one elsewhere stays.
+// A window reopened before this delete keeps the frame for its own close.
+static void MoveNavFocusOnDelete(NavFilesInFolderWnd* w) {
+    if (gNavFilesWnd.Get()) {
         return;
     }
-    auto* tmp = gNavFilesWnd;
-    gNavFilesWnd = nullptr;
-    // the focus in the window goes to the frame, activating it; one elsewhere stays
-    if (gHwndToActivateOnNavClose && tmp->hwnd) {
-        HwndMoveFocus(tmp->hwnd, gHwndToActivateOnNavClose);
+    if (gHwndToActivateOnNavClose && w->hwnd) {
+        HwndMoveFocus(w->hwnd, gHwndToActivateOnNavClose);
     }
     gHwndToActivateOnNavClose = nullptr;
-    delete tmp;
 }
 
 static void ScheduleDeleteNavFilesWnd() {
-    if (!gNavFilesWnd) {
-        return;
+    if (auto* open = gNavFilesWnd.Get()) {
+        open->ScheduleDelete();
     }
-    auto fn = MkFunc0Void(SafeDeleteNavFilesWnd);
-    uitask::Post(fn, "SafeDeleteNavFilesWnd");
+}
+
+static void OnNavFilesClose(WindowBase::CloseEvent* ev) {
+    ((WindowBase*)ev->e->self)->ScheduleDelete();
+}
+
+static void OnNavFilesDestroy(WindowBase::DestroyEvent* ev) {
+    ((WindowBase*)ev->e->self)->ScheduleDelete();
 }
 
 // Alt-Tab / activation finishes setting focus after WM_ACTIVATE, so set list
 // focus after the message queue drains (and only while this window is still active).
 static void FocusNavListBox() {
-    NavFilesInFolderWnd* wnd = gNavFilesWnd;
+    NavFilesInFolderWnd* wnd = gNavFilesWnd.Get();
     if (!wnd || !wnd->hwnd || !IsWindow(wnd->hwnd) || !wnd->listBox) {
         return;
     }
@@ -201,7 +205,7 @@ static void FocusNavListBox() {
 }
 
 static void ScheduleFocusNavListBox() {
-    if (!gNavFilesWnd) {
+    if (!gNavFilesWnd.Get()) {
         return;
     }
     auto fn = MkFunc0Void(FocusNavListBox);
@@ -326,7 +330,7 @@ struct NavDirScanResult {
 
 static void FinishNavDirScan(NavDirScanResult* r) {
     AutoDelete del(r);
-    NavFilesInFolderWnd* wnd = gNavFilesWnd;
+    NavFilesInFolderWnd* wnd = gNavFilesWnd.Get();
     if (!wnd || wnd != r->wnd || r->gen != wnd->scanGen || !wnd->listBox) {
         logf("NavDirScan: drop stale gen %d (current wnd gen=%d)\n", r->gen, wnd ? wnd->scanGen : -1);
         return;
@@ -848,7 +852,7 @@ void NavFilesInFolderWnd::ShowListMenu(int idx, Point pt) {
     pt = HwndClientToScreen(owner, pt);
     int cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, owner, nullptr);
     DestroyMenu(menu);
-    if (!cmd || gNavFilesWnd != this || hwnd != owner || !IsWindow(owner)) return;
+    if (!cmd || gNavFilesWnd.Get() != this || hwnd != owner || !IsWindow(owner)) return;
 
     if (cmd == kNavRefresh) {
         RefreshList();
@@ -1395,45 +1399,45 @@ void ShowNavFilesInFolder(MainWindow* win, Str selectPath, bool skipHistory) {
         }
     }
 
-    if (gNavFilesWnd) {
-        if (gNavFilesWnd->hwnd && IsWindow(gNavFilesWnd->hwnd)) {
+    if (auto* open = gNavFilesWnd.Get()) {
+        if (open->hwnd && IsWindow(open->hwnd)) {
             // re-sync to the target folder (and re-read: the file may have been
             // renamed since, #5878)
             if (len(filePath) > 0) {
-                gNavFilesWnd->Navigate(path::GetDirTemp(filePath), filePath);
+                open->Navigate(path::GetDirTemp(filePath), filePath);
             } else {
                 // on the home page with no selection keep whatever dir is open
-                gNavFilesWnd->RefreshList();
+                open->RefreshList();
             }
-            ShowAppWindow(gNavFilesWnd->hwnd, SW_SHOW);
-            RaiseAppWindow(gNavFilesWnd->hwnd, WindowRaise::Foreground);
-            gNavFilesWnd->skipHistory = skipHistory;
+            ShowAppWindow(open->hwnd, SW_SHOW);
+            RaiseAppWindow(open->hwnd, WindowRaise::Foreground);
+            open->skipHistory = skipHistory;
             if (!gForTesting) {
-                if (gNavFilesWnd->listBox) {
-                    gNavFilesWnd->SetFocusTo(gNavFilesWnd->listBox);
+                if (open->listBox) {
+                    open->SetFocusTo(open->listBox);
                 } else {
-                    HwndSetFocus(gNavFilesWnd->hwnd);
+                    HwndSetFocus(open->hwnd);
                 }
             }
             return;
         }
-        ScheduleDeleteNavFilesWnd();
+        open->ScheduleDelete();
     }
     auto* wnd = new NavFilesInFolderWnd();
     wnd->skipHistory = skipHistory;
     wnd->closeOnEsc = true;
-    wnd->onClose = MkFunc0Void(ScheduleDeleteNavFilesWnd);
-    wnd->onDestroy = MkFunc0Void(ScheduleDeleteNavFilesWnd);
+    wnd->onClose = MkFunc1Void<WindowBase::CloseEvent*>(OnNavFilesClose);
+    wnd->onDestroy = MkFunc1Void<WindowBase::DestroyEvent*>(OnNavFilesDestroy);
+    wnd->onBeforeDelete = MkFunc0(MoveNavFocusOnDelete, wnd);
     wnd->onActivate = MkMethod1<NavFilesInFolderWnd, WindowBase::ActivateEvent*, &NavFilesInFolderWnd::OnActivate>(wnd);
     wnd->onFocus = MkMethod1<NavFilesInFolderWnd, WindowBase::FocusEvent*, &NavFilesInFolderWnd::OnFocus>(wnd);
     wnd->onKeyDown = MkMethod1<NavFilesInFolderWnd, KeyEvent*, &NavFilesInFolderWnd::OnKeyDown>(wnd);
     wnd->SetFont(GetAppFont());
     // set before Create so Esc during Create can dismiss
-    gNavFilesWnd = wnd;
+    gNavFilesWnd.Set(wnd);
     gHwndToActivateOnNavClose = win->hwndFrame;
     bool ok = wnd->Create(win, filePath);
     if (!ok) {
-        gNavFilesWnd = nullptr;
         gHwndToActivateOnNavClose = nullptr;
         delete wnd;
     }
@@ -1444,7 +1448,7 @@ TempStr NavFilesInFolderStateTemp(Str action, int idx, int* exitCodeOut) {
     if (exitCodeOut) {
         *exitCodeOut = 2;
     }
-    NavFilesInFolderWnd* wnd = gNavFilesWnd;
+    NavFilesInFolderWnd* wnd = gNavFilesWnd.Get();
     if (!wnd || !wnd->listBox || !wnd->listBox->model) {
         return str::DupTemp(StrL("NOTREADY no-window"));
     }

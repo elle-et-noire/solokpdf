@@ -91,15 +91,11 @@ struct AddFavoriteWnd : WindowBase {
     void OnOk(VirtMouseEvent* ev = nullptr);
 };
 
-static AddFavoriteWnd* gAddFavoriteWnd = nullptr;
+static SingleWindow<AddFavoriteWnd> gAddFavoriteWnd;
 
 AddFavoriteWnd::~AddFavoriteWnd() {
     str::Free(pageLabel);
     str::Free(filePath);
-}
-
-static void ClearAddFavoriteWnd() {
-    gAddFavoriteWnd = nullptr;
 }
 
 void AddFavoriteWnd::SetTarget(MainWindow* win, Str path, int page, Str labelIn, Str name) {
@@ -226,16 +222,12 @@ void AddFavoriteWnd::OnOk(VirtMouseEvent*) {
     ScheduleDelete();
 }
 
-static void OnClose(WindowBase::CloseEvent* /*ev*/) {
-    if (gAddFavoriteWnd) {
-        gAddFavoriteWnd->OnCancel();
-    }
+static void OnClose(WindowBase::CloseEvent* ev) {
+    ((WindowBase*)ev->e->self)->ScheduleDelete();
 }
 
-static void OnDestroy(WindowBase::DestroyEvent* /*ev*/) {
-    if (gAddFavoriteWnd) {
-        gAddFavoriteWnd->ScheduleDelete();
-    }
+static void OnDestroy(WindowBase::DestroyEvent* ev) {
+    ((WindowBase*)ev->e->self)->ScheduleDelete();
 }
 
 static VirtButton* NewFavButton(AddFavoriteWnd* w, Str text, PlatformFont* font) {
@@ -338,28 +330,28 @@ bool AddFavoriteWnd::Create(MainWindow* win, FavDlgMode modeIn, Str path, int pa
 
 static void ShowFavoriteDialog(MainWindow* win, FavDlgMode mode, Str filePath, int pageNo, Str pageLabel, Str name,
                                Favorite* selected = nullptr) {
-    if (gAddFavoriteWnd && gAddFavoriteWnd->mode == mode) {
+    auto* open = gAddFavoriteWnd.Get();
+    if (open && open->mode == mode) {
         if (mode == FavDlgMode::Add) {
-            gAddFavoriteWnd->SetTarget(win, filePath, pageNo, pageLabel, name);
+            open->SetTarget(win, filePath, pageNo, pageLabel, name);
         } else if (selected) {
-            gAddFavoriteWnd->Reload(selected);
+            open->Reload(selected);
         }
-        if (gAddFavoriteWnd->hwnd) {
-            gAddFavoriteWnd->DoLayout();
-            HwndInvalidate(gAddFavoriteWnd->hwnd);
+        if (open->hwnd) {
+            open->DoLayout();
+            HwndInvalidate(open->hwnd);
         }
-        HwndSetFocus(gAddFavoriteWnd->hwnd);
-        if (gAddFavoriteWnd->editName) {
-            EditSetFocus(gAddFavoriteWnd->editName);
+        HwndSetFocus(open->hwnd);
+        if (open->editName) {
+            EditSetFocus(open->editName);
         }
         return;
     }
-    if (gAddFavoriteWnd) {
-        gAddFavoriteWnd->Close();
+    if (open) {
+        open->Close();
     }
     auto* wnd = new AddFavoriteWnd();
     wnd->closeOnEsc = true;
-    wnd->onBeforeDelete = MkFunc0Void(ClearAddFavoriteWnd);
     wnd->onClose = MkFunc1Void<WindowBase::CloseEvent*>(OnClose);
     wnd->onDestroy = MkFunc1Void<WindowBase::DestroyEvent*>(OnDestroy);
     wnd->onKeyDown = MkMethod1<AddFavoriteWnd, KeyEvent*, &AddFavoriteWnd::OnKeyDown>(wnd);
@@ -372,7 +364,7 @@ static void ShowFavoriteDialog(MainWindow* win, FavDlgMode mode, Str filePath, i
     if (selected) {
         wnd->Reload(selected);
     }
-    gAddFavoriteWnd = wnd;
+    gAddFavoriteWnd.Set(wnd);
     RunModalWindow(wnd->hwnd, win ? win->hwndFrame : nullptr);
 }
 

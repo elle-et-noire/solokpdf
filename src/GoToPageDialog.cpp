@@ -61,11 +61,7 @@ struct GoToPageWnd : WindowBase {
     void OnOk(VirtMouseEvent* ev = nullptr);
 };
 
-static GoToPageWnd* gGoToPageWnd = nullptr;
-
-static void ClearGoToPageWnd() {
-    gGoToPageWnd = nullptr;
-}
+static SingleWindow<GoToPageWnd> gGoToPageWnd;
 
 // caller (ShowGoToPageDialog) only reuses this window when hasChapters still
 // matches, so the row layout built in Create() stays valid here
@@ -131,16 +127,12 @@ void GoToPageWnd::OnOk(VirtMouseEvent*) {
     ScheduleDelete();
 }
 
-static void OnClose(WindowBase::CloseEvent* /*ev*/) {
-    if (gGoToPageWnd) {
-        gGoToPageWnd->OnCancel();
-    }
+static void OnClose(WindowBase::CloseEvent* ev) {
+    ((WindowBase*)ev->e->self)->ScheduleDelete();
 }
 
-static void OnDestroy(WindowBase::DestroyEvent* /*ev*/) {
-    if (gGoToPageWnd) {
-        gGoToPageWnd->ScheduleDelete();
-    }
+static void OnDestroy(WindowBase::DestroyEvent* ev) {
+    ((WindowBase*)ev->e->self)->ScheduleDelete();
 }
 
 // a line: the label muted, the field in the larger font, "(of N)" at the end
@@ -236,25 +228,22 @@ void ShowGoToPageDialog(MainWindow* win) {
     }
     // the chapter row is only built in Create(); rebuild if the doc kind changed
     bool hasChapters = ShowChapterUi(win->ctrl);
-    if (gGoToPageWnd && gGoToPageWnd->hasChapters != hasChapters) {
-        gGoToPageWnd->ScheduleDelete();
-        gGoToPageWnd = nullptr;
+    if (gGoToPageWnd.Get() && gGoToPageWnd.Get()->hasChapters != hasChapters) {
+        gGoToPageWnd.Get()->ScheduleDelete();
     }
-    if (gGoToPageWnd) {
-        gGoToPageWnd->SetTarget(win);
-        if (gGoToPageWnd->hwnd) {
-            gGoToPageWnd->DoLayout();
-            HwndInvalidate(gGoToPageWnd->hwnd);
+    if (auto* open = gGoToPageWnd.Get()) {
+        open->SetTarget(win);
+        if (open->hwnd) {
+            open->DoLayout();
+            HwndInvalidate(open->hwnd);
         }
-        HwndSetFocus(gGoToPageWnd->hwnd);
-        Edit* focusTarget =
-            gGoToPageWnd->hasChapters && gGoToPageWnd->editChapter ? gGoToPageWnd->editChapter : gGoToPageWnd->editPage;
+        HwndSetFocus(open->hwnd);
+        Edit* focusTarget = open->hasChapters && open->editChapter ? open->editChapter : open->editPage;
         EditSetFocus(focusTarget);
         return;
     }
     auto* wnd = new GoToPageWnd();
     wnd->closeOnEsc = true;
-    wnd->onBeforeDelete = MkFunc0Void(ClearGoToPageWnd);
     wnd->onClose = MkFunc1Void<WindowBase::CloseEvent*>(OnClose);
     wnd->onDestroy = MkFunc1Void<WindowBase::DestroyEvent*>(OnDestroy);
     wnd->SetFont(GetAppFont());
@@ -263,6 +252,6 @@ void ShowGoToPageDialog(MainWindow* win) {
         delete wnd;
         return;
     }
-    gGoToPageWnd = wnd;
+    gGoToPageWnd.Set(wnd);
     RunModalWindow(wnd->hwnd, win ? win->hwndFrame : nullptr);
 }

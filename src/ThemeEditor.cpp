@@ -140,10 +140,9 @@ struct ThemeEditorWnd : WindowBase {
     void Dismiss(VirtMouseEvent*);
     void OnClose(WindowBase::CloseEvent*);
     void OnDestroy(WindowBase::DestroyEvent*);
-    void OnBeforeDelete();
 };
 
-static ThemeEditorWnd* gThemeEditor = nullptr;
+static SingleWindow<ThemeEditorWnd> gThemeEditor;
 
 static TempStr ColorText(Color color) {
     return SerializeColorTemp(MkRgb(GetRed(color), GetGreen(color), GetBlue(color)));
@@ -279,7 +278,7 @@ void ThemeEditorWnd::Import(VirtMouseEvent*) {
     }
     HWND owner = hwnd;
     Str path = PickThemeFile(owner, ThemeFileMode::Open);
-    if (len(path) == 0 || gThemeEditor != this || !IsWindow(owner)) {
+    if (len(path) == 0 || gThemeEditor.Get() != this || !IsWindow(owner)) {
         return;
     }
     Str error;
@@ -303,7 +302,7 @@ void ThemeEditorWnd::Export(VirtMouseEvent*) {
     }
     HWND owner = hwnd;
     Str path = PickThemeFile(owner, ThemeFileMode::Save);
-    if (len(path) == 0 || gThemeEditor != this || !IsWindow(owner)) {
+    if (len(path) == 0 || gThemeEditor.Get() != this || !IsWindow(owner)) {
         return;
     }
     Message(SaveThemeDraft(path, *draft) ? Tr("Theme file saved.") : Tr("Could not save the theme file."));
@@ -316,7 +315,7 @@ void ThemeEditorWnd::Apply(VirtMouseEvent*) {
     }
     Str error;
     bool applied = ApplyThemeDraft(*draft, parts, error);
-    if (gThemeEditor != this || !hwnd) {
+    if (gThemeEditor.Get() != this || !hwnd) {
         return;
     }
     if (!applied) {
@@ -336,12 +335,6 @@ void ThemeEditorWnd::OnClose(WindowBase::CloseEvent*) {
 
 void ThemeEditorWnd::OnDestroy(WindowBase::DestroyEvent*) {
     ScheduleDelete();
-}
-
-void ThemeEditorWnd::OnBeforeDelete() {
-    if (gThemeEditor == this) {
-        gThemeEditor = nullptr;
-    }
 }
 
 bool ThemeEditorWnd::Create(HWND owner) {
@@ -436,18 +429,17 @@ void ShowThemeEditor(HWND owner) {
     if (!HasPermission(Perm::SavePreferences)) {
         return;
     }
-    if (gThemeEditor && gThemeEditor->hwnd) {
-        HwndSetFocus(gThemeEditor->hwnd);
+    auto* open = gThemeEditor.Get();
+    if (open && open->hwnd) {
+        HwndSetFocus(open->hwnd);
         return;
     }
     auto* wnd = new ThemeEditorWnd();
     wnd->closeOnEsc = true;
     wnd->onClose = MkMethod1<ThemeEditorWnd, WindowBase::CloseEvent*, &ThemeEditorWnd::OnClose>(wnd);
     wnd->onDestroy = MkMethod1<ThemeEditorWnd, WindowBase::DestroyEvent*, &ThemeEditorWnd::OnDestroy>(wnd);
-    wnd->onBeforeDelete = MkMethod0<ThemeEditorWnd, &ThemeEditorWnd::OnBeforeDelete>(wnd);
-    gThemeEditor = wnd;
+    gThemeEditor.Set(wnd);
     if (!wnd->Create(owner)) {
-        gThemeEditor = nullptr;
         delete wnd;
     }
 }

@@ -45,13 +45,7 @@ struct ChangeScrollbarWnd : WindowBase {
     void OnListDoubleClick();
 };
 
-static ChangeScrollbarWnd* gChangeScrollbarWnd = nullptr;
-
-static void ClearChangeScrollbarWnd(ChangeScrollbarWnd* wnd) {
-    if (gChangeScrollbarWnd == wnd) {
-        gChangeScrollbarWnd = nullptr;
-    }
-}
+static SingleWindow<ChangeScrollbarWnd> gChangeScrollbarWnd;
 
 void ChangeScrollbarWnd::OnCancel(VirtMouseEvent*) {
     ScheduleDelete();
@@ -129,13 +123,12 @@ void ShowChangeScrollbarDialog(MainWindow* win) {
     if (!HasPermission(Perm::SavePreferences)) {
         return;
     }
-    if (gChangeScrollbarWnd) {
-        HwndSetFocus(gChangeScrollbarWnd->hwnd);
+    if (gChangeScrollbarWnd.Get()) {
+        HwndSetFocus(gChangeScrollbarWnd.Get()->hwnd);
         return;
     }
     auto* wnd = new ChangeScrollbarWnd();
     wnd->closeOnEsc = true;
-    wnd->onDeleteScheduled = MkFunc0(ClearChangeScrollbarWnd, wnd);
     wnd->onClose = MkFunc1Void<WindowBase::CloseEvent*>(OnClose);
     wnd->onDestroy = MkFunc1Void<WindowBase::DestroyEvent*>(OnDestroy);
     wnd->SetFont(GetAppFont());
@@ -144,6 +137,6 @@ void ShowChangeScrollbarDialog(MainWindow* win) {
         delete wnd;
         return;
     }
-    gChangeScrollbarWnd = wnd;
+    gChangeScrollbarWnd.Set(wnd);
     RunModalWindow(wnd->hwnd, win ? win->hwndFrame : nullptr);
 }

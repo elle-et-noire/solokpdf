@@ -180,10 +180,9 @@ struct ToolbarEditorWnd : WindowBase {
     void OnKey(KeyEvent*);
     void OnClose(WindowBase::CloseEvent*);
     void OnDestroy(WindowBase::DestroyEvent*);
-    void OnBeforeDelete();
 };
 
-static ToolbarEditorWnd* gToolbarEditor = nullptr;
+static SingleWindow<ToolbarEditorWnd> gToolbarEditor;
 
 struct ToolbarEditorUia : VirtUiaSource {
     ToolbarEditorWnd* wnd;
@@ -495,18 +494,13 @@ bool ToolbarEditorWnd::Create(HWND owner) {
     return true;
 }
 
-void ToolbarEditorWnd::OnBeforeDelete() {
-    if (gToolbarEditor == this) {
-        gToolbarEditor = nullptr;
-    }
-}
-
 void ShowToolbarLayoutEditor(HWND owner) {
     if (!HasPermission(Perm::SavePreferences)) {
         return;
     }
-    if (gToolbarEditor && gToolbarEditor->hwnd) {
-        HwndSetFocus(gToolbarEditor->hwnd);
+    auto* open = gToolbarEditor.Get();
+    if (open && open->hwnd) {
+        HwndSetFocus(open->hwnd);
         return;
     }
     auto* wnd = new ToolbarEditorWnd();
@@ -514,15 +508,14 @@ void ShowToolbarLayoutEditor(HWND owner) {
     wnd->onKeyDown = MkMethod1<ToolbarEditorWnd, KeyEvent*, &ToolbarEditorWnd::OnKey>(wnd);
     wnd->onClose = MkMethod1<ToolbarEditorWnd, WindowBase::CloseEvent*, &ToolbarEditorWnd::OnClose>(wnd);
     wnd->onDestroy = MkMethod1<ToolbarEditorWnd, WindowBase::DestroyEvent*, &ToolbarEditorWnd::OnDestroy>(wnd);
-    wnd->onBeforeDelete = MkMethod0<ToolbarEditorWnd, &ToolbarEditorWnd::OnBeforeDelete>(wnd);
-    gToolbarEditor = wnd;
+    gToolbarEditor.Set(wnd);
     if (!wnd->Create(owner)) {
         delete wnd;
     }
 }
 
 void SyncToolbarLayoutEditor() {
-    auto* wnd = gToolbarEditor;
+    auto* wnd = gToolbarEditor.Get();
     if (wnd && wnd->hwnd && !wnd->applying) {
         wnd->Reload();
     }

@@ -61,13 +61,7 @@ struct CustomZoomWnd : WindowBase {
     void OnOk(VirtMouseEvent* ev = nullptr);
 };
 
-static CustomZoomWnd* gCustomZoomWnd = nullptr;
-
-static void ClearCustomZoomWnd(CustomZoomWnd* wnd) {
-    if (gCustomZoomWnd == wnd) {
-        gCustomZoomWnd = nullptr;
-    }
-}
+static SingleWindow<CustomZoomWnd> gCustomZoomWnd;
 
 // the fewest rows the list is allowed to shrink to when the screen is too
 // short for all of them
@@ -311,18 +305,17 @@ void ShowCustomZoomDialog(MainWindow* win) {
     if (!IsMainWindowValidAndNotClosing(win) || !win->IsDocLoaded()) {
         return;
     }
-    if (gCustomZoomWnd) {
-        gCustomZoomWnd->SetTarget(win);
-        HwndSetFocus(gCustomZoomWnd->hwnd);
-        if (gCustomZoomWnd->editZoom) {
-            HwndSetFocus(gCustomZoomWnd->editZoom->hwnd);
-            EditSelectAll(gCustomZoomWnd->editZoom);
+    if (auto* open = gCustomZoomWnd.Get()) {
+        open->SetTarget(win);
+        HwndSetFocus(open->hwnd);
+        if (open->editZoom) {
+            HwndSetFocus(open->editZoom->hwnd);
+            EditSelectAll(open->editZoom);
         }
         return;
     }
     auto* wnd = new CustomZoomWnd();
     wnd->closeOnEsc = true;
-    wnd->onDeleteScheduled = MkFunc0(ClearCustomZoomWnd, wnd);
     wnd->onClose = MkFunc1Void<WindowBase::CloseEvent*>(OnClose);
     wnd->onDestroy = MkFunc1Void<WindowBase::DestroyEvent*>(OnDestroy);
     wnd->SetFont(GetAppFont());
@@ -332,6 +325,6 @@ void ShowCustomZoomDialog(MainWindow* win) {
         return;
     }
     wnd->onKeyDown = MkMethod1<CustomZoomWnd, KeyEvent*, &CustomZoomWnd::OnKeyDown>(wnd);
-    gCustomZoomWnd = wnd;
+    gCustomZoomWnd.Set(wnd);
     RunModalWindow(wnd->hwnd, win ? win->hwndFrame : nullptr);
 }

@@ -514,6 +514,19 @@ WindowBase::WindowBase() {
     GuiColorsInitIfNeeded();
 }
 
+// Empties the SingleWindow slot that holds w, if it still does.
+static void LeaveOpenSlot(WindowBase* w) {
+    if (w->openSlot && *w->openSlot == w) {
+        *w->openSlot = nullptr;
+    }
+    w->openSlot = nullptr;
+}
+
+// a window deleted without ScheduleDelete() (e.g. a failed Create) leaves its slot too
+WindowBase::~WindowBase() {
+    LeaveOpenSlot(this);
+}
+
 WindowBase* WindowBase::AsWindowBase() {
     return this;
 }
@@ -912,16 +925,15 @@ static void DoScheduledDelete(WindowBase* w) {
 // this` while one of its own messages (WM_CLOSE / WM_DESTROY / a click
 // handler) is still on the stack. Repeated calls post once, so wiring it to
 // both onClose and onDestroy is safe. onBeforeDelete runs right before the
-// delete, so the owner can clear the pointer it keeps to this window. Once
-// scheduled, the window must not be deleted any other way.
-// onDeleteScheduled runs now: a single-instance dialog's owner drops its "open
-// dialog" pointer here, so reopening before the delete creates a new window
-// instead of focusing this closing one.
+// delete. Once scheduled, the window must not be deleted any other way.
+// The window leaves its SingleWindow slot now, so reopening before the delete
+// creates a new window instead of focusing this closing one.
 void WindowBase::ScheduleDelete() {
     if (deleteScheduled) {
         return;
     }
     deleteScheduled = true;
+    LeaveOpenSlot(this);
     if (onDeleteScheduled.IsValid()) {
         onDeleteScheduled.Call();
     }

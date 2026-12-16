@@ -91,17 +91,13 @@ struct PageGridWnd : WindowBase {
     void OnOk(VirtMouseEvent* ev = nullptr);
 };
 
-static PageGridWnd* gPageGridWnd = nullptr;
+static SingleWindow<PageGridWnd> gPageGridWnd;
 static COLORREF gPageGridCustColors[16]{};
 
 PageGridWnd::~PageGridWnd() {
     str::Free(snap.color);
     str::Free(snap.style);
     str::Free(snap.units);
-}
-
-static void ClearPageGridWnd() {
-    gPageGridWnd = nullptr;
 }
 
 static bool ParseEditFloat(Edit* e, float* out) {
@@ -369,16 +365,15 @@ void PageGridWnd::OnOk(VirtMouseEvent*) {
     ScheduleDelete();
 }
 
-static void OnClose(WindowBase::CloseEvent* /*ev*/) {
-    if (gPageGridWnd) {
-        gPageGridWnd->OnCancel();
+static void OnClose(WindowBase::CloseEvent* ev) {
+    auto* wnd = static_cast<PageGridWnd*>((WindowBase*)ev->e->self);
+    if (!wnd->deleteScheduled) {
+        wnd->OnCancel();
     }
 }
 
-static void OnDestroy(WindowBase::DestroyEvent* /*ev*/) {
-    if (gPageGridWnd) {
-        gPageGridWnd->ScheduleDelete();
-    }
+static void OnDestroy(WindowBase::DestroyEvent* ev) {
+    ((WindowBase*)ev->e->self)->ScheduleDelete();
 }
 
 static void PaintPageGridSwatch(VirtCustom* sw, VirtPaintCtx* ctx) {
@@ -516,23 +511,22 @@ bool PageGridWnd::Create(MainWindow* mainWin) {
 }
 
 bool IsPageGridDialogOpen() {
-    return gPageGridWnd != nullptr;
+    return gPageGridWnd.Get() != nullptr;
 }
 
 void PageGridDialogSyncFromPrefs() {
-    if (gPageGridWnd) {
-        gPageGridWnd->FillEditsFromPt();
+    if (auto* open = gPageGridWnd.Get()) {
+        open->FillEditsFromPt();
     }
 }
 
 void ShowPageGridDialog(MainWindow* win) {
-    if (gPageGridWnd) {
-        HwndSetFocus(gPageGridWnd->hwnd);
+    if (auto* open = gPageGridWnd.Get()) {
+        HwndSetFocus(open->hwnd);
         return;
     }
     auto* wnd = new PageGridWnd();
     wnd->closeOnEsc = true;
-    wnd->onBeforeDelete = MkFunc0Void(ClearPageGridWnd);
     wnd->onClose = MkFunc1Void<WindowBase::CloseEvent*>(OnClose);
     wnd->onDestroy = MkFunc1Void<WindowBase::DestroyEvent*>(OnDestroy);
     wnd->SetFont(GetAppFont());
@@ -541,5 +535,5 @@ void ShowPageGridDialog(MainWindow* win) {
         delete wnd;
         return;
     }
-    gPageGridWnd = wnd;
+    gPageGridWnd.Set(wnd);
 }

@@ -111,7 +111,7 @@ struct SetHotkeyWnd : WindowBase {
     static void CleanupHook();
 };
 
-static SetHotkeyWnd* gSetHotkeyWnd = nullptr;
+static SingleWindow<SetHotkeyWnd> gSetHotkeyWnd;
 
 SetHotkeyWnd::~SetHotkeyWnd() {
     str::Free(currentHotkey);
@@ -252,12 +252,11 @@ void SetHotkeyWnd::OnKeyDown(KeyEvent* ev) {
     ev->didHandle = HandleKeyDown((UINT)ev->vkey);
 }
 
-static void TeardownSetHotkeyWnd() {
-    if (!gSetHotkeyWnd) {
+static void TeardownSetHotkeyWnd(WindowBase* self) {
+    auto* w = static_cast<SetHotkeyWnd*>(self);
+    if (w->deleteScheduled) {
         return;
     }
-    SetHotkeyWnd* w = gSetHotkeyWnd;
-    gSetHotkeyWnd = nullptr;
     SetHotkeyWnd::CleanupHook();
     if (!w->committed) {
         ReRegisterGlobalHotkeys();
@@ -265,18 +264,12 @@ static void TeardownSetHotkeyWnd() {
     w->ScheduleDelete();
 }
 
-static void TeardownIfCurrent(void* self) {
-    if (gSetHotkeyWnd == (SetHotkeyWnd*)self) {
-        TeardownSetHotkeyWnd();
-    }
-}
-
 static void OnSetHotkeyClose(WindowBase::CloseEvent* ev) {
-    TeardownIfCurrent(ev->e->self);
+    TeardownSetHotkeyWnd((WindowBase*)ev->e->self);
 }
 
 static void OnSetHotkeyDestroy(WindowBase::DestroyEvent* ev) {
-    TeardownIfCurrent(ev->e->self);
+    TeardownSetHotkeyWnd((WindowBase*)ev->e->self);
 }
 
 bool SetHotkeyWnd::Create(HWND owner) {
@@ -354,12 +347,12 @@ bool SetHotkeyWnd::Create(HWND owner) {
 }
 
 void ShowSetScreenshotHotkeyDialog(HWND hwndOwner) {
-    if (gSetHotkeyWnd) {
-        if (gSetHotkeyWnd->hwnd && IsWindow(gSetHotkeyWnd->hwnd)) {
-            HwndSetFocus(gSetHotkeyWnd->hwnd);
+    if (auto* open = gSetHotkeyWnd.Get()) {
+        if (open->hwnd && IsWindow(open->hwnd)) {
+            HwndSetFocus(open->hwnd);
             return;
         }
-        TeardownSetHotkeyWnd();
+        TeardownSetHotkeyWnd(open);
     }
 
     UnregisterGlobalHotkeys(GetGlobalHotkeysHwnd());
@@ -377,7 +370,7 @@ void ShowSetScreenshotHotkeyDialog(HWND hwndOwner) {
         return;
     }
 
-    gSetHotkeyWnd = wnd;
+    gSetHotkeyWnd.Set(wnd);
     gHotkeyDlgHwnd = wnd->hwnd;
     HINSTANCE h = GetModuleHandleW(nullptr);
     gKeyboardHook = SetWindowsHookExW(WH_KEYBOARD_LL, LowLevelKeyboardProc, h, 0);

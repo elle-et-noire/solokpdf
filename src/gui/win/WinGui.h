@@ -367,6 +367,7 @@ struct WindowBase : HwndBase {
     using NotifyHandler = Func1<NotifyEvent*>;
 
     WindowBase();
+    ~WindowBase() override;
 
     WindowBase* AsWindowBase() override;
     LRESULT OnMessage(HWND, UINT, WPARAM, LPARAM) override;
@@ -451,11 +452,12 @@ struct WindowBase : HwndBase {
     // set by ScheduleDelete(); once set the window must only die via that path
     bool deleteScheduled = false;
 
-    // runs right before a ScheduleDelete()-ed window is deleted, so the owner
-    // can clear the pointer it keeps to this window
+    // runs right before a ScheduleDelete()-ed window is deleted
     Func0 onBeforeDelete;
     // runs once, when ScheduleDelete() is first called
     Func0 onDeleteScheduled;
+    // SingleWindow::Set() points this at the slot holding this window
+    WindowBase** openSlot = nullptr;
     AttachHandler onAttach;
     FocusHandler onFocus;
     ActivateHandler onActivate;
@@ -480,6 +482,19 @@ struct WindowBase : HwndBase {
     NotifyHandler onNotify;
     CloseHandler onClose;
     DestroyHandler onDestroy;
+};
+
+// The open instance of a single-instance window. Empty once that window's delete
+// is scheduled, so showing it again creates a new window, not the closing one.
+template <typename T>
+struct SingleWindow {
+    WindowBase* wnd = nullptr;
+
+    T* Get() const { return static_cast<T*>(wnd); }
+    void Set(T* w) {
+        wnd = w;
+        w->openSlot = &wnd;
+    }
 };
 
 void ReapplyEditFont(Edit* edit, PlatformFont* font);

@@ -451,24 +451,14 @@ struct SignatureWnd : WindowBase {
     void OnCloseClick(VirtMouseEvent*);
 };
 
-static SignatureWnd* gSignatureWnd = nullptr;
+static SingleWindow<SignatureWnd> gSignatureWnd;
 
-static void ScheduleSignatureDelete() {
-    if (gSignatureWnd) {
-        gSignatureWnd->ScheduleDelete();
-    }
+static void OnSignatureWndClose(WindowBase::CloseEvent* ev) {
+    ((WindowBase*)ev->e->self)->ScheduleDelete();
 }
 
-static void OnSignatureWndClose(WindowBase::CloseEvent*) {
-    ScheduleSignatureDelete();
-}
-
-static void OnSignatureWndDestroy(WindowBase::DestroyEvent*) {
-    ScheduleSignatureDelete();
-}
-
-static void ClearSignatureWnd() {
-    gSignatureWnd = nullptr;
+static void OnSignatureWndDestroy(WindowBase::DestroyEvent* ev) {
+    ((WindowBase*)ev->e->self)->ScheduleDelete();
 }
 
 void SignatureWnd::OnShowCert(VirtMouseEvent*) {
@@ -576,18 +566,15 @@ void ShowSignatureDialog(MainWindow* win, int entryIdx) {
     if (!res || entryIdx < 0 || entryIdx >= len(res->entries)) {
         return;
     }
-    if (gSignatureWnd) {
-        gSignatureWnd->ScheduleDelete();
-        gSignatureWnd = nullptr;
+    if (auto* open = gSignatureWnd.Get()) {
+        open->ScheduleDelete();
     }
     auto* wnd = new SignatureWnd();
     wnd->closeOnEsc = true;
-    wnd->onBeforeDelete = MkFunc0Void(ClearSignatureWnd);
     wnd->onClose = MkFunc1Void<WindowBase::CloseEvent*>(OnSignatureWndClose);
     wnd->onDestroy = MkFunc1Void<WindowBase::DestroyEvent*>(OnSignatureWndDestroy);
-    gSignatureWnd = wnd;
+    gSignatureWnd.Set(wnd);
     if (!wnd->Create(win, res->entries[entryIdx])) {
-        gSignatureWnd = nullptr;
         delete wnd;
     }
 }
@@ -704,9 +691,10 @@ TempStr SignatureUiStateTemp(MainWindow* win, Str action) {
         }
     }
     out.Append(fmt("mark=%d,%d,%d,%d\n", mark.x, mark.y, mark.dx, mark.dy));
-    out.Append(fmt("dialog=%d\n", gSignatureWnd ? 1 : 0));
-    if (gSignatureWnd && gSignatureWnd->edit) {
-        out.Append(gSignatureWnd->edit->GetTextTemp());
+    auto* open = gSignatureWnd.Get();
+    out.Append(fmt("dialog=%d\n", open ? 1 : 0));
+    if (open && open->edit) {
+        out.Append(open->edit->GetTextTemp());
     }
     return ToStrTemp(out);
 }

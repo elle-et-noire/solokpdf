@@ -49,13 +49,7 @@ struct InverseSearchWnd : WindowBase {
     void OnHelp(VirtMouseEvent* ev = nullptr);
 };
 
-static InverseSearchWnd* gInverseSearchWnd = nullptr;
-
-static void ClearInverseSearchWnd(InverseSearchWnd* wnd) {
-    if (gInverseSearchWnd == wnd) {
-        gInverseSearchWnd = nullptr;
-    }
-}
+static SingleWindow<InverseSearchWnd> gInverseSearchWnd;
 
 void InverseSearchWnd::FillCommands() {
     if (!dropDown) {
@@ -157,17 +151,16 @@ void ShowInverseSearchDialog(MainWindow* win) {
     if (!CanAccessDisk() || !HasPermission(Perm::SavePreferences)) {
         return;
     }
-    if (gInverseSearchWnd) {
-        gInverseSearchWnd->FillCommands();
-        HwndSetFocus(gInverseSearchWnd->hwnd);
-        if (gInverseSearchWnd->dropDown) {
-            HwndSetFocus(gInverseSearchWnd->dropDown->hwnd);
+    if (auto* open = gInverseSearchWnd.Get()) {
+        open->FillCommands();
+        HwndSetFocus(open->hwnd);
+        if (open->dropDown) {
+            HwndSetFocus(open->dropDown->hwnd);
         }
         return;
     }
     auto* wnd = new InverseSearchWnd();
     wnd->closeOnEsc = true;
-    wnd->onDeleteScheduled = MkFunc0(ClearInverseSearchWnd, wnd);
     wnd->onClose = MkFunc1Void<WindowBase::CloseEvent*>(OnClose);
     wnd->onDestroy = MkFunc1Void<WindowBase::DestroyEvent*>(OnDestroy);
     wnd->SetFont(GetAppFont());
@@ -176,6 +169,6 @@ void ShowInverseSearchDialog(MainWindow* win) {
         delete wnd;
         return;
     }
-    gInverseSearchWnd = wnd;
+    gInverseSearchWnd.Set(wnd);
     RunModalWindow(wnd->hwnd, win ? win->hwndFrame : nullptr);
 }

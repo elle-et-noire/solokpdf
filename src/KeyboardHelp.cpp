@@ -67,26 +67,28 @@ struct KeyboardHelpWnd : WindowBase {
     void OnNcHitTest(WindowBase::NcHitTestEvent* ev);
 };
 
-static KeyboardHelpWnd* gKeyboardHelpWnd = nullptr;
+static SingleWindow<KeyboardHelpWnd> gKeyboardHelpWnd;
 
 static void ScheduleCloseKeyboardHelp() {
-    if (gKeyboardHelpWnd) {
-        gKeyboardHelpWnd->ScheduleDelete();
+    if (auto* open = gKeyboardHelpWnd.Get()) {
+        open->ScheduleDelete();
     }
 }
 
+// a help reopened before this delete keeps the activation
 static void OnHelpBeforeDelete(KeyboardHelpWnd* w) {
-    gKeyboardHelpWnd = nullptr;
-    PlatformWindowActivateIfForeground(w->parentFrame);
+    if (!gKeyboardHelpWnd.Get()) {
+        PlatformWindowActivateIfForeground(w->parentFrame);
+    }
 }
 
-static void OnHelpClose(WindowBase::CloseEvent*) {
-    ScheduleCloseKeyboardHelp();
+static void OnHelpClose(WindowBase::CloseEvent* ev) {
+    ((WindowBase*)ev->e->self)->ScheduleDelete();
 }
 
 // the frame owns this window, so closing the frame destroys it behind our back
-static void OnHelpDestroy(WindowBase::DestroyEvent*) {
-    ScheduleCloseKeyboardHelp();
+static void OnHelpDestroy(WindowBase::DestroyEvent* ev) {
+    ((WindowBase*)ev->e->self)->ScheduleDelete();
 }
 
 static void OnHelpCloseClicked(VirtMouseEvent*) {
@@ -145,7 +147,8 @@ static void OnHelpWndProc(WindowBase::WndProcEvent* ev) {
 }
 
 static void OnHelpKeyDown(KeyEvent* ev) {
-    ScrollBox* scroll = gKeyboardHelpWnd ? gKeyboardHelpWnd->scroll : nullptr;
+    auto* open = gKeyboardHelpWnd.Get();
+    ScrollBox* scroll = open ? open->scroll : nullptr;
     if (!scroll) {
         return;
     }
@@ -406,7 +409,7 @@ void KeyboardHelpWnd::OnDpiChanged(WindowBase::DpiChangedEvent* ev) {
 }
 
 void ToggleKeyboardHelp(const KeyboardHelpArgs& args) {
-    if (gKeyboardHelpWnd) {
+    if (gKeyboardHelpWnd.Get()) {
         ScheduleCloseKeyboardHelp();
         return;
     }
@@ -422,7 +425,7 @@ void ToggleKeyboardHelp(const KeyboardHelpArgs& args) {
         delete w;
         return;
     }
-    gKeyboardHelpWnd = w;
+    gKeyboardHelpWnd.Set(w);
 }
 
 void CloseKeyboardHelp() {
@@ -430,7 +433,7 @@ void CloseKeyboardHelp() {
 }
 
 bool IsKeyboardHelpVisible() {
-    return gKeyboardHelpWnd != nullptr;
+    return gKeyboardHelpWnd.Get() != nullptr;
 }
 
 static SumatraKeyboardHelpDataSource gSumatraKeyboardHelpDataSource;

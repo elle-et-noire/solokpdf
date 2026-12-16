@@ -107,11 +107,11 @@ struct PDFScriptWnd : WindowBase {
     void Create(MainWindow* owner, Str path);
 };
 
-static PDFScriptWnd* gScriptWnd = nullptr;
+static SingleWindow<PDFScriptWnd> gScriptWnd;
 static u64 gScriptRunId = 0;
 
 static void DeleteScriptArg(ScriptArgRow* row) {
-    auto* wnd = gScriptWnd;
+    auto* wnd = gScriptWnd.Get();
     if (!wnd) return;
     if (wnd->running) return;
     for (int i = 0; i < len(wnd->rows); i++) {
@@ -145,8 +145,8 @@ static void PickScriptArg(ScriptArgRow* row) {
     ofn.nMaxFile = dimof(path);
     ofn.lpstrFilter = L"All files\0*.*\0\0";
     ofn.Flags = OFN_EXPLORER | OFN_NOCHANGEDIR | OFN_PATHMUSTEXIST;
-    if (!GetOpenFileNameW(&ofn) || !gScriptWnd) return;
-    for (auto* current : gScriptWnd->rows) {
+    if (!GetOpenFileNameW(&ofn) || !gScriptWnd.Get()) return;
+    for (auto* current : gScriptWnd.Get()->rows) {
         if (current == row) current->edit->SetText(ToUtf8Temp(WStr(path)));
     }
 }
@@ -260,8 +260,8 @@ void PDFScriptWnd::OnAdd(VirtMouseEvent*) {
 }
 
 static void ScriptFinished(u64* runId, PDFScriptResult* result) {
-    if (gScriptWnd && gScriptWnd->runId == *runId) {
-        auto* wnd = gScriptWnd;
+    auto* wnd = gScriptWnd.Get();
+    if (wnd && wnd->runId == *runId) {
         wnd->running = false;
         wnd->run->SetText(Tr("Run Script"));
         SetDlgButtonEnabled(wnd->run, true);
@@ -546,7 +546,7 @@ void PDFScriptWnd::Create(MainWindow* owner, Str path) {
 TempStr PDFScriptTestTemp(Str action, int idx, Str path, int* exitCodeOut) {
     *exitCodeOut = 2;
     if (str::Eq(action, StrL("load-examples"))) {
-        if (gScriptWnd) {
+        if (gScriptWnd.Get()) {
             return str::DupTemp(StrL("ERR dialog-open"));
         }
         if (!LoadPDFScriptsForTest(path)) {
@@ -555,7 +555,7 @@ TempStr PDFScriptTestTemp(Str action, int idx, Str path, int* exitCodeOut) {
         *exitCodeOut = 0;
         return fmt("OK examples=%d", PDFScriptCount());
     }
-    PDFScriptWnd* w = gScriptWnd;
+    PDFScriptWnd* w = gScriptWnd.Get();
     if (!w || !w->examples) {
         return str::DupTemp(StrL("NOTREADY no-dialog"));
     }
@@ -592,13 +592,8 @@ TempStr PDFScriptTestTemp(Str action, int idx, Str path, int* exitCodeOut) {
                (int)pt.y, r.dx, r.dy);
 }
 
-static void ClearScriptWnd() {
-    gScriptWnd = nullptr;
-    ++gScriptRunId;
-}
-
-static void CloseScriptWnd(WindowBase::CloseEvent*) {
-    if (gScriptWnd) gScriptWnd->ScheduleDelete();
+static void CloseScriptWnd(WindowBase::CloseEvent* ev) {
+    ((WindowBase*)ev->e->self)->ScheduleDelete();
 }
 
 void ShowPDFScriptDialog(MainWindow* win) {
@@ -617,19 +612,18 @@ void ShowPDFScriptDialog(MainWindow* win) {
         return;
     }
 #endif
-    if (gScriptWnd) {
-        HwndSetFocus(gScriptWnd->hwnd);
+    if (auto* open = gScriptWnd.Get()) {
+        HwndSetFocus(open->hwnd);
         return;
     }
     auto* wnd = new PDFScriptWnd();
     wnd->closeOnEsc = true;
     wnd->onClose = MkFunc1Void<WindowBase::CloseEvent*>(CloseScriptWnd);
-    wnd->onBeforeDelete = MkFunc0Void(ClearScriptWnd);
     wnd->Create(win, tab->filePath);
     if (!wnd->hwnd) {
         delete wnd;
         return;
     }
-    gScriptWnd = wnd;
+    gScriptWnd.Set(wnd);
     RunModalWindow(wnd->hwnd, win->hwndFrame);
 }

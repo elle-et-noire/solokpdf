@@ -266,7 +266,7 @@ struct AdvancedSettingsWnd : WindowBase {
     void OnHelp(VirtMouseEvent* ev = nullptr);
 };
 
-static AdvancedSettingsWnd* gAdvancedSettingsWnd = nullptr;
+static SingleWindow<AdvancedSettingsWnd> gAdvancedSettingsWnd;
 
 // UI Automation: a row is a list item named "<label>, <value>"; its switch,
 // list or text box is a child named by the label, with its state
@@ -455,12 +455,6 @@ AdvancedSettingsWnd::~AdvancedSettingsWnd() {
     DeleteVecMembers(sections);
     str::Free(error);
     str::Free(colorPickName);
-}
-
-static void ClearAdvancedSettingsWnd(AdvancedSettingsWnd* wnd) {
-    if (gAdvancedSettingsWnd == wnd) {
-        gAdvancedSettingsWnd = nullptr;
-    }
 }
 
 void PageListBox::OnPageMouseDown(VirtMouseEvent* ev) {
@@ -698,7 +692,7 @@ void AdvancedSettingsWnd::FocusRows() {
 }
 
 void AdvancedSettingsWnd::OnRowClicked(int lbIdx, Point pt) {
-    if (gAdvancedSettingsWnd != this || lbIdx >= len(model->rows)) {
+    if (gAdvancedSettingsWnd.Get() != this || lbIdx >= len(model->rows)) {
         return;
     }
     if (model->CmdAt(lbIdx)) {
@@ -725,8 +719,8 @@ void AdvancedSettingsWnd::OnRowClicked(int lbIdx, Point pt) {
 }
 
 static void SettingColorPicked(MainWindow*, Color col) {
-    if (gAdvancedSettingsWnd) {
-        gAdvancedSettingsWnd->ApplyPickedColor(col);
+    if (auto* open = gAdvancedSettingsWnd.Get()) {
+        open->ApplyPickedColor(col);
     }
 }
 
@@ -864,7 +858,7 @@ void AdvancedSettingsWnd::ApplyPending() {
     applying = false;
     bool fontsChanged = didApply && !str::Eq(oldFonts, UiFontsSnapshotTemp());
     str::Free(oldFonts);
-    if (gAdvancedSettingsWnd != this) {
+    if (gAdvancedSettingsWnd.Get() != this) {
         return;
     }
     SyncFromSettings();
@@ -965,7 +959,7 @@ void AdvancedSettingsWnd::ShowRowMenu(int idx, Point pt) {
     pt = HwndClientToScreen(owner, pt);
     int cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, owner, nullptr);
     DestroyMenu(menu);
-    if (!cmd || gAdvancedSettingsWnd != this || hwnd != owner || !IsWindow(owner)) return;
+    if (!cmd || gAdvancedSettingsWnd.Get() != this || hwnd != owner || !IsWindow(owner)) return;
     if (model->ItemAt(idx) != item) return;
     if (cmd == kCopySetting) {
         CopyTextToClipboard(fmt("%s = %s", item->name, FormatSettingValueTemp(item)));
@@ -1012,7 +1006,7 @@ void AdvancedSettingsWnd::ShowCommandMenu(int idx, Point pt) {
     pt = HwndClientToScreen(owner, pt);
     int cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, owner, nullptr);
     DestroyMenu(menu);
-    if (!cmd || gAdvancedSettingsWnd != this || hwnd != owner || !IsWindow(owner)) return;
+    if (!cmd || gAdvancedSettingsWnd.Get() != this || hwnd != owner || !IsWindow(owner)) return;
     if (cmd == kCopyShortcuts) {
         // "CmdFindFirst ctrl-f, f3", as the settings file spells them
         str::Builder b;
@@ -1095,7 +1089,7 @@ void AdvancedSettingsWnd::OnCustomizedOnly(VirtMouseEvent*) {
 // "CmdScrollDown 4", which then has a row of its own.
 void AdvancedSettingsWnd::BeginRecording(int cmdId, Str arg) {
     CommitEditors();
-    if (gAdvancedSettingsWnd != this || !cmdId) {
+    if (gAdvancedSettingsWnd.Get() != this || !cmdId) {
         return;
     }
     int idx = FindCommandRow(model->rows, cmdId, arg);
@@ -1179,7 +1173,7 @@ bool AdvancedSettingsWnd::RecordKey(const KeyShortcut& key, HotkeyConflict confl
         TempStr prompt =
             fmt(Tr("%s is assigned to %s. Reassign it?").s, HotkeyKeyLabelTemp(key), HotkeyCmdLabel(owner));
         int res = MsgBox(hwnd, prompt, Tr("Hotkeys"), MB_YESNO | MB_ICONQUESTION);
-        if (gAdvancedSettingsWnd != this) {
+        if (gAdvancedSettingsWnd.Get() != this) {
             return false;
         }
         if (res != IDYES) {
@@ -1277,7 +1271,7 @@ bool AdvancedSettingsWnd::ChangeHotkeys(Fn change) {
     applying = true;
     bool changed = change();
     applying = false;
-    if (gAdvancedSettingsWnd != this) {
+    if (gAdvancedSettingsWnd.Get() != this) {
         return changed;
     }
     RebuildRows(ListViewport::Keep);
@@ -1447,7 +1441,7 @@ void AdvancedSettingsWnd::BeginEditEnum(int idx) {
 // Closing the combo's list can activate the main window, or leave no focus. Put
 // the user back in this dialog, on an open editor; another app's focus stays
 bool AdvancedSettingsWnd::KeepFocus() {
-    if (gAdvancedSettingsWnd != this || !hwnd || !IsMainWindowValid(win)) {
+    if (gAdvancedSettingsWnd.Get() != this || !hwnd || !IsMainWindowValid(win)) {
         return false;
     }
     HWND to = hwnd;
@@ -1486,7 +1480,7 @@ void AdvancedSettingsWnd::RelayoutInPlaceEditor() {
 }
 
 void AdvancedSettingsWnd::PostedRefocusEditValue() {
-    if (gAdvancedSettingsWnd != this || !editValue || !editValue->hwnd) {
+    if (gAdvancedSettingsWnd.Get() != this || !editValue || !editValue->hwnd) {
         return;
     }
     // the on-screen keyboard or another app took the focus; a window of ours that took it keeps it
@@ -1555,7 +1549,7 @@ void AdvancedSettingsWnd::FilterChoices() {
 }
 
 void AdvancedSettingsWnd::CheckDropDownClosed() {
-    if (gAdvancedSettingsWnd != this || !dropDownValue) {
+    if (gAdvancedSettingsWnd.Get() != this || !dropDownValue) {
         return;
     }
     bool droppedDown = SendMessageW(dropDownValue->hwnd, CB_GETDROPPEDSTATE, 0, 0) != 0;
@@ -1678,7 +1672,7 @@ bool AdvancedSettingsWnd::HandleEscapeKey(bool isEditingValue, bool isEditingEnu
 bool AdvancedSettingsWnd::HandleTabKey(bool backwards) {
     bool inRows = editValue || dropDownValue;
     CommitEditors();
-    if (gAdvancedSettingsWnd != this) {
+    if (gAdvancedSettingsWnd.Get() != this) {
         return true;
     }
     // the Hotkeys page's search and filter come before its rows
@@ -2054,7 +2048,7 @@ bool AdvancedSettingsWnd::Create(MainWindow* mainWin) {
 // the settings changed outside the window (the command palette, the settings
 // file) or by its own apply: the rows show them
 void SyncAdvancedSettingsDialog() {
-    AdvancedSettingsWnd* wnd = gAdvancedSettingsWnd;
+    AdvancedSettingsWnd* wnd = gAdvancedSettingsWnd.Get();
     if (!wnd || !wnd->hwnd || wnd->applying || !wnd->rowList) {
         return;
     }
@@ -2191,7 +2185,7 @@ TempStr AdvSettingsRowsResultTemp(Str action, int arg, int* exitCodeOut) {
         return ToStrTemp(out);
     };
 
-    AdvancedSettingsWnd* wnd = gAdvancedSettingsWnd;
+    AdvancedSettingsWnd* wnd = gAdvancedSettingsWnd.Get();
     if (!wnd || !wnd->hwnd || !wnd->rowList || wnd->rowList->bounds.IsEmpty()) {
         out.Append(StrL("NOTREADY no-dialog\n"));
         return finish(2);
@@ -2517,7 +2511,7 @@ TempStr AdvSettingsRowsResultTemp(Str action, int arg, int* exitCodeOut) {
         } else {
             wnd->HandleEscapeKey(wnd->editValue != nullptr, wnd->dropDownValue != nullptr);
         }
-        out.Append(fmt("closed=%d\n", gAdvancedSettingsWnd != wnd ? 1 : 0));
+        out.Append(fmt("closed=%d\n", gAdvancedSettingsWnd.Get() != wnd ? 1 : 0));
         return finish(0);
     }
     if (str::Eq(action, StrL("state"))) {
@@ -2622,12 +2616,11 @@ void ShowAdvancedSettingsDialog(MainWindow* win) {
     if (!HasPermission(Perm::SavePreferences)) {
         return;
     }
-    if (gAdvancedSettingsWnd) {
-        HwndSetFocus(gAdvancedSettingsWnd->hwnd);
+    if (auto* open = gAdvancedSettingsWnd.Get()) {
+        HwndSetFocus(open->hwnd);
         return;
     }
     auto* wnd = new AdvancedSettingsWnd();
-    wnd->onDeleteScheduled = MkFunc0(ClearAdvancedSettingsWnd, wnd);
     wnd->onClose = MkFunc1Void<WindowBase::CloseEvent*>(OnClose);
     wnd->onDestroy = MkFunc1Void<WindowBase::DestroyEvent*>(OnDestroy);
     wnd->onSize = MkMethod1<AdvancedSettingsWnd, WindowBase::SizeEvent*, &AdvancedSettingsWnd::OnSize>(wnd);
@@ -2635,10 +2628,9 @@ void ShowAdvancedSettingsDialog(MainWindow* win) {
         MkMethod1<AdvancedSettingsWnd, WindowBase::GetMinMaxInfoEvent*, &AdvancedSettingsWnd::OnGetMinMaxInfo>(wnd);
     wnd->onKeyDown = MkMethod1<AdvancedSettingsWnd, KeyEvent*, &AdvancedSettingsWnd::OnKeyDown>(wnd);
     wnd->SetFont(GetAppFont());
-    gAdvancedSettingsWnd = wnd;
+    gAdvancedSettingsWnd.Set(wnd);
     bool ok = wnd->Create(win);
     if (!ok) {
-        gAdvancedSettingsWnd = nullptr;
         delete wnd;
         return;
     }
@@ -2648,7 +2640,7 @@ void ShowAdvancedSettingsDialog(MainWindow* win) {
 // Shortcuts goes (the separate dialog is gone, ADR-033)
 void ShowHotkeysSettings(MainWindow* win, Str filter) {
     ShowAdvancedSettingsDialog(win);
-    AdvancedSettingsWnd* wnd = gAdvancedSettingsWnd;
+    AdvancedSettingsWnd* wnd = gAdvancedSettingsWnd.Get();
     if (!wnd || !wnd->hwnd) {
         return;
     }
@@ -2662,7 +2654,7 @@ void ShowHotkeysSettings(MainWindow* win, Str filter) {
 
 void ShowToolbarSettings(MainWindow* win) {
     ShowAdvancedSettingsDialog(win);
-    auto* wnd = gAdvancedSettingsWnd;
+    auto* wnd = gAdvancedSettingsWnd.Get();
     if (!wnd || !wnd->hwnd) {
         return;
     }
@@ -2727,7 +2719,7 @@ TempStr HotkeysTestTemp(Str action, Str command, Str key, int* exitCodeOut) {
         if (len(gWindows) == 0) return finish(1, StrL("no window"));
         ShowHotkeysSettings(gWindows[0], command);
     }
-    AdvancedSettingsWnd* wnd = gAdvancedSettingsWnd;
+    AdvancedSettingsWnd* wnd = gAdvancedSettingsWnd.Get();
     if (!wnd || !wnd->hwnd || !wnd->IsHotkeyPage()) {
         return finish(1, StrL("no dialog"));
     }
@@ -2847,7 +2839,7 @@ struct RestrictedUseWnd : WindowBase {
     void OnHelp(VirtMouseEvent* ev = nullptr);
 };
 
-static RestrictedUseWnd* gRestrictedUseWnd = nullptr;
+static SingleWindow<RestrictedUseWnd> gRestrictedUseWnd;
 
 void RestrictedUseListBox::OnRestrictedMouseDown(VirtMouseEvent* ev) {
     int idx = ItemFromPoint(ev->pt);
@@ -3034,12 +3026,6 @@ bool RestrictedUseWnd::Create(HWND owner) {
     return true;
 }
 
-static void ClearRestrictedUseWnd(RestrictedUseWnd* wnd) {
-    if (gRestrictedUseWnd == wnd) {
-        gRestrictedUseWnd = nullptr;
-    }
-}
-
 static void CloseRestrictedUseWnd(WindowBase::CloseEvent* ev) {
     ((WindowBase*)ev->e->self)->ScheduleDelete();
 }
@@ -3058,13 +3044,12 @@ static void ShowRestrictedUseDialog(HWND owner) {
         }
         return;
     }
-    if (gRestrictedUseWnd) {
-        HwndSetFocus(gRestrictedUseWnd->hwnd);
+    if (auto* open = gRestrictedUseWnd.Get()) {
+        HwndSetFocus(open->hwnd);
         return;
     }
     auto* wnd = new RestrictedUseWnd();
     wnd->closeOnEsc = true;
-    wnd->onDeleteScheduled = MkFunc0(ClearRestrictedUseWnd, wnd);
     wnd->onClose = MkFunc1Void<WindowBase::CloseEvent*>(CloseRestrictedUseWnd);
     wnd->onKeyDown = MkMethod1<RestrictedUseWnd, KeyEvent*, &RestrictedUseWnd::OnKeyDown>(wnd);
     wnd->SetFont(GetAppFont());
@@ -3072,12 +3057,13 @@ static void ShowRestrictedUseDialog(HWND owner) {
         delete wnd;
         return;
     }
-    gRestrictedUseWnd = wnd;
+    gRestrictedUseWnd.Set(wnd);
     RunModalWindow(wnd->hwnd, owner);
 }
 
 // above the Settings window when that is open
 void ShowConfigureRestrictedUseDialog(MainWindow* win) {
-    HWND owner = gAdvancedSettingsWnd ? gAdvancedSettingsWnd->hwnd : nullptr;
+    auto* settings = gAdvancedSettingsWnd.Get();
+    HWND owner = settings ? settings->hwnd : nullptr;
     ShowRestrictedUseDialog(owner ? owner : (win ? win->hwndFrame : nullptr));
 }

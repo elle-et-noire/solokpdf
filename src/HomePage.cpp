@@ -137,7 +137,7 @@ struct AboutWnd : WindowBase {
     void ApplyDarkMode() override;
 };
 
-static AboutWnd* gAboutWnd = nullptr;
+static SingleWindow<AboutWnd> gAboutWnd;
 static HWND gHwndAbout;
 static VirtRoot* gAboutRoot = nullptr;
 static Tooltip* gAboutTooltip = nullptr;
@@ -741,9 +741,8 @@ static LRESULT CALLBACK WndProcAbout(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) 
             gAboutRoot = nullptr;
             ReportIf(!gHwndAbout);
             gHwndAbout = nullptr;
-            if (gAboutWnd) {
-                gAboutWnd->ScheduleDelete();
-                gAboutWnd = nullptr;
+            if (auto* open = gAboutWnd.Get()) {
+                open->ScheduleDelete();
             }
             break;
 
@@ -779,10 +778,9 @@ void ShowAboutWindow(MainWindow* win) {
     args.style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU;
     args.visible = false;
     args.icon = LoadIcon(GetModuleHandleW(nullptr), MAKEINTRESOURCE(GetAppIconID()));
-    gAboutWnd = wnd;
+    gAboutWnd.Set(wnd);
     gHwndAbout = wnd->CreateCustom(args);
     if (!gHwndAbout) {
-        gAboutWnd = nullptr;
         delete wnd;
         return;
     }

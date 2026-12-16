@@ -94,7 +94,7 @@ struct SelectionTranslateWnd : WindowBase {
     void OnDpiChanged(WindowBase::DpiChangedEvent* ev);
 };
 
-static SelectionTranslateWnd* gSelectionTranslateWnd = nullptr;
+static SingleWindow<SelectionTranslateWnd> gSelectionTranslateWnd;
 
 SelectionTranslateWnd::~SelectionTranslateWnd() = default;
 
@@ -432,11 +432,11 @@ void SelectionTranslateWnd::OnCloseClicked(VirtMouseEvent*) {
 
 static void OnTranslateDone(SelectionTranslateDoneData* data) {
     AutoDelete del(data);
-    if (!gSelectionTranslateWnd || !IsWindow(gSelectionTranslateWnd->hwnd) ||
-        gSelectionTranslateWnd->hwnd != data->hwndDlg) {
+    auto* open = gSelectionTranslateWnd.Get();
+    if (!open || !IsWindow(open->hwnd) || open->hwnd != data->hwndDlg) {
         return;
     }
-    gSelectionTranslateWnd->OnTranslationFinished(data->ok, data->msg);
+    open->OnTranslationFinished(data->ok, data->msg);
 }
 
 static void SelectionTranslateThread(SelectionTranslateTaskData* data) {
@@ -454,12 +454,11 @@ static void SelectionTranslateThread(SelectionTranslateTaskData* data) {
     uitask::Post(MkFunc0(OnTranslateDone, done), "SelectionTranslateDone");
 }
 
-static void TeardownSelectionTranslateWnd() {
-    if (!gSelectionTranslateWnd) {
+static void TeardownSelectionTranslateWnd(WindowBase* self) {
+    auto* w = static_cast<SelectionTranslateWnd*>(self);
+    if (w->deleteScheduled) {
         return;
     }
-    SelectionTranslateWnd* w = gSelectionTranslateWnd;
-    gSelectionTranslateWnd = nullptr;
     HWND hwndOwner = w->hwndOwner;
     if (hwndOwner) {
         EnableWindow(hwndOwner, TRUE);
@@ -468,18 +467,12 @@ static void TeardownSelectionTranslateWnd() {
     w->ScheduleDelete();
 }
 
-static void TeardownIfCurrent(void* self) {
-    if (gSelectionTranslateWnd == (SelectionTranslateWnd*)self) {
-        TeardownSelectionTranslateWnd();
-    }
-}
-
 static void OnSelectionTranslateClose(WindowBase::CloseEvent* ev) {
-    TeardownIfCurrent(ev->e->self);
+    TeardownSelectionTranslateWnd((WindowBase*)ev->e->self);
 }
 
 static void OnSelectionTranslateDestroy(WindowBase::DestroyEvent* ev) {
-    TeardownIfCurrent(ev->e->self);
+    TeardownSelectionTranslateWnd((WindowBase*)ev->e->self);
 }
 
 bool SelectionTranslateWnd::Create(HWND owner, Str selText, Str title) {
@@ -641,12 +634,12 @@ void ShowSelectionTranslateDialog(WindowTab* tab, TranslateEngine engineIn) {
         return;
     }
     TranslateEngine engine = ResolveEngine(engineIn);
-    if (gSelectionTranslateWnd) {
-        if (gSelectionTranslateWnd->hwnd && IsWindow(gSelectionTranslateWnd->hwnd)) {
-            HwndSetFocus(gSelectionTranslateWnd->hwnd);
+    if (auto* open = gSelectionTranslateWnd.Get()) {
+        if (open->hwnd && IsWindow(open->hwnd)) {
+            HwndSetFocus(open->hwnd);
             return;
         }
-        TeardownSelectionTranslateWnd();
+        TeardownSelectionTranslateWnd(open);
     }
 
     bool isTextOnlySelection = false;
@@ -677,6 +670,6 @@ void ShowSelectionTranslateDialog(WindowTab* tab, TranslateEngine engineIn) {
         return;
     }
 
-    gSelectionTranslateWnd = wnd;
+    gSelectionTranslateWnd.Set(wnd);
     RaiseAppWindow(wnd->hwnd, WindowRaise::RestoreForeground);
 }

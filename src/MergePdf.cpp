@@ -288,7 +288,7 @@ struct MergePdfWnd : WindowBase {
     void PaintLegend(VirtPaintCtx* ctx);
 };
 
-static MergePdfWnd* gMergeWnd = nullptr;
+static SingleWindow<MergePdfWnd> gMergeWnd;
 
 //--- thumbnails, rendered in the background
 
@@ -1252,7 +1252,8 @@ void MergeGrid::ShowContextMenu(Point pt, MergeMenuTarget target) {
     u64 generation = selectionGeneration;
     int cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON, pt.x, pt.y, 0, GetHwnd(), nullptr);
     DestroyMenu(menu);
-    if (!owner || owner != gMergeWnd || owner->tornDown || owner->grid != this || selectionGeneration != generation) {
+    if (!owner || owner != gMergeWnd.Get() || owner->tornDown || owner->grid != this ||
+        selectionGeneration != generation) {
         return;
     }
     if (cmd == kMenuRemove || cmd == kMenuRestore) {
@@ -1384,7 +1385,7 @@ struct AddDroppedPdfs {
 
 // after Drop() returned, so the drag source isn't kept waiting
 static void AddDroppedPdfsNow(AddDroppedPdfs* d) {
-    if (gMergeWnd == d->wnd && !d->wnd->tornDown) {
+    if (gMergeWnd.Get() == d->wnd && !d->wnd->tornDown) {
         int before = d->before;
         for (Str path : d->paths) {
             int n = len(d->wnd->grid->items);
@@ -1490,13 +1491,10 @@ static void TeardownMergeWnd(MergePdfWnd* w) {
         DeleteMergeSources(sources);
     }
     w->sources = nullptr;
-    if (gMergeWnd == w) {
-        gMergeWnd = nullptr;
-    }
+    w->ScheduleDelete();
     if (w->win && IsMainWindowValidAndNotClosing(w->win)) {
         RaiseAppWindow(w->win->hwndFrame, WindowRaise::Active);
     }
-    w->ScheduleDelete();
 }
 
 static void OnMergeWndClose(WindowBase::CloseEvent* ev) {
@@ -2166,7 +2164,8 @@ bool MergePdfWnd::Create(MainWindow* w, WindowTab* tab) {
 // the dialog handles its own keys: the owner frame's accelerators would take
 // them (Ctrl+A selected the document's text, issue #6372)
 bool IsHwndInMergePdfWindow(HWND hwnd) {
-    HWND wnd = gMergeWnd ? gMergeWnd->hwnd : nullptr;
+    auto* open = gMergeWnd.Get();
+    HWND wnd = open ? open->hwnd : nullptr;
     return wnd && hwnd && (hwnd == wnd || IsChild(wnd, hwnd));
 }
 
@@ -2175,8 +2174,8 @@ void ShowMergePdfDialog(MainWindow* win) {
     if (!tab || !tab->IsDocLoaded() || len(tab->filePath) == 0 || !IsPdfDoc(tab)) {
         return;
     }
-    if (gMergeWnd) {
-        RaiseAppWindow(gMergeWnd->hwnd, WindowRaise::Top);
+    if (auto* open = gMergeWnd.Get()) {
+        RaiseAppWindow(open->hwnd, WindowRaise::Top);
         return;
     }
     logf("ShowMergePdfDialog: '%s'\n", tab->filePath);
@@ -2186,7 +2185,7 @@ void ShowMergePdfDialog(MainWindow* win) {
         delete wnd;
         return;
     }
-    gMergeWnd = wnd;
+    gMergeWnd.Set(wnd);
 }
 
 struct AskAndAddPdf {
@@ -2195,11 +2194,11 @@ struct AskAndAddPdf {
 };
 
 static void AskAndAddPdfNow(AskAndAddPdf* d) {
-    if (gMergeWnd == d->wnd && !d->wnd->tornDown) {
+    if (gMergeWnd.Get() == d->wnd && !d->wnd->tornDown) {
         StrVec paths;
         paths.Append(d->path);
         int at = AskInsertPosition(d->wnd, paths);
-        if (at >= 0 && gMergeWnd == d->wnd && !d->wnd->tornDown) {
+        if (at >= 0 && gMergeWnd.Get() == d->wnd && !d->wnd->tornDown) {
             d->wnd->AddPdf(d->path, at);
         }
     }
@@ -2237,7 +2236,7 @@ TempStr MergePdfResultTemp(Str action, Str arg, int n, int* exitCodeOut) {
         MainWindow* win = len(gWindows) > 0 ? gWindows[0] : nullptr;
         ShowMergePdfDialog(win);
     }
-    MergePdfWnd* w = gMergeWnd;
+    MergePdfWnd* w = gMergeWnd.Get();
     if (!w) {
         return finish(2, str::DupTemp(StrL("NOTREADY no-dialog")));
     }

@@ -125,7 +125,7 @@ struct SignDocumentWnd : WindowBase {
 static int gLastAppearanceFlags = -1;
 static Str gLastImagePath;
 
-static SignDocumentWnd* gSignDocumentWnd = nullptr;
+static SingleWindow<SignDocumentWnd> gSignDocumentWnd;
 // true while the Sign Document dialog is hidden and the next click / drag on
 // the page will place a new signature (issue #5967)
 static bool gPlacingSignature = false;
@@ -137,22 +137,26 @@ static void SetSignDocumentOwnerEnabled(SignDocumentWnd* wnd, bool enabled) {
     }
 }
 
-static void ClearSignDocumentWnd() {
-    gPlacingSignature = false;
-    SetSignDocumentOwnerEnabled(gSignDocumentWnd, true);
-    gSignDocumentWnd = nullptr;
+// When closing starts: placement ends unless a newer dialog is open, and the owner
+// is enabled before a reopened dialog checks it.
+static void ReleaseSignDocumentWnd(SignDocumentWnd* wnd) {
+    if (!gSignDocumentWnd.Get()) {
+        gPlacingSignature = false;
+    }
+    SetSignDocumentOwnerEnabled(wnd, true);
 }
 
 void CloseSignDocumentDialog(MainWindow* win) {
-    if (!gSignDocumentWnd) {
+    auto* open = gSignDocumentWnd.Get();
+    if (!open) {
         return;
     }
-    if (win && gSignDocumentWnd->win != win) {
+    if (win && open->win != win) {
         return;
     }
     gPlacingSignature = false;
-    ClearSignaturePlacementNotif(gSignDocumentWnd->win);
-    gSignDocumentWnd->ScheduleDelete();
+    ClearSignaturePlacementNotif(open->win);
+    open->ScheduleDelete();
 }
 
 static void ClearSignaturePlacementNotif(MainWindow* win) {
@@ -166,7 +170,8 @@ NotifCorner SignPlacementNotifCorner() {
 }
 
 bool IsPlacingSignature(MainWindow* win) {
-    return gPlacingSignature && gSignDocumentWnd && gSignDocumentWnd->win == win;
+    auto* open = gSignDocumentWnd.Get();
+    return gPlacingSignature && open && open->win == win;
 }
 
 // Leaves placement mode. Returns true if it was active. The hidden dialog is
@@ -178,10 +183,10 @@ bool CancelPlacingSignature(MainWindow* win) {
     }
     gPlacingSignature = false;
     ClearSignaturePlacementNotif(win);
-    if (gSignDocumentWnd) {
-        SetSignDocumentOwnerEnabled(gSignDocumentWnd, false);
-        gSignDocumentWnd->SetIsVisible(true);
-        HwndSetFocus(gSignDocumentWnd->hwnd);
+    if (auto* open = gSignDocumentWnd.Get()) {
+        SetSignDocumentOwnerEnabled(open, false);
+        open->SetIsVisible(true);
+        HwndSetFocus(open->hwnd);
     }
     return true;
 }
@@ -201,7 +206,8 @@ static void StartSignaturePlacement(SignDocumentWnd* wnd) {
 // The click or drag that places a new signature. aborted is a click (no drag).
 // Returns true if this press belonged to placement (even if we keep waiting).
 bool FinishSignaturePlacement(MainWindow* win, int x, int y, bool aborted) {
-    if (!IsPlacingSignature(win) || !gSignDocumentWnd) {
+    auto* wnd = gSignDocumentWnd.Get();
+    if (!IsPlacingSignature(win) || !wnd) {
         return false;
     }
     DisplayModel* dm = win->AsFixed();
@@ -210,7 +216,7 @@ bool FinishSignaturePlacement(MainWindow* win, int x, int y, bool aborted) {
         return true;
     }
 
-    int pageNo = gSignDocumentWnd->currPageNo;
+    int pageNo = wnd->currPageNo;
     RectF rect;
     if (aborted) {
         Point pt(x, y);
@@ -236,7 +242,7 @@ bool FinishSignaturePlacement(MainWindow* win, int x, int y, bool aborted) {
     }
 
     PdfSignArgs args;
-    if (!gSignDocumentWnd->BuildSignArgs(args)) {
+    if (!wnd->BuildSignArgs(args)) {
         CancelPlacingSignature(win);
         return true;
     }
@@ -247,8 +253,8 @@ bool FinishSignaturePlacement(MainWindow* win, int x, int y, bool aborted) {
     gPlacingSignature = false;
     ClearSignaturePlacementNotif(win);
     DeleteOldSelectionInfo(win, true);
-    SetSignDocumentOwnerEnabled(gSignDocumentWnd, false);
-    gSignDocumentWnd->DoSign(args);
+    SetSignDocumentOwnerEnabled(wnd, false);
+    wnd->DoSign(args);
     return true;
 }
 
@@ -605,16 +611,15 @@ void SignDocumentWnd::OnSign(VirtMouseEvent*) {
     DoSign(args);
 }
 
-static void OnClose(WindowBase::CloseEvent* /*ev*/) {
-    if (gSignDocumentWnd) {
-        gSignDocumentWnd->OnCancel();
+static void OnClose(WindowBase::CloseEvent* ev) {
+    auto* wnd = static_cast<SignDocumentWnd*>((WindowBase*)ev->e->self);
+    if (!wnd->deleteScheduled) {
+        wnd->OnCancel();
     }
 }
 
-static void OnDestroy(WindowBase::DestroyEvent* /*ev*/) {
-    if (gSignDocumentWnd) {
-        gSignDocumentWnd->ScheduleDelete();
-    }
+static void OnDestroy(WindowBase::DestroyEvent* ev) {
+    ((WindowBase*)ev->e->self)->ScheduleDelete();
 }
 
 // label above a field, matching the spacing the other dialogs use
@@ -769,28 +774,28 @@ void ShowSignDocumentDialog(MainWindow* win, Str fieldName, bool hasField, int c
     if (!GetPdfEngine(win)) {
         return;
     }
-    if (gSignDocumentWnd) {
+    if (auto* open = gSignDocumentWnd.Get()) {
         // cancel placement in the dialog's own window, which may not be win
-        MainWindow* dlgWin = gSignDocumentWnd->win;
+        MainWindow* dlgWin = open->win;
         CancelPlacingSignature(dlgWin);
         if (dlgWin != win) {
             // one dialog at a time and it signs another document: don't
             // retarget it, just bring it up
-            gSignDocumentWnd->SetIsVisible(true);
-            HwndSetFocus(gSignDocumentWnd->hwnd);
+            open->SetIsVisible(true);
+            HwndSetFocus(open->hwnd);
             return;
         }
         if (hasField) {
-            str::ReplaceWithCopy(&gSignDocumentWnd->preselectField, fieldName);
-            gSignDocumentWnd->hasPreselect = true;
-            gSignDocumentWnd->FillPlacement();
+            str::ReplaceWithCopy(&open->preselectField, fieldName);
+            open->hasPreselect = true;
+            open->FillPlacement();
         }
         if (certifyLevel > 0) {
-            gSignDocumentWnd->initialCertify = certifyLevel;
-            gSignDocumentWnd->FillSignatureType();
+            open->initialCertify = certifyLevel;
+            open->FillSignatureType();
         }
-        gSignDocumentWnd->SetIsVisible(true);
-        HwndSetFocus(gSignDocumentWnd->hwnd);
+        open->SetIsVisible(true);
+        HwndSetFocus(open->hwnd);
         return;
     }
     auto* wnd = new SignDocumentWnd();
@@ -800,7 +805,7 @@ void ShowSignDocumentDialog(MainWindow* win, Str fieldName, bool hasField, int c
         wnd->hasPreselect = true;
     }
     wnd->closeOnEsc = true;
-    wnd->onBeforeDelete = MkFunc0Void(ClearSignDocumentWnd);
+    wnd->onDeleteScheduled = MkFunc0(ReleaseSignDocumentWnd, wnd);
     wnd->onClose = MkFunc1Void<WindowBase::CloseEvent*>(OnClose);
     wnd->onDestroy = MkFunc1Void<WindowBase::DestroyEvent*>(OnDestroy);
     wnd->SetFont(GetAppFont());
@@ -809,7 +814,7 @@ void ShowSignDocumentDialog(MainWindow* win, Str fieldName, bool hasField, int c
         delete wnd;
         return;
     }
-    gSignDocumentWnd = wnd;
+    gSignDocumentWnd.Set(wnd);
     wnd->modalDisablesOwner = wnd->hwndOwner && IsWindowEnabled(wnd->hwndOwner);
     SetSignDocumentOwnerEnabled(wnd, false);
 }

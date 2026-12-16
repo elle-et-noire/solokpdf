@@ -49,13 +49,7 @@ struct OpenFromUrlWnd : WindowBase {
     void OnOk(VirtMouseEvent* ev = nullptr);
 };
 
-static OpenFromUrlWnd* gOpenFromUrlWnd = nullptr;
-
-static void ClearOpenFromUrlWnd(OpenFromUrlWnd* wnd) {
-    if (gOpenFromUrlWnd == wnd) {
-        gOpenFromUrlWnd = nullptr;
-    }
-}
+static SingleWindow<OpenFromUrlWnd> gOpenFromUrlWnd;
 
 void OpenFromUrlWnd::OnBrowse(VirtMouseEvent*) {
     TempStr dir = AskForFolderTemp(hwnd, Tr("Save downloaded files to"), editDir->GetTextTemp());
@@ -130,14 +124,13 @@ bool OpenFromUrlWnd::Create(MainWindow* win) {
 }
 
 void ShowOpenFromUrlDialog(MainWindow* win) {
-    if (gOpenFromUrlWnd) {
-        HwndSetFocus(gOpenFromUrlWnd->hwnd);
-        EditSetFocus(gOpenFromUrlWnd->editUrl);
+    if (auto* open = gOpenFromUrlWnd.Get()) {
+        HwndSetFocus(open->hwnd);
+        EditSetFocus(open->editUrl);
         return;
     }
     auto* wnd = new OpenFromUrlWnd();
     wnd->closeOnEsc = true;
-    wnd->onDeleteScheduled = MkFunc0(ClearOpenFromUrlWnd, wnd);
     wnd->onClose = MkFunc1Void<WindowBase::CloseEvent*>(OnClose);
     wnd->onDestroy = MkFunc1Void<WindowBase::DestroyEvent*>(OnDestroy);
     wnd->SetFont(GetAppFont());
@@ -145,6 +138,6 @@ void ShowOpenFromUrlDialog(MainWindow* win) {
         delete wnd;
         return;
     }
-    gOpenFromUrlWnd = wnd;
+    gOpenFromUrlWnd.Set(wnd);
     RunModalWindow(wnd->hwnd, win ? win->hwndFrame : nullptr);
 }

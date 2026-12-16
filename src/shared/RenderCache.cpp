@@ -2013,52 +2013,43 @@ bool DebugTextWnd::Create(Str title, int fontSize) {
     return true;
 }
 
-static DebugTextWnd* gRenderInfoWnd = nullptr;
-static DebugTextWnd* gCacheInfoWnd = nullptr;
+static SingleWindow<DebugTextWnd> gRenderInfoWnd;
+static SingleWindow<DebugTextWnd> gCacheInfoWnd;
 
-static void TeardownDebugTextWnd(DebugTextWnd** slot, DebugTextWnd* w) {
-    if (!slot || !*slot || *slot != w) {
-        return;
-    }
-    *slot = nullptr;
-    w->ScheduleDelete();
-}
-
-static void CloseDebugTextWnd(DebugTextWnd** slot) {
-    if (!slot || !*slot) {
-        return;
-    }
-    DebugTextWnd* w = *slot;
+static void CloseDebugTextWnd(DebugTextWnd* w) {
     if (w->hwnd && IsWindow(w->hwnd)) {
         w->Close();
     } else {
-        TeardownDebugTextWnd(slot, w);
+        w->ScheduleDelete();
     }
 }
 
 static void OnRenderInfoClose(WindowBase::CloseEvent* ev) {
-    TeardownDebugTextWnd(&gRenderInfoWnd, (DebugTextWnd*)ev->e->self);
+    ((WindowBase*)ev->e->self)->ScheduleDelete();
 }
 
 static void OnRenderInfoDestroy(WindowBase::DestroyEvent* ev) {
-    TeardownDebugTextWnd(&gRenderInfoWnd, (DebugTextWnd*)ev->e->self);
+    ((WindowBase*)ev->e->self)->ScheduleDelete();
 }
 
-static void TeardownCacheInfoWnd(DebugTextWnd* w) {
-    gOnCachedObjectsChanged = nullptr;
-    TeardownDebugTextWnd(&gCacheInfoWnd, w);
+static void TeardownCacheInfoWnd(WindowBase* w) {
+    if (gCacheInfoWnd.Get() == w) {
+        gOnCachedObjectsChanged = nullptr;
+    }
+    w->ScheduleDelete();
 }
 
 static void OnCacheInfoClose(WindowBase::CloseEvent* ev) {
-    TeardownCacheInfoWnd((DebugTextWnd*)ev->e->self);
+    TeardownCacheInfoWnd((WindowBase*)ev->e->self);
 }
 
 static void OnCacheInfoDestroy(WindowBase::DestroyEvent* ev) {
-    TeardownCacheInfoWnd((DebugTextWnd*)ev->e->self);
+    TeardownCacheInfoWnd((WindowBase*)ev->e->self);
 }
 
 bool IsRenderInfoWindowVisible() {
-    return gRenderInfoWnd && gRenderInfoWnd->hwnd && IsWindow(gRenderInfoWnd->hwnd);
+    auto* open = gRenderInfoWnd.Get();
+    return open && open->hwnd && IsWindow(open->hwnd);
 }
 
 #else
@@ -2208,8 +2199,8 @@ void RenderCache::SerializeQueueState(str::Builder& s) {
 #if !defined(SUMATRA_NG)
 
 static void SetRenderInfoTextOnUI(Str* s) {
-    if (gRenderInfoWnd) {
-        gRenderInfoWnd->SetTextContent(*s);
+    if (auto* open = gRenderInfoWnd.Get()) {
+        open->SetTextContent(*s);
     }
     str::Free(*s);
     delete s;
@@ -2240,13 +2231,13 @@ static void CreateRenderInfoWindow() {
         delete wnd;
         return;
     }
-    gRenderInfoWnd = wnd;
+    gRenderInfoWnd.Set(wnd);
 }
 
 // render queue debug window (CmdDebugToggleRenderInfo)
 void ToggleRenderInfoWindow() {
-    if (gRenderInfoWnd) {
-        CloseDebugTextWnd(&gRenderInfoWnd);
+    if (auto* open = gRenderInfoWnd.Get()) {
+        CloseDebugTextWnd(open);
         return;
     }
     CreateRenderInfoWindow();
@@ -2258,12 +2249,13 @@ void ToggleRenderInfoWindow() {
 // --------- cached-objects debug window (CmdDebugToggleCacheInfo) ---------
 
 bool IsCacheInfoWindowVisible() {
-    return gCacheInfoWnd && gCacheInfoWnd->hwnd && IsWindow(gCacheInfoWnd->hwnd);
+    auto* open = gCacheInfoWnd.Get();
+    return open && open->hwnd && IsWindow(open->hwnd);
 }
 
 static void SetCacheInfoTextOnUI(Str* s) {
-    if (gCacheInfoWnd) {
-        gCacheInfoWnd->SetTextContent(*s);
+    if (auto* open = gCacheInfoWnd.Get()) {
+        open->SetTextContent(*s);
     }
     str::Free(*s);
     delete s;
@@ -2289,13 +2281,13 @@ static void CreateCacheInfoWindow() {
         delete wnd;
         return;
     }
-    gCacheInfoWnd = wnd;
+    gCacheInfoWnd.Set(wnd);
     gOnCachedObjectsChanged = UpdateCacheInfo;
 }
 
 void ToggleCacheInfoWindow() {
-    if (gCacheInfoWnd) {
-        CloseDebugTextWnd(&gCacheInfoWnd);
+    if (auto* open = gCacheInfoWnd.Get()) {
+        CloseDebugTextWnd(open);
         return;
     }
     CreateCacheInfoWindow();

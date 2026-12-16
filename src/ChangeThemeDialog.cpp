@@ -62,7 +62,7 @@ struct ChangeThemeWnd : WindowBase {
     void OnChange(VirtMouseEvent* ev = nullptr);
 };
 
-static ChangeThemeWnd* gChangeThemeWnd = nullptr;
+static SingleWindow<ChangeThemeWnd> gChangeThemeWnd;
 
 static constexpr UINT_PTR kThemePreviewTimerId = 1;
 static constexpr UINT kThemePreviewDebounceMs = 300;
@@ -71,12 +71,6 @@ static SeqStrings gDocumentColorsFollowThemeNames = "off\0smart\0legacy\0";
 ChangeThemeWnd::~ChangeThemeWnd() {
     KillPreviewTimer();
     str::Free(startThemePref);
-}
-
-static void ClearChangeThemeWnd(ChangeThemeWnd* wnd) {
-    if (gChangeThemeWnd == wnd) {
-        gChangeThemeWnd = nullptr;
-    }
 }
 
 // Put the dialog beside the main window instead of on top of it, so the page
@@ -324,14 +318,13 @@ void ShowThemeDialog(MainWindow* win, bool documentColorsFollowThemeOnly) {
     if (!HasPermission(Perm::SavePreferences)) {
         return;
     }
-    if (gChangeThemeWnd) {
-        HwndSetFocus(gChangeThemeWnd->hwnd);
+    if (gChangeThemeWnd.Get()) {
+        HwndSetFocus(gChangeThemeWnd.Get()->hwnd);
         return;
     }
     auto* wnd = new ChangeThemeWnd();
     wnd->documentColorsFollowThemeOnly = documentColorsFollowThemeOnly;
     wnd->closeOnEsc = true;
-    wnd->onDeleteScheduled = MkFunc0(ClearChangeThemeWnd, wnd);
     wnd->onClose = MkFunc1Void<WindowBase::CloseEvent*>(OnClose);
     wnd->onDestroy = MkFunc1Void<WindowBase::DestroyEvent*>(OnDestroy);
     wnd->SetFont(GetAppFont());
@@ -340,5 +333,5 @@ void ShowThemeDialog(MainWindow* win, bool documentColorsFollowThemeOnly) {
         delete wnd;
         return;
     }
-    gChangeThemeWnd = wnd;
+    gChangeThemeWnd.Set(wnd);
 }

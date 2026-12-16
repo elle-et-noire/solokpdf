@@ -63,16 +63,10 @@ struct BrightnessContrastWnd : WindowBase {
     void OnOk(VirtMouseEvent* ev = nullptr);
 };
 
-static BrightnessContrastWnd* gBrightnessContrastWnd = nullptr;
+static SingleWindow<BrightnessContrastWnd> gBrightnessContrastWnd;
 
 BrightnessContrastWnd::~BrightnessContrastWnd() {
     str::Free(filePath);
-}
-
-static void ClearBrightnessContrastWnd(BrightnessContrastWnd* wnd) {
-    if (gBrightnessContrastWnd == wnd) {
-        gBrightnessContrastWnd = nullptr;
-    }
 }
 
 WindowTab* BrightnessContrastWnd::TargetTab() {
@@ -198,13 +192,12 @@ void ShowBrightnessContrastDialog(MainWindow* win) {
     if (!IsMainWindowValidAndNotClosing(win) || !win->CurrentTab() || !win->CurrentTab()->AsFixed()) {
         return;
     }
-    if (gBrightnessContrastWnd) {
-        HwndSetFocus(gBrightnessContrastWnd->hwnd);
+    if (gBrightnessContrastWnd.Get()) {
+        HwndSetFocus(gBrightnessContrastWnd.Get()->hwnd);
         return;
     }
     auto* wnd = new BrightnessContrastWnd();
     wnd->closeOnEsc = true;
-    wnd->onDeleteScheduled = MkFunc0(ClearBrightnessContrastWnd, wnd);
     wnd->onClose = MkFunc1Void<WindowBase::CloseEvent*>(OnClose);
     wnd->onDestroy = MkFunc1Void<WindowBase::DestroyEvent*>(OnDestroy);
     wnd->SetFont(GetAppFont());
@@ -212,5 +205,5 @@ void ShowBrightnessContrastDialog(MainWindow* win) {
         delete wnd;
         return;
     }
-    gBrightnessContrastWnd = wnd;
+    gBrightnessContrastWnd.Set(wnd);
 }

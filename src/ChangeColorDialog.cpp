@@ -134,19 +134,13 @@ struct ChangeColorWnd : WindowBase {
     WindowTab* TargetTab();
 };
 
-static ChangeColorWnd* gChangeColorWnd = nullptr;
+static SingleWindow<ChangeColorWnd> gChangeColorWnd;
 
 ChangeColorWnd::~ChangeColorWnd() {
     // a window destroyed without going through Finish() still owes the caller a reply
     NotifyColorsArgs(CloseAction::Cancel);
     str::Free(filePath);
     FreePixmap(hsvPx);
-}
-
-static void ClearChangeColorWnd(ChangeColorWnd* wnd) {
-    if (gChangeColorWnd == wnd) {
-        gChangeColorWnd = nullptr;
-    }
 }
 
 static Pixmap* MakeHsvPixmap(int w, int h) {
@@ -500,7 +494,7 @@ void ChangeColorWnd::OnSwatchContext(VirtMouseEvent* ev) {
     AppendMenuW(menu, MF_STRING, kRemoveColor, CWStrTemp(Tr("Remove this color")));
     int cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, owner, nullptr);
     DestroyMenu(menu);
-    if (cmd == kRemoveColor && gChangeColorWnd == this && hwnd == owner && customColorsRevision == revision) {
+    if (cmd == kRemoveColor && gChangeColorWnd.Get() == this && hwnd == owner && customColorsRevision == revision) {
         RemoveCustom(idx);
     }
 }
@@ -994,17 +988,16 @@ void ShowChangeBackgroundColorDialog(MainWindow* win) {
     if (IsPdfDoc(win->CurrentTab())) {
         return;
     }
-    if (gChangeColorWnd) {
-        gChangeColorWnd->SetTargetBackground(win);
-        HwndSetFocus(gChangeColorWnd->hwnd);
-        EditSetFocus(gChangeColorWnd->editRgb);
-        EditSelectAll(gChangeColorWnd->editRgb);
+    if (auto* open = gChangeColorWnd.Get()) {
+        open->SetTargetBackground(win);
+        HwndSetFocus(open->hwnd);
+        EditSetFocus(open->editRgb);
+        EditSelectAll(open->editRgb);
         return;
     }
     auto* wnd = new ChangeColorWnd();
     wnd->SetTargetBackground(win);
     wnd->closeOnEsc = true;
-    wnd->onDeleteScheduled = MkFunc0(ClearChangeColorWnd, wnd);
     wnd->onClose = MkFunc1Void<WindowBase::CloseEvent*>(OnClose);
     wnd->onDestroy = MkFunc1Void<WindowBase::DestroyEvent*>(OnDestroy);
     wnd->SetFont(GetAppFont());
@@ -1013,7 +1006,7 @@ void ShowChangeBackgroundColorDialog(MainWindow* win) {
         delete wnd;
         return;
     }
-    gChangeColorWnd = wnd;
+    gChangeColorWnd.Set(wnd);
 }
 
 void ShowChangeColorsDialog(ChangeColorsArgs* args) {
@@ -1021,17 +1014,16 @@ void ShowChangeColorsDialog(ChangeColorsArgs* args) {
         delete args;
         return;
     }
-    if (gChangeColorWnd) {
-        gChangeColorWnd->SetTargetColors(args);
-        HwndSetFocus(gChangeColorWnd->hwnd);
-        EditSetFocus(gChangeColorWnd->editRgb);
-        EditSelectAll(gChangeColorWnd->editRgb);
+    if (auto* open = gChangeColorWnd.Get()) {
+        open->SetTargetColors(args);
+        HwndSetFocus(open->hwnd);
+        EditSetFocus(open->editRgb);
+        EditSelectAll(open->editRgb);
         return;
     }
     auto* wnd = new ChangeColorWnd();
     wnd->SetTargetColors(args);
     wnd->closeOnEsc = true;
-    wnd->onDeleteScheduled = MkFunc0(ClearChangeColorWnd, wnd);
     wnd->onClose = MkFunc1Void<WindowBase::CloseEvent*>(OnClose);
     wnd->onDestroy = MkFunc1Void<WindowBase::DestroyEvent*>(OnDestroy);
     wnd->SetFont(GetAppFont());
@@ -1040,7 +1032,7 @@ void ShowChangeColorsDialog(ChangeColorsArgs* args) {
         delete wnd;
         return;
     }
-    gChangeColorWnd = wnd;
+    gChangeColorWnd.Set(wnd);
 }
 
 void TabColorPicked(TabColorTarget* target, ChangeColorsArgs* args) {
