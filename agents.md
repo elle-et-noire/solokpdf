@@ -288,6 +288,15 @@ material failure in behavior, data integrity or object lifetime. Do not test
 trivial accessors, restate the implementation, or add tests solely to accompany
 a refactor.
 
+Add a new test or assertion only as a bug fix's regression test
+(`tests/issue-<number>.ts`) or when the user asks for it. A feature or behavior
+change gets none: if a spec seems worth guarding, propose it in the final report
+(the spec and why) and let the user decide.
+
+When a change breaks an existing test, make the smallest edit that keeps the
+test's original intent (e.g. compare a list regardless of order when only its
+contents matter). Do not add new checks while fixing it.
+
 Tests live in tests/ and are run with bun (e.g. `bun tests/issue-5633.ts`). Naming convention, keyed by the GitHub issue number being tested:
 
 - the test script is `tests/issue-<number>.ts`
@@ -367,7 +376,7 @@ Guidelines for test scripts:
 
 - build the app the same way cmd/build.ts does (via `buildApp`/`runStandalone` in tests/util.ts) and test the resulting out/dbg64/SumatraPDF.exe
 - if a needed external tool (e.g. MiKTeX) isn't installed, don't fail the test: print a clear message (with instructions to install it) and skip that part, returning normally so `tests/run-almost-all.ts` continues
-- a good test fails when the fix is reverted (verify this) — not just passes with the fix present
+- a regression test fails when the fix is reverted (verify this) — not just passes with the fix present
 - write ad-hoc GUI automation (driving the app via window messages, screenshots) in **Bun TypeScript, not PowerShell** — bun has FFI. Put raw Win32 wrappers in `tests/winapi.ts` and higher-level actions in `tests/win-automation.ts`; extend and reuse those rather than re-declaring FFI per script. The ad-hoc scripts themselves don't need to be checked in, but the reusable helpers in those two files do.
   - `tests/winapi.ts` = raw winapi: FFI bindings + thin wrappers + constants (enum/find windows, SendMessage/PostMessage, getWindow{Text,Rect}, sendText, `captureWindowToPng` which uses PrintWindow+GDI+ so it works on occluded/background windows).
   - `tests/win-automation.ts` = high-level actions built on winapi: `launchSumatra` (passes `-for-testing`), `waitForFrame`/`findCanvas`, `clickAt`, `pressEnter/Tab/Escape`, `typeIntoInput` / `fillFormFieldAt`, `openContextMenu`/`waitForContextMenu`, `sendCommand`.
