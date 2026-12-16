@@ -260,7 +260,7 @@ The document-tree tests exercise the defaults without environment switches.
 Other tree checks: page labels and wrapped-row navigation `toc-native-scroll`,
 row heights at different widths `issue-1139`, selection `toc-selection-visible`,
 `toc-expand-chapter`, `toc-tree-sent-click`, `issue-1841`, `issue-1998`, `issue-6167`;
-colors `toc-scrollbar-theme`, `toc-hover-colors`; UIA/MSAA and lifetime
+colors `toc-hover-colors`; UIA/MSAA and lifetime
 `ad-hoc-tree-uia` (also `--favorites`), `ad-hoc-tree-reentrant`,
 `ad-hoc-favorites-stale-uia`, `ad-hoc-tree-prototype --uia --delete-in-scroll-event`.
 Overlay scrollbars hiding and moving with their tree or the canvas:

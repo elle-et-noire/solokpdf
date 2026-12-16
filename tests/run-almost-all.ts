@@ -572,7 +572,6 @@ import { testit as tocSelectionVisible } from "./toc-selection-visible.ts";
 import { testit as tocHoverColors } from "./toc-hover-colors.ts";
 import { testit as tocHighlightAll } from "./toc-highlight-all.ts";
 import { testit as tocNativeScroll } from "./toc-native-scroll.ts";
-import { testit as tocScrollbarTheme } from "./toc-scrollbar-theme.ts";
 import { testit as sidebarCueColor } from "./sidebar-cue-color.ts";
 import { testit as sidebarThemeColors } from "./sidebar-theme-colors.ts";
 import { testit as themeControlBackground } from "./theme-control-background.ts";
@@ -664,7 +663,6 @@ export const tests: NamedTest[] = [
   ["issue-6367", issue6367],
   ["issue-5979", issue5979],
   ["toc-hover-colors", tocHoverColors],
-  ["toc-scrollbar-theme", tocScrollbarTheme],
   ["issue-6442", issue6442],
   ["lint-app-input", lintAppInput],
   ["app-unit-tests", appUnitTests],

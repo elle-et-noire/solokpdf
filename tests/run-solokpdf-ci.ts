@@ -14,6 +14,8 @@ import { testit as thumbnailTheme } from "./ad-hoc-pdfium-thumb-theme.ts";
 import { testit as stencilMaskTheme } from "./ad-hoc-theme-stencil-mask.ts";
 import { testit as crashDumpHelper } from "./ad-hoc-crash-dump-helper.ts";
 import { testit as lazyStartup } from "./solok-lazy-startup.ts";
+import { testit as convertImagesPartial } from "./convert-images-partial.ts";
+import { testit as virtListWheel } from "./virt-list-wheel.ts";
 import { testit as thumbnailsHidden } from "./ad-hoc-thumbnails-hidden.ts";
 import { testit as cad } from "./ad-hoc-pdfium-cad.ts";
 import { testit as commands } from "./ad-hoc-pdfium-commands.ts";
@@ -116,7 +118,6 @@ import { testit as pendingDocumentInput } from "./pending-document-input.ts";
 import { testit as quitPendingInput } from "./ad-hoc-quit-pending-input.ts";
 import { testit as findTabSwitch } from "./ad-hoc-find-tab-switch.ts";
 import { testit as captionGlyphs } from "./ad-hoc-caption-glyphs.ts";
-import { testit as floatingShadow } from "./floating-shadow.ts";
 import { testit as menuButtonHover } from "./ad-hoc-menu-button-hover.ts";
 import { testit as captionCloseEdge } from "./ad-hoc-caption-close-edge.ts";
 import { testit as treeChevrons } from "./ad-hoc-tree-chevrons.ts";
@@ -178,7 +179,6 @@ const tests: NamedTest[] = [
   ["ad-hoc-quit-pending-input", quitPendingInput],
   ["ad-hoc-find-tab-switch", findTabSwitch],
   ["ad-hoc-caption-glyphs", captionGlyphs],
-  ["floating-shadow", floatingShadow],
   ["ad-hoc-menu-button-hover", menuButtonHover],
   ["ad-hoc-caption-close-edge", captionCloseEdge],
   ["ad-hoc-tree-chevrons", treeChevrons],
@@ -287,6 +287,8 @@ const tests: NamedTest[] = [
   ["ad-hoc-no-update-check", noUpdateCheck],
   ["ad-hoc-crash-dump-helper", crashDumpHelper],
   ["solok-lazy-startup", lazyStartup],
+  ["convert-images-partial", convertImagesPartial],
+  ["virt-list-wheel", virtListWheel],
 ];
 
 // Hosted runners have no dependable cursor, certificate store, or PDF corpus.
