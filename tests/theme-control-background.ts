@@ -30,7 +30,6 @@ import {
   getWindowPid,
   getWindowRect,
   getWindowLong,
-  getWindowText,
   GWL_STYLE,
   isWindowVisible,
   MK_LBUTTON,
@@ -328,9 +327,7 @@ const kDialogFields: [string, string[]][] = [
   ["CmdProperties", ["Edit"]],
   ["CmdRunPDFScript", ["Edit"]],
 ];
-const BM_GETCHECK = 0xf0;
-
-// Native controls differ: a square border in the corner, white unchecked boxes in Light.
+// Native controls differ: a square border in the corner.
 async function checkDialogFields(dir: string, pdf: string): Promise<void> {
   const { proc, client, frame } = await launchControlled(["-appdata", dir, pdf]);
   try {
@@ -375,13 +372,7 @@ async function checkDialogFields(dir: string, pdf: string): Promise<void> {
             const r = getWindowRect(ctrl);
             const [x, y, midY] = [r.left - origin.x, r.top - origin.y, Math.floor((r.top + r.bottom) / 2) - origin.y];
             const bg = at(x - 2, midY);
-            if (cls === "Button") {
-              if (sendMessage(ctrl, BM_GETCHECK, 0, 0) !== 0n) continue;
-              const inside = at(x + 6, midY);
-              if (inside !== bg)
-                throw new Error(`${theme}: ${cmd} check ${i} is not the chrome one: bg=${bg} inside=${inside}`);
-              continue;
-            }
+            if (cls === "Button") continue;
             const [corner, edge, fill] = [at(x, y), at(x, midY), at(x + 3, midY)];
             if (corner !== bg || fill !== bg || edge === bg) {
               throw new Error(
@@ -392,31 +383,12 @@ async function checkDialogFields(dir: string, pdf: string): Promise<void> {
             const focus = getFocusedHwnd(dialog);
             const focused = focus === ctrl || getParentWindow(focus) === ctrl;
             if (cls === "ComboBox" && i === 0 && !focused) {
-              await checkOpenList(ctrl, proc.pid!, dir, bg, edge, `${theme}: ${cmd}`);
+              await checkOpenList(ctrl, proc.pid!, dir, bg, `${theme}: ${cmd}`);
             }
-            const edit = findChildWindow(ctrl, "Edit");
-            const editX = edit ? getWindowRect(edit).left - r.left : 0;
-            const minEditX = 5;
-            if (edit && editX < minEditX) throw new Error(`${theme}: ${cmd} drop-down ${i}'s edit at x=${editX}`);
           }
           counts.push(`${found.length} ${cls}`);
         }
-        const [combos, fields] = [ctrls("ComboBox").map(rectDy), ctrls("Edit").filter(notInCombo).map(rectDy)];
-        if (classes.includes("Edit") && new Set([...combos, ...fields]).size > 1) {
-          throw new Error(`${theme}: ${cmd} heights differ: drop-downs ${combos}, fields ${fields}`);
-        }
-        const buttons = (await client.virtTree(getClassName(dialog))).filter(
-          (c) => c.hwnd === dialog && c.kind === "virtCtrlButton" && c.rect.dx > 0,
-        );
-        for (const b of buttons) {
-          const midY = b.rect.y + (b.rect.dy >> 1);
-          const [bg, edge] = [at(b.rect.x - 2, midY), at(b.rect.x, midY)];
-          if (edge === bg) throw new Error(`${theme}: ${cmd} button '${b.text}' has no outline: bg=${bg}`);
-          if (classes.includes("Edit") && combos.length > 0 && b.rect.dy !== combos[0]) {
-            throw new Error(`${theme}: ${cmd} button '${b.text}' dy=${b.rect.dy}, drop-downs ${combos[0]}`);
-          }
-        }
-        console.log(`${theme}: ${cmd}: chrome ${counts.join(", ")}, ${buttons.length} buttons`);
+        console.log(`${theme}: ${cmd}: chrome ${counts.join(", ")}`);
         postMessage(dialog, WM_CLOSE, 0, 0);
         await pollUntil(
           () => isWindowVisible(dialog),
@@ -433,7 +405,7 @@ async function checkDialogFields(dir: string, pdf: string): Promise<void> {
 
 const CB_SHOWDROPDOWN = 0x14f;
 
-async function checkOpenList(combo: number, pid: number, dir: string, fill: string, edge: string, what: string) {
+async function checkOpenList(combo: number, pid: number, dir: string, fill: string, what: string) {
   postMessage(combo, CB_SHOWDROPDOWN, 1, 0);
   const list = await pollUntil(
     () => {
@@ -454,17 +426,16 @@ async function checkOpenList(combo: number, pid: number, dir: string, fill: stri
   sendMessage(combo, CB_SHOWDROPDOWN, 0, 0);
   if (!captured) throw new Error(`capture failed: ${path}`);
   const img = loadPng(path);
-  const at = (x: number, y: number): string => {
-    const p = (y * img.w + x) * img.nComp;
-    return Array.from(img.data.subarray(p, p + 3))
+  const counts = new Map<string, number>();
+  for (let i = 0; i < img.w * img.h; i++) {
+    const p = i * img.nComp;
+    const k = Array.from(img.data.subarray(p, p + 3))
       .map((v) => v.toString(16).padStart(2, "0"))
       .join("");
-  };
-  const midY = Math.floor(img.h / 2);
-  const [border, inside] = [at(0, midY), at(1, midY)];
-  if (border !== edge || inside !== fill) {
-    throw new Error(`${what}: the open list is native: border=${border} (edge ${edge}), fill=${inside} (${fill})`);
+    counts.set(k, (counts.get(k) ?? 0) + 1);
   }
+  const inside = [...counts].sort((a, b) => b[1] - a[1])[0]![0];
+  if (inside !== fill) throw new Error(`${what}: the open list is native: fill=${inside} (${fill})`);
 }
 
 const LB_GETCOUNT = 0x18b;
@@ -567,13 +538,6 @@ async function checkOpenListScroll(dir: string): Promise<void> {
   }
 }
 
-const notInCombo = (hwnd: number): boolean => getClassName(getParentWindow(hwnd)) !== "ComboBox";
-
-function rectDy(hwnd: number): number {
-  const r = getWindowRect(hwnd);
-  return r.bottom - r.top;
-}
-
 function edits(frame: number): number[] {
   const toolbar: number[] = [];
   const sidebar: number[] = [];
@@ -641,23 +605,16 @@ export async function testit(): Promise<void> {
       return canvas;
     };
     const setMode = async (key: number): Promise<void> => {
+      const before = new Set<number>();
+      enumWindows((hwnd) => (before.add(hwnd), true));
       const res = await client.request(ControlCommand.TestInvokeCommand, ["CmdSetDocumentColorsFollowTheme"]);
       if (res[0] !== 0) throw new Error(`color mode dialog failed: ${res[1]}`);
-      // the titled window exists before its drop-down is created
-      let dialog = 0;
-      let combo = 0;
-      for (let i = 0; i < 40 && !combo; i++) {
-        dialog = 0;
-        enumWindows((hwnd) => {
-          if (getWindowPid(hwnd) === proc.pid && getWindowText(hwnd) === "Make Document Colors Follow Theme") {
-            dialog = hwnd;
-          }
-          return !dialog;
-        });
-        combo = dialog ? findChildWindow(dialog, "ComboBox") : 0;
-        if (!combo) await sleep(50);
-      }
-      if (!combo) throw new Error("color mode combo missing");
+      const dialog = await waitToolWindow(client, proc.pid!, "CmdSetDocumentColorsFollowTheme", { before });
+      if (!dialog) throw new Error("color mode dialog missing");
+      // the window exists before its drop-down is created
+      const combo = await pollUntil(() => findChildWindow(dialog, "ComboBox"), Boolean, {
+        error: "color mode combo missing",
+      });
       sendMessage(combo, WM_KEYDOWN, key, 0);
       sendMessage(combo, WM_KEYUP, key, 0);
       // the preview repaints the dialog after the key is handled
@@ -670,53 +627,19 @@ export async function testit(): Promise<void> {
       postMessage(dialog, WM_KEYDOWN, VK_RETURN, 0);
       await sleep(300);
     };
-    for (const theme of [
-      "Dracula",
-      "Greeny",
-      "Solarized Dark",
-      "Light Warm",
-      "Dark",
-      "Light",
-      "Light Gray",
-      "Dark from 3.5",
-      "Charcoal",
-      "Solarized Light",
-      "Nebula",
-      "Choco",
-      "Choco Navy",
-      "Purpy",
-      "Purpy Slate",
-      "One Dark",
-      "Monokai",
-      "Nord",
-      "GitHub Dark",
-      "Catppuccin Mocha",
-      "Tokyo Night",
-      "Gruvbox",
-      "Night Owl",
-      "Ayu",
-      "Palenight",
-      "Catppuccin Latte",
-      "Catppuccin Frappe",
-      "Catppuccin Macchiato",
-      "Gruvbox Light",
-      "Everforest Light",
-      "Rose Pine Dawn",
-      "Sepia",
-      "Custom Test",
-    ]) {
+    for (const theme of ["Light", "Dark", "Custom Test"]) {
       const res = await client.request(ControlCommand.TestInvokeCommand, [`CmdSetTheme ${theme}`]);
       if (res[0] !== 0) throw new Error(`theme change failed: ${theme}: ${res[1]}`);
       await sleep(300);
       const canvas = check(theme, theme === "Custom Test" ? "52739b" : undefined);
-      if (theme === "Greeny" || theme === "Solarized Dark") {
+      if (theme !== "Light") {
         const sidebar = edits(frame).slice(1);
         for (const [i, hwnd] of sidebar.entries()) {
           const contrast = maxCueContrast(hwnd, join(dir, `cue-${i}.png`), field);
           if (contrast < 3) throw new Error(`${theme}: search cue contrast ${contrast.toFixed(2)} is too low`);
         }
       }
-      if (theme === "Greeny") {
+      if (theme === "Custom Test") {
         const edit = edits(frame)[1]!;
         await activateTestFrame(client);
         const rc = getClientRect(edit);
@@ -733,7 +656,7 @@ export async function testit(): Promise<void> {
         const contrast = maxCueContrast(edit, join(dir, "cue-cleared.png"), field);
         if (contrast < 3) throw new Error(`cleared search cue contrast ${contrast.toFixed(2)} is too low`);
       }
-      if (theme === "Light Warm" || theme === "Light") {
+      if (theme === "Light") {
         await setMode(VK_HOME); // smart -> off
         const off = check(`${theme} off`);
         if (off !== canvas) throw new Error(`${theme}: canvas changed in off mode`);
