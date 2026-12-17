@@ -5611,7 +5611,17 @@ void OnAIChatToggle(MainWindow* win, int providerId) {
     SetPanelProvider(win, providerId);
     EnsureWebViewReady(win);
     auto* chat = CurrentChat(win);
-    if (chat && chat->provider != providerId) {
+    if (IsUnsentChat(chat) && chat->provider != providerId) {
+        Str workingDir;
+        if (!path::IsSame(chat->workingDir, ChatDirectoryTemp(chat->conversationId))) {
+            workingDir = str::DupTemp(chat->workingDir);
+        }
+        // Release the old conversation first so the new one picks up its draft.
+        win->aiChatConversation = nullptr;
+        DropUnsentChat(chat);
+        chat = NewConversation(providerId);
+        if (workingDir) str::ReplaceWithCopy(&chat->workingDir, workingDir);
+    } else if (chat && chat->provider != providerId) {
         chat = nullptr;
         for (int i = len(gChatConversations) - 1; i >= 0; i--) {
             if (gChatConversations[i]->provider != providerId || gChatConversations[i]->archived ||
