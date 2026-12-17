@@ -67,6 +67,7 @@ SolokPDF Win32 版のエンジンの役割分担、文書の所有権、互換�
 | [ADR-058 サイドバーの空の一覧に状態を表示する](058-show-sidebar-list-status.md)                                | Accepted   |
 | [ADR-059 読書資料をノートアプリへ渡す](059-export-reading-material.md)                                         | Accepted   |
 | [ADR-060 AI Chat の本文は会話を開くときに読む](060-load-chat-history-on-demand.md)                             | Accepted   |
+| [ADR-061 UI の字間を調整できるようにする](061-adjust-ui-letter-spacing.md)                                     | Proposed   |
 
 既存判断の根拠、見送り理由、検証結果と残件は[設計判断の棚卸し](inventory.md)を参照してください。
 

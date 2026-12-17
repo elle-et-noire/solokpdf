@@ -1301,7 +1301,7 @@ void HomePageOnDpiChanged(MainWindow* win, int dpi) {
     }
     if (win->homeSearch) {
         int fontSize = DpiScaleByDpi(dpi, 14);
-        win->homeSearch->SetFont(GetUserGuiFont(StrL("MS Shell Dlg"), fontSize));
+        win->homeSearch->SetFont(GetUserGuiFont(UiFontName(StrL("Segoe UI")), fontSize));
         int margin = DpiScaleByDpi(dpi, 6);
         EditSetMargins(win->homeSearch, margin, margin);
     }

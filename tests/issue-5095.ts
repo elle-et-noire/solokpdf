@@ -50,7 +50,8 @@ const DEFAULT_LAYOUT =
 
 // SolokPDF's: three groups, pushed apart by Spacer (ADR-029)
 const SOLOK_LAYOUT =
-  "CmdToggleSidebar | CmdZoomOut CmdZoomIn CmdToggleZoom | PageView CmdToggleTrimEmptyMargins CmdToggleReadAloud | " +
+  "CmdToggleSidebar | CmdZoomOut ZoomField CmdZoomIn CmdZoomFitPage CmdZoomFitWidth | " +
+  "PageView CmdToggleTrimEmptyMargins CmdToggleReadAloud | " +
   "CmdGoToPrevPage CmdGoToNextPage PageInfo | CmdNavigateBack CmdNavigateForward Spacer Spacer " +
   "CmdOpenFile CmdPrint CmdShowInFolder CmdProperties | CmdFindFirst CmdCommandPalette CmdToggleAIChat";
 

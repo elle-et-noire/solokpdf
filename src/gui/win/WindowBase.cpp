@@ -914,6 +914,7 @@ bool WindowBase::TabNavigate(bool backwards) {
     }
     TabStop& ts = stops[idx];
     if (ts.vwnd) {
+        if (vroot) vroot->SetFocusCue(VirtFocusCue::Keyboard);
         SetFocusTo(ts.vwnd);
     } else {
         if (vroot) {

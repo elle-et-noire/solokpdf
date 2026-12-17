@@ -962,6 +962,16 @@ void VirtRoot::SetFocus(VirtCtrl* w) {
     NotifyUiaFocus();
 }
 
+bool VirtCtrl::ShowsKeyboardFocus() const {
+    return HasFlag(vwfFocused) && (!root || root->focusCue == VirtFocusCue::Keyboard);
+}
+
+void VirtRoot::SetFocusCue(VirtFocusCue cue) {
+    if (focusCue == cue) return;
+    focusCue = cue;
+    if (focused) focused->Invalidate();
+}
+
 void VirtRoot::NotifyUiaFocus() {
     if (::GetFocus() == hwnd) {
         NotifyVirtUia(focused, VirtUiaChange::Focus);
@@ -1044,6 +1054,7 @@ bool VirtRoot::TabNavigate(bool backwards) {
             idx = 0;
         }
     }
+    SetFocusCue(VirtFocusCue::Keyboard);
     SetFocus(all[idx]);
     HwndSetFocusForce(hwnd);
     return true;
@@ -1172,6 +1183,7 @@ static bool HwndTakesFocus(HWND hwnd) {
 // press a virtual control (mouse down, or a DBLCLK that is really a second click)
 static bool BeginVirtPress(VirtRoot* root, VirtCtrl* target, Point ptWindow, Point ptLocal, int button, WPARAM wp = 0) {
     root->ClearPressed();
+    root->SetFocusCue(VirtFocusCue::Hidden);
     HWND hwnd = root->hwnd;
     if (target->HasFlag(vwfFocusable) && !target->HasFlag(vwfNoMouseFocus)) {
         // virtual controls have no HWND. Keys go to whoever has Win32
@@ -1445,6 +1457,9 @@ bool VirtRoot::OnMessage(UINT msg, WPARAM wp, LPARAM lp, LRESULT& res) {
             }
             if (!focused) {
                 return false;
+            }
+            if (!isCtrl && !isAlt && (vk == VK_RETURN || vk == VK_SPACE || (vk >= VK_PRIOR && vk <= VK_DOWN))) {
+                SetFocusCue(VirtFocusCue::Keyboard);
             }
             VirtKeyEvent ev;
             ev.vkey = vk;
@@ -2408,7 +2423,7 @@ void VirtListBox::Paint(VirtPaintCtx& ctx) {
 
     // dashed outline while the list has the keys (annotations list, find
     // results, command palette, …)
-    if (isFocused && showFocusRing) {
+    if (showFocusRing && ShowsKeyboardFocus()) {
         Rect ring = ctx.bounds;
         ring.SubTB(1, 1);
         ring.SubLR(1, 1);
@@ -3200,7 +3215,7 @@ void VirtButton::Paint(VirtPaintCtx& ctx) {
         CtrlLook look;
         look.hover = isEnabled && HasFlag(vwfHovered);
         look.pressed = isEnabled && HasFlag(vwfPressed);
-        look.focused = HasFlag(vwfFocused);
+        look.focused = ShowsKeyboardFocus();
         look.focusStyle = ctrlFocus;
         look.disabled = !isEnabled;
         CtrlRole role = ctrlButton == CtrlButton::Primary ? CtrlRole::PrimaryButton : CtrlRole::Button;
@@ -3239,7 +3254,7 @@ void VirtButton::Paint(VirtPaintCtx& ctx) {
     Color textCol = TextColor(bg);
     PaintText(c2, textCol);
 
-    if (HasFlag(vwfFocused)) {
+    if (ShowsKeyboardFocus()) {
         // focus ring, just inside the border
         Rect b = ctx.bounds;
         b.SubTB(2, 2);
@@ -3399,7 +3414,7 @@ void VirtIconButton::Paint(VirtPaintCtx& ctx) {
         PlatformFont* font = GetPlatformFont(StrL("Segoe UI"), pt, PlatformFontStyle::Regular);
         ctx.gfx->DrawText(StrL("\xE2\x96\xBE"), drop, gfxTextCenter | gfxTextVCenter, font, col);
     }
-    if (enabled && HasFlag(vwfFocused)) {
+    if (enabled && ShowsKeyboardFocus()) {
         Color col = GetColor(showsSelected || showsHover ? kColIconBtnFocusSelected : kColIconBtnFocus);
         DrawSelectionOutline(ctx.gfx, hiRect, highlightRadius, DpiScale(2), col);
     }
@@ -3806,7 +3821,7 @@ void VirtSlider::Paint(VirtPaintCtx& ctx) {
     bool hot = HasFlag(vwfHovered) || HasFlag(vwfPressed);
     Color thumb = GetColor(hot ? kColSliderThumbHover : kColSliderThumb);
     int d = r * 2;
-    if (HasFlag(vwfFocused)) {
+    if (ShowsKeyboardFocus()) {
         // focus: a halo around the thumb
         Rect halo = ThumbHaloRectLocal();
         halo.x += ctx.bounds.x;

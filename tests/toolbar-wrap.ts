@@ -44,7 +44,7 @@ import {
 } from "./winapi.ts";
 
 // wide enough for one row with every annotation tool at 125%, and too narrow for it
-const kWideDx = 1400;
+const kWideDx = 1560;
 const kNarrowDx = 430;
 const kScalePercent = 125;
 const kMinWidthScale = 200;
@@ -89,7 +89,7 @@ function checkGroupedLayout(raw: string, hwnd: number): void {
   const want = JSON.stringify({ grouped: 1, row: wantFill + scale(4), fill: wantFill, icon: wantIcon });
   if (got !== want) throw new Error(`toolbar metrics at ${dpi} dpi: ${got}, want ${want}`);
 
-  const names = ["CmdToggleSidebar", "CmdZoomOut", "CmdZoomIn", "CmdToggleZoom", "CmdGoToPrevPage"];
+  const names = ["CmdToggleSidebar", "CmdZoomOut", "CmdZoomIn", "CmdZoomFitPage", "CmdZoomFitWidth", "CmdGoToPrevPage"];
   names.push("CmdGoToNextPage", "CmdOpenFile", "CmdPrint", "CmdShowInFolder", "CmdProperties", "CmdFindFirst");
   const rects = new Map<string, Rect>();
   for (const name of names) {

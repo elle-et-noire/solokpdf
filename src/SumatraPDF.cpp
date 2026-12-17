@@ -7998,6 +7998,7 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
     }
 
     dh.End();
+    UpdateToolbarZoomText(win);
     SigBarSetVisible(win, showSigBar);
     if (showSigBar) {
         SigBarUpdate(win);
@@ -9076,6 +9077,11 @@ void AdvanceFocus(MainWindow* win, int direction) {
     }
     if (hasToolbar && win->pageEdit) {
         VecAppend(ring, FrameFocusStop{win->pageEdit->hwnd});
+    }
+    if (hasToolbar && win->toolbarVirt) {
+        for (auto* edit : win->toolbarVirt->zoomEdits) {
+            if (IsWindowVisible(edit->hwnd)) VecAppend(ring, FrameFocusStop{edit->hwnd});
+        }
     }
     // note: the find edit is no longer in the toolbar tab order; it lives in the
     // floating findBar and is reached via Ctrl+F / the search toolbar icon

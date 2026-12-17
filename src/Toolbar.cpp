@@ -811,8 +811,8 @@ void ShowOrHideToolbar(MainWindow* win) {
     }
     if (!show && !overlay) {
         // Move the focus out of the toolbar
-        if ((win->findEdit && win->findEdit->IsFocused()) || (win->pageEdit && win->pageEdit->IsFocused()) ||
-            (win->chapterEdit && win->chapterEdit->IsFocused())) {
+        if (IsChild(win->hwndToolbar, GetFocus()) || (win->findEdit && win->findEdit->IsFocused()) ||
+            (win->pageEdit && win->pageEdit->IsFocused()) || (win->chapterEdit && win->chapterEdit->IsFocused())) {
             ToolbarFocusFrame(win);
         }
         if (win->hwndToolbar) {
@@ -840,7 +840,22 @@ void UpdateFindbox(MainWindow* win) {
 
 static void UpdateZoomHoverDropdown(MainWindow* win);
 
+void UpdateToolbarZoomText(MainWindow* win) {
+    auto* tb = win->toolbarVirt;
+    if (!tb || len(tb->zoomEdits) == 0) return;
+    Str text;
+    if (win->IsDocLoaded()) {
+        float zoom = win->ctrl->GetZoomVirtual();
+        text = zoom > 0 ? ZoomLevelStrExact(zoom) : ZoomLevelStr(win->ctrl->GetZoomVirtual(true));
+    }
+    for (auto* edit : tb->zoomEdits) {
+        if (edit->IsEnabled() != win->IsDocLoaded()) edit->SetIsEnabled(win->IsDocLoaded());
+        if (!edit->IsFocused() && !str::Eq(edit->GetTextTemp(), text)) edit->SetText(text);
+    }
+}
+
 void UpdateToolbarState(MainWindow* win) {
+    UpdateToolbarZoomText(win);
     if (!win->IsDocLoaded()) {
         return;
     }
@@ -848,6 +863,8 @@ void UpdateToolbarState(MainWindow* win) {
     UpdateZoomHoverDropdown(win);
     DisplayMode dm = win->ctrl->GetDisplayMode();
     float zoomVirtual = win->ctrl->GetZoomVirtual();
+    SetToolbarButtonCheckedState(win, CmdZoomFitPage, zoomVirtual == kZoomFitPage);
+    SetToolbarButtonCheckedState(win, CmdZoomFitWidth, zoomVirtual == kZoomFitWidth);
     {
         bool isChecked = dm == DisplayMode::Continuous && zoomVirtual == kZoomFitWidth;
         SetToolbarButtonCheckedState(win, CmdZoomFitWidthAndContinuous, isChecked);
@@ -862,6 +879,7 @@ void UpdateToolbarState(MainWindow* win) {
 }
 
 void UpdateToolbarPageText(MainWindow* win, int pageCount, bool updateOnly) {
+    UpdateToolbarZoomText(win);
     VirtHost* host = ToolbarHost(win);
     if (!host) {
         return;
@@ -1048,6 +1066,7 @@ static void RefreshToolbarIcons(MainWindow* win) {
         tb->chapterTotal->SetColor(kColText, TbTextColor());
     }
     ApplyCtrlColors(win->chapterEdit);
+    for (auto* edit : tb->zoomEdits) ApplyCtrlColors(edit);
 }
 
 void UpdateToolbarAfterThemeChange(MainWindow* win) {
@@ -2970,6 +2989,27 @@ static VirtCtrl* MakeToolbarGroupGap(ToolbarVirt* tb) {
 
 static Edit* ToolbarCreateLocationEdit(MainWindow* win, PlatformFont* font);
 
+struct ToolbarZoomField : VirtCtrl {
+    MainWindow* win = nullptr;
+    Edit edit;
+
+    void Create(MainWindow*, PlatformFont*);
+    void OnChar(Edit::CharEvent*);
+    Size GetIdealSize() override { return edit.GetIdealSize(); }
+    void SetBounds(Rect r) override {
+        VirtCtrl::SetBounds(r);
+        if (edit.hwnd) edit.SetBounds(r);
+    }
+    void SetVisibility(Visibility v) override {
+        VirtCtrl::SetVisibility(v);
+        if (edit.hwnd) edit.SetVisibility(v);
+    }
+    void ScaleForDpi(int fromDpi, int toDpi) override {
+        VirtCtrl::ScaleForDpi(fromDpi, toDpi);
+        if (edit.hwnd) edit.ScaleForDpi(fromDpi, toDpi);
+    }
+};
+
 //--- the annotation tools in the button row (ADR-027)
 
 // By how soon they're needed (ADR-013): Save ends the session (ADR-002), then
@@ -3086,6 +3126,8 @@ static const YieldPair kWideButtons[] = {
 // row too; the page box and search stay. The sidebar toggle closes an open
 // sidebar, so it goes last, after the page arrows (ADR-029)
 static const YieldPair kYieldGrouped[] = {
+    {CmdZoomFitPage, CmdZoomFitWidth},
+    {ZoomFieldId, 0},
     {CmdShowInFolder, CmdProperties},
     {CmdPrint, 0},
     {CmdOpenFile, 0},
@@ -3472,7 +3514,9 @@ static void ShowToolbarMore(MainWindow* win) {
         }
         const ToolbarButtonInfo& button = GetToolbarButtonInfoByIdx(i);
         Str text = button.isCustom ? button.toolTip : trans::GetTranslation(button.toolTip);
-        if (w->id == PageViewMenuId) {
+        if (w->id == ZoomFieldId) {
+            AddOverflowAction(menu, CmdZoomCustom, Tr("Custom Zoom..."), win->IsDocLoaded(), false);
+        } else if (w->id == PageViewMenuId) {
             Vec<ToolbarHoverMenuItem> items;
             CollectPageViewItems(win, items);
             HMENU view = CreatePopupMenu();
@@ -3534,6 +3578,7 @@ static void BuildToolbarLayout(MainWindow* win) {
     tb->pageLabel2 = nullptr;
     tb->pageTotal = nullptr;
     tb->chapterTotal = nullptr;
+    VecReset(tb->zoomEdits);
     win->pageEdit = nullptr;
     win->chapterEdit = nullptr;
 
@@ -3636,6 +3681,14 @@ static void BuildToolbarLayout(MainWindow* win) {
         const ToolbarButtonInfo& bi = GetToolbarButtonInfoByIdx(i);
         VirtCtrl* w = nullptr;
         bool noTranslate = bi.isCustom;
+        if (bi.cmdId == ZoomFieldId) {
+            auto* field = new ToolbarZoomField();
+            field->Create(win, tb->platformFont);
+            if (field->edit.hwnd) VecAppend(tb->zoomEdits, &field->edit);
+            VecAppend(tb->items, (VirtCtrl*)field);
+            box->AddChild(field);
+            continue;
+        }
         if (bi.cmdId == PageInfoId) {
             auto* label = new VirtText(Tr("Page:"), tb->platformFont);
             label->isRtl = box->rtl;
@@ -3815,7 +3868,7 @@ void CreateToolbar(MainWindow* win) {
     if (newSize > maxFontSize) {
         newSize = maxFontSize;
     }
-    tb->platformFont = GetUserGuiFont({}, newSize);
+    tb->platformFont = GetUserGuiFont(UiFontName({}), newSize);
     win->toolbarVirt = tb;
     win->hwndToolbar = host->native;
     WatchWindowTheme(host->native, MkFunc0(UpdateToolbarAfterThemeChange, win));
@@ -3840,6 +3893,7 @@ void CreateToolbar(MainWindow* win) {
     }
     UpdateToolbarFindText(win);
     ToolbarUpdateStateForWindow(win, true);
+    UpdateToolbarState(win);
 }
 
 void DestroyToolbar(MainWindow* win) {
@@ -4026,6 +4080,50 @@ static Edit* ToolbarCreateLocationEdit(MainWindow* win, PlatformFont* font) {
     e->SetMaxWidthChars(6);
     e->onChar = MkFunc1(OnLocationEditChar, win);
     return e;
+}
+
+void ToolbarZoomField::Create(MainWindow* window, PlatformFont* font) {
+    win = window;
+    id = ZoomFieldId;
+    Edit::CreateArgs args;
+    args.parent = win->hwndToolbar;
+    args.font = font;
+    args.ctrlSurface = CtrlSurface::Chrome;
+    args.alignRight = true;
+    args.selectAllOnFocus = true;
+    args.centerTextVert = true;
+    if (!edit.Create(args)) return;
+    edit.mapRtlX = true;
+    edit.SetIdealWidthChars(7);
+    edit.SetMaxWidthChars(7);
+    edit.onChar = MkMethod1<ToolbarZoomField, Edit::CharEvent*, &ToolbarZoomField::OnChar>(this);
+    edit.onKillFocus = MkFunc0(UpdateToolbarZoomText, win);
+    HwndSetUiaName(edit.hwnd, Tr("Zoom"));
+}
+
+void ToolbarZoomField::OnChar(Edit::CharEvent* ev) {
+    Key key = (Key)ev->c;
+    if (key != Key::Enter && key != Key::Escape && key != Key::Tab) return;
+    ev->didHandle = true;
+    if (key == Key::Tab) {
+        AdvanceFocus(win);
+        return;
+    }
+    if (key == Key::Enter && win->IsDocLoaded()) {
+        Str text = edit.GetTextTemp();
+        str::TrimWsBoth(text);
+        str::TrimSuffix(text, StrL("%"));
+        str::TrimWsBoth(text);
+        float zoom = 0;
+        if (str::IsNull(str::Parse(text, "%f%$", &zoom)) || !isfinite(zoom) || zoom <= 0) {
+            EditSelectAll(&edit);
+            return;
+        }
+        SmartZoom(win, limitValue(zoom, kZoomMin, kZoomMax), nullptr, true);
+    }
+    ToolbarFocusFrame(win);
+    UpdateToolbarZoomText(win);
+    UpdateOverlayToolbarForMouse(win);
 }
 
 // no document: the find edit does nothing, so don't offer a text cursor

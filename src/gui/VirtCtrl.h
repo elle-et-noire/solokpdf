@@ -199,6 +199,7 @@ struct VirtCtrl : ILayout {
     void ScaleForDpi(int fromDpi, int toDpi) override;
 
     virtual Size GetIdealSize();
+    bool ShowsKeyboardFocus() const;
 
     virtual void Paint(VirtPaintCtx&);
     virtual void PaintChildren(VirtPaintCtx&);
@@ -335,6 +336,11 @@ bool VirtTreeOnMessage(HWND, VirtRoot*, UINT, WPARAM, LPARAM, LRESULT&);
 // input. They are the top-level virtual nodes of the window's layout tree, so
 // there can be any number of them - a VBox of an Edit and two VirtTexts leaves
 // two - and they are not owned here; the layout tree owns them
+enum class VirtFocusCue {
+    Hidden,
+    Keyboard
+};
+
 struct VirtRoot {
     HWND hwnd = nullptr;
     GfxDoubleBuffer* gfxBuf = nullptr;
@@ -349,6 +355,7 @@ struct VirtRoot {
     VirtCtrl* hovered = nullptr;
     VirtCtrl* captured = nullptr;
     VirtCtrl* focused = nullptr;
+    VirtFocusCue focusCue = VirtFocusCue::Hidden;
     VirtCtrl* pressed = nullptr;
     Tooltip* tooltip = nullptr;
     VirtCtrl* tooltipWnd = nullptr; // control the tip is currently showing for
@@ -381,6 +388,7 @@ struct VirtRoot {
     void UpdateTooltip(Point ptWindow);
     void HideTooltip();
     void SetFocus(VirtCtrl*);
+    void SetFocusCue(VirtFocusCue);
     void NotifyUiaFocus();
     bool TabNavigate(bool backwards);
     void SetCapture(VirtCtrl*);

@@ -1874,6 +1874,7 @@ bool AdvancedSettingsWnd::HandleTabKey(bool backwards) {
         SetFocusTo(editStops[next]);
         EditSelectAll(editStops[next]);
     } else {
+        if (vroot) vroot->SetFocusCue(VirtFocusCue::Keyboard);
         SetFocusTo(virtStops[next]);
     }
     rowList->Invalidate();

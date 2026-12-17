@@ -33,6 +33,7 @@ constexpr int PageViewMenuId = (int)CmdLast + 19;
 constexpr int ToolbarGroupId = (int)CmdLast + 20;
 // the annotation tools' color button: the color of the tool in use (ADR-029)
 constexpr int AnnotColorMenuId = (int)CmdLast + 21;
+constexpr int ZoomFieldId = (int)CmdLast + 22;
 
 Color TbBgColor();
 Color TbTextColor();

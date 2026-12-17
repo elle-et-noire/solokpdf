@@ -486,8 +486,10 @@ static ToolbarButtonInfo gSolokToolbarButtons[] = {
     {gIconSidebar, CmdToggleSidebar, TrN("Sidebar")},
     {nullptr, 0, {}},
     {gIconZoomOut, CmdZoomOut, TrN("Zoom Out")},
+    {nullptr, ZoomFieldId, TrN("Zoom")},
     {gIconZoomIn, CmdZoomIn, TrN("Zoom In")},
-    {gIconZoomToggle, CmdToggleZoom, TrN("Toggle Zoom")},
+    {gIconLayoutSinglePage, CmdZoomFitPage, TrN("Fit Page")},
+    {gIconLayoutContinuous, CmdZoomFitWidth, TrN("Fit Width")},
     {nullptr, 0, {}},
     {gIconPageView, PageViewMenuId, TrN("Page View")},
     {gIconTrimMargins, CmdToggleTrimEmptyMargins, TrN("Trim Empty Margins")},
@@ -514,6 +516,9 @@ static ToolbarButtonInfo gSolokToolbarButtons[] = {
 
 // built-in buttons that are only on the toolbar when ToolbarCustomLayout lists them
 static ToolbarButtonInfo gOptionalToolbarButtons[] = {
+#if defined(SOLOKPDF_PDFIUM)
+    {gIconZoomToggle, CmdToggleZoom, TrN("Toggle Zoom")},
+#endif
     {gIconChapterPrev, CmdGoToPrevChapter, TrN("Previous Chapter")},
     {gIconChapterNext, CmdGoToNextChapter, TrN("Next Chapter")},
 };
@@ -530,6 +535,8 @@ static Str BuiltInToolbarId(int cmd) {
             return StrL("Spacer");
         case PageViewMenuId:
             return StrL("PageView");
+        case ZoomFieldId:
+            return StrL("ZoomField");
         default:
             return GetCommandName(cmd);
     }
@@ -805,6 +812,7 @@ bool IsCmdAvailable(MainWindow* win, int cmdId, AppCommandCtx* ctx) {
             return TtsIsAvailable() && gSettings->toolbarShowReadAloud;
         case PageViewMenuId:
             return !IsBrowserDocController(win->ctrl);
+        case ZoomFieldId:
         case PageInfoId:
         case ToolbarGroupId:
             return true;
@@ -830,6 +838,8 @@ bool IsCmdEnabled(MainWindow* win, int cmdId, AppCommandCtx* ctx) {
         case PageInfoId:
         case ToolbarGroupId:
             return true;
+        case ZoomFieldId:
+            return win->IsDocLoaded();
         case PageViewMenuId:
             return win->IsDocLoaded() && !IsBrowserDocController(win->ctrl);
     }

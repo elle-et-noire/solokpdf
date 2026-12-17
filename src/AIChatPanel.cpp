@@ -4215,6 +4215,7 @@ void FocusAIChatVirt(MainWindow* win, VirtCtrl* w) {
         for (auto* b : row->opts) inRow |= w == b;
         if (inRow) ShowChatSourceRow(row);
     }
+    if (w) win->aiChatRoot->SetFocusCue(VirtFocusCue::Keyboard);
     win->aiChatRoot->SetFocus(w);
     if (w) HwndSetFocus(win->hwndAiChatBox);
 }
@@ -5178,7 +5179,6 @@ void CreateAIChatPanel(MainWindow* win) {
     win->aiChatEditLabel->SetIsVisible(false);
     auto details = [](MainWindow* win) { HwndSendCommand(win->hwndFrame, CmdAIChatDetails); };
     win->aiChatDetailsBtn = NewChatButton(StrL("Details…"), MkFunc0(+details, win));
-    win->aiChatDetailsBtn->SetFlag(vwfNoMouseFocus, true);
     win->aiChatActionBtn = NewChatButton(StrL("Send"), MkFunc0(RunChatAction, win));
     win->aiChatActionBtn->SetFlag(vwfNoMouseFocus, true);
     win->aiChatActionBtn->SetUiaName(StrL("Send"));

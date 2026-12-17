@@ -170,6 +170,7 @@ struct ToolbarVirt {
     VirtText* pageLabel2 = nullptr; // "Page:" before pageEdit, only for HasChapters() docs
     VirtText* pageTotal = nullptr;
     VirtText* chapterTotal = nullptr; // only for HasChapters() docs
+    Vec<Edit*> zoomEdits;
     PlatformFont* platformFont = nullptr;
     int iconSize = 0;
     int rowDy = 0;
@@ -198,6 +199,7 @@ VirtCtrl* ToolbarItemFromPoint(MainWindow*, Point);
 
 void ToolbarSetNativeHooks(MainWindow*, VirtHost*);
 void ToolbarUpdateFindEditCursor(MainWindow*);
+void UpdateToolbarZoomText(MainWindow*);
 Rect ToolbarCanvasRectInFrame(MainWindow*);
 Point ToolbarScreenToFrame(MainWindow*, Point);
 void ToolbarRepaintUncovered(MainWindow*, Rect rInFrame);
