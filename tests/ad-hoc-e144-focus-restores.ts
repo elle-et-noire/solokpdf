@@ -29,12 +29,15 @@ import { makeChmPages } from "./chm-fixture.ts";
 import { getTestClipboardText } from "./test-clipboard.ts";
 import { cmdId, pollUntil, runStandalone, SETTINGS_FILE, tmpPath } from "./util.ts";
 import {
+  enumChildWindows,
   enumWindows,
+  getClassName,
   sendCopyDataW,
   VK_DOWN,
   VK_ESCAPE,
   WM_KEYDOWN,
   getControlText,
+  isWindowVisible,
   getWindowPid,
   getWindowText,
   packCoords,
@@ -46,7 +49,6 @@ import {
   WM_CLOSE,
   WM_COMMAND,
   findChildWindow,
-  findVisibleChildWindow,
   getClientRect,
 } from "./winapi.ts";
 import {
@@ -259,7 +261,14 @@ export async function testit(): Promise<void> {
         await minimizeFrame(client, "restore");
       }
       checkAway(await settled(client), "restored");
-      const pageBox = findVisibleChildWindow(findChildWindow(frame, TOOLBAR_CLASS), "Edit");
+      const toolbar = findChildWindow(frame, TOOLBAR_CLASS);
+      check(toolbar !== 0, "no toolbar");
+      let pageBox = 0;
+      enumChildWindows(toolbar, (hwnd) => {
+        if (!isWindowVisible(hwnd) || getClassName(hwnd) !== "Edit" || !/^\d+$/.test(getControlText(hwnd))) return true;
+        pageBox = hwnd;
+        return false;
+      });
       check(pageBox !== 0, "no page box");
       await activatingClick(client, pageBox, 4, Math.floor(getClientRect(pageBox).bottom / 2));
       const res = await settled(client);

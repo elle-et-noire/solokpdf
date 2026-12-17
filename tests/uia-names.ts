@@ -27,6 +27,7 @@ import {
   activateTestFrame,
   killAndWait,
   launchControlled,
+  openFavoritesSearch,
   pressKey,
   sendCommandSync,
   waitToolWindow,
@@ -242,8 +243,9 @@ async function checkSidebarStates(client: ControlClient, frame: number, pid: num
   sendCommandSync(frame, cmdId("CmdToggleFindWindow"));
 
   sendCommandSync(frame, cmdId("CmdFavoriteToggle"));
-  const favoritesEdit = await sidebarEdit("SumatraVirtualFavoritesTree");
+  const favoritesTree = await pollUntil(() => findVisibleChildWindow(frame, "SumatraVirtualFavoritesTree"), Boolean);
   await checkStatus("Favorites", "No favorites yet");
+  const favoritesEdit = await openFavoritesSearch(client, favoritesTree);
   const [code, info] = await client.request(ControlCommand.TestFavoriteNav, ["add", 1]);
   if (code !== 0) throw new Error(`Could not add favorite: ${info}`);
   sendText(favoritesEdit, noMatch);

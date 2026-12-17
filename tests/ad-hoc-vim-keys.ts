@@ -20,6 +20,7 @@ import {
   killAndWait,
   launchControlled,
   moveTestCursor,
+  openFavoritesSearch,
   pressKey,
   sendCommand,
   sendCommandSync,
@@ -30,10 +31,8 @@ import { ControlCommand } from "./control.ts";
 import { makeBookmarkedPdf } from "./toc-tree-sent-click.ts";
 import {
   clientToScreen,
-  findVisibleChildWindow,
   getControlText,
   getFocusedHwnd,
-  getParentWindow,
   getScrollPos,
   MK_LBUTTON,
   packCoords,
@@ -41,6 +40,7 @@ import {
   sendMessage,
   sendText,
   sleep,
+  VK_ESCAPE,
   WM_KEYDOWN,
   WM_KEYUP,
   WM_LBUTTONDOWN,
@@ -109,18 +109,13 @@ async function testTreeKeys(): Promise<void> {
         { error: "favorites tree not found" },
       );
       if (!favorites) throw new Error("favorites tree not found");
-      // the filter shows after the tree on a slow runner
-      const filter = await pollUntil(
-        () => findVisibleChildWindow(getParentWindow(getParentWindow(favorites.hwnd)), "Edit"),
-        (found) => !!found,
-        { error: "favorites filter not found" },
-      );
+      const filter = await openFavoritesSearch(treeApp.client, favorites.hwnd);
       sendText(filter, "vim-keys-outline");
       sendText(filter, "");
+      sendMessage(filter, WM_KEYDOWN, VK_ESCAPE, 0);
       // F6 alternates between the document and the sidebar
-      for (let i = 0; i < 2 && getFocusedHwnd(treeApp.frame) !== favorites.hwnd; i++) {
-        sendCommandSync(treeApp.frame, cmdId("CmdMoveFrameFocus"));
-      }
+      await activateTestFrame(treeApp.client);
+      sendCommandSync(treeApp.frame, cmdId("CmdMoveFrameFocus"));
       if (getFocusedHwnd(treeApp.frame) !== favorites.hwnd) throw new Error("favorites did not take the focus");
       sidebarSelectRow(favorites, 0);
       await pressKey(favorites.hwnd, 0x27);

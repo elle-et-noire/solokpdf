@@ -482,9 +482,15 @@ void TabStripButton::Paint(VirtPaintCtx& ctx) {
     }
     int cx = r.x + (r.dx / 2);
     int cy = r.y + (r.dy / 2);
-    // Match the SVG's 14-unit span with pixel-aligned bars.
-    int arm = std::max(1, MulDiv(px, 7, 24));
+    constexpr int iconUnits = 24;
+    int arm = std::max(1, MulDiv(px, 7, iconUnits));
+#if defined(SOLOKPDF_PDFIUM)
+    // Round the toolbar icon's 1.75-unit stroke to whole pixels.
+    constexpr float chromeStroke = 1.75f;
+    int thick = std::max(1, (int)lroundf(chromeStroke * px / iconUnits));
+#else
     int thick = DpiScaleByDpi(dpi, 1);
+#endif
     gfx->FillRect({cx - arm, cy - thick / 2, arm * 2, thick}, col);
     gfx->FillRect({cx - thick / 2, cy - arm, thick, arm * 2}, col);
 }

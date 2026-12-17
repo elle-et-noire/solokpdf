@@ -147,6 +147,10 @@ import { testit as pdfScriptHscrollMark } from "./pdf-script-hscroll-mark.ts";
 import { testit as upstreamD14 } from "./ad-hoc-pdfium-d14.ts";
 
 const tests: NamedTest[] = [
+  ["uia-names", uiaNames],
+  ["ad-hoc-caption-glyphs", captionGlyphs],
+  ["ad-hoc-e144-focus-restores", focusRestoresE144],
+  ["ad-hoc-vim-keys", vimKeys],
   ["solok-menu-layout", menuLayout],
   ["lint-manual", lintManual],
   ["solok-manual", manualHelp],
@@ -164,7 +168,6 @@ const tests: NamedTest[] = [
   ["annot-sidebar", annotSidebar],
   ["settings-live-apply", settingsLiveApply],
   ["ai-chat-narrow-wrap", aiChatNarrowWrap],
-  ["uia-names", uiaNames],
   ["ai-chat-tab-focus", aiChatTabFocus],
   ["ai-chat-codex-access", aiChatCodexAccess],
   ["ai-chat-page-text", aiChatPageText],
@@ -179,7 +182,6 @@ const tests: NamedTest[] = [
   ["pending-document-input", pendingDocumentInput],
   ["ad-hoc-quit-pending-input", quitPendingInput],
   ["ad-hoc-find-tab-switch", findTabSwitch],
-  ["ad-hoc-caption-glyphs", captionGlyphs],
   ["ad-hoc-menu-button-hover", menuButtonHover],
   ["ad-hoc-caption-close-edge", captionCloseEdge],
   ["ad-hoc-tree-chevrons", treeChevrons],
@@ -210,7 +212,6 @@ const tests: NamedTest[] = [
   ["ad-hoc-e101-physical-moves", physicalMovesE101],
   ["ad-hoc-e103-tab-leave", tabLeaveE103],
   ["ad-hoc-e105-leave-after-capture", leaveAfterCaptureE105],
-  ["ad-hoc-e144-focus-restores", focusRestoresE144],
   ["ad-hoc-e120-busy-hover", busyHoverE120],
   ["ad-hoc-e123-busy-actions", busyActionsE123],
   ["ad-hoc-e130-measurement-hover", measurementHoverE130],
@@ -282,7 +283,6 @@ const tests: NamedTest[] = [
   ["ad-hoc-pdfium-window-bg", windowBg],
   ["ad-hoc-pdfium-form-js", formJs],
   ["ad-hoc-pdfium-document-js", documentJs],
-  ["ad-hoc-vim-keys", vimKeys],
   ["ad-hoc-auto-scroll-vim-line", autoScrollVimLine],
   ["keyboard-input-targets", keyboardInputTargets],
   ["ad-hoc-count-prefix", countPrefix],

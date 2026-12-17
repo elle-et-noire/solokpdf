@@ -14,7 +14,7 @@ import {
   captureWindowToPng,
   killAndWait,
   launchControlled,
-  outlineSearchButton,
+  sidebarSearchButton,
   sendCommandSync,
   toggleOutlineSearch,
 } from "./win-automation.ts";
@@ -110,7 +110,7 @@ export async function testit(): Promise<void> {
     // another view hides it: it starts hidden when the Outline comes back
     await open("view switch");
     sendCommandSync(frame, cmdId("CmdToggleThumbnails"));
-    await pollUntil(async () => (await outlineSearchButton(client)) === null, Boolean, {
+    await pollUntil(async () => (await sidebarSearchButton(client)) === null, Boolean, {
       error: "the search button stayed in the Thumbnails view",
     });
     sendCommandSync(frame, cmdId("CmdToggleBookmarks"));

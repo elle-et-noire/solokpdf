@@ -14,7 +14,16 @@ import { join } from "node:path";
 import { IS_MAC, IS_WIN } from "./host.ts";
 import { captureStartupFailure } from "./startup-diagnostics.ts";
 import { macClick } from "./mac-control.ts";
-import { cmdId, drainProcStderr, EXE, SETTINGS_FILE, SLOW_BUILD_FACTOR, setFailureContext, USE_NG } from "./util.ts";
+import {
+  cmdId,
+  drainProcStderr,
+  EXE,
+  pollUntil,
+  SETTINGS_FILE,
+  SLOW_BUILD_FACTOR,
+  setFailureContext,
+  USE_NG,
+} from "./util.ts";
 import {
   testWindowPos,
   injectTouch,
@@ -507,9 +516,9 @@ export async function clickAt(
   await sleep(settleMs);
 }
 
-// The sidebar header's last button, the Outline search toggle (ADR-032), in the
+// The sidebar header's last button, the search toggle (ADR-032), in the
 // panel's client coordinates; null while hidden.
-export async function outlineSearchButton(
+export async function sidebarSearchButton(
   client: ControlClient,
 ): Promise<{ x: number; y: number; dx: number; dy: number } | null> {
   const raw = (await client.layout()).raw;
@@ -524,10 +533,23 @@ export async function outlineSearchButton(
 // Clicks the Outline search toggle of frame's sidebar.
 export async function toggleOutlineSearch(client: ControlClient, frame: number): Promise<void> {
   const tree = findVisibleChildWindow(frame, "SumatraVirtualBookmarksTree");
-  const btn = await outlineSearchButton(client);
+  const btn = await sidebarSearchButton(client);
   if (!tree || !btn) throw new Error("Outline search button not shown");
   const panel = getParentWindow(getParentWindow(tree));
   await clickAt(panel, btn.x + (btn.dx >> 1), btn.y + (btn.dy >> 1), 0, 0, client);
+}
+
+export async function openFavoritesSearch(client: ControlClient, tree: number): Promise<number> {
+  const panel = getParentWindow(getParentWindow(tree));
+  const visibleEdit = () => findVisibleChildWindow(panel, "Edit");
+  const open = visibleEdit();
+  if (open) return open;
+  const btn = await pollUntil(() => sidebarSearchButton(client), Boolean, {
+    error: "Favorites search button not shown",
+  });
+  if (!btn) throw new Error("Favorites search button not shown");
+  await clickAt(panel, btn.x + (btn.dx >> 1), btn.y + (btn.dy >> 1), 0, 0, client);
+  return await pollUntil(visibleEdit, Boolean, { error: "Favorites filter not shown" });
 }
 
 export async function clickCanvasAway(canvas: number): Promise<void> {
