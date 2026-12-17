@@ -121,6 +121,26 @@ bool PathFromFileUriTemp(Str uri, TempStr* pathOut, Str* fragmentOut) {
     return true;
 }
 
+TempStr PdfPageLinkTemp(Str path, int page) {
+    if (page < 1 || len(path) == 0) {
+        return {};
+    }
+    TempStr slashes = str::DupTemp(path);
+    str::TransCharsInPlace(slashes, StrL("\\"), StrL("/"));
+    if (str::TrimPrefixI(slashes, StrL("//?/UNC/"))) {
+        return fmt("file://%s#page=%d", url::EncodePathTemp(slashes), page);
+    }
+    str::TrimPrefix(slashes, StrL("//?/"));
+    if (str::TrimPrefix(slashes, StrL("//"))) {
+        return fmt("file://%s#page=%d", url::EncodePathTemp(slashes), page);
+    }
+    if (len(slashes) < 3 || slashes.s[1] != ':' || slashes.s[2] != '/') {
+        return {};
+    }
+    Str tail = Str(slashes.s + 2, len(slashes) - 2);
+    return fmt("file:///%c:%s#page=%d", slashes.s[0], url::EncodePathTemp(tail), page);
+}
+
 // return true if we can load the file based on sniffing file type from content
 bool IsFileSupportedByContent(Str filePath) {
     FileType kindSniffed = GuessFileType(filePath, true);

@@ -853,10 +853,12 @@ static bool MatchesHotkey(const HotkeyState& state, int id, Str arg, HotkeyFilte
     }
     bool assigned = false;
     bool exact = false;
+    bool conflict = false;
     for (const HotkeyChip& chip : state.chips) {
         if (chip.cmdId == id && str::Eq(chip.arg, arg)) {
             assigned = true;
             exact |= key.vk && key.SameKey(chip.key);
+            conflict |= chip.hasConflict;
         }
     }
     if (key.vk && !exact) {
@@ -869,6 +871,8 @@ static bool MatchesHotkey(const HotkeyState& state, int id, Str arg, HotkeyFilte
             return !assigned;
         case HotkeyFilter::Customized:
             return HotkeyCustomized(state, id);
+        case HotkeyFilter::Conflicts:
+            return conflict;
         default:
             return true;
     }

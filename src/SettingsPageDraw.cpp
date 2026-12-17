@@ -480,9 +480,14 @@ static void DrawCommandRow(Gfx* gfx, const PageRow& row, const PageRowCtx& ctx, 
         Rect text = p.chips[i];
         text.SubLR(Dip(ctx, kChipPadDx), Dip(ctx, kChipPadDx));
         Color fg = CtrlTextColor(CtrlSurface::Dialog, look, CtrlRole::Button);
+        Color chipBg = CtrlFillColor(CtrlSurface::Dialog, CtrlRole::Button, look);
+        if (chip.hasConflict) {
+            chipBg = ThemeErrorBackgroundColor();
+            gfx->FillRoundedRect(p.chips[i], m.radius * 2, chipBg);
+            fg = ThemeInkOn(chipBg);
+        }
         gfx->DrawText(HotkeyChipLabelTemp(chip), text, TextFlags(ctx, gfxTextVCenter), PageValueFont(), fg);
         if (hover) {
-            Color chipBg = CtrlFillColor(CtrlSurface::Dialog, CtrlRole::Button, look);
             DrawIcon(gfx, gIconClose, p.chipRemove[i], Dip(ctx, kChipRemoveDx - 2), fg, chipBg);
         }
     }

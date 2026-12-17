@@ -65,6 +65,7 @@ SolokPDF Win32 版のエンジンの役割分担、文書の所有権、互換�
 | [ADR-056 コマンドの利用条件を各表示面で共有する](056-share-command-availability.md)                            | Accepted   |
 | [ADR-057 注釈の索引は文書ごとに背景で更新する](057-scan-annotations-in-background.md)                          | Accepted   |
 | [ADR-058 サイドバーの空の一覧に状態を表示する](058-show-sidebar-list-status.md)                                | Accepted   |
+| [ADR-059 読書資料をノートアプリへ渡す](059-export-reading-material.md)                                         | Accepted   |
 
 既存判断の根拠、見送り理由、検証結果と残件は[設計判断の棚卸し](inventory.md)を参照してください。
 

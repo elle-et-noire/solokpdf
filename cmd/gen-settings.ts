@@ -419,6 +419,7 @@ const keyboardShortcut: Field[] = [
     "command to run, e.g. CmdOpenFile. See [the list of commands](https://www.sumatrapdfreader.org/docs/Commands)",
   ),
   field("Key", Str, "", "keyboard shortcut (e.g. Ctrl-Alt-F)"),
+  field("PendingKey", Str, null, "conflicting shortcut awaiting removal of the active assignment"),
   field("Name", Str, null, "name shown in command palette").ver("3.6"),
   field("ToolbarText", Str, null, "if given, shows in toolbar").ver("3.6"),
   field(

@@ -114,7 +114,8 @@ enum class HotkeyFilter {
     All,
     Assigned,
     Unassigned,
-    Customized
+    Customized,
+    Conflicts,
 };
 void BuildHotkeyRows(const HotkeyState&, const StrVec&, HotkeyFilter, const KeyShortcut&, Vec<PageRow>&);
 int FindPageRow(const Vec<PageRow>& rows, int itemIdx);

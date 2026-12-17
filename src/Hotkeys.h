@@ -13,6 +13,8 @@ struct HotkeyChip {
     KeyShortcut key;
     // false: one of the app's default keys
     bool isUser = false;
+    bool isPending = false;
+    bool hasConflict = false;
     // "4" of "CmdScrollDown 4"; owned
     Str arg;
 };
@@ -27,6 +29,16 @@ struct HotkeyState {
     void Reset();
 };
 
+struct Shortcut;
+struct HotkeySnapshot {
+    Vec<Shortcut*>* entries = nullptr;
+    HotkeySnapshot();
+    ~HotkeySnapshot();
+    HotkeySnapshot(const HotkeySnapshot&) = delete;
+    HotkeySnapshot& operator=(const HotkeySnapshot&) = delete;
+    void Restore();
+};
+
 Str HotkeyCmdLabel(int cmdId);
 TempStr HotkeyRowLabelTemp(int cmdId, Str arg);
 void CollectHotkeyState(HotkeyState& out);
@@ -35,7 +47,10 @@ TempStr HotkeyKeyLabelTemp(const KeyShortcut& key);
 TempStr HotkeyChipLabelTemp(const HotkeyChip& chip);
 TempStr HotkeyKeysTemp(const HotkeyState& state, int cmdId, Str arg = {});
 bool HotkeyFromKeyDown(int vkey, bool ctrl, bool shift, bool alt, KeyShortcut& out);
-int HotkeyKeyOwner(const KeyShortcut& key);
-bool AddHotkey(int cmdId, const KeyShortcut& key, Str arg = {});
+enum class HotkeyBinding {
+    DeferConflict,
+    Replace
+};
+bool AddHotkey(int cmdId, const KeyShortcut& key, Str arg, HotkeyBinding binding);
 bool RemoveHotkey(const HotkeyChip& chip);
 bool ResetHotkeys(int cmdId);

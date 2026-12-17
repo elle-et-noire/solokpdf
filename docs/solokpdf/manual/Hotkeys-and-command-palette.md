@@ -46,12 +46,13 @@ Open **Settings → Hotkeys**. Each command has one row: its name, its keys, **+
 
 - Search by name or by key (`ctrl+k`). Select the keyboard icon and press a key combination to find exact matches. Select the icon again to clear the key filter.
 - Use the filter menu to show assigned, unassigned, or customized shortcuts.
-- Click **+**, then press the key. `Esc` cancels. A key that runs another command asks before moving it.
+- Click **+**, then press the key. `Esc` cancels. If another command uses the key, the new assignment waits and both are marked. Click a marked key to see the affected commands, or choose **Conflicts** to see them all. Removing the active assignment activates the oldest one waiting for that key.
 - Hover a key and click its **x** to remove it. A removed default key stays removed.
 - The reset icon, or `Delete` on the row, restores the defaults.
 - `Enter` or `Space` on a selected row starts recording; its context menu has Copy Shortcuts, Add Shortcut, Remove and Restore Default Shortcuts.
 
 Each change applies and is saved at once.
+Use **Undo** above the list to reverse the last hotkey edit.
 
 ## Give a command an argument
 

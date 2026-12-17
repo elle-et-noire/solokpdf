@@ -53,6 +53,7 @@
 #include "ImageSaveCropResize.h"
 #include "GoogleLens.h"
 #include "CommandAvailability.h"
+#include "MainWindowCommon.h"
 #include "ReadAloud.h"
 #include "ReadingAutoScroll.h"
 #include "ReadingBar.h"
@@ -320,6 +321,7 @@ enum CanvasMenuAction {
     kCanvasFollowLink,
     kCanvasOpenAttachment,
     kCanvasEditComment,
+    kCanvasCopyPageLink = 8,
 };
 
 enum HomeMenuAction {
@@ -674,6 +676,7 @@ static const char* ContextMenuIcon(int cmd) {
         case CmdCopySelection:
         case CmdCopySelectionAsImage:
         case CmdCopyLinkTarget:
+        case kCanvasCopyPageLink:
         case CmdCopyImage:
         case CmdCopyComment:
         case CmdCopyAnnotation:
@@ -1980,6 +1983,7 @@ void OnWindowContextMenu(MainWindow* win, int x, int y, CanvasMenuInput input) {
         MenuRemove(popup, CmdToggleToolbar);
     }
 #ifdef SOLOKPDF_PDFIUM
+    int linkPage = pageNoUnderCursor > 0 ? pageNoUnderCursor : dm->CurrentPageNo();
     if (def == solokOutsidePage) {
         MenuUpdateDisplayMode(win, popup);
         MenuUpdateZoom(win, popup);
@@ -1994,6 +1998,10 @@ void OnWindowContextMenu(MainWindow* win, int x, int y, CanvasMenuInput input) {
             MenuRemove(popup, CmdEditImageExternally);
             MenuRemove(popup, CmdConvertImageToPdf);
         }
+    }
+    if (IsPdfDoc(tab) && CanAccessDisk() && HasPermission(Perm::CopySelection) && file::Exists(filePath) &&
+        PdfPageLinkTemp(filePath, linkPage)) {
+        AppendMenuW(popup, MF_STRING, kCanvasCopyPageLink, CWStrTemp(Tr("Copy Page Link")));
     }
     PruneMenuTree(popup);
     if (isFullScreen) {
@@ -2087,6 +2095,9 @@ void OnWindowContextMenu(MainWindow* win, int x, int y, CanvasMenuInput input) {
 
     switch (cmdId) {
 #ifdef SOLOKPDF_PDFIUM
+        case kCanvasCopyPageLink:
+            CopyTextToClipboard(PdfPageLinkTemp(win->ctrl->GetFilePath(), linkPage));
+            return;
         case kCanvasOpenLink:
         case kCanvasFollowLink:
         case kCanvasOpenAttachment:

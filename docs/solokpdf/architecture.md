@@ -467,6 +467,10 @@ MuPDF のアウトラインとスクロール中のリンクヒントは読み�
 接頭キーを保持する。対応コマンドが両方を消費し、フォーカス喪失、非アクティブ化、
 タブ切替などで破棄する。 [入力テスト](testing.md#keyboard-input-e12e13)
 
+### 読書資料の出力
+
+PDF のページと注釈をクリップボードから外部のノートアプリに渡す。ページリンクには `file:` URI を使い、ノートの保管と編集はノートアプリが担う。 [ADR-059 の決定](adr/059-export-reading-material.md#決定)
+
 ### 文書 AI Chat
 
 Win32 ではアプリが会話を所有し、各ウィンドウのパネルは選択中の会話を表示する。下書き、履歴、応答の中断は会話の状態に集約し、プロバイダーからの更新は応答 ID で配送する。CLI の起動条件と権限表示は、会話の作業フォルダーとプロバイダーごとの設定から求める。 [ADR-023 の決定](adr/023-decouple-chat-from-pdf-tabs.md#決定) · [AIChatPanel.cpp](../../src/AIChatPanel.cpp) · [AIChatPanelCommon.cpp](../../src/shared/AIChatPanelCommon.cpp)

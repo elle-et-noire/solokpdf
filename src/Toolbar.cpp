@@ -3112,13 +3112,16 @@ static void UpdateMainMore(ToolbarVirt* tb) {
     if (!tb->mainMore) {
         return;
     }
+    Visibility visibility = Visibility::Collapse;
     for (const ToolbarYielded& item : tb->yieldedItems) {
         if (IsOverflowAction(item)) {
-            SetShown(tb->mainMore, true);
-            return;
+            visibility = Visibility::Visible;
+            break;
         }
+        if (item.w->id != 0) visibility = Visibility::Hidden;
     }
-    SetShown(tb->mainMore, false);
+    // Keep the overflow slot when Home reserves space for the document's buttons.
+    tb->mainMore->SetVisibility(visibility);
 }
 
 static void YieldToAnnotTools(ToolbarVirt* tb, VirtCtrl* w) {

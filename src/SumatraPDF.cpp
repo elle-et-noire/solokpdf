@@ -265,7 +265,12 @@ static void LogRedraw(Str what, HWND hwnd, const RECT* rc = nullptr) {
 
 static int gNextPrevDirScanGen = 0;
 
-static void CloseDocumentInCurrentTab(MainWindow* /*win*/, bool keepUIEnabled, bool deleteModel);
+enum class CanvasClear {
+    BeforePaint,
+    WithPaint
+};
+static void CloseDocumentInCurrentTab(MainWindow*, bool keepUIEnabled, bool deleteModel,
+                                      CanvasClear = CanvasClear::BeforePaint);
 static void SetFrameTitleForTab(WindowTab* tab, bool needRefresh);
 static void OnSidebarSplitterMove(VirtSplitter::MoveEvent* /*ev*/);
 static void OnAIChatBelowSplitterMove(VirtSplitter::MoveEvent* ev);
@@ -4798,14 +4803,24 @@ void LoadModelIntoTab(WindowTab* tab) {
         win->RedrawAll(true);
     }
     // ShowWindow / RedrawAll can pump messages, potentially destroying win
-    if (!IsMainWindowValidAndNotClosing(win)) {
+    if (!IsMainWindowValidAndNotClosing(win) || FindMainWindowByTab(tab) != win) {
         return;
     }
     DisplayModel* prevDm = win->AsFixed();
     if (prevDm && win->IsFullScreen()) {
         prevDm->ApplyFullscreenDisplayMode(false);
     }
-    CloseDocumentInCurrentTab(win, true, false);
+    CanvasClear clear = CanvasClear::BeforePaint;
+    DisplayModel* nextDm = tab->AsFixed();
+    if (prevDm && nextDm && gRenderCache && tab->loadState == WindowTab::LoadState::None &&
+        tab->canvasRc == win->canvasRc) {
+        int page = nextDm->CurrentPageNo();
+        if (nextDm->ValidPageNo(page) &&
+            gRenderCache->Exists(nextDm, page, nextDm->PageRotation(page), nextDm->GetRenderZoom(page))) {
+            clear = CanvasClear::WithPaint;
+        }
+    }
+    CloseDocumentInCurrentTab(win, true, false, clear);
 
     win->currentTabTemp = tab;
     win->ctrl = tab->ctrl;
@@ -5212,7 +5227,7 @@ void PostAppExit() {
 // about window (set keepUIEnabled if a new document will be loaded
 // into the tab right afterwards and ReplaceDocumentInCurrentTab would revert
 // the UI disabling afterwards anyway)
-static void CloseDocumentInCurrentTab(MainWindow* win, bool keepUIEnabled, bool deleteModel) {
+static void CloseDocumentInCurrentTab(MainWindow* win, bool keepUIEnabled, bool deleteModel, CanvasClear clear) {
     // tear down any in-place form-field edit before the model/engine goes away,
     // so the overlay's widget pointer can't dangle (cancel: don't write/re-render
     // a document that's being closed or reloaded)
@@ -5227,7 +5242,7 @@ static void CloseDocumentInCurrentTab(MainWindow* win, bool keepUIEnabled, bool 
     bool wasntFixed = !win->AsFixed();
     // the canvas HWND is shared across tabs; wipe leftover page pixels so a
     // following markdown/CHM tab cannot flash this document on resize
-    if (!wasntFixed) {
+    if (!wasntFixed && clear == CanvasClear::BeforePaint) {
         FillCanvasThemeBackground(win->hwndCanvas);
     }
     if (win->AsBrowser()) {

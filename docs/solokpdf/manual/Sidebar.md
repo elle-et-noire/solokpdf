@@ -54,6 +54,7 @@ Cards appear as their pages are indexed. You can search the cards already shown,
 - Click a card to go to the annotation and select it.
 - Click the comment, or press `F2`, to edit it in place. `Enter` commits, `Shift + Enter` adds a line, `Esc` reverts.
 - `Delete` removes the selected cards. Right-click for **Go to Annotation Page** and **Copy Marked Text**.
+- **Copy as Markdown** copies the selected cards with their marked text, comments, and page links. Paste the result into your notes app.
 - **Compact Annotation Cards** in **Settings → Toolbar and sidebar** shows a one-line quote and comment on unselected cards. Select a card to see more.
 
 ## Filter annotations

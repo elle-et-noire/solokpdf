@@ -78,6 +78,9 @@ Use the toolbar's read aloud button or **Tools → Read Aloud**. A bar with Paus
 
 Set `CitationHoverDelay` (for example to `300`) and hover over an internal link, such as a citation or a figure reference: a popup shows its target. `-1` turns it off.
 
+Right-click a saved PDF and choose **Copy Page Link** to copy a file link to that page.
+For a figure, paste the result of **Copy Image** or **Copy As Image To Clipboard** first. Then copy and paste the page link as its source.
+
 ## Browse files in the folder
 
 `Ctrl + Shift + Right` and `Ctrl + Shift + Left` open the next and previous file in the folder. `Ctrl + Shift + Up` (**File → Other Ways to Open → Browse Files In Folder…**) lists them to pick from.

@@ -5,6 +5,7 @@
 #include "base/AutoWin.h"
 #include "base/File.h"
 #include "base/Pixmap.h"
+#include "base/Timer.h"
 #include "base/Win.h"
 #include "gui/Dpi.h"
 
@@ -1133,6 +1134,7 @@ static PlatformFont* HomePageFont(int size) {
 static void HomeSelectFromSearchReturnCol(MainWindow* win);
 static int HomeSelectableCount(MainWindow* win);
 static void HomeScrollSelectionIntoView(MainWindow* win);
+static void StopHomeWheel(MainWindow* win);
 
 struct HomeSearchEdit : Edit {
     MainWindow* win = nullptr;
@@ -1202,6 +1204,7 @@ static void HomeSearchTextChanged(MainWindow* win) {
         return;
     }
     str::ReplaceWithCopy(&query, text);
+    StopHomeWheel(win);
     win->homePageScrollY = 0;
     // the filter changed the list, so select its first entry (#1136)
     HomePageSelectFirst(win);
@@ -1263,6 +1266,7 @@ static void EnsureHomeSearchCreated(MainWindow* win) {
 }
 
 void HomePageHideSearch(MainWindow* win) {
+    if (win && !win->IsCurrentTabAbout()) StopHomeWheel(win);
     if (win && win->homeSearch) {
         bool wasVisible = IsWindowVisible(win->homeSearch->hwnd);
         win->homeSearch->SetIsVisible(false);
@@ -1314,6 +1318,12 @@ struct HomePageLayoutCache {
     int dpi = 0;
     Rect canvasRc;
     int scrollY = 0;
+    double wheelTarget = 0;
+    double wheelPosition = 0;
+    double wheelRemainder = 0;
+    LARGE_INTEGER wheelTick{};
+    WindowTab* wheelTab = nullptr;
+    bool wheelActive = false;
     int nFiles = 0;
     int totalFiles = 0;
     Rect rcEmptySearch;
@@ -1356,6 +1366,7 @@ static void ClearHomeLayoutCache(MainWindow* win) {
     if (!win || !win->homeLayout) {
         return;
     }
+    StopHomeWheel(win);
     auto& c = *win->homeLayout;
     c.valid = false;
     str::Free(c.filterText);
@@ -2397,6 +2408,7 @@ static void HomeViewModeClicked(MainWindow* win, VirtMouseEvent* ev) {
     if (btn->listView) {
         win->DeleteToolTip();
     }
+    StopHomeWheel(win);
     win->homePageScrollY = 0;
     ScheduleSaveSettings();
     HomePageRelayout(win);
@@ -3348,6 +3360,7 @@ static void HomeSyncLayoutCacheScroll(MainWindow* win) {
 
 // scroll so the selected entry is fully visible
 static void HomeScrollSelectionIntoView(MainWindow* win) {
+    StopHomeWheel(win);
     auto& c = HomeLayout(win);
     int idx = win->homePageSelIdx;
     if (!c.valid || idx < 0 || idx >= len(c.thumbs)) {
@@ -3611,8 +3624,70 @@ void HomePageMoveSelection(MainWindow* win, int dCol, int dRow) {
     HwndInvalidate(win->hwndCanvas);
 }
 
+static void ScrollHomeTo(MainWindow* win, int scrollY) {
+    HomePageLayout l;
+    l.win = win;
+    l.rc = HwndClientRect(win->hwndCanvas);
+    auto& cache = HomeLayout(win);
+    if (!HomeLayoutCacheMatches(win, l.rc, HomeSearchQuery(win), cache.totalFiles)) {
+        win->homePageScrollY = scrollY;
+        HomePageRelayout(win);
+    } else {
+        win->homePageScrollY = scrollY;
+        ApplyHomeLayoutCache(l, scrollY);
+        HomePageSyncChrome(l);
+        UpdateHomeOverlayScrollbar(win);
+        UpdateHomeWinScrollbar(win);
+    }
+    HwndInvalidate(win->hwndCanvas);
+}
+
+constexpr UINT_PTR kHomeWheelTimer = 103;
+
+static void StopHomeWheel(MainWindow* win) {
+    if (!win->homeLayout) {
+        return;
+    }
+    auto& cache = *win->homeLayout;
+    if (cache.wheelActive) {
+        KillTimer(win->hwndCanvas, kHomeWheelTimer);
+        cache.wheelActive = false;
+    }
+    cache.wheelRemainder = 0;
+}
+
+static VOID CALLBACK HomeWheelTick(HWND hwnd, UINT, UINT_PTR timer, DWORD) {
+    MainWindow* win = FindMainWindowByHwnd(hwnd);
+    if (!win || !win->homeLayout) {
+        KillTimer(hwnd, timer);
+        return;
+    }
+    auto& cache = *win->homeLayout;
+    if (!cache.wheelActive || !HomePageShouldShow(win) || cache.wheelTab != win->CurrentTab() ||
+        !gSettings->smoothScroll) {
+        StopHomeWheel(win);
+        return;
+    }
+    constexpr double kScrollRate = 15.0;
+    double elapsed = std::min(TimeSinceInMs(cache.wheelTick), 32.0);
+    cache.wheelTick = TimeGet();
+    cache.wheelPosition += (cache.wheelTarget - cache.wheelPosition) * (1 - exp(-kScrollRate * elapsed / 1000));
+    if (fabs(cache.wheelTarget - cache.wheelPosition) < 0.5) {
+        cache.wheelPosition = cache.wheelTarget;
+        StopHomeWheel(win);
+    }
+    int y = (int)lround(cache.wheelPosition);
+    if (y != win->homePageScrollY) {
+        ScrollHomeTo(win, y);
+    }
+}
+
 void HomePageOnVScroll(MainWindow* win, WPARAM wp) {
     USHORT msg = LOWORD(wp);
+    if (msg == SB_ENDSCROLL) {
+        return;
+    }
+    StopHomeWheel(win);
     int lineDy = HomePageIsListView() ? kHomeListRowDy : ThumbnailFrameSize().dy + kThumbsSpaceBetweenY;
     int pageDy = lineDy * 3;
 
@@ -3657,26 +3732,43 @@ void HomePageOnVScroll(MainWindow* win, WPARAM wp) {
     }
     newScrollY = std::max(newScrollY, 0);
     if (newScrollY != win->homePageScrollY) {
-        win->homePageScrollY = newScrollY;
-        HomePageRelayout(win);
-        HwndInvalidate(win->hwndCanvas);
+        ScrollHomeTo(win, newScrollY);
     }
 }
 
 void HomePageOnMouseWheel(MainWindow* win, int delta) {
-    int thumbsRowDy = HomePageIsListView() ? kHomeListRowDy : ThumbnailFrameSize().dy + kThumbsSpaceBetweenY;
-
-    int scrollBy = thumbsRowDy / 3;
-    if (delta > 0) {
-        scrollBy = -scrollBy;
+    if (!HomePageShouldShow(win) || delta == 0) {
+        return;
     }
-    int newScrollY = win->homePageScrollY + scrollBy;
-    newScrollY = std::max(newScrollY, 0);
-    if (newScrollY != win->homePageScrollY) {
-        win->homePageScrollY = newScrollY;
+    if (!HomeLayout(win).valid) {
         HomePageRelayout(win);
-        HwndInvalidate(win->hwndCanvas);
     }
+    auto& cache = HomeLayout(win);
+    if (cache.wheelActive && cache.wheelTab != win->CurrentTab()) {
+        StopHomeWheel(win);
+    }
+    int rowDy = HomePageIsListView() ? kHomeListRowDy : ThumbnailFrameSize().dy + kThumbsSpaceBetweenY;
+    double step = -(double)delta * (rowDy / 3) / WHEEL_DELTA;
+    if (gSettings->invertMouseWheel) step = -step;
+    double maxY = std::max(0, cache.totalContentDy - cache.thumbsVisibleDy);
+    if (!gSettings->smoothScroll) {
+        if (cache.wheelActive) StopHomeWheel(win);
+        double target = limitValue(win->homePageScrollY + cache.wheelRemainder + step, 0.0, maxY);
+        int y = (int)lround(target);
+        cache.wheelRemainder = target - y;
+        if (y != win->homePageScrollY) ScrollHomeTo(win, y);
+        return;
+    }
+    double start = cache.wheelActive ? cache.wheelTarget : win->homePageScrollY;
+    cache.wheelTarget = limitValue(start + step, 0.0, maxY);
+    if (cache.wheelActive || cache.wheelTarget == win->homePageScrollY) {
+        return;
+    }
+    cache.wheelPosition = win->homePageScrollY;
+    cache.wheelTick = TimeGet();
+    cache.wheelTab = win->CurrentTab();
+    cache.wheelActive = SetTimer(win->hwndCanvas, kHomeWheelTimer, USER_TIMER_MINIMUM, HomeWheelTick) != 0;
+    if (!cache.wheelActive) ScrollHomeTo(win, (int)lround(cache.wheelTarget));
 }
 
 // Dimensions can arrive after layout; rebuild affected windows on the next paint.

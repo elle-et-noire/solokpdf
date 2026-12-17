@@ -126,12 +126,6 @@ struct PageListBox : VirtListBox {
     void OnPageTooltip(VirtTooltipEvent* ev);
 };
 
-// a key that a Hotkeys row takes from another command: ask first, or not (tests)
-enum class HotkeyConflict {
-    Ask,
-    Replace,
-};
-
 struct AdvancedSettingsWnd : WindowBase {
     ~AdvancedSettingsWnd() override;
 
@@ -178,6 +172,8 @@ struct AdvancedSettingsWnd : WindowBase {
     Edit* editHotkeySearch = nullptr;
     VirtIconButton* btnKeySearch = nullptr;
     VirtButton* btnHotkeyFilter = nullptr;
+    VirtButton* btnHotkeyUndo = nullptr;
+    HotkeySnapshot* hotkeyUndo = nullptr;
     HotkeyState hotkeys;
     StrVec hotkeyWords;
     HotkeyFilter hotkeyFilter = HotkeyFilter::All;
@@ -252,14 +248,16 @@ struct AdvancedSettingsWnd : WindowBase {
     void OnKeySearch(VirtMouseEvent*);
     void StopKeySearch();
     bool HandleKeySearch(KeyEvent*);
+    void SearchHotkey(const KeyShortcut&);
     void UpdateKeySearchIcon();
     void OnHotkeyFilter(VirtMouseEvent*);
     void SetHotkeyFilter(HotkeyFilter);
+    void UndoHotkeyEdit(VirtMouseEvent*);
     void BeginRecording(int cmdId, Str arg = {});
     void StopRecording();
     bool IsRecording(int cmdId, Str arg);
     void RelayoutArgBox();
-    bool RecordKey(const KeyShortcut& key, HotkeyConflict conflict);
+    bool RecordKey(const KeyShortcut& key, HotkeyBinding binding);
     bool HandleRecordingKey(KeyEvent* ev);
     void OnCommandRowClicked(int lbIdx, Point pt);
     void SetHover(HotkeyHover h);
@@ -310,7 +308,9 @@ static void AppendCommandUia(AdvancedSettingsWnd* wnd, Gfx* gfx, const PageRowCt
     // part 1: add, 2: reset, 3 + n: remove the n-th key
     for (int i = 0; i < p.nChips; i++) {
         b.part = 3 + p.chipIdx[i];
-        b.name = fmt(Tr("Remove %s").s, HotkeyChipLabelTemp(wnd->hotkeys.chips[p.chipIdx[i]]));
+        const HotkeyChip& chip = wnd->hotkeys.chips[p.chipIdx[i]];
+        Str removeLabel = chip.isPending ? Tr("Remove pending shortcut %s") : Tr("Remove %s");
+        b.name = fmt(removeLabel.s, HotkeyChipLabelTemp(chip));
         b.rect = p.chips[i];
         VecAppend(out, b);
     }
@@ -459,6 +459,7 @@ AdvancedSettingsWnd::~AdvancedSettingsWnd() {
     delete editValue;
     delete dropDownValue;
     delete editHotkeyArg;
+    delete hotkeyUndo;
     str::Free(recordingArg);
     DeleteVecMembers(items);
     DeleteVecMembers(sections);
@@ -506,7 +507,18 @@ void PageListBox::OnPageTooltip(VirtTooltipEvent* ev) {
     } else if (h.part == HotkeyPart::Reset && HotkeyCustomized(wnd->hotkeys, h.cmdId)) {
         ev->tip = str::DupTemp(Tr("Restore default shortcuts"));
     } else if (h.part == HotkeyPart::Chip) {
-        ev->tip = fmt(Tr("Remove %s").s, HotkeyChipLabelTemp(wnd->hotkeys.chips[h.chip]));
+        PageRowParts parts = wnd->PartsOf(idx);
+        const HotkeyChip& chip = wnd->hotkeys.chips[h.chip];
+        for (int i = 0; i < parts.nChips; i++) {
+            if (parts.chipIdx[i] != h.chip) continue;
+            if (parts.chipRemove[i].Contains(pt)) {
+                ev->tip = fmt(Tr("Remove %s").s, HotkeyChipLabelTemp(chip));
+            } else if (chip.hasConflict) {
+                ev->tip = chip.isPending ? Tr("Waiting for the current assignment to be removed")
+                                         : Tr("Show conflicting shortcuts");
+            }
+            break;
+        }
     }
 }
 
@@ -891,7 +903,7 @@ void AdvancedSettingsWnd::ApplyFonts() {
     editSearch->SetFont(side);
     editHotkeySearch->SetFont(side);
     catList->font = side;
-    VirtButton* buttons[] = {btnOpenSettingsFile, btnRestricted, btnHelp, btnHotkeyFilter};
+    VirtButton* buttons[] = {btnOpenSettingsFile, btnRestricted, btnHelp, btnHotkeyFilter, btnHotkeyUndo};
     for (VirtButton* b : buttons) {
         if (b) {
             b->font = side;
@@ -908,6 +920,12 @@ void AdvancedSettingsWnd::ApplyFonts() {
 // the rows show the settings as they are now: after an apply, the command
 // palette or the settings file changing them
 void AdvancedSettingsWnd::SyncFromSettings() {
+    if (hotkeyUndo) {
+        delete hotkeyUndo;
+        hotkeyUndo = nullptr;
+        btnHotkeyUndo->SetIsVisible(false);
+        DoLayout();
+    }
     for (int i = 0; i < len(items); i++) {
         if (i != editItemIdx) {
             SyncSettingItem(items[i]);
@@ -1023,7 +1041,7 @@ void AdvancedSettingsWnd::ShowCommandMenu(int idx, Point pt) {
         b.Append(len(arg) > 0 ? fmt("[%s %s]", GetCommandName(cmdId), arg) : GetCommandName(cmdId));
         Str sep = StrL(" ");
         for (const HotkeyChip& chip : hotkeys.chips) {
-            if (chip.cmdId != cmdId || !str::Eq(chip.arg, arg)) continue;
+            if (chip.cmdId != cmdId || !str::Eq(chip.arg, arg) || chip.isPending) continue;
             b.Append(sep);
             b.Append(ShortcutToGpuiStroke(chip.key));
             sep = StrL(", ");
@@ -1060,6 +1078,7 @@ int AdvancedSettingsWnd::SelectedCmd() {
 // the Hotkeys page's search and filter sit above its rows
 void AdvancedSettingsWnd::ShowHotkeyBar() {
     bool show = IsHotkeyPage();
+    if (btnHotkeyUndo) btnHotkeyUndo->SetIsVisible(show && hotkeyUndo);
     if (!hotkeyBar || editHotkeySearch->IsVisible() == show) {
         return;
     }
@@ -1122,14 +1141,20 @@ bool AdvancedSettingsWnd::HandleKeySearch(KeyEvent* ev) {
     if (ev->vkey == VK_ESCAPE) {
         StopKeySearch();
     } else if (HotkeyFromKeyDown(ev->vkey, ev->isCtrl, ev->isShift, ev->isAlt, key)) {
-        searchedKey = key;
-        editHotkeySearch->SetText(HotkeyKeyLabelTemp(key));
-        StopKeySearch();
-        RebuildRows(ListViewport::Reset);
-        SelectFirstSetting();
+        SearchHotkey(key);
     }
     ev->didHandle = true;
     return true;
+}
+
+void AdvancedSettingsWnd::SearchHotkey(const KeyShortcut& key) {
+    searchedKey = key;
+    hotkeyWords.Reset();
+    capturingSearchKey = true;
+    editHotkeySearch->SetText(HotkeyKeyLabelTemp(key));
+    StopKeySearch();
+    RebuildRows(ListViewport::Reset);
+    SelectFirstSetting();
 }
 
 void AdvancedSettingsWnd::UpdateKeySearchIcon() {
@@ -1151,6 +1176,8 @@ static Str HotkeyFilterLabel(HotkeyFilter filter) {
             return Tr("Unassigned");
         case HotkeyFilter::Customized:
             return Tr("Customized only");
+        case HotkeyFilter::Conflicts:
+            return Tr("Conflicts");
         default:
             return Tr("All");
     }
@@ -1171,7 +1198,7 @@ void AdvancedSettingsWnd::SetHotkeyFilter(HotkeyFilter filter) {
 void AdvancedSettingsWnd::OnHotkeyFilter(VirtMouseEvent*) {
     StopKeySearch();
     constexpr HotkeyFilter filters[] = {HotkeyFilter::All, HotkeyFilter::Assigned, HotkeyFilter::Unassigned,
-                                        HotkeyFilter::Customized};
+                                        HotkeyFilter::Customized, HotkeyFilter::Conflicts};
     HMENU menu = CreatePopupMenu();
     for (int i = 0; i < dimofi(filters); i++) {
         UINT flags = MF_STRING | (filters[i] == hotkeyFilter ? MF_CHECKED : MF_UNCHECKED);
@@ -1259,9 +1286,7 @@ void AdvancedSettingsWnd::StopRecording() {
     rowList->Invalidate();
 }
 
-// The key goes to the command being recorded. A key that runs another command
-// is taken from it, after asking: "Ctrl + K is assigned to Command Palette".
-bool AdvancedSettingsWnd::RecordKey(const KeyShortcut& key, HotkeyConflict conflict) {
+bool AdvancedSettingsWnd::RecordKey(const KeyShortcut& key, HotkeyBinding binding) {
     int cmdId = recordingCmd;
     if (!cmdId) {
         return false;
@@ -1271,21 +1296,8 @@ bool AdvancedSettingsWnd::RecordKey(const KeyShortcut& key, HotkeyConflict confl
         arg = editHotkeyArg->GetTextTemp();
         str::TrimWsBoth(arg);
     }
-    int owner = HotkeyKeyOwner(key);
-    if (owner && owner != cmdId && conflict == HotkeyConflict::Ask) {
-        TempStr prompt =
-            fmt(Tr("%s is assigned to %s. Reassign it?").s, HotkeyKeyLabelTemp(key), HotkeyCmdLabel(owner));
-        int res = MsgBox(hwnd, prompt, Tr("Hotkeys"), MB_YESNO | MB_ICONQUESTION);
-        if (gAdvancedSettingsWnd.Get() != this) {
-            return false;
-        }
-        if (res != IDYES) {
-            StopRecording();
-            return false;
-        }
-    }
     StopRecording();
-    return ChangeHotkeys([cmdId, &key, arg] { return AddHotkey(cmdId, key, arg); });
+    return ChangeHotkeys([cmdId, &key, arg, binding] { return AddHotkey(cmdId, key, arg, binding); });
 }
 
 // While recording, a key is the shortcut; Esc cancels. Focus gone elsewhere
@@ -1313,7 +1325,7 @@ bool AdvancedSettingsWnd::HandleRecordingKey(KeyEvent* ev) {
     }
     KeyShortcut key;
     if (HotkeyFromKeyDown(ev->vkey, ev->isCtrl, ev->isShift, ev->isAlt, key)) {
-        RecordKey(key, HotkeyConflict::Ask);
+        RecordKey(key, HotkeyBinding::DeferConflict);
     }
     return true;
 }
@@ -1325,11 +1337,17 @@ void AdvancedSettingsWnd::OnCommandRowClicked(int lbIdx, Point pt) {
     TempStr arg = model->ArgAt(lbIdx);
     PageRowParts p = PartsOf(lbIdx);
     for (int i = 0; i < p.nChips; i++) {
+        HotkeyChip chip = hotkeys.chips[p.chipIdx[i]];
         if (!p.chipRemove[i].Contains(pt)) {
+            if (chip.hasConflict && p.chips[i].Contains(pt)) {
+                StopRecording();
+                SetHotkeyFilter(HotkeyFilter::All);
+                SearchHotkey(chip.key);
+                return;
+            }
             continue;
         }
         StopRecording();
-        HotkeyChip chip = hotkeys.chips[p.chipIdx[i]];
         chip.arg = str::DupTemp(chip.arg);
         ChangeHotkeys([&chip] { return RemoveHotkey(chip); });
         return;
@@ -1371,17 +1389,44 @@ bool AdvancedSettingsWnd::KeepsFocus() {
 template <typename Fn>
 bool AdvancedSettingsWnd::ChangeHotkeys(Fn change) {
     bool hadFocus = KeepsFocus();
+    auto* before = new HotkeySnapshot();
     applying = true;
     bool changed = change();
-    applying = false;
     if (gAdvancedSettingsWnd.Get() != this) {
+        delete before;
         return changed;
+    }
+    applying = false;
+    if (changed) {
+        delete hotkeyUndo;
+        hotkeyUndo = before;
+        btnHotkeyUndo->SetIsVisible(true);
+        DoLayout();
+    } else {
+        delete before;
     }
     RebuildRows(ListViewport::Keep);
     if (hadFocus && KeepFocus()) {
         FocusRows();
     }
     return changed;
+}
+
+void AdvancedSettingsWnd::UndoHotkeyEdit(VirtMouseEvent*) {
+    if (!hotkeyUndo) return;
+    HotkeySnapshot* previous = hotkeyUndo;
+    hotkeyUndo = nullptr;
+    StopRecording();
+    StopKeySearch();
+    applying = true;
+    previous->Restore();
+    delete previous;
+    if (gAdvancedSettingsWnd.Get() != this) return;
+    applying = false;
+    btnHotkeyUndo->SetIsVisible(false);
+    RebuildRows(ListViewport::Keep);
+    DoLayout();
+    FocusRows();
 }
 
 //--- in-place editors
@@ -1783,10 +1828,11 @@ bool AdvancedSettingsWnd::HandleTabKey(bool backwards) {
     Edit* hkSearch = hk ? editHotkeySearch : nullptr;
     VirtCtrl* hkKey = hk ? btnKeySearch : nullptr;
     VirtCtrl* hkFilter = hk ? btnHotkeyFilter : nullptr;
-    Edit* editStops[] = {nullptr, editSearch, hkSearch, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
-    VirtCtrl* virtStops[] = {catList,       nullptr, nullptr, hkKey, hkFilter, rowList, btnOpenSettingsFile,
+    VirtCtrl* hkUndo = hk && hotkeyUndo ? btnHotkeyUndo : nullptr;
+    Edit* editStops[] = {nullptr, editSearch, hkSearch, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
+    VirtCtrl* virtStops[] = {catList,       nullptr, nullptr, hkKey, hkFilter, hkUndo, rowList, btnOpenSettingsFile,
                              btnRestricted, btnHelp};
-    constexpr int kRowsStop = 5;
+    constexpr int kRowsStop = 6;
     int n = dimofi(virtStops);
     VirtCtrl* focused = vroot ? vroot->focused : nullptr;
     HWND focusHwnd = HwndThreadFocus();
@@ -2106,6 +2152,9 @@ bool AdvancedSettingsWnd::Create(MainWindow* mainWin) {
         auto onFilter = MkMethod1<AdvancedSettingsWnd, VirtMouseEvent*, &AdvancedSettingsWnd::OnHotkeyFilter>(this);
         btnHotkeyFilter = NewSideButton(this, HotkeyFilterLabel(hotkeyFilter), onFilter);
         btnHotkeyFilter->SetUiaName(fmt("%s: %s", Tr("Filter hotkeys"), HotkeyFilterLabel(hotkeyFilter)));
+        auto onUndo = MkMethod1<AdvancedSettingsWnd, VirtMouseEvent*, &AdvancedSettingsWnd::UndoHotkeyEdit>(this);
+        btnHotkeyUndo = NewSideButton(this, Tr("Undo"), onUndo);
+        btnHotkeyUndo->SetUiaName(Tr("Undo hotkey change"));
         auto* bar = new HBox();
         bar->alignMain = MainAxisAlign::MainStart;
         bar->alignCross = CrossAxisAlign::CrossCenter;
@@ -2114,6 +2163,7 @@ bool AdvancedSettingsWnd::Create(MainWindow* mainWin) {
         bar->AddChild(editHotkeySearch, 1);
         bar->AddChild(btnKeySearch);
         bar->AddChild(btnHotkeyFilter);
+        bar->AddChild(btnHotkeyUndo);
         int padStart = Dip(kPagePadDx);
         int padEnd = Dip(kPagePadDx);
         hotkeyBar = new Padding(bar, Insets{Dip(kSidePadDy), padEnd, 0, padStart});
@@ -2121,6 +2171,7 @@ bool AdvancedSettingsWnd::Create(MainWindow* mainWin) {
         editHotkeySearch->SetIsVisible(false);
         btnKeySearch->SetIsVisible(false);
         btnHotkeyFilter->SetIsVisible(false);
+        btnHotkeyUndo->SetIsVisible(false);
     }
     auto* page = new VBox();
     page->alignMain = MainAxisAlign::MainStart;
@@ -2913,7 +2964,7 @@ TempStr HotkeysTestTemp(Str action, Str command, Str key, int* exitCodeOut) {
             if (!wnd->editHotkeyArg) return finish(1, StrL("no argument box"));
             wnd->editHotkeyArg->SetText(arg);
         }
-        bool ok = wnd->RecordKey(sc, HotkeyConflict::Replace);
+        bool ok = wnd->RecordKey(sc, HotkeyBinding::Replace);
         return finish(ok ? 0 : 1, ok ? StrL("added") : StrL("not added"));
     }
     if (str::Eq(action, StrL("remove"))) {

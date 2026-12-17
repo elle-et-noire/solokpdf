@@ -28,6 +28,7 @@
 #include "gui/win/ChromeCtrl.h"
 
 #include "Settings.h"
+#include "SumatraConfig.h"
 #include "AppSettings.h"
 #include "Annotation.h"
 #include "DocController.h"
@@ -40,6 +41,7 @@
 #include "SvgIcons.h"
 #include "SumatraPDF.h"
 #include "MainWindow.h"
+#include "Notifications.h"
 #include "AIChatTypes.h"
 #include "WindowTab.h"
 #include "AIChatPanel.h"
@@ -48,6 +50,7 @@
 #include "AnnotEditToolbar.h"
 #include "AnnotEditToolbarCommon.h"
 #include "CommandAvailability.h"
+#include "MainWindowCommon.h"
 #include "SumatraDialogs.h"
 #include "Toolbar.h"
 #include "ToolbarCommon.h"
@@ -80,6 +83,7 @@ constexpr int kQuotesPerTick = 24;
 // an item of the context menu that the shared list menu doesn't have
 constexpr int kMenuGoToPage = 100;
 constexpr int kMenuCopyQuote = 101;
+constexpr int kMenuCopyMarkdown = 104;
 #if defined(SOLOKPDF_PDFIUM)
 constexpr int kMenuChatQuote = 102;
 constexpr int kMenuChatExcerpt = 103;
@@ -1208,6 +1212,41 @@ static void DeleteSelectedCards(AnnotFilterToolbar* f) {
     DeleteAnnots(f, tab, toDelete);
 }
 
+static void CopyAnnotationsMarkdown(AnnotFilterToolbar* f, WindowTab* tab, const Vec<AnnotationTarget>& targets) {
+    EngineBase* engine = TabEngine(tab);
+    bool copyQuote = engine && (gDisableDocumentRestrictions || engine->allowsCopyingText);
+    Str path = CanAccessDisk() && file::Exists(tab->filePath) ? tab->filePath : Str{};
+    str::Builder text;
+    for (AnnotationTarget target : targets) {
+        Annotation* annot = ResolveAnnotationTarget(engine, target);
+        if (!annot) {
+            continue;
+        }
+        if (len(text) > 0) text.Append(StrL("\n\n"));
+        int page = PageNo(annot);
+        TempStr label = fmt(Tr("Page %d").s, page);
+        TempStr link = PdfPageLinkTemp(path, page);
+        text.Append(link ? fmt("[%s](<%s>)", label, link) : label);
+        if (copyQuote) {
+            for (AnnotCard* card : f->cards) {
+                if (card->annot != annot) continue;
+                bool pending = false;
+                Str quote = card->quotePending ? MarkedTextTemp(engine, card, pending) : card->quote;
+                if (pending) {
+                    ShowPlainWarningNotification(f->win, Tr("Marked text is still being extracted."),
+                                                 kNotifDefaultTimeOut);
+                    return;
+                }
+                if (len(quote) > 0) text.Append(fmt("\n\n> %s", quote));
+                break;
+            }
+        }
+        Str comment = Contents(annot);
+        if (len(comment) > 0) text.Append(fmt("\n\n%s", comment));
+    }
+    if (len(text) > 0) CopyTextToClipboard(ToStrTemp(text));
+}
+
 // the list's actions on the clicked card, or on the selected cards
 static void ShowCardMenu(AnnotFilterToolbar* f, int idx, Point screen) {
     MainWindow* win = f->win;
@@ -1230,6 +1269,9 @@ static void ShowCardMenu(AnnotFilterToolbar* f, int idx, Point screen) {
     if (len(quote) > 0) {
         AppendMenuW(menu, MF_STRING, kMenuCopyQuote, CWStrTemp(Tr("Copy Marked Text")));
     }
+    if (HasPermission(Perm::CopySelection) && len(targets) > 0) {
+        AppendMenuW(menu, MF_STRING, kMenuCopyMarkdown, CWStrTemp(Tr("Copy as Markdown")));
+    }
 #if defined(SOLOKPDF_PDFIUM)
     if ((len(quote) > 0 || len(card->comment) > 0) && CanAddChatQuote(tab)) {
         AppendMenuW(menu, MF_STRING, kMenuChatQuote, CWStrTemp(Tr("Add Quote to AI Chat")));
@@ -1249,6 +1291,10 @@ static void ShowCardMenu(AnnotFilterToolbar* f, int idx, Point screen) {
         return;
     }
     EngineBase* engine = dm->GetEngine();
+    if (cmd == kMenuCopyMarkdown) {
+        CopyAnnotationsMarkdown(f, tab, targets);
+        return;
+    }
     annot = ResolveAnnotationTarget(engine, picked);
     if (!annot) {
         return;

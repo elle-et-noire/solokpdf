@@ -1144,8 +1144,8 @@ search box above the rows matches command names and keys (`ctrl+k`). Select the
 keyboard icon to capture an exact key combination. The filter menu shows
 assigned, unassigned, or customized shortcuts.
 
-- **+** shows **Press keys...** and takes the next key; Esc cancels. A key that
-  runs another command asks before moving it.
+- **+** shows **Press keys...** and takes the next key; Esc cancels. A conflicting
+  assignment waits until the active binding is removed.
 - Hovering a key shows its **x**, which removes it. A removed default key stays
   removed: it is saved as `Cmd = CmdNone`.
 - The reset icon, or Delete on the row, restores the command's default keys.

@@ -123,6 +123,8 @@ struct Shortcut {
     Str cmd;
     // keyboard shortcut (e.g. Ctrl-Alt-F)
     Str key;
+    // conflicting shortcut awaiting removal of the active assignment
+    Str pendingKey;
     // name shown in command palette
     Str name;
     // if given, shows in toolbar

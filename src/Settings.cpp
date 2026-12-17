@@ -578,6 +578,7 @@ static_assert(dimof(gTextSnippetFields) == 3);
 static const FieldInfo gShortcutFields[] = {
     {offsetof(Shortcut, cmd), SettingType::String, (intptr_t)""},
     {offsetof(Shortcut, key), SettingType::String, (intptr_t)""},
+    {offsetof(Shortcut, pendingKey), SettingType::String, 0},
     {offsetof(Shortcut, name), SettingType::String, 0},
     {offsetof(Shortcut, toolbarText), SettingType::String, 0},
     {offsetof(Shortcut, toolbarSvgIcon), SettingType::String, 0},
@@ -586,13 +587,13 @@ static const StructInfo gShortcutInfo = {
     sizeof(Shortcut),
     (u16)dimof(gShortcutFields),
     gShortcutFields,
-    "Cmd\0Key\0Name\0ToolbarText\0ToolbarSvgIcon",
+    "Cmd\0Key\0PendingKey\0Name\0ToolbarText\0ToolbarSvgIcon",
     "command to run, e.g. CmdOpenFile. See [the list of "
-    "commands](https://www.sumatrapdfreader.org/docs/Commands)\0keyboard shortcut (e.g. Ctrl-Alt-F)\0name shown in "
-    "command palette\0if given, shows in toolbar\0optional SVG icon for toolbar button; if both ToolbarSvgIcon and "
-    "ToolbarText are set, the icon is used",
+    "commands](https://www.sumatrapdfreader.org/docs/Commands)\0keyboard shortcut (e.g. Ctrl-Alt-F)\0conflicting "
+    "shortcut awaiting removal of the active assignment\0name shown in command palette\0if given, shows in "
+    "toolbar\0optional SVG icon for toolbar button; if both ToolbarSvgIcon and ToolbarText are set, the icon is used",
     false};
-static_assert(dimof(gShortcutFields) == 5);
+static_assert(dimof(gShortcutFields) == 6);
 
 static const FieldInfo gThemeFields[] = {
     {offsetof(Theme, name), SettingType::String, (intptr_t)""},

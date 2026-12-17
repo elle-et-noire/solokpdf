@@ -25,6 +25,7 @@ struct LinkHandler : ILinkHandler {
 };
 
 bool PathFromFileUriTemp(Str uri, TempStr* pathOut, Str* fragmentOut);
+TempStr PdfPageLinkTemp(Str path, int page);
 bool IsFileSupportedByContent(Str filePath);
 TempStr NormalizeFuzzyTemp(Str str);
 bool MatchFuzzy(Str s1, Str s2, bool partially);

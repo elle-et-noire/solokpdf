@@ -1,6 +1,6 @@
 // The Hotkeys page of Settings (ADR-033 addendum): Customize Keyboard Shortcuts
 // opens it; its search finds commands by name and by key; "+" records a key,
-// asking before taking one from another command; x removes a key (a default one
+// keeping a conflicting assignment pending; x removes a key (a default one
 // stays removed after a restart); the reset icon restores the defaults. Every
 // change works at once and lands in the settings file. Captures of the page,
 // recording and a search, Light and Dark at 100%, go to tests/tmp/hotkeys/. A
@@ -13,25 +13,11 @@ import { join } from "node:path";
 import { ControlCommand, type ControlClient } from "./control.ts";
 import { assemblePdf, cmdId, pollUntil, runStandalone, SETTINGS_FILE, tmpPath, USE_NG, writeAppdata } from "./util.ts";
 import { clickAt, killAndWait, launchControlled, sendCommandSync } from "./win-automation.ts";
-import {
-  captureWindowToPng,
-  enumChildWindows,
-  findChildWindow,
-  getClassName,
-  getWindowTextFull,
-  isWindowVisible,
-  postMessage,
-  sleep,
-  VK_ESCAPE,
-  waitForTopWindow,
-  WM_KEYDOWN,
-} from "./winapi.ts";
+import { captureWindowToPng, findChildWindow, postMessage, sleep, VK_ESCAPE, WM_KEYDOWN } from "./winapi.ts";
 
 const kTag = "hotkeys";
 const VK_J = 0x4a;
 const VK_F23 = 0x86;
-const WM_COMMAND = 0x0111;
-const IDYES = 6;
 
 function makePdf(): string {
   const pages = Array.from({ length: 4 }, (_, i) => `${3 + i} 0 R`);
@@ -135,14 +121,14 @@ export async function testit(): Promise<void> {
       { error: (s) => `${kTag}: + did not record: ${s}` },
     );
     postMessage(wnd, WM_KEYDOWN, VK_J, 0);
-    const prompt = await waitForTopWindow(proc.pid!, "#32770", 5000);
-    let text = "";
-    enumChildWindows(prompt, (h) => {
-      if (getClassName(h) === "Static" && isWindowVisible(h)) text += getWindowTextFull(h);
-      return true;
-    });
-    if (!/^J is assigned to .*Scroll Down.*Reassign it\?$/.test(text)) throw new Error(`${kTag}: prompt: ${text}`);
-    postMessage(prompt, WM_COMMAND, IDYES, 0);
+    await savedSettings(
+      settings,
+      (t) => /Cmd = CmdScrollDownHalfPage\s+PendingKey = j/.test(t),
+      "the pending J shortcut",
+    );
+    if ((await resolve(client, "j")) !== "CmdScrollDown")
+      throw new Error(`${kTag}: J changed before resolving conflict`);
+    await hk(client, "remove", "CmdScrollDown", "j");
     await pollUntil(
       () => resolve(client, "j"),
       (c) => c === "CmdScrollDownHalfPage",
