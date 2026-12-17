@@ -1019,12 +1019,11 @@ void NavFilesInFolderWnd::RenderNavIcons() {
     static const char* icons[NavBtnCount] = {gIconNavigateBack, gIconNavigateForward, gIconArrowUp, gIconHome};
     int isz = RoundUp(DpiScale(16), 4);
     Color fg = ThemeWindowTextColor();
-    Color bg = ThemeWindowControlBackgroundColor();
     Color dis = ThemeWindowTextDisabledColor();
     for (int i = 0; i < NavBtnCount; i++) {
         VirtIconButton* b = navBtns[i];
-        b->pixmap = GetCachedPixmapForSvg(Str(icons[i]), isz, isz, fg, bg);
-        b->pixmapDisabled = GetCachedPixmapForSvg(Str(icons[i]), isz, isz, dis, bg);
+        b->pixmap = GetCachedPixmapForSvg(Str(icons[i]), isz, isz, fg);
+        b->pixmapDisabled = GetCachedPixmapForSvg(Str(icons[i]), isz, isz, dis);
         b->Invalidate();
     }
 }

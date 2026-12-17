@@ -959,10 +959,10 @@ static void SetToolbarIconPixmaps(VirtIconButton* ib, Str svg, int sz) {
     Color bg = TbBgColor();
     Color selBg = ApplyIconToggleColors(ib, bg);
     Color hover = ThemeUsesHighContrastColors() ? SysHighlightTextColor() : TbTextColor();
-    ib->pixmap = GetCachedPixmapForSvg(svg, sz, sz, TbIconColor(), bg);
-    ib->pixmapHover = GetCachedPixmapForSvg(svg, sz, sz, hover, ThemeHoverColorOn(bg));
-    ib->pixmapDisabled = GetCachedPixmapForSvg(svg, sz, sz, TbDisabledColor(), bg);
-    ib->pixmapSelected = GetCachedPixmapForSvg(svg, sz, sz, ThemeSelectionText(selBg, TbTextColor()), selBg);
+    ib->pixmap = GetCachedPixmapForSvg(svg, sz, sz, TbIconColor());
+    ib->pixmapHover = GetCachedPixmapForSvg(svg, sz, sz, hover);
+    ib->pixmapDisabled = GetCachedPixmapForSvg(svg, sz, sz, TbDisabledColor());
+    ib->pixmapSelected = GetCachedPixmapForSvg(svg, sz, sz, ThemeSelectionText(selBg, TbTextColor()));
 }
 
 // insets (DIP) of a button's hover / toggled fill
@@ -1451,7 +1451,6 @@ ILayout* NewToolbarHoverMenu(MainWindow* win, const Vec<ToolbarHoverMenuItem>& i
     int iconSize = tb->iconSize;
     Color fg = TbTextColor();
     Color dis = TbDisabledColor();
-    Color bg = TbBgColor();
     auto* vbox = new VBox();
     vbox->alignCross = CrossAxisAlign::Stretch;
     for (const ToolbarHoverMenuItem& it : items) {
@@ -1462,7 +1461,7 @@ ILayout* NewToolbarHoverMenu(MainWindow* win, const Vec<ToolbarHoverMenuItem>& i
         str::ReplaceWithCopy(&row->text, it.text);
         str::ReplaceWithCopy(&row->shortcut, ShortcutsForCmdTemp(it.cmdId, 1));
         if (it.svgIcon) {
-            row->pixmap = GetCachedPixmapForSvg(it.svgIcon, iconSize, iconSize, it.enabled ? fg : dis, bg);
+            row->pixmap = GetCachedPixmapForSvg(it.svgIcon, iconSize, iconSize, it.enabled ? fg : dis);
         }
         row->SetIsEnabled(it.enabled);
         row->isCurrent = it.isCurrent;
@@ -2339,7 +2338,7 @@ static ILayout* MakeAnnotColorsPanel(MainWindow* win, Str label, Color current, 
         int iconSize = tb->iconSize;
         edit->id = cmdId;
         edit->padding = {pad, pad, pad, pad};
-        edit->pixmap = GetCachedPixmapForSvg(Str(gIconEditAnnotations), iconSize, iconSize, TbTextColor(), TbBgColor());
+        edit->pixmap = GetCachedPixmapForSvg(Str(gIconEditAnnotations), iconSize, iconSize, TbTextColor());
         edit->SetTooltip(Tr("Edit colors"));
         edit->onClick = onEdit;
         row->AddChild(edit);

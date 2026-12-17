@@ -203,7 +203,7 @@ static void PaintAlignment(Gfx* gfx, Rect r, int quadding, Color col) {
     }
 }
 
-static void PaintSvgChip(Gfx* gfx, Rect r, const char* svg, Color fg, Color bg) {
+static void PaintSvgChip(Gfx* gfx, Rect r, const char* svg, Color fg) {
     int pad = DpiScale(3);
     int sz = std::min(r.dx, r.dy) - (2 * pad);
     if (sz < 8) {
@@ -212,7 +212,7 @@ static void PaintSvgChip(Gfx* gfx, Rect r, const char* svg, Color fg, Color bg) 
     if (sz < 1) {
         return;
     }
-    Pixmap* px = GetCachedPixmapForSvg(Str(svg), sz, sz, fg, bg);
+    Pixmap* px = GetCachedPixmapForSvg(Str(svg), sz, sz, fg);
     if (!px) {
         return;
     }
@@ -600,16 +600,16 @@ void AnnotEditChip::Paint(VirtPaintCtx& ctx) {
             PaintLineEnding(ctx.gfx, r, item.lineEnding, item.lineIsStart, textCol);
             break;
         case AnnotEditKind::Contents:
-            PaintSvgChip(ctx.gfx, r, gIconAnnotText, textCol, BarBg());
+            PaintSvgChip(ctx.gfx, r, gIconAnnotText, textCol);
             break;
         case AnnotEditKind::AttachFile:
-            PaintSvgChip(ctx.gfx, r, gIconFileOpen, textCol, BarBg());
+            PaintSvgChip(ctx.gfx, r, gIconFileOpen, textCol);
             break;
         case AnnotEditKind::SaveAttachment:
-            PaintSvgChip(ctx.gfx, r, gIconSave, textCol, BarBg());
+            PaintSvgChip(ctx.gfx, r, gIconSave, textCol);
             break;
         case AnnotEditKind::Delete:
-            PaintSvgChip(ctx.gfx, r, gIconTrash, textCol, BarBg());
+            PaintSvgChip(ctx.gfx, r, gIconTrash, textCol);
             break;
         case AnnotEditKind::Opacity:
         case AnnotEditKind::Border:

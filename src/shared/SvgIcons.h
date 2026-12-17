@@ -92,5 +92,5 @@ extern const char* gIconProperties;
 
 struct Pixmap;
 
-Pixmap* GetCachedPixmapForSvg(Str svg, int width, int height, Color fg = kColorUnset, Color bg = kColorUnset);
+Pixmap* GetCachedPixmapForSvg(Str svg, int width, int height, Color fg = kColorUnset);
 void DestroySvgPixmapIconsCache();

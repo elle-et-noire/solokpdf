@@ -114,13 +114,12 @@ static Color SelBarHoverBg(Color bg) {
 static void UpdateButtonIcons(SelectionToolbar* tb, int size) {
     Color fgCol = SelBarTextColor();
     Color disabledCol = SelBarMutedTextColor();
-    Color bgCol = SelBarBg();
     for (SelectionToolbarButton& b : tb->buttons) {
         if (len(b.svgIcon) == 0) {
             continue;
         }
-        b.icon = GetCachedPixmapForSvg(b.svgIcon, size, size, fgCol, bgCol);
-        b.iconDisabled = GetCachedPixmapForSvg(b.svgIcon, size, size, disabledCol, bgCol);
+        b.icon = GetCachedPixmapForSvg(b.svgIcon, size, size, fgCol);
+        b.iconDisabled = GetCachedPixmapForSvg(b.svgIcon, size, size, disabledCol);
     }
 }
 
@@ -373,7 +372,7 @@ static void LayoutToolbar(SelectionToolbar* tb) {
     }
     if (hasOverflow) {
         auto* more = new SelToolbarIconButton();
-        more->pixmap = GetCachedPixmapForSvg(Str(gIconChevronDown), iconSize, iconSize, textCol, bgCol);
+        more->pixmap = GetCachedPixmapForSvg(Str(gIconChevronDown), iconSize, iconSize, textCol);
         more->sideLen = rowDy;
         more->hoverBg = hoverBg;
         more->SetTooltip(Tr("More"));

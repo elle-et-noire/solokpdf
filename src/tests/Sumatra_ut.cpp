@@ -653,7 +653,7 @@ static void SvgTextIcon_UnitTests() {
     Str glyphs[] = {StrL("A"), StrL("\xE2\x96\xA6")};
     for (Str glyph : glyphs) {
         TempStr svg = fmt(svgFmt, glyph);
-        Pixmap* px = GetCachedPixmapForSvg(svg, 24, 24, kColBlack, kColWhite);
+        Pixmap* px = GetCachedPixmapForSvg(svg, 24, 24, kColBlack);
         utassert(px != nullptr);
         utassert(CountPaintedPixels(px) > 0);
     }

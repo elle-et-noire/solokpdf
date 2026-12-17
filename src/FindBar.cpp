@@ -174,8 +174,7 @@ void FindBarWnd::UpdateButtonIcons(int dpi) {
         b->padding = IconButtonPadding(dpi);
         if (b->isToggle) {
             Color fill = ApplyIconToggleColors(b, bg);
-            b->pixmapSelected =
-                GetCachedPixmapForSvg(svg, isz, isz, ThemeSelectionText(fill, ThemeWindowTextColor()), fill);
+            b->pixmapSelected = GetCachedPixmapForSvg(svg, isz, isz, ThemeSelectionText(fill, ThemeWindowTextColor()));
         }
 #endif
     }

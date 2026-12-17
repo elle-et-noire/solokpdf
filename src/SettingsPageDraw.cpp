@@ -430,8 +430,8 @@ static void DrawCtrl(Gfx* gfx, SettingItem* item, const PageRowCtx& ctx, const P
     }
 }
 
-static void DrawIcon(Gfx* gfx, const char* svg, Rect r, int px, Color fg, Color bg) {
-    Pixmap* icon = GetCachedPixmapForSvg(Str(svg), px, px, fg, bg);
+static void DrawIcon(Gfx* gfx, const char* svg, Rect r, int px, Color fg) {
+    Pixmap* icon = GetCachedPixmapForSvg(Str(svg), px, px, fg);
     if (icon) {
         gfx->DrawPixmap(icon, {r.x + (r.dx - px) / 2, r.y + (r.dy - px) / 2, px, px});
     }
@@ -450,7 +450,7 @@ static void DrawIconButton(Gfx* gfx, const PageRowCtx& ctx, Rect r, const char* 
     } else if (hover) {
         gfx->FillRoundShape(r, (float)radius, fill);
     }
-    DrawIcon(gfx, svg, r, Dip(ctx, kIconPx), hover ? ctx.text : ctx.muted, fill);
+    DrawIcon(gfx, svg, r, Dip(ctx, kIconPx), hover ? ctx.text : ctx.muted);
 }
 
 // The command's name, its keys, add and (when they differ from the defaults) reset
@@ -488,7 +488,7 @@ static void DrawCommandRow(Gfx* gfx, const PageRow& row, const PageRowCtx& ctx, 
         }
         gfx->DrawText(HotkeyChipLabelTemp(chip), text, TextFlags(ctx, gfxTextVCenter), PageValueFont(), fg);
         if (hover) {
-            DrawIcon(gfx, gIconClose, p.chipRemove[i], Dip(ctx, kChipRemoveDx - 2), fg, chipBg);
+            DrawIcon(gfx, gIconClose, p.chipRemove[i], Dip(ctx, kChipRemoveDx - 2), fg);
         }
     }
     if (!p.recording.IsEmpty()) {

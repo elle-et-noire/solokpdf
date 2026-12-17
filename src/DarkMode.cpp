@@ -75,10 +75,10 @@ void StyleReaderIcon(VirtIconButton* button, Str svg, ReaderIconRole role, int d
     Color text = ThemeWindowTextColor();
     Color selected = ApplyIconToggleColors(button, bg);
     Color hover = ThemeUsesHighContrastColors() ? SysHighlightTextColor() : text;
-    button->pixmap = GetCachedPixmapForSvg(svg, m.glyph, m.glyph, ThemeMutedTextOn(bg), bg);
-    button->pixmapHover = GetCachedPixmapForSvg(svg, m.glyph, m.glyph, hover, ThemeHoverColorOn(bg));
-    button->pixmapDisabled = GetCachedPixmapForSvg(svg, m.glyph, m.glyph, ThemeWindowTextDisabledColor(), bg);
-    button->pixmapSelected = GetCachedPixmapForSvg(svg, m.glyph, m.glyph, ThemeSelectionText(selected, text), selected);
+    button->pixmap = GetCachedPixmapForSvg(svg, m.glyph, m.glyph, ThemeMutedTextOn(bg));
+    button->pixmapHover = GetCachedPixmapForSvg(svg, m.glyph, m.glyph, hover);
+    button->pixmapDisabled = GetCachedPixmapForSvg(svg, m.glyph, m.glyph, ThemeWindowTextDisabledColor());
+    button->pixmapSelected = GetCachedPixmapForSvg(svg, m.glyph, m.glyph, ThemeSelectionText(selected, text));
 }
 
 void DarkModeInit() {

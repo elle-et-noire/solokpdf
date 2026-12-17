@@ -3015,7 +3015,7 @@ static void HomePageSyncChrome(HomePageLayout& l) {
             button->highlightRadius = DpiScale(4);
             button->pixmap = GetCachedPixmapForSvg(svg, viewIconDx, viewIconDx);
             Color ink = ThemeSelectionText(selBg, ThemeWindowTextColor());
-            button->pixmapSelected = GetCachedPixmapForSvg(svg, viewIconDx, viewIconDx, ink, selBg);
+            button->pixmapSelected = GetCachedPixmapForSvg(svg, viewIconDx, viewIconDx, ink);
         };
         styleView(chrome->thumbView, Str(gIconHomeThumbnails));
         styleView(chrome->listView, Str(gIconHomeList));
