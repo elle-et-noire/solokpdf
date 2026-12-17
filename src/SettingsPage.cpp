@@ -464,6 +464,10 @@ static bool IsExternalType(SettingType t) {
 static const char* kFontSettings[] = {"UIFontName",       "TreeFontName",   "AIChat.FontName",
                                       "EBookUI.FontName", "ChmUI.FontName", nullptr};
 
+bool SettingAllowsFontList(SettingItem* item) {
+    return str::Eq(item->name, StrL("UIFontName")) || str::Eq(item->name, StrL("AIChat.FontName"));
+}
+
 // what Default stores: TreeFontName says automatic, the others are empty
 static Str FontDefaultValue(SettingItem* item) {
     return str::Eq(item->name, StrL("TreeFontName")) ? StrL("automatic") : Str();
@@ -1049,20 +1053,33 @@ static bool ParseFloatStrict(Str s, float* out) {
     return true;
 }
 
-// a typed font: Default, or an installed font's name in any case
 static bool ParseFontName(SettingItem* item, Str text, Str* reason) {
     str::TrimWsBoth(text);
     Str value = FontDefaultValue(item);
+    str::Builder list;
     if (len(text) > 0 && !str::EqI(text, Tr("Default"))) {
-        StrVec fonts;
-        CollectInstalledFonts(fonts);
-        int i = 0;
-        while (i < len(fonts) && !str::EqI(fonts[i], text)) i++;
-        if (i == len(fonts) || !IsSafeEbookFontName(fonts[i])) {
+        StrVec names;
+        if (SettingAllowsFontList(item)) {
+            SplitFontNames(names, text);
+        } else {
+            names.Append(text);
+        }
+        if (len(names) == 0) {
             *reason = Tr("Pick an installed font.");
             return false;
         }
-        value = fonts[i];
+        StrVec fonts;
+        CollectInstalledFonts(fonts);
+        for (Str name : names) {
+            int i = fonts.FindI(name);
+            if (i < 0 || !IsSafeEbookFontName(fonts[i])) {
+                *reason = Tr("Pick an installed font.");
+                return false;
+            }
+            if (len(list) > 0) list.Append(StrL(", "));
+            list.Append(fonts[i]);
+        }
+        value = ToStr(list);
     }
     str::ReplaceWithCopy(&item->strVal, value);
     SetItemChanged(item);

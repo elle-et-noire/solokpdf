@@ -9,7 +9,7 @@ enum class SidebarPanelKind {
 };
 
 // The sidebar's one panel (ADR-027): a header with an icon per view and, for
-// the Outline, a search toggle (ADR-032), above the view it shows. The views
+// Outline and Favorites, a search toggle (ADR-032), above the view it shows. The views
 // (bookmarks tree, page thumbnails, annotations, favorites tree) are the
 // window's; the Favorites tab borrows its view.
 //
@@ -30,7 +30,7 @@ struct SidebarPanel {
     VirtRoot* root = nullptr;
     VirtIconButton* viewBtns[kSidebarViewCount]{};
     VirtIconButton* searchBtn = nullptr;
-    // the header's least height, for the Favorites tab, which shows no button
+    // keeps the Favorites tab header's height while the view is unattached
     Spacer* headerStrut = nullptr;
     // stands in for the view while the panel shows none
     ILayout* noView = nullptr;
@@ -70,6 +70,8 @@ HWND SidebarPanelFocusHwnd(SidebarPanel*);
 bool SidebarPanelHasFocus(SidebarPanel*);
 void SetTocSearchShown(MainWindow*, bool show);
 void ToggleOutlineSearch(MainWindow*);
+void SetFavSearchShown(MainWindow*, Visibility);
+void ToggleFavoritesSearch(MainWindow*);
 void UpdateSidebarPanelsText(MainWindow*);
 void UpdateSidebarPanelsDpi(MainWindow*, int dpi);
 void UpdateSidebarPanelsIcons(MainWindow*);

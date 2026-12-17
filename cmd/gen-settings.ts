@@ -738,7 +738,7 @@ const customAI: Field[] = [
 
 const aiChat: Field[] = [
   field("VimEditing", Bool, false, "Edit the chat input with Vim keys.").internalWhen("!kHasChatVimEditing").ver("3.7"),
-  field("FontName", Str, "", "Font of chat messages; empty uses Segoe UI."),
+  field("FontName", Str, "", "Font of chat messages; empty uses Segoe UI. Separate fallback fonts with commas."),
   field("FontSize", Int, 0, "Font size of chat messages; 0 uses the default.").docNote("In pixels; the default is 13."),
   field("LineSpacing", Float, 0, "Line spacing of chat text, such as 1.6; 0 uses the default.").docNote(
     "The default is 1.5; values from 1 to 3 are accepted.",
@@ -1881,7 +1881,12 @@ const globalPrefs: Field[] = [
   field("UIFontSize", Int, 0, "Font size of menus, toolbar and dialogs; 0 uses the Windows default.")
     .docNote("In pixels, not scaled by the display scaling.")
     .ver("3.6"),
-  field("UIFontName", Str, "", "Font of menus, toolbar, dialogs, sidebars and tabs; empty uses the Windows default.")
+  field(
+    "UIFontName",
+    Str,
+    "",
+    "Font of menus, toolbar, dialogs, sidebars and tabs. Uses the first installed font in a comma-separated list; empty uses the Windows default.",
+  )
     .docNote("A font family name such as Segoe UI or Meiryo UI.")
     .ver("3.7"),
   field("DisableAntiAlias", Bool, false, "Draw pages without smoothing, for sharper but jagged edges.")

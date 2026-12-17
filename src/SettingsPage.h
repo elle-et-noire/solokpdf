@@ -102,6 +102,7 @@ TempStr SettingGroupTemp(Str group);
 SettingCtrl SettingCtrlFor(SettingItem* item);
 Str SettingActionLabel(SettingCtrl ctrl);
 SettingChoices SettingChoicesFor(SettingItem* item);
+bool SettingAllowsFontList(SettingItem* item);
 TempStr SettingValueLabelTemp(SettingItem* item, Str detected);
 TempStr SettingSummaryTemp(SettingItem* item);
 bool SettingEnabled(SettingItem* item, const Vec<SettingItem*>& items);

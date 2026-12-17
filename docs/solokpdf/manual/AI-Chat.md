@@ -98,7 +98,8 @@ A message's copy button, or `Ctrl + C` on selected text, copies the Markdown sou
 - The title starts as a one-line excerpt from your first question. Claude Code uses Haiku and OpenAI Codex uses GPT-6 Luna to suggest a title in the background. Each gets one extra request with an excerpt from the first question. If it fails, the excerpt stays.
 - **Rename** (`CmdAIChatRename`) sets your own title, which takes priority over automatic naming.
 - **New Session** starts in the folder of the open PDF. With no PDF open, it uses the conversation's own folder. The session list shows conversations in that working folder. Use **Show All Folders** to find others.
-- **Details…** (`CmdAIChatDetails`) shows the attachments, permissions, and working folder. It also lets you archive, unarchive, or delete a saved session. Use **Show Archived Sessions** in the session list to find archived conversations. Delete removes the SolokPDF history entry. The files in the working folder stay on disk.
+- **Details…** (`CmdAIChatDetails`) shows the attachments, permissions, and working folder. It also lets you archive, unarchive, or delete a saved session. **Show Archived Sessions** appears at the bottom of the session list when the selected provider has an archived session in the folders shown. Use **Show All Folders** to include other working folders. Delete removes the SolokPDF history entry. The files in the working folder stay on disk.
+- For CLI providers, **Working folder…** in **Details…** opens the picker in the current PDF's folder. With no PDF open, it starts in the conversation's working folder.
 
 ## Let Codex outside its sandbox
 
@@ -117,7 +118,7 @@ When the window is too narrow for the document, the sidebar and the panel side b
 
 ## Change its look
 
-`AIChat.FontName`, `AIChat.FontSize`, `AIChat.LineSpacing`, `AIChat.MessagePadding` and `AIChat.Bubbles` set the transcript's text and boxes. Each provider's `BgColor` sets its background.
+`AIChat.FontName`, `AIChat.FontSize`, `AIChat.LineSpacing`, `AIChat.MessagePadding` and `AIChat.Bubbles` set the transcript's text and boxes. In `AIChat.FontName`, separate fallback fonts with commas, in order of preference, for example `Georgia, Yu Mincho`. Each provider's `BgColor` sets its background.
 
 ## Tips
 

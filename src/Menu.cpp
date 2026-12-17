@@ -16,6 +16,10 @@
 #include "gui/Gfx.h"
 #include "gui/PlatformFont.h"
 #include "gui/VirtCtrl.h"
+#ifdef SOLOKPDF_PDFIUM
+#include "gui/win/WinGui.h"
+#include "gui/win/WebView.h"
+#endif
 
 #include "Settings.h"
 #include "AppSettings.h"
@@ -728,12 +732,10 @@ static const char* ContextMenuIcon(int cmd) {
     }
 }
 
-void SetContextMenuIcons(HMENU menu, HWND owner) {
-    int px = DpiScaleByDpi(DpiGetForHwnd(owner), 16);
-    Color text = DarkModeIsActive() ? ThemeWindowTextColor() : GetSysColor(COLOR_MENUTEXT);
+static void SetContextMenuIcons(HMENU menu, int px, Color text) {
     for (int i = 0, count = GetMenuItemCount(menu); i < count; i++) {
         if (HMENU sub = GetSubMenu(menu, i)) {
-            SetContextMenuIcons(sub, owner);
+            SetContextMenuIcons(sub, px, text);
             continue;
         }
         const char* svg = ContextMenuIcon((int)GetMenuItemID(menu, i));
@@ -749,6 +751,25 @@ void SetContextMenuIcons(HMENU menu, HWND owner) {
             SetMenuItemInfoW(menu, i, TRUE, &info);
         }
     }
+}
+
+WebContextAction ShowWebContextMenu(HWND owner, Point screen, WebContextMenu items) {
+    HMENU menu = CreatePopupMenu();
+    if (!menu) return WebContextAction::None;
+    if (items.copySelection) AppendMenuW(menu, MF_STRING, CmdCopySelection, CWStrTemp(Tr("Copy")));
+    if (items.openLink) AppendMenuW(menu, MF_STRING, kCanvasOpenLink, CWStrTemp(Tr("Open Link")));
+    if (items.copyLink) AppendMenuW(menu, MF_STRING, CmdCopyLinkTarget, CWStrTemp(Tr("Copy Link Address")));
+    int cmd = TrackContextMenu(menu, owner, screen);
+    DestroyMenu(menu);
+    switch (cmd) {
+        case CmdCopySelection:
+            return WebContextAction::Copy;
+        case kCanvasOpenLink:
+            return WebContextAction::OpenLink;
+        case CmdCopyLinkTarget:
+            return WebContextAction::CopyLink;
+    }
+    return WebContextAction::None;
 }
 
 static MenuDef* GetLiveMenuDef(HMENU menu) {
@@ -822,6 +843,15 @@ static void AddCanvasTarget(HMENU popup, IPageElement* elem, BuildMenuCtx* ctx) 
     }
 }
 #endif
+
+int TrackContextMenu(HMENU menu, HWND owner, Point screen) {
+#ifdef SOLOKPDF_PDFIUM
+    int px = DpiScaleByDpi(DpiGetForHwnd(owner), 16);
+    Color text = DarkModeIsActive() ? ThemeWindowTextColor() : GetSysColor(COLOR_MENUTEXT);
+    SetContextMenuIcons(menu, px, text);
+#endif
+    return TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, screen.x, screen.y, 0, owner, nullptr);
+}
 
 #define cmdIdInList(name) CmdIdInList(cmdId, name, dimof(name))
 
@@ -1668,10 +1698,7 @@ void OnAboutContextMenu(MainWindow* win, Point pt, HomeMenuInput input) {
     MenuSetText(popup, CmdForgetSelectedDocument, str::JoinTemp(Tr("&Remove From History"), StrL("\tDel")));
     pt = HwndMapWindowPoint(win->hwndCanvas, HWND_DESKTOP, pt);
     HWND frame = win->hwndFrame;
-#ifdef SOLOKPDF_PDFIUM
-    SetContextMenuIcons(popup, frame);
-#endif
-    INT cmd = TrackPopupMenu(popup, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, frame, nullptr);
+    int cmd = TrackContextMenu(popup, frame, pt);
     DestroyMenu(popup);
     if (cmd == 0 || !IsMainWindowValidAndNotClosing(win) || win->hwndFrame != frame || !win->IsCurrentTabAbout()) {
         return;
@@ -2040,12 +2067,8 @@ void OnWindowContextMenu(MainWindow* win, int x, int y, CanvasMenuInput input) {
     }
 
     Point pt = HwndMapWindowPoint(win->hwndCanvas, HWND_DESKTOP, {x, y});
-    UINT flags = TPM_RETURNCMD | TPM_RIGHTBUTTON;
-#ifdef SOLOKPDF_PDFIUM
-    SetContextMenuIcons(popup, win->hwndFrame);
-#endif
     TraceTestMenu(StrL("context-menu-track"), win->hwndFrame, GetMenuItemCount(popup));
-    int cmdId = TrackPopupMenu(popup, flags, pt.x, pt.y, 0, win->hwndFrame, nullptr);
+    int cmdId = TrackContextMenu(popup, win->hwndFrame, pt);
     DestroyMenu(popup);
 
     // TrackPopupMenu runs a nested message loop; during that time the window

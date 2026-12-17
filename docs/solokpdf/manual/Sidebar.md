@@ -74,6 +74,7 @@ Repeating `:a=` or `:t=` keeps either value; everything else must all match. `*`
 
 - Press `Ctrl + B` or choose **Favorites → Add to favorites** to remember the current page.
 - **Favorites → Show Favorites** shows them in the sidebar, **Show Favorites in Tab** in a tab of their own.
+- Click the search button at the top right, or choose **Search Favorites** in the list's context menu, to open the search field. Click the button again to close it and clear the filter.
 - The list tells you when you have no favorites yet or when none match the search.
 - Click a favorite to go there. Right-click it to open it in a new tab, edit or remove it.
 - **Favorites → Edit Favorites…** edits them all. `$` opens them in the command palette.

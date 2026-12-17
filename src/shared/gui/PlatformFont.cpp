@@ -60,6 +60,19 @@ PlatformFont* GetPlatformFont(Str name, float sizePt, PlatformFontStyle style) {
     return GetPlatformFontInternal(name, sizePt, style, 0);
 }
 
+void SplitFontNames(StrVec& names, Str list) {
+    StrVec parts;
+    Split(&parts, list, StrL(","), true);
+    for (Str name : parts) {
+        str::TrimWsBoth(name);
+        int n = len(name);
+        if (n >= 2 && (name.s[0] == '\'' || name.s[0] == '"') && name.s[0] == name.s[n - 1]) {
+            name = Str(name.s + 1, n - 2);
+        }
+        if (len(name) > 0) names.Append(name);
+    }
+}
+
 #if OS_WIN
 using Gdiplus::Font;
 using Gdiplus::Ok;

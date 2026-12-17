@@ -641,7 +641,9 @@ void AdvancedSettingsWnd::QueryChanged() {
     words.Reset();
     SplitFilterToWords(editSearch->GetTextTemp(), words);
     // the results span the categories: none is selected
-    catList->SetCurrentSelection(len(words) > 0 ? -1 : category);
+    bool searching = len(words) > 0;
+    catList->showFocusRing = searching;
+    catList->SetCurrentSelection(searching ? -1 : category);
     RebuildRows(ListViewport::Reset);
     SelectFirstSetting();
 }
@@ -651,6 +653,7 @@ void AdvancedSettingsWnd::ShowCategory(int cat) {
     StopRecording();
     StopKeySearch();
     category = cat;
+    catList->showFocusRing = false;
     catList->SetCurrentSelection(cat);
     // picking a category leaves the search
     if (len(words) > 0) {
@@ -1685,17 +1688,24 @@ void AdvancedSettingsWnd::OnEnumDropDownClosed() {
     uitask::Post(fn, "AdvSettingsCheckDropDownClosed");
 }
 
-// typing into a font list keeps the choices whose name contains the text
 void AdvancedSettingsWnd::FilterChoices() {
-    if (!dropDownValue || choices.kind != SettingChoices::Font) {
+    if (!dropDownValue || editItemIdx < 0 || choices.kind != SettingChoices::Font) {
         return;
     }
     TempStr text = dropDownValue->GetTextTemp();
+    Str prefix;
+    int comma = SettingAllowsFontList(items[editItemIdx]) ? str::LastIndexOfChar(text, ',') : -1;
+    if (comma >= 0) {
+        prefix = Str(text.s, comma + 1);
+        text = Str(text.s + comma + 1, len(text) - comma - 1);
+        str::TrimWsBoth(text);
+    }
     StrVec shown;
-    for (Str label : choices.labels) {
-        if (len(text) == 0 || str::ContainsI(label, text)) {
-            shown.Append(label);
-        }
+    // Default is a whole setting value, so offer only fonts after a comma.
+    for (int i = comma >= 0 ? 1 : 0; i < len(choices.labels); i++) {
+        Str label = choices.labels[i];
+        if (len(text) > 0 && !str::ContainsI(label, text)) continue;
+        shown.Append(comma >= 0 ? fmt("%s %s", prefix, label) : label);
     }
     dropDownValue->SetItemsKeepText(shown);
     if (!CbIsDropped(dropDownValue)) {
@@ -1734,9 +1744,9 @@ void AdvancedSettingsWnd::CloseEnumEdit(bool keepValue) {
         int sel = CbGetCurrentSelection(tmp);
         sel = sel >= 0 && sel < len(tmp->items) ? choices.labels.Find(tmp->items[sel]) : -1;
         TempStr text = tmp->GetTextTemp();
-        bool named = false;
-        for (Str label : choices.labels) {
-            named |= str::EqI(label, text);
+        bool named = tmp->items.FindI(text) >= 0 || choices.labels.FindI(text) >= 0;
+        if (int comma = SettingAllowsFontList(item) ? str::LastIndexOfChar(text, ',') : -1; comma >= 0) {
+            named |= str::IsEmptyOrWhiteSpace(Str(text.s + comma + 1, len(text) - comma - 1));
         }
         // a font typed in part takes the first one the filtered list shows
         if (choices.kind == SettingChoices::Font && sel < 0 && !named && len(tmp->items) > 0) {
@@ -2086,6 +2096,7 @@ bool AdvancedSettingsWnd::Create(MainWindow* mainWin) {
         side->AddChild(editSearch);
 
         catList = NewDlgList(dpi, DlgUiFont(kSideFontPx));
+        catList->showFocusRing = false;
         catList->itemDy = Dip(kCatRowDy);
         catList->idealSizeDx = Dip(kSideDx);
         auto* cats = new ListBoxModelStrings();

@@ -965,7 +965,7 @@ blockquote { margin: 0 0 0.6em 0; padding: 2px 0 2px 10px; border-left: 3px soli
 hr { border: none; border-top: 1px solid var(--border); margin: 0.8em 0; }
 a { color: var(--link); }
 .citation, .pdf-link { color: var(--link); font: inherit; padding: 0; border: 0; background: none;
-  cursor: pointer; text-decoration: underline; overflow-wrap: anywhere; }
+  cursor: pointer; text-align: start; text-decoration: underline; overflow-wrap: anywhere; }
 #chat-excerpts { margin-top: 8px; font-size: 0.85em; }
 #chat-excerpts summary { cursor: pointer; color: var(--link); }
 #chat-excerpts button, #citation-preview button { font: inherit; color: var(--fg); background: var(--bg);
@@ -1854,32 +1854,31 @@ addEventListener('resize', () => { if (chatAtEnd) restoreChatScroll(null); });
 constexpr int kAIChatDefaultFontSize = 13;
 constexpr float kAIChatDefaultLineSpacing = 1.5f;
 constexpr int kAIChatDefaultPadding = 8;
-constexpr const char* kAIChatDefaultFont = "Segoe UI";
+constexpr Str kAIChatDefaultFont = StrL("Segoe UI");
 
 // a font-family value: the name in quotes, with the characters that could end
 // the quote or the declaration removed, then the default font as fallback
-static TempStr AIChatCssFontFamilyTemp(Str name) {
+static TempStr AIChatCssFontFamilyTemp(Str list) {
+    StrVec names;
+    SplitFontNames(names, list);
     str::Builder b;
-    b.Append(StrL("'"));
-    for (int i = 0; i < len(name); i++) {
-        char c = name.s[i];
-        if (c == '\'' || c == '"' || c == ';' || c == '{' || c == '}' || c == '<' || c == '>' || c == '\\') {
+    for (Str name : names) {
+        if (!IsSafeEbookFontName(name) || str::Contains(name, StrL("<")) || str::Contains(name, StrL(">"))) {
             continue;
         }
-        b.AppendChar(c);
+        b.Append(fmt("'%s', ", name));
     }
-    b.Append(fmt("', '%s', sans-serif", StrL(kAIChatDefaultFont)));
+    b.Append(fmt("'%s', sans-serif", kAIChatDefaultFont));
     return str::DupTemp(ToStr(b));
 }
 
 // font, size, spacing, padding: the AIChat section, each with its default
 static TempStr AIChatTextCssVarsTemp() {
     AIChat* s = &gSettings->aiChat;
-    Str font = str::IsEmptyOrWhiteSpace(s->fontName) ? Str(kAIChatDefaultFont) : s->fontName;
     int size = s->fontSize > 0 ? limitValue(s->fontSize, 6, 72) : kAIChatDefaultFontSize;
     float spacing = s->lineSpacing > 0 ? limitValue(s->lineSpacing, 1.f, 3.f) : kAIChatDefaultLineSpacing;
     int pad = s->messagePadding >= 0 ? limitValue(s->messagePadding, 0, 64) : kAIChatDefaultPadding;
-    return fmt("--font:%s; --font-size:%dpx; --line-height:%g; --pad:%dpx;", AIChatCssFontFamilyTemp(font), size,
+    return fmt("--font:%s; --font-size:%dpx; --line-height:%g; --pad:%dpx;", AIChatCssFontFamilyTemp(s->fontName), size,
                spacing, pad);
 }
 

@@ -48,6 +48,7 @@
 #include "SumatraConfig.h"
 #include "SumatraPDF.h"
 #include "Commands.h"
+#include "Accelerators.h"
 #include "Translations.h"
 #include "Theme.h"
 #include "DarkMode.h"
@@ -3231,6 +3232,12 @@ static bool CanManageChat(AIChatTabState* chat) {
            !ChatIsWorking(chat);
 }
 
+static Str CurrentPdfFolderTemp(MainWindow* win) {
+    auto* tab = win->CurrentTab();
+    if (!tab || !tab->ctrl || !IsPdfDoc(tab) || !file::Exists(tab->filePath)) return {};
+    return path::GetDirTemp(tab->filePath);
+}
+
 static void DeleteChatHistory(MainWindow* win, AIChatTabState* chat) {
     HWND parent = win->hwndFrame;
     Str id = str::Dup(chat->conversationId);
@@ -3335,7 +3342,9 @@ static void ShowChatDetails(MainWindow* win) {
         return;
     }
     if (choice != folder || !sameSession()) return;
-    Str path = str::Dup(AskForFolderTemp(parent, StrL("Choose a working folder"), st->workingDir));
+    Str startDir = CurrentPdfFolderTemp(win);
+    if (len(startDir) == 0) startDir = st->workingDir;
+    Str path = str::Dup(AskForFolderTemp(parent, StrL("Choose a working folder"), startDir));
     defer {
         str::Free(path);
     };
@@ -4846,6 +4855,10 @@ static void EnsureWebViewReady(MainWindow* win) {
     if (ChatStartupTracing()) webView->events.startupStage = ChatStartupMark;
     webView->events.ctx = win;
     webView->events.navigationCompleted = OnAIChatWebViewNavigated;
+    webView->events.resolveAccelCmd = [](void*, u16 vk, bool ctrl, bool shift, bool alt) {
+        int cmd = SafeAcceleratorCmd(vk, ctrl, shift, alt);
+        return cmd == CmdOptions ? cmd : 0;
+    };
     webView->events.jsNotify = [](void* ctx, Str method, Str params) {
         MainWindow* win = (MainWindow*)ctx;
         if (!IsMainWindowValidAndNotClosing(win) || !IsWindowVisible(win->hwndAiChatBox)) return;
@@ -5165,6 +5178,7 @@ void CreateAIChatPanel(MainWindow* win) {
     win->aiChatEditLabel->SetIsVisible(false);
     auto details = [](MainWindow* win) { HwndSendCommand(win->hwndFrame, CmdAIChatDetails); };
     win->aiChatDetailsBtn = NewChatButton(StrL("Details…"), MkFunc0(+details, win));
+    win->aiChatDetailsBtn->SetFlag(vwfNoMouseFocus, true);
     win->aiChatActionBtn = NewChatButton(StrL("Send"), MkFunc0(RunChatAction, win));
     win->aiChatActionBtn->SetFlag(vwfNoMouseFocus, true);
     win->aiChatActionBtn->SetUiaName(StrL("Send"));
@@ -5544,10 +5558,8 @@ void RunAIChatCommand(MainWindow* win, int cmdId) {
             if (!IsUnsentChat(chat) || chat->provider != win->aiChatProvider) {
                 chat = NewConversation(win->aiChatProvider);
             }
-            Str workingDir = ChatDirectoryTemp(chat->conversationId);
-            if (WindowTab* tab = win->CurrentTab(); tab && tab->ctrl && IsPdfDoc(tab) && file::Exists(tab->filePath)) {
-                workingDir = path::GetDirTemp(tab->filePath);
-            }
+            Str workingDir = CurrentPdfFolderTemp(win);
+            if (len(workingDir) == 0) workingDir = ChatDirectoryTemp(chat->conversationId);
             str::ReplaceWithCopy(&chat->workingDir, workingDir);
             win->aiChatAllFolders = false;
             win->aiChatShowArchived = false;

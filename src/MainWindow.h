@@ -355,6 +355,8 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
     // the Favorites view: VBox(filter edit, tree), owns them
     ILayout* favViewLayout = nullptr;
     Edit* favFilterEdit = nullptr;
+    ILayout* favFilterRow = nullptr;
+    bool favSearchShown = false;
     TreeView* favTreeView = nullptr;
     Vec<FileState*> expandedFavorites;
 

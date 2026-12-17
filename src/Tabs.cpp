@@ -401,8 +401,7 @@ static void TabBarPopup(MainWindow* win, Point pt, VirtMouseEvent* ev) {
     auto ctx = NewAppCommandCtx(win);
     HMENU popup = BuildMenuFromDef(solokTabBarMenu, CreatePopupMenu(), &ctx);
     ev->didHandle = true;
-    SetContextMenuIcons(popup, win->hwndFrame);
-    int cmd = TrackPopupMenu(popup, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, win->hwndFrame, nullptr);
+    int cmd = TrackContextMenu(popup, win->hwndFrame, pt);
     DestroyMenu(popup);
     if (cmd && IsMainWindowValidAndNotClosing(win)) {
         HwndSendCommand(win->hwndFrame, cmd);
@@ -414,8 +413,7 @@ static void SpecialTabPopup(WindowTab* tab, Point pt, VirtMouseEvent* ev) {
     HMENU popup = CreatePopupMenu();
     AppendMenuW(popup, MF_STRING, CmdClose, CWStrTemp(Tr("Close")));
     ev->didHandle = true;
-    SetContextMenuIcons(popup, win->hwndFrame);
-    int cmd = TrackPopupMenu(popup, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, win->hwndFrame, nullptr);
+    int cmd = TrackContextMenu(popup, win->hwndFrame, pt);
     DestroyMenu(popup);
     if (cmd == CmdClose && IsMainWindowValidAndNotClosing(win) && win->GetTabIdx(tab) >= 0) {
         CloseTab(tab, false);
@@ -495,11 +493,7 @@ static void TabsContextMenu(TabsCtrl* tabsCtrl, VirtMouseEvent* ev) {
     // handled: the menu loop can close the window and free tabsCtrl, so the
     // event must not bubble up to it
     ev->didHandle = true;
-    uint flags = TPM_RETURNCMD | TPM_RIGHTBUTTON;
-#ifdef SOLOKPDF_PDFIUM
-    SetContextMenuIcons(popup, win->hwndFrame);
-#endif
-    int cmdId = TrackPopupMenu(popup, flags, pt.x, pt.y, 0, win->hwndFrame, nullptr);
+    int cmdId = TrackContextMenu(popup, win->hwndFrame, pt);
     DestroyMenu(popup);
     if (!IsMainWindowValidAndNotClosing(win)) {
         return;

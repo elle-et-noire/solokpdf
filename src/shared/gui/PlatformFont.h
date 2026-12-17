@@ -66,6 +66,7 @@ bool PlatformFontCreateNative(PlatformFont*);
 // maxDx < 0 means "as wide as it needs to be" (no wrapping)
 Size PlatformFontMeasureText(PlatformFont*, Str s, int maxDx = -1);
 int PlatformFontLineHeight(PlatformFont*);
+void SplitFontNames(StrVec&, Str);
 
 PlatformFont* GetDefaultGuiFont(bool bold = false, bool italic = false);
 PlatformFont* GetUserGuiFont(Str fontName, int size);

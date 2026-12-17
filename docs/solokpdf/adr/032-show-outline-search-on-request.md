@@ -25,6 +25,7 @@ SolokPDF Win32 のサイドバーは一つのパネルで、上端の見出し�
 - 検索欄は初めは表示しない。ボタンを押すと見出しの下に表示してフォーカスを移し、ボタンを押された状態にする。目次はその高さだけ下がる。利用者の操作で広げるため、位置を保つ規則の対象外とする。目次のコンテキストメニューの Search Outline も同じく検索欄を表示する。
 - ボタンをもう一度押すと検索欄を隠して絞り込みを解除し、フォーカスを目次に戻す。検索欄の Esc は、文字があれば消し、空なら検索欄を隠して目次に戻る。目次の Esc は検索欄を隠す。
 - ほかのビューや文書に切り替えると検索欄を隠し、絞り込みを解除する。サイドバーを閉じて開き直すだけでは保つ。
+- Favorites でも検索欄は初めは隠す。サイドバーと Favorites タブの見出しの検索ボタン、および一覧の Search Favorites から開く。Favorites の表示先を切り替えると検索欄を隠し、絞り込みを解除する。
 
 ng は凍結しており、従来の見出しを残す。
 
@@ -51,6 +52,8 @@ ng は凍結しており、従来の見出しを残す。
 2026-12-06 に所有者の依頼を Zotero 7 のリーダーの公開画面と照合した。
 
 2026-12-06 に Win32 Debug 版を非表示デスクトップで Light と Dark、100% で撮影し、検索欄を閉じた見出しと開いた見出しを確かめた。次のテストが成功することを確かめた。 [sidebar-outline-search.ts](../../../tests/sidebar-outline-search.ts) · [sidebar-cue-color.ts](../../../tests/sidebar-cue-color.ts) · [theme-control-background.ts](../../../tests/theme-control-background.ts) · [issue-6032.ts](../../../tests/issue-6032.ts) · [ad-hoc-toc-context-menu.ts](../../../tests/ad-hoc-toc-context-menu.ts)
+
+2026-12-17 に所有者の依頼で Favorites の検索を同じ開き方にそろえた。 [共通の検索表示](../../../src/SidebarPanel.cpp) · [Favorites のキーとメニュー](../../../src/Favorites.cpp)
 
 - 見出しと検索欄の表示。`CreateSidebarPanel`、`UpdateViewIcons`、`SetTocSearchShown`、`AttachSidebarViews`。 [SidebarPanel.cpp](../../../src/SidebarPanel.cpp)
 - 検索欄と目次のキー操作。`WndProcTocFilterEdit`、`TocTreeKeyDown`、`ClearTocBox`。 [TableOfContents.cpp](../../../src/TableOfContents.cpp)

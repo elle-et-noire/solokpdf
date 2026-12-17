@@ -435,33 +435,63 @@ static void OnAnnotationsClick(SidebarPanel* p, VirtMouseEvent*) {
 
 static bool ShowsSearchBtn(SidebarPanel* p) {
     MainWindow* win = p->win;
-    bool outline = p->view == SidebarView::Bookmarks && p->hosted;
-    return p->kind == SidebarPanelKind::Sidebar && !PropertiesDockVisible(win) && !FindDockVisible(win) && outline &&
-           win->tocLoaded;
+    if (!p->hosted || p->hosted != ViewLayout(win, p->view)) return false;
+    return p->view == SidebarView::Favorites || (p->view == SidebarView::Bookmarks && win->tocLoaded);
 }
 
-// Shows the Outline search field below the header, or hides it and clears
-// its filter: it shows only when asked for, as in Zotero (ADR-032)
-void SetTocSearchShown(MainWindow* win, bool show) {
-    Edit* edit = win->tocFilterEdit;
-    if (!edit || !win->tocFilterRow || !win->tocTreeView) {
+static void UpdateSearchTooltip(SidebarPanel* p) {
+    bool favorites = p->view == SidebarView::Favorites;
+    SetViewTooltip(p->searchBtn, favorites ? Tr("Search Favorites") : Tr("Search Outline"),
+                   favorites ? 0 : CmdToggleOutlineSearch);
+}
+
+static void SetSearchShown(MainWindow* win, SidebarView view, Visibility visibility) {
+    bool favorites = view == SidebarView::Favorites;
+    Edit* edit = favorites ? win->favFilterEdit : win->tocFilterEdit;
+    ILayout* row = favorites ? win->favFilterRow : win->tocFilterRow;
+    TreeView* tree = favorites ? win->favTreeView : win->tocTreeView;
+    if (!edit || !row || !tree) {
         return;
     }
+    bool& shown = favorites ? win->favSearchShown : win->tocSearchShown;
+    bool show = visibility == Visibility::Visible;
     bool hasText = len(edit->GetTextTemp()) > 0;
-    if (win->tocSearchShown == show && (show || !hasText)) {
+    if (shown == show && (show || !hasText)) {
         return;
     }
     if (!show && hasText) {
         edit->SetText(StrL(""));
     }
-    win->tocSearchShown = show;
-    win->tocFilterRow->SetVisibility(show ? Visibility::Visible : Visibility::Collapse);
-    // the tree shows while the panel hosts the Outline (PlaceViewControls)
-    bool visible = show && win->tocTreeView->IsVisible();
+    shown = show;
+    row->SetVisibility(visibility);
+    bool visible = show && tree->IsVisible();
     ShowWindow(edit->hwnd, visible ? SW_SHOW : SW_HIDE);
     edit->SetIsVisible(visible);
     UpdateSidebarPanelsIcons(win);
-    RelayoutSidebarPanel(win->sidebarPanel);
+    auto* host =
+        favorites && win->favoritesTabPanel->hosted == win->favViewLayout ? win->favoritesTabPanel : win->sidebarPanel;
+    RelayoutSidebarPanel(host);
+}
+
+void SetTocSearchShown(MainWindow* win, bool show) {
+    SetSearchShown(win, SidebarView::Bookmarks, show ? Visibility::Visible : Visibility::Collapse);
+}
+
+void SetFavSearchShown(MainWindow* win, Visibility visibility) {
+    SetSearchShown(win, SidebarView::Favorites, visibility);
+}
+
+void ToggleFavoritesSearch(MainWindow* win) {
+    auto* host = win->favoritesTabPanel;
+    if (host->hosted != win->favViewLayout) host = SidebarPanelShowing(win, SidebarView::Favorites);
+    if (!host) return;
+    if (win->favSearchShown) {
+        SetFavSearchShown(win, Visibility::Collapse);
+        FocusSidebarPanel(host);
+        return;
+    }
+    SetFavSearchShown(win, Visibility::Visible);
+    EditSetFocus(win->favFilterEdit);
 }
 
 static void ShowOutlineSearch(MainWindow* win) {
@@ -505,6 +535,10 @@ void ToggleOutlineSearch(MainWindow* win) {
 }
 
 static void OnSearchClick(SidebarPanel* p, VirtMouseEvent*) {
+    if (p->view == SidebarView::Favorites) {
+        ToggleFavoritesSearch(p->win);
+        return;
+    }
     HwndSendCommand(p->win->hwndFrame, CmdToggleOutlineSearch);
 }
 
@@ -827,7 +861,7 @@ static void UpdateViewIcons(SidebarPanel* p, int dpi) {
     VirtIconButton* search = p->searchBtn;
     StyleReaderIcon(search, Str(gIconSearch), ReaderIconRole::Action, dpi, bg);
     search->isToggle = true;
-    search->SetSelected(p->win->tocSearchShown);
+    search->SetSelected(p->view == SidebarView::Favorites ? p->win->favSearchShown : p->win->tocSearchShown);
     search->SetIsVisible(ShowsSearchBtn(p));
     search->Invalidate();
     p->headerStrut->dy = DpiScaleByDpi(dpi, kReaderTargetDip);
@@ -848,7 +882,7 @@ SidebarPanel* CreateSidebarPanel(MainWindow* win, SidebarPanelKind kind) {
     int dx = gSettings->sidebarDx;
     p->hwnd = CreateWindowExW(0, WC_STATIC, L"", style, 0, 0, dx, 0, win->hwndFrame, nullptr, hmod, nullptr);
 
-    // [B][T][F] ... [S]; the Favorites tab has neither
+    // [B][T][F] ... [S]; the Favorites tab has only the search button
     auto* header = new Wrap();
     p->header = header;
     header->alignCross = CrossAxisAlign::CrossCenter;
@@ -907,6 +941,7 @@ void DeleteSidebarPanel(SidebarPanel* p) {
 static void HostView(SidebarPanel* p, ILayout* view) {
     p->hosted = view;
     p->layout->children[1].layout = view ? view : p->noView;
+    UpdateSearchTooltip(p);
 }
 
 static void UpdatePropertiesDock(SidebarPanel* p) {
@@ -937,7 +972,8 @@ static void PlaceViewControls(MainWindow* win, SidebarView v, SidebarPanel* host
         if (host && GetParent(hwnd) != host->hwnd) {
             SetParent(hwnd, host->hwnd);
         }
-        bool show = host && (ctrls[i] != win->tocFilterEdit || win->tocSearchShown);
+        bool show = host && (ctrls[i] != win->tocFilterEdit || win->tocSearchShown) &&
+                    (ctrls[i] != win->favFilterEdit || win->favSearchShown);
         // SetIsVisible() only flips WS_VISIBLE, which Windows doesn't act on
         // until the window moves: ShowWindow() first, it's a no-op after
         ShowWindow(hwnd, show ? SW_SHOW : SW_HIDE);
@@ -977,6 +1013,10 @@ void AttachSidebarViews(MainWindow* win) {
     // A dock temporarily covers the tab's view without closing its search.
     if (side->view != SidebarView::Bookmarks) {
         SetTocSearchShown(win, false);
+    }
+    auto* favHost = hostOf[(int)SidebarView::Favorites];
+    if (!properties && !find && (!favHost || GetParent(win->favTreeView->hwnd) != favHost->hwnd)) {
+        SetFavSearchShown(win, Visibility::Collapse);
     }
     for (int i = 0; i < kSidebarViewCount; i++) {
         PlaceViewControls(win, (SidebarView)i, hostOf[i]);
@@ -1026,7 +1066,7 @@ void UpdateSidebarPanelsText(MainWindow* win) {
             auto view = (SidebarView)i;
             SetViewTooltip(p->viewBtns[i], ViewName(view), ViewCommand(view));
         }
-        SetViewTooltip(p->searchBtn, Tr("Search Outline"), CmdToggleOutlineSearch);
+        UpdateSearchTooltip(p);
     }
 }
 

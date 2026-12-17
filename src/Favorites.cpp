@@ -235,7 +235,6 @@ static void OnFavFilterTextChanged(MainWindow* win) {
     ApplyFavFilter(win);
 }
 
-// Favorites-tab chrome: expand all, layout, focus the search box.
 static void PrepareFavoritesTabUi(MainWindow* win) {
     if (!win) {
         return;
@@ -243,7 +242,7 @@ static void PrepareFavoritesTabUi(MainWindow* win) {
     PopulateFavTreeIfNeeded(win);
     ExpandAllFavTree(win);
     LayoutSidebarPanel(win->favoritesTabPanel);
-    FocusFavFilterEdit(win);
+    FocusSidebarPanel(win->favoritesTabPanel);
     if (win->favTreeView) {
         RedrawWindow(win->favTreeView->hwnd, nullptr, nullptr, RDW_ERASE | RDW_INVALIDATE | RDW_ALLCHILDREN);
     }
@@ -270,13 +269,7 @@ static LRESULT CALLBACK WndProcFavFilterEdit(HWND hwnd, UINT msg, WPARAM wp, LPA
                     // onTextChanged restores the full tree
                     return 0;
                 }
-                // empty: stay in the edit (Favorites tab) or fall through to tree in sidebar
-                if (IsFavoritesTabActive(win)) {
-                    return 0;
-                }
-                if (win->favTreeView) {
-                    SetFocus(win->favTreeView->hwnd);
-                }
+                ToggleFavoritesSearch(win);
                 return 0;
             }
         }
@@ -321,7 +314,7 @@ void ToggleFavoritesTab(MainWindow* win) {
         if (idx >= 0 && !IsCurrentTab(win, favTab)) {
             TabsSelect(win, idx); // LoadModelIntoTab does layout + focus
         } else {
-            // already on Favorites: re-layout and focus search
+            // already on Favorites: re-layout and focus the tree
             PrepareFavoritesTabUi(win);
         }
         return;
@@ -468,17 +461,13 @@ static void FavTreeKeyDown(TreeView::KeyDownEvent* ev) {
             return;
         }
     }
-    // Esc: clear search and focus the filter (Favorites tab and sidebar)
-    if (ev->keyCode == VK_ESCAPE) {
-        if (win && win->favFilterEdit) {
-            win->favFilterEdit->SetText(StrL(""));
-            FocusFavFilterEdit(win);
-            ev->result = 1;
-            return;
-        }
+    if (ev->keyCode == VK_ESCAPE && win && win->favSearchShown) {
+        SetFavSearchShown(win, Visibility::Collapse);
+        ev->result = 1;
+        return;
     }
     // Up on the first top-level node: return focus to the search box
-    if (ev->keyCode == VK_UP && win && win->favFilterEdit) {
+    if (ev->keyCode == VK_UP && win && win->favSearchShown) {
         TreeItem sel = ev->treeView->GetSelection();
         if (sel && sel == ev->treeView->FirstItem()) {
             FocusFavFilterEdit(win);
@@ -549,6 +538,7 @@ static void OpenFavInTab(MainWindow* win, Str path, Favorite* favorite) {
 }
 
 static constexpr int kFavClearSearch = 1;
+static constexpr int kFavShowSearch = 2;
 
 static void FavTreeContextMenu(ContextMenuEvent* ev) {
     MainWindow* win = FindMainWindowByHwnd(ev->w->hwnd);
@@ -602,7 +592,9 @@ static void FavTreeContextMenu(ContextMenuEvent* ev) {
         MenuRemove(popup, CmdFavoriteDel);
         MenuSetEnabled(popup, CmdEditFavorites, HasFavorites());
     }
-    if (len(GetFavFilterTemp(win)) > 0) {
+    if (!win->favSearchShown) {
+        MenuAppendString(popup, Tr("Search Favorites"), kFavShowSearch);
+    } else if (len(GetFavFilterTemp(win)) > 0) {
         MenuAppendString(popup, Tr("Clear Favorites Search"), kFavClearSearch);
     }
     RemoveBadMenuSeparators(popup);
@@ -620,6 +612,9 @@ static void FavTreeContextMenu(ContextMenuEvent* ev) {
             return;
         case kFavClearSearch:
             win->favFilterEdit->SetText(StrL(""));
+            return;
+        case kFavShowSearch:
+            if (!win->favSearchShown) ToggleFavoritesSearch(win);
             return;
         case CmdEditFavorites:
             if (len(path) == 0 && HasFavorites()) {
@@ -741,7 +736,10 @@ void CreateFavorites(MainWindow* win) {
     auto* vbox = new VBox();
     vbox->alignMain = MainAxisAlign::MainStart;
     vbox->alignCross = CrossAxisAlign::Stretch;
-    vbox->AddChild(PadSidebarItem(filterEdit, parent));
+    win->favFilterRow = PadSidebarItem(filterEdit, parent);
+    win->favFilterRow->SetVisibility(Visibility::Collapse);
+    filterEdit->SetIsVisible(false);
+    vbox->AddChild(win->favFilterRow);
     vbox->AddChild(PadSidebarTree(treeView, parent), 1);
     win->favViewLayout = vbox;
 

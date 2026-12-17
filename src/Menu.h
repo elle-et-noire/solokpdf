@@ -15,8 +15,11 @@ HMENU BuildMenuFromDef(MenuDef* menuDefs, HMENU menu, BuildMenuCtx* ctx);
 #ifdef SOLOKPDF_PDFIUM
 extern MenuDef solokTabBarMenu[];
 constexpr int kPinTabMenuItem = 9;
-void SetContextMenuIcons(HMENU, HWND);
+enum class WebContextAction;
+struct WebContextMenu;
+WebContextAction ShowWebContextMenu(HWND, Point, WebContextMenu);
 #endif
+int TrackContextMenu(HMENU, HWND, Point);
 void RemoveBadMenuSeparators(HMENU menu);
 HMENU BuildMenu(MainWindow* win);
 enum class CanvasMenuInput {

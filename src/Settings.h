@@ -619,7 +619,8 @@ struct CustomAI {
 struct AIChat {
     // Edit the chat input with Vim keys.
     bool vimEditing;
-    // Font of chat messages; empty uses Segoe UI.
+    // Font of chat messages; empty uses Segoe UI. Separate fallback fonts
+    // with commas.
     Str fontName;
     // Font size of chat messages; 0 uses the default.
     int fontSize;
@@ -928,8 +929,9 @@ struct Settings {
     Str toolbarCustomLayout;
     // Font of the Outline and Favorites lists.
     Str treeFontName;
-    // Font of menus, toolbar, dialogs, sidebars and tabs; empty uses the
-    // Windows default.
+    // Font of menus, toolbar, dialogs, sidebars and tabs. Uses the first
+    // installed font in a comma-separated list; empty uses the Windows
+    // default.
     Str uIFontName;
     // Make thin lines in CAD drawings easier to see.
     Str engineeringDrawingEnhance;

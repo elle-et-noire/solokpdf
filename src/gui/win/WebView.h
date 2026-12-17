@@ -33,6 +33,19 @@ enum class WebViewProcessFailure {
     Other,
 };
 
+enum class WebContextAction {
+    None,
+    Copy,
+    OpenLink,
+    CopyLink,
+};
+
+struct WebContextMenu {
+    bool copySelection;
+    bool openLink;
+    bool copyLink;
+};
+
 struct WebViewEvents {
     void* ctx = nullptr;
     bool (*navigationStarting)(void* ctx, Str url, bool newWindow) = nullptr;
@@ -60,6 +73,7 @@ struct WebViewEvents {
     void (*copyContextSelection)(void* ctx) = nullptr;
     bool (*canOpenContextLink)(Str url) = nullptr;
     void (*openContextLink)(Str url) = nullptr;
+    WebContextAction (*showContextMenu)(HWND owner, Point screen, WebContextMenu items) = nullptr;
     void (*startupStage)(Str stage) = nullptr;
 };
 

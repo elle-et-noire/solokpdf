@@ -467,21 +467,24 @@ void TabStripButton::Paint(VirtPaintCtx& ctx) {
     }
     Color col = TabTextColorForBackground(tabsCtrl->GetColor(kColTabText), bgCol);
 #endif
-    // the toolbar's + icon (ADR-024)
-    int px = std::min({ChromeIconPx(DpiGetForHwnd(GetHwnd())), r.dx, r.dy});
-    if (Pixmap* image = px > 0 ? ChromeIconPixmap(icon, px, col) : nullptr) {
+    int dpi = DpiGetForHwnd(GetHwnd());
+    int px = std::min({ChromeIconPx(dpi), r.dx, r.dy});
+    bool drawSvg = px > 0;
+#if defined(SOLOKPDF_PDFIUM)
+    drawSvg &= icon != ChromeIcon::Plus;
+#endif
+    if (Pixmap* image = drawSvg ? ChromeIconPixmap(icon, px, col) : nullptr) {
         gfx->DrawPixmap(image, {r.x + (r.dx - px) / 2, r.y + (r.dy - px) / 2, px, px});
         return;
     }
-    if (icon != ChromeIcon::Plus) {
+    if (icon != ChromeIcon::Plus || px <= 0) {
         return;
     }
     int cx = r.x + (r.dx / 2);
     int cy = r.y + (r.dy / 2);
-    int arm = r.dy / 5;
-    // filled 2px bars stay on the pixel grid; anti-aliased lines at integer
-    // coordinates spread over 3 half-covered rows and look blurred
-    int thick = 2;
+    // Match the SVG's 14-unit span with pixel-aligned bars.
+    int arm = std::max(1, MulDiv(px, 7, 24));
+    int thick = DpiScaleByDpi(dpi, 1);
     gfx->FillRect({cx - arm, cy - thick / 2, arm * 2, thick}, col);
     gfx->FillRect({cx - thick / 2, cy - arm, thick, arm * 2}, col);
 }

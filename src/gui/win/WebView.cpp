@@ -17,7 +17,6 @@
 #include "WebView2EnvironmentOptions.h"
 #if defined(SOLOKPDF_PDFIUM)
 #include <wrl/event.h>
-#include "Translations.h"
 #endif
 #include "gui/win/WebView.h"
 #include "WebViewCapture.h"
@@ -32,27 +31,21 @@ static WebviewWnd* GetWebViewWnd(HWND hwnd) {
     return wnd && wnd->kind == kindWebView ? (WebviewWnd*)wnd : nullptr;
 }
 
-enum WebViewMenuCmd {
-    kWebCopy = 1,
-    kWebCopyLink,
-    kWebOpenLink
-};
-
 // what a pick in the context menu does
-static void RunWebContextCmd(WebviewWnd* wnd, int cmd, Str selection, Str url) {
-    if (cmd == kWebOpenLink && wnd->events.canOpenContextLink(url)) {
+static void RunWebContextCmd(WebviewWnd* wnd, WebContextAction cmd, Str selection, Str url) {
+    if (cmd == WebContextAction::OpenLink && wnd->events.canOpenContextLink(url)) {
         if (wnd->events.openContextLink)
             wnd->events.openContextLink(url);
         else
             wnd->Navigate(url);
         return;
     }
-    if ((cmd == kWebCopy || cmd == kWebCopyLink) && wnd->events.canCopyContext()) {
-        if (cmd == kWebCopy && wnd->events.copyContextSelection) {
+    if ((cmd == WebContextAction::Copy || cmd == WebContextAction::CopyLink) && wnd->events.canCopyContext()) {
+        if (cmd == WebContextAction::Copy && wnd->events.copyContextSelection) {
             wnd->events.copyContextSelection(wnd->events.ctx);
             return;
         }
-        CopyTextToClipboard(cmd == kWebCopy ? selection : url);
+        CopyTextToClipboard(cmd == WebContextAction::Copy ? selection : url);
     }
 }
 
@@ -60,7 +53,7 @@ static void RunWebContextCmd(WebviewWnd* wnd, int cmd, Str selection, Str url) {
 // the context menu's Copy, on what the page has selected
 void WebViewContextCopyForTest(WebviewWnd* wnd, Str selection) {
     if (wnd && wnd->events.canCopyContext) {
-        RunWebContextCmd(wnd, kWebCopy, selection, {});
+        RunWebContextCmd(wnd, WebContextAction::Copy, selection, {});
     }
 }
 #endif
@@ -80,21 +73,13 @@ static void ShowWebContextMenu(HWND hwnd) {
     if (!wnd->webview || !IsWindowVisible(hwnd)) return;
 
     bool copy = wnd->events.canCopyContext && wnd->events.canCopyContext();
-    bool open = url && wnd->events.canOpenContextLink && wnd->events.canOpenContextLink(url);
-    if ((!copy || (len(selection) == 0 && len(url) == 0)) && !open) return;
-
-    HMENU menu = CreatePopupMenu();
-    if (!menu) return;
-    defer {
-        DestroyMenu(menu);
-    };
-    if (copy && selection) AppendMenuW(menu, MF_STRING, kWebCopy, CWStrTemp(Tr("Copy")));
-    if (open) AppendMenuW(menu, MF_STRING, kWebOpenLink, CWStrTemp(Tr("Open Link")));
-    if (copy && url) AppendMenuW(menu, MF_STRING, kWebCopyLink, CWStrTemp(Tr("Copy Link Address")));
+    WebContextMenu items{copy && selection,
+                         url && wnd->events.canOpenContextLink && wnd->events.canOpenContextLink(url), copy && url};
+    if (!items.copySelection && !items.openLink && !items.copyLink) return;
 
     Point pt = HwndClientToScreen(hwnd, wnd->contextPoint);
     u64 id = wnd->contextMenuId;
-    int cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, hwnd, nullptr);
+    auto cmd = wnd->events.showContextMenu(hwnd, pt, items);
     wnd = GetWebViewWnd(hwnd);
     if (!wnd || !wnd->webview || wnd->contextMenuId != id || !IsWindowVisible(hwnd)) return;
 
@@ -104,7 +89,7 @@ static void ShowWebContextMenu(HWND hwnd) {
 static bool RegisterWebContextMenu(WebviewWnd* wnd) {
     using Microsoft::WRL::Callback;
     using Microsoft::WRL::ComPtr;
-    if (!wnd->events.canCopyContext && !wnd->events.canOpenContextLink) return false;
+    if (!wnd->events.showContextMenu) return false;
 
     ComPtr<ICoreWebView2_11> wv;
     if (FAILED(wnd->webview->QueryInterface(IID_PPV_ARGS(&wv)))) return false;

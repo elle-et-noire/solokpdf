@@ -381,6 +381,7 @@ LoadArgs* LoadArgs::Clone() {
 
 #if defined(SOLOKPDF_PDFIUM)
 void SetupWebContextMenu(WebviewWnd* view) {
+    view->events.showContextMenu = ShowWebContextMenu;
     view->events.canCopyContext = [] { return HasPermission(Perm::CopySelection); };
     view->events.canOpenContextLink = [](Str url) {
         return IsExternalUrl(url) && CanAccessDisk() && HasPermission(Perm::InternetAccess);
@@ -4841,15 +4842,14 @@ void LoadModelIntoTab(WindowTab* tab) {
         win->uiState.layout = {};
         RelayoutFrame(win, true, -1);
         RelayoutSidebarPanel(win->favoritesTabPanel);
-        // expand all file groups; start typing in the search box
+        // expand all file groups and focus the tree
         if (win->favTreeView) {
             win->favTreeView->ExpandAll();
             RedrawWindow(win->favTreeView->hwnd, nullptr, nullptr, RDW_ERASE | RDW_INVALIDATE | RDW_ALLCHILDREN);
         }
         if (FocusFrameForDocument(win)) {
-            EditSetFocus(win->favFilterEdit);
+            FocusSidebarPanel(win->favoritesTabPanel);
         }
-        EditSetCursorPosAtEnd(win->favFilterEdit);
         ReadingAutoScrollSyncToTab(tab);
         return;
     }

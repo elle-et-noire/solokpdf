@@ -1170,9 +1170,28 @@ void UnregisterSettingsForFileChanges() {
 
 constexpr int kMinFontSize = 9;
 
-// UIFontName, or `fallback` when it is not set
+// Win32 controls take one family. Use the first installed name in a list.
 Str UiFontName(Str fallback) {
     Str name = gSettings ? gSettings->uIFontName : Str();
+    if (str::LastIndexOfChar(name, ',') >= 0) {
+        static Str cachedList;
+        static Str cachedFamily;
+        if (!str::Eq(cachedList, name)) {
+            StrVec names, installed;
+            SplitFontNames(names, name);
+            CollectInstalledFonts(installed);
+            Str family;
+            for (Str candidate : names) {
+                int idx = installed.FindI(candidate);
+                if (idx < 0) continue;
+                family = installed[idx];
+                break;
+            }
+            str::ReplaceWithCopy(&cachedFamily, family);
+            str::ReplaceWithCopy(&cachedList, name);
+        }
+        name = cachedFamily;
+    }
     return len(name) > 0 ? name : fallback;
 }
 
