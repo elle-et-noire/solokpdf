@@ -167,7 +167,9 @@ static bool SaveConversation(AIChatTabState* chat) {
     return !failed;
 }
 
-static void RestoreChatEvent(AIChatTabState* chat, Str kind, Str text, Str details) {
+constexpr Str kChatTurnStatus = StrL("turnStatus");
+
+static Str AppendChatEvent(AIChatTabState* chat, Str kind, Str text, Str details) {
     RecordChatEvent(chat, kind, text, details);
     Str script;
     if (str::Eq(kind, StrL("user")) || str::Eq(kind, kChatUserWithPdfs)) {
@@ -183,11 +185,18 @@ static void RestoreChatEvent(AIChatTabState* chat, Str kind, Str text, Str detai
         script = fmt("addPageSource(JSON.parse('%s'))", AIChatJsEscapeTemp(text));
     } else if (str::Eq(kind, StrL("flush"))) {
         script = StrL("flushBlock()");
+    } else if (str::Eq(kind, kChatTurnStatus)) {
+        unsigned int seconds = 0;
+        Str time;
+        if (!str::IsNull(str::Parse(details, "%u %s", &seconds, &time))) {
+            script = fmt("finishChatTurn('%s',%u,'%s')", AIChatJsEscapeTemp(text), seconds, AIChatJsEscapeTemp(time));
+        }
     }
     if (script) {
         chat->chatLog.Append(script);
         chat->chatLog.AppendChar('\n');
     }
+    return script;
 }
 
 enum class HistoryRead {
@@ -227,7 +236,7 @@ static AIChatTabState* ParseChatHistory(Str data, Str id, HistoryRead mode) {
     str::Builder text;
     auto flushText = [&]() {
         if (len(text) == 0) return;
-        RestoreChatEvent(chat, StrL("text"), ToStr(text), {});
+        AppendChatEvent(chat, StrL("text"), ToStr(text), {});
         text.Reset();
     };
     json::Reader reader(data);
@@ -263,7 +272,7 @@ static AIChatTabState* ParseChatHistory(Str data, Str id, HistoryRead mode) {
             continue;
         }
         flushText();
-        RestoreChatEvent(chat, kind, message, value.value);
+        AppendChatEvent(chat, kind, message, value.value);
     }
     flushText();
     chat->historyDeferred = mode == HistoryRead::List && hasQuestion;
@@ -891,11 +900,9 @@ static void FinishChatProgress(MainWindow* win, AIChatTabState* st, Str label) {
     st->turnGenerating = false;
     SYSTEMTIME now;
     GetLocalTime(&now);
-    Str time = fmt("%04d-%02d-%02d %02d:%02d:%02d", (int)now.wYear, (int)now.wMonth, (int)now.wDay, (int)now.wHour,
-                   (int)now.wMinute, (int)now.wSecond);
-    Str js = fmt("finishChatTurn('%s',%u,'%s')", label, seconds, time);
-    st->chatLog.Append(js);
-    st->chatLog.AppendChar('\n');
+    Str details = fmt("%u %04d-%02d-%02d %02d:%02d:%02d", seconds, (int)now.wYear, (int)now.wMonth, (int)now.wDay,
+                      (int)now.wHour, (int)now.wMinute, (int)now.wSecond);
+    Str js = AppendChatEvent(st, kChatTurnStatus, label, details);
     if (win->uiState.aiChatVisible && st == CurrentChat(win)) {
         WebViewEval(win, js, false);
     }
@@ -3691,7 +3698,7 @@ static void AddChatQuestion(MainWindow* win, AIChatTabState* chat, AIChatPromptW
         ShowChatDraft(win);
         WebViewAddUser(win, question, ToStr(attachments));
     } else {
-        RestoreChatEvent(chat, index ? kChatUserWithPdfs : StrL("user"), question, ToStr(attachments));
+        AppendChatEvent(chat, index ? kChatUserWithPdfs : StrL("user"), question, ToStr(attachments));
     }
     SyncChatViews(chat, win, from);
     // the first question names the conversation and each one moves it to the top: show it now
