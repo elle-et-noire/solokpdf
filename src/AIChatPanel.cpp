@@ -3159,14 +3159,19 @@ static bool CanManageChat(AIChatTabState* chat) {
 
 static void DeleteChatHistory(MainWindow* win, AIChatTabState* chat) {
     HWND parent = win->hwndFrame;
+    Str id = str::Dup(chat->conversationId);
+    defer {
+        str::Free(id);
+    };
     if (MsgBox(parent, Tr("Delete this conversation from SolokPDF?"), Tr("AI Chat"),
                MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES) {
         return;
     }
-    if (AIChatFindMainWindowByFrame(parent) != win || CurrentChat(win) != chat || !CanManageChat(chat)) {
+    if (AIChatFindMainWindowByFrame(parent) != win || CurrentChat(win) != chat || !str::Eq(chat->conversationId, id) ||
+        !CanManageChat(chat)) {
         return;
     }
-    Str path = AIChatSessionFileTemp(kChatStore, chat->conversationId, StrL(".json"));
+    Str path = AIChatSessionFileTemp(kChatStore, id, StrL(".json"));
     if (!file::Delete(path)) {
         MsgBox(parent, Tr("Could not delete the saved conversation."), Tr("AI Chat"), MB_OK | MB_ICONWARNING);
         return;
@@ -3194,11 +3199,23 @@ static void ShowChatDetails(MainWindow* win) {
     TASKDIALOGCONFIG dialog{};
     dialog.cbSize = sizeof(dialog);
     dialog.hwndParent = parent;
+    dialog.dwFlags = TDF_ALLOW_DIALOG_CANCELLATION;
     dialog.dwCommonButtons = TDCBF_CLOSE_BUTTON;
     dialog.pszWindowTitle = L"AI Chat send details";
     AIChatTabState* st = CurrentChat(win);
     if (!st) return;
-    dialog.pszContent = ToWStrTemp(fmt("%s\n\n%s", ChatScopeTemp(win, st), ChatUsageTemp(st))).s;
+    WStr content = ToWStr(fmt("%s\n\n%s", ChatScopeTemp(win, st), ChatUsageTemp(st)));
+    defer {
+        wstr::Free(content);
+    };
+    dialog.pszContent = content.s;
+    Str id = str::Dup(st->conversationId);
+    defer {
+        str::Free(id);
+    };
+    auto sameSession = [&] {
+        return AIChatFindMainWindowByFrame(parent) == win && CurrentChat(win) == st && str::Eq(st->conversationId, id);
+    };
     constexpr int diagnostics = 100;
     constexpr int folder = 101;
     constexpr int access = 102;
@@ -3230,7 +3247,7 @@ static void ShowChatDetails(MainWindow* win) {
         return;
     }
     if (choice == archive || choice == remove) {
-        if (AIChatFindMainWindowByFrame(parent) != win || CurrentChat(win) != st || !CanManageChat(st)) return;
+        if (!sameSession() || !CanManageChat(st)) return;
         if (choice == remove) {
             DeleteChatHistory(win, st);
             return;
@@ -3243,16 +3260,18 @@ static void ShowChatDetails(MainWindow* win) {
         }
         return;
     }
-    if (choice != folder || AIChatFindMainWindowByFrame(parent) != win || CurrentChat(win) != st) return;
-    Str path = AskForFolderTemp(parent, StrL("Choose a working folder"), st->workingDir);
-    if (len(path) == 0 || AIChatFindMainWindowByFrame(parent) != win || CurrentChat(win) != st || ChatIsWorking(st))
-        return;
+    if (choice != folder || !sameSession()) return;
+    Str path = str::Dup(AskForFolderTemp(parent, StrL("Choose a working folder"), st->workingDir));
+    defer {
+        str::Free(path);
+    };
+    if (len(path) == 0 || !sameSession() || ChatIsWorking(st)) return;
     if (path::IsSame(path, st->workingDir)) return;
     if (st->sessionId) {
         if (MessageBoxW(parent, L"Use this folder in a new conversation?", L"AI Chat", MB_OKCANCEL | MB_ICONQUESTION) !=
             IDOK)
             return;
-        if (AIChatFindMainWindowByFrame(parent) != win || CurrentChat(win) != st || ChatIsWorking(st)) return;
+        if (!sameSession() || ChatIsWorking(st)) return;
         st = NewConversation(st->provider);
         SelectConversation(win, st);
     }

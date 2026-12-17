@@ -36,6 +36,7 @@ import {
 } from "./winapi.ts";
 
 const BM_CLICK = 0x00f5;
+const TDM_CLICK_BUTTON = 0x0400 + 102;
 const IDCLOSE = 8;
 const kNewSession = "+ New Session";
 
@@ -126,7 +127,7 @@ export async function checkChatUsage(client: ControlClient, panel: number, expec
       throw new Error("Chat details did not show " + expected + ": " + result.stdout.toString());
     }
   } finally {
-    postMessage(dialog, WM_COMMAND, IDCLOSE, 0);
+    postMessage(dialog, TDM_CLICK_BUTTON, IDCLOSE, 0);
     await pollUntil(() => findTopWindow(getWindowPid(panel), "#32770") !== dialog, Boolean, {
       error: "Chat details did not close",
     });
