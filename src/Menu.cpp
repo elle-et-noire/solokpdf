@@ -35,6 +35,7 @@
 #include "Canvas.h"
 #include "MainWindow.h"
 #include "Selection.h"
+#include "Flags.h"
 #include "AIChatTypes.h"
 #include "AIChatPanel.h"
 #include "WindowTab.h"
@@ -322,6 +323,7 @@ enum CanvasMenuAction {
     kCanvasOpenAttachment,
     kCanvasEditComment,
     kCanvasCopyPageLink = 8,
+    kCanvasCopySelectionLink = 16,
 };
 
 enum HomeMenuAction {
@@ -677,6 +679,7 @@ static const char* ContextMenuIcon(int cmd) {
         case CmdCopySelectionAsImage:
         case CmdCopyLinkTarget:
         case kCanvasCopyPageLink:
+        case kCanvasCopySelectionLink:
         case CmdCopyImage:
         case CmdCopyComment:
         case CmdCopyAnnotation:
@@ -1984,6 +1987,10 @@ void OnWindowContextMenu(MainWindow* win, int x, int y, CanvasMenuInput input) {
     }
 #ifdef SOLOKPDF_PDFIUM
     int linkPage = pageNoUnderCursor > 0 ? pageNoUnderCursor : dm->CurrentPageNo();
+    Str selectionLink;
+    defer {
+        str::Free(selectionLink);
+    };
     if (def == solokOutsidePage) {
         MenuUpdateDisplayMode(win, popup);
         MenuUpdateZoom(win, popup);
@@ -2002,6 +2009,17 @@ void OnWindowContextMenu(MainWindow* win, int x, int y, CanvasMenuInput input) {
     if (IsPdfDoc(tab) && CanAccessDisk() && HasPermission(Perm::CopySelection) && file::Exists(filePath) &&
         PdfPageLinkTemp(filePath, linkPage)) {
         AppendMenuW(popup, MF_STRING, kCanvasCopyPageLink, CWStrTemp(Tr("Copy Page Link")));
+        if (win->showSelection && tab->selectionOnPage && len(*tab->selectionOnPage) > 0) {
+            int page = (*tab->selectionOnPage)[0].pageNo;
+            RectF area;
+            for (const auto& part : *tab->selectionOnPage) {
+                if (part.pageNo == page) area = area.Union(part.rect);
+            }
+            selectionLink = str::Dup(ReaderLinkTemp(filePath, page, area));
+            if (selectionLink) {
+                AppendMenuW(popup, MF_STRING, kCanvasCopySelectionLink, CWStrTemp(Tr("Copy Selection Link")));
+            }
+        }
     }
     PruneMenuTree(popup);
     if (isFullScreen) {
@@ -2097,6 +2115,9 @@ void OnWindowContextMenu(MainWindow* win, int x, int y, CanvasMenuInput input) {
 #ifdef SOLOKPDF_PDFIUM
         case kCanvasCopyPageLink:
             CopyTextToClipboard(PdfPageLinkTemp(win->ctrl->GetFilePath(), linkPage));
+            return;
+        case kCanvasCopySelectionLink:
+            CopyTextToClipboard(selectionLink);
             return;
         case kCanvasOpenLink:
         case kCanvasFollowLink:

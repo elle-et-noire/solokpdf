@@ -4,6 +4,7 @@
 #include "base/Base.h"
 #include "base/AutoWin.h"
 #include "base/File.h"
+#include "base/GuessFileType.h"
 #include "base/UITask.h"
 #include "base/Win.h"
 
@@ -41,6 +42,7 @@
 #include "Translations.h"
 #include "Version.h"
 #include "VirtUia.h"
+#include "Flags.h"
 #include "SearchAndDDE.h"
 #include "SearchAndDDECommon.h"
 
@@ -723,6 +725,38 @@ static void OpenCopyDataAsyncRun(OpenCopyDataAsync* d) {
     delete d;
 }
 
+static MainWindow* OpenReaderArea(const ReaderLink& link) {
+    if (!CanAccessDisk() || path::IsOnNetworkDrive(link.path) || GuessFileTypeFromFile(link.path) != FileType::PDF)
+        return nullptr;
+
+    LoadArgs args(link.path, nullptr);
+    args.activateExisting = true;
+    MainWindow* win = LoadDocument(&args);
+    if (!win || !win->AsFixed() || !IsPdfDoc(win->CurrentTab())) return win;
+    DisplayModel* dm = win->AsFixed();
+    if (!dm->ValidPageNo(link.page)) return win;
+    if (!dm->PageVisible(link.page)) dm->GoToPage(link.page, true);
+    RectF area = ToRectF(link.area).Intersect(dm->GetEngine()->PageMediabox(link.page));
+    if (!area.IsEmpty()) {
+        dm->ScrollScreenToRect(link.page, dm->CvtToScreen(link.page, area));
+        ShowLinkDestHighlight(win, link.page, area, LinkHighlight::Explicit);
+    }
+    return win;
+}
+
+MainWindow* OpenReaderLink(Str uri) {
+    ReaderLink link;
+    return ParseReaderLink(uri, link) ? OpenReaderArea(link) : nullptr;
+}
+
+static void OpenCopiedReaderLink(ReaderLink* link) {
+    defer {
+        str::Free(link->path);
+        delete link;
+    };
+    if (MainWindow* win = OpenReaderArea(*link)) RaiseAppWindow(win->hwndFrame, WindowRaise::RestoreForeground);
+}
+
 LRESULT OnCopyData(HWND hwnd, WPARAM wp, LPARAM lp) {
     COPYDATASTRUCT* cds = (COPYDATASTRUCT*)lp;
     if (!cds || wp) {
@@ -730,6 +764,17 @@ LRESULT OnCopyData(HWND hwnd, WPARAM wp, LPARAM lp) {
     }
 
     if (HandleExplorerQuickLookCopyData(cds)) {
+        return TRUE;
+    }
+
+    if (cds->dwData == kCopyDataReaderLink) {
+        if (gIsStartup || !CanAccessDisk() || !cds->lpData || cds->cbData > INT_MAX) return FALSE;
+        Str uri(static_cast<const char*>(cds->lpData), (int)cds->cbData);
+        ReaderLink link;
+        if (!ParseReaderLink(uri, link)) return FALSE;
+        auto* queued = new ReaderLink(link);
+        queued->path = str::Dup(link.path);
+        uitask::Post(MkFunc0(OpenCopiedReaderLink, queued), "OpenReaderLink");
         return TRUE;
     }
 

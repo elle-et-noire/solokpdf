@@ -247,6 +247,12 @@ bool WriteExtendedFileExtensionInfo(HKEY hkey, Str installedExePath) {
         ok &= RegisterForDefaultPrograms(hkey, installedExePath);
     }
     ok &= RegisterForOpenWith(hkey, installedExePath);
+#if defined(SOLOKPDF_PDFIUM)
+    ok &= LoggedWriteRegStr(hkey, StrL("Software\\Classes\\solokpdf"), {}, StrL("URL:SolokPDF document link"));
+    ok &= LoggedWriteRegStr(hkey, StrL("Software\\Classes\\solokpdf"), StrL("URL Protocol"), StrL(""));
+    ok &= LoggedWriteRegStr(hkey, StrL("Software\\Classes\\solokpdf\\shell\\open\\command"), {},
+                            fmt("\"%s\" -reader-link \"%%1\"", installedExePath));
+#endif
 
     // in case these values don't exist yet (we won't delete these at uninstallation)
     ok &= LoggedWriteRegStr(hkey, StrL(kRegClassesPdf), StrL("Content Type"), StrL("application/pdf"));
@@ -322,6 +328,9 @@ static bool DeleteEmptyRegKey(HKEY root, Str keyName) {
 void RemoveInstallRegistryKeys(HKEY hkey) {
     logf("RemoveInstallRegistryKeys(%s)\n", RegKeyNameTemp(hkey));
     UnregisterFromBeingDefaultViewer(hkey);
+#if defined(SOLOKPDF_PDFIUM)
+    LoggedDeleteRegKey(hkey, StrL("Software\\Classes\\solokpdf"));
+#endif
 
     // those are registry keys written before 3.4
     TempStr regClassApp = GetRegClassesAppTemp(StrL(kAppName));

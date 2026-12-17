@@ -36,6 +36,7 @@
 #include "base/GuessFileType.h"
 #include "EngineAll.h"
 #include "DisplayModel.h"
+#include "Flags.h"
 #include "Theme.h"
 #include "Translations.h"
 #include "SvgIcons.h"
@@ -85,6 +86,7 @@ constexpr int kMenuGoToPage = 100;
 constexpr int kMenuCopyQuote = 101;
 constexpr int kMenuCopyMarkdown = 104;
 #if defined(SOLOKPDF_PDFIUM)
+constexpr int kMenuCopyLocation = 105;
 constexpr int kMenuChatQuote = 102;
 constexpr int kMenuChatExcerpt = 103;
 #endif
@@ -1260,7 +1262,10 @@ static void ShowCardMenu(AnnotFilterToolbar* f, int idx, Point screen) {
     AnnotationTarget picked = CaptureAnnotationTarget(annot);
     Vec<AnnotationTarget> targets;
     CollectMenuTargets(f, idx, targets);
-    TempStr quote = str::DupTemp(card->quote);
+    Str quote = str::Dup(card->quote);
+    defer {
+        str::Free(quote);
+    };
 
     Vec<AnnotListMenuItem> items;
     AnnotListMenuItems(win, annot, len(targets), items);
@@ -1273,6 +1278,16 @@ static void ShowCardMenu(AnnotFilterToolbar* f, int idx, Point screen) {
         AppendMenuW(menu, MF_STRING, kMenuCopyMarkdown, CWStrTemp(Tr("Copy as Markdown")));
     }
 #if defined(SOLOKPDF_PDFIUM)
+    Str location;
+    defer {
+        str::Free(location);
+    };
+    if (CanAccessDisk() && HasPermission(Perm::CopySelection) && file::Exists(tab->filePath)) {
+        location = str::Dup(ReaderLinkTemp(tab->filePath, PageNo(annot), GetBounds(annot)));
+        if (location) {
+            AppendMenuW(menu, MF_STRING, kMenuCopyLocation, CWStrTemp(Tr("Copy Annotation Location Link")));
+        }
+    }
     if ((len(quote) > 0 || len(card->comment) > 0) && CanAddChatQuote(tab)) {
         AppendMenuW(menu, MF_STRING, kMenuChatQuote, CWStrTemp(Tr("Add Quote to AI Chat")));
         AppendMenuW(menu, MF_STRING, kMenuChatExcerpt, CWStrTemp(Tr("Attach Annotation to AI Chat")));
@@ -1311,6 +1326,10 @@ static void ShowCardMenu(AnnotFilterToolbar* f, int idx, Point screen) {
         return;
     }
 #if defined(SOLOKPDF_PDFIUM)
+    if (cmd == kMenuCopyLocation) {
+        CopyTextToClipboard(location);
+        return;
+    }
     if (cmd == kMenuChatQuote || cmd == kMenuChatExcerpt) {
         Str comment = Contents(annot);
         Str text = len(quote) == 0 ? comment : len(comment) == 0 ? quote : fmt("%s\n\n%s", quote, comment);

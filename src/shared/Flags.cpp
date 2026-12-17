@@ -49,6 +49,7 @@ enum class Arg {
     UnitTests = 80, ForAi = 81, NewWindowTabs = 82, HtmlBackend = 83,
     NoDesktopShortcut = 84, StartPerfLog = 85, LogPerfFile = 86, ConfigureRestrictedUse = 87,
     WithThumbnails = 88, TestApp = 89, CrashDumpHelper = 90, ReplaceShellHandlers = 91,
+    ReaderLink = 92,
 };
 
 static SeqStrings gArgNames =
@@ -74,7 +75,8 @@ static SeqStrings gArgNames =
     "window-pos\0" "dump-exif\0" "dump-chm\0" "dbg-control\0"
     "unit-tests\0" "for-ai\0" "new-window-tabs\0" "html-backend\0"
     "no-desktop-shortcut\0" "start-perf-log\0" "log-perf-file\0" "configure-restricted-use\0"
-    "with-thumbnails\0" "testapp\0" "crash-dump-helper\0" "replace-shell-handlers\0";
+    "with-thumbnails\0" "testapp\0" "crash-dump-helper\0" "replace-shell-handlers\0"
+    "reader-link\0";
 // clang-format on
 // @gen-end flags
 
@@ -279,6 +281,68 @@ static Arg GetArg(Str s) {
     return (Arg)idx;
 }
 
+constexpr int kMaxReaderPathBytes = 4096;
+constexpr int kMaxReaderCoordinate = 1000000;
+
+static bool IsReaderPdfPath(Str path) {
+    if (len(path) < 4 || len(path) > kMaxReaderPathBytes || path.s[1] != ':' || path.s[2] != '\\' ||
+        !str::EndsWithI(path, StrL(".pdf")))
+        return false;
+    char drive = path.s[0];
+    if (!((drive >= 'a' && drive <= 'z') || (drive >= 'A' && drive <= 'Z'))) return false;
+    for (int i = 3; i < len(path); i++) {
+        unsigned char c = path.s[i];
+        if (c < 32 || c == ':' || c == '"' || c == '|' || c == '?' || c == '*' || c == '<' || c == '>' || c == '/')
+            return false;
+    }
+    return true;
+}
+
+bool ParseReaderLink(Str uri, ReaderLink& result) {
+    Str encoded, location;
+    if (len(uri) > 2 * kMaxReaderPathBytes + 64 || !str::TrimPrefixI(uri, kReaderLinkPrefix) ||
+        !str::CutChar(uri, '/', &encoded, &location) || len(encoded) == 0 || len(encoded) % 2 ||
+        len(encoded) > 2 * kMaxReaderPathBytes || len(location) > 48)
+        return false;
+
+    int digits = 0;
+    for (int i = 0; i < len(location); i++) {
+        char c = location.s[i];
+        digits = str::IsDigit(c) ? digits + 1 : 0;
+        if (digits > 9) return false;
+    }
+    int page;
+    Rect area;
+    if (str::IsNull(str::Parse(location, "%d/%d,%d,%d,%d%$", &page, &area.x, &area.y, &area.dx, &area.dy)) ||
+        page < 1 || area.IsEmpty() || area.x < -kMaxReaderCoordinate || area.x > kMaxReaderCoordinate ||
+        area.y < -kMaxReaderCoordinate || area.y > kMaxReaderCoordinate || area.dx > kMaxReaderCoordinate ||
+        area.dy > kMaxReaderCoordinate)
+        return false;
+
+    int pathLen = len(encoded) / 2;
+    char* data = AllocArrayTemp<char>(pathLen + 1);
+    data[pathLen] = 0;
+    Str path(data, pathLen);
+    if (!str::HexToMem(encoded, path) || !IsReaderPdfPath(path)) return false;
+    result = {path, page, area};
+    return true;
+}
+
+TempStr ReaderLinkTemp(Str path, int page, RectF region) {
+    if (!IsReaderPdfPath(path) || region.IsEmpty() || page < 1) return {};
+    if (!(fabsf(region.x) <= kMaxReaderCoordinate && fabsf(region.y) <= kMaxReaderCoordinate &&
+          region.dx <= kMaxReaderCoordinate && region.dy <= kMaxReaderCoordinate))
+        return {};
+    Rect area = region.Round();
+    if (area.IsEmpty() || area.x < -kMaxReaderCoordinate || area.x > kMaxReaderCoordinate ||
+        area.y < -kMaxReaderCoordinate || area.y > kMaxReaderCoordinate || area.dx > kMaxReaderCoordinate ||
+        area.dy > kMaxReaderCoordinate)
+        return {};
+    // Hex keeps the Windows path intact through URI handlers that decode percent escapes.
+    return fmt("%s%s/%d/%d,%d,%d,%d", kReaderLinkPrefix, str::MemToHexTemp(path), page, area.x, area.y, area.dx,
+               area.dy);
+}
+
 // https://stackoverflow.com/questions/619158/adobe-reader-command-line-reference
 // https://www.robvanderwoude.com/commandlineswitches.php#Acrobat
 // with Sumatra extensions
@@ -424,6 +488,14 @@ static void TrimPrintSettingSpaces(Str& s) {
 static void ParseFlagNodes(Arena* a, StrNode* firstArg, Flags& i, Str toolNames) {
     ReportIf(!a);
 
+    // A shell activation accepts exactly one URI, never further command-line options.
+    if (firstArg && GetArg(firstArg->s) == Arg::ReaderLink) {
+        StrNode* uri = firstArg->next;
+        ReaderLink link;
+        i.invalidReaderLink = !uri || uri->next || !ParseReaderLink(uri->s, link);
+        if (!i.invalidReaderLink) i.readerLink = str::Dup(a, uri->s);
+        return;
+    }
     // if the first argument is a tool name, skip parsing flags entirely
     if (toolNames && firstArg) {
         if (SeqStrIndexIS(toolNames.s, firstArg->s) >= 0) {
@@ -710,6 +782,12 @@ static void ParseFlagNodes(Arena* a, StrNode* firstArg, Flags& i, Str toolNames)
             // -named-dest is for consistency
             i.namedDest = str::Dup(a, param);
             continue;
+        }
+        if (arg == Arg::ReaderLink) {
+            ReaderLink link;
+            i.invalidReaderLink = !i.forTesting || nextArg || !ParseReaderLink(param, link);
+            if (!i.invalidReaderLink) i.readerLink = str::Dup(a, param);
+            return;
         }
         if (arg == Arg::Page) {
             i.pageNumber = paramInt;

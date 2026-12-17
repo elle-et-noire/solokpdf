@@ -17454,6 +17454,7 @@ int APIENTRY WinMain(_In_ HINSTANCE /*hInstance*/, _In_opt_ HINSTANCE /*hPrevIns
 
     Flags flags;
     ParseFlags(GetPermArena(), GetCommandLineW(), flags, Str(gToolNames));
+    if (flags.invalidReaderLink) return 1;
     // started by our crash handler: no app at all, not even the store installer
     if (len(flags.crashDumpHelper) > 0) {
         return RunCrashDumpHelper(flags.crashDumpHelper);
@@ -17922,6 +17923,11 @@ int APIENTRY WinMain(_In_ HINSTANCE /*hInstance*/, _In_opt_ HINSTANCE /*hPrevIns
         DWORD prevProcId = 0;
         GetWindowThreadProcessId(existingHwnd, &prevProcId);
         AllowSetForegroundWindow(prevProcId);
+        if (flags.readerLink) {
+            COPYDATASTRUCT cds = {kCopyDataReaderLink, (DWORD)len(flags.readerLink), flags.readerLink.s};
+            if (SendMessageW(existingHwnd, WM_COPYDATA, 0, (LPARAM)&cds)) goto Exit;
+            goto ContinueOpenWindow;
+        }
         int nFiles = len(flags.fileNames);
         // reusing an instance whose windows are all on other virtual desktops:
         // open the first file in a new window so it lands on the current desktop
@@ -17986,8 +17992,8 @@ ContinueOpenWindow:
         logf("not restoring a session because the same exe is already running\n");
     }
 
-    showStartPage =
-        !restoreSession && len(flags.fileNames) == 0 && SettingsRememberOpenedFiles() && gSettings->showStartPage;
+    showStartPage = !restoreSession && len(flags.readerLink) == 0 && len(flags.fileNames) == 0 &&
+                    SettingsRememberOpenedFiles() && gSettings->showStartPage;
 
     // ShGetFileInfoW triggers ASAN deep in Windows code so probably not my fault
     if (showStartPage) {
@@ -18176,6 +18182,15 @@ ContinueOpenWindow:
     }
 
     gIsStartup = false;
+
+    if (flags.readerLink) {
+        if (auto* opened = OpenReaderLink(flags.readerLink)) {
+            win = opened;
+        } else {
+            exitCode++;
+            if (!win) goto Exit;
+        }
+    }
 
     if (len(flags.fileNames) > 0 && !win) {
         // failed to create any window, even though there

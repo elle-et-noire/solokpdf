@@ -29,6 +29,16 @@ struct FileArgs {
 
 FileArgs* ParseFileArgs(Str path);
 
+struct ReaderLink {
+    TempStr path;
+    int page = 0;
+    Rect area;
+};
+
+constexpr Str kReaderLinkPrefix = StrL("solokpdf:area/");
+bool ParseReaderLink(Str uri, ReaderLink& result);
+TempStr ReaderLinkTemp(Str path, int page, RectF area);
+
 struct Flags {
     HWND hwndPluginParent = nullptr;
     Str printerName;
@@ -53,6 +63,7 @@ struct Flags {
     Str logFile;
     Str updateSelfTo;
     Str deleteFile;
+    Str readerLink;
     StrVec fileNames;
     // pathsToBenchmark contain 2 strings per each file to benchmark:
     // - name of the file to benchmark
@@ -86,6 +97,7 @@ struct Flags {
     bool enterFullScreen = false;
     bool showConsole = false;
     bool exitImmediately = false;
+    bool invalidReaderLink = false;
     // installer: doesn't show any UI
     bool silent = false;
     // installer: starts the install immediately and launches the app at end

@@ -2447,13 +2447,13 @@ bool OnInverseSearch(MainWindow* win, int x, int y) {
 // (issues #1085, #5945). Always fades; ForwardSearch.HighlightPermanent stays
 // a SyncTeX-only option. Held longer than SyncTeX (kHideLinkDestMarkDelayInMs)
 // so the mark is still visible after the page jump.
-void ShowLinkDestHighlight(MainWindow* win, int pageNo, RectF dest) {
+void ShowLinkDestHighlight(MainWindow* win, int pageNo, RectF dest, LinkHighlight mode) {
     if (!win || !win->AsFixed()) {
         return;
     }
     VecReset(win->fwdSearchMark.rects);
     win->fwdSearchMark.show = false;
-    if (!gSettings || !gSettings->highlightLinkDestination) {
+    if (mode == LinkHighlight::Preference && (!gSettings || !gSettings->highlightLinkDestination)) {
         return;
     }
     DisplayModel* dm = win->AsFixed();

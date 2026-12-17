@@ -95,6 +95,7 @@ const args = [
     "TestApp", "testapp",
     "CrashDumpHelper", "crash-dump-helper",
     "ReplaceShellHandlers", "replace-shell-handlers",
+    "ReaderLink", "reader-link",
 ];
 
 function generateCode(): string {

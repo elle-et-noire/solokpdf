@@ -21,9 +21,10 @@ struct Gfx;
 //                    the receiver to finish loading the file.
 // - kCopyDataOpenMany: payload is a SumatraOpenManyCopyData struct followed by
 //                     UTF-8 null-terminated paths.
-constexpr int kCopyDataDdeW = 0x44646557;     // 'DdeW'
-constexpr int kCopyDataOpen = 0x4F70656E;     // 'Open'
-constexpr int kCopyDataOpenMany = 0x4F704D6E; // 'OpMn'
+constexpr int kCopyDataDdeW = 0x44646557;       // 'DdeW'
+constexpr int kCopyDataOpen = 0x4F70656E;       // 'Open'
+constexpr int kCopyDataOpenMany = 0x4F704D6E;   // 'OpMn'
+constexpr int kCopyDataReaderLink = 0x52644C6B; // 'RdLk'
 
 struct SumatraOpenCopyData {
     u32 newWindow; // 0: reuse existing, non-zero: force new window
@@ -41,6 +42,7 @@ LRESULT OnDDExecute(HWND hwnd, WPARAM wp, LPARAM lp);
 LRESULT OnDDERequest(HWND hwnd, WPARAM wp, LPARAM lp);
 LRESULT OnDDETerminate(HWND hwnd, WPARAM wp, LPARAM lp);
 LRESULT OnCopyData(HWND hwnd, WPARAM wp, LPARAM lp);
+MainWindow* OpenReaderLink(Str uri);
 
 constexpr int kHideFwdSearchMarkTimerID = 4;
 constexpr int kHideFwdSearchMarkDelayInMs = 400;
@@ -58,7 +60,11 @@ void ClearSearchResult(MainWindow* win);
 bool OnInverseSearch(MainWindow* win, int x, int y);
 bool IsSyncTexEngine(Kind kind);
 void ShowForwardSearchResult(MainWindow* win, Str fileName, int line, int col, int ret, int page, Vec<Rect>& rects);
-void ShowLinkDestHighlight(MainWindow* win, int pageNo, RectF dest);
+enum class LinkHighlight {
+    Preference,
+    Explicit
+};
+void ShowLinkDestHighlight(MainWindow* win, int pageNo, RectF dest, LinkHighlight = LinkHighlight::Preference);
 void PaintForwardSearchMark(MainWindow* win, Gfx* gfx);
 TempStr LinkDestHighlightResultTemp(int* exitCodeOut);
 void PaintAllFindMatches(MainWindow* win, Gfx* gfx, Vec<Rect>& currentRects);
