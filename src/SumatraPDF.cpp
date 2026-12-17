@@ -17439,7 +17439,10 @@ int APIENTRY WinMain(_In_ HINSTANCE /*hInstance*/, _In_opt_ HINSTANCE /*hPrevIns
     // don't show system-provided dialog boxes when accessing files on drives
     // that are not mounted (e.g. a: drive without floppy or cd rom drive
     // without a cd).
-    SetErrorMode(SEM_NOOPENFILEERRORBOX | SEM_FAILCRITICALERRORS);
+    bool hiddenDesktop = GetEnvironmentVariableW(L"SOLOKPDF_HIDDEN_DESKTOP", nullptr, 0) > 0;
+    UINT errorMode = GetErrorMode() | SEM_NOOPENFILEERRORBOX | SEM_FAILCRITICALERRORS;
+    if (hiddenDesktop) errorMode |= SEM_NOGPFAULTERRORBOX;
+    SetErrorMode(errorMode);
 
     srand((unsigned int)time(nullptr));
 
@@ -17496,7 +17499,7 @@ int APIENTRY WinMain(_In_ HINSTANCE /*hInstance*/, _In_opt_ HINSTANCE /*hPrevIns
             SetTestClipboardMode();
         }
     }
-    if (GetEnvironmentVariableW(L"SOLOKPDF_HIDDEN_DESKTOP", nullptr, 0) > 0) {
+    if (hiddenDesktop) {
         HMODULE wer = LoadLibraryW(L"wer.dll");
         if (wer) {
             using WerSetFlagsFn = HRESULT(WINAPI*)(DWORD);

@@ -415,6 +415,7 @@ class webview2_com_handler : public ICoreWebView2CreateCoreWebView2ControllerCom
 
     HRESULT STDMETHODCALLTYPE Invoke(HRESULT res, ICoreWebView2Controller* controller) {
         if (FAILED(res) || !controller) {
+            logf("WebView2: controller creation callback failed with 0x%x\n", (int)res);
             m_cb.Call(nullptr);
             return E_FAIL;
         }
@@ -423,8 +424,9 @@ class webview2_com_handler : public ICoreWebView2CreateCoreWebView2ControllerCom
 
         ICoreWebView2* webview = nullptr;
         ::EventRegistrationToken token = {};
-        controller->get_CoreWebView2(&webview);
+        HRESULT hr = controller->get_CoreWebView2(&webview);
         if (!webview) {
+            logf("WebView2: missing view on controller, result 0x%x\n", (int)hr);
             controller->Release();
             m_cb.Call(nullptr);
             return E_FAIL;
@@ -1210,6 +1212,14 @@ class webview2_process_failed_handler : public ICoreWebView2ProcessFailedEventHa
         COREWEBVIEW2_PROCESS_FAILED_KIND kind;
         if (FAILED(args->get_ProcessFailedKind(&kind))) {
             return S_OK;
+        }
+        Microsoft::WRL::ComPtr<ICoreWebView2ProcessFailedEventArgs2> details;
+        if (SUCCEEDED(args->QueryInterface(IID_PPV_ARGS(&details)))) {
+            COREWEBVIEW2_PROCESS_FAILED_REASON reason = COREWEBVIEW2_PROCESS_FAILED_REASON_UNEXPECTED;
+            int code = 0;
+            details->get_Reason(&reason);
+            details->get_ExitCode(&code);
+            logf("WebView2: process failure kind=%d reason=%d exit=0x%x\n", (int)kind, (int)reason, (u32)code);
         }
         auto* wnd = (WebviewWnd*)WindowBaseFromHwnd(m_hwnd);
         if (!wnd) {
@@ -2085,6 +2095,7 @@ static void CreateControllerWithSharedEnvironment(WebviewWnd* self, WebViewMsgCb
     self->TraceStartup(StrL("webview-controller-submit-return"));
     handler->Release();
     if (FAILED(hr)) {
+        logf("WebView2: CreateCoreWebView2Controller failed with 0x%x\n", (int)hr);
         self->FailInit();
     }
 }
