@@ -1122,7 +1122,7 @@ static int HomePageIconSize() {
 constexpr int kThumbsMiddleMargin = 32;
 // draw a gray separator line between list-view rows
 static bool gShowListSeparatorLine = false;
-constexpr int kSearchEditDy = 28;
+constexpr int kSearchMinDy = 28;
 constexpr int kSearchThumbnailsGapY = 28;
 constexpr int kHomeHeaderTopY = 24;
 constexpr int kHomeSearchMaxDx = 340;
@@ -1221,26 +1221,23 @@ static void PlaceHomeSearchEdit(MainWindow* win, const Rect& rcSearchBorder) {
     if (!win || !win->homeSearchLayout || rcSearchBorder.IsEmpty()) {
         return;
     }
-    int searchEditDy = DpiScale(kSearchEditDy);
-    Rect rcEdit = {rcSearchBorder.x + 1, rcSearchBorder.y + 1, rcSearchBorder.dx - 2, searchEditDy};
+    Rect rcEdit = {rcSearchBorder.x + 1, rcSearchBorder.y + 1, rcSearchBorder.dx - 2, rcSearchBorder.dy - 2};
     LayoutToSize(win->homeSearchLayout, rcEdit.Size());
     win->homeSearchLayout->SetBounds(rcEdit);
 }
 
 static void UpdateHomeSearchColors(HomeSearchEdit* edit) {
     edit->SetColors(ThemeWindowTextColor(), ThemeControlBackgroundColor());
+    edit->SetCueColor(ThemeWindowTextDisabledColor());
 }
 
 static void EnsureHomeSearchCreated(MainWindow* win) {
     if (win->homeSearch) {
         return;
     }
-    HWND parent = win->hwndCanvas;
-    PlatformFont* font = HomePageFont(14);
-
     Edit::CreateArgs args;
-    args.parent = parent;
-    args.font = font;
+    args.parent = win->hwndCanvas;
+    args.font = GetAppBiggerFontForDpi(win->frameDpi);
     // the home page draws the box around it, so the edit has no border of its own
     auto* e = new HomeSearchEdit();
     e->win = win;
@@ -1256,8 +1253,7 @@ static void EnsureHomeSearchCreated(MainWindow* win) {
     // add left/right padding so text doesn't overlap the border
     int margin = DpiScale(6);
     EditSetMargins(e, margin, margin);
-    // the box is kSearchEditDy tall but the edit is only as tall as its text,
-    // so a one-child HBox centers it in there instead of us doing that by hand
+    // Center the native edit inside the drawn border.
     auto* box = new HBox();
     box->alignCross = CrossAxisAlign::CrossCenter;
     box->AddChild(e, 1);
@@ -1300,8 +1296,7 @@ void HomePageOnDpiChanged(MainWindow* win, int dpi) {
         return;
     }
     if (win->homeSearch) {
-        int fontSize = DpiScaleByDpi(dpi, 14);
-        win->homeSearch->SetFont(GetUserGuiFont(UiFontName(StrL("Segoe UI")), fontSize));
+        win->homeSearch->SetFont(GetAppBiggerFontForDpi(dpi));
         int margin = DpiScaleByDpi(dpi, 6);
         EditSetMargins(win->homeSearch, margin, margin);
     }
@@ -1617,7 +1612,9 @@ static void LayoutHomePage(HomePageLayout& l, const Vec<FileState*>& fileStates,
     hdr->SetBounds({});
     l.freqRead = hdr;
 
-    int searchEditDy = DpiScale(kSearchEditDy);
+    int dpi = win->frameDpi;
+    int searchTextDy = PlatformFontMeasureText(GetAppBiggerFontForDpi(dpi), StrL("Mg")).dy;
+    int searchEditDy = std::max(DpiScaleByDpi(dpi, kSearchMinDy), searchTextDy + DpiScaleByDpi(dpi, 8));
     int searchThumbsGap = DpiScale(kSearchThumbnailsGapY);
     int borderDy = searchEditDy + 2; // 1px border on each side
 
