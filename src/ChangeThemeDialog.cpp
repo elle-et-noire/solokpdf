@@ -190,11 +190,14 @@ void ChangeThemeWnd::OnDocumentColorsFollowThemeChanged() {
 
 void ChangeThemeWnd::OnCancel(VirtMouseEvent*) {
     KillPreviewTimer();
-    if (!documentColorsFollowThemeOnly) {
+    bool documentColorsChanged = GetDocumentColorsFollowTheme() != startDocumentColorsFollowTheme;
+    if (documentColorsChanged) SetDocumentColorsFollowTheme(startDocumentColorsFollowTheme);
+    if (!documentColorsFollowThemeOnly && !str::EqI(gSettings->theme, startThemePref)) {
         SetTheme(startThemePref);
     }
-    SetDocumentColorsFollowTheme(startDocumentColorsFollowTheme);
-    PreviewDocumentColors();
+    if (documentColorsChanged) {
+        PreviewDocumentColors();
+    }
     ScheduleDelete();
 }
 
@@ -217,6 +220,7 @@ static void OnDestroy(WindowBase::DestroyEvent* ev) {
 
 bool ChangeThemeWnd::Create(MainWindow* mainWin) {
     win = mainWin;
+    if (win) RememberOwnerFocus(win->hwndFrame);
     startThemePref = str::Dup(gSettings->theme);
     startDocumentColorsFollowTheme = GetDocumentColorsFollowTheme();
 
