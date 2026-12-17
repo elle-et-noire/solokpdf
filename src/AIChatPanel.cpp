@@ -138,17 +138,22 @@ static void ShowHistorySaveError(MainWindow* win, bool failed) {
     WebViewEval(win, failed ? StrL("setChatSaveError(true)") : StrL("setChatSaveError(false)"), false);
 }
 
+static bool ChatHasQuestion(AIChatTabState* chat) {
+    return chat->historyDeferred || (chat->prompts && !chat->prompts->IsEmpty());
+}
+
 static bool SaveConversation(AIChatTabState* chat) {
-    if (!chat || len(chat->sessionTitle) == 0 || len(chat->transcript) == 0 || !HasPermission(Perm::SavePreferences) ||
-        !HasPermission(Perm::DiskAccess)) {
+    if (!chat || chat->historyDeferred || !ChatHasQuestion(chat) || len(chat->sessionTitle) == 0 ||
+        len(chat->transcript) == 0 || !HasPermission(Perm::SavePreferences) || !HasPermission(Perm::DiskAccess)) {
         return true;
     }
     Str path = AIChatSessionFileTemp(kChatStore, chat->conversationId, StrL(".json"));
+    // Finish the list metadata before the potentially large API messages and events.
     Str data = fmt(
-        "{\"provider\":%d,\"used\":%d,\"session\":\"%s\",\"title\":\"%s\",\"cwd\":\"%s\","
-        "\"archived\":%s,\"apiIdentity\":\"%s\",\"apiMessages\":\"%s\",\"apiHasPages\":%s,\"events\":[%s]}",
-        chat->provider, chat->lastUsed, json::EscapeStrTemp(chat->sessionId), json::EscapeStrTemp(chat->sessionTitle),
-        json::EscapeStrTemp(chat->workingDir), chat->archived ? StrL("true") : StrL("false"),
+        "{\"provider\":%d,\"used\":%d,\"title\":\"%s\",\"cwd\":\"%s\",\"archived\":%s,\"hasQuestion\":true,"
+        "\"session\":\"%s\",\"apiIdentity\":\"%s\",\"apiMessages\":\"%s\",\"apiHasPages\":%s,\"events\":[%s]}",
+        chat->provider, chat->lastUsed, json::EscapeStrTemp(chat->sessionTitle), json::EscapeStrTemp(chat->workingDir),
+        chat->archived ? StrL("true") : StrL("false"), json::EscapeStrTemp(chat->sessionId),
         json::EscapeStrTemp(chat->apiIdentity), json::EscapeStrTemp(ToStr(chat->apiMessages)),
         chat->apiHasPages ? StrL("true") : StrL("false"), ToStr(chat->transcript));
     bool failed = !AIChatSaveSessionFile(path, data);
@@ -184,18 +189,39 @@ static void RestoreChatEvent(AIChatTabState* chat, Str kind, Str text, Str detai
     }
 }
 
-static bool ChatHasQuestion(AIChatTabState* chat) {
-    return chat->prompts && !chat->prompts->IsEmpty();
+enum class HistoryRead {
+    Header,
+    List,
+    Conversation
+};
+
+static bool ReadChatSummary(AIChatTabState* chat, const json::Value& value) {
+    if (!value.path || value.path->next) return false;
+    Str key = json::PathSegKey(value.path);
+    Str text = value.value;
+    if (value.type == json::Type::Number && str::Eq(key, StrL("provider"))) {
+        chat->provider = ParseInt(text);
+    } else if (value.type == json::Type::Number && str::Eq(key, StrL("used"))) {
+        chat->lastUsed = ParseInt64(text);
+    } else if (value.type == json::Type::Bool && str::Eq(key, StrL("archived"))) {
+        chat->archived = str::Eq(text, StrL("true"));
+    } else if (value.type == json::Type::String && str::Eq(key, StrL("title"))) {
+        if (str::Contains(text, StrL("\n")) || str::Contains(text, StrL("\r"))) text = str::NormalizeWSTemp(text);
+        str::ReplaceWithCopy(&chat->sessionTitle, text);
+    } else if (value.type == json::Type::String && str::Eq(key, StrL("cwd"))) {
+        str::ReplaceWithCopy(&chat->workingDir, text);
+    } else {
+        return false;
+    }
+    return true;
 }
 
-static AIChatTabState* ReadConversation(Str path, Str id) {
-    Str data = file::ReadFile(path);
-    defer {
-        str::Free(data);
-    };
+static AIChatTabState* ParseChatHistory(Str data, Str id, HistoryRead mode) {
+    AutoArenaSavepoint scratch;
     auto* chat = new AIChatTabState();
     chat->conversationId = str::Dup(id);
     Str kind, message;
+    bool hasQuestion = false;
     // files saved before text events were merged hold one event per delta
     str::Builder text;
     auto flushText = [&]() {
@@ -206,32 +232,31 @@ static AIChatTabState* ReadConversation(Str path, Str id) {
     json::Reader reader(data);
     for (auto& value : reader) {
         auto* key = value.path;
-        if (value.type == json::Type::Number && json::PathMatch(key, StrL("/provider"))) {
-            chat->provider = ParseInt(value.value);
-        }
-        if (value.type == json::Type::Number && json::PathMatch(key, StrL("/used"))) {
-            chat->lastUsed = ParseInt64(value.value);
+        if (ReadChatSummary(chat, value)) continue;
+        if (mode == HistoryRead::Header) {
+            if (value.type == json::Type::Bool && str::Eq(value.value, StrL("true")) &&
+                json::PathMatch(key, StrL("/hasQuestion")) && GetAIChatProvider(chat->provider)) {
+                chat->historyDeferred = true;
+                return chat;
+            }
+            break;
         }
         if (value.type == json::Type::Bool && json::PathMatch(key, StrL("/apiHasPages"))) {
             chat->apiHasPages = str::Eq(value.value, StrL("true"));
         }
-        if (value.type == json::Type::Bool && json::PathMatch(key, StrL("/archived"))) {
-            chat->archived = str::Eq(value.value, StrL("true"));
-        }
         if (value.type != json::Type::String) continue;
-        if (json::PathMatch(key, StrL("/session"))) str::ReplaceWithCopy(&chat->sessionId, value.value);
-        if (json::PathMatch(key, StrL("/title"))) {
-            Str title = value.value;
-            if (str::Contains(title, StrL("\n")) || str::Contains(title, StrL("\r")))
-                title = str::NormalizeWSTemp(title);
-            str::ReplaceWithCopy(&chat->sessionTitle, title);
+        if (mode == HistoryRead::Conversation) {
+            if (json::PathMatch(key, StrL("/session"))) str::ReplaceWithCopy(&chat->sessionId, value.value);
+            if (json::PathMatch(key, StrL("/apiIdentity"))) str::ReplaceWithCopy(&chat->apiIdentity, value.value);
+            if (json::PathMatch(key, StrL("/apiMessages"))) chat->apiMessages.Append(value.value);
         }
-        if (json::PathMatch(key, StrL("/cwd"))) str::ReplaceWithCopy(&chat->workingDir, value.value);
-        if (json::PathMatch(key, StrL("/apiIdentity"))) str::ReplaceWithCopy(&chat->apiIdentity, value.value);
-        if (json::PathMatch(key, StrL("/apiMessages"))) chat->apiMessages.Append(value.value);
         if (json::PathMatch(key, StrL("/events"), StrL("*"), StrL("/kind"))) kind = value.value;
         if (json::PathMatch(key, StrL("/events"), StrL("*"), StrL("/text"))) message = value.value;
         if (!json::PathMatch(key, StrL("/events"), StrL("*"), StrL("/details"))) continue;
+        if (mode == HistoryRead::List) {
+            hasQuestion |= len(message) > 0 && (str::Eq(kind, StrL("user")) || str::Eq(kind, kChatUserWithPdfs));
+            continue;
+        }
         if (str::Eq(kind, StrL("text")) && len(value.value) == 0) {
             text.Append(message);
             continue;
@@ -240,13 +265,29 @@ static AIChatTabState* ReadConversation(Str path, Str id) {
         RestoreChatEvent(chat, kind, message, value.value);
     }
     flushText();
+    chat->historyDeferred = mode == HistoryRead::List && hasQuestion;
     // a conversation without a question is not kept (ADR-023)
-    if (!reader.Ok() || !GetAIChatProvider(chat->provider) || !ChatHasQuestion(chat)) {
+    if (mode == HistoryRead::Header || !reader.Ok() || !GetAIChatProvider(chat->provider) || !ChatHasQuestion(chat)) {
         delete chat;
         return nullptr;
     }
     chat->restoredSources = len(chat->citationSources);
     return chat;
+}
+
+static AIChatTabState* ReadChatHistory(Str path, Str id, HistoryRead mode) {
+    if (mode == HistoryRead::List) {
+        u8 buf[4096];
+        int n = file::ReadN(path, buf, sizeof(buf));
+        if (n <= 0) return nullptr;
+        if (auto* chat = ParseChatHistory(Str((const char*)buf, n), id, HistoryRead::Header)) return chat;
+        if (n < sizeofi(buf)) return ParseChatHistory(Str((const char*)buf, n), id, mode);
+    }
+    Str data = file::ReadFile(path);
+    defer {
+        str::Free(data);
+    };
+    return ParseChatHistory(data, id, mode);
 }
 
 static void LoadConversations() {
@@ -260,7 +301,7 @@ static void LoadConversations() {
         Str id = Str(name.s, len(name) - 5);
         Str path = AIChatSessionFileTemp(kChatStore, id, StrL(".json"));
         if (len(path) == 0) continue;
-        auto* chat = ReadConversation(path, id);
+        auto* chat = ReadChatHistory(path, id, HistoryRead::List);
         if (!chat) continue;
         // files saved before "used" was stored
         if (!chat->lastUsed) chat->lastUsed = (i64)FileTimeToU64(entry->modificationTime);
@@ -272,6 +313,29 @@ static void LoadConversations() {
         i64 x = (*a)->lastUsed, y = (*b)->lastUsed;
         return x < y ? -1 : x > y ? 1 : 0;
     });
+}
+
+static AIChatTabState* OpenChatHistory(AIChatTabState* entry) {
+    if (!entry->historyDeferred) return entry;
+    int index = VecFind(gChatConversations, entry);
+    if (index < 0) return nullptr;
+    Str id = entry->conversationId;
+    Str path = AIChatSessionFileTemp(kChatStore, id, StrL(".json"));
+    if (len(path) == 0) return nullptr;
+    auto* chat = ReadChatHistory(path, id, HistoryRead::Conversation);
+    if (!chat || chat->provider != entry->provider) {
+        delete chat;
+        return nullptr;
+    }
+    if (!chat->lastUsed) chat->lastUsed = entry->lastUsed;
+    gChatConversations[index] = chat;
+    for (auto* win : gWindows) {
+        for (auto*& listed : win->aiChatSessions) {
+            if (listed == entry) listed = chat;
+        }
+    }
+    delete entry;
+    return chat;
 }
 
 static void TouchConversation(AIChatTabState* chat) {
@@ -1181,6 +1245,16 @@ static void UpdateSessionCombos(int provider) {
 }
 
 static void SelectConversation(MainWindow* win, AIChatTabState* chat) {
+    chat = OpenChatHistory(chat);
+    if (!chat) {
+        PopulateSessionCombo(win);
+        NotificationCreateArgs notice;
+        SetNotifWindow(notice, win);
+        notice.msg = Tr("Could not open the saved conversation.");
+        notice.timeoutMs = kNotifDefaultTimeOut;
+        ShowNotification(notice);
+        return;
+    }
     AIChatTabState* previous = CurrentChat(win);
     if (previous != chat) win->aiChatReviewSources = false;
     win->aiChatConversation = chat;
@@ -5543,8 +5617,8 @@ void OnAIChatToggle(MainWindow* win, int providerId) {
             if (gChatConversations[i]->provider != providerId || gChatConversations[i]->archived ||
                 IsUnsentChat(gChatConversations[i]))
                 continue;
-            chat = gChatConversations[i];
-            break;
+            chat = OpenChatHistory(gChatConversations[i]);
+            if (chat) break;
         }
     }
     if (!chat) chat = NewConversation(providerId);

@@ -475,6 +475,8 @@ PDF のページと注釈をクリップボードから外部のノートアプ�
 
 Win32 ではアプリが会話を所有し、各ウィンドウのパネルは選択中の会話を表示する。下書き、履歴、応答の中断は会話の状態に集約し、プロバイダーからの更新は応答 ID で配送する。CLI の起動条件と権限表示は、会話の作業フォルダーとプロバイダーごとの設定から求める。 [ADR-023 の決定](adr/023-decouple-chat-from-pdf-tabs.md#決定) · [AIChatPanel.cpp](../../src/AIChatPanel.cpp) · [AIChatPanelCommon.cpp](../../src/shared/AIChatPanelCommon.cpp)
 
+履歴の一覧には保存済み会話の題名や作業フォルダーなどを使い、本文と再開用のデータは会話を開くときに読み込む。 [ADR-060 の決定](adr/060-load-chat-history-on-demand.md#決定)
+
 添付、送信、引用の版確認はワーカーで行い、完了時に文書や送信の ID を照合する。Path 添付の CLI は検証済みコピーを読み、引用は元の文書とページを指す。 [ADR-046 の決定](adr/046-prepare-verified-chat-pdf-copies.md#決定)
 
 メニューバーの `AI Chat` でチャット欄を開閉し、欄内でプロバイダーと会話を選ぶ。Win32 パネルは一つの WebView2 を使う。テーマ変更はページ内の CSS を更新する。質問と回答の Markdown は同じページで処理し、和文の強調と TeX 数式を同梱のスクリプトで描画する。 [ADR-018 の操作仕様](adr/018-own-document-chat-interaction.md#操作仕様) · [AIChatCommon.cpp](../../src/shared/AIChatCommon.cpp)

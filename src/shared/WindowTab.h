@@ -155,6 +155,7 @@ struct AIChatTabState {
     str::Builder transcript;
     bool transcriptEndsInText = false;
     bool historySaveFailed = false;
+    bool historyDeferred = false;
     bool archived = false;
     StrVec citationSources;
     int restoredSources = 0;
