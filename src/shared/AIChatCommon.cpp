@@ -1090,6 +1090,77 @@ var legacyAttachments = null;
 // raw HTML stays text; bare URLs become links, like GitHub
 var md = typeof markdownit === 'function' ? markdownit({ linkify: true, breaks: true }) : null;
 var extensions = globalThis.chatMarkdown;
+function allowTableMath(md) {
+  // Wrap the bundled markdown-it and TeX rules to keep their delimiter and block checks.
+  function wrap(ruler, name, fn) {
+    var rule = ruler.__rules__.find(rule => rule.name === name);
+    ruler.at(name, fn(rule.fn), {alt: rule.alt});
+  }
+  for (var name of ['math_inline_dollar', 'math_inline_bracket']) {
+    wrap(md.inline.ruler, name, rule => (state, silent) => {
+      var start = state.pos;
+      var ranges = state.env.tableMathRanges;
+      if (!ranges || silent) return rule(state, silent);
+      var count = state.tokens.length;
+      var matched = rule(state, silent);
+      if (state.tokens.length > count && state.tokens.at(-1).type === 'math_inline') ranges.push([start, state.pos]);
+      return matched;
+    });
+  }
+
+  // Markdown normalization removes NULs. Mask pipes only while the table rule splits cells.
+  function maskRow(row, env) {
+    if (!row.includes('|') || !/\$|\\\(/.test(row)) return row;
+    var ranges = [];
+    md.inline.parse(row, md, {...env, tableMathRanges: ranges}, []);
+    var end = 0;
+    var masked = '';
+    for (var [start, stop] of ranges) {
+      masked += row.slice(end, start) + row.slice(start, stop).replaceAll('|', '\0');
+      end = stop;
+    }
+    return masked + row.slice(end);
+  }
+
+  wrap(md.block.ruler, 'table', table => (state, start, end, silent) => {
+    var src = state.src;
+    var rowStart = line => state.bMarks[line] + state.tShift[line];
+    var rowText = line => src.slice(rowStart(line), state.eMarks[line]);
+    if (start + 1 >= end || !/^[|:\- \t]+$/.test(rowText(start + 1))) return table(state, start, end, silent);
+
+    var header = maskRow(rowText(start), state.env);
+    var parent = state.parentType;
+    try {
+      state.src = src.slice(0, rowStart(start)) + header + src.slice(state.eMarks[start]);
+      var valid = table(state, start, end, true);
+      if (silent || !valid) return valid;
+
+      var terminators = md.block.ruler.getRules('blockquote');
+      var chunks = [state.src.slice(0, state.eMarks[start])];
+      var pos = state.eMarks[start];
+      state.parentType = 'table';
+      for (var line = start + 2; line < end; line++) {
+        var indent = state.sCount[line] - state.blkIndent;
+        if (state.isEmpty(line) || indent < 0 || indent >= 4 || terminators.some(rule => rule(state, line, end, true))) break;
+        chunks.push(src.slice(pos, rowStart(line)), maskRow(rowText(line), state.env));
+        pos = state.eMarks[line];
+      }
+      state.parentType = parent;
+      chunks.push(src.slice(pos));
+      state.src = chunks.join('');
+      var first = state.tokens.length;
+      var matched = table(state, start, end, false);
+      for (var i = first; i < state.tokens.length; i++) {
+        var token = state.tokens[i];
+        if (token.type === 'inline') token.content = token.content.replaceAll('\0', '|');
+      }
+      return matched;
+    } finally {
+      state.parentType = parent;
+      state.src = src;
+    }
+  });
+}
 if (md && extensions) {
   var mathSpan = (tokens, i, options, env) => {
     var token = tokens[i];
@@ -1100,6 +1171,7 @@ if (md && extensions) {
   };
   // the rules see the token, so a copy can quote the formula's source
   md.use(extensions.cjk).use(extensions.tex, { delimiters: 'all', render: () => '' });
+  allowTableMath(md);
   md.renderer.rules.math_inline = mathSpan;
   md.renderer.rules.math_block = mathSpan;
 }
