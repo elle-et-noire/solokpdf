@@ -174,6 +174,7 @@ struct AdvancedSettingsWnd : WindowBase {
     VirtButton* btnHotkeyFilter = nullptr;
     VirtButton* btnHotkeyUndo = nullptr;
     HotkeySnapshot* hotkeyUndo = nullptr;
+    bool hotkeysDirty = true;
     HotkeyState hotkeys;
     StrVec hotkeyWords;
     HotkeyFilter hotkeyFilter = HotkeyFilter::All;
@@ -597,13 +598,16 @@ int AdvancedSettingsWnd::SelectedItemIdx() {
 void AdvancedSettingsWnd::RebuildRows(ListViewport vp) {
     int selItem = SelectedItemIdx();
     int selCmd = SelectedCmd();
-    TempStr selArg = model->ArgAt(rowList->GetCurrentSelection());
+    TempStr selArg = str::DupTemp(model->ArgAt(rowList->GetCurrentSelection()));
     int scrollY = rowList->scrollY;
     ShowHotkeyBar();
     if (IsHotkeyPage()) {
         // the hover's argument is a view of the chips about to go
         hover = HotkeyHover{};
-        CollectHotkeyState(hotkeys);
+        if (hotkeysDirty) {
+            CollectHotkeyState(hotkeys);
+            hotkeysDirty = false;
+        }
         BuildHotkeyRows(hotkeys, hotkeyWords, hotkeyFilter, searchedKey, model->rows);
     } else if (len(words) > 0) {
         BuildSearchRows(items, words, model->rows);
@@ -920,6 +924,7 @@ void AdvancedSettingsWnd::ApplyFonts() {
 // the rows show the settings as they are now: after an apply, the command
 // palette or the settings file changing them
 void AdvancedSettingsWnd::SyncFromSettings() {
+    hotkeysDirty = true;
     if (hotkeyUndo) {
         delete hotkeyUndo;
         hotkeyUndo = nullptr;
@@ -1398,6 +1403,7 @@ bool AdvancedSettingsWnd::ChangeHotkeys(Fn change) {
     }
     applying = false;
     if (changed) {
+        hotkeysDirty = true;
         delete hotkeyUndo;
         hotkeyUndo = before;
         btnHotkeyUndo->SetIsVisible(true);
@@ -1423,6 +1429,7 @@ void AdvancedSettingsWnd::UndoHotkeyEdit(VirtMouseEvent*) {
     delete previous;
     if (gAdvancedSettingsWnd.Get() != this) return;
     applying = false;
+    hotkeysDirty = true;
     btnHotkeyUndo->SetIsVisible(false);
     RebuildRows(ListViewport::Keep);
     DoLayout();
