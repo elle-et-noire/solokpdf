@@ -3457,6 +3457,9 @@ static void OnPaintDocument(MainWindow* win) {
         bool showFocus = CanvasShouldShowKeyboardFocus(win);
         if (!gNoFlickerRender || shouldPaint || showFocus) {
             win->buffer->Flush(hdc);
+            if (gRedrawLog) logf("redraw: canvas flush %u\n", GetTickCount64());
+        } else if (gRedrawLog) {
+            logf("redraw: canvas retained %u\n", GetTickCount64());
         }
     }
     DrawCanvasKeyboardFocusIfNeeded(win, hdc);
@@ -4891,6 +4894,7 @@ void FillCanvasThemeBackground(HWND hwndCanvas) {
     HDC hdc = GetDC(hwndCanvas);
     HdcFillRect(hdc, HwndClientRect(hwndCanvas), ThemeMainWindowBackgroundColor());
     ReleaseDC(hwndCanvas, hdc);
+    if (gRedrawLog) logf("redraw: canvas clear %u\n", GetTickCount64());
 }
 
 static LRESULT WndProcCanvasChmUI(MainWindow* win, HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
@@ -4974,6 +4978,7 @@ static void DrawLoadErrorHexLink(MainWindow* win, Gfx* gfx, Rect rc, bool hasRea
 }
 
 static void OnPaintDocumentStatus(MainWindow* win) {
+    if (gRedrawLog) logf("redraw: canvas status %u\n", GetTickCount64());
     win->loadErrorHexLinkRc = {};
     PAINTSTRUCT ps;
     HDC hdc = BeginPaint(win->hwndCanvas, &ps);

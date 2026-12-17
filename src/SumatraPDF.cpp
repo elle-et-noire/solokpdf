@@ -1745,12 +1745,11 @@ static DocController* CreateControllerForMarkdown(Str path, MainWindow* win) {
         return nullptr;
     }
     DocController* ctrl = nullptr;
-    if (!mdModel->SetParentWindow(win, win->hwndCanvas)) {
+    if (!mdModel->SetParentWindow(win, win->hwndCanvas, BrowserDocController::ParentVisibility::Hidden)) {
         log(StrL("CreateControllerForMarkdown: WebView2 unavailable, falling back to MuPDF markdown view\n"));
         delete mdModel;
         return nullptr;
     }
-    mdModel->RemoveParentWindow();
     ctrl = mdModel;
     ReportIf(!ctrl || !ctrl->AsMarkdown() || ctrl->AsFixed());
     VerifyController(ctrl, path);
@@ -1777,7 +1776,7 @@ static DocController* CreateControllerForChm(Str path, PasswordUI* pwdUI, MainWi
     // if the interactive backend (WebView2 / IE CLSID_WebBrowser) isn't
     // available, fall back on ChmEngine's fixed-page rendering
     DocController* ctrl = nullptr;
-    if (!chmModel->SetParentWindow(win, win->hwndCanvas)) {
+    if (!chmModel->SetParentWindow(win, win->hwndCanvas, BrowserDocController::ParentVisibility::Hidden)) {
         log(
             StrL("CreateControllerForChm: interactive CHM backend unavailable, falling back to ChmEngine fixed-page "
                  "view\n"));
@@ -1791,8 +1790,6 @@ static DocController* CreateControllerForChm(Str path, PasswordUI* pwdUI, MainWi
         ctrl = new DisplayModel(engine, win->cbHandler);
         ReportIf(!ctrl || !ctrl->AsFixed() || ctrl->AsChm());
     } else {
-        // another ChmModel might still be active
-        chmModel->RemoveParentWindow();
         ctrl = chmModel;
         ReportIf(!ctrl->AsChm() || ctrl->AsFixed());
     }
@@ -2311,8 +2308,8 @@ static void ReplaceDocumentInCurrentTab(LoadArgs* args, DocController* ctrl, Fil
                 win->uiaProvider->OnDocumentLoad(dm);
             }
         } else if (IsBrowserDocController(win->ctrl)) {
-            win->AsBrowser()->SetParentWindow(win, win->hwndCanvas);
             FillCanvasThemeBackground(win->hwndCanvas);
+            win->AsBrowser()->SetParentWindow(win, win->hwndCanvas);
             win->ctrl->SetDisplayMode(displayMode);
             // Markdown treats each .md in the directory as a "page". When the
             // user opens a specific file (File/Open, drag&drop, home thumbnail),
@@ -4774,6 +4771,12 @@ static bool FocusFrameForDocument(MainWindow* win) {
     return HwndMoveFocus(nullptr, frame);
 }
 
+static bool TabStillSelected(MainWindow* win, WindowTab* tab) {
+    if (!IsMainWindowValidAndNotClosing(win) || !win->tabsCtrl) return false;
+    int selected = win->tabsCtrl->GetSelected();
+    return selected >= 0 && selected < win->TabCount() && win->GetTab(selected) == tab;
+}
+
 // Loads document data into the MainWindow.
 void LoadModelIntoTab(WindowTab* tab) {
     if (!tab) {
@@ -4781,26 +4784,27 @@ void LoadModelIntoTab(WindowTab* tab) {
     }
 
     MainWindow* win = tab->win;
-    ReadingAutoScrollHideBar(win);
-    CloseMeasurement(win);
-    ReadingBarCancelDrag(win);
-    // the link-hint overlay and the selection caret belong to the outgoing
-    // document
-    StopKeyboardLinkFollowing(win);
-    StopSelectTextWithKeyboard(win);
     // the tab bar already selected tab but win->ctrl is still the outgoing
     // document; keep CurrentTab() matching win->ctrl until that document is
     // closed (paints, toolbar updates from cancelled placement)
     if (win->ctrl) {
         win->currentTabTemp = FindTabByController(win->ctrl);
     }
+    ReadingAutoScrollHideBar(win);
+    CloseMeasurement(win);
+    ReadingBarCancelDrag(win);
+    StopKeyboardLinkFollowing(win);
+    StopSelectTextWithKeyboard(win);
     if (gSettings->lazyLoading && win->ctrl && !tab->ctrl && !tab->IsNonDocumentTab() &&
         tab->loadState == WindowTab::LoadState::None) {
         ShowWarningNotification(win, Tr("Loading..."), kNotifNoTimeout);
+        if (!TabStillSelected(win, tab)) return;
         // Use ShowMainWindow so SW_SHOW does not drop a pending maximize (#5529)
         ShowMainWindow(win, gSettings->windowState);
+        if (!TabStillSelected(win, tab)) return;
         // display the notification ASAP
         win->RedrawAll(true);
+        if (!TabStillSelected(win, tab)) return;
     }
     // ShowWindow / RedrawAll can pump messages, potentially destroying win
     if (!IsMainWindowValidAndNotClosing(win) || FindMainWindowByTab(tab) != win) {
@@ -4810,17 +4814,8 @@ void LoadModelIntoTab(WindowTab* tab) {
     if (prevDm && win->IsFullScreen()) {
         prevDm->ApplyFullscreenDisplayMode(false);
     }
-    CanvasClear clear = CanvasClear::BeforePaint;
-    DisplayModel* nextDm = tab->AsFixed();
-    if (prevDm && nextDm && gRenderCache && tab->loadState == WindowTab::LoadState::None &&
-        tab->canvasRc == win->canvasRc) {
-        int page = nextDm->CurrentPageNo();
-        if (nextDm->ValidPageNo(page) &&
-            gRenderCache->Exists(nextDm, page, nextDm->PageRotation(page), nextDm->GetRenderZoom(page))) {
-            clear = CanvasClear::WithPaint;
-        }
-    }
-    CloseDocumentInCurrentTab(win, true, false, clear);
+    // Keep the previous paint until the new tab draws. WebView clears separately before attaching.
+    CloseDocumentInCurrentTab(win, true, false, CanvasClear::WithPaint);
 
     win->currentTabTemp = tab;
     win->ctrl = tab->ctrl;

@@ -254,7 +254,11 @@ struct BrowserDocController : DocController {
     void OnFindAllResult(Str payload);
     void DownloadData(Str url, Str data);
     void OnLButtonDown();
-    bool SetParentWindow(MainWindow* win, HWND hwndParent);
+    enum class ParentVisibility {
+        Hidden,
+        Visible
+    };
+    bool SetParentWindow(MainWindow* win, HWND hwndParent, ParentVisibility = ParentVisibility::Visible);
     void RemoveParentWindow();
     void DestroyParentWindow();
     void CloseBrowser();

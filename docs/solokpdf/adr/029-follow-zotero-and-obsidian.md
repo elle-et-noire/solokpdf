@@ -29,6 +29,7 @@ SolokPDF Win32 の閲覧画面を、ツールバーは Zotero 7 のリーダー�
 - パネル（サイドバーのビュー）は上端にアイコンのタブを置く。タブと項目の行は、ホバーと選択を角の丸い塗りで示し、行の間隔を広げる。パネルの見出しは控えめな文字色にする。AI Chat のパネルは見出しの行を置かない（2026-12-07 に [ADR-039](039-chat-panel-without-header.md) で置き換え）。
 - タブは、選択中のタブを角の丸い上端で帯から立ち上げ、ほかのタブは帯に置いて題名を控えめな文字色にする。ホバーは角の丸い淡い塗りとする。スクロールバーのつまみは、普段はバーの中央の角の丸い細い棒とし、ホバーで Windows の太いバーにする。
 - 固定した文書タブにはピンを表示し、まとめて閉じる操作から外す。固定状態はセッションに保存する。個別のタブを閉じる操作は固定中も使える。
+- タブ切り替えでは次のページや読み込み表示を描くまで描画面を保つ。Markdown や CHM の表示面は、開く直前に背景を描く。
 
 `ToolbarCustomLayout` が指定されている場合は、利用者の並びと折り返しを従来どおり保つ。既定の並びを書き出せるよう、群の間の伸びる空き `Spacer` とページの表示 `PageView` を名前に加え、`Spacer` を含む並びは既定と同じ形と寸法で一段に保つ。
 
@@ -67,6 +68,8 @@ SolokPDF Win32 の閲覧画面を、ツールバーは Zotero 7 のリーダー�
 2026-12-11 に所有者の依頼で Show in folder と Properties を右群に加えた。狭い窓ではこの二つが先に幅を譲る。 [ツールバーの配置](../../../src/shared/ToolbarCommon.cpp) · [回帰試験](../../../tests/toolbar-wrap.ts)
 
 2026-12-15 に所有者が選択範囲に付ける四つの注釈ボタンを外し、空いた幅に閲覧操作を置くと決めた。 [ツールバーの配置](../../../src/shared/ToolbarCommon.cpp) · [右クリックメニュー](../../../src/Menu.cpp) · [回帰試験](../../../tests/toolbar-wrap.ts)
+
+2026-12-17 に、初表示の PDF への切り替えでページの描画より先に背景色が出ることを、キャンバスの画素と描画ログで確認した。 [タブ切り替え](../../../src/SumatraPDF.cpp) · [キャンバス描画](../../../src/Canvas.cpp)
 
 - Lucide。 [lucide-icons/lucide](https://github.com/lucide-icons/lucide) · [LucideIcons.h](../../../ext/lucide/LucideIcons.h)
 - 既定の並び `gSolokToolbarButtons`、注釈ツール `gPdfAnnotationButtons`、色のボタン `AnnotColorMenuId`。 [ToolbarCommon.cpp](../../../src/shared/ToolbarCommon.cpp)

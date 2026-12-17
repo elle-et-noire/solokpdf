@@ -397,10 +397,11 @@ void BrowserDocController::OnLButtonDown() {
     }
 }
 
-bool BrowserDocController::SetParentWindow(MainWindow* win, HWND hwndParent) {
+bool BrowserDocController::SetParentWindow(MainWindow* win, HWND hwndParent, ParentVisibility visibility) {
+    bool visible = visibility == ParentVisibility::Visible;
     if (docView) {
         if (BrowserViewWindow(docView) == win) {
-            BrowserViewSetVisible(docView, true);
+            BrowserViewSetVisible(docView, visible);
             return true;
         }
         BrowserViewDelete(docView);
@@ -416,7 +417,7 @@ bool BrowserDocController::SetParentWindow(MainWindow* win, HWND hwndParent) {
         browserCb = nullptr;
         return false;
     }
-    BrowserViewSetVisible(docView, true);
+    BrowserViewSetVisible(docView, visible);
     if (len(currentPageUrl) > 0) {
         DisplayPage(currentPageUrl);
     } else if (len(pages) > 0) {
