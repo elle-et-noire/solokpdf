@@ -2044,6 +2044,7 @@ static VirtButton* NewSideButton(AdvancedSettingsWnd* w, Str text, VirtMouseHand
 
 bool AdvancedSettingsWnd::Create(MainWindow* mainWin) {
     win = mainWin;
+    if (win) RememberOwnerFocus(win->hwndFrame);
     // OnSize measures the rows and moves the editors after DoLayout
     autoLayout = false;
     CollectPageItems(items, sections);
@@ -3060,17 +3061,12 @@ void RestrictedUseWnd::DrawItem(VirtListBox::DrawItemEvent* ev) {
     if (IsSpecialColor(text)) {
         text = GetSysColor(COLOR_WINDOWTEXT);
     }
-    if (ev->selected) {
-        bg = ThemeSelectionBg(bg);
-        text = ThemeSelectionText(bg, text);
-    }
-    gfx->FillRect(row, bg);
+    PaintDlgListRow(gfx, row, GetDpi(), ev->selected, bg, text);
 
     int boxDx = DpiScaleByDpi(GetDpi(), kCtrlCheckDip);
-    int pad = DpiScaleByDpi(GetDpi(), 5);
-    Rect box{row.Right() - pad - boxDx, row.y + (row.dy - boxDx) / 2, boxDx, boxDx};
-    Rect name = row;
-    name.SubLR(pad, pad + boxDx + pad);
+    Rect name = DlgListTextRect(row, GetDpi());
+    Rect box{name.Right() - boxDx, row.y + (row.dy - boxDx) / 2, boxDx, boxDx};
+    name.SubLR(0, boxDx + DpiScale(kCtrlRowGapDip));
     // from the window's font, which follows DPI changes
     PlatformFont* itemFont = config.items[idx].changed ? GetBoldPlatformFont(GetFont()) : GetFont();
     gfx->DrawText(RestrictedUseFeatureName(idx), name, gfxTextLeft | gfxTextVCenter | gfxTextEllipsis, itemFont, text);
@@ -3143,6 +3139,7 @@ bool RestrictedUseWnd::Create(HWND owner) {
     list->owner = this;
     list->dpi = GetDpi();
     list->font = GetFont();
+    list->showFocusRing = true;
     // a check box per row, the controls' row gap apart
     list->itemDy = std::max(list->GetItemHeight(), DpiScale(kCtrlCheckDip + kCtrlRowGapDip));
     list->idealSizeLines = RestrictedUseFeatureCount();
@@ -3157,20 +3154,19 @@ bool RestrictedUseWnd::Create(HWND owner) {
     list->onSelectionChanged = MkMethod0<RestrictedUseWnd, &RestrictedUseWnd::UpdateSelection>(this);
     list->onDrawItem = MkMethod1<RestrictedUseWnd, VirtListBox::DrawItemEvent*, &RestrictedUseWnd::DrawItem>(this);
     listBox = list;
-    vbox->AddChild(list);
+    vbox->AddChild(NewDlgListBox(list));
 
     auto* help = new VirtFixedLinesText();
     help->font = GetFont();
     help->ctrlSurface = CtrlSurface::Dialog;
     commentText = help;
-    vbox->AddChild(new Padding(help, DpiScaledInsets(4, 2)));
+    vbox->AddChild(NewDlgSection(help));
     UpdateSelection();
 
-    auto* buttons = new HBox();
+    auto* buttons = NewDlgRow();
     buttons->alignMain = MainAxisAlign::SpaceBetween;
     buttons->alignCross = CrossAxisAlign::CrossCenter;
-    auto* left = new HBox();
-    left->gap = GetFont()->averageCharWidth;
+    auto* left = NewDlgRow();
     auto pad = Insets{4, 0, 4, 0};
     btnSave = NewCtrlButton(hwnd, Tr("Save"), GetFont(), CtrlSurface::Dialog, CtrlButton::Primary);
     btnSave->onClick = MkMethod1<RestrictedUseWnd, VirtMouseEvent*, &RestrictedUseWnd::OnSave>(this);
@@ -3187,7 +3183,7 @@ bool RestrictedUseWnd::Create(HWND owner) {
     auto* btnHelp = NewCtrlButton(hwnd, Tr("Help"), GetFont(), CtrlSurface::Dialog);
     btnHelp->onClick = MkMethod1<RestrictedUseWnd, VirtMouseEvent*, &RestrictedUseWnd::OnHelp>(this);
     buttons->AddChild(new Padding(btnHelp, pad));
-    vbox->AddChild(buttons);
+    vbox->AddChild(NewDlgSection(buttons));
 
     layout = new Padding(vbox, DpiScaledInsets(4, 8));
     UpdateButtons();

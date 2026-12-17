@@ -397,6 +397,7 @@ struct WindowBase : HwndBase {
     virtual void ApplyDarkMode();
 
     HWND CreateCustom(const CreateCustomArgs&);
+    void RememberOwnerFocus(HWND owner);
 
     void SetVisibility(Visibility);
     Visibility GetVisibility();
@@ -451,6 +452,8 @@ struct WindowBase : HwndBase {
     bool closeOnF1 = false;
     // set by ScheduleDelete(); once set the window must only die via that path
     bool deleteScheduled = false;
+    HWND returnFocusOwner = nullptr;
+    HWND returnFocusWindow = nullptr;
 
     // runs right before a ScheduleDelete()-ed window is deleted
     Func0 onBeforeDelete;

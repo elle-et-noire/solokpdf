@@ -361,7 +361,7 @@ VirtListBox* NewDlgList(int dpi, PlatformFont* font) {
     lb->dpi = dpi;
     lb->font = font;
     lb->itemDy = DpiScaleByDpi(dpi, kDlgListRowDy);
-    lb->showFocusRing = false;
+    lb->showFocusRing = true;
     lb->onDrawItem = MkFunc1Void<VirtListBox::DrawItemEvent*>(DrawDlgListRow);
     return lb;
 }

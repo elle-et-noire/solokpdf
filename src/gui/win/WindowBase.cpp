@@ -793,7 +793,22 @@ LRESULT WindowBase::OnMessage(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam)
 
 HWND WindowBase::CreateCustom(const CreateCustomArgs& args) {
     icon = args.icon;
+    if (args.owner && (args.style & (WS_CAPTION | WS_CHILD)) == WS_CAPTION) {
+        RememberOwnerFocus(args.owner);
+    }
     return CreateCustomHwnd(args, kDefaultClassName);
+}
+
+static bool FocusBelongsTo(HWND owner, HWND focus) {
+    return owner && focus && (focus == owner || IsChild(owner, focus) || HwndRootOwner(focus) == owner);
+}
+
+void WindowBase::RememberOwnerFocus(HWND owner) {
+    HWND focus = HwndThreadFocus();
+    if (FocusBelongsTo(owner, focus)) {
+        returnFocusOwner = owner;
+        returnFocusWindow = focus;
+    }
 }
 
 void WindowBase::SetVisibility(Visibility newVisibility) {
@@ -914,11 +929,28 @@ void WindowBase::Close() {
     PostMessageW(hwnd, WM_CLOSE, 0, 0);
 }
 
+static void RestoreOwnerFocus(HWND owner, HWND target) {
+    if (!IsWindowEnabled(owner) || !IsWindowVisible(target) || !IsWindowEnabled(target) ||
+        !FocusBelongsTo(owner, target)) {
+        return;
+    }
+    HWND active = GetActiveWindow();
+    HWND focus = HwndThreadFocus();
+    if ((!active || active == owner || active == GetAncestor(target, GA_ROOT)) &&
+        (!focus || FocusBelongsTo(owner, focus))) {
+        HwndSetFocus(target);
+    }
+}
+
 static void DoScheduledDelete(WindowBase* w) {
+    bool restore = w->returnFocusWindow && w->hwnd && GetActiveWindow() == w->hwnd;
+    HWND owner = w->returnFocusOwner;
+    HWND target = w->returnFocusWindow;
     if (w->onBeforeDelete.IsValid()) {
         w->onBeforeDelete.Call();
     }
     delete w;
+    if (restore) RestoreOwnerFocus(owner, target);
 }
 
 // Deletes this window on the next message-loop turn: a window can't `delete
@@ -2397,6 +2429,8 @@ int RunMessageLoop(HACCEL accelTable, HWND hwndDialog) {
 void RunModalWindow(HWND hwndDialog, HWND hwndParent) {
     // Disabling an ancestor also disables the dialog and deadlocks this loop.
     ReportIf(hwndParent && ::IsChild(hwndParent, hwndDialog));
+    auto* dialog = WindowBaseFromHwnd(hwndDialog);
+    HWND target = dialog && dialog->returnFocusOwner == hwndParent ? dialog->returnFocusWindow : nullptr;
 
     bool reEnableParent = false;
     if (hwndParent && IsWindowEnabled(hwndParent)) {
@@ -2422,6 +2456,7 @@ void RunModalWindow(HWND hwndDialog, HWND hwndParent) {
     if (reEnableParent) {
         EnableWindow(hwndParent, TRUE);
         RaiseAppWindow(hwndParent, WindowRaise::Active);
+        if (target) RestoreOwnerFocus(hwndParent, target);
     }
 }
 

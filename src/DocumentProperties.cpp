@@ -418,6 +418,7 @@ static void OnPropertiesDestroy(WindowBase::DestroyEvent* ev) {
 
 bool PropertiesWnd::Create(HWND parent) {
     hwndParent = parent;
+    RememberOwnerFocus(parent);
     bool isRtl = IsUIRtl();
     colTxt = ThemeWindowTextColor();
     colBg = ThemeWindowControlBackgroundColor();

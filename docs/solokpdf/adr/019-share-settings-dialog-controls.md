@@ -16,6 +16,8 @@ Keyboard Shortcuts と Advanced Settings は、Advanced Settings を基準に、
 
 共通部品は DPI、テーマ、キーボードフォーカスに応じて表示する。共通部品を使う画面がこのスタイルを選ぶ。設定の見出し、名前と値の列、キー割り当てと引数の編集、保存と取り消しの処理は各画面が担当する。
 
+2026-12-17 に、ツールダイアログの一覧と Restricted Use に共通の余白と選択表示を適用した。ダイアログのフォーカス復帰は ADR-050 に従う。
+
 ## 影響
 
 - 余白や選択表示の調整は共通部品に適用できる。画面ごとに、行の選択、スクロール、右クリックの対象と表示が一致することを確認する。
@@ -29,6 +31,7 @@ Keyboard Shortcuts と Advanced Settings は、Advanced Settings を基準に、
 
 - 操作のまとまりと空間の使い方。 [ADR-013 の決定](013-group-controls-by-task.md#決定)
 - アプリ全体の設定への入口。 [ADR-015 の決定](015-centralize-app-settings.md#決定)（ADR-033 が置き換え）
+- キー入力とフォーカス復帰。 [ADR-050 の決定](050-route-keys-by-focus.md#決定)
 
 ## 参照
 
@@ -40,3 +43,4 @@ Keyboard Shortcuts と Advanced Settings は、Advanced Settings を基準に、
 - `VirtListBox::Paint`、`AdvSettingsItemColumns`、`AdvancedSettingsWnd::DrawListBoxItem` と `Create`。 [VirtCtrl.cpp](../../../src/gui/VirtCtrl.cpp) · [AdvancedSettingsDialog.cpp](../../../src/AdvancedSettingsDialog.cpp)
 - `NewDlgBorderedEdit`、`StyleSettingsList`、`NewDlgButton`、`NewSettingsFooter`。 [共通スタイル導入 `b30f5de86`](https://github.com/elle-et-noire/solokpdf/commit/b30f5de86dec0e0cc94430b85965530758fe6d8a) · [SumatraDialogs.cpp](../../../src/SumatraDialogs.cpp)
 - 2026-12-07 に Keyboard Shortcuts ダイアログを削除し、キー割り当ては設定画面の Hotkeys に移した（[ADR-037](037-edit-hotkeys-in-settings.md)）。共有の部品は設定画面と Restricted Use が使う。
+- 2026-12-17 に `NewDlgList` と `RestrictedUseWnd::DrawItem` を確認した。 [共通一覧](../../../src/SumatraDialogs.cpp) · [Restricted Use](../../../src/AdvancedSettingsDialog.cpp)
