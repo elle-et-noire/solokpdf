@@ -411,9 +411,9 @@ static void CreateZoomCommands() {
 // each shortcut gets a unique id with its name/key packed into the allocation.
 static void CreateCustomShortcuts() {
     for (Shortcut* shortcut : *gSettings->shortcuts) {
+        shortcut->cmdId = 0;
         if (len(shortcut->pendingKey) > 0 && len(shortcut->key) == 0 && len(shortcut->name) == 0 &&
             len(shortcut->toolbarText) == 0 && len(shortcut->toolbarSvgIcon) == 0) {
-            shortcut->cmdId = 0;
             continue;
         }
         auto* base = CreateCommandFromDefinition(shortcut->cmd);

@@ -120,20 +120,30 @@ static int DefaultOwner(const Vec<Accel>& defaults, const KeyShortcut& key) {
     return 0;
 }
 
-static bool UserHasKey(const KeyShortcut& key) {
+static Shortcut* UserShortcutForKey(const KeyShortcut& key) {
+    Shortcut* local = nullptr;
+    // Windows hotkeys register in file order. Local accelerators use the last entry.
     for (Shortcut* sc : *gSettings->shortcuts) {
         KeyShortcut other;
-        if (ParseEntryKey(sc->key, other) && other.SameKey(key)) {
-            return true;
+        if (sc->cmdId > 0 && ParseEntryKey(sc->key, other) && other.SameKey(key)) {
+            if (IsGlobalShortcut(sc->key) || DefinitionCmdId(sc->cmd) == CmdScreenshot) return sc;
+            local = sc;
         }
     }
-    return false;
+    return local;
 }
 
 static void AppendUnique(Vec<int>& v, int id) {
     if (VecFind(v, id) < 0) {
         VecAppend(v, id);
     }
+}
+
+static void AppendUnique(Vec<KeyShortcut>& keys, const KeyShortcut& key) {
+    for (const KeyShortcut& existing : keys) {
+        if (existing.SameKey(key)) return;
+    }
+    VecAppend(keys, key);
 }
 
 // the command's name as the palette shows it
@@ -159,6 +169,8 @@ void CollectHotkeyState(HotkeyState& out) {
         auto append = [&](Str stroke, EntryKey which) {
             KeyShortcut key;
             if (!ParseEntryKey(stroke, key)) return;
+            AppendUnique(out.customized, cmdId);
+            if (which == EntryKey::Active && UserShortcutForKey(key) != sc) return;
             HotkeyChip chip;
             chip.cmdId = cmdId;
             chip.key = key;
@@ -166,7 +178,6 @@ void CollectHotkeyState(HotkeyState& out) {
             chip.isPending = which == EntryKey::Pending;
             chip.arg = str::Dup(arg);
             VecAppend(out.chips, chip);
-            AppendUnique(out.customized, cmdId);
         };
         append(sc->key, EntryKey::Active);
         append(sc->pendingKey, EntryKey::Pending);
@@ -175,7 +186,7 @@ void CollectHotkeyState(HotkeyState& out) {
     GetDefaults(defaults);
     for (const Accel& a : defaults) {
         int cmdId = OriginalCmdId(a.cmd);
-        if (UserHasKey(a.sc)) {
+        if (UserShortcutForKey(a.sc)) {
             AppendUnique(out.customized, cmdId);
             continue;
         }
@@ -269,12 +280,9 @@ bool HotkeyFromKeyDown(int vkey, bool ctrl, bool shift, bool alt, KeyShortcut& o
 
 // the command the key runs now; 0 when none or removed
 static int HotkeyKeyOwner(const KeyShortcut& key, Str& arg) {
-    for (Shortcut* sc : *gSettings->shortcuts) {
-        KeyShortcut other;
-        if (ParseEntryKey(sc->key, other) && other.SameKey(key)) {
-            int cmdId = DefinitionCmdId(sc->cmd, &arg);
-            return cmdId == CmdNone || cmdId < 0 ? 0 : cmdId;
-        }
+    if (Shortcut* sc = UserShortcutForKey(key)) {
+        int cmdId = DefinitionCmdId(sc->cmd, &arg);
+        return cmdId == CmdNone || cmdId < 0 ? 0 : cmdId;
     }
     Vec<Accel> defaults;
     GetDefaults(defaults);
@@ -387,10 +395,12 @@ bool RemoveHotkey(const HotkeyChip& chip) {
         return true;
     }
     Vec<Shortcut*>& entries = *gSettings->shortcuts;
+    Shortcut* active = chip.isPending ? nullptr : UserShortcutForKey(chip.key);
     for (int i = 0; i < len(entries); i++) {
         KeyShortcut key;
         Str arg;
         Shortcut* sc = entries[i];
+        if (!chip.isPending && sc != active) continue;
         Str stroke = chip.isPending ? sc->pendingKey : sc->key;
         if (DefinitionCmdId(sc->cmd, &arg) != chip.cmdId || !ParseEntryKey(stroke, key)) {
             continue;
@@ -399,7 +409,7 @@ bool RemoveHotkey(const HotkeyChip& chip) {
             continue;
         }
         RemoveEntryKey(i, chip.isPending ? EntryKey::Pending : EntryKey::Active);
-        if (!chip.isPending && !UserHasKey(key)) PromotePending(key);
+        if (!chip.isPending && !UserShortcutForKey(key)) PromotePending(key);
         ApplyHotkeys();
         return true;
     }
@@ -418,7 +428,7 @@ bool ResetHotkeys(int cmdId) {
         Shortcut* sc = entries[i];
         bool own = DefinitionCmdId(sc->cmd) == cmdId;
         if (ParseEntryKey(sc->key, key) && (own || DefaultOwner(defaults, key) == cmdId)) {
-            if (DefaultOwner(defaults, key) == 0) VecAppend(released, key);
+            if (DefaultOwner(defaults, key) == 0) AppendUnique(released, key);
             if (own) str::FreePtr(&sc->pendingKey);
             RemoveEntryKey(i);
             changed = true;
@@ -429,7 +439,7 @@ bool ResetHotkeys(int cmdId) {
     }
     if (changed) {
         for (const KeyShortcut& key : released) {
-            if (!UserHasKey(key)) PromotePending(key);
+            if (!UserShortcutForKey(key)) PromotePending(key);
         }
         ApplyHotkeys();
     }
