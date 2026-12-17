@@ -30,6 +30,7 @@ Obsidian のテーマやスニペットも CSS の `letter-spacing` を指定で
 
 - GDI の `SetTextCharacterExtra` を全画面に適用する案。文字の並び替えや字形の結合が必要な言語を壊すため採らない。文字の組版と間隔を扱える DirectWrite を候補とする。
 - 既存の Direct2D と DirectWrite に描画全体を切り替える案。比較では 100% 表示の Home で文字間の隙間が見えやすくなった。効果はタブと拡大 DPI でそろわず、プライベートメモリも増えたため、共通の文字描画に絞った検証を優先する。
+- GDI+ 上でファイル名だけを DirectWrite にする案。既存の強調表示と同じ方法で各ラベルを別のビットマップに描いて重ねると、指定した字間は広がったが、Home の描画時間が増え、選択枠の一部が隠れた。この合成方法は採らない。共通の文字経路では既存の背景を保ち、描画先をラベルごとに用意しない方法を検証する。
 - UI 全体を CSS で描く案。既存のコントロールやナビゲーションの置き換えが必要になる。
 - 標準の編集欄とメニューを一度に置き換える案。字間以外の操作に影響するため、別の判断とする。
 
@@ -41,5 +42,6 @@ Obsidian のテーマやスニペットも CSS の `letter-spacing` を指定で
 
 - 2026-12-17 に対象範囲を所有者に確認した。 [現在の文字描画](../../../src/gui/Gfx.cpp) · [Home の文字設定](../../../src/HomePage.cpp)
 - 2026-12-18 に `GfxCreate` の切り替えを使った Debug 版で、Home とタブを 96・120 DPI で比較した。計測値と条件はこの比較を記録したコミットに記載した。 [GDI+ の文字描画](../../../src/gui/GfxGdiplus.cpp) · [DirectWrite の文字描画](../../../src/gui/GfxDirect2D.cpp) · [Home の描画時間](../../../src/CanvasAboutUI.cpp) · [タブの描画](../../../src/gui/win/TabsCtrl.cpp)
+- 2026-12-18 に GDI+ を使う Debug 版で、Home とタブのファイル名だけを DirectWrite で描く試作を比較した。字間は 0 と +0.6 DIP を使い、同じ組版方式で幅も計測した。90 件の履歴を使った描画時間と画像の比較条件は、この検証を記録したコミットに記載した。 [既存の文字合成 `D2DDrawBoldText`](../../../src/gui/GfxDirect2D.cpp)
 - [DirectWrite の字間調整](https://learn.microsoft.com/en-us/windows/win32/directwrite/justification--kerning--and-spacing) · [GDI の複雑な文字体系への対応](https://learn.microsoft.com/en-us/windows/win32/gdi/complex-scripts) · [Windows の編集コントロール](https://learn.microsoft.com/en-us/windows/win32/controls/about-edit-controls)
 - [Obsidian の UI スタイルと CSS 変数](https://docs.obsidian.md/css/about) · [公式の文字組み変数一覧](https://github.com/obsidianmd/obsidian-developer-docs/blob/main/en/Reference/CSS%20variables/Foundations/Typography.md) · [CSS の `letter-spacing`](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/letter-spacing)
