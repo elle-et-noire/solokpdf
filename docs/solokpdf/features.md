@@ -148,8 +148,9 @@ Debug and prerelease builds also show Debug.
   Shortcuts. Links to upstream manual pages, from Home tips, notifications and
   dialogs, open the matching SolokPDF page; without WebView2 the page opens on
   GitHub. About links to the manual and to the upstream website.
-- The Ctrl+Tab switcher opens with the list of tabs. It loads document
-  annotations when you change its `@` query to an annotation search with `*`.
+- Ctrl+Tab and Ctrl+Shift+Tab move directly through tabs in tab-strip order.
+  Turn off `CtrlTabSimple` to open the tab switcher with those keys. The `@`
+  mode of the command palette lists tabs.
 - Convert to Images runs in the background for PDFs and reports how many
   images were saved and which pages failed. Cancel stops the remaining work.
   Images already saved remain on disk.
@@ -1139,8 +1140,9 @@ Normal runs save changes; external file edits still reload settings.
 Settings has a **Hotkeys** category, as in Obsidian (ADR-037). Settings >
 Customize Keyboard Shortcuts opens it. Each command has one row: its name, its
 keys, **+** and, when its keys differ from the defaults, a reset icon. The
-search box above the rows matches command names and keys (`ctrl+k`);
-**Customized only** shows the changed commands.
+search box above the rows matches command names and keys (`ctrl+k`). Select the
+keyboard icon to capture an exact key combination. The filter menu shows
+assigned, unassigned, or customized shortcuts.
 
 - **+** shows **Press keys...** and takes the next key; Esc cancels. A key that
   runs another command asks before moving it.

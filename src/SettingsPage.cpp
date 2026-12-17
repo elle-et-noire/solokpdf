@@ -59,6 +59,7 @@ struct CatEntry {
 // every setting of that struct; whatever no entry names goes to Advanced.
 static const CatEntry kCatEntries[] = {
     {kCatAppearance, "Theme"},
+    {kCatAppearance, "UIFontName"},
     {kCatAppearance, "UIFontSize"},
     {kCatAppearance, "DocumentColorsFollowTheme"},
     {kCatAppearance, "ShowCaption"},
@@ -846,14 +847,42 @@ static bool ArgRowMatches(const HotkeyState& state, int cmdId, const StrVec& wor
     return false;
 }
 
-// the Hotkeys page: a title, then the commands by name that match the search
-void BuildHotkeyRows(const HotkeyState& state, const StrVec& words, bool customizedOnly, Vec<PageRow>& rows) {
+static bool MatchesHotkey(const HotkeyState& state, int id, Str arg, HotkeyFilter filter, const KeyShortcut& key) {
+    if (filter == HotkeyFilter::All && !key.vk) {
+        return true;
+    }
+    bool assigned = false;
+    bool exact = false;
+    for (const HotkeyChip& chip : state.chips) {
+        if (chip.cmdId == id && str::Eq(chip.arg, arg)) {
+            assigned = true;
+            exact |= key.vk && key.SameKey(chip.key);
+        }
+    }
+    if (key.vk && !exact) {
+        return false;
+    }
+    switch (filter) {
+        case HotkeyFilter::Assigned:
+            return assigned;
+        case HotkeyFilter::Unassigned:
+            return !assigned;
+        case HotkeyFilter::Customized:
+            return HotkeyCustomized(state, id);
+        default:
+            return true;
+    }
+}
+
+// List matching commands and their argument-specific bindings in name order.
+void BuildHotkeyRows(const HotkeyState& state, const StrVec& words, HotkeyFilter filter, const KeyShortcut& key,
+                     Vec<PageRow>& rows) {
     VecReset(rows);
     AppendRow(rows, PageRowKind::Title, kCatHotkeys, -1);
     Vec<int> ids;
     for (int i = 0; i < gCommandsCount; i++) {
         int id = gCommands[i].id;
-        if (!IsHotkeyCmd(id) || (customizedOnly && !HotkeyCustomized(state, id))) {
+        if (!IsHotkeyCmd(id) || (filter == HotkeyFilter::Customized && !HotkeyCustomized(state, id))) {
             continue;
         }
         if (len(words) > 0 && !CommandMatches(state, id, {}, words) && !ArgRowMatches(state, id, words)) {
@@ -868,6 +897,9 @@ void BuildHotkeyRows(const HotkeyState& state, const StrVec& words, bool customi
         CollectArgs(state, id, args);
         for (int i = -1; i < len(args); i++) {
             Str arg = i < 0 ? Str{} : args[i];
+            if (!MatchesHotkey(state, id, arg, filter, key)) {
+                continue;
+            }
             if (i >= 0 && len(words) > 0 && !CommandMatches(state, id, arg, words)) {
                 continue;
             }

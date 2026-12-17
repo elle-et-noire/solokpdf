@@ -317,6 +317,8 @@ Pixmap* ChromeIconPixmap(ChromeIcon icon, int px, Color fg) {
         svg = gIconPlus;
     } else if (icon == ChromeIcon::ChevronDown) {
         svg = gIconChevronDown;
+    } else if (icon == ChromeIcon::Pin) {
+        svg = gIconPin;
     }
     return GetCachedPixmapForSvg(Str(svg), px, px, fg);
 }

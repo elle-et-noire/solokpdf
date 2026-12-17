@@ -59,6 +59,7 @@
 #include "Accelerators.h"
 #include "Hotkeys.h"
 #include "KeyboardHelp.h"
+#include "SvgIcons.h"
 #include "SettingsPage.h"
 #include "SettingsPageDraw.h"
 #include "VirtUia.h"
@@ -175,10 +176,13 @@ struct AdvancedSettingsWnd : WindowBase {
     // the Hotkeys page: its search row, the keys, the command recording a key
     ILayout* hotkeyBar = nullptr;
     Edit* editHotkeySearch = nullptr;
-    VirtButton* btnCustomizedOnly = nullptr;
+    VirtIconButton* btnKeySearch = nullptr;
+    VirtButton* btnHotkeyFilter = nullptr;
     HotkeyState hotkeys;
     StrVec hotkeyWords;
-    bool customizedOnly = false;
+    HotkeyFilter hotkeyFilter = HotkeyFilter::All;
+    KeyShortcut searchedKey;
+    bool capturingSearchKey = false;
     int recordingCmd = 0;
     Str recordingArg;              // owned: the argument row being recorded
     Edit* editHotkeyArg = nullptr; // the argument typed before the key
@@ -245,7 +249,12 @@ struct AdvancedSettingsWnd : WindowBase {
     int SelectedCmd();
     void ShowHotkeyBar();
     void HotkeyQueryChanged();
-    void OnCustomizedOnly(VirtMouseEvent* ev = nullptr);
+    void OnKeySearch(VirtMouseEvent*);
+    void StopKeySearch();
+    bool HandleKeySearch(KeyEvent*);
+    void UpdateKeySearchIcon();
+    void OnHotkeyFilter(VirtMouseEvent*);
+    void SetHotkeyFilter(HotkeyFilter);
     void BeginRecording(int cmdId, Str arg = {});
     void StopRecording();
     bool IsRecording(int cmdId, Str arg);
@@ -583,7 +592,7 @@ void AdvancedSettingsWnd::RebuildRows(ListViewport vp) {
         // the hover's argument is a view of the chips about to go
         hover = HotkeyHover{};
         CollectHotkeyState(hotkeys);
-        BuildHotkeyRows(hotkeys, hotkeyWords, customizedOnly, model->rows);
+        BuildHotkeyRows(hotkeys, hotkeyWords, hotkeyFilter, searchedKey, model->rows);
     } else if (len(words) > 0) {
         BuildSearchRows(items, words, model->rows);
     } else {
@@ -624,6 +633,7 @@ void AdvancedSettingsWnd::QueryChanged() {
 void AdvancedSettingsWnd::ShowCategory(int cat) {
     CommitEditors();
     StopRecording();
+    StopKeySearch();
     category = cat;
     catList->SetCurrentSelection(cat);
     // picking a category leaves the search
@@ -881,7 +891,7 @@ void AdvancedSettingsWnd::ApplyFonts() {
     editSearch->SetFont(side);
     editHotkeySearch->SetFont(side);
     catList->font = side;
-    VirtButton* buttons[] = {btnOpenSettingsFile, btnRestricted, btnHelp, btnCustomizedOnly};
+    VirtButton* buttons[] = {btnOpenSettingsFile, btnRestricted, btnHelp, btnHotkeyFilter};
     for (VirtButton* b : buttons) {
         if (b) {
             b->font = side;
@@ -1055,8 +1065,10 @@ void AdvancedSettingsWnd::ShowHotkeyBar() {
     }
     hotkeyBar->SetVisibility(show ? Visibility::Visible : Visibility::Collapse);
     editHotkeySearch->SetIsVisible(show);
-    btnCustomizedOnly->SetIsVisible(show);
+    btnKeySearch->SetIsVisible(show);
+    btnHotkeyFilter->SetIsVisible(show);
     if (!show) {
+        StopKeySearch();
         SetHover({});
     }
     DoLayout();
@@ -1064,24 +1076,114 @@ void AdvancedSettingsWnd::ShowHotkeyBar() {
 }
 
 void AdvancedSettingsWnd::HotkeyQueryChanged() {
+    if (capturingSearchKey) {
+        return;
+    }
     StopRecording();
+    searchedKey = {};
+    btnKeySearch->SetSelected(false);
     hotkeyWords.Reset();
     SplitFilterToWords(editHotkeySearch->GetTextTemp(), hotkeyWords);
     RebuildRows(ListViewport::Reset);
     SelectFirstSetting();
 }
 
-// the filter button: only the commands whose keys differ from the defaults
-void AdvancedSettingsWnd::OnCustomizedOnly(VirtMouseEvent*) {
+void AdvancedSettingsWnd::StopKeySearch() {
+    if (!capturingSearchKey) {
+        return;
+    }
+    capturingSearchKey = false;
+    EditSetCueText(editHotkeySearch, Tr("Search hotkeys"));
+    btnKeySearch->SetSelected(searchedKey.vk != 0);
+}
+
+void AdvancedSettingsWnd::OnKeySearch(VirtMouseEvent*) {
+    if (capturingSearchKey || searchedKey.vk) {
+        StopKeySearch();
+        editHotkeySearch->SetText({});
+        HotkeyQueryChanged();
+        SetFocusTo(editHotkeySearch);
+        return;
+    }
     StopRecording();
-    customizedOnly = !customizedOnly;
-    Str label = Tr("Customized only");
-    btnCustomizedOnly->ctrlButton = customizedOnly ? CtrlButton::Primary : CtrlButton::Secondary;
-    ApplyCtrlStyle(btnCustomizedOnly, CtrlSurface::Dialog, btnCustomizedOnly->font, GetDpi());
-    btnCustomizedOnly->SetUiaName(fmt("%s: %s", label, customizedOnly ? Tr("On") : Tr("Off")));
-    btnCustomizedOnly->Invalidate();
+    editHotkeySearch->SetText({});
+    capturingSearchKey = true;
+    EditSetCueText(editHotkeySearch, Tr("Press keys..."));
+    btnKeySearch->SetSelected(true);
+    SetFocusTo(btnKeySearch);
+}
+
+bool AdvancedSettingsWnd::HandleKeySearch(KeyEvent* ev) {
+    if (ev->hwnd != hwnd || !vroot || vroot->focused != btnKeySearch) {
+        StopKeySearch();
+        return false;
+    }
+    KeyShortcut key;
+    if (ev->vkey == VK_ESCAPE) {
+        StopKeySearch();
+    } else if (HotkeyFromKeyDown(ev->vkey, ev->isCtrl, ev->isShift, ev->isAlt, key)) {
+        searchedKey = key;
+        editHotkeySearch->SetText(HotkeyKeyLabelTemp(key));
+        StopKeySearch();
+        RebuildRows(ListViewport::Reset);
+        SelectFirstSetting();
+    }
+    ev->didHandle = true;
+    return true;
+}
+
+void AdvancedSettingsWnd::UpdateKeySearchIcon() {
+    constexpr char kKeyboardSvg[] =
+        R"(<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M10 13h.01M14 13h.01M18 13h.01M8 16h8"/></svg>)";
+    int dpi = GetDpi();
+    int px = ChromeIconPx(dpi);
+    btnKeySearch->pixmap = GetCachedPixmapForSvg(StrL(kKeyboardSvg), px, px, ThemeWindowTextColor());
+    btnKeySearch->padding = IconButtonPadding(dpi);
+    ApplyCtrlStyle(btnKeySearch, CtrlSurface::Dialog, dpi);
+    btnKeySearch->Invalidate();
+}
+
+static Str HotkeyFilterLabel(HotkeyFilter filter) {
+    switch (filter) {
+        case HotkeyFilter::Assigned:
+            return Tr("Assigned");
+        case HotkeyFilter::Unassigned:
+            return Tr("Unassigned");
+        case HotkeyFilter::Customized:
+            return Tr("Customized only");
+        default:
+            return Tr("All");
+    }
+}
+
+void AdvancedSettingsWnd::SetHotkeyFilter(HotkeyFilter filter) {
+    StopRecording();
+    StopKeySearch();
+    hotkeyFilter = filter;
+    Str label = HotkeyFilterLabel(filter);
+    btnHotkeyFilter->SetText(label);
+    btnHotkeyFilter->SetUiaName(fmt("%s: %s", Tr("Filter hotkeys"), label));
     RebuildRows(ListViewport::Reset);
     SelectFirstSetting();
+    DoLayout();
+}
+
+void AdvancedSettingsWnd::OnHotkeyFilter(VirtMouseEvent*) {
+    StopKeySearch();
+    constexpr HotkeyFilter filters[] = {HotkeyFilter::All, HotkeyFilter::Assigned, HotkeyFilter::Unassigned,
+                                        HotkeyFilter::Customized};
+    HMENU menu = CreatePopupMenu();
+    for (int i = 0; i < dimofi(filters); i++) {
+        UINT flags = MF_STRING | (filters[i] == hotkeyFilter ? MF_CHECKED : MF_UNCHECKED);
+        AppendMenuW(menu, flags, i + 1, CWStrTemp(HotkeyFilterLabel(filters[i])));
+    }
+    Rect r = btnHotkeyFilter->bounds;
+    Point pt = HwndClientToScreen(hwnd, {r.x, r.Bottom()});
+    int id = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, hwnd, nullptr);
+    DestroyMenu(menu);
+    if (id > 0 && id <= dimofi(filters) && gAdvancedSettingsWnd.Get() == this) {
+        SetHotkeyFilter(filters[id - 1]);
+    }
 }
 
 // "+": the next key pressed in this window goes to the command. A command that
@@ -1096,6 +1198,7 @@ void AdvancedSettingsWnd::BeginRecording(int cmdId, Str arg) {
     if (idx < 0) {
         return;
     }
+    StopKeySearch();
     StopRecording();
     recordingCmd = cmdId;
     recordingArg = str::Dup(arg);
@@ -1678,10 +1781,12 @@ bool AdvancedSettingsWnd::HandleTabKey(bool backwards) {
     // the Hotkeys page's search and filter come before its rows
     bool hk = IsHotkeyPage();
     Edit* hkSearch = hk ? editHotkeySearch : nullptr;
-    VirtCtrl* hkFilter = hk ? btnCustomizedOnly : nullptr;
-    Edit* editStops[] = {nullptr, editSearch, hkSearch, nullptr, nullptr, nullptr, nullptr, nullptr};
-    VirtCtrl* virtStops[] = {catList, nullptr, nullptr, hkFilter, rowList, btnOpenSettingsFile, btnRestricted, btnHelp};
-    constexpr int kRowsStop = 4;
+    VirtCtrl* hkKey = hk ? btnKeySearch : nullptr;
+    VirtCtrl* hkFilter = hk ? btnHotkeyFilter : nullptr;
+    Edit* editStops[] = {nullptr, editSearch, hkSearch, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
+    VirtCtrl* virtStops[] = {catList,       nullptr, nullptr, hkKey, hkFilter, rowList, btnOpenSettingsFile,
+                             btnRestricted, btnHelp};
+    constexpr int kRowsStop = 5;
     int n = dimofi(virtStops);
     VirtCtrl* focused = vroot ? vroot->focused : nullptr;
     HWND focusHwnd = HwndThreadFocus();
@@ -1768,6 +1873,9 @@ bool AdvancedSettingsWnd::HandleUpDownKey(const KeyEvent& ev) {
 }
 
 void AdvancedSettingsWnd::OnKeyDown(KeyEvent* ev) {
+    if (capturingSearchKey && HandleKeySearch(ev)) {
+        return;
+    }
     if (recordingCmd && HandleRecordingKey(ev)) {
         return;
     }
@@ -1986,22 +2094,33 @@ bool AdvancedSettingsWnd::Create(MainWindow* mainWin) {
         editHotkeySearch->onTextChanged =
             MkMethod0<AdvancedSettingsWnd, &AdvancedSettingsWnd::HotkeyQueryChanged>(this);
         HwndSetUiaName(editHotkeySearch->hwnd, cue);
-        auto onFilter = MkMethod1<AdvancedSettingsWnd, VirtMouseEvent*, &AdvancedSettingsWnd::OnCustomizedOnly>(this);
-        btnCustomizedOnly = NewSideButton(this, Tr("Customized only"), onFilter);
-        btnCustomizedOnly->SetUiaName(fmt("%s: %s", Tr("Customized only"), Tr("Off")));
+        btnKeySearch = new VirtIconButton();
+        btnKeySearch->isToggle = true;
+        btnKeySearch->SetFlag(vwfFocusable, true);
+        btnKeySearch->SetTooltip(Tr("Filter by hotkey"));
+        btnKeySearch->SetUiaName(Tr("Filter by hotkey"));
+        btnKeySearch->onClick =
+            MkMethod1<AdvancedSettingsWnd, VirtMouseEvent*, &AdvancedSettingsWnd::OnKeySearch>(this);
+        UpdateKeySearchIcon();
+        WatchWindowTheme(hwnd, MkMethod0<AdvancedSettingsWnd, &AdvancedSettingsWnd::UpdateKeySearchIcon>(this));
+        auto onFilter = MkMethod1<AdvancedSettingsWnd, VirtMouseEvent*, &AdvancedSettingsWnd::OnHotkeyFilter>(this);
+        btnHotkeyFilter = NewSideButton(this, HotkeyFilterLabel(hotkeyFilter), onFilter);
+        btnHotkeyFilter->SetUiaName(fmt("%s: %s", Tr("Filter hotkeys"), HotkeyFilterLabel(hotkeyFilter)));
         auto* bar = new HBox();
         bar->alignMain = MainAxisAlign::MainStart;
         bar->alignCross = CrossAxisAlign::CrossCenter;
         bar->gap = Dip(kSideGapDy);
         bar->rtl = isRtl;
         bar->AddChild(editHotkeySearch, 1);
-        bar->AddChild(btnCustomizedOnly);
+        bar->AddChild(btnKeySearch);
+        bar->AddChild(btnHotkeyFilter);
         int padStart = Dip(kPagePadDx);
         int padEnd = Dip(kPagePadDx);
         hotkeyBar = new Padding(bar, Insets{Dip(kSidePadDy), padEnd, 0, padStart});
         hotkeyBar->SetVisibility(Visibility::Collapse);
         editHotkeySearch->SetIsVisible(false);
-        btnCustomizedOnly->SetIsVisible(false);
+        btnKeySearch->SetIsVisible(false);
+        btnHotkeyFilter->SetIsVisible(false);
     }
     auto* page = new VBox();
     page->alignMain = MainAxisAlign::MainStart;
@@ -2726,9 +2845,10 @@ TempStr HotkeysTestTemp(Str action, Str command, Str key, int* exitCodeOut) {
     if (str::Eq(action, StrL("open")) || str::Eq(action, StrL("state"))) {
         int rows = 0;
         for (const PageRow& row : wnd->model->rows) rows += row.kind == PageRowKind::Command ? 1 : 0;
-        return finish(0, fmt("hwnd=%d rows=%d recording=%s customizedOnly=%d search=%s", (i64)(uintptr_t)wnd->hwnd,
-                             rows, wnd->recordingCmd ? GetCommandName(wnd->recordingCmd) : StrL("none"),
-                             (int)wnd->customizedOnly, wnd->editHotkeySearch->GetTextTemp()));
+        return finish(0,
+                      fmt("hwnd=%d rows=%d recording=%s customizedOnly=%d search=%s", (i64)(uintptr_t)wnd->hwnd, rows,
+                          wnd->recordingCmd ? GetCommandName(wnd->recordingCmd) : StrL("none"),
+                          (int)(wnd->hotkeyFilter == HotkeyFilter::Customized), wnd->editHotkeySearch->GetTextTemp()));
     }
     // the commands shown, one per line: "CmdName|keys"
     if (str::Eq(action, StrL("rows"))) {
@@ -2747,8 +2867,9 @@ TempStr HotkeysTestTemp(Str action, Str command, Str key, int* exitCodeOut) {
         return finish(0, StrL("ok"));
     }
     if (str::Eq(action, StrL("customized"))) {
-        wnd->OnCustomizedOnly();
-        return finish(0, fmt("customizedOnly=%d", (int)wnd->customizedOnly));
+        bool customized = wnd->hotkeyFilter != HotkeyFilter::Customized;
+        wnd->SetHotkeyFilter(customized ? HotkeyFilter::Customized : HotkeyFilter::All);
+        return finish(0, fmt("customizedOnly=%d", (int)customized));
     }
     if (FindCommandRow(wnd->model->rows, cmdId) < 0) {
         return finish(1, StrL("command not shown"));

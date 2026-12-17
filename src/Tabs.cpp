@@ -28,6 +28,7 @@
 #include "AIChatTypes.h"
 #include "WindowTab.h"
 #include "Commands.h"
+#include "CommandPalette.h"
 #include "CommandAvailability.h"
 #include "FindBar.h"
 #include "PagePosition.h"
@@ -99,6 +100,7 @@ static void UpdateTabLabels(MainWindow* win, WindowTab* refresh) {
             tooltip = MakeTabTooltipTemp(tab->filePath, dirty);
         }
         ti->fitToLabel = tab->IsAboutTab();
+        ti->isPinned = tab->isPinned;
         win->tabsCtrl->SetTextAndTooltip(i, title, tooltip);
     }
 }
@@ -155,6 +157,7 @@ void UpdateTabWidth(MainWindow* win) {
         HWND hwnd = win->tabsCtrl->hwnd ? win->tabsCtrl->hwnd : win->hwndFrame;
         win->tabsCtrl->tabDefaultDx = DpiScale(gSettings->tabWidth);
         win->tabsCtrl->equalWidth = gSettings->tabsEqualWidth;
+        win->tabsCtrl->showPageText = gSettings->showPageNumberInTabs;
     }
     if (!TabsShouldShow(win)) {
         ShowTabBar(win, false);
@@ -170,6 +173,12 @@ void UpdateTabWidth(MainWindow* win) {
 static void OnTabsPlusClick(MainWindow* win) {
     HwndPostCommand(win->hwndFrame, CmdNewTab);
 }
+
+#ifdef SOLOKPDF_PDFIUM
+static void OnTabsListClick(MainWindow* win) {
+    RunCommandPalette(win, Str(kPalettePrefixTabs), 0);
+}
+#endif
 
 void RemoveTab(WindowTab* tab) {
     if (!tab) {
@@ -293,6 +302,7 @@ static void MaybeMigrateTab(WindowTab* tab, MainWindow* newWin, Point releasePt)
     // newWin->RedrawAll(true);
     // TabsOnChangedDoc(newWin);
     WindowTab* newTab = new WindowTab(newWin);
+    newTab->isPinned = tab->isPinned;
     newTab->SetFilePath(tab->filePath);
     newTab->SetDisplayName(tab->displayName);
     newWin->currentTabTemp = AddTabToWindow(newWin, newTab);
@@ -391,6 +401,7 @@ static void TabBarPopup(MainWindow* win, Point pt, VirtMouseEvent* ev) {
     auto ctx = NewAppCommandCtx(win);
     HMENU popup = BuildMenuFromDef(solokTabBarMenu, CreatePopupMenu(), &ctx);
     ev->didHandle = true;
+    SetContextMenuIcons(popup, win->hwndFrame);
     int cmd = TrackPopupMenu(popup, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, win->hwndFrame, nullptr);
     DestroyMenu(popup);
     if (cmd && IsMainWindowValidAndNotClosing(win)) {
@@ -403,6 +414,7 @@ static void SpecialTabPopup(WindowTab* tab, Point pt, VirtMouseEvent* ev) {
     HMENU popup = CreatePopupMenu();
     AppendMenuW(popup, MF_STRING, CmdClose, CWStrTemp(Tr("Close")));
     ev->didHandle = true;
+    SetContextMenuIcons(popup, win->hwndFrame);
     int cmd = TrackPopupMenu(popup, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, win->hwndFrame, nullptr);
     DestroyMenu(popup);
     if (cmd == CmdClose && IsMainWindowValidAndNotClosing(win) && win->GetTabIdx(tab) >= 0) {
@@ -450,6 +462,8 @@ static void TabsContextMenu(TabsCtrl* tabsCtrl, VirtMouseEvent* ev) {
 #ifdef SOLOKPDF_PDFIUM
     u64 documentLoadId = tabUnderMouse->documentLoadId;
     BuildMenuFromDef(tabFileMenu, popup, ctx);
+    Str pinTitle = tabUnderMouse->isPinned ? Tr("Unpin Tab") : Tr("Pin Tab");
+    InsertMenuW(popup, 1, MF_BYPOSITION | MF_STRING, kPinTabMenuItem, CWStrTemp(pinTitle));
     if (!CanMoveTab(win, tabIdx, tabIdx - 1)) MenuRemove(popup, CmdMoveTabLeft);
     if (!CanMoveTab(win, tabIdx, tabIdx + 1)) MenuRemove(popup, CmdMoveTabRight);
     if (!CanAccessDisk() || !file::Exists(tabUnderMouse->filePath)) {
@@ -482,6 +496,9 @@ static void TabsContextMenu(TabsCtrl* tabsCtrl, VirtMouseEvent* ev) {
     // event must not bubble up to it
     ev->didHandle = true;
     uint flags = TPM_RETURNCMD | TPM_RIGHTBUTTON;
+#ifdef SOLOKPDF_PDFIUM
+    SetContextMenuIcons(popup, win->hwndFrame);
+#endif
     int cmdId = TrackPopupMenu(popup, flags, pt.x, pt.y, 0, win->hwndFrame, nullptr);
     DestroyMenu(popup);
     if (!IsMainWindowValidAndNotClosing(win)) {
@@ -493,6 +510,12 @@ static void TabsContextMenu(TabsCtrl* tabsCtrl, VirtMouseEvent* ev) {
     }
     switch (cmdId) {
 #ifdef SOLOKPDF_PDFIUM
+        case kPinTabMenuItem: {
+            tabUnderMouse->isPinned = !tabUnderMouse->isPinned;
+            UpdateTabTitle(tabUnderMouse);
+            ScheduleSaveSettings();
+            return;
+        }
         case CmdMoveTabLeft:
         case CmdMoveTabRight:
             MoveTabAt(win, tabIdx, cmdId == CmdMoveTabLeft ? -1 : 1);
@@ -621,12 +644,17 @@ void CreateTabbar(MainWindow* win) {
     args.isRtl = false; // LTR hwnd; RTL tab order follows parent frame (see UpdateWindowRtlLayout)
 
     TabsCtrl* tabsCtrl = new TabsCtrl();
+    tabsCtrl->showPageText = gSettings->showPageNumberInTabs;
     tabsCtrl->onTabClosed = MkFunc1(MainWindowTabClosed, win);
     tabsCtrl->onSelectionChanging = MkFunc1(MainWindowTabSelectionChanging, win);
     tabsCtrl->onSelectionChanged = MkFunc1(MainWindowTabSelectionChanged, win);
     tabsCtrl->onContextMenu = MkFunc1(TabsContextMenu, tabsCtrl);
     tabsCtrl->onTabMigration = MkFunc1(MainWindowTabMigration, win);
     tabsCtrl->onPlusClick = MkFunc0<MainWindow>(OnTabsPlusClick, win);
+#ifdef SOLOKPDF_PDFIUM
+    tabsCtrl->onListClick = MkFunc0<MainWindow>(OnTabsListClick, win);
+    tabsCtrl->listTip = Tr("Find Tab");
+#endif
     tabsCtrl->uiaRole = VirtUiaRole::Tab;
     tabsCtrl->SetUiaName(Tr("Tabs"));
     tabsCtrl->plusTip = Tr("New Tab");
@@ -759,6 +787,7 @@ WindowTab* AddTabToWindow(MainWindow* win, WindowTab* tab, bool deferUpdate) {
     // TabsOnChangedDoc for the active tab)
     newTab->tooltip = str::Dup(MakeTabTooltipTemp(tab->filePath, false));
     newTab->userData = (UINT_PTR)tab;
+    newTab->isPinned = tab->isPinned;
     newTab->tabColor = tab->tabColor;
     // a failed load can arrive in a tab created for it (ShowLoadErrorInTab)
     newTab->isError = tab->loadState == WindowTab::LoadState::Error;

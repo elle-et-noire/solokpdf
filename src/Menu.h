@@ -14,6 +14,8 @@ struct MenuDef {
 HMENU BuildMenuFromDef(MenuDef* menuDefs, HMENU menu, BuildMenuCtx* ctx);
 #ifdef SOLOKPDF_PDFIUM
 extern MenuDef solokTabBarMenu[];
+constexpr int kPinTabMenuItem = 9;
+void SetContextMenuIcons(HMENU, HWND);
 #endif
 void RemoveBadMenuSeparators(HMENU menu);
 HMENU BuildMenu(MainWindow* win);

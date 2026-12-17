@@ -499,6 +499,7 @@ static void UpdateCrashHandlerSettings() {
 TabState* CloneTabState(const TabState* src) {
     TabState* dst = (TabState*)AllocStruct<TabState>();
     str::ReplaceWithCopy(&dst->filePath, src->filePath);
+    dst->pinned = src->pinned;
     str::ReplaceWithCopy(&dst->displayMode, src->displayMode);
     str::ReplaceWithCopy(&dst->pageNo, src->pageNo);
     str::ReplaceWithCopy(&dst->zoom, src->zoom);
@@ -585,7 +586,9 @@ static void RememberSessionState() {
                     src = FindSessionTabState(fp);
                 }
                 if (src) {
-                    VecAppend(*windowState->tabStates, CloneTabState(src));
+                    TabState* ts = CloneTabState(src);
+                    ts->pinned = tab->isPinned;
+                    VecAppend(*windowState->tabStates, ts);
                 }
                 continue;
             }
@@ -595,6 +598,7 @@ static void RememberSessionState() {
             str::ReplaceWithCopy(&fs->sidebarView, SidebarViewToStr(tab->sidebarView));
             *fs->tocState = tab->tocState;
             TabState* ts = NewTabState(fs);
+            ts->pinned = tab->isPinned;
             VecAppend(*windowState->tabStates, ts);
             DeleteFileState(fs);
         }

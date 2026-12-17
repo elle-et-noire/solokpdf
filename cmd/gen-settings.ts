@@ -1302,6 +1302,7 @@ fileState.sort((a, b) => fileStateLayout.indexOf(a.Name) - fileStateLayout.index
 
 const tabState: Field[] = [
   field("FilePath", Str, null, "path of the document"),
+  field("Pinned", Bool, false, "whether the tab is protected from bulk close commands"),
   field("DisplayMode", Str, "automatic", "layout of pages in this tab").enum(kDisplayModes),
   field(
     "PageNo",
@@ -1811,7 +1812,7 @@ const globalPrefs: Field[] = [
     .docNote("When false, a tab is as wide as its label needs, up to TabWidth.")
     .ver("3.7"),
   field("UsePdfTitleInTabs", Bool, false, "Use the PDF title as the tab label when available."),
-  field("CompactReaderLists", Bool, false, "Fit more rows into the Outline and Find results."),
+  field("CompactReaderLists", Bool, false, "Fit more rows into the Outline, Find results, and command palette."),
   field("CompactAnnotationCards", Bool, false, "Show one line each of the quote and comment on unselected cards."),
   // Built-in names must stay in sync with themesTxt in src/Theme.cpp (plus System)
   field(
@@ -1917,7 +1918,7 @@ const globalPrefs: Field[] = [
     )
     .ver("3.7"),
   field("TabsMru", Bool, false, "Ctrl+Tab goes through tabs in the order you last used them.").ver("3.7"),
-  field("CtrlTabSimple", Bool, false, "Ctrl+Tab switches to the next tab at once instead of showing the tab switcher.")
+  field("CtrlTabSimple", Bool, true, "Ctrl+Tab switches to the next tab at once instead of showing the tab switcher.")
     .docNote("Uses tab-strip order, as before version 3.6.")
     .ver("3.7"),
   compactArray(

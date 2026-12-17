@@ -938,6 +938,7 @@ static const char* gEnumTabStateSidebarView[] = {"",           "bookmarks", "thu
                                                  "signatures", "layers",    "annotations", nullptr};
 static const FieldInfo gTabStateFields[] = {
     {offsetof(TabState, filePath), SettingType::String, 0},
+    {offsetof(TabState, pinned), SettingType::Bool, false},
     {offsetof(TabState, displayMode), SettingType::String, (intptr_t)"automatic", false, false,
      gEnumTabStateDisplayMode, nullptr},
     {offsetof(TabState, pageNo), SettingType::String, (intptr_t)"1"},
@@ -952,15 +953,16 @@ const StructInfo gTabStateInfo = {
     sizeof(TabState),
     (u16)dimof(gTabStateFields),
     gTabStateFields,
-    "FilePath\0DisplayMode\0PageNo\0Zoom\0Rotation\0ScrollPos\0ShowToc\0SidebarView\0TocState",
-    "path of the document\0layout of pages in this tab\0number of the last read page, or `bm:<bookmark>` for documents "
-    "with chapters (see PagePosition.cpp)\0zoom (in %) or one of those values: fit page, fit width, fit height, fit "
-    "content, fit visible\0how far pages have been rotated as a multiple of 90 degrees\0how far this document has been "
-    "scrolled (in x and y direction)\0if true, the table of contents was shown when the document was closed\0what the "
-    "sidebar showed: bookmarks (the outline), thumbnails, favorites, signatures, layers or annotations\0which table of "
-    "contents items were expanded (see FileStates -> TocState)",
+    "FilePath\0Pinned\0DisplayMode\0PageNo\0Zoom\0Rotation\0ScrollPos\0ShowToc\0SidebarView\0TocState",
+    "path of the document\0whether the tab is protected from bulk close commands\0layout of pages in this tab\0number "
+    "of the last read page, or `bm:<bookmark>` for documents with chapters (see PagePosition.cpp)\0zoom (in %) or one "
+    "of those values: fit page, fit width, fit height, fit content, fit visible\0how far pages have been rotated as a "
+    "multiple of 90 degrees\0how far this document has been scrolled (in x and y direction)\0if true, the table of "
+    "contents was shown when the document was closed\0what the sidebar showed: bookmarks (the outline), thumbnails, "
+    "favorites, signatures, layers or annotations\0which table of contents items were expanded (see FileStates -> "
+    "TocState)",
     false};
-static_assert(dimof(gTabStateFields) == 9);
+static_assert(dimof(gTabStateFields) == 10);
 
 static const FieldInfo gRect_4_Fields[] = {
     {offsetof(Rect, x), SettingType::Int, 0},
@@ -1175,7 +1177,7 @@ static const FieldInfo gSettingsFields[] = {
     {offsetof(Settings, selectionToolbar), SettingType::Bool, true},
     {offsetof(Settings, selectionToolbarLayout), SettingType::String, (intptr_t)""},
     {offsetof(Settings, tabsMru), SettingType::Bool, false},
-    {offsetof(Settings, ctrlTabSimple), SettingType::Bool, false},
+    {offsetof(Settings, ctrlTabSimple), SettingType::Bool, true},
     {offsetof(Settings, zoomLevels), SettingType::FloatArray, (intptr_t)""},
     {offsetof(Settings, zoomIncrement), SettingType::Float, (intptr_t)"0"},
     {offsetof(Settings, fitWidthPercent), SettingType::Int, 100},
@@ -1346,12 +1348,12 @@ const StructInfo gSettingsInfo = {
     "end.\0reading bar (View menu): a horizontal band on the page to keep your place. Highlight fills the band; Invert "
     "dims everything else\0Scroll faster with the mouse wheel when the mouse is over a scrollbar.\0Keep the screen on "
     "in fullscreen and presentation.\0Maximum width of a tab.\0Make all tabs the same width.\0Use the PDF title as the "
-    "tab label when available.\0Fit more rows into the Outline and Find results.\0Show one line each of the quote and "
-    "comment on unselected cards.\0Colors of the window, menus and controls.\0Colors of the manual (F1).\0the light "
-    "theme the light/dark toggle and the System theme switch to\0the dark theme the light/dark toggle and the System "
-    "theme switch to\0Recolor document pages to match the theme.\0from settings with stacked sidebar panels; ignored, "
-    "the sidebar shows one view\0from settings with stacked sidebar panels; ignored, the sidebar shows one "
-    "view\0Toolbar buttons and their order; empty uses the standard layout.\0Show a Read Aloud button on the "
+    "tab label when available.\0Fit more rows into the Outline, Find results, and command palette.\0Show one line each "
+    "of the quote and comment on unselected cards.\0Colors of the window, menus and controls.\0Colors of the manual "
+    "(F1).\0the light theme the light/dark toggle and the System theme switch to\0the dark theme the light/dark toggle "
+    "and the System theme switch to\0Recolor document pages to match the theme.\0from settings with stacked sidebar "
+    "panels; ignored, the sidebar shows one view\0from settings with stacked sidebar panels; ignored, the sidebar "
+    "shows one view\0Toolbar buttons and their order; empty uses the standard layout.\0Show a Read Aloud button on the "
     "toolbar.\0Size of the toolbar icons.\0Font of the Outline and Favorites lists.\0Font size of the Outline and "
     "Favorites lists; 0 uses the Windows default.\0Font size of menus, toolbar and dialogs; 0 uses the Windows "
     "default.\0Font of menus, toolbar, dialogs, sidebars and tabs; empty uses the Windows default.\0Draw pages without "

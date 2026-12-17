@@ -47,6 +47,8 @@ static const WStr kTabsCtrlClassName = L"SumatraTabsCtrlClass";
 constexpr int kCloseMinTabDx = 100;
 // how much a hovered ✕ moves toward the text color (AdjustLightness2 units)
 constexpr float kCloseHoverStep = 50.0f;
+constexpr int kPinIconDip = 12;
+constexpr int kPinGapDip = 4;
 
 // hwnd is kept LTR (like the canvas); UI direction comes from the parent frame
 static bool IsTabsRtl(HWND hwnd) {
@@ -290,9 +292,21 @@ void TabCtrl::Paint(VirtPaintCtx& ctx) {
         int textRight = closeVisible ? rClose.x - textGap : r.x + r.dx - textPad;
         rTxt.dx = std::max(0, textRight - rTxt.x);
     }
+    if (ti->isPinned) {
+        int px = std::min(DpiScale(kPinIconDip), rTxt.dx);
+        if (Pixmap* pin = ChromeIconPixmap(ChromeIcon::Pin, px, textColor)) {
+            int x = isRtl ? rTxt.Right() - px : rTxt.x;
+            gfx->DrawPixmap(pin, {x, rTxt.y + (rTxt.dy - px) / 2, px, px});
+            int used = std::min(rTxt.dx, px + DpiScale(kPinGapDip));
+            if (!isRtl) {
+                rTxt.x += used;
+            }
+            rTxt.dx -= used;
+        }
+    }
     PlatformFont* pageFont = font;
     int pageDx = 0;
-    if (len(ti->pageText) > 0) {
+    if (tabsCtrl->showPageText && len(ti->pageText) > 0) {
         PlatformFont* scaled = GetScaledPlatformFont(font, 85);
         if (scaled) {
             pageFont = scaled;
@@ -385,7 +399,7 @@ void TabCtrl::OnGetTooltip(VirtTooltipEvent* ev) {
     if (!tabsCtrl || !tabsCtrl->withToolTips || !ti) {
         return;
     }
-    ev->tip = str::DupTemp(ti->tooltip);
+    ev->tip = len(ti->tooltip) > 0 ? fmt("%s%s", ti->tooltip, ti->pageText) : Str{};
 }
 
 void TabCtrl::OnCloseClick(VirtMouseEvent*) {
@@ -403,11 +417,13 @@ bool TabCtrl::UiaIsOn() {
 
 //--- TabsPlusBtn: the "+" after the tabs
 
-struct TabsPlusBtn : VirtCtrl {
+struct TabStripButton : VirtCtrl {
     TabsCtrl* tabsCtrl = nullptr;
+    ChromeIcon icon = ChromeIcon::Plus;
+    Func0 action;
 
-    TabsPlusBtn();
-    ~TabsPlusBtn() override = default;
+    TabStripButton();
+    ~TabStripButton() override = default;
 
     Size GetIdealSize() override;
     void Paint(VirtPaintCtx&) override;
@@ -415,21 +431,21 @@ struct TabsPlusBtn : VirtCtrl {
     void OnClick(VirtMouseEvent*);
 };
 
-TabsPlusBtn::TabsPlusBtn() {
+TabStripButton::TabStripButton() {
     kind = kindTabsPlus;
     colorDefaults = gColsTab;
     nColors = kColTabCount;
     cursor = CursorId::Hand;
-    onMouseEnter = MkMethod0<TabsPlusBtn, &TabsPlusBtn::OnInvalidate>(this);
-    onMouseLeave = MkMethod0<TabsPlusBtn, &TabsPlusBtn::OnInvalidate>(this);
-    onClick = MkMethod1<TabsPlusBtn, VirtMouseEvent*, &TabsPlusBtn::OnClick>(this);
+    onMouseEnter = MkMethod0<TabStripButton, &TabStripButton::OnInvalidate>(this);
+    onMouseLeave = MkMethod0<TabStripButton, &TabStripButton::OnInvalidate>(this);
+    onClick = MkMethod1<TabStripButton, VirtMouseEvent*, &TabStripButton::OnClick>(this);
 }
 
-Size TabsPlusBtn::GetIdealSize() {
+Size TabStripButton::GetIdealSize() {
     return bounds.Size();
 }
 
-void TabsPlusBtn::Paint(VirtPaintCtx& ctx) {
+void TabStripButton::Paint(VirtPaintCtx& ctx) {
     Gfx* gfx = ctx.gfx;
     Rect r = ctx.bounds;
     Color bgCol = tabsCtrl->GetColor(kColTabBg);
@@ -453,8 +469,11 @@ void TabsPlusBtn::Paint(VirtPaintCtx& ctx) {
 #endif
     // the toolbar's + icon (ADR-024)
     int px = std::min({ChromeIconPx(DpiGetForHwnd(GetHwnd())), r.dx, r.dy});
-    if (Pixmap* icon = px > 0 ? ChromeIconPixmap(ChromeIcon::Plus, px, col) : nullptr) {
-        gfx->DrawPixmap(icon, {r.x + (r.dx - px) / 2, r.y + (r.dy - px) / 2, px, px});
+    if (Pixmap* image = px > 0 ? ChromeIconPixmap(icon, px, col) : nullptr) {
+        gfx->DrawPixmap(image, {r.x + (r.dx - px) / 2, r.y + (r.dy - px) / 2, px, px});
+        return;
+    }
+    if (icon != ChromeIcon::Plus) {
         return;
     }
     int cx = r.x + (r.dx / 2);
@@ -467,13 +486,14 @@ void TabsPlusBtn::Paint(VirtPaintCtx& ctx) {
     gfx->FillRect({cx - thick / 2, cy - arm, thick, arm * 2}, col);
 }
 
-void TabsPlusBtn::OnInvalidate() {
+void TabStripButton::OnInvalidate() {
     Invalidate();
 }
 
-void TabsPlusBtn::OnClick(VirtMouseEvent*) {
-    if (tabsCtrl->onPlusClick.IsValid()) {
-        tabsCtrl->onPlusClick.Call();
+void TabStripButton::OnClick(VirtMouseEvent* ev) {
+    if (action.IsValid()) {
+        ev->didHandle = true;
+        action.Call();
     }
 }
 
@@ -595,10 +615,22 @@ void TabsCtrl::RebuildTabCtrls() {
         VecAppend(tabCtrls, w);
         AddChild(w);
     }
-    plusBtn = new TabsPlusBtn();
+    plusBtn = new TabStripButton();
     plusBtn->tabsCtrl = this;
+    plusBtn->action = onPlusClick;
     plusBtn->SetTooltip(plusTip);
     AddChild(plusBtn);
+    listBtn = nullptr;
+    if (onListClick.IsValid()) {
+        listBtn = new TabStripButton();
+        listBtn->tabsCtrl = this;
+        listBtn->action = onListClick;
+        listBtn->icon = ChromeIcon::ChevronDown;
+        listBtn->SetTooltip(listTip);
+        listBtn->SetUiaName(listTip);
+        listBtn->uiaRole = VirtUiaRole::Button;
+        AddChild(listBtn);
+    }
 }
 
 // Label plus one font size on each side and room for the ✕ (#6469).
@@ -621,12 +653,15 @@ static int FitToNameDx(TabsCtrl* tabs, TabInfo* ti, int tabDy) {
         return tabs->tabDefaultDx;
     }
     int dx = DpiScale(8) + MeasureLabel(font, ti->text).dx + 1;
-    if (len(ti->pageText) > 0) {
+    if (tabs->showPageText && len(ti->pageText) > 0) {
         PlatformFont* pageFont = GetScaledPlatformFont(font, 85);
         dx += MeasureLabel(pageFont ? pageFont : font, ti->pageText).dx;
     }
     if (ti->isDirty) {
         dx += DpiScale(9); // the red dot
+    }
+    if (ti->isPinned) {
+        dx += DpiScale(kPinIconDip + kPinGapDip);
     }
     dx += CloseRoomDx(tabDy);
     return std::min(dx, tabs->tabDefaultDx);
@@ -659,7 +694,7 @@ void TabsCtrl::LayoutTabs() {
 #if defined(SOLOKPDF_PDFIUM)
     plusDx = std::max(plusDx, DpiScale(kReaderTargetDip));
 #endif
-    int availDx = rect.dx - 5 - plusDx;
+    int availDx = std::max(0, rect.dx - 5 - plusDx);
     int restDx = availDx;
     int nRest = 0;
     for (int i = 0; i < nTabs; i++) {
@@ -674,11 +709,24 @@ void TabsCtrl::LayoutTabs() {
     // TabsEqualWidth = false: as wide as the name, shrunk like equal-width
     // tabs when they don't fit, but never wider than the name needs
     Vec<int> nameDx;
+    i64 preferredDx = (i64)nRest * tabDefaultDx;
     if (!equalWidth) {
+        preferredDx = 0;
         for (int i = 0; i < nTabs; i++) {
             if (!tabs[i]->fitToLabel) {
-                VecAppend(nameDx, FitToNameDx(this, tabs[i], dy));
+                int width = FitToNameDx(this, tabs[i], dy);
+                VecAppend(nameDx, width);
+                preferredDx += width;
             }
+        }
+    }
+    int listDx = 0;
+    if (listBtn) {
+        bool showList = nTabs > 1 && preferredDx > restDx && restDx > plusDx;
+        listBtn->SetIsVisible(showList);
+        if (showList) {
+            listDx = plusDx;
+            restDx -= listDx;
         }
     }
     int dx;
@@ -704,14 +752,18 @@ void TabsCtrl::LayoutTabs() {
     // pack tabs left-to-right (LTR) or right-aligned with reversed order (RTL)
     bool isRtl = IsTabsRtl(hwnd);
     int x = 0;
-    if (isRtl && totalW + plusDx < rect.dx) {
-        x = rect.dx - totalW - plusDx;
+    if (isRtl && totalW + plusDx + listDx < rect.dx) {
+        x = rect.dx - totalW - plusDx - listDx;
     }
     vroot->SetBounds(rect);
     VirtCtrl::SetBounds(rect);
 
     // RTL: the tabs run right to left, so what comes after them is on the left
     if (isRtl) {
+        if (listDx) {
+            listBtn->SetBounds({rect.x + x, rect.y, listDx, dy});
+            x += listDx;
+        }
         plusBtn->SetBounds({rect.x + x, rect.y, plusDx, dy});
         x += plusDx;
     }
@@ -725,6 +777,9 @@ void TabsCtrl::LayoutTabs() {
     }
     if (!isRtl) {
         plusBtn->SetBounds({rect.x + x, rect.y, plusDx, dy});
+        if (listDx) {
+            listBtn->SetBounds({rect.x + x + plusDx, rect.y, listDx, dy});
+        }
     }
 }
 
@@ -826,7 +881,7 @@ HBITMAP TabsCtrl::RenderForDragging(int idx) {
     rTxt.Width -= (8 + 8);
 
     int pageDx = 0;
-    if (len(ti->pageText) > 0 && GetFont()) {
+    if (showPageText && len(ti->pageText) > 0 && GetFont()) {
         pageDx = MeasureLabel(GetFont(), ti->pageText).dx;
         if (pageDx + 12 >= (int)rTxt.Width) {
             pageDx = 0;
@@ -1076,7 +1131,8 @@ LRESULT TabsCtrl::WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             }
             mousePos = HwndScreenToClient(hwnd, mousePos);
             tabState = TabStateFromMousePosition(mousePos);
-            if (tabState.tabIdx >= 0 || (plusBtn && plusBtn->BoundsInWindow().Contains(mousePos))) {
+            if (tabState.tabIdx >= 0 || (plusBtn && plusBtn->BoundsInWindow().Contains(mousePos)) ||
+                (listBtn && listBtn->IsVisible() && listBtn->BoundsInWindow().Contains(mousePos))) {
                 return HTCLIENT;
             }
             return HTTRANSPARENT;
@@ -1371,6 +1427,9 @@ void TabsCtrl::SetPageText(int idx, Str page) {
         return;
     }
     str::ReplaceWithCopy(&tab->pageText, page);
+    if (!showPageText) {
+        return;
+    }
     if (!equalWidth) {
         LayoutTabs();
     }

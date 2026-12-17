@@ -11,7 +11,7 @@ constexpr int kTabMinDx = 100;
 struct TabsCtrl;
 struct TabInfo;
 struct TabCtrl;
-struct TabsPlusBtn;
+struct TabStripButton;
 struct VirtRoot;
 struct VirtCloseButton;
 struct VirtMouseEvent;
@@ -24,6 +24,7 @@ struct TabInfo {
     Str pageText;
     bool canClose = true;
     bool isDirty = false;
+    bool isPinned = false;
     // document failed to load: the title paints in red
     bool isError = false;
     // Sized to its label and close button (Home).
@@ -104,6 +105,7 @@ struct TabsCtrl : VirtCtrl {
     int tabDefaultDx = 300;
     // false: a tab is as wide as its name, up to tabDefaultDx
     bool equalWidth = true;
+    bool showPageText = true;
 
     Vec<TabInfo*> tabs;
     // VirtRoot over this control on `hwnd`; does not own us
@@ -111,9 +113,11 @@ struct TabsCtrl : VirtCtrl {
     // in tab order (children are reversed when the UI is RTL)
     Vec<TabCtrl*> tabCtrls;
     // the "+" after the tabs, always there
-    TabsPlusBtn* plusBtn = nullptr;
+    TabStripButton* plusBtn = nullptr;
+    TabStripButton* listBtn = nullptr;
     // its tooltip and UI Automation name; not owned
     Str plusTip;
+    Str listTip;
     int selectedIdx = -1;
 
     // tracking state of which tab is highlighted etc.
@@ -138,6 +142,7 @@ struct TabsCtrl : VirtCtrl {
     DraggedHandler onTabDragged;
     // must not change the tabs directly: that deletes the button being clicked
     Func0 onPlusClick;
+    Func0 onListClick;
 
     // colors: kColTab* (the unselected and hovered shades are derived from
     // kColTabBg; a tab with a TabInfo::tabColor of its own overrides it)

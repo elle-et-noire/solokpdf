@@ -1019,6 +1019,7 @@ struct HomeEntryCtrl;
 struct HomeListIconCtrl : VirtCtrl {
     bool onThumbnail = false;
     Color thumbnailInk = kColorUnset;
+    Color hoverBg = kColorUnset;
 
     HomeListIconCtrl();
     void OnGetTooltip(VirtTooltipEvent*);
@@ -2439,6 +2440,13 @@ void HomeListIconCtrl::Paint(VirtPaintCtx& ctx) {
         int size = std::min(r.dx, DpiScale(kListPinSizeDip));
         r = {r.x + (r.dx - size) / 2, r.y + (r.dy - size) / 2, size, size};
     }
+    if (HasFlag(vwfHovered) && !ColorSkipsPaint(hoverBg)) {
+        int size = std::min({ctx.bounds.dx, ctx.bounds.dy, DpiScale(kHomeCornerButtonDip)});
+        Rect circle = {ctx.bounds.x + (ctx.bounds.dx - size) / 2, ctx.bounds.y + (ctx.bounds.dy - size) / 2, size,
+                       size};
+        ctx.gfx->FillEllipse(circle, hoverBg);
+        fg = ThemeInkOn(hoverBg);
+    }
     Pixmap* pin = GetCachedPixmapForSvg(Str(gIconPin), r.dx, r.dy, fg);
     if (pin) {
         ctx.gfx->DrawPixmap(pin, r);
@@ -2508,6 +2516,7 @@ void HomeEntryCtrl::Paint(VirtPaintCtx& ctx) {
     Color hover = ThemeUsesHighContrastColors() ? ThemeHoverColorOn(backgroundColor) : AccentColor(backgroundColor, 10);
     button->SetColor(kColCloseCircleHover, hover);
     button->SetColor(kColCloseXHover, ThemeInkOn(hover));
+    pinBtn->hoverBg = hover;
 }
 
 HomeEntryCtrl* HomeEntriesCtrl::EntryAt(int idx) {

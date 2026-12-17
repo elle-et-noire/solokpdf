@@ -412,6 +412,8 @@ struct FileState {
 struct TabState {
     // path of the document
     Str filePath;
+    // whether the tab is protected from bulk close commands
+    bool pinned;
     // layout of pages in this tab
     Str displayMode;
     // number of the last read page, or `bm:<bookmark>` for documents with
@@ -1010,7 +1012,7 @@ struct Settings {
     bool tabsEqualWidth;
     // Use the PDF title as the tab label when available.
     bool usePdfTitleInTabs;
-    // Fit more rows into the Outline and Find results.
+    // Fit more rows into the Outline, Find results, and command palette.
     bool compactReaderLists;
     // Show one line each of the quote and comment on unselected cards.
     bool compactAnnotationCards;

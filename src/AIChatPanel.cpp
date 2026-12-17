@@ -144,13 +144,13 @@ static bool SaveConversation(AIChatTabState* chat) {
         return true;
     }
     Str path = AIChatSessionFileTemp(kChatStore, chat->conversationId, StrL(".json"));
-    Str data =
-        fmt("{\"provider\":%d,\"used\":%d,\"session\":\"%s\",\"title\":\"%s\",\"cwd\":\"%s\","
-            "\"apiIdentity\":\"%s\",\"apiMessages\":\"%s\",\"apiHasPages\":%s,\"events\":[%s]}",
-            chat->provider, chat->lastUsed, json::EscapeStrTemp(chat->sessionId),
-            json::EscapeStrTemp(chat->sessionTitle), json::EscapeStrTemp(chat->workingDir),
-            json::EscapeStrTemp(chat->apiIdentity), json::EscapeStrTemp(ToStr(chat->apiMessages)),
-            chat->apiHasPages ? StrL("true") : StrL("false"), ToStr(chat->transcript));
+    Str data = fmt(
+        "{\"provider\":%d,\"used\":%d,\"session\":\"%s\",\"title\":\"%s\",\"cwd\":\"%s\","
+        "\"archived\":%s,\"apiIdentity\":\"%s\",\"apiMessages\":\"%s\",\"apiHasPages\":%s,\"events\":[%s]}",
+        chat->provider, chat->lastUsed, json::EscapeStrTemp(chat->sessionId), json::EscapeStrTemp(chat->sessionTitle),
+        json::EscapeStrTemp(chat->workingDir), chat->archived ? StrL("true") : StrL("false"),
+        json::EscapeStrTemp(chat->apiIdentity), json::EscapeStrTemp(ToStr(chat->apiMessages)),
+        chat->apiHasPages ? StrL("true") : StrL("false"), ToStr(chat->transcript));
     bool failed = !AIChatSaveSessionFile(path, data);
     if (failed != chat->historySaveFailed) {
         chat->historySaveFailed = failed;
@@ -214,6 +214,9 @@ static AIChatTabState* ReadConversation(Str path, Str id) {
         }
         if (value.type == json::Type::Bool && json::PathMatch(key, StrL("/apiHasPages"))) {
             chat->apiHasPages = str::Eq(value.value, StrL("true"));
+        }
+        if (value.type == json::Type::Bool && json::PathMatch(key, StrL("/archived"))) {
+            chat->archived = str::Eq(value.value, StrL("true"));
         }
         if (value.type != json::Type::String) continue;
         if (json::PathMatch(key, StrL("/session"))) str::ReplaceWithCopy(&chat->sessionId, value.value);
@@ -1128,15 +1131,35 @@ static void PopulateSessionCombo(MainWindow* win) {
     StrVec items;
     items.Append(StrL("+ New Session"));
     VecReset(win->aiChatSessions);
+    auto* current = CurrentChat(win);
+    Str folder;
+    if (current && current->workingDir &&
+        !path::IsSame(current->workingDir, ChatDirectoryTemp(current->conversationId))) {
+        folder = current->workingDir;
+    }
+    bool filterFolder = len(folder) > 0 && !win->aiChatAllFolders;
+    bool hasArchived = false;
     int selected = 0;
     // most recently used first
     for (int i = len(gChatConversations) - 1; i >= 0; i--) {
         auto* chat = gChatConversations[i];
         if (chat->provider != win->aiChatProvider) continue;
-        if (chat != CurrentChat(win) && IsUnsentChat(chat)) continue;
+        if (filterFolder && !path::IsSame(chat->workingDir, folder)) continue;
+        hasArchived |= chat->archived;
+        if (chat != current && (IsUnsentChat(chat) || chat->archived != win->aiChatShowArchived)) continue;
         VecAppend(win->aiChatSessions, chat);
         items.Append(chat->sessionTitle ? chat->sessionTitle : StrL("New conversation"));
-        if (chat == CurrentChat(win)) selected = len(win->aiChatSessions);
+        if (chat == current) selected = len(win->aiChatSessions);
+    }
+    win->aiChatFoldersChoice = -1;
+    win->aiChatArchiveChoice = -1;
+    if (len(folder) > 0) {
+        win->aiChatFoldersChoice = len(items);
+        items.Append(filterFolder ? Tr("Show All Folders") : Tr("Show This Folder"));
+    }
+    if (hasArchived || win->aiChatShowArchived) {
+        win->aiChatArchiveChoice = len(items);
+        items.Append(win->aiChatShowArchived ? Tr("Show Active Sessions") : Tr("Show Archived Sessions"));
     }
     win->aiChatSessionCombo->SetItems(items);
     CbSetCurrentSelection(win->aiChatSessionCombo, selected);
@@ -1171,7 +1194,13 @@ static void OnSessionComboChange(MainWindow* win) {
     if (sel == 0) {
         HwndSendCommand(win->hwndFrame, CmdAIChatNewConversation);
     } else if (sel > 0 && sel <= len(win->aiChatSessions)) {
-        SelectConversation(win, win->aiChatSessions[sel - 1]);
+        if (auto* chat = win->aiChatSessions[sel - 1]) SelectConversation(win, chat);
+    } else if (sel >= 0 && sel == win->aiChatFoldersChoice) {
+        win->aiChatAllFolders = !win->aiChatAllFolders;
+        PopulateSessionCombo(win);
+    } else if (sel >= 0 && sel == win->aiChatArchiveChoice) {
+        win->aiChatShowArchived = !win->aiChatShowArchived;
+        PopulateSessionCombo(win);
     }
 }
 
@@ -3123,6 +3152,43 @@ static void CheckCodexAccess(MainWindow* win) {
     SafeCloseThreadHandle(&thread);
 }
 
+static bool CanManageChat(AIChatTabState* chat) {
+    return HasPermission(Perm::SavePreferences) && HasPermission(Perm::DiskAccess) && ChatHasQuestion(chat) &&
+           !ChatIsWorking(chat);
+}
+
+static void DeleteChatHistory(MainWindow* win, AIChatTabState* chat) {
+    HWND parent = win->hwndFrame;
+    if (MsgBox(parent, Tr("Delete this conversation from SolokPDF?"), Tr("AI Chat"),
+               MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES) {
+        return;
+    }
+    if (AIChatFindMainWindowByFrame(parent) != win || CurrentChat(win) != chat || !CanManageChat(chat)) {
+        return;
+    }
+    Str path = AIChatSessionFileTemp(kChatStore, chat->conversationId, StrL(".json"));
+    if (!file::Delete(path)) {
+        MsgBox(parent, Tr("Could not delete the saved conversation."), Tr("AI Chat"), MB_OK | MB_ICONWARNING);
+        return;
+    }
+    int provider = chat->provider;
+    VecRemove(gChatConversations, chat);
+    Vec<HWND> affected;
+    for (MainWindow* other : gWindows) {
+        for (auto*& listed : other->aiChatSessions) {
+            if (listed == chat) listed = nullptr;
+        }
+        if (CurrentChat(other) == chat) VecAppend(affected, other->hwndFrame);
+    }
+    for (HWND frame : affected) {
+        MainWindow* other = AIChatFindMainWindowByFrame(frame);
+        if (other && CurrentChat(other) == chat) SelectConversation(other, NewConversation(provider));
+    }
+    chat->CloseProcess(AIChatTabState::ProcessClose::Terminate);
+    delete chat;
+    UpdateSessionCombos(provider);
+}
+
 static void ShowChatDetails(MainWindow* win) {
     HWND parent = win->hwndFrame;
     TASKDIALOGCONFIG dialog{};
@@ -3136,7 +3202,9 @@ static void ShowChatDetails(MainWindow* win) {
     constexpr int diagnostics = 100;
     constexpr int folder = 101;
     constexpr int access = 102;
-    TASKDIALOG_BUTTON buttons[3]{};
+    constexpr int archive = 103;
+    constexpr int remove = 104;
+    TASKDIALOG_BUTTON buttons[5]{};
     dialog.pButtons = buttons;
 #if defined(SOLOKPDF_PDFIUM)
     buttons[dialog.cButtons++] = {diagnostics, L"Diagnostics\u2026"};
@@ -3144,6 +3212,11 @@ static void ShowChatDetails(MainWindow* win) {
     if (st->provider != (int)AIChatBackend::CustomAPI && !ChatIsWorking(st))
         buttons[dialog.cButtons++] = {folder, L"Working folder\u2026"};
     if (st->provider == (int)AIChatBackend::Codex) buttons[dialog.cButtons++] = {access, L"Check Codex access\u2026"};
+    if (CanManageChat(st)) {
+        buttons[dialog.cButtons++] = {archive,
+                                      CWStrTemp(st->archived ? Tr("Unarchive Session") : Tr("Archive Session"))};
+        buttons[dialog.cButtons++] = {remove, CWStrTemp(Tr("Delete Session…"))};
+    }
     int choice = 0;
     if (FAILED(TaskDialogIndirect(&dialog, &choice, nullptr, nullptr))) return;
     if (choice == access && AIChatFindMainWindowByFrame(parent) == win) {
@@ -3154,6 +3227,20 @@ static void ShowChatDetails(MainWindow* win) {
 #if defined(SOLOKPDF_PDFIUM)
         ChatDiagnostics(parent);
 #endif
+        return;
+    }
+    if (choice == archive || choice == remove) {
+        if (AIChatFindMainWindowByFrame(parent) != win || CurrentChat(win) != st || !CanManageChat(st)) return;
+        if (choice == remove) {
+            DeleteChatHistory(win, st);
+            return;
+        }
+        st->archived = !st->archived;
+        if (SaveConversation(st)) {
+            UpdateSessionCombos(st->provider);
+        } else {
+            st->archived = !st->archived;
+        }
         return;
     }
     if (choice != folder || AIChatFindMainWindowByFrame(parent) != win || CurrentChat(win) != st) return;
@@ -5359,14 +5446,22 @@ void RunAIChatCommand(MainWindow* win, int cmdId) {
         case CmdAIChatFocusInput:
             HwndSetFocus(input && IsWindowEnabled(input) ? input : win->hwndAiChatBox);
             break;
-        case CmdAIChatNewConversation:
+        case CmdAIChatNewConversation: {
             // an unsent conversation is already a new one
             if (!IsUnsentChat(chat) || chat->provider != win->aiChatProvider) {
                 chat = NewConversation(win->aiChatProvider);
             }
+            Str workingDir = ChatDirectoryTemp(chat->conversationId);
+            if (WindowTab* tab = win->CurrentTab(); tab && tab->ctrl && IsPdfDoc(tab) && file::Exists(tab->filePath)) {
+                workingDir = path::GetDirTemp(tab->filePath);
+            }
+            str::ReplaceWithCopy(&chat->workingDir, workingDir);
+            win->aiChatAllFolders = false;
+            win->aiChatShowArchived = false;
             SelectConversation(win, chat);
             EditSetFocus(win->aiChatInput);
             break;
+        }
         case CmdAIChatAddPdf:
             AddChatSource(win);
             break;
@@ -5426,7 +5521,9 @@ void OnAIChatToggle(MainWindow* win, int providerId) {
     if (chat && chat->provider != providerId) {
         chat = nullptr;
         for (int i = len(gChatConversations) - 1; i >= 0; i--) {
-            if (gChatConversations[i]->provider != providerId || IsUnsentChat(gChatConversations[i])) continue;
+            if (gChatConversations[i]->provider != providerId || gChatConversations[i]->archived ||
+                IsUnsentChat(gChatConversations[i]))
+                continue;
             chat = gChatConversations[i];
             break;
         }

@@ -109,7 +109,14 @@ void CollectPageItems(Vec<SettingItem*>& items, Vec<SettingSection*>& sections);
 void BuildCategoryRows(Vec<SettingItem*>& items, int cat, Vec<PageRow>& rows);
 void BuildSearchRows(Vec<SettingItem*>& items, const StrVec& words, Vec<PageRow>& rows);
 struct HotkeyState;
-void BuildHotkeyRows(const HotkeyState& state, const StrVec& words, bool customizedOnly, Vec<PageRow>& rows);
+struct KeyShortcut;
+enum class HotkeyFilter {
+    All,
+    Assigned,
+    Unassigned,
+    Customized
+};
+void BuildHotkeyRows(const HotkeyState&, const StrVec&, HotkeyFilter, const KeyShortcut&, Vec<PageRow>&);
 int FindPageRow(const Vec<PageRow>& rows, int itemIdx);
 int FindCommandRow(const Vec<PageRow>& rows, int cmdId, Str arg = {});
 int NextPageSettingRow(const Vec<PageRow>& rows, int row, int dir);

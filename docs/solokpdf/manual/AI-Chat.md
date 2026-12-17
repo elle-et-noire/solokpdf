@@ -97,7 +97,8 @@ A message's copy button, or `Ctrl + C` on selected text, copies the Markdown sou
 - Each new window starts a new conversation when you open AI Chat. Use the conversation drop-down to resume a saved one or start another. Conversations without a sent question aren't saved. Leaving one keeps what you typed for the next new conversation.
 - The title starts as a one-line excerpt from your first question. Claude Code uses Haiku and OpenAI Codex uses GPT-6 Luna to suggest a title in the background. Each gets one extra request with an excerpt from the first question. If it fails, the excerpt stays.
 - **Rename** (`CmdAIChatRename`) sets your own title, which takes priority over automatic naming.
-- **Details…** (`CmdAIChatDetails`) shows the attachments, the permissions and the working folder. Each new conversation has its own working folder.
+- **New Session** starts in the folder of the open PDF. With no PDF open, it uses the conversation's own folder. The session list shows conversations in that working folder. Use **Show All Folders** to find others.
+- **Details…** (`CmdAIChatDetails`) shows the attachments, permissions, and working folder. It also lets you archive, unarchive, or delete a saved session. Use **Show Archived Sessions** in the session list to find archived conversations. Delete removes the SolokPDF history entry. The files in the working folder stay on disk.
 
 ## Let Codex outside its sandbox
 
@@ -122,7 +123,7 @@ When the window is too narrow for the document, the sidebar and the panel side b
 
 - Use Page no. and Text for a PDF with unsaved annotations.
 - Use **Check Codex access** to diagnose Codex's sandbox permissions.
-- Use one conversation per question: each has its own folder and history.
+- Use one conversation per question to keep related replies in one history.
 
 ## See also
 

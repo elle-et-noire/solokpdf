@@ -58,6 +58,7 @@
 #include "ReadingBar.h"
 #include "TableOfContents.h"
 #include "SidebarPanel.h"
+#include "SvgIcons.h"
 #include "SumatraControl.h"
 #include "Menu.h"
 #include "MenuCommon.h"
@@ -659,6 +660,90 @@ static MenuDef solokHomeView[] = {
     {TrN("Show Reading Progress"), kHomeReadingProgress},
     {},
 };
+
+static const char* ContextMenuIcon(int cmd) {
+    switch (cmd) {
+        case kCanvasOpenLink:
+        case kCanvasFollowLink:
+        case CmdOpenAttachment:
+        case CmdOpenSelectedDocument:
+        case CmdOpenFile:
+            return gIconFileOpen;
+        case CmdShowInFolder:
+            return gIconShowInFolder;
+        case CmdCopySelection:
+        case CmdCopySelectionAsImage:
+        case CmdCopyLinkTarget:
+        case CmdCopyImage:
+        case CmdCopyComment:
+        case CmdCopyAnnotation:
+        case CmdCopyFilePath:
+            return gIconCopy;
+        case CmdCreateAnnotHighlight:
+            return gIconAnnotHighlight;
+        case CmdShowAnnotationText:
+            return gIconAnnotText;
+        case kCanvasEditComment:
+            return gIconAnnotText;
+        case CmdSaveAttachment:
+        case CmdSaveAnnotations:
+        case CmdSaveImage:
+        case CmdSaveSelectionAsImage:
+            return gIconSave;
+        case CmdSaveAnnotationsNewFile:
+            return gIconSaveToNewFile;
+        case CmdDeleteAnnotation:
+        case CmdDeleteFile:
+        case CmdForgetSelectedDocument:
+            return gIconTrash;
+        case CmdFavoriteAdd:
+        case CmdFavoriteDel:
+            return gIconSidebarFavorites;
+        case CmdPinSelectedDocument:
+        case kPinTabMenuItem:
+            return gIconPin;
+        case CmdSelectCurrentPage:
+            return gIconChatText;
+        case CmdNewTab:
+            return gIconPlus;
+        case CmdDuplicateInNewTab:
+        case CmdDuplicateInNewWindow:
+            return gIconCopy;
+        case CmdClose:
+        case CmdCloseOtherTabs:
+        case CmdCloseTabsToTheRight:
+        case CmdCloseTabsToTheLeft:
+        case CmdCloseAllTabs:
+            return gIconClose;
+        case CmdProperties:
+            return gIconProperties;
+        default:
+            return nullptr;
+    }
+}
+
+void SetContextMenuIcons(HMENU menu, HWND owner) {
+    int px = DpiScaleByDpi(DpiGetForHwnd(owner), 16);
+    Color text = DarkModeIsActive() ? ThemeWindowTextColor() : GetSysColor(COLOR_MENUTEXT);
+    for (int i = 0, count = GetMenuItemCount(menu); i < count; i++) {
+        if (HMENU sub = GetSubMenu(menu, i)) {
+            SetContextMenuIcons(sub, owner);
+            continue;
+        }
+        const char* svg = ContextMenuIcon((int)GetMenuItemID(menu, i));
+        if (!svg) {
+            continue;
+        }
+        Pixmap* icon = GetCachedPixmapForSvg(Str(svg), px, px, text);
+        if (icon && icon->hbmp) {
+            MENUITEMINFOW info{};
+            info.cbSize = sizeof(info);
+            info.fMask = MIIM_BITMAP;
+            info.hbmpItem = icon->hbmp;
+            SetMenuItemInfoW(menu, i, TRUE, &info);
+        }
+    }
+}
 
 static MenuDef* GetLiveMenuDef(HMENU menu) {
     MENUINFO info{sizeof(info), MIM_MENUDATA};
@@ -1577,6 +1662,9 @@ void OnAboutContextMenu(MainWindow* win, Point pt, HomeMenuInput input) {
     MenuSetText(popup, CmdForgetSelectedDocument, str::JoinTemp(Tr("&Remove From History"), StrL("\tDel")));
     pt = HwndMapWindowPoint(win->hwndCanvas, HWND_DESKTOP, pt);
     HWND frame = win->hwndFrame;
+#ifdef SOLOKPDF_PDFIUM
+    SetContextMenuIcons(popup, frame);
+#endif
     INT cmd = TrackPopupMenu(popup, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, frame, nullptr);
     DestroyMenu(popup);
     if (cmd == 0 || !IsMainWindowValidAndNotClosing(win) || win->hwndFrame != frame || !win->IsCurrentTabAbout()) {
@@ -1927,6 +2015,9 @@ void OnWindowContextMenu(MainWindow* win, int x, int y, CanvasMenuInput input) {
 
     Point pt = HwndMapWindowPoint(win->hwndCanvas, HWND_DESKTOP, {x, y});
     UINT flags = TPM_RETURNCMD | TPM_RIGHTBUTTON;
+#ifdef SOLOKPDF_PDFIUM
+    SetContextMenuIcons(popup, win->hwndFrame);
+#endif
     TraceTestMenu(StrL("context-menu-track"), win->hwndFrame, GetMenuItemCount(popup));
     int cmdId = TrackPopupMenu(popup, flags, pt.x, pt.y, 0, win->hwndFrame, nullptr);
     DestroyMenu(popup);

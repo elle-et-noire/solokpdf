@@ -3647,6 +3647,7 @@ static void ShowLoadErrorInTab(MainWindow* win, LoadArgs* args, Str path) {
         // selection callbacks, so save the outgoing tab before that happens.
         SaveCurrentWindowTab(win);
         tab = new WindowTab(win);
+        tab->isPinned = args->tabState && args->tabState->pinned;
         tab->SetFilePath(path);
         tab->SetDisplayName(args->DisplayName());
         // Must be set before LoadModelIntoTab(), which would otherwise try to
@@ -3756,6 +3757,7 @@ MainWindow* LoadDocumentFinish(LoadArgs* args) {
     } else if (!args->forceReuse) {
         // insert a new tab for the loaded document
         WindowTab* tab = new WindowTab(win);
+        tab->isPinned = args->tabState && args->tabState->pinned;
         tab->SetFilePath(fullPath);
         tab->SetDisplayName(args->DisplayName());
         tab->skipHistory = args->skipHistory;
@@ -4386,6 +4388,7 @@ static void StartLoadDocument(LoadArgs* argsIn, LoadPathCheck check) {
         }
         WindowTab* homeTab = HomeTabToReuse(win);
         WindowTab* tab = homeTab ? homeTab : new WindowTab(win);
+        tab->isPinned = argsIn->tabState && argsIn->tabState->pinned;
         tab->SetFilePath(path);
         tab->SetDisplayName(argsIn->DisplayName());
         tab->loadState = WindowTab::LoadState::Loading;

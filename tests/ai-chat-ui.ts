@@ -36,6 +36,7 @@ import {
 } from "./winapi.ts";
 
 const BM_CLICK = 0x00f5;
+const IDCLOSE = 8;
 const kNewSession = "+ New Session";
 
 function comboItems(combo: number): string[] {
@@ -107,17 +108,6 @@ export async function openChatDetails(client: ControlClient, panel: number): Pro
 
 export async function checkChatUsage(client: ControlClient, panel: number, expected: string): Promise<void> {
   const dialog = await openChatDetails(client, panel);
-  const findClose = () => {
-    let close = 0;
-    enumChildWindows(dialog, (hwnd) => {
-      if (getClassName(hwnd) !== "Button") return true;
-      const caption = getControlText(hwnd);
-      if (caption && caption !== "Diagnostics…" && caption !== "Working folder…") close = hwnd;
-      return !close;
-    });
-    return close;
-  };
-  const close = await pollUntil(findClose, Boolean, { error: "Chat details did not show a Close button" });
   try {
     // Task Dialog content is exposed through UI Automation, not WM_GETTEXT.
     const script = `
@@ -136,7 +126,7 @@ export async function checkChatUsage(client: ControlClient, panel: number, expec
       throw new Error("Chat details did not show " + expected + ": " + result.stdout.toString());
     }
   } finally {
-    postMessage(close, BM_CLICK, 0, 0);
+    postMessage(dialog, WM_COMMAND, IDCLOSE, 0);
     await pollUntil(() => findTopWindow(getWindowPid(panel), "#32770") !== dialog, Boolean, {
       error: "Chat details did not close",
     });

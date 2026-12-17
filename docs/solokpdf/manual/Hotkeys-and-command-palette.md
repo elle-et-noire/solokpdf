@@ -18,6 +18,9 @@ Press `Ctrl + K`, type a few letters of the command and press `Enter`. Every the
 
 ## Switch palette modes
 
+`Ctrl + Tab` and `Ctrl + Shift + Tab` move through tabs in tab-strip order.
+Turn off `CtrlTabSimple` in Keyboard settings to open the tab switcher with those keys.
+
 Start the query with a prefix. In the document, the prefix key (all but `*`) opens the palette in that mode:
 
 | Prefix | Lists           |
@@ -31,6 +34,8 @@ Start the query with a prefix. In the document, the prefix key (all but `*`) ope
 | `*`    | annotations     |
 | `=`    | settings        |
 
+You can also select a mode above the results. **Compact Reader Lists** in Settings fits more results in the same space.
+
 ## Change a setting from the palette
 
 Type `=` and part of a setting's name to change it without opening Settings.
@@ -39,7 +44,8 @@ Type `=` and part of a setting's name to change it without opening Settings.
 
 Open **Settings → Hotkeys**. Each command has one row: its name, its keys, **+** and, when its keys differ from the defaults, a reset icon.
 
-- Search by name or by key (`ctrl+k`). **Customized only** shows the commands you changed.
+- Search by name or by key (`ctrl+k`). Select the keyboard icon and press a key combination to find exact matches. Select the icon again to clear the key filter.
+- Use the filter menu to show assigned, unassigned, or customized shortcuts.
 - Click **+**, then press the key. `Esc` cancels. A key that runs another command asks before moving it.
 - Hover a key and click its **x** to remove it. A removed default key stays removed.
 - The reset icon, or `Delete` on the row, restores the defaults.

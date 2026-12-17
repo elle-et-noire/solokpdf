@@ -37,6 +37,9 @@ With tabs enabled, starting without documents opens a Home tab. Opening a file f
 - `Ctrl + W` closes a tab; `Ctrl + Shift + T` reopens the last one you closed.
 - Right-click a tab to close, duplicate, move, reload or rename it. **Close Multiple Tabs** holds the bulk actions.
 - Turn on **Use PDF Title In Tabs** under **Settings → Windows and tabs** to use PDF titles. Equal labels for different files show a folder or file name before the title.
+- Hover over a document tab to see its path and current page.
+- When the strip runs out of room, select the arrow beside New Tab to search open tabs.
+- Right-click a document tab and choose **Pin Tab** to keep it open when closing tabs in bulk. Pinning is saved with the session, and you can close a pinned tab individually.
 - **File → Tabs → Save Tab Group** keeps the open tabs; **Restore Tab Group** opens them again.
 - `Ctrl + N` opens a new window; `Ctrl + Shift + N` opens the current document in one.
 

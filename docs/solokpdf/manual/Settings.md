@@ -34,7 +34,7 @@ Type in the search box. It matches the label, the setting's name in the settings
 
 ## Set fonts
 
-`UIFontName` sets the font of menus, the toolbar, tabs, sidebars, dialogs and the AI Chat controls; `TreeFontName` the outline and favorites, which follow the UI font when `automatic`. `AIChat.FontName`, `EBookUI.FontName` and `ChmUI.FontName` set the others.
+In **Settings → Appearance**, `UIFontName` sets the font of menus, the toolbar, tabs, sidebars, dialogs and the AI Chat controls. `TreeFontName` sets the Outline and Favorites font, which follows the UI font when `automatic`. `AIChat.FontName`, `EBookUI.FontName` and `ChmUI.FontName` set the others.
 
 Each takes **Default** or an installed font. Type to filter the list; `Enter` takes the first match. Font changes apply to open windows at once.
 

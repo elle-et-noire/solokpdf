@@ -155,6 +155,7 @@ struct AIChatTabState {
     str::Builder transcript;
     bool transcriptEndsInText = false;
     bool historySaveFailed = false;
+    bool archived = false;
     StrVec citationSources;
     int restoredSources = 0;
     Vec<AIChatDraft> drafts;
@@ -223,6 +224,7 @@ struct WindowTab {
     };
     MainWindow* win = nullptr;
     DocController* ctrl = nullptr;
+    bool isPinned = false;
     HexView* hex = nullptr;
     u64 loadStartedAt = 0;
 #if !defined(SUMATRA_NG)

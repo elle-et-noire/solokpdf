@@ -371,6 +371,10 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
     Edit* aiChatSessionName = nullptr;
     bool aiChatRenaming = false;
     bool aiChatSessionTitlesDirty = false;
+    bool aiChatAllFolders = false;
+    bool aiChatShowArchived = false;
+    int aiChatFoldersChoice = -1;
+    int aiChatArchiveChoice = -1;
     DropDown* aiChatModelCombo = nullptr;
     DropDown* aiChatEffortCombo = nullptr;
     StrVec aiChatEfforts;

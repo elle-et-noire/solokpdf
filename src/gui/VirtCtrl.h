@@ -881,6 +881,7 @@ enum class ChromeIcon {
     Close,
     Plus,
     ChevronDown,
+    Pin,
 };
 
 // implemented by each app

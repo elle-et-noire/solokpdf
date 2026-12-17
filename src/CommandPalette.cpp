@@ -85,6 +85,7 @@ struct ListBoxModelCP : ListBoxModel {
 struct CommandPaletteWnd : WindowBase, PaletteSources {
     ~CommandPaletteWnd() override = default;
     MainWindow* win = nullptr;
+    HWND focusBeforeOpen = nullptr;
 
     Edit* editQuery = nullptr;
     VirtListBox* listBox = nullptr;
@@ -157,6 +158,7 @@ constexpr int kPaletteTextFontPx = 13;
 constexpr int kPaletteMetaFontPx = 12;
 constexpr int kPaletteHintFontPx = 11;
 constexpr int kPaletteRowDy = 24;
+constexpr int kCompactPaletteRowDy = 20;
 constexpr int kPaletteInsetDx = 8;
 constexpr int kPalettePadDx = 16;
 constexpr int kPaletteQueryPadDy = 6;
@@ -607,6 +609,10 @@ void CommandPaletteWnd::OnKeyDown(KeyEvent* ev) {
             ReturnToSettings(EditedSettingPathTemp());
             ev->didHandle = true;
             return;
+        }
+        if (IsMainWindowValidAndNotClosing(win) && IsChild(win->hwndFrame, focusBeforeOpen) &&
+            IsWindowVisible(focusBeforeOpen) && IsWindowEnabled(focusBeforeOpen)) {
+            gHwndToActivateOnClose = focusBeforeOpen;
         }
         ScheduleDeleteAndExecCommand();
         ev->didHandle = true;
@@ -1071,7 +1077,7 @@ bool CommandPaletteWnd::Create(MainWindow* win, Str prefix, int smartTabAdvance)
         c->SetFlag(vwfFocusable, false);
         c->dpi = GetDpi();
         c->font = PaletteFont(kPaletteTextFontPx);
-        c->itemDy = DpiScale(kPaletteRowDy);
+        c->itemDy = DpiScale(gSettings->compactReaderLists ? kCompactPaletteRowDy : kPaletteRowDy);
         c->colorDefaults = gColsListBoxRaised;
         c->padding = DpiScaledInsets(0, kPaletteInsetDx);
         c->onDoubleClick = MkMethod0<CommandPaletteWnd, &CommandPaletteWnd::OnListDoubleClick>(this);
@@ -1189,6 +1195,7 @@ void RunCommandPalette(MainWindow* win, Str prefix, int smartTabAdvance) {
         MkMethod1<CommandPaletteWnd, WindowBase::PreTranslateEvent*, &CommandPaletteWnd::PreTranslate>(wnd);
     wnd->SetFont(GetAppBiggerFont());
     wnd->win = win;
+    wnd->focusBeforeOpen = HwndThreadFocus();
     gCommandPaletteWnd = wnd;
     bool ok = wnd->Create(win, prefix, smartTabAdvance);
     ReportIf(!ok);

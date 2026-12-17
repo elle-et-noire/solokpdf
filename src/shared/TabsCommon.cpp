@@ -55,9 +55,6 @@ TempStr MakeTabTooltipTemp(Str path, bool dirty) {
 }
 
 TempStr TabPageSuffixTemp(WindowTab* tab) {
-    if (!gSettings || !gSettings->showPageNumberInTabs) {
-        return {};
-    }
     if (!tab || !tab->IsDocLoaded() || !tab->ctrl) {
         return {};
     }
@@ -79,6 +76,7 @@ WindowTab* NewSessionTab(MainWindow* win, TabState* state) {
     WindowTab* tab = new WindowTab(win);
     tab->SetFilePath(state->filePath);
     tab->tabState = state;
+    tab->isPinned = state->pinned;
     return tab;
 }
 
@@ -121,7 +119,7 @@ void CloseCollectedTabs(MainWindow* win, const Vec<WindowTab*>& toClose) {
         if (!IsMainWindowValid(win) || win->isBeingClosed) {
             return;
         }
-        if (win->GetTabIdx(t) < 0) {
+        if (win->GetTabIdx(t) < 0 || t->isPinned) {
             continue;
         }
         CloseTab(t, false);
@@ -179,6 +177,9 @@ void CollectTabsToClose(MainWindow* win, WindowTab* currTab, Vec<WindowTab*>& to
         WindowTab* tab = win->GetTab(i);
         if (currTab == tab) {
             seenCurrent = true;
+            continue;
+        }
+        if (tab->isPinned) {
             continue;
         }
         VecAppend(toCloseOther, tab);
