@@ -10,7 +10,11 @@ date: "2026-12-17"
 
 同じフォントを指定しても、SolokPDF のファイル名は Obsidian より詰まって見えると所有者が報告した。SolokPDF の UI は自前で描く文字と、Windows が描く編集欄やポップアップを含む。所有者はファイル名だけでなくアプリ全体の字間を調整したい。
 
+Home のファイル名とタブは既定で GDI+ の `DrawString` を使う。同じフォントとサイズでも、DirectWrite に切り替えると字形の間に見える隙間が変わる。文字列の幅に現れる差は小さい。
+
 ## 決定案
+
+字間の調整値を決める前に、共通の文字計測と描画で DirectWrite の組版を使う案を検証する。Home とタブを代表例に、文字の見え方、省略、描画時間、メモリを確認する。
 
 まずアプリが描く UI で字間を共通に調整できるようにする。SolokPDF のテーマに一つの値を持たせ、タブ、Home、ツールバー、サイドバー、設定画面の描画と幅の計測に使う。WebView には CSS の `letter-spacing` で渡す。設定値が 0 のときは既存の描画経路を使う。標準の編集欄とメニューは、入力・フォーカス・読み上げを維持するために Windows の描画を使う。
 
@@ -25,7 +29,8 @@ Obsidian のテーマやスニペットも CSS の `letter-spacing` を指定で
 ## 検討した案
 
 - GDI の `SetTextCharacterExtra` を全画面に適用する案。文字の並び替えや字形の結合が必要な言語を壊すため採らない。文字の組版と間隔を扱える DirectWrite を候補とする。
-- UI 全体を CSS で描く案。現在の既定描画は GDI であり、CSS に統一すると既存のコントロールやナビゲーションの置き換えが必要になる。
+- 既存の Direct2D と DirectWrite に描画全体を切り替える案。比較では 100% 表示の Home で文字間の隙間が見えやすくなった。効果はタブと拡大 DPI でそろわず、プライベートメモリも増えたため、共通の文字描画に絞った検証を優先する。
+- UI 全体を CSS で描く案。既存のコントロールやナビゲーションの置き換えが必要になる。
 - 標準の編集欄とメニューを一度に置き換える案。字間以外の操作に影響するため、別の判断とする。
 
 ## 関連 ADR
@@ -35,5 +40,6 @@ Obsidian のテーマやスニペットも CSS の `letter-spacing` を指定で
 ## 参照
 
 - 2026-12-17 に対象範囲を所有者に確認した。 [現在の文字描画](../../../src/gui/Gfx.cpp) · [Home の文字設定](../../../src/HomePage.cpp)
+- 2026-12-18 に `GfxCreate` の切り替えを使った Debug 版で、Home とタブを 96・120 DPI で比較した。計測値と条件はこの比較を記録したコミットに記載した。 [GDI+ の文字描画](../../../src/gui/GfxGdiplus.cpp) · [DirectWrite の文字描画](../../../src/gui/GfxDirect2D.cpp) · [Home の描画時間](../../../src/CanvasAboutUI.cpp) · [タブの描画](../../../src/gui/win/TabsCtrl.cpp)
 - [DirectWrite の字間調整](https://learn.microsoft.com/en-us/windows/win32/directwrite/justification--kerning--and-spacing) · [GDI の複雑な文字体系への対応](https://learn.microsoft.com/en-us/windows/win32/gdi/complex-scripts) · [Windows の編集コントロール](https://learn.microsoft.com/en-us/windows/win32/controls/about-edit-controls)
 - [Obsidian の UI スタイルと CSS 変数](https://docs.obsidian.md/css/about) · [公式の文字組み変数一覧](https://github.com/obsidianmd/obsidian-developer-docs/blob/main/en/Reference/CSS%20variables/Foundations/Typography.md) · [CSS の `letter-spacing`](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/letter-spacing)
