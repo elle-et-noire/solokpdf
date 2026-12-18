@@ -64,6 +64,9 @@ void EditSetCueText(Edit* e, Str s) {
     if (len(e->uiaName) > 0) {
         HwndSetUiaName(HwndOf(e), e->uiaName);
     }
+    if (e->cueColor != kColorUnset) {
+        HwndInvalidate(e->hwnd);
+    }
 }
 
 // names the field for screen readers; later placeholders don't rename it
@@ -154,25 +157,31 @@ void Edit::SetCueColor(Color col) {
 
 // Native cue banners ignore the edit's text color.
 void Edit::PaintCue(HDC dc) {
-    if (!dc || cueColor == kColorUnset || len(cueText) == 0 || HwndIsFocused(hwnd) || GetWindowTextLengthW(hwnd) > 0) {
+    if (!dc || cueColor == kColorUnset || len(cueText) == 0 || imeComposing || GetWindowTextLengthW(hwnd) > 0) {
         return;
     }
-    HBRUSH bg = BackgroundBrush();
-    if (!bg) {
-        return;
-    }
+    LONG style = GetWindowLongW(hwnd, GWL_STYLE);
+    bool multiline = (style & ES_MULTILINE) != 0;
     int saved = SaveDC(dc);
-    RECT client{};
-    GetClientRect(hwnd, &client);
-    FillRect(dc, &client, bg);
+    if (!multiline) {
+        // Cover the native cue before drawing its themed replacement.
+        HBRUSH bg = BackgroundBrush();
+        if (HwndIsFocused(hwnd) || !bg) {
+            RestoreDC(dc, saved);
+            return;
+        }
+        RECT client{};
+        GetClientRect(hwnd, &client);
+        FillRect(dc, &client, bg);
+    }
     RECT textRc{};
     SendMessageW(hwnd, EM_GETRECT, 0, (LPARAM)&textRc);
     SelectObject(dc, GetHFont());
     SetTextColor(dc, cueColor);
     SetBkMode(dc, TRANSPARENT);
     WStr text = ToWStrTemp(cueText);
-    UINT flags = DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX;
-    LONG style = GetWindowLongW(hwnd, GWL_STYLE);
+    UINT flags = DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX;
+    flags |= multiline ? DT_TOP : DT_VCENTER;
     if (style & ES_RIGHT) {
         flags |= DT_RIGHT;
     } else if (style & ES_CENTER) {
@@ -806,6 +815,18 @@ void Edit::WndProc(ControlBase::WndProcEvent* ev) {
             PaintCue((HDC)wp);
             ev->didHandle = true;
             return;
+        }
+        case WM_IME_STARTCOMPOSITION:
+        case WM_IME_ENDCOMPOSITION:
+        case WM_KILLFOCUS: {
+            bool composing = msg == WM_IME_STARTCOMPOSITION;
+            if (imeComposing != composing) {
+                imeComposing = composing;
+                if (cueColor != kColorUnset) {
+                    HwndInvalidate(hwnd);
+                }
+            }
+            break;
         }
         case WM_COPY:
         case WM_CUT: {

@@ -1228,7 +1228,7 @@ static void PlaceHomeSearchEdit(MainWindow* win, const Rect& rcSearchBorder) {
 
 static void UpdateHomeSearchColors(HomeSearchEdit* edit) {
     edit->SetColors(ThemeWindowTextColor(), ThemeControlBackgroundColor());
-    edit->SetCueColor(ThemeWindowTextDisabledColor());
+    edit->SetCueColor(ThemeMutedTextOn(edit->bgColor));
 }
 
 static void EnsureHomeSearchCreated(MainWindow* win) {

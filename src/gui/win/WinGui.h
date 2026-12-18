@@ -868,6 +868,7 @@ struct Edit : ControlBase {
     // the name screen readers say when the placeholder is a value, not a label
     Str uiaName;
     Color cueColor = kColorUnset;
+    bool imeComposing = false;
     // when set, shown instead of the edit's own I-beam (see SetCursorId)
     LPWSTR cursorId = nullptr;
     // the chrome field's mouse-over and the scroll position its frame shows

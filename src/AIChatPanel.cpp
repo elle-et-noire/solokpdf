@@ -84,6 +84,7 @@ constexpr Str kChatTextDir = StrL("pdf-text");
 constexpr Str kChatHost = StrL("https://sumatrapdf.chat/");
 constexpr Str kChatPage = StrL("index.html");
 constexpr Str kChatStore = StrL("AIChatConversations");
+constexpr Str kChatInputCue = StrL("Ask a question...");
 constexpr int kChatTitleRunes = 50;
 
 static Vec<AIChatTabState*> gChatConversations;
@@ -2173,15 +2174,15 @@ void UpdateAIChatPanelForCurrentTab(MainWindow* win) {
     if (win->aiChatInput) {
         if (!supported) HwndMoveFocus(win->aiChatInput->hwnd, win->hwndAiChatBox);
         EnableWindow(win->aiChatInput->hwnd, supported);
-        WStr cue = WStrL(L"Ask a question...");
+        Str cue = kChatInputCue;
         if (!supported) {
-            cue = WStrL(L"Select a conversation");
+            cue = StrL("Select a conversation");
         } else if (working && st->preparingChatPages) {
-            cue = WStrL(L"Preparing PDF attachments…");
+            cue = StrL("Preparing PDF attachments…");
         } else if (working) {
-            cue = WStrL(L"Draft a follow-up...");
+            cue = StrL("Draft a follow-up...");
         }
-        SendMessageW(win->aiChatInput->hwnd, EM_SETCUEBANNER, TRUE, (LPARAM)cue.s);
+        EditSetCueText(win->aiChatInput, cue);
         if (supported && HwndThreadFocus() == win->hwndAiChatBox) HwndSetFocus(win->aiChatInput->hwnd);
     }
     if (win->aiChatSessionCombo) {
@@ -5008,6 +5009,7 @@ static void StyleChatControls(MainWindow* win) {
         ApplyCtrlColors(row->range);
         HwndInvalidate(row->range->hwnd);
     }
+    win->aiChatInput->SetCueColor(ThemeMutedTextOn(win->aiChatInput->bgColor));
     PlatformFont* font = GetAppFontForDpi(dpi);
     ApplyCtrlStyle(win->aiChatRemoveImage, CtrlSurface::Chrome, font, dpi);
     SetLayoutGaps(win->aiChatLayout, DpiScaleByDpi(dpi, kCtrlGapDip), DpiScaleByDpi(dpi, kCtrlRowGapDip));
@@ -5145,10 +5147,11 @@ void CreateAIChatPanel(MainWindow* win) {
         args.isMultiLine = true;
         args.idealSizeLines = kChatInputLines;
         args.ctrlSurface = CtrlSurface::Chrome;
-        args.cueText = StrL("Ask about this document...");
-        args.font = font;
+        args.cueText = kChatInputCue;
+        args.font = GetAppBiggerFont();
         win->aiChatInput = new Edit();
         win->aiChatInput->Create(args);
+        EditSetUiaName(win->aiChatInput, StrL("Ask about this document..."));
         win->aiChatInput->onTextChanged = MkFunc0(OnChatInput, win);
     }
 
@@ -5266,7 +5269,7 @@ void UpdateAIChatDpi(MainWindow* win, int dpi) {
         row->range->SetFont(font);
         row->range->idealDx = row->range->maxDx = PlatformFontMeasureText(font, StrL("000-000")).dx;
     }
-    win->aiChatInput->SetFont(font);
+    win->aiChatInput->SetFont(GetAppBiggerFontForDpi(dpi));
     win->aiChatContextNotice->font = font;
     win->aiChatRemoveImage->font = font;
     win->aiChatPermissionNotice->font = font;
