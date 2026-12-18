@@ -120,6 +120,10 @@ void DropDown::PaintCtrl(HDC hdc) {
     Color fill = (edit && !IsSpecialColor(bgColor)) ? bgColor : kColorUnset;
     Str text = edit ? Str() : GetTextTemp();
     u32 extra = MurmurHash2(text) ^ (u32)rtl ^ (u32)(uintptr_t)font;
+    if (!edit) {
+        float spacing = GfxCurrentLetterSpacing();
+        extra ^= MurmurHash2(&spacing, sizeof(spacing));
+    }
     bool repaint = false;
     HDC mem = CtrlFrameBuffer(this, hdc, r.Size(), CtrlFrameKey(ctrlSurface, role, m, look, fill, extra), &repaint);
     if (!mem) {
