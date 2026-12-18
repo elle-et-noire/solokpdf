@@ -3381,7 +3381,9 @@ void DeleteMainWindow(MainWindow* win) {
     delete win;
 }
 
-void UpdateAfterThemeChange() {
+static void ApplySidebarDpiFonts(MainWindow*, int dpi);
+
+void UpdateAfterThemeChange(bool spacingChanged) {
     // the icon pixmaps are rendered in the theme's colors and the cache is keyed
     // by them, so the home page has to re-fetch them: without a relayout it keeps
     // painting the pixmaps of the previous theme
@@ -3397,11 +3399,19 @@ void UpdateAfterThemeChange() {
         UpdateChromeSplitters(win);
         UpdateSelectedTabColor(win);
         UpdateWindowFrameBorderColor(win);
+        if (spacingChanged) {
+            DpiScope scope(win->hwndFrame);
+            UpdateTabWidth(win);
+            ApplySidebarDpiFonts(win, win->frameDpi);
+        }
 #if defined(SOLOKPDF_PDFIUM)
         ApplyThemedAppIcon(win->hwndFrame);
 #endif
     }
     UpdateThemeAllWindows();
+    if (spacingChanged) {
+        RefreshSettingsTypography();
+    }
     for (auto* win : gWindows) {
         // TODO: this only rerenders canvas, not frame, even with
         // includingNonClientArea == true.

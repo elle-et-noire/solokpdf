@@ -169,6 +169,7 @@ static void SetCtrlPalette(Color* cols, Color surface, Color fill, Color edge) {
 }
 
 void ThemeApplyPlatformColors() {
+    SetGfxLetterSpacing(ThemeLetterSpacing());
     GuiColorsInitIfNeeded();
     gGuiColorsFromSystem = false;
 

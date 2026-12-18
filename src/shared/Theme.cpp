@@ -644,7 +644,7 @@ static Str themesTxt = StrL(R"(Themes [
 ]
 )");
 
-extern void UpdateAfterThemeChange();
+extern void UpdateAfterThemeChange(bool spacingChanged);
 extern void ThemeStartPlatformColors();
 extern void ThemeApplyPlatformColors();
 extern void ThemeFinishPlatformColors();
@@ -800,6 +800,13 @@ const Theme* ThemeCurrentDefinition() {
     return gCurrentTheme;
 }
 
+const float kMaxThemeLetterSpacing = 3.f;
+
+float ThemeLetterSpacing() {
+    float spacing = gCurrentTheme ? gCurrentTheme->letterSpacing : 0;
+    return spacing >= 0 && spacing <= kMaxThemeLetterSpacing ? spacing : 0;
+}
+
 enum class ThemeApply {
     SavePreference,
     Preview
@@ -811,6 +818,7 @@ static void ApplyThemeIndex(int themeIdx, ThemeApply mode) {
         themeIdx = 0;
     }
     bool themeChanged = (gCurrThemeIndex != themeIdx);
+    static float previousSpacing = 0;
     gCurrThemeIndex = themeIdx;
     gCurrSetThemeCmdId = gFirstSetThemeCmdId + themeIdx;
     gCurrentTheme = (*gThemes)[gCurrThemeIndex];
@@ -823,8 +831,11 @@ static void ApplyThemeIndex(int themeIdx, ThemeApply mode) {
     // always, not only when the theme changed: the same theme can resolve to
     // different colors (the System theme, high contrast, a settings edit)
     ThemeApplyPlatformColors();
-    if (themeChanged) {
-        UpdateAfterThemeChange();
+    float spacing = ThemeLetterSpacing();
+    bool spacingChanged = previousSpacing != spacing;
+    previousSpacing = spacing;
+    if (themeChanged || spacingChanged) {
+        UpdateAfterThemeChange(spacingChanged);
     }
     ThemeFinishPlatformColors();
 }
@@ -1011,7 +1022,7 @@ static void UpdatePlatformColors() {
 // into gui/'s defaults, then rebuild and repaint everything that shows them.
 void SumatraUpdateTheme() {
     UpdatePlatformColors();
-    UpdateAfterThemeChange();
+    UpdateAfterThemeChange(false);
 }
 
 // call on WM_SETTINGCHANGE "ImmersiveColorSet": re-resolves the System theme

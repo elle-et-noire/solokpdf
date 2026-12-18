@@ -909,7 +909,8 @@ Str AIChatHtml() {
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
 body { font-family: var(--font); font-size: var(--font-size); line-height: var(--line-height);
-  background: var(--bg); color: var(--fg); padding: 8px 10px 12px 10px; overflow-wrap: anywhere; }
+  background: var(--bg); color: var(--fg); padding: 8px 10px 12px 10px; overflow-wrap: anywhere;
+  letter-spacing: var(--letter-spacing, normal); }
 #chat { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
 .turn-status { color: var(--muted); font-size: 0.85em; }
 #chat-progress { margin-top: 8px; }
@@ -1878,8 +1879,10 @@ static TempStr AIChatTextCssVarsTemp() {
     int size = s->fontSize > 0 ? limitValue(s->fontSize, 6, 72) : kAIChatDefaultFontSize;
     float spacing = s->lineSpacing > 0 ? limitValue(s->lineSpacing, 1.f, 3.f) : kAIChatDefaultLineSpacing;
     int pad = s->messagePadding >= 0 ? limitValue(s->messagePadding, 0, 64) : kAIChatDefaultPadding;
-    return fmt("--font:%s; --font-size:%dpx; --line-height:%g; --pad:%dpx;", AIChatCssFontFamilyTemp(s->fontName), size,
-               spacing, pad);
+    float letters = ThemeLetterSpacing();
+    Str tracking = letters > 0 ? fmt("%gpx", letters) : StrL("normal");
+    return fmt("--font:%s; --font-size:%dpx; --line-height:%g; --pad:%dpx; --letter-spacing:%s;",
+               AIChatCssFontFamilyTemp(s->fontName), size, spacing, pad, tracking);
 }
 
 // bgColor is the per-backend BgColor setting; "#ffffff" is its default value

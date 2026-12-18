@@ -15,6 +15,8 @@ int ThemeGetCount();
 Str ThemeGetNameAt(int idx);
 int ThemeGetCurrentIndex();
 const Theme* ThemeCurrentDefinition();
+extern const float kMaxThemeLetterSpacing;
+float ThemeLetterSpacing();
 bool ThemeNameExists(Str name);
 void ToggleLightDarkTheme();
 Str CycleTheme(int step);

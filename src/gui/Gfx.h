@@ -75,8 +75,15 @@ inline bool GfxTextAlignToReadingStart(u32 flags) {
     return rtl == right;
 }
 
+struct IDWriteTextLayout;
+struct DWriteTextBatch;
+
+void SetGfxLetterSpacing(float);
+float GfxLetterSpacingPx(float);
+
 struct Gfx {
-    Gfx() = default;
+    Gfx();
+    float letterSpacingPx = 0;
     virtual ~Gfx();
     HDC doubleBufferTarget = nullptr;
     HDC doubleBufferSource = nullptr;
@@ -105,6 +112,7 @@ struct Gfx {
     // the point is the top-left of the text (alignment flags don't apply)
     virtual void DrawTextAt(Str, Point, u32 flags, PlatformFont*, Color = kColorUnset) = 0;
     virtual Size MeasureText(Str, PlatformFont*) = 0;
+    virtual bool DrawDWrite(IDWriteTextLayout*, Str, Rect, Rect, u32, PlatformFont*, Color) { return false; }
     virtual int MeasureWrappedHeight(Str, PlatformFont*, int width) = 0;
 
     // blends the pixmap's alpha over what is already there
@@ -208,6 +216,13 @@ struct GfxGdiplus : Gfx {
     bool SetMirrored(bool) override;
 
     Gdiplus::Font* GetGdiplusFont(PlatformFont*, bool* owned);
+    DWriteTextBatch* textBatch = nullptr;
+    bool checkedDWrite = false;
+    bool canDrawDWrite = false;
+    bool UsesDWriteText();
+    bool DrawDWrite(IDWriteTextLayout*, Str, Rect, Rect, u32, PlatformFont*, Color) override;
+    void FlushText();
+    void FlushTextOver(Rect);
 };
 
 struct ID2D1DCRenderTarget;
@@ -253,6 +268,7 @@ struct GfxDirect2D : Gfx {
     void PopClip() override;
     bool SetMirrored(bool) override;
 
+    bool DrawDWrite(IDWriteTextLayout*, Str, Rect, Rect, u32, PlatformFont*, Color) override;
     ID2D1SolidColorBrush* GetBrush(Color, u8 alpha = 255);
 };
 
@@ -263,7 +279,13 @@ Size GfxMeasureText(PlatformFont*, Str, TextMeasure = TextMeasure::Fit);
 Size MeasureLabel(PlatformFont*, Str);
 // texts drawn with an "…" because they didn't fit, for tests
 extern StrVec gGdiplusTrimmed;
-Size D2DMeasureText(PlatformFont*, Str, int wrapWidth = 0, TextMeasure = TextMeasure::Fit);
+Size D2DMeasureText(PlatformFont*, Str, int wrapWidth = 0, TextMeasure = TextMeasure::Fit, float spacing = 0);
+float GfxCurrentLetterSpacing();
+bool DrawSpacedText(Gfx*, Str, Rect, u32, PlatformFont*, Color);
+bool QueueDWriteText(DWriteTextBatch*&, IDWriteTextLayout*, Str, Rect, Rect, u32, PlatformFont*, Color);
+bool DWriteTextOverlaps(DWriteTextBatch*, Rect);
+bool PaintDWriteBatch(DWriteTextBatch*, HDC);
+void FinishDWriteText(GfxGdiplus*, DWriteTextBatch*, bool drawn);
 int MeasureWrappedTextHeight(PlatformFont*, Str, int width);
 Size GdiplusMeasureText(PlatformFont*, Str, TextMeasure = TextMeasure::Fit);
 Size D2DMeasureBoldText(PlatformFont*, Str, int start, int count);

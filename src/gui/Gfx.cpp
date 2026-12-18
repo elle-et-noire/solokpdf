@@ -8,11 +8,28 @@
 #include "base/AutoWin.h"
 #include "base/Win.h"
 
+#include "gui/Dpi.h"
 #include "gui/UIModels.h"
 #include "gui/Layout.h"
 #include "gui/win/WinGui.h"
 #include "gui/PlatformFont.h"
 #include "gui/Gfx.h"
+
+static float gLetterSpacingDip = 0;
+
+void SetGfxLetterSpacing(float dip) {
+    gLetterSpacingDip = dip;
+}
+
+float GfxLetterSpacingPx(float dip) {
+    return dip * ((float)dpiX / USER_DEFAULT_SCREEN_DPI);
+}
+
+float GfxCurrentLetterSpacing() {
+    return GfxLetterSpacingPx(gLetterSpacingDip);
+}
+
+Gfx::Gfx() : letterSpacingPx(GfxCurrentLetterSpacing()) {}
 
 // A buffered Gfx must finish its backend drawing before copying pixels to the
 // target. Derived destructors run first, so this base destructor is late enough
@@ -557,7 +574,7 @@ Size GfxMeasureText(PlatformFont* font, Str s, TextMeasure m) {
         return {};
     }
     if (gUseDirect2D && Direct2DAvailable()) {
-        Size sz = D2DMeasureText(font, s, 0, m);
+        Size sz = D2DMeasureText(font, s, 0, m, GfxCurrentLetterSpacing());
         if (!sz.IsEmpty()) {
             return sz;
         }
@@ -575,6 +592,7 @@ struct DrawnDxEntry {
     u32 hash = 0;
     int len = -1;
     bool d2d = false;
+    float spacing = 0;
     int dx = 0;
 };
 static DrawnDxEntry gDrawnDx[512];
@@ -583,16 +601,17 @@ static Mutex gDrawnDxMutex;
 static int DrawnTextDx(PlatformFont* font, Str s) {
     u32 hash = MurmurHash2(s);
     bool d2d = gUseDirect2D;
+    float spacing = GfxCurrentLetterSpacing();
     DrawnDxEntry* e = &gDrawnDx[(hash ^ (u32)((uintptr_t)font >> 4)) % dimof(gDrawnDx)];
     {
         ScopedMutex lock(&gDrawnDxMutex);
-        if (e->font == font && e->hash == hash && e->len == len(s) && e->d2d == d2d) {
+        if (e->font == font && e->hash == hash && e->len == len(s) && e->d2d == d2d && e->spacing == spacing) {
             return e->dx;
         }
     }
     int dx = GfxMeasureText(font, s).dx;
     ScopedMutex lock(&gDrawnDxMutex);
-    *e = {font, hash, len(s), d2d, dx};
+    *e = {font, hash, len(s), d2d, spacing, dx};
     return dx;
 }
 

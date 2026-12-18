@@ -2246,6 +2246,17 @@ void SyncAdvancedSettingsDialog() {
     SyncToolbarLayoutEditor();
 }
 
+void RefreshSettingsTypography() {
+    auto* wnd = gAdvancedSettingsWnd.Get();
+    if (!wnd || !wnd->hwnd || !wnd->rowList) {
+        return;
+    }
+    DpiScope scope(wnd->hwnd);
+    wnd->DoLayout();
+    wnd->MeasureRows();
+    wnd->RelayoutInPlaceEditor();
+}
+
 //--- test hooks
 
 struct AdvSettingsRowRec {

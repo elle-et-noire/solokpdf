@@ -59,6 +59,11 @@ void ThemeSample::Paint(VirtPaintCtx& ctx) {
         return;
     }
     auto columnX = [&](int col) { return rtl ? r.Right() - (col + 1) * columnDx : r.x + col * columnDx; };
+    float originalSpacing = gfx->letterSpacingPx;
+    gfx->letterSpacingPx = GfxLetterSpacingPx(theme.letterSpacing);
+    defer {
+        gfx->letterSpacingPx = originalSpacing;
+    };
     auto text = [&](Str s, Rect col, int y) {
         gfx->DrawText(s, {col.x + pad, y, col.dx - 2 * pad, line}, flags, font, ink);
     };
@@ -106,6 +111,7 @@ enum ThemeEditField {
     kThemeAccent,
     kThemeCanvas,
     kThemeText,
+    kThemeLetterSpacing,
     kThemeFont,
     kThemeSize,
     kThemeSpacing,
@@ -156,6 +162,7 @@ void ThemeEditorWnd::FillFields() {
     edits[kThemeAccent]->SetText(ColorText(SampleAccent(colors, canvas)));
     edits[kThemeCanvas]->SetText(ColorText(canvas));
     edits[kThemeText]->SetText(ColorText(GetParsedColor(colors.textColor, kColBlack)));
+    edits[kThemeLetterSpacing]->SetText(fmt("%g", colors.letterSpacing));
     edits[kThemeFont]->SetText(draft->display.uiFont);
     edits[kThemeSize]->SetText(fmt("%d", draft->display.uiSize));
     edits[kThemeSpacing]->SetText(fmt("%g", draft->display.chatSpacing));
@@ -185,6 +192,10 @@ Str ThemeEditorWnd::ReadColors() {
         } else if (len(error) == 0) {
             error = Tr("Enter colors as #RRGGBB.");
         }
+    }
+    if (!ParseThemeLetterSpacing(edits[kThemeLetterSpacing]->GetTextTemp(), draft->colors->letterSpacing) &&
+        len(error) == 0) {
+        error = fmt(Tr("Enter letter spacing from 0 to %g.").s, kMaxThemeLetterSpacing);
     }
     return error;
 }
@@ -381,6 +392,7 @@ bool ThemeEditorWnd::Create(HWND owner) {
     field(colors, kThemeAccent, Tr("Accent Color"));
     field(colors, kThemeCanvas, Tr("Page Surround"));
     field(colors, kThemeText, Tr("Text Color"));
+    field(colors, kThemeLetterSpacing, Tr("Letter Spacing"));
     applyDisplay = check(display, Tr("Apply Display Settings"), unchecked);
     field(display, kThemeFont, Tr("UI Font"), Tr("Default"));
     field(display, kThemeSize, Tr("UI Font Size"));

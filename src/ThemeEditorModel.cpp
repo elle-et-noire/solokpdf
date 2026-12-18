@@ -69,6 +69,15 @@ bool ParseThemeChatSpacing(Str text, float& spacing) {
     return true;
 }
 
+bool ParseThemeLetterSpacing(Str text, float& spacing) {
+    float n = -1;
+    if (str::IsNull(str::Parse(text, "%f%$", &n)) || !(n >= 0 && n <= kMaxThemeLetterSpacing)) {
+        return false;
+    }
+    spacing = n;
+    return true;
+}
+
 bool IsThemeEditorText(Str text) {
     if (len(text) > kThemeEditorMaxText) {
         return false;
@@ -94,6 +103,7 @@ ThemeDraft* NewThemeDraft() {
     auto* draft = new ThemeDraft();
     draft->colors = CopyColors(ThemeCurrentDefinition());
     Theme* color = draft->colors;
+    color->letterSpacing = ThemeLetterSpacing();
     for (int i = 0; i < ColorInfo()->fieldCount; i++) {
         const FieldInfo& field = ColorInfo()->fields[i];
         if (field.type != SettingType::Color) {
@@ -120,7 +130,7 @@ ThemeDraft* NewThemeDraft() {
     return draft;
 }
 
-static bool ReadField(json::Value& value, const FieldInfo& field, void* object) {
+static bool ReadField(json::Value& value, const FieldInfo& field, void* object, Str name) {
     auto* dest = (u8*)object + field.offset;
     Str text = value.value;
     switch (field.type) {
@@ -147,7 +157,11 @@ static bool ReadField(json::Value& value, const FieldInfo& field, void* object) 
         case SettingType::Int:
             return value.type == json::Type::Number && ParseThemeUiSize(text, *(int*)dest);
         case SettingType::Float:
-            return value.type == json::Type::Number && ParseThemeChatSpacing(text, *(float*)dest);
+            if (value.type != json::Type::Number) {
+                return false;
+            }
+            return str::Eq(name, StrL("LetterSpacing")) ? ParseThemeLetterSpacing(text, *(float*)dest)
+                                                        : ParseThemeChatSpacing(text, *(float*)dest);
         default:
             return false;
     }
@@ -166,7 +180,7 @@ static bool ReadGroup(json::Value& value, const StructInfo* info, void* data, u8
         if (!str::Eq(field, name)) {
             continue;
         }
-        if (seen[i] || !ReadField(value, info->fields[i], data)) {
+        if (seen[i] || !ReadField(value, info->fields[i], data, name)) {
             return false;
         }
         seen[i] = 1;

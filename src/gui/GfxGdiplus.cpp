@@ -42,8 +42,66 @@ GfxGdiplus::GfxGdiplus(Graphics* g) {
 }
 
 GfxGdiplus::~GfxGdiplus() {
+    FlushText();
     if (ownsGfx) {
         delete gfx;
+    }
+}
+
+bool GfxGdiplus::UsesDWriteText() {
+    if (letterSpacingPx <= 0) {
+        return false;
+    }
+    if (!checkedDWrite) {
+        checkedDWrite = true;
+        canDrawDWrite = hdc && GetMapMode(hdc) == MM_TEXT && GetGraphicsMode(hdc) == GM_COMPATIBLE &&
+                        !(GetLayout(hdc) & LAYOUT_RTL);
+    }
+    return canDrawDWrite;
+}
+
+bool GfxGdiplus::DrawDWrite(IDWriteTextLayout* layout, Str text, Rect rect, Rect clip, u32 flags, PlatformFont* font,
+                            Color color) {
+    if (!UsesDWriteText()) {
+        return false;
+    }
+    Gdiplus::Rect visible;
+    if (gfx->GetVisibleClipBounds(&visible) != Gdiplus::Ok) {
+        return false;
+    }
+    Rect bounds{visible.X, visible.Y, visible.Width, visible.Height};
+    if (!clip.IsEmpty()) {
+        bounds = bounds.Intersect(clip);
+    }
+    return QueueDWriteText(textBatch, layout, text, rect, bounds, flags, font,
+                           color == kColorUnset ? textColor : color);
+}
+
+void GfxGdiplus::FlushText() {
+    if (!textBatch) {
+        return;
+    }
+    DWriteTextBatch* batch = textBatch;
+    textBatch = nullptr;
+    HDC dc = gfx->GetHDC();
+    bool drawn = dc && PaintDWriteBatch(batch, dc);
+    if (dc) {
+        gfx->ReleaseHDC(dc);
+    }
+    if (drawn) {
+        FinishDWriteText(this, batch, true);
+        return;
+    }
+    auto state = gfx->Save();
+    gfx->ResetClip();
+    FinishDWriteText(this, batch, false);
+    gfx->Restore(state);
+}
+
+void GfxGdiplus::FlushTextOver(Rect rect) {
+    // Leave disjoint text in the batch, but paint it before later shapes cover it.
+    if (DWriteTextOverlaps(textBatch, rect)) {
+        FlushText();
     }
 }
 
@@ -63,6 +121,7 @@ void GfxGdiplus::FillRect(const Rect& r, Color col) {
     if (ColorSkipsPaint(col) || r.IsEmpty()) {
         return;
     }
+    FlushTextOver(r);
     SolidBrush br(ToGdipColor(col));
     // a solid fill has nothing to anti-alias and half-covered edge pixels would
     // let the old content show through
@@ -76,6 +135,7 @@ void GfxGdiplus::FillRects(const Rect* rects, int count, Color col, u8 alpha, in
     if (ColorSkipsPaint(col) || count <= 0) {
         return;
     }
+    FlushText();
     GraphicsPath path(Gdiplus::FillModeWinding);
     for (int i = 0; i < count; i++) {
         if (!rects[i].IsEmpty()) {
@@ -95,6 +155,7 @@ void GfxGdiplus::FillQuads(const Point* pts, int nQuads, Color col, u8 alpha, in
     if (ColorSkipsPaint(col) || nQuads <= 0 || !pts) {
         return;
     }
+    FlushText();
     GraphicsPath path(Gdiplus::FillModeWinding);
     for (int i = 0; i < nQuads; i++) {
         const Point* p = pts + ((ptrdiff_t)i * 4);
@@ -114,6 +175,7 @@ void GfxGdiplus::DrawRect(const Rect& r, Color col, int thickness) {
     if (ColorSkipsPaint(col) || r.IsEmpty() || thickness < 1) {
         return;
     }
+    FlushTextOver(r);
     Pen pen(ToGdipColor(col), (float)thickness);
     // gdiplus centers the stroke on the path, so inset by half of it to keep
     // the whole outline inside the rect
@@ -130,6 +192,9 @@ void GfxGdiplus::DrawDashedRect(const Rect& r, Color col) {
     if (ColorSkipsPaint(col) || r.IsEmpty()) {
         return;
     }
+    Rect stroke = r;
+    stroke.Inflate(1, 1);
+    FlushTextOver(stroke);
     Pen pen(ToGdipColor(col));
     pen.SetDashStyle(Gdiplus::DashStyleDash);
     Gdiplus::SmoothingMode prev = gfx->GetSmoothingMode();
@@ -147,6 +212,7 @@ void GfxGdiplus::FillRoundedRect(const Rect& r, int radius, Color fill, Color bo
         DrawRect(r, border);
         return;
     }
+    FlushTextOver(r);
     gfx->SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
     GraphicsPath path;
     AddRoundedRectPath(path, r, radius);
@@ -164,6 +230,7 @@ void GfxGdiplus::FillRoundShape(const Rect& r, float radius, Color col) {
     if (r.IsEmpty() || ColorSkipsPaint(col)) {
         return;
     }
+    FlushTextOver(r);
     gfx->SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
     GraphicsPath path;
     AddRoundShapePath(path, r, radius);
@@ -175,6 +242,7 @@ void GfxGdiplus::FillEllipse(const Rect& r, Color col, u8 alpha) {
     if (ColorSkipsPaint(col) || r.IsEmpty()) {
         return;
     }
+    FlushTextOver(r);
     gfx->SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
     SolidBrush br(ToGdipColor(col, alpha));
     gfx->FillEllipse(&br, r.x, r.y, r.dx - 1, r.dy - 1);
@@ -188,6 +256,10 @@ void GfxGdiplus::DrawLineAA(Point p1, Point p2, Color col, float thickness, u8 a
     if (col == kColorUnset) {
         col = textColor;
     }
+    int pad = (int)ceilf(thickness) + 1;
+    Rect stroke{std::min(p1.x, p2.x), std::min(p1.y, p2.y), abs(p1.x - p2.x), abs(p1.y - p2.y)};
+    stroke.Inflate(pad, pad);
+    FlushTextOver(stroke);
     gfx->SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
     Pen pen(ToGdipColor(col, alpha), thickness);
     gfx->DrawLine(&pen, p1.x, p1.y, p2.x, p2.y);
@@ -197,6 +269,7 @@ void GfxGdiplus::DrawFocusRect(const Rect& r) {
     if (r.IsEmpty()) {
         return;
     }
+    FlushTextOver(r);
     Pen pen(ToGdipColor(textColor));
     pen.SetDashStyle(Gdiplus::DashStyleDot);
     Gdiplus::SmoothingMode prev = gfx->GetSmoothingMode();
@@ -303,6 +376,10 @@ void GfxGdiplus::DrawText(Str s, const Rect& r, u32 flags, PlatformFont* font, C
     if (r.IsEmpty() || len(s) == 0) {
         return;
     }
+    if (UsesDWriteText() && DrawSpacedText(this, s, r, flags, font, col)) {
+        return;
+    }
+    FlushText();
     bool ownsFont = false;
     Gdiplus::Font* f = GetGdiplusFont(font, &ownsFont);
     if (!f) {
@@ -340,6 +417,13 @@ void GfxGdiplus::DrawTextAt(Str s, Point pos, u32 flags, PlatformFont* font, Col
     if (len(s) == 0) {
         return;
     }
+    constexpr int kUnbounded = 1 << 16;
+    Rect r{pos.x, pos.y, kUnbounded, kUnbounded};
+    u32 fl = (flags & gfxTextRtl) | gfxTextSingleLine | gfxTextNoClip;
+    if (UsesDWriteText() && DrawSpacedText(this, s, r, fl, font, col)) {
+        return;
+    }
+    FlushText();
     bool ownsFont = false;
     Gdiplus::Font* f = GetGdiplusFont(font, &ownsFont);
     if (!f) {
@@ -376,6 +460,12 @@ Size GfxGdiplus::MeasureText(Str s, PlatformFont* font, TextMeasure m) {
     if (len(s) == 0) {
         return {};
     }
+    if (UsesDWriteText()) {
+        Size spacing = D2DMeasureText(font, s, 0, m, letterSpacingPx);
+        if (!spacing.IsEmpty()) {
+            return spacing;
+        }
+    }
     bool ownsFont = false;
     Gdiplus::Font* f = GetGdiplusFont(font, &ownsFont);
     if (!f) {
@@ -392,6 +482,12 @@ Size GfxGdiplus::MeasureText(Str s, PlatformFont* font, TextMeasure m) {
 int GfxGdiplus::MeasureWrappedHeight(Str s, PlatformFont* font, int width) {
     if (len(s) == 0) {
         return 0;
+    }
+    if (UsesDWriteText()) {
+        int height = D2DMeasureText(font, s, width, TextMeasure::Fit, letterSpacingPx).dy;
+        if (height > 0) {
+            return height;
+        }
     }
     bool ownsFont = false;
     Gdiplus::Font* f = GetGdiplusFont(font, &ownsFont);
@@ -413,6 +509,7 @@ void GfxGdiplus::DrawPixmap(Pixmap* px, const Rect& r) {
     if (!px || r.IsEmpty()) {
         return;
     }
+    FlushTextOver(r);
     // GDI+ can't wrap a palette DIB (e.g. a gray page render): draw a 32bpp copy
     Pixmap* owned = nullptr;
     if (px->format == PixmapFormat::Native || !px->data) {

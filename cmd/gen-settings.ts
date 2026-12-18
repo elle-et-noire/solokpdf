@@ -377,6 +377,7 @@ const theme: Field[] = [
     "thumb and arrows of the overlay scrollbars and lists; if empty, EdgeColor, or DisabledTextColor where EdgeColor is too close to ScrollbarColor",
   ).ver("3.7"),
   field("ColorizeControls", Bool, false, "if true, apply the theme colors to Windows controls and window areas too"),
+  field("LetterSpacing", Float, 0, "Extra space between UI letters, from 0 to 3 device-independent pixels."),
 ];
 
 const tabFile: Field[] = [field("Path", Str, "", "path of the document")];

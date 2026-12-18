@@ -18,6 +18,7 @@ struct Favorite;
 void ShowEditFavoritesDialog(MainWindow* win, Favorite* selected = nullptr);
 void ShowAdvancedSettingsDialog(MainWindow* win);
 void SyncAdvancedSettingsDialog();
+void RefreshSettingsTypography();
 void ShowHotkeysSettings(MainWindow* win, Str filter = {});
 void ShowToolbarSettings(MainWindow* win);
 void ShowToolbarLayoutEditor(HWND owner);

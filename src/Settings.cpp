@@ -625,6 +625,7 @@ static const FieldInfo gThemeFields[] = {
     {offsetof(Theme, scrollbarColor), SettingType::Color, (intptr_t)""},
     {offsetof(Theme, scrollbarThumbColor), SettingType::Color, (intptr_t)""},
     {offsetof(Theme, colorizeControls), SettingType::Bool, false},
+    {offsetof(Theme, letterSpacing), SettingType::Float, (intptr_t)"0"},
 };
 static const StructInfo gThemeInfo = {
     sizeof(Theme),
@@ -634,7 +635,8 @@ static const StructInfo gThemeInfo = {
     "nkColor\0SelectionBackgroundColor\0SelectionTextColor\0AccentColor\0TextSelectionColor\0SearchMatchColor\0CurrentS"
     "earchMatchColor\0DisabledTextColor\0DarkerTextColor\0HotBackgroundColor\0EdgeColor\0HotEdgeColor\0DisabledEdgeColo"
     "r\0ErrorBackgroundColor\0NotificationBackgroundColor\0NotificationHighlightColor\0NotificationHighlightTextColor\0"
-    "HoverPreviewBackgroundColor\0HoverPreviewEdgeColor\0ScrollbarColor\0ScrollbarThumbColor\0ColorizeControls",
+    "HoverPreviewBackgroundColor\0HoverPreviewEdgeColor\0ScrollbarColor\0ScrollbarThumbColor\0ColorizeControls\0LetterS"
+    "pacing",
     "name shown in the theme picker\0color of text in menus, toolbar, tabs and sidebars\0background color of the "
     "window around the document, the toolbar, the sidebar, the active tab and the scrollbars\0background color of "
     "dialogs and search fields\0background color of the active tab; if empty, the color around the "
@@ -656,9 +658,10 @@ static const StructInfo gThemeInfo = {
     "HotEdgeColor\0background of the overlay scrollbars (Scrollbars = smart or overlay); if empty, the surface the bar "
     "scrolls: the color around the document, or a list's own background\0thumb and arrows of the overlay scrollbars "
     "and lists; if empty, EdgeColor, or DisabledTextColor where EdgeColor is too close to ScrollbarColor\0if true, "
-    "apply the theme colors to Windows controls and window areas too",
+    "apply the theme colors to Windows controls and window areas too\0Extra space between UI letters, from 0 to 3 "
+    "device-independent pixels.",
     false};
-static_assert(dimof(gThemeFields) == 28);
+static_assert(dimof(gThemeFields) == 29);
 
 static const FieldInfo gTabFileFields[] = {
     {offsetof(TabFile, path), SettingType::String, (intptr_t)""},
@@ -1430,6 +1433,7 @@ static const FieldInfo gTheme_1_Fields[] = {
     {offsetof(Theme, scrollbarColor), SettingType::Color, (intptr_t)""},
     {offsetof(Theme, scrollbarThumbColor), SettingType::Color, (intptr_t)""},
     {offsetof(Theme, colorizeControls), SettingType::Bool, false},
+    {offsetof(Theme, letterSpacing), SettingType::Float, (intptr_t)"0"},
 };
 static const StructInfo gTheme_1_Info = {
     sizeof(Theme),
@@ -1439,7 +1443,8 @@ static const StructInfo gTheme_1_Info = {
     "nkColor\0SelectionBackgroundColor\0SelectionTextColor\0AccentColor\0TextSelectionColor\0SearchMatchColor\0CurrentS"
     "earchMatchColor\0DisabledTextColor\0DarkerTextColor\0HotBackgroundColor\0EdgeColor\0HotEdgeColor\0DisabledEdgeColo"
     "r\0ErrorBackgroundColor\0NotificationBackgroundColor\0NotificationHighlightColor\0NotificationHighlightTextColor\0"
-    "HoverPreviewBackgroundColor\0HoverPreviewEdgeColor\0ScrollbarColor\0ScrollbarThumbColor\0ColorizeControls",
+    "HoverPreviewBackgroundColor\0HoverPreviewEdgeColor\0ScrollbarColor\0ScrollbarThumbColor\0ColorizeControls\0LetterS"
+    "pacing",
     "name shown in the theme picker\0color of text in menus, toolbar, tabs and sidebars\0background color of the "
     "window around the document, the toolbar, the sidebar, the active tab and the scrollbars\0background color of "
     "dialogs and search fields\0background color of the active tab; if empty, the color around the "
@@ -1461,9 +1466,10 @@ static const StructInfo gTheme_1_Info = {
     "HotEdgeColor\0background of the overlay scrollbars (Scrollbars = smart or overlay); if empty, the surface the bar "
     "scrolls: the color around the document, or a list's own background\0thumb and arrows of the overlay scrollbars "
     "and lists; if empty, EdgeColor, or DisabledTextColor where EdgeColor is too close to ScrollbarColor\0if true, "
-    "apply the theme colors to Windows controls and window areas too",
+    "apply the theme colors to Windows controls and window areas too\0Extra space between UI letters, from 0 to 3 "
+    "device-independent pixels.",
     false};
-static_assert(dimof(gTheme_1_Fields) == 28);
+static_assert(dimof(gTheme_1_Fields) == 29);
 
 static const FieldInfo gThemesFields[] = {
     {offsetof(Themes, themes), SettingType::Array, (intptr_t)&gTheme_1_Info},

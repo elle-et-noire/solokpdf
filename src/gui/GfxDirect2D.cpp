@@ -28,7 +28,7 @@
 #undef DrawText
 #endif
 #include <d2d1.h>
-#include <dwrite.h>
+#include <dwrite_1.h>
 
 #include "gui/PlatformFont.h"
 #include "gui/Gfx.h"
@@ -719,21 +719,226 @@ static void SetTextFormatFlags(IDWriteTextFormat* format, IDWriteInlineObject* e
     }
 }
 
-static IDWriteTextLayout* CreateBoldLayout(PlatformFont* font, Str text, int start, int count, u32 flags, float dx,
-                                           float dy) {
-    if (!Direct2DAvailable() || !font || start < 0 || count <= 0 || start > len(text) || count > len(text) - start) {
+static bool SetLetterSpacing(IDWriteTextLayout* layout, WStr text, float spacing) {
+    IDWriteTextLayout1* spaced = nullptr;
+    if (FAILED(layout->QueryInterface(IID_PPV_ARGS(&spaced)))) {
+        return false;
+    }
+    bool ascii = true;
+    for (int i = 0; i < len(text) && ascii; i++) {
+        ascii = text.s[i] < 0x80;
+    }
+    HRESULT hr = S_OK;
+    if (ascii) {
+        hr = spaced->SetCharacterSpacing(0, spacing, 0, {0, (UINT32)len(text)});
+    } else {
+        // Preserve joined text and keep combining marks in their base cluster.
+        auto* clusters = AllocArrayTemp<DWRITE_CLUSTER_METRICS>(len(text));
+        UINT32 count = 0;
+        hr = layout->GetClusterMetrics(clusters, (UINT32)len(text), &count);
+        UINT32 first = 0;
+        UINT32 end = 0;
+        for (UINT32 i = 0; SUCCEEDED(hr) && i < count; i++) {
+            auto& cluster = clusters[i];
+            if (cluster.isRightToLeft || cluster.isNewline) {
+                if (end > first) {
+                    hr = spaced->SetCharacterSpacing(0, spacing, 0, {first, end - first});
+                }
+                first = end + cluster.length;
+            }
+            end += cluster.length;
+        }
+        if (SUCCEEDED(hr) && end > first) {
+            hr = spaced->SetCharacterSpacing(0, spacing, 0, {first, end - first});
+        }
+    }
+    spaced->Release();
+    return SUCCEEDED(hr);
+}
+
+static IDWriteTextLayout* NewTextLayout(PlatformFont* font, Str text, u32 flags, float dx, float dy, float spacing) {
+    if (!font || len(text) == 0 || !Direct2DAvailable()) {
         return nullptr;
     }
     IDWriteInlineObject* ellipsis = nullptr;
-    IDWriteTextFormat* format = GetTextFormat(font, &ellipsis);
-    if (!format) return nullptr;
+    auto* format = GetTextFormat(font, &ellipsis);
+    if (!format) {
+        return nullptr;
+    }
     SetTextFormatFlags(format, ellipsis, flags);
-    TempWStr before = ToWStrTemp(Str(text.s, start));
-    TempWStr bold = ToWStrTemp(Str(text.s + start, count));
-    TempWStr whole = ToWStrTemp(text);
+    WStr wide = ToWStrTemp(text);
     IDWriteTextLayout* layout = nullptr;
-    HRESULT hr = gDWriteFactory->CreateTextLayout(whole.s, (UINT32)len(whole), format, dx, dy, &layout);
-    if (FAILED(hr) || !layout) return nullptr;
+    if (FAILED(gDWriteFactory->CreateTextLayout(wide.s, (UINT32)len(wide), format, dx, dy, &layout))) {
+        return nullptr;
+    }
+    if (spacing > 0 && !SetLetterSpacing(layout, wide, spacing)) {
+        layout->Release();
+        return nullptr;
+    }
+    if (spacing > 0 && (flags & gfxTextPathEllipsis) && ellipsis) {
+        DWRITE_TRIMMING trimming{DWRITE_TRIMMING_GRANULARITY_CHARACTER, L'\\', 1};
+        layout->SetTrimming(&trimming, ellipsis);
+    }
+    return layout;
+}
+
+bool DrawSpacedText(Gfx* gfx, Str text, Rect rect, u32 flags, PlatformFont* font, Color col) {
+    if (gfx->letterSpacingPx <= 0 || rect.IsEmpty()) {
+        return false;
+    }
+    auto* layout = NewTextLayout(font, text, flags, (float)rect.dx, (float)rect.dy, gfx->letterSpacingPx);
+    if (!layout) {
+        return false;
+    }
+    Rect clip;
+    if (!(flags & gfxTextNoClip) && (flags & (gfxTextEllipsis | gfxTextPathEllipsis | gfxTextWrap))) {
+        clip = rect;
+    }
+    bool drawn = gfx->DrawDWrite(layout, text, rect, clip, flags, font, col);
+    layout->Release();
+    return drawn;
+}
+
+struct DWriteTextLine {
+    IDWriteTextLayout* layout;
+    Str text;
+    Rect rect;
+    Rect clip;
+    u32 flags;
+    PlatformFont* font;
+    Color color;
+};
+
+struct DWriteTextBatch {
+    Vec<DWriteTextLine> lines;
+    Rect bounds;
+};
+
+bool QueueDWriteText(DWriteTextBatch*& batch, IDWriteTextLayout* layout, Str text, Rect rect, Rect clip, u32 flags,
+                     PlatformFont* font, Color color) {
+    DWRITE_OVERHANG_METRICS ink{};
+    if (FAILED(layout->GetOverhangMetrics(&ink))) {
+        return false;
+    }
+    // Include a pixel on each side for hinting.
+    int left = rect.x - (int)ceilf(ink.left) - 1;
+    int top = rect.y - (int)ceilf(ink.top) - 1;
+    int right = rect.Right() + (int)ceilf(ink.right) + 1;
+    int bottom = rect.Bottom() + (int)ceilf(ink.bottom) + 1;
+    Rect visible = Rect(left, top, std::max(0, right - left), std::max(0, bottom - top)).Intersect(clip);
+    if (visible.IsEmpty()) {
+        return true;
+    }
+    if (!batch) {
+        batch = new DWriteTextBatch;
+    }
+    batch->bounds = batch->bounds.IsEmpty() ? visible : batch->bounds.Union(visible);
+    layout->AddRef();
+    VecAppend(batch->lines, DWriteTextLine{layout, str::Dup(text), rect, visible, flags, font, color});
+    return true;
+}
+
+bool DWriteTextOverlaps(DWriteTextBatch* batch, Rect rect) {
+    if (!batch || rect.Intersect(batch->bounds).IsEmpty()) {
+        return false;
+    }
+    for (auto& line : batch->lines) {
+        if (!rect.Intersect(line.clip).IsEmpty()) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool PaintDWriteBatch(DWriteTextBatch* batch, HDC hdc) {
+    Size surface = HdcSurfaceSize(hdc);
+    Rect bounds = batch->bounds.Intersect({0, 0, surface.dx, surface.dy});
+    if (bounds.IsEmpty()) {
+        return true;
+    }
+
+    static ID2D1DCRenderTarget* target = nullptr;
+    static ID2D1SolidColorBrush* brush = nullptr;
+    if (!target) {
+        target = D2DCreateDcTarget();
+    }
+    if (!target) {
+        return false;
+    }
+    RECT rc{bounds.x, bounds.y, bounds.Right(), bounds.Bottom()};
+    HRESULT hr = target->BindDC(hdc, &rc);
+    if (SUCCEEDED(hr) && !brush) {
+        hr = target->CreateSolidColorBrush(D2D1::ColorF(0.f, 0.f, 0.f), &brush);
+    }
+    if (SUCCEEDED(hr)) {
+        target->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE);
+        target->BeginDraw();
+        for (auto& line : batch->lines) {
+            const auto& clip = line.clip;
+            target->PushAxisAlignedClip(
+                D2D1::RectF((float)(clip.x - bounds.x), (float)(clip.y - bounds.y), (float)(clip.Right() - bounds.x),
+                            (float)(clip.Bottom() - bounds.y)),
+                D2D1_ANTIALIAS_MODE_ALIASED);
+            brush->SetColor(ToD2DColor(line.color));
+            target->DrawTextLayout(D2D1::Point2F((float)(line.rect.x - bounds.x), (float)(line.rect.y - bounds.y)),
+                                   line.layout, brush);
+            target->PopAxisAlignedClip();
+        }
+        hr = target->EndDraw();
+    }
+    if (FAILED(hr)) {
+        if (brush) {
+            brush->Release();
+            brush = nullptr;
+        }
+        target->Release();
+        target = nullptr;
+    }
+    return SUCCEEDED(hr);
+}
+
+void FinishDWriteText(GfxGdiplus* gfx, DWriteTextBatch* batch, bool drawn) {
+    float spacing = gfx->letterSpacingPx;
+    gfx->letterSpacingPx = 0;
+    for (auto& line : batch->lines) {
+        if (!drawn) {
+            gfx->PushClip(line.clip);
+            gfx->DrawText(line.text, line.rect, line.flags, line.font, line.color);
+            gfx->PopClip();
+        }
+        str::Free(line.text);
+        line.layout->Release();
+    }
+    gfx->letterSpacingPx = spacing;
+    delete batch;
+}
+
+bool GfxDirect2D::DrawDWrite(IDWriteTextLayout* layout, Str, Rect rect, Rect clip, u32, PlatformFont*, Color color) {
+    auto* brush = GetBrush(color == kColorUnset ? textColor : color);
+    if (!brush) {
+        return false;
+    }
+    if (!clip.IsEmpty()) {
+        PushClip(clip);
+    }
+    target->DrawTextLayout(D2D1::Point2F((float)rect.x, (float)rect.y), layout, brush);
+    if (!clip.IsEmpty()) {
+        PopClip();
+    }
+    return true;
+}
+
+static IDWriteTextLayout* CreateBoldLayout(PlatformFont* font, Str text, int start, int count, u32 flags, float dx,
+                                           float dy, float spacing) {
+    if (start < 0 || count <= 0 || start > len(text) || count > len(text) - start) {
+        return nullptr;
+    }
+    auto* layout = NewTextLayout(font, text, flags, dx, dy, spacing);
+    if (!layout) {
+        return nullptr;
+    }
+    WStr before = ToWStrTemp(Str(text.s, start));
+    WStr bold = ToWStrTemp(Str(text.s + start, count));
     DWRITE_TEXT_RANGE range{(UINT32)len(before), (UINT32)len(bold)};
     if (FAILED(layout->SetFontWeight(DWRITE_FONT_WEIGHT_BOLD, range))) {
         layout->Release();
@@ -743,7 +948,8 @@ static IDWriteTextLayout* CreateBoldLayout(PlatformFont* font, Str text, int sta
 }
 
 Size D2DMeasureBoldText(PlatformFont* font, Str text, int start, int count) {
-    IDWriteTextLayout* layout = CreateBoldLayout(font, text, start, count, gfxTextSingleLine, 1e6f, 1e6f);
+    IDWriteTextLayout* layout =
+        CreateBoldLayout(font, text, start, count, gfxTextSingleLine, 1e6f, 1e6f, GfxCurrentLetterSpacing());
     if (!layout) return {};
     DWRITE_TEXT_METRICS metrics{};
     HRESULT hr = layout->GetMetrics(&metrics);
@@ -754,8 +960,13 @@ Size D2DMeasureBoldText(PlatformFont* font, Str text, int start, int count) {
 
 bool D2DDrawBoldText(Gfx* gfx, Str text, Rect rect, Rect clip, u32 flags, PlatformFont* font, int start, int count,
                      Color color, Color bg) {
-    IDWriteTextLayout* layout = CreateBoldLayout(font, text, start, count, flags, (float)rect.dx, (float)rect.dy);
+    IDWriteTextLayout* layout =
+        CreateBoldLayout(font, text, start, count, flags, (float)rect.dx, (float)rect.dy, gfx->letterSpacingPx);
     if (!layout) return false;
+    if (gfx->letterSpacingPx > 0 && gfx->DrawDWrite(layout, text, rect, clip, flags, font, color)) {
+        layout->Release();
+        return true;
+    }
     DWRITE_OVERHANG_METRICS overhang{};
     layout->GetOverhangMetrics(&overhang);
     int extraLeft = (int)ceilf(std::clamp(overhang.left, 0.0f, (float)clip.dx));
@@ -808,6 +1019,9 @@ void GfxDirect2D::DrawText(Str s, const Rect& r, u32 flags, PlatformFont* font, 
     if (!target || r.IsEmpty() || len(s) == 0) {
         return;
     }
+    if (DrawSpacedText(this, s, r, flags, font, col)) {
+        return;
+    }
     IDWriteInlineObject* ellipsis = nullptr;
     IDWriteTextFormat* format = GetTextFormat(font, &ellipsis);
     if (!format) {
@@ -849,21 +1063,11 @@ void GfxDirect2D::DrawTextAt(Str s, Point pos, u32 flags, PlatformFont* font, Co
 }
 
 // no render target needed, so callers that only lay text out can use it
-Size D2DMeasureText(PlatformFont* font, Str s, int wrapWidth, TextMeasure m) {
-    if (len(s) == 0 || !gDWriteFactory) {
-        return {};
-    }
-    IDWriteInlineObject* ellipsis = nullptr;
-    IDWriteTextFormat* format = GetTextFormat(font, &ellipsis);
-    if (!format) {
-        return {};
-    }
-    SetTextFormatFlags(format, ellipsis, wrapWidth > 0 ? gfxTextWrap : gfxTextSingleLine);
-    TempWStr ws = ToWStrTemp(s);
-    IDWriteTextLayout* layout = nullptr;
+Size D2DMeasureText(PlatformFont* font, Str s, int wrapWidth, TextMeasure m, float spacing) {
     float width = wrapWidth > 0 ? (float)wrapWidth : 1e6f;
-    HRESULT hr = gDWriteFactory->CreateTextLayout(ws.s, (UINT32)len(ws), format, width, 1e6f, &layout);
-    if (FAILED(hr) || !layout) {
+    u32 flags = wrapWidth > 0 ? gfxTextWrap : gfxTextSingleLine;
+    auto* layout = NewTextLayout(font, s, flags, width, 1e6f, spacing);
+    if (!layout) {
         return {};
     }
     DWRITE_TEXT_METRICS tm{};
@@ -876,11 +1080,11 @@ Size D2DMeasureText(PlatformFont* font, Str s, int wrapWidth, TextMeasure m) {
 }
 
 Size GfxDirect2D::MeasureText(Str s, PlatformFont* font) {
-    return D2DMeasureText(font, s);
+    return D2DMeasureText(font, s, 0, TextMeasure::Fit, letterSpacingPx);
 }
 
 int GfxDirect2D::MeasureWrappedHeight(Str s, PlatformFont* font, int width) {
-    return D2DMeasureText(font, s, width).dy;
+    return D2DMeasureText(font, s, width, TextMeasure::Fit, letterSpacingPx).dy;
 }
 
 // d2d wants 32bpp premultiplied BGRA; a Pixmap can be several other things.

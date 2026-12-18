@@ -33,7 +33,7 @@ Choose **Follow Windows** (`Theme = System`). SolokPDF switches between the ligh
 
 ## Make your own theme
 
-Open **Settings → Appearance → Themes → Edit Themes...** to copy the current theme. Enter a new name and adjust the canvas, accent and text colors using `#RRGGBB`. The preview also shows the UI font, font size, chat line spacing and compact list options. Font size and chat spacing take `0` for the default, or `9`–`96` pixels and `1`–`3` times the normal line height, respectively.
+Open **Settings → Appearance → Themes → Edit Themes...** to copy the current theme. Enter a new name and adjust the canvas, accent and text colors using `#RRGGBB`. Set **Letter Spacing** to add space between letters in app-drawn text, AI Chat and the manual. Enter `0` for the default or a value up to `3` in device-independent pixels. The preview also shows the UI font, font size, chat line spacing and compact list options. Font size and chat spacing take `0` for the default, or `9`–`96` pixels and `1`–`3` times the normal line height, respectively.
 
 Use **Apply Theme Colors** and **Apply Display Settings** to choose what **Apply** saves. **Cancel** discards the draft. **Export...** saves the draft as a versioned `.soloktheme` file. **Import...** opens it in the editor for review. If the name is taken, give the theme a new one before applying its colors.
 
@@ -46,11 +46,12 @@ Themes [
         TextColor = #d0d0d0
         BackgroundColor = #1e1e1e
         AccentColor = #4c9ee8
+        LetterSpacing = 0.6
     ]
 ]
 ```
 
-Then pick it like a built-in theme. Most colors you leave out are derived from the others.
+Then pick it like a built-in theme. Most colors you leave out are derived from the others. `LetterSpacing` follows the selected theme.
 
 | Key                                                                 | Colors                                                                     |
 | ------------------------------------------------------------------- | -------------------------------------------------------------------------- |

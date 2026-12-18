@@ -33,6 +33,7 @@ bool SaveThemeDraft(Str path, const ThemeDraft& draft);
 bool ApplyThemeDraft(const ThemeDraft& draft, ThemeParts parts, Str& error);
 bool ParseThemeUiSize(Str text, int& size);
 bool ParseThemeChatSpacing(Str text, float& spacing);
+bool ParseThemeLetterSpacing(Str text, float& spacing);
 bool IsThemeEditorText(Str text);
 bool IsThemeEditorRgb(Str text);
 

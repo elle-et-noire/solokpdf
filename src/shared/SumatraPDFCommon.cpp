@@ -2206,8 +2206,10 @@ static Str ManualAppScheme() {
 static TempStr ManualAppColorsCssTemp() {
     TempStr bg = SerializeColorTemp(ThemeWindowBackgroundColor());
     TempStr fg = SerializeColorTemp(ThemeWindowTextColor());
-    return fmt("html[data-theme-pref='system']{--bg-primary:%s;--bg-elevated:%s;--text-primary:%s;--link-color:%s}", bg,
-               bg, fg, fg);
+    float spacing = ThemeLetterSpacing();
+    Str tracking = spacing > 0 ? fmt("html{letter-spacing:%gpx}", spacing) : Str();
+    return fmt("html[data-theme-pref='system']{--bg-primary:%s;--bg-elevated:%s;--text-primary:%s;--link-color:%s}%s",
+               bg, bg, fg, fg, tracking);
 }
 
 // The manual's theme switch (docs/theme.js) has a third option that follows the

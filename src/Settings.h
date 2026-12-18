@@ -215,6 +215,9 @@ struct Theme {
     // if true, apply the theme colors to Windows controls and window areas
     // too
     bool colorizeControls;
+    // Extra space between UI letters, from 0 to 3 device-independent
+    // pixels.
+    float letterSpacing;
 };
 
 // documents that belong to this tab group
