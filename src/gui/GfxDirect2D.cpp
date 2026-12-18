@@ -782,8 +782,8 @@ static IDWriteTextLayout* NewTextLayout(PlatformFont* font, Str text, u32 flags,
     return layout;
 }
 
-bool DrawSpacedText(Gfx* gfx, Str text, Rect rect, u32 flags, PlatformFont* font, Color col) {
-    if (gfx->letterSpacingPx <= 0 || rect.IsEmpty()) {
+bool DrawDWriteText(Gfx* gfx, Str text, Rect rect, u32 flags, PlatformFont* font, Color col) {
+    if (!gfx->WantsDWriteText() || rect.IsEmpty()) {
         return false;
     }
     auto* layout = NewTextLayout(font, text, flags, (float)rect.dx, (float)rect.dy, gfx->letterSpacingPx);
@@ -899,7 +899,9 @@ bool PaintDWriteBatch(DWriteTextBatch* batch, HDC hdc) {
 
 void FinishDWriteText(GfxGdiplus* gfx, DWriteTextBatch* batch, bool drawn) {
     float spacing = gfx->letterSpacingPx;
+    GfxTextLayout textLayout = gfx->textLayout;
     gfx->letterSpacingPx = 0;
+    gfx->textLayout = GfxTextLayout::Default;
     for (auto& line : batch->lines) {
         if (!drawn) {
             gfx->PushClip(line.clip);
@@ -910,6 +912,7 @@ void FinishDWriteText(GfxGdiplus* gfx, DWriteTextBatch* batch, bool drawn) {
         line.layout->Release();
     }
     gfx->letterSpacingPx = spacing;
+    gfx->textLayout = textLayout;
     delete batch;
 }
 
@@ -1019,7 +1022,7 @@ void GfxDirect2D::DrawText(Str s, const Rect& r, u32 flags, PlatformFont* font, 
     if (!target || r.IsEmpty() || len(s) == 0) {
         return;
     }
-    if (DrawSpacedText(this, s, r, flags, font, col)) {
+    if (DrawDWriteText(this, s, r, flags, font, col)) {
         return;
     }
     IDWriteInlineObject* ellipsis = nullptr;

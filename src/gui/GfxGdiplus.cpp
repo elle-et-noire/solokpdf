@@ -49,7 +49,7 @@ GfxGdiplus::~GfxGdiplus() {
 }
 
 bool GfxGdiplus::UsesDWriteText() {
-    if (letterSpacingPx <= 0) {
+    if (!WantsDWriteText()) {
         return false;
     }
     if (!checkedDWrite) {
@@ -60,16 +60,24 @@ bool GfxGdiplus::UsesDWriteText() {
     return canDrawDWrite;
 }
 
+bool GfxGdiplus::VisibleClip(Rect& bounds) {
+    Gdiplus::Rect visible;
+    if (gfx->GetVisibleClipBounds(&visible) != Gdiplus::Ok) {
+        return false;
+    }
+    bounds = {visible.X, visible.Y, visible.Width, visible.Height};
+    return true;
+}
+
 bool GfxGdiplus::DrawDWrite(IDWriteTextLayout* layout, Str text, Rect rect, Rect clip, u32 flags, PlatformFont* font,
                             Color color) {
     if (!UsesDWriteText()) {
         return false;
     }
-    Gdiplus::Rect visible;
-    if (gfx->GetVisibleClipBounds(&visible) != Gdiplus::Ok) {
+    Rect bounds;
+    if (!VisibleClip(bounds)) {
         return false;
     }
-    Rect bounds{visible.X, visible.Y, visible.Width, visible.Height};
     if (!clip.IsEmpty()) {
         bounds = bounds.Intersect(clip);
     }
@@ -376,10 +384,9 @@ void GfxGdiplus::DrawText(Str s, const Rect& r, u32 flags, PlatformFont* font, C
     if (r.IsEmpty() || len(s) == 0) {
         return;
     }
-    if (UsesDWriteText() && DrawSpacedText(this, s, r, flags, font, col)) {
+    if (UsesDWriteText() && DrawDWriteText(this, s, r, flags, font, col)) {
         return;
     }
-    FlushText();
     bool ownsFont = false;
     Gdiplus::Font* f = GetGdiplusFont(font, &ownsFont);
     if (!f) {
@@ -407,6 +414,14 @@ void GfxGdiplus::DrawText(Str s, const Rect& r, u32 flags, PlatformFont* font, C
     }
 
     SolidBrush br(ToGdipColor(col == kColorUnset ? textColor : col));
+    if (textBatch) {
+        Rect bounds = r;
+        if (!(sf.GetFormatFlags() & Gdiplus::StringFormatFlagsNoClip) || VisibleClip(bounds)) {
+            FlushTextOver(bounds);
+        } else {
+            FlushText();
+        }
+    }
     gfx->DrawString(ws.s, ws.len, f, ToGdipRectF(r), &sf, &br);
     if (ownsFont) {
         delete f;
@@ -420,7 +435,7 @@ void GfxGdiplus::DrawTextAt(Str s, Point pos, u32 flags, PlatformFont* font, Col
     constexpr int kUnbounded = 1 << 16;
     Rect r{pos.x, pos.y, kUnbounded, kUnbounded};
     u32 fl = (flags & gfxTextRtl) | gfxTextSingleLine | gfxTextNoClip;
-    if (UsesDWriteText() && DrawSpacedText(this, s, r, fl, font, col)) {
+    if (UsesDWriteText() && DrawDWriteText(this, s, r, fl, font, col)) {
         return;
     }
     FlushText();

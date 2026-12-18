@@ -81,9 +81,17 @@ struct DWriteTextBatch;
 void SetGfxLetterSpacing(float);
 float GfxLetterSpacingPx(float);
 
+enum class GfxTextLayout {
+    Default,
+    DirectWrite
+};
+
 struct Gfx {
     Gfx();
     float letterSpacingPx = 0;
+    GfxTextLayout textLayout = GfxTextLayout::Default;
+
+    bool WantsDWriteText() const { return textLayout == GfxTextLayout::DirectWrite || letterSpacingPx > 0; }
     virtual ~Gfx();
     HDC doubleBufferTarget = nullptr;
     HDC doubleBufferSource = nullptr;
@@ -223,6 +231,7 @@ struct GfxGdiplus : Gfx {
     bool DrawDWrite(IDWriteTextLayout*, Str, Rect, Rect, u32, PlatformFont*, Color) override;
     void FlushText();
     void FlushTextOver(Rect);
+    bool VisibleClip(Rect&);
 };
 
 struct ID2D1DCRenderTarget;
@@ -281,7 +290,7 @@ Size MeasureLabel(PlatformFont*, Str);
 extern StrVec gGdiplusTrimmed;
 Size D2DMeasureText(PlatformFont*, Str, int wrapWidth = 0, TextMeasure = TextMeasure::Fit, float spacing = 0);
 float GfxCurrentLetterSpacing();
-bool DrawSpacedText(Gfx*, Str, Rect, u32, PlatformFont*, Color);
+bool DrawDWriteText(Gfx*, Str, Rect, u32, PlatformFont*, Color);
 bool QueueDWriteText(DWriteTextBatch*&, IDWriteTextLayout*, Str, Rect, Rect, u32, PlatformFont*, Color);
 bool DWriteTextOverlaps(DWriteTextBatch*, Rect);
 bool PaintDWriteBatch(DWriteTextBatch*, HDC);

@@ -1924,14 +1924,13 @@ static Color HomeEntryMutedColor(Color fill, bool isSelected) {
 // during layout: measuring every history entry made layout (and so scrolling)
 // slow, and measuring only the rows visible at layout time meant rows scrolled
 // into view later never got a directory.
-static void MeasureHomeListRowText(Gfx* gfx, ThumbnailLayout& thumb, PlatformFont* font, bool isRtl) {
+static void MeasureHomeListRowText(Gfx* gfx, ThumbnailLayout& thumb, Str fileName, PlatformFont* font, bool isRtl) {
     if (thumb.listTextMeasured) {
         return;
     }
     thumb.listTextMeasured = true;
 
     Rect rcFileName = thumb.rcListFileName;
-    TempStr fileName = path::GetBaseNameTemp(thumb.fs->filePath);
     int nameDx = gfx->MeasureText(fileName, font).dx + DpiScale(4);
     int minPathDx = DpiScale(80);
     if (nameDx + kHomeListRowGapDx + minPathDx > rcFileName.dx) {
@@ -1963,7 +1962,6 @@ static void DrawHomeListRow(Gfx* gfx, ThumbnailLayout& thumb, const StrVec& filt
                             PlatformFont* fontText, Color backgroundColor, bool isRtl, bool isSelected) {
     FileState* fs = thumb.fs;
     Rect row = thumb.rcListRow;
-    MeasureHomeListRowText(gfx, thumb, fontText, isRtl);
     if (isSelected) {
         DrawHomeSelectionOutline(gfx, HomeSelectionOutlineRect(thumb), 4);
     }
@@ -1986,8 +1984,24 @@ static void DrawHomeListRow(Gfx* gfx, ThumbnailLayout& thumb, const StrVec& filt
     TempStr fileName = path::GetBaseNameTemp(path);
     u32 nameFmt = gfxTextEllipsis | gfxTextVCenter | (isRtl ? gfxTextRight : gfxTextLeft);
     Color textCol = HomeEntryTextColor(backgroundColor, isSelected);
-    DrawMaybeHighlightedText(gfx, thumb.rcListFileName, fileName, filterWords, highlighted, backgroundColor, isRtl,
-                             false, nameFmt, fontText, textCol);
+    {
+        GfxTextLayout textLayout = gfx->textLayout;
+        gfx->textLayout = GfxTextLayout::DirectWrite;
+        defer {
+            gfx->textLayout = textLayout;
+        };
+        MeasureHomeListRowText(gfx, thumb, fileName, fontText, isRtl);
+        DrawMaybeHighlightedText(gfx, thumb.rcListFileName, fileName, filterWords, highlighted, backgroundColor, isRtl,
+                                 false, nameFmt, fontText, textCol);
+    }
+
+    // Clip the other columns to their side of the name so their drawing can share a paint with it.
+    int metaLeft = isRtl ? row.x : thumb.rcListFileName.Right();
+    int metaRight = isRtl ? thumb.rcListFileName.x : row.Right();
+    gfx->PushClip({metaLeft, row.y, metaRight - metaLeft, row.dy});
+    defer {
+        gfx->PopClip();
+    };
 
     // directory path, right-aligned and muted, in the space the file name doesn't need.
     // Must use DrawTextW: dirPath is UTF-8; DrawTextA treated it as the system ANSI

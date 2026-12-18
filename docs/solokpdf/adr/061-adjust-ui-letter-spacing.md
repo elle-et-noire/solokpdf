@@ -10,11 +10,13 @@ date: "2026-12-17"
 
 同じフォントを指定しても、SolokPDF のファイル名は Obsidian より詰まって見えると所有者が報告した。SolokPDF の UI は自前で描く文字と、Windows が描く編集欄やポップアップを含む。所有者はファイル名だけでなくアプリ全体の字間を調整したい。
 
-Home のファイル名とタブは既定で GDI+ の `DrawString` を使う。同じフォントとサイズでも、DirectWrite に切り替えると字形の間に見える隙間が変わる。文字列の幅に現れる差は小さい。
+比較開始時は、Home のファイル名とタブを GDI+ の `DrawString` で描いていた。同じフォントとサイズでも、DirectWrite に切り替えると字形の間に見える隙間が変わる。文字列の幅に現れる差は小さい。
 
 ## 決定
 
-テーマの `LetterSpacing` は 0〜3 DIP の追加字間を指定する。既定値の 0 は従来の描画を使う。Home、タブ、ツールバー、サイドバー、設定画面では、文字の計測と描画に同じ DirectWrite 組版を使う。GDI+ の描画順を保ち、重ならない文字はまとめて背景に重ねる。右から左へ読む文字のまとまりは既定の間隔を使い、字形の接続を保つ。
+Home 一覧のファイル名は、追加字間が 0 でも DirectWrite で計測して描く。隣の列とクリップを分け、背景と検索の強調表示を保つ。
+
+テーマの `LetterSpacing` は 0〜3 DIP の追加字間を指定する。既定値は 0。字間を設定すると、Home、タブ、ツールバー、サイドバー、設定画面では、文字の計測と描画に同じ DirectWrite 組版を使う。GDI+ の描画順を保ち、重ならない文字はまとめて背景に重ねる。右から左へ読む文字のまとまりは既定の間隔を使い、字形の接続を保つ。
 
 AI Chat とマニュアルの WebView では CSS の `letter-spacing` を使う。標準の編集欄とメニューは Windows が描く。
 
@@ -46,5 +48,6 @@ Obsidian のテーマやスニペットも CSS の `letter-spacing` を指定で
 - 2026-12-18 に GDI+ を使う Debug 版で、Home とタブのファイル名だけを DirectWrite で描く試作を比較した。字間は 0 と +0.6 DIP を使い、同じ組版方式で幅も計測した。90 件の履歴を使った描画時間と画像の比較条件は、この検証を記録したコミットに記載した。 [既存の文字合成 `D2DDrawBoldText`](../../../src/gui/GfxDirect2D.cpp)
 - 2026-12-18 に Home とタブのファイル名を +0.6 DIP で一括描画する二つの試作を確認した。選択枠のピクセル比較、狭い窓の省略表示、90 件の履歴を使った描画時間とメモリは、この検証を記録したコミットに記載した。 [GDI+ の HDC 取得](https://learn.microsoft.com/en-us/windows/win32/api/gdiplusgraphics/nf-gdiplusgraphics-graphics-gethdc) · [Direct2D の透過描画](https://learn.microsoft.com/en-us/windows/win32/direct2d/supported-pixel-formats-and-alpha-modes)
 - 2026-12-18 にテーマの字間設定を採用した。計測条件と結果は実装コミットに記載した。 [共通の文字組版](../../../src/gui/GfxDirect2D.cpp) · [GDI+ の描画順](../../../src/gui/GfxGdiplus.cpp)
+- 2026-12-18 に Home 一覧のファイル名を DirectWrite に切り替えた。追加字間 0 での 96・120・144 DPI の比較結果は実装コミットに記載した。 [Home 一覧の描画](../../../src/HomePage.cpp)
 - [DirectWrite の字間調整](https://learn.microsoft.com/en-us/windows/win32/directwrite/justification--kerning--and-spacing) · [GDI の複雑な文字体系への対応](https://learn.microsoft.com/en-us/windows/win32/gdi/complex-scripts) · [Windows の編集コントロール](https://learn.microsoft.com/en-us/windows/win32/controls/about-edit-controls)
 - [Obsidian の UI スタイルと CSS 変数](https://docs.obsidian.md/css/about) · [公式の文字組み変数一覧](https://github.com/obsidianmd/obsidian-developer-docs/blob/main/en/Reference/CSS%20variables/Foundations/Typography.md) · [CSS の `letter-spacing`](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/letter-spacing)
