@@ -1237,7 +1237,7 @@ static void EnsureHomeSearchCreated(MainWindow* win) {
     }
     Edit::CreateArgs args;
     args.parent = win->hwndCanvas;
-    args.font = GetAppBiggerFontForDpi(win->frameDpi);
+    args.font = GetHomeSearchFontForDpi(win->frameDpi);
     // the home page draws the box around it, so the edit has no border of its own
     auto* e = new HomeSearchEdit();
     e->win = win;
@@ -1296,7 +1296,7 @@ void HomePageOnDpiChanged(MainWindow* win, int dpi) {
         return;
     }
     if (win->homeSearch) {
-        win->homeSearch->SetFont(GetAppBiggerFontForDpi(dpi));
+        win->homeSearch->SetFont(GetHomeSearchFontForDpi(dpi));
         int margin = DpiScaleByDpi(dpi, 6);
         EditSetMargins(win->homeSearch, margin, margin);
     }
@@ -1613,7 +1613,7 @@ static void LayoutHomePage(HomePageLayout& l, const Vec<FileState*>& fileStates,
     l.freqRead = hdr;
 
     int dpi = win->frameDpi;
-    int searchTextDy = PlatformFontMeasureText(GetAppBiggerFontForDpi(dpi), StrL("Mg")).dy;
+    int searchTextDy = PlatformFontMeasureText(GetHomeSearchFontForDpi(dpi), StrL("Mg")).dy;
     int searchEditDy = std::max(DpiScaleByDpi(dpi, kSearchMinDy), searchTextDy + DpiScaleByDpi(dpi, 8));
     int searchThumbsGap = DpiScale(kSearchThumbnailsGapY);
     int borderDy = searchEditDy + 2; // 1px border on each side

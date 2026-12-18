@@ -16,6 +16,8 @@ date: "2026-12-17"
 
 Home 一覧のファイル名は、追加字間が 0 でも DirectWrite で計測して描く。隣の列とクリップを分け、背景と検索の強調表示を保つ。
 
+Home 検索、タブ、サイドバーのツリーは、役割に応じて既定の文字サイズに下限を設ける。下限は DPI に追従し、明示的なフォントサイズ指定を優先する。
+
 テーマの `LetterSpacing` は 0〜3 DIP の追加字間を指定する。既定値は 0。字間を設定すると、Home、タブ、ツールバー、サイドバー、設定画面では、文字の計測と描画に同じ DirectWrite 組版を使う。GDI+ の描画順を保ち、重ならない文字はまとめて背景に重ねる。右から左へ読む文字のまとまりは既定の間隔を使い、字形の接続を保つ。
 
 AI Chat とマニュアルの WebView では CSS の `letter-spacing` を使う。標準の編集欄とメニューは Windows が描く。
@@ -50,5 +52,6 @@ Obsidian のテーマやスニペットも CSS の `letter-spacing` を指定で
 - 2026-12-18 にテーマの字間設定を採用した。計測条件と結果は実装コミットに記載した。 [共通の文字組版](../../../src/gui/GfxDirect2D.cpp) · [GDI+ の描画順](../../../src/gui/GfxGdiplus.cpp)
 - 2026-12-18 に Home 一覧のファイル名を DirectWrite に切り替えた。追加字間 0 での 96・120・144 DPI の比較結果は実装コミットに記載した。 [Home 一覧の描画](../../../src/HomePage.cpp)
 - 2026-12-18 に AI Chat の入力文字を本文向けのサイズにし、Home と AI Chat の入力案内に背景に応じた文字色を使うようにした。複数行の入力案内はアプリが描く。 [AI Chat の入力欄](../../../src/AIChatPanel.cpp) · [入力案内の描画](../../../src/gui/win/Edit.cpp) · [Windows の文字組み](https://learn.microsoft.com/en-us/windows/apps/design/style/typography) · [複数行 Edit の入力案内に関する制約](https://learn.microsoft.com/en-us/windows/win32/controls/em-setcuebanner)
+- 2026-12-18 に Home 検索、タブ、目次の既定文字を 96・120・144 DPI で比較した。目次の長い見出しは折り返し行が増える。 [画面ごとのフォント下限](../../../src/shared/AppSettings.cpp) · [タブの高さとフォント](../../../src/Tabs.cpp) · [Home 検索の配置](../../../src/HomePage.cpp)
 - [DirectWrite の字間調整](https://learn.microsoft.com/en-us/windows/win32/directwrite/justification--kerning--and-spacing) · [GDI の複雑な文字体系への対応](https://learn.microsoft.com/en-us/windows/win32/gdi/complex-scripts) · [Windows の編集コントロール](https://learn.microsoft.com/en-us/windows/win32/controls/about-edit-controls)
 - [Obsidian の UI スタイルと CSS 変数](https://docs.obsidian.md/css/about) · [公式の文字組み変数一覧](https://github.com/obsidianmd/obsidian-developer-docs/blob/main/en/Reference/CSS%20variables/Foundations/Typography.md) · [CSS の `letter-spacing`](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/letter-spacing)

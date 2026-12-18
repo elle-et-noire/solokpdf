@@ -198,6 +198,7 @@ struct UiFontsAtDpi {
     int dpi = 0;
     PlatformFont* appFont = nullptr;
     PlatformFont* biggerAppFont = nullptr;
+    PlatformFont* homeSearchFont = nullptr;
     PlatformFont* appMenuFont = nullptr;
     PlatformFont* sidebarLabelFont = nullptr;
     PlatformFont* treeFontEx[4] = {nullptr, nullptr, nullptr, nullptr};
@@ -1251,6 +1252,21 @@ PlatformFont* GetAppFont() {
     return GetAppFontForDpi(DpiGet());
 }
 
+static int NavFontSize(int dpi) {
+    int size = GetAppFontSizeForDpi(dpi);
+#if defined(SOLOKPDF_PDFIUM)
+    if (IsAppFontSizeDefault()) {
+        constexpr int kMinNavFontDip = 13;
+        size = std::max(size, DpiScaleByDpi(dpi, kMinNavFontDip));
+    }
+#endif
+    return size;
+}
+
+PlatformFont* GetAppTabFontForDpi(int dpi) {
+    return GetUserGuiFont(UiFontName({}), NavFontSize(dpi));
+}
+
 constexpr int kMinBiggerFontSize = 14;
 
 // if user provided font size, we use that
@@ -1278,6 +1294,21 @@ PlatformFont* GetAppBiggerFont() {
     return GetAppBiggerFontForDpi(DpiGet());
 }
 
+PlatformFont* GetHomeSearchFontForDpi(int dpi) {
+#if defined(SOLOKPDF_PDFIUM)
+    if (IsAppFontSizeDefault()) {
+        auto* fonts = GetUiFontsAtDpi(dpi);
+        if (!fonts->homeSearchFont) {
+            constexpr int kMinSearchFontDip = 15;
+            int size = std::max(GetAppBiggerFontSizeForDpi(dpi), DpiScaleByDpi(dpi, kMinSearchFontDip));
+            fonts->homeSearchFont = GetUserGuiFont(UiFontName({}), size);
+        }
+        return fonts->homeSearchFont;
+    }
+#endif
+    return GetAppBiggerFontForDpi(dpi);
+}
+
 PlatformFont* GetAnnotPopupFontForDpi(int dpi) {
     int fntSize = GetAnnotPopupFontSize();
     if (fntSize == 0) {
@@ -1294,10 +1325,7 @@ PlatformFont* GetAppTreeFontExForDpi(int dpi, bool bold, bool italic) {
     }
     int fntSize = gSettings->treeFontSize;
     if (fntSize < kMinFontSize) {
-        fntSize = gSettings->uIFontSize;
-    }
-    if (fntSize < kMinFontSize) {
-        fntSize = GetAppMenuFontSizeForDpi(dpi);
+        fntSize = NavFontSize(dpi);
     }
     // automatic: the interface font
     Str fntNameUser = gSettings->treeFontName;

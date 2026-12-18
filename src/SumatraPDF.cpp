@@ -8328,7 +8328,7 @@ static void ApplyMainWindowDpiChromeRefresh(MainWindow* win, HWND hwnd) {
     }
 
     if (win->tabsCtrl) {
-        win->tabsCtrl->SetFont(GetAppFontForDpi(dpi));
+        win->tabsCtrl->SetFont(GetAppTabFontForDpi(dpi));
         UpdateTabWidth(win);
     }
     ApplySidebarDpiFonts(win, dpi);

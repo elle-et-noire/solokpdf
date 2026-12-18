@@ -124,7 +124,7 @@ void UpdateTabTitles(MainWindow* win) {
 
 int GetTabbarHeight(HWND hwnd, float factor) {
     DpiSetFromHwnd(hwnd);
-    PlatformFont* font = GetAppFont();
+    PlatformFont* font = GetAppTabFontForDpi(DpiGet());
     int tabDy = DpiScale(kTabBarDy);
     int fontDyWithPadding = PlatformFontLineHeight(font) + DpiScale(2);
     tabDy = std::max(fontDyWithPadding, tabDy);
@@ -631,7 +631,7 @@ void CreateTabbar(MainWindow* win) {
     TabsCtrl::CreateArgs args;
     args.parent = win->hwndFrame;
     args.withToolTips = true;
-    args.font = GetAppFont();
+    args.font = GetAppTabFontForDpi(DpiGet());
     // logical TabWidth → physical (see UpdateTabWidth / issue #3850)
     args.tabDefaultDx = DpiScale(gSettings->tabWidth);
     args.equalWidth = gSettings->tabsEqualWidth;

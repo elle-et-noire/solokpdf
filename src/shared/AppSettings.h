@@ -38,6 +38,8 @@ int GetAppFontSize();
 int GetAppFontSizeForDpi(int dpi);
 PlatformFont* GetAppFont();
 PlatformFont* GetAppFontForDpi(int dpi);
+PlatformFont* GetAppTabFontForDpi(int dpi);
+PlatformFont* GetHomeSearchFontForDpi(int dpi);
 int GetAppMenuFontSizeForDpi(int dpi);
 bool IsAppFontSizeDefault();
 PlatformFont* GetAppMenuFont();
