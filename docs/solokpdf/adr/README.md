@@ -70,7 +70,8 @@ SolokPDF Win32 版のエンジンの役割分担、文書の所有権、互換�
 | [ADR-061 UI の字間を調整できるようにする](061-adjust-ui-letter-spacing.md)                                     | Accepted   |
 | [ADR-062 閲覧操作を固定順で畳む](062-stable-reader-toolbar.md)                                                 | Accepted   |
 | [ADR-063 本文の右クリック位置でメニューを選ぶ](063-canvas-menu-targets.md)                                     | Accepted   |
-| [ADR-064 サイドパネルだけに薄い色差を付ける](064-tint-side-panels.md)                                          | Accepted   |
+| [ADR-064 サイドパネルだけに薄い色差を付ける](064-tint-side-panels.md)                                          | Superseded |
+| [ADR-065 閲覧領域と操作領域を地色で分ける](065-reader-surfaces.md)                                             | Accepted   |
 
 既存判断の根拠、見送り理由、検証結果と残件は[設計判断の棚卸し](inventory.md)を参照してください。
 

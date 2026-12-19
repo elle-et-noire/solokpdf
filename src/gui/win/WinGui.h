@@ -1036,6 +1036,7 @@ struct DropDown : ControlBase {
     // cap preferred width the same way Edit does (find bar / find window)
     int idealDx = 0;
     int maxDx = 0;
+    bool sizeToSelection = false;
     LPWSTR cursorId = nullptr;
     // SetItems / SetText can send CBN_*; skip handlers while we rebuild the list
     bool suppressNotify = false;

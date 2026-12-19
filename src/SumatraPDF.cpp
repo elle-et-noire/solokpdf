@@ -2959,11 +2959,9 @@ static bool IsShown(ILayout* slot) {
     return slot && !IsCollapsed(slot);
 }
 
-// The selected tab and a hot or open menu join the surface right below the
-// tab strip: the signature bar's color (a warning one too) when it is right
-// below, else the canvas.
+// Match the controls, including a signature warning directly under the tabs.
 Color StripSelectedColor(MainWindow* win) {
-    Color below = ThemeCanvasColor();
+    Color below = ThemeChromeColor();
     if (!IsShown(win->toolbarTopSlot) && IsShown(win->sigBarSlot)) {
         below = SigBarBgColor(win);
     }

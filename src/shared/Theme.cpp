@@ -1632,6 +1632,11 @@ Color ThemePanelColor() {
     Color bg = ThemeCanvasColor();
 #if defined(SOLOKPDF_PDFIUM)
     if (!gUseHighContrast) {
+        // Lightening these two palettes leaves too little contrast for normal text.
+        if (gParsedThemes && gCurrThemeIndex < len(*gParsedThemes->themes)) {
+            if (str::Eq(gCurrentTheme->name, StrL("Solarized Dark"))) return MkRgb(0x00, 0x23, 0x2e);
+            if (str::Eq(gCurrentTheme->name, StrL("Greeny"))) return MkRgb(0x42, 0x54, 0x2a);
+        }
         // A small neutral shift keeps the tint of warm and custom themes.
         constexpr float lightShade = 9.0f / 255;
         constexpr float darkTint = 16.0f / 255;
@@ -1642,7 +1647,7 @@ Color ThemePanelColor() {
 }
 
 Color ThemeChromeColor() {
-    return ThemeCanvasColor();
+    return ThemePanelColor();
 }
 
 Color ThemeChromeFieldColor() {
@@ -1675,8 +1680,7 @@ Color ThemeChromeEdgeColor() {
     return ThemeCtrlEdgeOn(ThemeChromeColor());
 }
 
-// The selected tab joins the surface right below it: the canvas, or the
-// signature bar's warning color.
+// A signature warning directly under the tabs supplies its own color.
 Color ThemeActiveTabColorOn(Color below) {
     return gUseHighContrast ? SysWindowBgColor() : GetThemeCol(gCurrentTheme->activeTabBackgroundColor, below);
 }

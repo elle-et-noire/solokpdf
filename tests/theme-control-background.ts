@@ -1,7 +1,18 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlCommand } from "./control";
-import { assemblePdf, cmdId, loadPng, pollUntil, ROOT, runStandalone, SETTINGS_FILE, tmpPath, USE_NG } from "./util";
+import {
+  APP_NAME,
+  assemblePdf,
+  cmdId,
+  loadPng,
+  pollUntil,
+  ROOT,
+  runStandalone,
+  SETTINGS_FILE,
+  tmpPath,
+  USE_NG,
+} from "./util";
 import {
   activateTestFrame,
   clickAt,
@@ -597,9 +608,10 @@ export async function testit(): Promise<void> {
     let field = "";
     const check = (theme: string, expected?: string): string => {
       const canvas = pixel(findCanvas(frame), join(dir, "canvas.png"));
-      // ADR-028
+      // ADR-065
       const chrome = pixel(findChildWindow(frame, "SUMATRA_VIRT_TOOLBAR"), join(dir, "toolbar.png"));
-      if (chrome !== canvas) throw new Error(`${theme}: toolbar=${chrome}, expected canvas=${canvas}`);
+      if ((chrome === canvas) !== (APP_NAME !== "SolokPDF"))
+        throw new Error(`${theme}: toolbar=${chrome}, canvas=${canvas}`);
       const want = expected ?? chrome;
       const boxes = edits(frame);
       const colors = boxes.map((h, i) => pixel(h, join(dir, `edit-${i}.png`)));

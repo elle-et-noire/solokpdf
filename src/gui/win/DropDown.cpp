@@ -685,8 +685,20 @@ static LRESULT CALLBACK DropDownEditProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM 
     return DefSubclassProc(hwnd, msg, wp, lp);
 }
 
+static int DropDownListWidth(DropDown* dd, const CtrlMetrics& m) {
+    int textDx = PlatformFontMeasureText(dd->font, StrL("Minimal")).dx;
+    for (int i = 0; i < len(dd->items); i++) {
+        textDx = std::max(textDx, MeasureLabel(dd->font, dd->items[i]).dx);
+    }
+    return textDx + m.padX * 2 + m.chevronDx;
+}
+
 void DropDown::OnCommand(ControlBase::CommandEvent* ev) {
     auto code = HIWORD(ev->wparam);
+    if (code == CBN_DROPDOWN && sizeToSelection) {
+        // The popup still needs room for the longest choice.
+        SendMessageW(hwnd, CB_SETDROPPEDWIDTH, DropDownListWidth(this, DropDownMetrics(this)), 0);
+    }
     // the chrome look shows focus and the open list
     bool repaint = code == CBN_SETFOCUS || code == CBN_KILLFOCUS || code == CBN_DROPDOWN || code == CBN_CLOSEUP;
     if (ctrlSurface != CtrlSurface::None && repaint) {
@@ -955,14 +967,11 @@ void DropDown::ScaleForDpi(int fromDpi, int toDpi) {
 }
 
 Size DropDown::GetIdealSize() {
-    Size s1 = PlatformFontMeasureText(font, StrL("Minimal"));
     if (ctrlSurface != CtrlSurface::None) {
         CtrlMetrics m = DropDownMetrics(this);
-        int textDx = s1.dx;
-        for (int i = 0; i < len(items); i++) {
-            textDx = std::max(textDx, MeasureLabel(font, items[i]).dx);
-        }
-        int dx = textDx + m.padX * 2 + m.chevronDx;
+        int sel = sizeToSelection ? CbGetCurrentSelection(this) : -1;
+        int dx = sel >= 0 && sel < len(items) ? MeasureLabel(font, items[sel]).dx + m.padX * 2 + m.chevronDx
+                                              : DropDownListWidth(this, m);
         if (idealDx > 0 && dx < idealDx) {
             dx = idealDx;
         }
@@ -972,6 +981,7 @@ Size DropDown::GetIdealSize() {
         return {dx, m.dy};
     }
 
+    Size s1 = PlatformFontMeasureText(font, StrL("Minimal"));
     int n = len(items);
     for (int i = 0; i < n; i++) {
         Str s = items[i];

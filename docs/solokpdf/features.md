@@ -22,7 +22,8 @@ Debug and prerelease builds also show Debug.
   search, Command Palette, AI Chat and More actions on the right. As the window
   narrows it folds controls in a fixed order into More actions and Annotation
   Tools (ADR-062). Making the window narrower cannot bring back a hidden tool.
-  The page box and search stay on the row.
+  The page box and search stay on the row. Right-click Zoom In or Zoom Out
+  to open the zoom levels. Hovering shows the tooltip.
   Custom toolbars keep upstream's look and can wrap onto additional rows;
   `ToolbarCustomLayout` also takes `PageView` and `Spacer` (a flexible gap),
   and a layout with spacers takes the default's look and stays on one row.
@@ -397,10 +398,9 @@ Upstream drew the selected tab and the empty tab strip in the toolbar's color
 and only unselected tabs as boxes, so the unselected ones stood out. As in
 Chrome, the title bar, tab strip, caption buttons and window border now take
 `InactiveTabBackgroundColor` (`ThemeTabStripColor`); unselected tabs merge into
-it (a hovered one shows a faint box). The selected tab takes the surface below
-it: the canvas, or the signature bar's color (its warning yellow or red too)
-when that bar sits right below the strip, so the tab joins the document
-(upstream: `ControlBackgroundColor`).
+it (a hovered one shows a faint box). The selected tab matches the toolbar
+unless a signature bar sits directly below the strip. In that case it matches
+the bar, including its warning yellow or red.
 `ActiveTabBackgroundColor` now defaults to that; the built-in themes no longer
 set it. Greeny's and Light Warm's `InactiveTabBackgroundColor` now sit
 1.3 to 1.4 from the canvas, as the other themes' do (were 2.55 and 1.72). Every tab shows its close
@@ -432,8 +432,9 @@ lower; before: 3.4 in Gruvbox Light). Upstream let darkmodelib
 draw it as a box in `ControlBackgroundColor` with `DarkerTextColor`, and left
 the native one to Windows in the default theme.
 
-The toolbar and selected tab share the canvas color. The sidebar and AI Chat
-use a subtle tint of that background (ADR-064). No rule separates them from
+Themed pages and their margins share the canvas color. The toolbar, selected
+tab, sidebar and AI Chat share a slightly different background (ADR-065).
+No rule separates them from
 the document and no frame or shadow surrounds the page. The legacy
 `ChromeBackgroundColor` key is ignored. The panels use 8 DIP of horizontal padding. AI Chat's transcript
 uses the panel color (or the provider's `BgColor`) from its creation, before its page

@@ -1926,6 +1926,12 @@ static void ToolbarHoverDropdownOnMouseMove(MainWindow* win, const Point* client
     if (w && FindHoverReg(tb, w->id)) {
         cmdId = w->id;
     }
+#if defined(SOLOKPDF_PDFIUM)
+    // Only a right-click opens the zoom list. Keep an open list across both buttons.
+    if ((cmdId == CmdZoomIn || cmdId == CmdZoomOut) && tb->hoverCmdId != CmdZoomIn && tb->hoverCmdId != CmdZoomOut) {
+        cmdId = 0;
+    }
+#endif
     // except annotation buttons disabled by a placement mode
     if (w && w->id != CmdSaveAnnotations && IsPlacingAnnotation(win) && VecContains(tb->annotationItems, w)) {
         cmdId = 0;

@@ -1,6 +1,6 @@
 ---
 id: "064"
-status: Accepted
+status: Superseded
 date: "2026-12-19"
 ---
 
@@ -22,6 +22,7 @@ SolokPDF はサイドバーと AI Chat の地を本文周囲の色から少し�
 
 ## 関連 ADR
 
+- [ADR-065「決定」](065-reader-surfaces.md#決定) がこの判断を置き換えた。
 - [ADR-028「決定」](028-draw-chrome-as-canvas.md#決定) を置き換える。[ADR-029「決定」](029-follow-zotero-and-obsidian.md#決定) の面の色を更新する。
 - [ADR-026「決定」](026-mark-states-with-accent.md#決定) の状態表示を維持する。
 

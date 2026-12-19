@@ -1387,6 +1387,7 @@ static void OnCodexEffortChange(MainWindow* win) {
     int idx = CbGetCurrentSelection(win->aiChatEffortCombo) - 1;
     p->SetEffort(idx >= 0 && idx < len(win->aiChatEfforts) ? win->aiChatEfforts[idx] : Str{});
     ScheduleSaveSettings();
+    LayoutAIChatBox(win);
 }
 
 static void ReadChatModel(MainWindow* win, AIChatProvider* p, const StrVec& models) {
@@ -1454,6 +1455,7 @@ static void OnChatApprovalChange(MainWindow* win) {
     if (!HasChatApproval(p)) return;
     auto* combo = win->aiChatApprovalCombo;
     if (CbIsDropped(combo)) return;
+    LayoutAIChatBox(win);
     int selected = CbGetCurrentSelection(combo);
     if (selected < 0 || selected == ChatApprovalIndex(p)) return;
     if (p->backend == AIChatBackend::Claude) {
@@ -1473,7 +1475,11 @@ static int ChatOption(AIChatProvider* p) {
 
 static void OnChatSandboxChange(MainWindow* win) {
     AIChatProvider* p = CurrentProvider(win);
-    if (!p || p->backend != AIChatBackend::Codex || CbIsDropped(win->aiChatOptionCombo)) return;
+    if (!p || CbIsDropped(win->aiChatOptionCombo)) return;
+    if (p->backend != AIChatBackend::Codex) {
+        LayoutAIChatBox(win);
+        return;
+    }
     int selected = CbGetCurrentSelection(win->aiChatOptionCombo);
     if (selected < 0 || selected == ChatOption(p)) return;
     p->SetOption(selected);
@@ -5233,6 +5239,10 @@ void CreateAIChatPanel(MainWindow* win) {
 
         auto* actions = new Wrap();
         actions->alignCross = CrossAxisAlign::CrossCenter;
+        for (auto* combo :
+             {win->aiChatModelCombo, win->aiChatEffortCombo, win->aiChatOptionCombo, win->aiChatApprovalCombo}) {
+            combo->sizeToSelection = true;
+        }
         actions->AddChild(win->aiChatAddSource);
         actions->AddChild(win->aiChatModelCombo);
         actions->AddChild(win->aiChatMore);

@@ -45,7 +45,7 @@
 
 static Vec<ToolbarButtonInfo> gLayoutButtons;
 
-// the canvas, as the selected tab above it: one surface with the document
+// The toolbar shares its background with the selected tab.
 Color TbBgColor() {
     return ThemeChromeColor();
 }
