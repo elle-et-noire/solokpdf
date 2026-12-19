@@ -12,6 +12,7 @@ import { captureWindowPixels, enumChildWindows, getClassName, getParentWindow, i
 
 const kSettleMs = 1000;
 const kTimeoutMs = 20000;
+const kSampleMs = 5;
 
 function chatWebView(frame: number): { host: number; shown: boolean } {
   let host = 0;
@@ -48,7 +49,7 @@ async function checkTheme(theme: string): Promise<void> {
     sendCommandSync(frame, cmdId("CmdAIChatWithCustomAPI"));
     const host = await pollUntil(() => chatWebView(frame).host, Boolean, {
       timeoutMs: kTimeoutMs,
-      intervalMs: 5,
+      intervalMs: kSampleMs,
       error: `${theme}: chat WebView missing`,
     });
     const bg = String((await client.request(ControlCommand.TestAIChat, ["background"]))[1] ?? "");
@@ -57,16 +58,17 @@ async function checkTheme(theme: string): Promise<void> {
     let shownAt = 0;
     let samples = 0;
     while (!shownAt || performance.now() - shownAt < kSettleMs) {
-      if (performance.now() - start > kTimeoutMs) throw new Error(`${theme}: chat page never showed`);
+      if (!shownAt && performance.now() - start > kTimeoutMs) throw new Error(`${theme}: chat page never showed`);
       if (!shownAt && chatWebView(frame).shown) shownAt = performance.now();
       const colors = transcriptColors(host);
-      if (!colors) continue;
-      samples++;
-      const off = colors.find((c) => c !== bg);
+      if (colors) samples++;
+      const off = colors?.find((c) => c !== bg);
       if (off) {
         const at = Math.round(performance.now() - start);
         throw new Error(`${theme}: the transcript showed #${off} at ${at} ms while loading, expected #${bg}`);
       }
+      // Leave the UI thread time to reveal WebView2 between synchronous PrintWindow calls.
+      await Bun.sleep(kSampleMs);
     }
     console.log(`${theme}: transcript stayed #${bg} over ${samples} samples`);
   } finally {
