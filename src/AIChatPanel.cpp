@@ -586,6 +586,50 @@ struct ChatChoices {
     ChatChoice rows[3];
 };
 
+static Pixmap* ApprovalIcon(int dx, Color ink) {
+    constexpr Str shield = StrL(
+        R"(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2Q16 5 20 5V12Q20 18 12 22Q4 18 4 12V5Q8 5 12 2Z"/></svg>)");
+    return GetCachedPixmapForSvg(shield, dx, dx, ink);
+}
+
+struct ChatActions : Wrap {
+    DropDown* approval = nullptr;
+    Tooltip tip;
+
+    // Shorten only the provider default, and only if the shield avoids a second row.
+    int ShieldWidth(int width) {
+        auto& item = approval->compactItem;
+        if (item.index < 0 || IsCollapsed(approval) || CbGetCurrentSelection(approval) != item.index) return 0;
+        int available = width;
+        for (auto& child : children) {
+            if (child.layout == approval || IsCollapsed(child.layout)) continue;
+            available -= child.layout->MinIntrinsicWidth(Inf) + colGap;
+        }
+        int dpi = DpiGetForHwnd(approval->hwnd);
+        auto m = GetCtrlMetrics(CtrlRole::DropDown, approval->font, dpi);
+        int room = available - m.padX * 2 - m.chevronDx;
+        int glyph = GetReaderIconMetrics(ReaderIconRole::View, dpi).glyph;
+        return room >= glyph && room < MeasureLabel(approval->font, item.label).dx ? glyph : 0;
+    }
+
+    int MinIntrinsicHeight(int width) override {
+        int saved = approval->compactItem.iconDx;
+        approval->compactItem.iconDx = ShieldWidth(width);
+        int dy = Wrap::MinIntrinsicHeight(width);
+        approval->compactItem.iconDx = saved;
+        return dy;
+    }
+
+    Size Layout(Constraints bc) override {
+        auto& item = approval->compactItem;
+        item.iconDx = ShieldWidth(bc.max.dx);
+        bool shortened = item.index >= 0 && !IsCollapsed(approval) && CbGetCurrentSelection(approval) == item.index;
+        if (shortened && !tip.hwnd) tip.Create({.parent = approval->hwnd, .font = approval->font});
+        if (tip.hwnd) tip.SetControlText(shortened ? approval->items[item.index] : Str{});
+        return Wrap::Layout(bc);
+    }
+};
+
 static ChatChoices OptionalChatChoices(MainWindow* win) {
     auto* chat = CurrentChat(win);
     auto* p = CurrentProvider(win);
@@ -4971,6 +5015,7 @@ static void SetPanelProvider(MainWindow* win, int providerId) {
     ChatStartupSpan profile(StrL("provider-ui"));
     win->aiChatProvider = providerId;
     CbSetCurrentSelection(win->aiChatProviderCombo, providerId);
+    win->aiChatApprovalCombo->compactItem = {};
     if (p->backend == AIChatBackend::Codex) {
         StrVec items;
         for (Str label : kCodexApprovalLabels) items.Append(label);
@@ -4981,6 +5026,7 @@ static void SetPanelProvider(MainWindow* win, int providerId) {
         if (p->backend == AIChatBackend::Claude) items.Append(ChatApprovalLabel(p, AIChatApproval::Auto));
         items.Append(ChatApprovalLabel(p, AIChatApproval::Bypass));
         win->aiChatApprovalCombo->SetItems(items);
+        win->aiChatApprovalCombo->compactItem = {0, StrL("Settings"), ApprovalIcon};
     }
     if (win->aiChatOptionCombo) {
         win->aiChatOptionCombo->SetItemsSeqStrings(p->optionItems);
@@ -5237,7 +5283,8 @@ void CreateAIChatPanel(MainWindow* win) {
         input->AddChild(win->aiChatSendSlot, CrossAxisAlign::CrossEnd, CrossAxisAlign::CrossEnd);
         vbox->AddChild(input);
 
-        auto* actions = new Wrap();
+        auto* actions = new ChatActions();
+        actions->approval = win->aiChatApprovalCombo;
         actions->alignCross = CrossAxisAlign::CrossCenter;
         for (auto* combo :
              {win->aiChatModelCombo, win->aiChatEffortCombo, win->aiChatOptionCombo, win->aiChatApprovalCombo}) {

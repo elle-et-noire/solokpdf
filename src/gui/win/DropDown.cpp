@@ -119,7 +119,10 @@ void DropDown::PaintCtrl(HDC hdc) {
 
     Color fill = (edit && !IsSpecialColor(bgColor)) ? bgColor : kColorUnset;
     Str text = edit ? Str() : GetTextTemp();
+    bool compact = !edit && compactItem.index >= 0 && CbGetCurrentSelection(this) == compactItem.index;
+    if (compact) text = compactItem.label;
     u32 extra = MurmurHash2(text) ^ (u32)rtl ^ (u32)(uintptr_t)font;
+    if (compact) extra ^= (u32)compactItem.iconDx;
     if (!edit) {
         float spacing = GfxCurrentLetterSpacing();
         extra ^= MurmurHash2(&spacing, sizeof(spacing));
@@ -142,7 +145,13 @@ void DropDown::PaintCtrl(HDC hdc) {
             if (rtl) {
                 flags |= gfxTextRight | gfxTextRtl;
             }
-            gfx->DrawText(text, tr, flags, font, textCol);
+            int dx = compact ? compactItem.iconDx : 0;
+            Pixmap* icon = dx && compactItem.icon ? compactItem.icon(dx, textCol) : nullptr;
+            if (icon) {
+                gfx->DrawPixmap(icon, {tr.x + (tr.dx - dx) / 2, (tr.dy - dx) / 2, dx, dx});
+            } else {
+                gfx->DrawText(text, tr, flags, font, textCol);
+            }
         }
         delete gfx;
     }
@@ -970,8 +979,16 @@ Size DropDown::GetIdealSize() {
     if (ctrlSurface != CtrlSurface::None) {
         CtrlMetrics m = DropDownMetrics(this);
         int sel = sizeToSelection ? CbGetCurrentSelection(this) : -1;
-        int dx = sel >= 0 && sel < len(items) ? MeasureLabel(font, items[sel]).dx + m.padX * 2 + m.chevronDx
-                                              : DropDownListWidth(this, m);
+        int dx;
+        if (sel >= 0 && sel < len(items)) {
+            bool compact = sel == compactItem.index;
+            int content = compact && compactItem.iconDx
+                              ? compactItem.iconDx
+                              : MeasureLabel(font, compact ? compactItem.label : items[sel]).dx;
+            dx = content + m.padX * 2 + m.chevronDx;
+        } else {
+            dx = DropDownListWidth(this, m);
+        }
         if (idealDx > 0 && dx < idealDx) {
             dx = idealDx;
         }

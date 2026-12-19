@@ -1629,6 +1629,10 @@ Color ThemePageNumberOn(Color bg) {
 }
 
 Color ThemePanelColor() {
+    return ThemeCanvasColor();
+}
+
+Color ThemeChromeColor() {
     Color bg = ThemeCanvasColor();
 #if defined(SOLOKPDF_PDFIUM)
     if (!gUseHighContrast) {
@@ -1644,10 +1648,6 @@ Color ThemePanelColor() {
     }
 #endif
     return bg;
-}
-
-Color ThemeChromeColor() {
-    return ThemePanelColor();
 }
 
 Color ThemeChromeFieldColor() {

@@ -664,6 +664,7 @@ struct VirtSplitter : VirtCtrl {
     // false: the panes only move when the drag ends
     bool isLive = true;
     // colors: kColSplitterBg
+    Color divider = kColorUnset;
     // how thick the bar is; the other axis is stretched by the layout.
     // 0 keeps whatever bounds it was given
     int thickness = 0;

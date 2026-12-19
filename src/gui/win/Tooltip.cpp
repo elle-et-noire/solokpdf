@@ -276,6 +276,21 @@ void Tooltip::Update(int id, Str s, const Rect& rc, bool multiline) {
     TooltipUpdateRect(hwnd, parent, id, rc);
 }
 
+// Let a native control relay mouse events for its own tip.
+void Tooltip::SetControlText(Str text) {
+    if (str::Eq(lastText, text)) return;
+    Delete();
+    if (len(text) == 0) return;
+    TooltipApplyColors(hwnd);
+    TOOLINFOW ti{};
+    ti.cbSize = sizeof(ti);
+    ti.hwnd = GetParent(parent);
+    ti.uId = (UINT_PTR)parent;
+    ti.uFlags = TTF_IDISHWND | TTF_SUBCLASS | TTF_TRANSPARENT;
+    ti.lpszText = CWStrTemp(text);
+    if (SendMessageW(hwnd, TTM_ADDTOOLW, 0, (LPARAM)&ti)) lastText = str::Dup(text);
+}
+
 // this assumes we only have at most one tool per this tooltip
 int Tooltip::SetSingle(Str s, const Rect& rc, bool multiline) {
     if (!hwnd || !parent) {

@@ -1,4 +1,4 @@
-// The toolbar, active tab and scrollbar tracks match the side panels.
+// Side panels and their tracks match the canvas. The active tab matches the toolbar.
 //
 // Run: bun tests/sidebar-theme-colors.ts [--no-build]
 
@@ -341,13 +341,13 @@ async function testThemes(): Promise<void> {
       const c = sample(tree, canvas)[1];
       const bar = sampleToolbar(toolbar);
       const at = `after ${i} switches sidebar ${hex(t)}, favorites ${hex(f)}, toolbar ${hex(bar.bg)}, canvas ${hex(c)}`;
-      if (t !== f || (t === c) !== (APP_NAME !== "SolokPDF") || bar.bg !== t)
+      if (t !== f || t !== c || (bar.bg === c) !== (APP_NAME !== "SolokPDF"))
         throw new Error(`sidebar-theme-colors: unexpected surface color: ${at}`);
       if (bar.edge !== bar.bg)
         throw new Error(`sidebar-theme-colors: a line below the toolbar (${hex(bar.edge)}): ${at}`);
-      const splitter = splitterOffCanvas(frame, tree, canvas, c).filter((color) => color !== t);
-      if (splitter.length) {
-        throw new Error(`sidebar-theme-colors: a line at the splitter (${splitter.map(hex).join(",")}): ${at}`);
+      const splitter = splitterOffCanvas(frame, tree, canvas, c);
+      if (splitter.length !== (APP_NAME === "SolokPDF" ? 1 : 0)) {
+        throw new Error(`sidebar-theme-colors: unexpected divider (${splitter.map(hex).join(",")}): ${at}`);
       }
       if (tabPixels(tabs, bar.bg) < 20)
         throw new Error(`sidebar-theme-colors: selected tab not in the toolbar color: ${at}`);

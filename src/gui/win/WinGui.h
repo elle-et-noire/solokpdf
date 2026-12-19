@@ -747,6 +747,7 @@ struct Tooltip : ControlBase {
     void Delete(int id = 0);
 
     int SetSingle(Str s, const Rect& rc, bool multiline);
+    void SetControlText(Str text);
 
     int Count();
 
@@ -1012,6 +1013,7 @@ void CbEditGetSelection(DropDown*, int& start, int& end);
 void CbEditSetModified(DropDown*, bool);
 bool CbEditIsModified(DropDown*);
 
+struct Pixmap;
 struct DropDown : ControlBase {
     struct CreateArgs {
         HWND parent = nullptr;
@@ -1037,6 +1039,12 @@ struct DropDown : ControlBase {
     int idealDx = 0;
     int maxDx = 0;
     bool sizeToSelection = false;
+    struct CompactItem {
+        int index = -1;
+        Str label;
+        Pixmap* (*icon)(int, Color) = nullptr;
+        int iconDx = 0;
+    } compactItem;
     LPWSTR cursorId = nullptr;
     // SetItems / SetText can send CBN_*; skip handlers while we rebuild the list
     bool suppressNotify = false;

@@ -2951,6 +2951,9 @@ static void UpdateChromeSplitters(MainWindow* win) {
         if (splitter) {
             splitter->SetColor(kColSplitterBg, bg);
             splitter->SetColor(kColSplitterBgHover, hover);
+#if defined(SOLOKPDF_PDFIUM)
+            splitter->divider = ThemeUsesHighContrastColors() ? ThemeEdgeColor() : hover;
+#endif
         }
     }
 }

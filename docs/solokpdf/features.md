@@ -432,10 +432,10 @@ lower; before: 3.4 in Gruvbox Light). Upstream let darkmodelib
 draw it as a box in `ControlBackgroundColor` with `DarkerTextColor`, and left
 the native one to Windows in the default theme.
 
-Themed pages and their margins share the canvas color. The toolbar, selected
-tab, sidebar and AI Chat share a slightly different background (ADR-065).
-No rule separates them from
-the document and no frame or shadow surrounds the page. The legacy
+Themed pages, margins, the sidebar and AI Chat share the canvas color.
+A thin divider marks each panel's resize handle. The toolbar and selected
+tab share a slightly different background (ADR-066).
+No frame or shadow surrounds the page. The legacy
 `ChromeBackgroundColor` key is ignored. The panels use 8 DIP of horizontal padding. AI Chat's transcript
 uses the panel color (or the provider's `BgColor`) from its creation, before its page
 loads (before: black until it loaded). The WebView shows once the page has
@@ -443,7 +443,7 @@ loaded, with its theme already in the page: WebView2 would otherwise show its
 dark color-scheme canvas (#121212) while a dark Windows starts the page. A
 hovered outline entry or favorite fills its row with the hover color below
 (upstream: the Explorer theme's own hot face). The Signatures and Layers lists
-take the chrome too (upstream: `ControlBackgroundColor`). A layer's check box or
+use the panel color too (upstream: `ControlBackgroundColor`). A layer's check box or
 radio button is the chrome's own, dimmed when the layer is locked (before: a
 13 DIP outline in the text color). Muted texts are lifted to stay readable
 on the chrome as on dialogs. The signature bar below the toolbar is chrome
@@ -842,7 +842,7 @@ keys go.
 
 Added 2026-10-27.
 
-Home, the area around PDF pages, the toolbar and the side panels use the
+Home, the area around PDF pages and the side panels use the
 theme's `BackgroundColor` (see [Chrome-style tabs](#chrome-style-tabs));
 Light's is #ffffff (upstream and before ADR-028: #f2f2f2). With
 `DocumentColorsFollowTheme = off`, pages retain document colors. With `smart`,

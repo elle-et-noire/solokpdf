@@ -1,6 +1,6 @@
 ---
 id: "065"
-status: Accepted
+status: Superseded
 date: "2026-12-19"
 ---
 
@@ -22,6 +22,7 @@ SolokPDF はテーマを適用した用紙と周囲の余白に同じ地色を�
 
 ## 関連 ADR
 
+- [ADR-066「決定」](066-match-panel-backgrounds.md#決定) がこの判断を置き換えた。
 - [ADR-064「決定」](064-tint-side-panels.md#決定) を置き換える。
 - [ADR-026「決定」](026-mark-states-with-accent.md#決定) の状態表示を維持する。
 
