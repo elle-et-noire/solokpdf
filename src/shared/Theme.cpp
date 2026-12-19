@@ -1633,6 +1633,17 @@ Color ThemePanelColor() {
 }
 
 Color ThemeChromeColor() {
+    return ThemeCanvasColor();
+}
+
+Color ThemeChromeFieldColor() {
+    if (gUseHighContrast) {
+        return SysWindowBgColor();
+    }
+    ParsedColor* own = GetParsedColor(gCurrentTheme->controlBackgroundColor);
+    if (own->parsedOk) {
+        return own->col;
+    }
     Color bg = ThemeCanvasColor();
 #if defined(SOLOKPDF_PDFIUM)
     if (!gUseHighContrast) {
@@ -1648,14 +1659,6 @@ Color ThemeChromeColor() {
     }
 #endif
     return bg;
-}
-
-Color ThemeChromeFieldColor() {
-    if (gUseHighContrast) {
-        return SysWindowBgColor();
-    }
-    ParsedColor* own = GetParsedColor(gCurrentTheme->controlBackgroundColor);
-    return own->parsedOk ? own->col : ThemeChromeColor();
 }
 
 // a control's outline against its surface

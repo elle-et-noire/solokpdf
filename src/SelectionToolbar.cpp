@@ -94,7 +94,7 @@ static bool SelectionBoundsChanged(Rect a, Rect b, int slack) {
 // A border and shadow distinguish the floating bar from the page.
 static Color SelBarBg() {
 #if defined(SOLOKPDF_PDFIUM)
-    return ThemeChromeColor();
+    return ThemeChromeFieldColor();
 #else
     return ThemeRaisedColor();
 #endif

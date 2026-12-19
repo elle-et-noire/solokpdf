@@ -5201,7 +5201,7 @@ void CreateAIChatPanel(MainWindow* win) {
         args.idealSizeLines = kChatInputLines;
         args.ctrlSurface = CtrlSurface::Chrome;
         args.cueText = kChatInputCue;
-        args.font = GetAppBiggerFont();
+        args.font = font;
         win->aiChatInput = new Edit();
         win->aiChatInput->Create(args);
         EditSetUiaName(win->aiChatInput, StrL("Ask about this document..."));
@@ -5327,7 +5327,7 @@ void UpdateAIChatDpi(MainWindow* win, int dpi) {
         row->range->SetFont(font);
         row->range->idealDx = row->range->maxDx = PlatformFontMeasureText(font, StrL("000-000")).dx;
     }
-    win->aiChatInput->SetFont(GetAppBiggerFontForDpi(dpi));
+    win->aiChatInput->SetFont(font);
     win->aiChatContextNotice->font = font;
     win->aiChatRemoveImage->font = font;
     win->aiChatPermissionNotice->font = font;

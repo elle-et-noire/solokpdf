@@ -480,15 +480,15 @@ static ToolbarButtonInfo gToolbarButtons[] = {
 static ToolbarButtonInfo gSolokToolbarButtons[] = {
     {gIconSidebar, CmdToggleSidebar, TrN("Toggle Sidebar")},
     {nullptr, 0, {}},
-    {gIconPagePrev, CmdGoToPrevPage, TrN("Previous Page")},
-    {gIconPageNext, CmdGoToNextPage, TrN("Next Page")},
-    {nullptr, PageInfoId, {}},
-    {nullptr, 0, {}},
     {gIconZoomOut, CmdZoomOut, TrN("Zoom Out")},
     {nullptr, ZoomFieldId, TrN("Zoom")},
     {gIconZoomIn, CmdZoomIn, TrN("Zoom In")},
     {gIconFitPage, CmdZoomFitPage, TrN("Fit Page")},
     {gIconFitWidth, CmdZoomFitWidth, TrN("Fit Width")},
+    {nullptr, 0, {}},
+    {gIconPagePrev, CmdGoToPrevPage, TrN("Previous Page")},
+    {gIconPageNext, CmdGoToNextPage, TrN("Next Page")},
+    {nullptr, PageInfoId, {}},
     {nullptr, 0, {}},
     {gIconPageView, PageViewMenuId, TrN("Page View")},
     {gIconTrimMargins, CmdToggleTrimEmptyMargins, TrN("Trim Empty Margins")},
@@ -505,7 +505,7 @@ static ToolbarButtonInfo gSolokToolbarButtons[] = {
     {nullptr, 0, {}},
     {gIconSearch, CmdFindFirst, TrN("Find")},
     {gIconCommandPalette, CmdCommandPalette, TrN("Command Palette")},
-    {gIconAIChatPanel, CmdToggleAIChat, TrN("AI Chat")},
+    {gIconSidebarRight, CmdToggleAIChat, TrN("AI Chat")},
 };
 #endif
 

@@ -72,8 +72,9 @@ SolokPDF Win32 版のエンジンの役割分担、文書の所有権、互換�
 | [ADR-063 本文の右クリック位置でメニューを選ぶ](063-canvas-menu-targets.md)                                     | Accepted   |
 | [ADR-064 サイドパネルだけに薄い色差を付ける](064-tint-side-panels.md)                                          | Superseded |
 | [ADR-065 閲覧領域と操作領域を地色で分ける](065-reader-surfaces.md)                                             | Superseded |
-| [ADR-066 本文とサイドパネルの地色を揃える](066-match-panel-backgrounds.md)                                     | Accepted   |
+| [ADR-066 本文とサイドパネルの地色を揃える](066-match-panel-backgrounds.md)                                     | Superseded |
 | [ADR-067 注釈と範囲選択の操作を集約する](067-selection-actions.md)                                             | Accepted   |
+| [ADR-068 閲覧画面の地色を統一する](068-unify-reader-backgrounds.md)                                            | Accepted   |
 
 既存判断の根拠、見送り理由、検証結果と残件は[設計判断の棚卸し](inventory.md)を参照してください。
 

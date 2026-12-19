@@ -34,7 +34,10 @@ constexpr const char* kLucideSquiggly =
 </svg>)";
 
 const char* gIconSidebar = kLucidePanelLeft;
-const char* gIconAIChatPanel = kLucidePanelRight;
+const char* gIconSidebarRight = kLucidePanelRight;
+const char* gIconChatQuote =
+    R"(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h7v7a4 4 0 0 1-4 4H4M14 7h7v7a4 4 0 0 1-4 4h-2M3 7v7h7M14 7v7h7"/></svg>)";
+const char* gIconChatAttach = kLucidePaperclip;
 const char* gIconFitPage = kLucideScan;
 const char* gIconFitWidth =
     R"(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5v14M21 5v14M6 12h12M9 9l-3 3 3 3M15 9l3 3-3 3"/></svg>)";

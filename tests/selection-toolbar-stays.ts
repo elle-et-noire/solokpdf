@@ -4,7 +4,7 @@
 // turns it into an annotation, so the selection and its toolbar go away and
 // the new annotation is not selected, so reading goes on (ADR-031).
 // Selecting a highlight color also applies it and updates the preset.
-// Other markup actions are in the overflow menu.
+// Other markup actions are in the selection context menu in SolokPDF.
 //
 // Run: bun tests/selection-toolbar-stays.ts [--no-build]
 
@@ -25,6 +25,7 @@ import {
 import {
   choosePopupCommand,
   clickAt,
+  findCanvas,
   killAndWait,
   launchControlled,
   moveTestCursor,
@@ -345,6 +346,19 @@ export async function testit(): Promise<void> {
     const bar = USE_NG ? 0 : findTopWindow(proc.pid!, "SumatraSelectionToolbar");
     if (USE_NG) {
       await clickToolbar(client, "CmdCreateAnnotUnderline");
+    } else if (APP_NAME === "SolokPDF") {
+      // The selected text in makeTextPdf is at PDF coordinates (72, 700).
+      const point = await client.request(ControlCommand.TestCurrentPdf, ["widget-cursor", 1, 90, 792 - 705]);
+      const match = /pt=(-?\d+),(-?\d+)/.exec(String(point[1]));
+      if (!match) throw new Error(`selection point unavailable: ${point[1]}`);
+      const canvas = findCanvas(frame);
+      const screen = clientToScreen(canvas, +match[1]!, +match[2]!);
+      await moveTestCursor(screen.x, screen.y, client);
+      openContextMenu(canvas, screen.x, screen.y);
+      const popup = await waitForContextMenu(3000, frame);
+      if (!popup || !choosePopupCommand(popup, cmdId("CmdCreateAnnotUnderline"))) {
+        throw new Error("selection context menu lacks Underline");
+      }
     } else {
       await underlineFromOverflow(client, bar, frame);
     }

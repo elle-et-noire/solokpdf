@@ -17,9 +17,9 @@ Debug and prerelease builds also show Debug.
   Thumbnails. Other magnifications are under Zoom. Page Display contains reading and page options, including
   trimming and restoring the whole-page view. Window Layout
   contains other sidebar and toolbar controls. Outline titles wrap by default.
-- The default toolbar puts the sidebar button, page controls, zoom, page view
+- The default toolbar puts the sidebar button, zoom, page controls, page view
   and reading history on the left, annotations in the middle and file controls,
-  search, Command Palette, AI Chat and More actions on the right. As the window
+  search, Command Palette, More actions and the right sidebar button on the right. As the window
   narrows it folds controls in a fixed order into More actions and Annotation
   Tools (ADR-062). Making the window narrower cannot bring back a hidden tool.
   The page box and search stay on the row. Right-click Zoom In or Zoom Out
@@ -209,9 +209,9 @@ Debug and prerelease builds also show Debug.
 - The selection toolbar shows Copy, Highlight and Add Quote to AI Chat for
   text. Highlight uses the current color; its arrow opens the preset colors
   and selecting one applies it. For a drawn rectangle it shows Copy Selection
-  as Image and Attach Selection to AI Chat. Other selection actions are under
-  the ellipsis, with the same icons as the context menu. The bar uses the
-  toolbar background and avoids the selected content. A custom
+  as Image and Attach Selection to AI Chat. Other selection actions are in
+  the context menu, which shares the selection toolbar's icons. The card uses
+  the field background and avoids the selected content. A custom
   `SelectionToolbarLayout` can still use `Colors` for individual color dots.
 - The compact find bar's menu offers search history, search options and the
   floating Find window (`CmdToggleFindWindow`, which the window's dock button
@@ -431,9 +431,9 @@ lower; before: 3.4 in Gruvbox Light). Upstream let darkmodelib
 draw it as a box in `ControlBackgroundColor` with `DarkerTextColor`, and left
 the native one to Windows in the default theme.
 
-Themed pages, margins, the sidebar and AI Chat share the canvas color.
-A thin divider marks each panel's resize handle. The toolbar and selected
-tab share a slightly different background (ADR-066).
+Themed pages, margins, the sidebar, AI Chat, the toolbar and selected tab
+share the canvas color (ADR-068). A thin divider marks each panel's
+resize handle and the toolbar's edge facing the document.
 No frame or shadow surrounds the page. The legacy
 `ChromeBackgroundColor` key is ignored. The panels use 8 DIP of horizontal padding. AI Chat's transcript
 uses the panel color (or the provider's `BgColor`) from its creation, before its page
@@ -715,7 +715,7 @@ in light ones, as long as the text keeps 4.5:1 on it: Solarized Dark (1.05)
 and Greeny (1.03) stop there. Muted text keeps its minimum contrast on both
 the canvas and the raised surface. Dialogs and other controls keep
 `ControlBackgroundColor`'s canvas fallback. The floating selection toolbar takes
-the main toolbar's background (ADR-067). On the page, the toolbar has an
+the field background (ADR-068). On the page, the toolbar has an
 `EdgeColor` border and a drop shadow; those, not the card's color, set it
 apart from images (E91). The shadow is Fluent 2's shadow8 (0 0 2px and
 0 4px 8px), black at 12/14% and twice that in dark themes, as Fluent's; a

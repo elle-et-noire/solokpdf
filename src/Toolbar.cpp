@@ -3300,11 +3300,7 @@ static void FitReaderRow(ToolbarVirt* tb, int rowDx) {
         fold(cmd);
     }
     static const YieldPair compact[] = {
-        {CmdZoomFitPage, CmdZoomFitWidth},
-        {PageViewMenuId, 0},
-        {CmdOpenFile, 0},
-        {ZoomFieldId, 0},
-        {CmdToggleAIChat, 0},
+        {CmdZoomFitPage, CmdZoomFitWidth}, {PageViewMenuId, 0}, {CmdOpenFile, 0}, {ZoomFieldId, 0},
         {CmdZoomOut, CmdZoomIn},
     };
     for (auto pair : compact) {
@@ -3315,6 +3311,8 @@ static void FitReaderRow(ToolbarVirt* tb, int rowDx) {
     fold(CmdAnnotationHighlightBrush);
     if (fits()) return;
     YieldButtons(tb, {CmdGoToPrevPage, CmdGoToNextPage});
+    if (fits()) return;
+    YieldButtons(tb, {CmdToggleAIChat, 0});
     if (fits()) return;
     YieldButtons(tb, {CmdToggleSidebar, 0});
     if (fits()) return;
@@ -3711,11 +3709,32 @@ static void BuildToolbarLayout(MainWindow* win) {
         box->AddChild(more);
         if (save) box->AddChild(save);
     };
+#if defined(SOLOKPDF_PDFIUM)
+    auto addMainMore = [&]() {
+        auto* more = new VirtIconButton();
+        more->padding = iconPadding(iconPad);
+        SetToolbarIconPixmaps(more, Str(gIconToolbarMore), tb->iconSize);
+        ApplyToolbarItemColors(more);
+        ApplyToolbarItemShape(tb, more);
+        more->id = kToolbarMoreId;
+        more->SetTooltip(Tr("More actions"));
+        more->onClick = MkFunc1(OpenToolbarMore, win);
+        more->onRightClick = more->onClick;
+        SetShown(more, false);
+        tb->mainMore = more;
+        box->AddChild(more);
+    };
+#endif
     int groupsSeen = 0;
 
     int n = TotalButtonsCount();
     for (int i = 0; i < n; i++) {
         const ToolbarButtonInfo& bi = GetToolbarButtonInfoByIdx(i);
+#if defined(SOLOKPDF_PDFIUM)
+        if (gUsesDefaultToolbarLayout && bi.cmdId == CmdToggleAIChat && !tb->mainMore) {
+            addMainMore();
+        }
+#endif
         VirtCtrl* w = nullptr;
         bool noTranslate = bi.isCustom;
         if (bi.cmdId == ZoomFieldId) {
@@ -3820,20 +3839,7 @@ static void BuildToolbarLayout(MainWindow* win) {
         addAnnotationTools();
     }
 #if defined(SOLOKPDF_PDFIUM)
-    {
-        auto* more = new VirtIconButton();
-        more->padding = iconPadding(iconPad);
-        SetToolbarIconPixmaps(more, Str(gIconToolbarMore), tb->iconSize);
-        ApplyToolbarItemColors(more);
-        ApplyToolbarItemShape(tb, more);
-        more->id = kToolbarMoreId;
-        more->SetTooltip(Tr("More actions"));
-        more->onClick = MkFunc1(OpenToolbarMore, win);
-        more->onRightClick = more->onClick;
-        SetShown(more, false);
-        tb->mainMore = more;
-        box->AddChild(more);
-    }
+    if (!tb->mainMore) addMainMore();
 #endif
     SetToolbarHoverDropdown(win, kAnnotMoreId, MkFunc1(BuildAnnotMoreHoverMenu, win));
 
@@ -3858,7 +3864,17 @@ static void BuildToolbarLayout(MainWindow* win) {
 }
 
 static void PaintToolbarBackground(MainWindow*, VirtHostPaintEvent* ev) {
-    ev->gfx->FillRect(ev->clientRect, TbBgColor());
+    Color bg = TbBgColor();
+    ev->gfx->FillRect(ev->clientRect, bg);
+#if defined(SOLOKPDF_PDFIUM)
+    Rect edge = ev->clientRect;
+    if (!str::EqI(gSettings->toolbarPosition, StrL("bottom"))) {
+        edge.y = edge.Bottom() - 1;
+    }
+    edge.dy = 1;
+    Color divider = ThemeUsesHighContrastColors() ? ThemeEdgeColor() : ThemeHoverColorOn(bg);
+    ev->gfx->FillRect(edge, divider);
+#endif
 }
 
 static const WStr kToolbarHostClass = WStrL(L"SUMATRA_VIRT_TOOLBAR");

@@ -38,8 +38,8 @@ static const SelectionToolbarButton gCandidateButtons[] = {
     {CmdCreateAnnotStrikeOut, StrL("Strike Out"), {}, Str(gIconAnnotStrikeOut)},
     {CmdCreateAnnotText, TrN("Add text annotation"), {}, Str(gIconAnnotText)},
 #if defined(SOLOKPDF_PDFIUM)
-    {CmdAIChatAddQuote, TrN("Add Quote to AI Chat"), {}, Str(gIconAIChatPanel)},
-    {CmdAIChatAttachSelection, TrN("Attach Selection to AI Chat"), {}, Str(gIconAIChatPanel)},
+    {CmdAIChatAddQuote, TrN("Add Quote to AI Chat"), {}, Str(gIconChatQuote)},
+    {CmdAIChatAttachSelection, TrN("Attach Selection to AI Chat"), {}, Str(gIconChatAttach)},
     {CmdCopySelectionAsImage, TrN("Copy Selection as Image"), {}, Str(gIconCopy)},
     {CmdSaveSelectionAsImage, TrN("Save Selection as Image"), {}, Str(gIconSave)},
     {CmdPrintSelection, TrN("Print Selection"), {}, Str(gIconPrint)},
@@ -63,10 +63,10 @@ const SelectionToolbarButton* FindCandidateButton(int cmdId) {
 // Common actions first, followed by the overflow menu.
 static const int gStandardButtons[] = {
 #if defined(SOLOKPDF_PDFIUM)
-    CmdCopySelection,       CmdCreateAnnotHighlight, 0,
-    CmdAIChatAddQuote,      kSelTbOverflow,          CmdAIChatAttachSelection,
-    CmdTranslateSelection,  CmdReadAloudSelection,   CmdCreateAnnotUnderline,
-    CmdCreateAnnotSquiggly, CmdCreateAnnotStrikeOut, CmdCreateAnnotText,
+    CmdCopySelection,
+    CmdCreateAnnotHighlight,
+    0,
+    CmdAIChatAddQuote,
 #else
     CmdCopySelection,       kSelTbColors,
     kSelTbOverflow,         CmdTranslateSelection,
@@ -77,10 +77,9 @@ static const int gStandardButtons[] = {
 };
 #if defined(SOLOKPDF_PDFIUM)
 static const int gRectangleButtons[] = {
-    CmdCopySelectionAsImage,  0,
-    CmdAIChatAttachSelection, kSelTbOverflow,
-    CmdSaveSelectionAsImage,  CmdPrintSelection,
-    CmdZoomToSelection,       CmdCreateAnnotHighlight,
+    CmdCopySelectionAsImage,
+    0,
+    CmdAIChatAttachSelection,
 };
 #endif
 #endif

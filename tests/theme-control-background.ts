@@ -303,10 +303,14 @@ async function checkChromeControls(dir: string, pdf: string): Promise<void> {
         { error: `${theme}: AI Chat drop-downs missing` },
       );
       await sleep(300);
+      let field = "";
       for (const [i, combo] of combos.entries()) {
         const bg = editColors(combo, join(dir, `chrome-chat-${i}.png`)).bg;
-        if (bg !== chrome) {
-          throw new Error(`${theme}: AI Chat drop-down ${i}=${bg}, expected chrome=${chrome} (canvas=${canvas})`);
+        if (!field) field = bg;
+        if (bg !== field || (APP_NAME === "SolokPDF" ? bg === chrome : bg !== chrome)) {
+          throw new Error(
+            `${theme}: AI Chat drop-down ${i}=${bg}, field=${field}, chrome=${chrome} (canvas=${canvas})`,
+          );
         }
       }
       const framePaints = async () =>
@@ -608,13 +612,11 @@ export async function testit(): Promise<void> {
     let field = "";
     const check = (theme: string, expected?: string): string => {
       const canvas = pixel(findCanvas(frame), join(dir, "canvas.png"));
-      // ADR-065
       const chrome = pixel(findChildWindow(frame, "SUMATRA_VIRT_TOOLBAR"), join(dir, "toolbar.png"));
-      if ((chrome === canvas) !== (APP_NAME !== "SolokPDF"))
-        throw new Error(`${theme}: toolbar=${chrome}, canvas=${canvas}`);
-      const want = expected ?? chrome;
+      if (chrome !== canvas) throw new Error(`${theme}: toolbar=${chrome}, canvas=${canvas}`);
       const boxes = edits(frame);
       const colors = boxes.map((h, i) => pixel(h, join(dir, `edit-${i}.png`)));
+      const want = expected ?? (APP_NAME === "SolokPDF" ? colors[0]! : chrome);
       if (colors.some((c) => c !== want)) {
         throw new Error(`${theme}: canvas=${canvas}, chrome=${chrome}, edits=${colors.join(",")}, expected=${want}`);
       }

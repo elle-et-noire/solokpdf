@@ -1,6 +1,6 @@
 ---
 id: "066"
-status: Accepted
+status: Superseded
 date: "2026-12-19"
 ---
 
@@ -21,6 +21,8 @@ SolokPDF はテーマを適用した用紙、周囲の余白、サイドバー�
 パネルの内側の余白と境界線で領域を識別できる。境界線を細くしてもドラッグできる範囲は狭めない。テーマを追加するときは、本文の地色の上でパネルの文字と選択状態も確認する。
 
 ## 関連 ADR
+
+- [ADR-068「決定」](068-unify-reader-backgrounds.md#決定) がこの判断を置き換えた。
 
 - [ADR-065「決定」](065-reader-surfaces.md#決定) を置き換える。
 - [ADR-042「決定」](042-chat-below-in-narrow-window.md#決定) の配置に従う。

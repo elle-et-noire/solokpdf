@@ -189,7 +189,8 @@ async function testSigBar(): Promise<void> {
     const at = `toolbar ${hex(tb.bg)} / ${hex(tb.edge)}, signature bar ${hex(bar.bg)} / ${hex(bar.edge)}`;
     if (bar.bg !== SIG_WARNING_BG)
       throw new Error(`sidebar-theme-colors: signature bar not in its warning color: ${at}`);
-    if (tb.edge !== tb.bg) throw new Error(`sidebar-theme-colors: a line below the toolbar: ${at}`);
+    if ((tb.edge !== tb.bg) !== (APP_NAME === "SolokPDF"))
+      throw new Error(`sidebar-theme-colors: unexpected toolbar divider: ${at}`);
     if (bar.edge !== bar.bg) throw new Error(`sidebar-theme-colors: a line below the signature bar: ${at}`);
 
     // the toggle goes shown, overlay, hidden, shown
@@ -341,10 +342,9 @@ async function testThemes(): Promise<void> {
       const c = sample(tree, canvas)[1];
       const bar = sampleToolbar(toolbar);
       const at = `after ${i} switches sidebar ${hex(t)}, favorites ${hex(f)}, toolbar ${hex(bar.bg)}, canvas ${hex(c)}`;
-      if (t !== f || t !== c || (bar.bg === c) !== (APP_NAME !== "SolokPDF"))
-        throw new Error(`sidebar-theme-colors: unexpected surface color: ${at}`);
-      if (bar.edge !== bar.bg)
-        throw new Error(`sidebar-theme-colors: a line below the toolbar (${hex(bar.edge)}): ${at}`);
+      if (t !== f || t !== c || bar.bg !== c) throw new Error(`sidebar-theme-colors: unexpected surface color: ${at}`);
+      if ((bar.edge !== bar.bg) !== (APP_NAME === "SolokPDF"))
+        throw new Error(`sidebar-theme-colors: unexpected toolbar divider (${hex(bar.edge)}): ${at}`);
       const splitter = splitterOffCanvas(frame, tree, canvas, c);
       if (splitter.length !== (APP_NAME === "SolokPDF" ? 1 : 0)) {
         throw new Error(`sidebar-theme-colors: unexpected divider (${splitter.map(hex).join(",")}): ${at}`);
