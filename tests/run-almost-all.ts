@@ -634,8 +634,8 @@ export const tests: NamedTest[] = [
   // first: it drives the home page, whose thumbnail selection follows the
   // mouse, so it is the one test that cares what the machine was doing before
   ["issue-5978", issue5978],
-  ["chat-transcript-first-paint", chatTranscriptFirstPaint],
   ["side-panels-narrow", sidePanelsNarrow],
+  ["chat-transcript-first-paint", chatTranscriptFirstPaint],
   ["codex-provider", codexProvider],
   ["attachment-open-external", attachmentOpenExternal],
   ["sidebar-theme-colors", sidebarThemeColors],

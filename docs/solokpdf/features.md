@@ -583,8 +583,8 @@ under the document, across its full width, the sidebar staying on the left
 window is 48 DIP wider than that, so a width at the edge doesn't flip it.
 A horizontal splitter sets its height there, at least 160 DIP for it and for
 the document, and for the panel no less than its controls need. Like the
-vertical splitter it draws no line, only the resize cursor and the hover
-color. The panel pads its controls 6 DIP from every edge in both places. It
+vertical splitter it draws a thin line and highlights the full resize handle
+on hover. The panel pads its controls 8 DIP from every edge in both places. It
 keeps its draft, focus and transcript across the move, a transcript read to
 its end staying at the end as the panel resizes. Before: both panels shared
 the width, and in a window too narrow for both the one opened last stayed

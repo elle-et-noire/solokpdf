@@ -2,8 +2,8 @@
 // puts the chat under the document, the sidebar staying on the left (ADR-042).
 // The chat keeps its draft and focus across the switch, its splitter height is
 // saved, and widening the frame puts it back beside, with hysteresis at the edge.
-// Its controls keep their padding from the window's edges, the splitter shows
-// only on hover, and a transcript read to its end stays there as the panel shrinks.
+// Its controls keep their padding, the splitter highlights on hover,
+// and a transcript read to its end stays there as the panel shrinks.
 //
 // Run: bun tests/side-panels-narrow.ts [--no-build]
 
@@ -150,22 +150,17 @@ function framePixel(frame: number, x: number, y: number): number {
   return (shot.data[i + 2]! << 16) | (shot.data[i + 1]! << 8) | shot.data[i]!;
 }
 
-// The bar draws no line at rest and takes the hover color under the cursor (ADR-028)
+// Sample beside the center line where the resize handle highlights on hover (ADR-066).
 async function checkSplitterHover(client: ControlClient, frame: number, chat: LayoutRect): Promise<void> {
   const { x, y } = await chatSplitter(client);
+  const handle = () => framePixel(frame, x, y - 1);
   await mouse(client, frame, WM_MOUSEMOVE, 0, x, chat.y + Math.floor(chat.dy / 2));
   const panel = framePixel(frame, x, chat.y + 1);
-  const rest = await pollUntil(
-    () => framePixel(frame, x, y),
-    (c) => c === panel,
-    { error: (c) => `${kTag}: the bar at rest is #${c.toString(16)}, the panel #${panel.toString(16)}` },
-  );
+  const rest = await pollUntil(handle, (c) => c === panel, {
+    error: (c) => `${kTag}: the bar at rest is #${c.toString(16)}, the panel #${panel.toString(16)}`,
+  });
   await mouse(client, frame, WM_MOUSEMOVE, 0, x, y);
-  await pollUntil(
-    () => framePixel(frame, x, y),
-    (c) => c !== rest,
-    { error: `${kTag}: the bar has no hover feedback` },
-  );
+  await pollUntil(handle, (c) => c !== rest, { error: `${kTag}: the bar has no hover feedback` });
   await mouse(client, frame, WM_MOUSEMOVE, 0, x, chat.y + Math.floor(chat.dy / 2));
 }
 
