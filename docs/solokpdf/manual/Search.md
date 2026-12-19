@@ -28,7 +28,7 @@ Choose **Dock Find in Sidebar** in the Find window to show the list beside the d
 
 ## Search or translate the selection
 
-Select text, right-click and open **Selection Actions → Search with** or **Translate with**. The same are in **Tools → Selection**.
+Select text, right-click and open **Search with** or **Translate with**. The same are in **Tools → Selection**.
 
 - **Search with:** Google, Bing, Wikipedia, Google Scholar.
 - **Translate with:** Google, DeepL, and Grok Build, Claude Code, OpenAI Codex or Antigravity when installed.

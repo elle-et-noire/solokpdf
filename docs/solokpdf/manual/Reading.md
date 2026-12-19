@@ -38,7 +38,7 @@ The default zoom is **Default Zoom** under **Settings → Commonly used**.
 - `G` or `Ctrl + G` goes to a page number; the toolbar's page box does too.
 - **Go To → Next Chapter / Previous Chapter** move by chapter.
 - `Backspace` and `Shift + Backspace` (or `Alt + Left` / `Alt + Right`) go back and forward through the places you jumped from.
-- A wide toolbar also has **Previous Reading Position** and **Next Reading Position** buttons beside the page box.
+- A wide toolbar also has **Previous Reading Position** and **Next Reading Position** buttons after the page display controls.
 - Type a number before a scroll or page key to repeat it: `3J` scrolls three lines. The count shows at the bottom right; `Esc` clears it.
 
 `KeyScrollLineAmount` sets how far one key press scrolls.
@@ -79,10 +79,10 @@ Use the toolbar's read aloud button or **Tools → Read Aloud**. A bar with Paus
 
 Set `CitationHoverDelay` (for example to `300`) and hover over an internal link, such as a citation or a figure reference: a popup shows its target. `-1` turns it off.
 
-Right-click a saved PDF and choose **Copy Page Link** to copy a file link to that page.
+Right-click a blank area of a page in a saved PDF and choose **Copy Page Link** to copy a file link to that page.
 Choose **Copy Selection Link** to link to the selected area on its first page. In the Annotations sidebar, choose **Copy Annotation Location Link** to link to an annotation's position. Put these links in an app that opens `solokpdf:` links. The SolokPDF installer registers the link handler in Windows.
 
-For a figure, paste the result of **Copy Image** or **Copy As Image To Clipboard** first. Then copy and paste the page link as its source.
+For a figure, paste the result of **Copy Image** or **Copy Selection as Image** first. Then copy and paste the page link as its source.
 
 ## Browse files in the folder
 

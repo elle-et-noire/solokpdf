@@ -704,7 +704,7 @@ void UpdateTocColors(MainWindow* win) {
         return;
     }
     Color text = ThemeWindowTextColor();
-    win->tocTreeView->SetColors(text, ThemeChromeColor());
+    win->tocTreeView->SetColors(text, ThemePanelColor());
     ApplyCtrlColors(win->tocFilterEdit);
     win->tocFilterEdit->SetCueColor(ThemeWindowTextDisabledColor());
     UpdateSidebarColors(win);
@@ -837,7 +837,7 @@ static void OnTocItemStyle(TreeView::ItemStyleEvent* ev) {
     TreeView* tree = ev->treeView;
     MainWindow* win = FindMainWindowByHwnd(tree->hwnd);
     bool selected = ev->selected;
-    Color bg = IsSpecialColor(tree->bgColor) ? ThemeChromeColor() : tree->bgColor;
+    Color bg = IsSpecialColor(tree->bgColor) ? ThemePanelColor() : tree->bgColor;
     // the current page's entries and their parents take a bar, not the
     // selection's fill, so the selection stays one row (ADR-026)
     if (TocItemIsMultiHighlight(win, item)) {
@@ -861,7 +861,7 @@ static void OnTocItemStyle(TreeView::ItemStyleEvent* ev) {
     // its text color on the selection fill
     if (!selected) {
         Color rowBg = IsSpecialColor(ev->bgColor) ? bg : ev->bgColor;
-        ev->labelColor = ThemeMutedTextOn(rowBg);
+        ev->labelColor = ThemePageNumberOn(rowBg);
     }
 }
 
@@ -1176,7 +1176,7 @@ static void UpdateSidebarColors(MainWindow* win) {
         return;
     }
     win->pageThumbs->SetColor(kColListText, ThemeWindowTextColor());
-    win->pageThumbs->SetColor(kColListBg, ThemeChromeColor());
+    win->pageThumbs->SetColor(kColListBg, ThemePanelColor());
     SignaturesCtrlColorsAndDpi(win, DpiGetForHwnd(win->hwndFrame));
     LayersCtrlColorsAndDpi(win, DpiGetForHwnd(win->hwndFrame));
     AnnotsViewColorsAndDpi(win, DpiGetForHwnd(win->hwndFrame));

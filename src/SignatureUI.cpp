@@ -271,7 +271,7 @@ void SignaturesCtrlColorsAndDpi(MainWindow* win, int dpi) {
     c->dpi = dpi;
     c->itemDy = DpiScaleByDpi(dpi, kSigRowDy);
     c->SetColor(kColListText, ThemeWindowTextColor());
-    c->SetColor(kColListBg, ThemeChromeColor());
+    c->SetColor(kColListBg, ThemePanelColor());
     c->Invalidate();
 }
 

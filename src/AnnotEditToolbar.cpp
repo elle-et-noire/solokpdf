@@ -1542,6 +1542,17 @@ static void LayoutContentsEditor(AnnotEditToolbar* tb) {
     VecReset(tb->chips);
 }
 
+void StartSelectedAnnotColorEdit(MainWindow* win) {
+    auto* tb = win->annotEditToolbar;
+    if (!tb || !LiveToolbarAnnot(tb)) return;
+    for (auto* chip : tb->chips) {
+        if (chip->item.kind == AnnotEditKind::Color || chip->item.kind == AnnotEditKind::TextColor) {
+            OnChipClick(chip, nullptr);
+            return;
+        }
+    }
+}
+
 // Contents editor on the property row (openedit after create, Contents chip).
 void StartSelectedAnnotContentsEdit(MainWindow* win) {
     AnnotEditToolbar* tb = win ? win->annotEditToolbar : nullptr;

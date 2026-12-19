@@ -1,6 +1,6 @@
 ---
 id: "028"
-status: Accepted
+status: Superseded
 date: "2026-12-06"
 ---
 
@@ -37,6 +37,8 @@ Light テーマの地を #ffffff にする。ページ、その周囲、ツー�
 - `ChromeBackgroundColor` を利用者定義のテーマ用に残す案。組み込みテーマが使わない分岐と、それに伴う境界線の要否の判断が残る。
 
 ## 関連 ADR
+
+- [ADR-064「決定」](064-tint-side-panels.md#決定) がこの判断を置き換えた。
 
 - 置き換えた判断。 [ADR-025 操作面を本文と別の色で示す](025-separate-chrome-surface.md)
 - 操作面に置く部品の寸法と枠。 [ADR-024 の決定](024-align-reader-controls.md#決定)

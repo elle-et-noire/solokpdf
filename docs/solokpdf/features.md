@@ -17,19 +17,12 @@ Debug and prerelease builds also show Debug.
   Thumbnails. Other magnifications are under Zoom. Page Display contains reading and page options, including
   trimming and restoring the whole-page view. Window Layout
   contains other sidebar and toolbar controls. Outline titles wrap by default.
-- The default toolbar follows Zotero 7's reader (ADR-029): one row with a left
-  group (sidebar | zoom out, zoom in, toggle zoom | page view, read aloud |
-  page arrows and page box), the annotation tools centered, and
-  a right group (Open, Print | search, AI Chat). Icons are Lucide's, drawn
-  as Obsidian draws them: a 1.75-unit stroke at 20 DIP, muted at rest and in
-  the text color when hovered. Cells are 40 DIP square with a 32 DIP hover
-  fill, and thin lines separate the groups' parts. The sidebar and AI Chat buttons show whether
-  their panel is open; Page View is a drop-down of page layouts and
-  rotation. In a narrow window Print, Open, read aloud, page view, toggle
-  zoom, AI Chat, zoom, the page arrows and finally the sidebar button make
-  room; the page box, search and the tools' ⌄ stay. When space permits, the
-  toolbar also shows Trim Empty Margins, history Back and Forward, and Command
-  Palette.
+- The default toolbar puts the sidebar button, page controls, zoom, page view
+  and reading history on the left, annotations in the middle and file controls,
+  search, Command Palette, AI Chat and More actions on the right. As the window
+  narrows it folds controls in a fixed order into More actions and Annotation
+  Tools (ADR-062). Making the window narrower cannot bring back a hidden tool.
+  The page box and search stay on the row.
   Custom toolbars keep upstream's look and can wrap onto additional rows;
   `ToolbarCustomLayout` also takes `PageView` and `Spacer` (a flexible gap),
   and a layout with spacers takes the default's look and stays on one row.
@@ -41,6 +34,7 @@ Debug and prerelease builds also show Debug.
   the selection. The Menu key and Shift+F10 use the selected text or region
   and otherwise the active page. The context menu can follow links, open or
   save attachments, and edit or delete the annotation under the pointer.
+  Outside the selection, the menu follows the object under the pointer (ADR-063).
 - **File → Tabs** and the tab bar's blank space offer tab groups, New Tab
   and reopening closed documents. A document tab's menu also offers moving,
   reloading and renaming that tab. **View → Window Layout** includes sidebar
@@ -236,11 +230,10 @@ Debug and prerelease builds also show Debug.
   in use makes annotations in, whose drop-down sets it. Save shows while
   there are edits to save, and its tooltip names the document it writes to.
   Undo and Redo are Ctrl+Z and Ctrl+Shift+Z and in the command palette,
-  not on the toolbar. Tools that don't fit go in a ⌄ drop-down, Save and the most used first. The tools take only
-  the room the main buttons leave, except for the ⌄, which a main button
-  makes room for when any tool is hidden, and for the tool being placed or,
-  with none, Save, which main buttons give way to in ADR-013's order before
-  any other tool goes in the ⌄. Shape tools are available under
+  not on the toolbar. The default row reserves Save's space before the first edit.
+  Highlighter and Ink show their colors below their icons. A floating hint
+  near the bottom of the document gives the keys to finish or cancel.
+  Shape tools are available under
   **Tools → Annotations → Shapes**.
 - A click on an annotation selects it; a drag that starts on a highlight,
   underline, squiggly or strike-out selects text instead. Shapes, notes,
@@ -439,18 +432,11 @@ lower; before: 3.4 in Gruvbox Light). Upstream let darkmodelib
 draw it as a box in `ControlBackgroundColor` with `DarkerTextColor`, and left
 the native one to Windows in the default theme.
 
-The toolbar, the sidebar (every view, splitters included) and the AI Chat
-panel, the chrome (`ThemeChromeColor`), take the canvas color, as the page and
-its surroundings do, with no line between them and the document and no frame
-or shadow around the page (ADR-028). From 2026-12-05 to 2026-12-06 (ADR-025)
-they were a separate surface a step off the canvas with a 1 px line toward the
-document; its `ChromeBackgroundColor` theme field is gone, and a custom theme
-that still sets it loads with the key ignored. The panels' search fields and
-AI Chat's inputs take
-`ControlBackgroundColor` when the theme sets it, else the chrome
-(`ThemeChromeFieldColor`); they and the Outline and Favorites trees have a
-6×4 DIP margin (upstream: flush with the panel's edges). AI Chat's transcript
-is the chrome (or the provider's `BgColor`) from its creation, before its page
+The toolbar and selected tab share the canvas color. The sidebar and AI Chat
+use a subtle tint of that background (ADR-064). No rule separates them from
+the document and no frame or shadow surrounds the page. The legacy
+`ChromeBackgroundColor` key is ignored. The panels use 8 DIP of horizontal padding. AI Chat's transcript
+uses the panel color (or the provider's `BgColor`) from its creation, before its page
 loads (before: black until it loaded). The WebView shows once the page has
 loaded, with its theme already in the page: WebView2 would otherwise show its
 dark color-scheme canvas (#121212) while a dark Windows starts the page. A

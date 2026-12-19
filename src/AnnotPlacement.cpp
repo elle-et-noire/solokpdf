@@ -253,8 +253,12 @@ void StartAnnotationPlacement(MainWindow* win, int cmdId) {
     args.msg = PlacementNotification(kind, p.circle, cmdId);
     args.timeoutMs = kNotifNoTimeout;
     args.groupId = NotifGroupForKind(kind);
+#if defined(SOLOKPDF_PDFIUM)
+    args.corner = NotifCorner::BottomCenter;
+#else
     args.corner = NotifCorner::BottomBar;
     args.warning = true;
+#endif
     args.tab = tab;
     args.onClosed = MkFunc1(OnPlacementNotifClosed, win);
     ShowNotification(args);

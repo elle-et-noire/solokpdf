@@ -128,20 +128,12 @@ struct FindBarWnd : WindowBase {
 // tooltip text for the bar's toolbar buttons
 static TempStr FindBarButtonTooltip(int cmd) {
     switch (cmd) {
-        case CmdFindPrev:
-            return AppendCmdAccel(Tr("Find Previous"), cmd);
-        case CmdFindNext:
-            return AppendCmdAccel(Tr("Find Next"), cmd);
-        case CmdFindToggleMatchCase:
-            return AppendCmdAccel(Tr("Match Case"), cmd);
-        case CmdFindToggleMatchWholeWord:
-            return AppendCmdAccel(Tr("Match Whole Word"), cmd);
         case kFindBarPinCmdId:
             return Tr("Open in a window");
         case kFindBarCloseCmdId:
             return Tr("Close");
     }
-    return {};
+    return FindCommandTip(cmd);
 }
 
 FindBarWnd::~FindBarWnd() {
@@ -166,6 +158,7 @@ void FindBarWnd::UpdateButtonIcons(int dpi) {
         if (!b) {
             continue;
         }
+        b->SetTooltip(FindBarButtonTooltip(b->id));
         Str svg = Str(icons[i]);
 #if defined(SOLOKPDF_PDFIUM)
         StyleReaderIcon(b, svg, ReaderIconRole::Action, dpi, bg);
@@ -196,7 +189,6 @@ void FindBarWnd::CreateButtons() {
 #if defined(SOLOKPDF_PDFIUM)
         b->SetFlag(vwfFocusable, true);
 #endif
-        b->SetTooltip(FindBarButtonTooltip(cmds[i]));
         b->onClick = MkFunc1(FindBarButtonClicked, this);
         b->isToggle = cmds[i] == CmdFindToggleMatchCase || cmds[i] == CmdFindToggleMatchWholeWord;
         btns[i] = b;

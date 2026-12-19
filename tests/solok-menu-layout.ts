@@ -244,12 +244,18 @@ export async function testit(): Promise<void> {
     await margin.dismiss();
     const forms = await body("form highlighting", await pagePoint(client, { x: 310, y: 350 }));
     const formId = cmdId("CmdToggleHighlightFormFields");
-    const checked = (menu: bigint) => isChecked(menu, formId);
-    const beforeForms = checked(forms.menu);
-    await forms.run("CmdToggleHighlightFormFields");
+    const toggleForms = async (menu: typeof forms) => {
+      const pos = submenuWith(menu.menu, formId);
+      if (pos === undefined) throw new Error("Missing form highlighting");
+      const popup = await openPopupSubmenu(menu.popup, pos);
+      const checked = isChecked(getPopupMenuHandle(popup), formId);
+      if (!choosePopupCommand(popup, formId)) throw new Error("Cannot toggle form highlighting");
+      await sleep(150);
+      return checked;
+    };
+    const beforeForms = await toggleForms(forms);
     const nextForms = await body("form highlighting after toggle", await pagePoint(client, { x: 310, y: 350 }));
-    check(checked(nextForms.menu) !== beforeForms, "canvas form highlighting follows the setting");
-    await nextForms.run("CmdToggleHighlightFormFields");
+    check((await toggleForms(nextForms)) !== beforeForms, "canvas form highlighting follows the setting");
     const beforeFit = await pagePoint(client, { x: 612, y: 792 });
     const outside = await body("outside the page", { x: 0, y: 0 }, "CmdZoomFitWidth", "CmdZoomFitPage");
     check(

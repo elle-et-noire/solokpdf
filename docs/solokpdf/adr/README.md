@@ -34,7 +34,7 @@ SolokPDF Win32 版のエンジンの役割分担、文書の所有権、互換�
 | [ADR-025 操作面を本文と別の色で示す](025-separate-chrome-surface.md)                                           | Superseded |
 | [ADR-026 選択と使用中の状態を強調色で示す](026-mark-states-with-accent.md)                                     | Accepted   |
 | [ADR-027 画面の状態が変わっても操作の領域を増やさない](027-swap-chrome-content.md)                             | Superseded |
-| [ADR-028 操作面を本文と同じ色で描く](028-draw-chrome-as-canvas.md)                                             | Accepted   |
+| [ADR-028 操作面を本文と同じ色で描く](028-draw-chrome-as-canvas.md)                                             | Superseded |
 | [ADR-029 閲覧画面を Zotero と Obsidian の見た目にそろえる](029-follow-zotero-and-obsidian.md)                  | Accepted   |
 | [ADR-030 注釈ツールを常に示し、操作の領域を増やさない](030-show-annotation-tools.md)                           | Superseded |
 | [ADR-031 注釈の追加と編集にモードを設けない](031-annotate-without-mode.md)                                     | Accepted   |
@@ -68,6 +68,9 @@ SolokPDF Win32 版のエンジンの役割分担、文書の所有権、互換�
 | [ADR-059 読書資料をノートアプリへ渡す](059-export-reading-material.md)                                         | Accepted   |
 | [ADR-060 AI Chat の本文は会話を開くときに読む](060-load-chat-history-on-demand.md)                             | Accepted   |
 | [ADR-061 UI の字間を調整できるようにする](061-adjust-ui-letter-spacing.md)                                     | Accepted   |
+| [ADR-062 閲覧操作を固定順で畳む](062-stable-reader-toolbar.md)                                                 | Accepted   |
+| [ADR-063 本文の右クリック位置でメニューを選ぶ](063-canvas-menu-targets.md)                                     | Accepted   |
+| [ADR-064 サイドパネルだけに薄い色差を付ける](064-tint-side-panels.md)                                          | Accepted   |
 
 既存判断の根拠、見送り理由、検証結果と残件は[設計判断の棚卸し](inventory.md)を参照してください。
 

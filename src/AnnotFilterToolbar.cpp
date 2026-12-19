@@ -305,6 +305,21 @@ static TempStr MarkedTextTemp(EngineBase* engine, AnnotCard* card, bool& pending
     return str::NormalizeWSTemp(ToStrTemp(out));
 }
 
+#if defined(SOLOKPDF_PDFIUM)
+TempStr AnnotationExcerptTemp(WindowTab* tab, Annotation* annot) {
+    if (!CanAddChatQuote(tab)) return {};
+    Str comment = Contents(annot);
+    if (!AnnotationIsTextMarkup(Type(annot))) return TempStr(comment);
+    AnnotCard card;
+    card.annot = annot;
+    card.quads = GetQuadPointsAsRect(annot);
+    bool pending = false;
+    TempStr quote = MarkedTextTemp(tab->GetEngine(), &card, pending);
+    if (len(quote) == 0) return TempStr(comment);
+    return comment ? fmt("%s\n\n%s", quote, comment) : quote;
+}
+#endif
+
 static void PostedQuoteRetry(MainWindow* win);
 
 static void CALLBACK QuoteTimerProc(HWND hwnd, UINT, UINT_PTR id, DWORD) {
@@ -975,7 +990,7 @@ int AnnotColorDots::DotAt(Point local) {
 
 // a picked color is ringed; the others show their ring on hover
 void AnnotColorDots::Paint(VirtPaintCtx& ctx) {
-    Color bg = ThemeChromeColor();
+    Color bg = ThemePanelColor();
     int t = DpiScaleByDpi(f ? f->dpi : 96, 1);
     for (int i = 0; i < len(colors); i++) {
         Rect ring = DotRect(i);
@@ -1518,7 +1533,7 @@ void AnnotsViewColorsAndDpi(MainWindow* win, int dpi) {
     f->scanButton->font = lb->font;
     lb->dpi = dpi;
     lb->SetColor(kColListText, ThemeWindowTextColor());
-    lb->SetColor(kColListBg, ThemeChromeColor());
+    lb->SetColor(kColListBg, ThemePanelColor());
     f->searchEdit->SetFont(lb->font);
     ApplyCtrlColors(f->searchEdit);
     f->searchEdit->SetCueColor(ThemeWindowTextDisabledColor());

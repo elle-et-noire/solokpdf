@@ -113,12 +113,7 @@ TempStr ToolbarTipTemp(int cmdId, Str tip, bool translate) {
     }
     // some tips are menu strings: "Rotate &Left" shows as "Rotate Left" (#6469)
     s = ParseMenuAccelTextTemp(s).display;
-    TempStr accelStr = AppendAccelKeyToMenuStringTemp({}, cmdId);
-    if (accelStr) {
-        Str accel = accelStr.len > 1 ? Str(accelStr.s + 1, accelStr.len - 1) : accelStr;
-        s = str::JoinTemp(s, fmt(" (%s)", accel));
-    }
-    return s;
+    return CommandTipTemp(s, cmdId);
 }
 
 // toolbar mode for this window: Fullscreen.Toolbar in fullscreen, else Toolbar
@@ -483,21 +478,21 @@ static ToolbarButtonInfo gToolbarButtons[] = {
 // SolokPDF's default, as Zotero's reader: a left, a centered and a right group
 // (ADR-029). The annotation tools are the center group (ADR-031).
 static ToolbarButtonInfo gSolokToolbarButtons[] = {
-    {gIconSidebar, CmdToggleSidebar, TrN("Sidebar")},
-    {nullptr, 0, {}},
-    {gIconZoomOut, CmdZoomOut, TrN("Zoom Out")},
-    {nullptr, ZoomFieldId, TrN("Zoom")},
-    {gIconZoomIn, CmdZoomIn, TrN("Zoom In")},
-    {gIconLayoutSinglePage, CmdZoomFitPage, TrN("Fit Page")},
-    {gIconLayoutContinuous, CmdZoomFitWidth, TrN("Fit Width")},
-    {nullptr, 0, {}},
-    {gIconPageView, PageViewMenuId, TrN("Page View")},
-    {gIconTrimMargins, CmdToggleTrimEmptyMargins, TrN("Trim Empty Margins")},
-    {gIconSpeak, CmdToggleReadAloud, TrN("Read Aloud")},
+    {gIconSidebar, CmdToggleSidebar, TrN("Toggle Sidebar")},
     {nullptr, 0, {}},
     {gIconPagePrev, CmdGoToPrevPage, TrN("Previous Page")},
     {gIconPageNext, CmdGoToNextPage, TrN("Next Page")},
     {nullptr, PageInfoId, {}},
+    {nullptr, 0, {}},
+    {gIconZoomOut, CmdZoomOut, TrN("Zoom Out")},
+    {nullptr, ZoomFieldId, TrN("Zoom")},
+    {gIconZoomIn, CmdZoomIn, TrN("Zoom In")},
+    {gIconFitPage, CmdZoomFitPage, TrN("Fit Page")},
+    {gIconFitWidth, CmdZoomFitWidth, TrN("Fit Width")},
+    {nullptr, 0, {}},
+    {gIconPageView, PageViewMenuId, TrN("Page View")},
+    {gIconTrimMargins, CmdToggleTrimEmptyMargins, TrN("Trim Empty Margins")},
+    {gIconSpeak, CmdToggleReadAloud, TrN("Read Aloud")},
     {nullptr, 0, {}},
     {gIconNavigateBack, CmdNavigateBack, TrN("Previous Reading Position")},
     {gIconNavigateForward, CmdNavigateForward, TrN("Next Reading Position")},

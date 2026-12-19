@@ -52,13 +52,13 @@ Click a form field and type, or pick an option. **View → Page Display → High
 ## Save a page region as an image
 
 1. Hold `Ctrl` and drag over the page to select a rectangle.
-2. Right-click it and choose **Copy As Image To Clipboard** or **Save Selection As Image…**.
+2. Right-click it and choose **Copy Selection as Image** or **Save Selection as Image…**.
 
-**Selection Actions** in the same menu also prints, zooms to or trims pages to the rectangle. To save a whole page, right-click its thumbnail and save the page as an image.
+**More Selection Actions** in the same menu also prints, zooms to or trims pages to the rectangle. To save a whole page, right-click its thumbnail and save the page as an image.
 
 ## Print selected pages
 
-Press `Ctrl + P` and choose the pages in the Windows print dialog. To print a region, select it with `Ctrl` + drag and choose **Selection Actions → Print Selection…**. `-print-settings` sets pages on the command line; see [Command-line arguments](Command-line-arguments.md#print).
+Press `Ctrl + P` and choose the pages in the Windows print dialog. To print a region, select it with `Ctrl` + drag and choose **More Selection Actions → Print Selection…**. `-print-settings` sets pages on the command line; see [Command-line arguments](Command-line-arguments.md#print).
 
 ## Run a PDF script
 

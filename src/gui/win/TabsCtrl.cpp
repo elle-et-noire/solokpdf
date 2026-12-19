@@ -235,7 +235,11 @@ bool TabCtrl::CloseVisible() {
     if (!ti->canClose) {
         return false;
     }
+#if defined(SOLOKPDF_PDFIUM)
+    return IsSelected() || IsUnderMouse();
+#else
     return ti->fitToLabel || IsSelected() || bounds.dx >= DpiScale(kCloseMinTabDx);
+#endif
 }
 
 void TabCtrl::Paint(VirtPaintCtx& ctx) {
@@ -280,7 +284,12 @@ void TabCtrl::Paint(VirtPaintCtx& ctx) {
     Rect rTxt = r;
     int textPad = DpiScale(8);
     int textGap = DpiScale(4);
+#if defined(SOLOKPDF_PDFIUM)
+    // Keep the label and unsaved dot still when the close button appears.
+    bool closeVisible = ti->canClose;
+#else
     bool closeVisible = CloseVisible();
+#endif
     if (isRtl) {
         // RTL: close on the left — text after the close circle
         int textLeft = closeVisible ? rClose.x + rClose.dx + textGap : r.x + textPad;

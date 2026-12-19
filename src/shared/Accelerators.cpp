@@ -397,6 +397,11 @@ TempStr AppendAccelKeyToMenuStringTemp(TempStr menuStr, int cmdId) {
     return menuStr;
 }
 
+TempStr CommandTipTemp(Str label, int cmdId) {
+    TempStr key = ShortcutsForCmdTemp(cmdId, 1);
+    return key ? fmt("%s (%s)", label, key) : TempStr(label);
+}
+
 // All keys bound to cmdId, formatted for display and joined with ", ", e.g.
 // "↑, K" or "Ctrl + F". Returns empty when nothing is bound. maxCount caps how
 // many bindings are listed (a command can have several, like arrows + hjkl).

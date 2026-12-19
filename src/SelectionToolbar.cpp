@@ -345,7 +345,7 @@ static void LayoutToolbar(SelectionToolbar* tb) {
             ib->sideLen = rowDy;
             ib->hoverBg = hoverBg;
             Str label = ButtonLabel(b);
-            ib->SetTooltip(SharedCommandLabel(b.cmdId) ? ToolbarTipTemp(b.cmdId, label, false) : TempStr(label));
+            ib->SetTooltip(CommandTipTemp(label, b.cmdId));
             ib->onClick = MkFunc1(OnSelToolbarButtonClicked, tb);
             w = ib;
         } else {

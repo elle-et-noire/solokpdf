@@ -51,6 +51,7 @@ constexpr const int kNotifNoTimeout = 0;
 enum class NotifCorner : int {
     TopRight, // default
     BottomBar,
+    BottomCenter,
     Count, // number of positions; used to size per-position stacking state
 };
 

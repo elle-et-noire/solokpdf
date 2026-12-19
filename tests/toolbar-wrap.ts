@@ -333,7 +333,7 @@ async function measure(dx: number, png: string, custom = false, scale = kScalePe
     const raw = String((await client.request(ControlCommand.TestToolbarButtons, []))[1]);
     const moreRect = /^annotation-more visible=1 rect=(\d+),(\d+),(\d+),(\d+)/m.exec(raw);
     const more = !!moreRect;
-    if (moreRect && !custom && !atMinimum) {
+    if (moreRect && !custom && !atMinimum && (APP_NAME !== "SolokPDF" || dx === kNarrowDx)) {
       const hidden = /^annotation-idx=\d+ cmd=([1-9]\d*) hidden=1 .* text=(.*?) tip=/m.exec(raw);
       if (!hidden) throw new Error(`toolbar-wrap: the overflow button shows with every tool on the row: ${raw}`);
       const [, x, y, right, bottom] = moreRect.map(Number);
@@ -418,12 +418,10 @@ export async function testit(): Promise<void> {
     }
   }
   const wideHasRoom = APP_NAME !== "SolokPDF" || wideDx === kWideDx;
-  if ((wideHasRoom && wide.readingMore) || !narrow.readingMore || !narrow.more) {
-    throw new Error(
-      `toolbar-wrap: the overflow button should show only when the tools don't fit: ${JSON.stringify(all)}`,
-    );
+  if ((wideHasRoom && wide.readingMore !== (APP_NAME === "SolokPDF")) || !narrow.readingMore || !narrow.more) {
+    throw new Error(`toolbar-wrap: unexpected annotation menu visibility: ${JSON.stringify(all)}`);
   }
-  if (wideHasRoom && wide.more) {
+  if (wideHasRoom && wide.more !== wide.readingMore) {
     throw new Error(`toolbar-wrap: Save pushed tools into the overflow drop-down: ${JSON.stringify(wide)}`);
   }
 }

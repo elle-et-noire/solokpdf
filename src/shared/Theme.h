@@ -72,6 +72,8 @@ Color ThemeCurrentSearchOverlay(u8& alpha);
 Color ThemeInkOn(Color bg);
 Color ThemeHoverColorOn(Color bg);
 Color ThemeChromeColor();
+Color ThemePanelColor();
+Color ThemePageNumberOn(Color bg);
 Color ThemeChromeFieldColor();
 Color ThemeChromeEdgeColor();
 Color ThemeCtrlEdgeOn(Color bg);

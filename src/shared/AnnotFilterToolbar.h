@@ -31,6 +31,10 @@ struct Edit;
 struct ILayout;
 struct VirtCtrl;
 struct WindowTab;
+struct Annotation;
+#if defined(SOLOKPDF_PDFIUM)
+TempStr AnnotationExcerptTemp(WindowTab*, Annotation*);
+#endif
 void CreateAnnotsView(MainWindow*);
 ILayout* AnnotsViewLayout(MainWindow*);
 VirtCtrl* AnnotsListView(MainWindow*);

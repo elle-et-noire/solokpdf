@@ -1893,7 +1893,7 @@ static bool AIChatFollowsTheme(Str bgColor, Color* customBg) {
 
 Color AIChatBgColor(Str bgColor) {
     Color customBg;
-    return AIChatFollowsTheme(bgColor, &customBg) ? ThemeChromeColor() : customBg;
+    return AIChatFollowsTheme(bgColor, &customBg) ? ThemePanelColor() : customBg;
 }
 
 // An explicitly different bgColor keeps the classic light chat colors on

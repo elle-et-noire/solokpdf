@@ -51,6 +51,8 @@ SolokPDF Win32 の閲覧画面を、ツールバーは Zotero 7 のリーダー�
 
 ## 関連 ADR
 
+- 既定配置は [ADR-062「決定」](062-stable-reader-toolbar.md#決定)、サイドパネルの色は [ADR-064「決定」](064-tint-side-panels.md#決定) で更新した。
+
 - 操作のまとまりと、狭い画面での優先順位。 [ADR-013 の決定](013-group-controls-by-task.md#決定)
 - 未保存の編集を守る規則。 [ADR-002 の決定](002-protect-unsaved-pdf-edits.md#決定)
 - アイコンの系統と寸法の基準のうち、ツールバーとアイコンについてはこの ADR で定める。 [ADR-024 の決定](024-align-reader-controls.md#決定)

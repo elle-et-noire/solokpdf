@@ -280,7 +280,7 @@ PageThumbnailsCtrl::PageThumbnailsCtrl(MainWindow* win, PlatformFont* font, int 
         colorDefaults = gColsListBoxRaised;
     } else {
         SetColor(kColListText, ThemeWindowTextColor());
-        SetColor(kColListBg, ThemeChromeColor());
+        SetColor(kColListBg, ThemePanelColor());
     }
 
     rowsModel = new ThumbnailRowsModel();

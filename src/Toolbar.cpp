@@ -70,7 +70,7 @@ static VirtHost* ToolbarHost(MainWindow* win) {
 
 // the annotation tools' overflow button: no command, only a drop-down
 constexpr int kAnnotMoreId = (int)CmdLast + 18;
-constexpr int kToolbarMoreId = (int)CmdLast + 22;
+constexpr int kToolbarMoreId = (int)CmdLast + 23;
 
 static VirtCtrl* ToolbarItemAt(MainWindow* win, int idx) {
     ToolbarVirt* tb = win ? win->toolbarVirt : nullptr;
@@ -1046,11 +1046,11 @@ static void RefreshToolbarIcons(MainWindow* win) {
     }
     if (auto* more = AsVirtIconButton(tb->annotationMore)) {
         ApplyToolbarItemColors(more);
-        SetToolbarIconPixmaps(more, Str(gIconChevronDown), sz);
+        SetToolbarIconPixmaps(more, Str(gIconAnnotMore), sz);
     }
     if (auto* more = AsVirtIconButton(tb->mainMore)) {
         ApplyToolbarItemColors(more);
-        SetToolbarIconPixmaps(more, Str(gIconMenu), sz);
+        SetToolbarIconPixmaps(more, Str(gIconToolbarMore), sz);
     }
     if (tb->pageLabel) {
         tb->pageLabel->SetColor(kColText, TbTextColor());
@@ -2228,6 +2228,22 @@ struct ToolbarColorSwatch : VirtCtrl {
     }
 };
 
+#if defined(SOLOKPDF_PDFIUM)
+struct ToolbarPenButton : VirtIconButton {
+    void Paint(VirtPaintCtx& ctx) override {
+        VirtIconButton::Paint(ctx);
+        if (!IsEnabled() || !pixmap || ThemeUsesHighContrastColors()) return;
+        Rect r = ctx.content;
+        int h = DpiScale(2) + 2;
+        int w = pixmap->width;
+        Rect line{r.x + (r.dx - w) / 2, r.y + (r.dy + w) / 2 + DpiScale(1), w, h};
+        ctx.gfx->FillRect(line, TbEdgeColor());
+        line.Inflate(-1, -1);
+        ctx.gfx->FillRect(line, AnnotColorForCmd(id) & 0xffffff);
+    }
+};
+#endif
+
 struct ToolbarColorButton : VirtIconButton {
     MainWindow* win = nullptr;
 
@@ -3077,7 +3093,7 @@ static void ShowAnnotSeparators(ToolbarVirt* tb) {
             }
             continue;
         }
-        if (!IsShown(w)) {
+        if (!IsShown(w) || (w->id == CmdSaveAnnotations && tb->grouped && gUsesDefaultToolbarLayout)) {
             continue;
         }
         if (pending >= 0) {
@@ -3116,12 +3132,6 @@ static const YieldPair kYieldToAnnotTools[] = {
     {CmdZoomOut, CmdZoomIn},
 };
 
-static const YieldPair kWideButtons[] = {
-    {CmdToggleTrimEmptyMargins, 0},
-    {CmdCommandPalette, 0},
-    {CmdNavigateBack, CmdNavigateForward},
-};
-
 // The grouped layout's buttons that make room, in a narrow window for the main
 // row too; the page box and search stay. The sidebar toggle closes an open
 // sidebar, so it goes last, after the page arrows (ADR-029)
@@ -3151,6 +3161,10 @@ static bool IsOverflowAction(const ToolbarYielded& item) {
 
 static void UpdateMainMore(ToolbarVirt* tb) {
     if (!tb->mainMore) {
+        return;
+    }
+    if (tb->grouped && gUsesDefaultToolbarLayout) {
+        SetShown(tb->mainMore, true);
         return;
     }
     Visibility visibility = Visibility::Collapse;
@@ -3281,9 +3295,73 @@ static void MarkAnnotationMore(MainWindow* win, const Vec<int>& order) {
     SetOverflowStatus(tb->mainMore, separate ? Str{} : status);
 }
 
-// Main buttons in kYieldToAnnotTools make room for the overflow button, and
-// for the tool in use or Save before any other tool gives way (ADR-031). The
-// row never grows, so the document doesn't move.
+#if defined(SOLOKPDF_PDFIUM)
+// Start full and remove controls in one order. Freed space never brings back a tool.
+static void FitReaderRow(ToolbarVirt* tb, int rowDx) {
+    auto fits = [&]() { return tb->buttonRow->MinIntrinsicHeight(rowDx) <= tb->rowDy; };
+    VirtCtrl* save = nullptr;
+    if (tb->annotationsShown) {
+        SetShown(tb->annotationMore, true);
+        for (int i = 0; i < len(tb->annotationItems); i++) {
+            auto* w = tb->annotationItems[i];
+            if (w->id == CmdSaveAnnotations) {
+                save = w;
+                // Reserve the same slot before and after the first edit.
+                w->SetVisibility(tb->annotationAvailable[i] ? Visibility::Visible : Visibility::Hidden);
+            } else if (w->id != 0) {
+                SetShown(w, tb->annotationAvailable[i]);
+            }
+        }
+        ShowAnnotSeparators(tb);
+    }
+    static const YieldPair extras[] = {
+        {CmdToggleTrimEmptyMargins, 0},   {CmdCommandPalette, 0}, {CmdNavigateBack, CmdNavigateForward},
+        {CmdShowInFolder, CmdProperties}, {CmdPrint, 0},          {CmdToggleReadAloud, CmdPauseReadAloud},
+    };
+    for (auto pair : extras) {
+        if (fits()) return;
+        YieldButtons(tb, pair);
+    }
+    auto fold = [&](int cmd) {
+        for (auto* w : tb->annotationItems) {
+            if (w->id == cmd && IsShown(w) && !w->UiaIsOn()) {
+                SetShown(w, false);
+                ShowAnnotSeparators(tb);
+            }
+        }
+    };
+    static const int secondary[] = {CmdCreateAnnotInk, CmdCreateAnnotFreeText, CmdCreateAnnotText, AnnotColorMenuId};
+    for (int cmd : secondary) {
+        if (fits()) return;
+        fold(cmd);
+    }
+    static const YieldPair compact[] = {
+        {CmdZoomFitPage, CmdZoomFitWidth},
+        {PageViewMenuId, 0},
+        {CmdOpenFile, 0},
+        {ZoomFieldId, 0},
+        {CmdToggleAIChat, 0},
+        {CmdZoomOut, CmdZoomIn},
+    };
+    for (auto pair : compact) {
+        if (fits()) return;
+        YieldButtons(tb, pair);
+    }
+    if (fits()) return;
+    fold(CmdAnnotationHighlightBrush);
+    if (fits()) return;
+    YieldButtons(tb, {CmdGoToPrevPage, CmdGoToNextPage});
+    if (fits()) return;
+    YieldButtons(tb, {CmdToggleSidebar, 0});
+    if (fits()) return;
+    SetShown(tb->annotationMore, false);
+    if (fits()) return;
+    SetShown(save, false);
+    if (fits()) return;
+    for (auto* w : tb->annotationItems) SetShown(w, false);
+}
+#endif
+
 static bool FitAnnotationTools(MainWindow* win, int rowDx) {
     ToolbarVirt* tb = win ? win->toolbarVirt : nullptr;
     if (!tb || !tb->buttonRow || !tb->annotationSep || !tb->annotationMore) {
@@ -3303,7 +3381,7 @@ static bool FitAnnotationTools(MainWindow* win, int rowDx) {
     }
     Vec<u8> before;
     for (VirtCtrl* w : ctrls) {
-        VecAppend(before, (u8)IsShown(w));
+        VecAppend(before, (u8)w->GetVisibility());
     }
     RestoreYielded(tb, 0);
     SetShown(tb->annotationSep, false);
@@ -3332,29 +3410,13 @@ static bool FitAnnotationTools(MainWindow* win, int rowDx) {
             SetShown(tb->annotationItems[order[i]], shown);
         }
     };
-    if (tb->grouped && gUsesDefaultToolbarLayout) {
-        // The wide buttons use only the room left by the existing controls and tools.
-        if (tb->annotationsShown && len(order) > 0) {
-            SetShown(tb->annotationSep, ContentBeforeTools(tb));
-            showTools(0, true);
-            ShowAnnotSeparators(tb);
-        }
-        for (YieldPair pair : kWideButtons) {
-            if (row->MinIntrinsicHeight(rowDx) <= tb->rowDy) {
-                break;
-            }
-            YieldButtons(tb, pair);
-        }
-        showTools(0, false);
-        ShowAnnotSeparators(tb);
-        SetShown(tb->annotationSep, false);
-    }
-    if (tb->grouped && gUsesDefaultToolbarLayout) {
-        while (row->MinIntrinsicHeight(rowDx) > tb->rowDy && YieldNextMainButtons(tb, nextYield)) {
-        }
-    }
-
-    if (tb->annotationsShown && len(order) > 0) {
+#if defined(SOLOKPDF_PDFIUM)
+    bool reader = tb->grouped && gUsesDefaultToolbarLayout;
+    if (reader) FitReaderRow(tb, rowDx);
+#else
+    constexpr bool reader = false;
+#endif
+    if (!reader && tb->annotationsShown && len(order) > 0) {
         int dy = row->MinIntrinsicHeight(rowDx);
         auto fits = [&]() {
             ShowAnnotSeparators(tb);
@@ -3436,18 +3498,19 @@ static bool FitAnnotationTools(MainWindow* win, int rowDx) {
 
     bool changed = false;
     for (int i = 0; i < len(ctrls); i++) {
-        changed |= before[i] != (u8)IsShown(ctrls[i]);
+        changed |= before[i] != (u8)ctrls[i]->GetVisibility();
     }
     return changed;
 }
 
-static void CollectHiddenAnnotActions(MainWindow* win, Vec<ToolbarHoverMenuItem>& items) {
+static void CollectAnnotActions(MainWindow* win, Vec<ToolbarHoverMenuItem>& items) {
     ToolbarVirt* tb = win->toolbarVirt;
     for (int i = 0; i < len(tb->annotationItems); i++) {
         const ToolbarButtonInfo& bi = gPdfAnnotationButtons[i];
         VirtCtrl* w = tb->annotationItems[i];
         bool colorButton = bi.cmdId == AnnotColorMenuId;
-        if (!HasToolbarButtonContent(bi) || colorButton || !tb->annotationAvailable[i] || IsShown(w)) {
+        if (!HasToolbarButtonContent(bi) || colorButton || !tb->annotationAvailable[i] ||
+            (IsShown(w) && (!tb->grouped || !gUsesDefaultToolbarLayout || bi.cmdId == CmdSaveAnnotations))) {
             continue;
         }
         Str label = bi.cmdId == CmdSaveAnnotations ? SaveAnnotationsLabel(win->CurrentTab())
@@ -3459,7 +3522,7 @@ static void CollectHiddenAnnotActions(MainWindow* win, Vec<ToolbarHoverMenuItem>
 static void BuildAnnotMoreHoverMenu(MainWindow* win, ToolbarHoverBuildEvent* ev) {
     if (win && win->toolbarVirt) {
         Vec<ToolbarHoverMenuItem> items;
-        CollectHiddenAnnotActions(win, items);
+        CollectAnnotActions(win, items);
         ev->layout = NewToolbarHoverMenu(win, items);
     }
 }
@@ -3477,7 +3540,7 @@ static void AddAnnotationOverflow(MainWindow* win, HMENU menu) {
         return;
     }
     Vec<ToolbarHoverMenuItem> items;
-    CollectHiddenAnnotActions(win, items);
+    CollectAnnotActions(win, items);
     if (len(items) == 0) {
         return;
     }
@@ -3538,6 +3601,10 @@ static void ShowToolbarMore(MainWindow* win) {
         }
     }
     AddAnnotationOverflow(win, menu);
+    if (tb->grouped && gUsesDefaultToolbarLayout && IsCmdEnabled(win, CmdOptions, &ctx)) {
+        if (GetMenuItemCount(menu)) AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+        AddOverflowAction(menu, CmdOptions, Tr("Settings..."), true, false);
+    }
     Rect button = HwndMapLtrClientRectToScreen(win->hwndToolbar, tb->mainMore->BoundsInWindow());
     TPMPARAMS placement{sizeof(placement)};
     placement.rcExclude = ToRECT(button);
@@ -3626,6 +3693,7 @@ static void BuildToolbarLayout(MainWindow* win) {
             annotIconPad = DpiScale(kCtrlGapDip) / 2;
         }
 #endif
+        VirtCtrl* save = nullptr;
         for (int pi = 0; pi < kPdfAnnotationButtonsCount; pi++) {
             const ToolbarButtonInfo& bi = gPdfAnnotationButtons[pi];
             VirtCtrl* w = nullptr;
@@ -3637,6 +3705,10 @@ static void BuildToolbarLayout(MainWindow* win) {
                     auto* cb = new ToolbarColorButton();
                     cb->win = win;
                     ib = cb;
+#if defined(SOLOKPDF_PDFIUM)
+                } else if (bi.cmdId == CmdAnnotationHighlightBrush || bi.cmdId == CmdCreateAnnotInk) {
+                    ib = new ToolbarPenButton();
+#endif
                 } else {
                     ib = new VirtIconButton();
                 }
@@ -3658,21 +3730,26 @@ static void BuildToolbarLayout(MainWindow* win) {
             w->SetVisibility(Visibility::Collapse);
             VecAppend(tb->annotationItems, w);
             VecAppend(tb->annotationAvailable, (u8)1);
-            box->AddChild(w);
+            if (bi.cmdId == CmdSaveAnnotations && tb->grouped && gUsesDefaultToolbarLayout) {
+                save = w;
+            } else {
+                box->AddChild(w);
+            }
         }
 
         auto* more = new VirtIconButton();
         more->padding = iconPadding(annotIconPad);
-        SetToolbarIconPixmaps(more, Str(gIconChevronDown), tb->iconSize);
+        SetToolbarIconPixmaps(more, Str(gIconAnnotMore), tb->iconSize);
         ApplyToolbarItemColors(more);
         ApplyToolbarItemShape(tb, more);
         more->id = kAnnotMoreId;
-        more->SetTooltip(Tr("More Edit PDF tools"));
+        more->SetTooltip(Tr("Annotation Tools"));
         more->onClick = MkFunc1(OnToolbarButtonClicked, win);
         more->onRightClick = more->onClick;
         more->SetVisibility(Visibility::Collapse);
         tb->annotationMore = more;
         box->AddChild(more);
+        if (save) box->AddChild(save);
     };
     int groupsSeen = 0;
 
@@ -3786,7 +3863,7 @@ static void BuildToolbarLayout(MainWindow* win) {
     {
         auto* more = new VirtIconButton();
         more->padding = iconPadding(iconPad);
-        SetToolbarIconPixmaps(more, Str(gIconMenu), tb->iconSize);
+        SetToolbarIconPixmaps(more, Str(gIconToolbarMore), tb->iconSize);
         ApplyToolbarItemColors(more);
         ApplyToolbarItemShape(tb, more);
         more->id = kToolbarMoreId;

@@ -65,6 +65,8 @@ ng は凍結しており、Edit PDF モードを残す。
 
 ## 関連 ADR
 
+- 狭い窓の表示順を [ADR-062「決定」](062-stable-reader-toolbar.md#決定) で更新した。
+
 - 置き換えた記録。 [ADR-030](030-show-annotation-tools.md)
 - 閲覧画面の見た目とツールバーの構成。 [ADR-029 の決定](029-follow-zotero-and-obsidian.md#決定)
 - 操作のまとまりと、狭い画面での優先順位。 [ADR-013 の決定](013-group-controls-by-task.md#決定)

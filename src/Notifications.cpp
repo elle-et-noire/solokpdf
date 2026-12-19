@@ -126,6 +126,7 @@ struct NotificationWnd : WindowBase {
 
     // which canvas corner to anchor to
     NotifCorner corner = NotifCorner::TopRight;
+    int measuredParentDx = 0;
 
     // to reduce flicker, we might ask the window to shrink the size less often
     // (notifcation windows are only shrunken if by less than factor shrinkLimit)
@@ -223,6 +224,7 @@ void RelayoutNotifications(HWND hwndCanvas) {
         }
         NotifCorner corner = wnd->corner;
         bool isBar = (corner == NotifCorner::BottomBar);
+        bool centered = corner == NotifCorner::BottomCenter;
         Rect rect = HwndWindowRect(wnd->hwnd);
         // re-measure when the canvas is too small for the current size, or when
         // the notif was first laid out against an empty/wrong parent size. A
@@ -232,6 +234,8 @@ void RelayoutNotifications(HWND hwndCanvas) {
         bool needRelayout = rect.dx <= 0 || rect.dy <= 0;
         if (isBar) {
             needRelayout |= (rect.dx != frame.dx);
+        } else if (centered) {
+            needRelayout |= wnd->measuredParentDx != frame.dx;
         } else {
             needRelayout |= (maxDx > 0 && rect.dx > maxDx);
         }
@@ -242,12 +246,14 @@ void RelayoutNotifications(HWND hwndCanvas) {
 
         // mirrored for right-to-left UI (a full-width bar is symmetric)
         bool atRight = !isBar && !isRtl;
-        bool atBottom = isBar;
+        bool atBottom = isBar || centered;
         // the bottom bar spans the full width, so it always sits flush at the
         // left edge; Layout() sized it to the canvas width
         int x = xMargin;
         if (isBar) {
             x = 0;
+        } else if (centered) {
+            x = (frame.dx - rect.dx) / 2;
         } else if (atRight) {
             x = frame.dx - rect.dx - xMargin;
         }
@@ -331,7 +337,11 @@ NotificationWnd::~NotificationWnd() {
 
 NotifColors NotificationWnd::Colors() const {
     NotifColors c;
-    if (highlight) {
+    if (corner == NotifCorner::BottomCenter) {
+        c.bg = ThemePanelColor();
+        c.txt = ThemeWindowTextColor();
+        c.link = ThemeWindowLinkColor();
+    } else if (highlight) {
         c.bg = ThemeNotificationsHighlightColor();
         c.txt = ThemeNotificationsHighlightTextColor();
         c.link = ThemeNotificationsHighlightLinkColor();
@@ -468,6 +478,7 @@ void NotificationWnd::Layout(Str message) {
     // stays reachable even for very long messages (issue #2916)
     int topLeftMargin = DpiScale(kTopLeftMargin);
     Rect rParent = HwndClientRect(GetParent(hwnd));
+    measuredParentDx = rParent.dx;
     int maxTextDx = rParent.dx - (2 * topLeftMargin) - (2 * padX);
     if (!noClose) {
         maxTextDx -= closeLeftMargin + closeDx + padX;
@@ -553,7 +564,7 @@ void NotificationWnd::Layout(Str message) {
     if (corner == NotifCorner::BottomBar && rParent.dx > 0) {
         sz.dx = rParent.dx;
     } else {
-        if (rCurr.dx > sz.dx) {
+        if (corner != NotifCorner::BottomCenter && rCurr.dx > sz.dx) {
             sz.dx = rCurr.dx; // don't shrink when the text gets shorter
         }
         if (maxDx > 0 && sz.dx > maxDx) {
@@ -588,6 +599,7 @@ void NotificationWnd::OnPaint(WindowBase::PaintEvent* ev) {
     NotifColors cols = Colors();
     Gfx* gfx = GfxCreateWithDoubleBuffer(this, ev->hdc);
     gfx->FillRect(rc, cols.bg);
+    if (corner == NotifCorner::BottomCenter) gfx->DrawRect(rc, ThemeCtrlEdgeOn(cols.bg));
     if (vroot) {
         vroot->Paint(gfx, rc);
     }
@@ -991,7 +1003,7 @@ bool CloseTopNotification(MainWindow* win) {
     int count = GetForHwnd(CanvasOf(win), wnds);
     for (int i = 0; i < count; i++) {
         NotificationWnd* wnd = wnds[i];
-        bool closable = !wnd->noClose && !wnd->closePending && wnd->corner != NotifCorner::BottomBar;
+        bool closable = !wnd->noClose && !wnd->closePending && wnd->corner == NotifCorner::TopRight;
         if (closable && IsWindowVisible(wnd->hwnd)) {
             CloseNotification(wnd, NotifCloseReason::User);
             return true;

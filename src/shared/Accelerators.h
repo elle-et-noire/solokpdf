@@ -21,6 +21,7 @@ bool HasDigitShortcut(u16 digit);
 void GetDefaultAccelerators(Vec<Accel>& out);
 const AccelStroke* GetAcceleratorStrokes(int& nOut);
 TempStr AppendAccelKeyToMenuStringTemp(TempStr str, int cmdId);
+TempStr CommandTipTemp(Str label, int cmdId);
 TempStr ShortcutsForCmdTemp(int cmdId, int maxCount);
 int SafeAcceleratorCmd(u16 vk, bool ctrl, bool shift, bool alt, bool cmd = false);
 int AcceleratorCmd(u16 vk, bool ctrl, bool shift, bool alt, bool cmd = false);

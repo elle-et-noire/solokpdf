@@ -466,6 +466,22 @@ static bool RequiresPdf(int cmdId) {
 
 Str SharedCommandLabel(int cmdId) {
 #if defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
+    switch (cmdId) {
+        case CmdCopySelection:
+            return Tr("Copy");
+        case CmdZoomFitPage:
+            return Tr("Fit Page");
+        case CmdZoomFitWidth:
+            return Tr("Fit Width");
+        case CmdCreateAnnotHighlight:
+            return Tr("Highlight");
+        case CmdCreateAnnotUnderline:
+            return Tr("Underline");
+        case CmdCreateAnnotStrikeOut:
+            return Tr("Strike Out");
+        case CmdCreateAnnotSquiggly:
+            return Tr("Squiggly");
+    }
     if (RequiresPdf(cmdId) || CmdIdInList(cmdId, createAnnotFromSelection) || cmdId == CmdFindFirst ||
         cmdId == CmdShowSelectedText || cmdId == CmdTrimPagesToSelection || cmdId == CmdSaveAnnotations ||
         cmdId == CmdSaveAnnotationsNewFile || cmdId == CmdDiscardChanges) {

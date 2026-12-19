@@ -1621,7 +1621,26 @@ Color ThemeTabStripColor() {
     return res == kColorUnset ? strip : res;
 }
 
-// The toolbar and the side panels share the canvas (ADR-028).
+Color ThemePageNumberOn(Color bg) {
+    Color color = ThemeMutedTextOn(bg);
+    if (gUseHighContrast) return color;
+    constexpr float fade = 0.2f;
+    return WithMinContrastOn(MixColors(color, bg, fade), bg, kMinSecondaryTextContrast);
+}
+
+Color ThemePanelColor() {
+    Color bg = ThemeCanvasColor();
+#if defined(SOLOKPDF_PDFIUM)
+    if (!gUseHighContrast) {
+        // A small neutral shift keeps the tint of warm and custom themes.
+        constexpr float lightShade = 9.0f / 255;
+        constexpr float darkTint = 16.0f / 255;
+        return IsLightColor(bg) ? MixColors(bg, kColBlack, lightShade) : MixColors(bg, kColWhite, darkTint);
+    }
+#endif
+    return bg;
+}
+
 Color ThemeChromeColor() {
     return ThemeCanvasColor();
 }

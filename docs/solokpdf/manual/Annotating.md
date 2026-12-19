@@ -15,14 +15,14 @@ Highlight, underline, add notes, draw and stamp on a PDF. There is no edit mode:
 
 - Select text. The selection toolbar shows Copy and a dot per highlight color; click a dot to highlight in that color. That color becomes the highlight color.
 - Or press `A` (highlight) or `U` (underline). `Shift + A` and `Shift + U` also select the new annotation.
-- Or right-click the selection and choose **Highlight**. For other markup, choose **Annotations → Create From Selection**.
+- Or right-click the selection and choose **Highlight**, **Underline**, **Strike Out** or **More Annotations**.
 - Or pick the Highlighter on the toolbar and select text: each selection becomes a highlight.
 
 The selection toolbar's ⌄ menu has Underline, Squiggly, Strike Out, a text note, Translate and Read Aloud.
 
 ## Use the annotation tools
 
-The toolbar holds Highlighter, Note (Text), Free Text and Ink, then the color button. Tools that don't fit go in the ⌄ drop-down.
+The toolbar holds Highlighter, Note (Text), Free Text and Ink, then the color button. The lines under Highlighter and Ink show their colors. Open **Annotation Tools** for hidden tools. In the narrowest windows, use **More actions → Annotations**.
 
 **Tools → Annotations** has the rest: **Shapes** (Line, Polyline, Square, Circle, Polygon), Stamp, Caret, File Attachment, Redact and Apply Redactions.
 
@@ -35,6 +35,7 @@ The toolbar holds Highlighter, Note (Text), Free Text and Ink, then the color bu
 - Drag shapes, notes, stamps and ink to move them.
 - Over a link, a click goes to the annotation; `Ctrl` + click follows the link.
 - `Esc` deselects. With one selected, a click elsewhere only deselects.
+- Right-click an annotation to edit its comment, change its color or attach its text to AI Chat when available.
 - Delete the selected annotation with `Ctrl + Delete`, the annotation toolbar's Delete or the context menu.
 - `Ctrl + X` cuts an annotation; the context menu also copies it.
 

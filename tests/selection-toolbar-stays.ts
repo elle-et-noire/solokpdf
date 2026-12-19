@@ -195,7 +195,7 @@ async function openOverflow(
 // Copy, the colors, then ⌄ with the rest; Underline picked from ⌄
 async function underlineFromOverflow(client: ControlClient, bar: number, frame: number): Promise<void> {
   const raw = await toolbarDump(client);
-  if (!/^button=0 cmd=\d+ kind=icon .*tooltip=Copy to clipboard$/m.test(raw)) {
+  if (!raw.includes(`button=0 cmd=${cmdId("CmdCopySelection")} kind=icon `)) {
     throw new Error(`selection-toolbar-stays: Copy is not first\n${raw}`);
   }
   const dots = colorDots(raw);
@@ -204,7 +204,7 @@ async function underlineFromOverflow(client: ControlClient, bar: number, frame: 
   }
   const { popup, labels } = await openOverflow(client, bar, frame);
   const names = ["Underline", "Squiggly", "Strike Out"];
-  for (const want of APP_NAME === "SolokPDF" ? names.map((name) => `Create ${name} Annotation`) : names) {
+  for (const want of names) {
     if (!labels.includes(want)) {
       postMessage(popup, WM_KEYDOWN, VK_ESCAPE, 0);
       throw new Error(`selection-toolbar-stays: ⌄ menu lacks ${want}: ${labels.join(", ")}`);

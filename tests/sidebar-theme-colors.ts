@@ -1,12 +1,11 @@
-// Sidebar, toolbar, splitter, selected tab and tree scrollbar keep the canvas color
-// across theme switches (ADR-028); page numbers use muted text (ADR-024).
+// Side panels share their track color. The toolbar and active tab follow the canvas.
 //
 // Run: bun tests/sidebar-theme-colors.ts [--no-build]
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { makeCert, writeEutlCache, writeSignedPdf } from "./pki-chain";
-import { assemblePdf, cmdId, runStandalone, SETTINGS_FILE, tmpPath, USE_NG, pollUntil } from "./util";
+import { APP_NAME, assemblePdf, cmdId, runStandalone, SETTINGS_FILE, tmpPath, USE_NG, pollUntil } from "./util";
 import { findSidebarTree } from "./sidebar-tree";
 import { killAndWait, launchControlled, overlayScrollbarWindows } from "./win-automation";
 import {
@@ -342,18 +341,19 @@ async function testThemes(): Promise<void> {
       const c = sample(tree, canvas)[1];
       const bar = sampleToolbar(toolbar);
       const at = `after ${i} switches sidebar ${hex(t)}, favorites ${hex(f)}, toolbar ${hex(bar.bg)}, canvas ${hex(c)}`;
-      if (t !== c || f !== c || bar.bg !== c) throw new Error(`sidebar-theme-colors: not the canvas color: ${at}`);
+      if (t !== f || (t === c) !== (APP_NAME !== "SolokPDF") || bar.bg !== c)
+        throw new Error(`sidebar-theme-colors: unexpected surface color: ${at}`);
       if (bar.edge !== c) throw new Error(`sidebar-theme-colors: a line below the toolbar (${hex(bar.edge)}): ${at}`);
-      const splitter = splitterOffCanvas(frame, tree, canvas, c);
+      const splitter = splitterOffCanvas(frame, tree, canvas, c).filter((color) => color !== t);
       if (splitter.length) {
         throw new Error(`sidebar-theme-colors: a line at the splitter (${splitter.map(hex).join(",")}): ${at}`);
       }
       if (tabPixels(tabs, c) < 20) throw new Error(`sidebar-theme-colors: selected tab not in the canvas color: ${at}`);
-      const track = await waitBarColors(proc.pid!, tree, c);
+      const track = await waitBarColors(proc.pid!, tree, t);
       if (!track) throw new Error(`sidebar-theme-colors: no bookmarks scrollbar: ${at}`);
       if (track.onCanvas * 2 < track.total) {
         const got = `${track.onCanvas} canvas of ${track.total}`;
-        throw new Error(`sidebar-theme-colors: scrollbar track not in the canvas color (${got}): ${at}`);
+        throw new Error(`sidebar-theme-colors: scrollbar track not in the tree color (${got}): ${at}`);
       }
       previous = c;
     }

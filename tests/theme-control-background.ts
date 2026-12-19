@@ -25,6 +25,7 @@ import {
   findChildWindow,
   getClassName,
   getClientRect,
+  getControlText,
   getFocusedHwnd,
   getParentWindow,
   getWindowPid,
@@ -196,7 +197,8 @@ Themes [
       const boxes: number[] = [];
       enumChildWindows(frame, (hwnd) => {
         const toolbar = getClassName(getParentWindow(hwnd)) === "SUMATRA_VIRT_TOOLBAR";
-        if (getClassName(hwnd) === "Edit" && isWindowVisible(hwnd) && toolbar) boxes.push(hwnd);
+        if (getClassName(hwnd) === "Edit" && isWindowVisible(hwnd) && toolbar && !getControlText(hwnd).endsWith("%"))
+          boxes.push(hwnd);
         return true;
       });
       if (boxes.length !== 2) throw new Error(`${theme}: expected chapter and page boxes, got ${boxes.length}`);
@@ -311,8 +313,9 @@ async function checkChromeControls(dir: string, pdf: string): Promise<void> {
         (bg) => bg !== "no chat WebView",
         { error: `${theme}: AI Chat WebView missing` },
       );
-      if (transcript !== chrome) {
-        throw new Error(`${theme}: AI Chat transcript before its page=${transcript}, expected chrome=${chrome}`);
+      const panel = pixel(getParentWindow(combos[0]!), join(dir, "chat-panel.png"));
+      if (transcript !== panel) {
+        throw new Error(`${theme}: AI Chat transcript before its page=${transcript}, expected panel=${panel}`);
       }
       console.log(`${theme}: find=${find} chat drop-downs=${combos.length} chrome=${chrome} canvas=${canvas}`);
       sendCommandSync(frame, cmdId("CmdAIChatWithCustomAPI"));
@@ -550,7 +553,7 @@ function edits(frame: number): number[] {
   enumChildWindows(frame, (hwnd) => {
     if (getClassName(hwnd) !== "Edit" || !isWindowVisible(hwnd)) return true;
     const parent = getClassName(getParentWindow(hwnd));
-    if (parent === "SUMATRA_VIRT_TOOLBAR") toolbar.push(hwnd);
+    if (parent === "SUMATRA_VIRT_TOOLBAR" && !getControlText(hwnd).endsWith("%")) toolbar.push(hwnd);
     if (parent === "Static") sidebar.push(hwnd);
     return true;
   });

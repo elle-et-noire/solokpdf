@@ -163,27 +163,16 @@ static void DeferredGoToFindMatch(DeferredGoToFindMatchData* d) {
     GoToFindMatch(d->win, d->startPage, d->startGlyph, d->endPage, d->endGlyph);
 }
 
-// append a command's keyboard shortcut to its tooltip, e.g. "Find Next (F3)"
-TempStr AppendCmdAccel(Str base, int cmd) {
-    TempStr accel = AppendAccelKeyToMenuStringTemp({}, cmd);
-    if (len(accel) == 0) {
-        return base;
-    }
-    return str::JoinTemp(base, fmt(" (%s)", Str(accel.s + 1, len(accel) - 1))); // +1 skips the leading \t
-}
-
-static TempStr FindWindowButtonTooltip(int cmd) {
+TempStr FindCommandTip(int cmd) {
     switch (cmd) {
         case CmdFindPrev:
-            return AppendCmdAccel(Tr("Find Previous"), cmd);
+            return CommandTipTemp(Tr("Find Previous"), cmd);
         case CmdFindNext:
-            return AppendCmdAccel(Tr("Find Next"), cmd);
+            return CommandTipTemp(Tr("Find Next"), cmd);
         case CmdFindToggleMatchCase:
-            return AppendCmdAccel(Tr("Match Case"), cmd);
+            return CommandTipTemp(Tr("Match Case"), cmd);
         case CmdFindToggleMatchWholeWord:
-            return AppendCmdAccel(Tr("Match Whole Word"), cmd);
-        case kFindWinPinCmdId:
-            return Tr("Dock to toolbar");
+            return CommandTipTemp(Tr("Match Whole Word"), cmd);
     }
     return {};
 }
@@ -211,8 +200,10 @@ void FindWindowWnd::UpdateButtonIcons(int dpi) {
 #if !defined(SOLOKPDF_PDFIUM)
     int isz = RoundUp(DpiScaleByDpi(dpi, 16), 4);
 #endif
-    Color bg = GetColor(kColWinBg);
     bool docked = IsDocked();
+    Color bg = docked ? ThemePanelColor() : ThemeWindowControlBackgroundColor();
+    SetColors(ThemeWindowTextColor(), bg);
+    if (results) results->SetColor(kColListBg, bg);
     static_assert(dimof(icons) == kFindWinBtnCount);
     for (int i = 0; i < kFindWinBtnCount; i++) {
         auto* b = btns[i];
@@ -223,6 +214,8 @@ void FindWindowWnd::UpdateButtonIcons(int dpi) {
         Str svg = Str(placement && docked ? gIconArrowsDiagonal : icons[i]);
         if (placement) {
             b->SetTooltip(docked ? Tr("Float Find") : Tr("Dock Find in Sidebar"));
+        } else {
+            b->SetTooltip(b->id == kFindWinPinCmdId ? Tr("Dock to toolbar") : FindCommandTip(b->id));
         }
 #if defined(SOLOKPDF_PDFIUM)
         StyleReaderIcon(b, svg, ReaderIconRole::Action, dpi, bg);
@@ -253,7 +246,6 @@ void FindWindowWnd::CreateButtons() {
 #if defined(SOLOKPDF_PDFIUM)
         b->SetFlag(vwfFocusable, true);
 #endif
-        b->SetTooltip(FindWindowButtonTooltip(cmds[i]));
         b->onClick = MkFunc1(FindWindowButtonClicked, this);
         b->isToggle = cmds[i] == CmdFindToggleMatchCase || cmds[i] == CmdFindToggleMatchWholeWord;
         btns[i] = b;

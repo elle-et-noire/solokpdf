@@ -96,9 +96,8 @@ static int ViewCommand(SidebarView v) {
 }
 
 static void SetViewTooltip(VirtIconButton* button, Str name, int cmd) {
-    TempStr keys = ShortcutsForCmdTemp(cmd, 1);
     button->SetUiaName(name);
-    button->SetTooltip(len(keys) > 0 ? fmt("%s (%s)", name, keys) : name);
+    button->SetTooltip(CommandTipTemp(name, cmd));
 }
 
 // the window's controls for a view, and the layout that stacks them
@@ -810,7 +809,7 @@ static LRESULT CALLBACK WndProcSidebarPanel(HWND hwnd, UINT msg, WPARAM wp, LPAR
 
     // the header and the thumbnails are virtual controls, so this window paints
     // them and hands them their input
-    if (VirtHostOnMessage(hwnd, p->root, msg, wp, lp, res, ThemeChromeColor())) {
+    if (VirtHostOnMessage(hwnd, p->root, msg, wp, lp, res, ThemePanelColor())) {
         return res;
     }
 
@@ -842,7 +841,7 @@ ILayout* PadSidebarTree(ILayout* item, HWND parent) {
 }
 
 static void UpdateViewIcons(SidebarPanel* p, int dpi) {
-    Color bg = ThemeChromeColor();
+    Color bg = ThemePanelColor();
     p->header->colGap = DpiScaleByDpi(dpi, kCtrlGapDip);
     p->header->rowGap = p->header->colGap;
     for (int i = 0; i < kSidebarViewCount; i++) {
@@ -957,7 +956,7 @@ static void UpdatePropertiesDock(SidebarPanel* p) {
             edit->SetText(DocumentPropertiesSummaryTemp(tab->ctrl));
             EditSetCursorPos(edit, 0);
         }
-        edit->SetColors(ThemeWindowTextColor(), ThemeWindowBackgroundColor());
+        edit->SetColors(ThemeWindowTextColor(), ThemePanelColor());
     }
     ShowWindow(edit->hwnd, show ? SW_SHOWNA : SW_HIDE);
     edit->SetIsVisible(show);

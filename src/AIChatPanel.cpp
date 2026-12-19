@@ -939,7 +939,7 @@ constexpr int kSendInsetDip = 2;
 constexpr Str kChatSaveName = StrL("Save Name");
 
 static void StyleChatButton(VirtIconButton* button, const char* icon) {
-    StyleReaderIcon(button, Str(icon), ReaderIconRole::Action, DpiGet(), ThemeChromeColor());
+    StyleReaderIcon(button, Str(icon), ReaderIconRole::Action, DpiGet(), ThemePanelColor());
 }
 
 static void StyleChatSourceRow(AIChatSourceRow* row);
@@ -4285,21 +4285,22 @@ static LRESULT CALLBACK WndProcAIChatBox(HWND hwnd, UINT msg, WPARAM wp, LPARAM 
     }
     // the panel's buttons and PDF rows are a virtual control tree, so
     // this window paints it (background included) and hands it its input
-    if (VirtHostOnMessage(hwnd, win->aiChatRoot, msg, wp, lp, res, ThemeChromeColor())) {
+    if (VirtHostOnMessage(hwnd, win->aiChatRoot, msg, wp, lp, res, ThemePanelColor())) {
         return res;
     }
 
     switch (msg) {
         case WM_ERASEBKGND: {
             HDC hdc = (HDC)wp;
-            HdcFillRect(hdc, HwndClientRect(hwnd), win->brChromeBgColor);
+            HdcFillRect(hdc, HwndClientRect(hwnd), ThemePanelColor());
             return TRUE;
         }
         case WM_CTLCOLORSTATIC: {
             HDC hdc = (HDC)wp;
             SetTextColor(hdc, ThemeWindowTextColor());
             SetBkMode(hdc, TRANSPARENT);
-            return (LRESULT)win->brChromeBgColor;
+            SetDCBrushColor(hdc, ThemePanelColor());
+            return (LRESULT)GetStockObject(DC_BRUSH);
         }
         case WM_SIZE:
             LayoutAIChatBox(win);

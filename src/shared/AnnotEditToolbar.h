@@ -30,6 +30,7 @@ BarShadow* AnnotEditToolbarShadow(MainWindow*);
 
 // the contents editor inside the row; also what edits a free text annotation
 void StartSelectedAnnotContentsEdit(MainWindow*);
+void StartSelectedAnnotColorEdit(MainWindow*);
 bool IsEditingAnnotContents(MainWindow*);
 void EndAnnotContentsEdit(bool accept);
 void AnnotContentsKeepOnKillFocus(MainWindow*);

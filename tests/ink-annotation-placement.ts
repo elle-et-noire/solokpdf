@@ -17,6 +17,7 @@ import {
 import {
   clientToScreen,
   getClientRect,
+  getWorkArea,
   MK_LBUTTON,
   packCoords,
   postMessage,
@@ -183,7 +184,11 @@ export async function testit(): Promise<void> {
     "UiLanguage = en\nRestoreSession = false\nShowStartPage = false\nCheckForUpdates = false\n",
   );
 
+  // Keep Ink on the row so the test can click the tool itself.
+  const area = getWorkArea();
   const { proc, client, frame } = await launchControlled([
+    "-window-pos",
+    `${area.right - area.left}x${area.bottom - area.top}@${area.left}x${area.top}`,
     "-appdata",
     appdata,
     "-view",

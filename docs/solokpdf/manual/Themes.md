@@ -56,7 +56,7 @@ Then pick it like a built-in theme. Most colors you leave out are derived from t
 | Key                                                                 | Colors                                                                     |
 | ------------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | `TextColor`                                                         | text of menus, toolbar, tabs and sidebars                                  |
-| `BackgroundColor`                                                   | the window around the page, the toolbar and the sidebar                    |
+| `BackgroundColor`                                                   | the window around the page and the toolbar. Side panels use a subtle tint  |
 | `ControlBackgroundColor`                                            | dialogs and search fields                                                  |
 | `AccentColor`                                                       | selections, toggled buttons and focus rings                                |
 | `SelectionBackgroundColor`, `SelectionTextColor`                    | selected items in lists                                                    |

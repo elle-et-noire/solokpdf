@@ -33,6 +33,7 @@
 #include "Theme.h"
 #include "Annotation.h"
 #include "AnnotEditToolbar.h"
+#include "AnnotFilterToolbar.h"
 #include "AnnotTextPopup.h"
 #include "SumatraConfig.h"
 #include "SumatraPDF.h"
@@ -326,6 +327,8 @@ enum CanvasMenuAction {
     kCanvasFollowLink,
     kCanvasOpenAttachment,
     kCanvasEditComment,
+    kCanvasEditColor,
+    kCanvasAttachAnnotation,
     kCanvasCopyPageLink = 8,
     kCanvasCopySelectionLink = 16,
 };
@@ -541,17 +544,35 @@ static MenuDef solokContextSelection[] = {
     {TrN("Trim Pages To &Selection"), CmdTrimPagesToSelection},
     {TrN("Count &Words"), CmdCountWords},
     {TrN("Show Selected Te&xt"), CmdShowSelectedText},
+    {TrN("Select &All"), CmdSelectAll},
+    {},
+};
+
+static MenuDef solokSelectionMenu[] = {
+    {TrN("E&xit Fullscreen"), CmdToggleFullscreen},
+    {TrN("&Copy"), CmdCopySelection},
+    {TrN("Copy Selection as Image"), CmdCopySelectionAsImage},
+    {TrN("Save Selection as Image..."), CmdSaveSelectionAsImage},
+    {TrN("Copy Image"), CmdCopyImage},
+    {TrN("Save Image..."), CmdSaveImage},
+    {StrL(kMenuSeparator)},
+    {TrN("&Highlight"), CmdCreateAnnotHighlight},
+    {TrN("&Underline"), CmdCreateAnnotUnderline},
+    {TrN("Strike &Out"), CmdCreateAnnotStrikeOut},
+    {TrN("More Annotations"), (UINT_PTR)menuDefCreateAnnotFromSelection},
+    {StrL(kMenuSeparator)},
     {TrN("Add Quote to AI Chat"), CmdAIChatAddQuote},
     {TrN("Attach Selection to AI Chat"), CmdAIChatAttachSelection},
     {StrL(kMenuSeparator)},
     {TrN("&Translate with"), (UINT_PTR)menuDefTranslateWith},
     {TrN("S&earch with"), (UINT_PTR)menuDefSearchWith},
-    {TrN("Select &All"), CmdSelectAll},
+    {TrN("Read Aloud"), (UINT_PTR)menuDefContextReadAloud},
+    {StrL(kMenuSeparator)},
+    {TrN("More Selection Actions"), (UINT_PTR)solokContextSelection},
     {},
 };
 
 static MenuDef solokContextImage[] = {
-    {TrN("Visual Search With Google &Lens"), CmdSearchGoogleLensImage},
     {TrN("C&rop"), CmdCropImage},
     {TrN("R&esize"), CmdResizeImage},
     {TrN("Replace &Image..."), CmdReplaceImage},
@@ -560,36 +581,62 @@ static MenuDef solokContextImage[] = {
     {},
 };
 
-static MenuDef solokPageLens[] = {
-    {TrN("&Page"), CmdSearchGoogleLensPage},
+static MenuDef solokImageMenu[] = {
+    {TrN("E&xit Fullscreen"), CmdToggleFullscreen},
+    {TrN("Copy Image"), CmdCopyImage},
+    {TrN("Save Image..."), CmdSaveImage},
+    {StrL(kMenuSeparator)},
+    {TrN("Visual Search With Google &Lens"), CmdSearchGoogleLensImage},
+    {TrN("Image Actions"), (UINT_PTR)solokContextImage},
+    {},
+};
+
+static MenuDef solokLinkMenu[] = {
+    {TrN("E&xit Fullscreen"), CmdToggleFullscreen},
+    {TrN("Copy Link &Address"), CmdCopyLinkTarget},
+    {TrN("Save Attachment"), CmdSaveAttachment},
+    {StrL(kMenuSeparator)},
+    {StrL("Add to favorites"), CmdFavoriteAdd},
+    {StrL("Remove from favorites"), CmdFavoriteDel},
+    {},
+};
+
+static MenuDef solokAnnotMenu[] = {
+    {TrN("E&xit Fullscreen"), CmdToggleFullscreen},
+    {TrN("Sho&w Comment"), CmdShowAnnotationText},
+    {TrN("Copy Co&mment"), CmdCopyComment},
+    {StrL(kMenuSeparator)},
+    {TrN("Copy Annotation"), CmdCopyAnnotation},
+    {TrN("Cut Annotation"), CmdCutAnnotation},
+    {StrL(kMenuSeparator)},
+    {TrN("Delete Annotation"), CmdDeleteAnnotation},
+    {},
+};
+
+static MenuDef solokPageDisplay[] = {
+    {TrN("&Single Page"), CmdSinglePageView},
+    {TrN("&Facing"), CmdFacingView},
+    {TrN("&Book View"), CmdBookView},
+    {TrN("Show &Pages Continuously"), CmdToggleContinuousView},
+    {StrL(kMenuSeparator)},
+    {TrN("&Highlight Form Fields"), CmdToggleHighlightFormFields},
     {},
 };
 
 static MenuDef solokContext[] = {
     {TrN("E&xit Fullscreen"), CmdToggleFullscreen},
-    {TrN("&Copy To Clipboard"), CmdCopySelection},
-    {TrN("&Highlight"), CmdCreateAnnotHighlight},
-    {TrN("Copy As &Image To Clipboard"), CmdCopySelectionAsImage},
-    {TrN("&Save Selection As Image..."), CmdSaveSelectionAsImage},
-    {TrN("Copy Link &Address"), CmdCopyLinkTarget},
-    {TrN("Save Attachment"), CmdSaveAttachment},
-    {TrN("Copy Image"), CmdCopyImage},
-    {TrN("Save Image..."), CmdSaveImage},
-    {TrN("Sho&w Comment"), CmdShowAnnotationText},
-    {TrN("Copy Co&mment"), CmdCopyComment},
-    {TrN("Cut Annotation"), CmdCutAnnotation},
-    {TrN("Copy Annotation"), CmdCopyAnnotation},
-    {TrN("Delete Annotation"), CmdDeleteAnnotation},
+    {TrN("Select &All"), CmdSelectAll},
+    {TrN("Select &Page Text"), CmdSelectCurrentPage},
+    {StrL(kMenuSeparator)},
     {StrL("Add to favorites"), CmdFavoriteAdd},
     {StrL("Remove from favorites"), CmdFavoriteDel},
     {StrL(kMenuSeparator)},
-    {TrN("Select &Page Text"), CmdSelectCurrentPage},
-    {TrN("Selection Actions"), (UINT_PTR)solokContextSelection},
-    {TrN("Image Actions"), (UINT_PTR)solokContextImage},
-    {TrN("Annotations"), (UINT_PTR)menuDefContextAnnotations},
-    {TrN("&Highlight Form Fields"), CmdToggleHighlightFormFields},
+    {TrN("Add Annotation"), (UINT_PTR)menuDefCreateAnnotUnderCursor},
+    {TrN("Paste Annotation"), CmdPasteAnnotation},
     {TrN("Read Aloud"), (UINT_PTR)menuDefContextReadAloud},
-    {TrN("Visual Search With Google &Lens"), (UINT_PTR)solokPageLens},
+    {StrL(kMenuSeparator)},
+    {TrN("Page Display"), (UINT_PTR)solokPageDisplay},
+    {TrN("Visual Search With Google &Lens"), CmdSearchGoogleLensPage},
     {},
 };
 
@@ -796,8 +843,20 @@ static void PruneMenuTree(HMENU menu) {
             continue;
         }
         PruneMenuTree(sub);
-        if (GetMenuItemCount(sub) == 0) {
+        int count = GetMenuItemCount(sub);
+        if (count == 0) {
             DeleteMenu(menu, i, MF_BYPOSITION);
+            continue;
+        }
+        // Keep live menus intact. They may add commands when opened.
+        if (count != 1 || GetLiveMenuDef(sub) || GetSubMenu(sub, 0)) continue;
+        MENUITEMINFOW item{sizeof(item)};
+        item.fMask = MIIM_ID | MIIM_STATE | MIIM_STRING;
+        if (!GetMenuItemInfoW(sub, 0, TRUE, &item)) continue;
+        item.cch++;
+        item.dwTypeData = AllocArrayTemp<WCHAR>(item.cch);
+        if (GetMenuItemInfoW(sub, 0, TRUE, &item) && InsertMenuItemW(menu, i, TRUE, &item)) {
+            DeleteMenu(menu, i + 1, MF_BYPOSITION);
         }
     }
     RemoveBadMenuSeparators(menu);
@@ -814,22 +873,30 @@ static bool IsTargetAnnotCmd(int cmd) {
     return cmd == CmdCutAnnotation || cmd == CmdCopyAnnotation || cmd == CmdDeleteAnnotation;
 }
 
-static int CanvasObjectPos(HMENU popup) {
-    int count = GetMenuItemCount(popup);
-    for (int i = 0; i < count; ++i) {
-        UINT id = GetMenuItemID(popup, i);
-        if (id != CmdToggleFullscreen && id != CmdCopySelection && id != CmdCreateAnnotHighlight &&
-            id != CmdCopySelectionAsImage && id != CmdSaveSelectionAsImage) {
-            return i;
-        }
-    }
-    return count;
+static MenuDef* CanvasMenuFor(BuildMenuCtx* ctx, IPageElement* elem, EngineBase* engine) {
+    if (ctx->cursorOnSelection) return solokSelectionMenu;
+    if (elem && elem->Is(kindPageElementDest)) return solokLinkMenu;
+    if (ctx->annotationUnderCursor || (elem && elem->Is(kindPageElementComment))) return solokAnnotMenu;
+    if ((elem && elem->Is(kindPageElementImage)) || (engine && engine->kind == kindEngineImage)) return solokImageMenu;
+    return solokContext;
 }
 
 static void AddCanvasTarget(HMENU popup, IPageElement* elem, BuildMenuCtx* ctx) {
-    int pos = CanvasObjectPos(popup);
-    if (ctx->supportsAnnots && ctx->annotationUnderCursor) {
+    int pos = GetMenuItemID(popup, 0) == CmdToggleFullscreen ? 1 : 0;
+    if ((!elem || !elem->AsLink()) && ctx->supportsAnnots && ctx->annotationUnderCursor) {
+        Annotation* annot = ctx->annotationUnderCursor;
         InsertMenuW(popup, pos++, MF_BYPOSITION | MF_STRING, kCanvasEditComment, CWStrTemp(Tr("Edit Comment")));
+        if (AnnotationSupportsColor(Type(annot)) || Type(annot) == AnnotationType::FreeText) {
+            InsertMenuW(popup, pos, MF_BYPOSITION | MF_STRING, kCanvasEditColor, CWStrTemp(Tr("Change Color...")));
+        }
+        if (AnnotationExcerptTemp(ctx->tab, annot)) {
+            int last = GetMenuItemCount(popup);
+            if (last && GetMenuItemID(popup, last - 1) == CmdDeleteAnnotation) last--;
+            InsertMenuW(popup, last, MF_BYPOSITION | MF_STRING, kCanvasAttachAnnotation,
+                        CWStrTemp(Tr("Attach Annotation to AI Chat")));
+            InsertMenuW(popup, last + 1, MF_BYPOSITION | MF_SEPARATOR, 0, nullptr);
+        }
+        return;
     }
     IPageDestination* dest = elem ? elem->AsLink() : nullptr;
     if (!dest) return;
@@ -1128,12 +1195,6 @@ HMENU BuildMenuFromDef(MenuDef* menuDef, HMENU menu, BuildMenuCtx* ctx) {
             } else if (canSelectText && menuDef == menuDefSelection) {
                 AppendSelectionHandlersToMenu(menu, ctx ? ctx->hasSelection : false);
             }
-#ifdef SOLOKPDF_PDFIUM
-            if (canSelectText && menuDef == solokContextSelection && ctx && ctx->hasTextSelection &&
-                HasPermission(Perm::CopySelection)) {
-                AppendSelectionHandlersToMenu(menu, true);
-            }
-#endif
         }
 
         MenuDef* subMenuDef = (MenuDef*)md.idOrSubmenu;
@@ -1202,30 +1263,27 @@ HMENU BuildMenuFromDef(MenuDef* menuDef, HMENU menu, BuildMenuCtx* ctx) {
             removeMenu |= cmdId == CmdCopySelection || cmdId == CmdShowSelectedText;
             removeMenu |= subMenuDef == menuDefTranslateWith || subMenuDef == menuDefSearchWith;
         }
-        if (ctx && menuDef == solokContext) {
-            bool onText = ctx->cursorOnSelection && ctx->hasTextSelection;
-            removeMenu |= (cmdId == CmdCopySelection || cmdId == CmdCreateAnnotHighlight) && !onText;
-            removeMenu |=
-                (cmdId == CmdCopySelectionAsImage || cmdId == CmdSaveSelectionAsImage) && !ctx->cursorOnSelection;
+        if (ctx && (menuDef == solokContext || menuDef == solokSelectionMenu)) {
             removeMenu |= cmdId == CmdSelectCurrentPage && ctx->isImageCollection;
-            removeMenu |= IsTargetAnnotCmd(cmdId) && disableMenu;
+            removeMenu |= cmdId == CmdPasteAnnotation && disableMenu;
             removeMenu |=
                 subMenuDef == menuDefContextReadAloud && (!ctx->ttsAvailable || ctx->isImageCollection || !canCopy);
         }
-        if (menuDef == menuDefContextAnnotations) {
-            removeMenu |= IsTargetAnnotCmd(cmdId);
+        if (ctx && menuDef == solokSelectionMenu && !ctx->hasTextSelection) {
+            removeMenu |= cmdId == CmdCopySelection || cmdId == CmdCreateAnnotUnderline ||
+                          cmdId == CmdCreateAnnotStrikeOut || subMenuDef == menuDefTranslateWith ||
+                          subMenuDef == menuDefSearchWith;
         }
+        if (menuDef == solokAnnotMenu && IsTargetAnnotCmd(cmdId)) removeMenu |= disableMenu;
         if (ctx && menuDef == solokContextSelection) {
-            bool isRect = ctx->hasSelection && !ctx->hasTextSelection;
-            bool isTextAction = subMenuDef == menuDefTranslateWith || subMenuDef == menuDefSearchWith;
-            removeMenu |= isTextAction && !ctx->hasTextSelection;
+            bool isRect = ctx->hasDrawnRectSelection;
             removeMenu |= (cmdId == CmdSearchGoogleLens || cmdId == CmdZoomToSelection) && !isRect;
-            bool needsSelection =
-                cmdId == CmdCountWords || cmdId == CmdTrimPagesToSelection || cmdId == CmdShowSelectedText;
-            removeMenu |= needsSelection && !ctx->hasSelection;
+            removeMenu |= (cmdId == CmdCountWords || cmdId == CmdShowSelectedText) && !ctx->hasTextSelection;
         }
-        if (ctx && menuDef == menuDefCreateAnnotFromSelection && ctx->hasTextSelection && ctx->cursorOnSelection) {
-            removeMenu |= cmdId == CmdCreateAnnotHighlight;
+        if (ctx && menuDef == menuDefCreateAnnotFromSelection && ctx->cursorOnSelection) {
+            removeMenu |= cmdId == CmdCreateAnnotHighlight || cmdId == CmdCreateAnnotUnderline ||
+                          cmdId == CmdCreateAnnotStrikeOut ||
+                          (cmdId == CmdCreateAnnotSquiggly && !ctx->hasTextSelection);
         }
 #endif
         removeMenu |= ((subMenuDef == menuDefDebug) && !ShowDebugMenu());
@@ -1290,6 +1348,9 @@ HMENU BuildMenuFromDef(MenuDef* menuDef, HMENU menu, BuildMenuCtx* ctx) {
         }
     }
 #ifdef SOLOKPDF_PDFIUM
+    if (menuDef == solokContextSelection && ctx && ctx->hasTextSelection && HasPermission(Perm::CopySelection)) {
+        AppendSelectionHandlersToMenu(menu, true);
+    }
     if (menuDef == solokOpenExternal) {
         RemoveMissingViewers(menu, ctx);
     }
@@ -1846,9 +1907,7 @@ void OnWindowContextMenu(MainWindow* win, int x, int y, CanvasMenuInput input) {
     AnnotationTarget annotTarget = CaptureAnnotationTarget(ctx->annotationUnderCursor);
     MenuDef* def = menuDefContext;
 #ifdef SOLOKPDF_PDFIUM
-    if (pageNoUnderCursor <= 0) {
-        def = solokOutsidePage;
-    }
+    def = pageNoUnderCursor <= 0 ? solokOutsidePage : CanvasMenuFor(ctx, pageEl, dm->GetEngine());
 #endif
     HMENU popup = BuildMenuFromDef(def, CreatePopupMenu(), ctx);
 
@@ -1880,6 +1939,9 @@ void OnWindowContextMenu(MainWindow* win, int x, int y, CanvasMenuInput input) {
             TempStr pageLabel = win->ctrl->GetPageLabeTemp(pageNoUnderCursor);
             pageItem = fmt(Tr("Page %s").s, pageLabel);
         }
+#ifdef SOLOKPDF_PDFIUM
+        pageItem = fmt(Tr("Search %s with Google Lens").s, pageItem);
+#endif
         MenuSetText(popup, CmdSearchGoogleLensPage, pageItem);
     }
 
@@ -2022,7 +2084,10 @@ void OnWindowContextMenu(MainWindow* win, int x, int y, CanvasMenuInput input) {
         MenuUpdateDisplayMode(win, popup);
         MenuUpdateZoom(win, popup);
     } else {
-        AddCanvasTarget(popup, pageEl, ctx);
+        if (def == solokLinkMenu || def == solokAnnotMenu) AddCanvasTarget(popup, pageEl, ctx);
+        if (def == solokContext) {
+            MenuUpdateDisplayMode(win, popup);
+        }
         MenuSetChecked(popup, CmdToggleHighlightFormFields, gSettings->highlightFormFields);
         if (!CanAccessDisk()) {
             MenuRemove(popup, CmdSaveImage);
@@ -2033,10 +2098,17 @@ void OnWindowContextMenu(MainWindow* win, int x, int y, CanvasMenuInput input) {
             MenuRemove(popup, CmdConvertImageToPdf);
         }
     }
-    if (IsPdfDoc(tab) && CanAccessDisk() && HasPermission(Perm::CopySelection) && file::Exists(filePath) &&
+    if ((def == solokContext || def == solokLinkMenu || def == solokSelectionMenu) && IsPdfDoc(tab) &&
+        CanAccessDisk() && HasPermission(Perm::CopySelection) && file::Exists(filePath) &&
         PdfPageLinkTemp(filePath, linkPage)) {
-        AppendMenuW(popup, MF_STRING, kCanvasCopyPageLink, CWStrTemp(Tr("Copy Page Link")));
-        if (win->showSelection && tab->selectionOnPage && len(*tab->selectionOnPage) > 0) {
+        if (def != solokSelectionMenu) {
+            int pos = GetMenuItemCount(popup);
+            for (int i = 0; i < pos; i++) {
+                UINT id = GetMenuItemID(popup, i);
+                if (id == CmdFavoriteAdd || id == CmdFavoriteDel) pos = i;
+            }
+            InsertMenuW(popup, pos, MF_BYPOSITION | MF_STRING, kCanvasCopyPageLink, CWStrTemp(Tr("Copy Page Link")));
+        } else if (win->showSelection && tab->selectionOnPage && len(*tab->selectionOnPage) > 0) {
             int page = (*tab->selectionOnPage)[0].pageNo;
             RectF area;
             for (const auto& part : *tab->selectionOnPage) {
@@ -2044,7 +2116,8 @@ void OnWindowContextMenu(MainWindow* win, int x, int y, CanvasMenuInput input) {
             }
             selectionLink = str::Dup(ReaderLinkTemp(filePath, page, area));
             if (selectionLink) {
-                AppendMenuW(popup, MF_STRING, kCanvasCopySelectionLink, CWStrTemp(Tr("Copy Selection Link")));
+                InsertMenuW(popup, isFullScreen ? 2 : 1, MF_BYPOSITION | MF_STRING, kCanvasCopySelectionLink,
+                            CWStrTemp(Tr("Copy Selection Link")));
             }
         }
     }
@@ -2147,12 +2220,23 @@ void OnWindowContextMenu(MainWindow* win, int x, int y, CanvasMenuInput input) {
         case kCanvasOpenAttachment:
             if (pageEl) win->ctrl->HandleLink(pageEl->AsLink(), win->linkHandler);
             return;
+        case kCanvasAttachAnnotation: {
+            auto* annot = ResolveAnnotationTarget(engine, annotTarget);
+            if (annot && CanAddChatQuote(tab)) {
+                AttachChatQuote(tab, PageNo(annot), GetBounds(annot), AnnotationExcerptTemp(tab, annot));
+            }
+            return;
+        }
+        case kCanvasEditColor:
         case kCanvasEditComment: {
             Annotation* annot = ResolveAnnotationTarget(engine, annotTarget);
             if (!annot) return;
             SetSelectedAnnotation(tab, annot);
             if (IsMainWindowValidAndNotClosing(win) && win->AsFixed() == dm && win->CurrentTab() == tab) {
-                StartSelectedAnnotContentsEdit(win);
+                if (cmdId == kCanvasEditColor)
+                    StartSelectedAnnotColorEdit(win);
+                else
+                    StartSelectedAnnotContentsEdit(win);
             }
             return;
         }

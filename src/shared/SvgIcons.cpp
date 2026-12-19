@@ -35,7 +35,15 @@ constexpr const char* kLucideSquiggly =
 
 const char* gIconSidebar = kLucidePanelLeft;
 const char* gIconAIChatPanel = kLucidePanelRight;
-const char* gIconPageView = kLucideFile;
+const char* gIconFitPage = kLucideScan;
+const char* gIconFitWidth =
+    R"(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5v14M21 5v14M6 12h12M9 9l-3 3 3 3M15 9l3 3-3 3"/></svg>)";
+const char* gIconPageView =
+    R"(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 6Q6 4 2 5v13q4-1 8 1 3-2 7-1V5q-4-1-7 1v13M19 10l2 2 2-2"/></svg>)";
+const char* gIconAnnotMore =
+    R"(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16l-1 5 5-1L19 8l-4-4zM12 7l4 4M14 17l4 4 4-4"/></svg>)";
+const char* gIconToolbarMore =
+    R"(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h.1M12 12h.1M19 12h.1"/></svg>)";
 const char* gIconZoomToggle = kLucideScan;
 const char* gIconBookView = kLucideBookOpen;
 const char* gIconShowInFolder = kLucideFolderSearch;
@@ -814,6 +822,10 @@ const char* gIconMenu = SOLOK_ICON(
   <path d="M4 12l16 0" />
   <path d="M4 18l16 0" />
 </svg>)");
+#if !defined(SOLOKPDF_PDFIUM)
+const char* gIconAnnotMore = gIconChevronDown;
+const char* gIconToolbarMore = gIconMenu;
+#endif
 
 // https://github.com/tabler/tabler-icons/blob/main/icons/outline/plus.svg
 const char* gIconPlus = SOLOK_ICON(

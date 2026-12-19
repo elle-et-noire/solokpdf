@@ -179,7 +179,7 @@ void ResolveTreeFilterItemColors(HDC hdc, Rect itemRc, Color treeBg, Color treeT
         // with light theme text that made the initial bookmark highlight
         // unreadable (issue #5848). COLOR_BTNFACE has the same problem when
         // system colors are not fully remapped.
-        Color bg = IsSpecialColor(treeBg) ? ThemeChromeColor() : treeBg;
+        Color bg = IsSpecialColor(treeBg) ? ThemePanelColor() : treeBg;
         Color text = IsSpecialColor(treeTxt) ? ThemeWindowTextColor() : treeTxt;
         *bgOut = ThemeSelectionBg(bg);
         *txtOut = ThemeSelectionText(*bgOut, text);
@@ -194,7 +194,7 @@ void ResolveTreeFilterItemColors(HDC hdc, Rect itemRc, Color treeBg, Color treeT
     } else if (!IsSpecialColor(treeBg)) {
         *bgOut = treeBg;
     } else {
-        *bgOut = ThemeChromeColor();
+        *bgOut = ThemePanelColor();
     }
     *txtOut = IsSpecialColor(treeTxt) ? ThemeWindowTextColor() : treeTxt;
 }

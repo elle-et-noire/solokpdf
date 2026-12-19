@@ -229,7 +229,7 @@ void LayersCtrlColorsAndDpi(MainWindow* win, int dpi) {
     c->dpi = dpi;
     c->itemDy = DpiScaleByDpi(dpi, kLayerRowDy);
     c->SetColor(kColListText, ThemeWindowTextColor());
-    c->SetColor(kColListBg, ThemeChromeColor());
+    c->SetColor(kColListBg, ThemePanelColor());
     c->Invalidate();
 }
 
