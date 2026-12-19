@@ -22,6 +22,8 @@ SolokPDF の既定配置はページ移動をズームより左に置く。文�
 
 ## 関連 ADR
 
+- [ADR-067「決定」](067-selection-actions.md#決定) で注釈メニューの表示条件を更新した。
+
 - [ADR-029「決定」](029-follow-zotero-and-obsidian.md#決定) の既定配置と [ADR-031「決定」](031-annotate-without-mode.md#決定) の幅の譲り方を更新する。
 - [ADR-055「決定」](055-save-explicit-toolbar-layout.md#決定) の保存形式を維持する。
 

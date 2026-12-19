@@ -206,14 +206,13 @@ Debug and prerelease builds also show Debug.
   custom color swatch for **Remove this color**.
 - The main toolbar's blank area opens its display, position, size and button
   settings. The selection toolbar also offers visibility and button settings.
-- The selection toolbar shows Copy and a dot per highlight color
-  (`Annotations.PresetColors`), as Zotero does. One click on a dot highlights
-  the selection in that color and makes it the highlight color, as picking it
-  in the toolbar's color drop-down does; each dot is named for screen readers
-  ("Highlight: Yellow"). Translate, Read Aloud, Underline, Squiggly, Strike Out
-  and the text note are under its ⌄ menu. Upstream shows every action as a
-  button. A `SelectionToolbarLayout` lists exactly its buttons; `Colors` there
-  places the dots.
+- The selection toolbar shows Copy, Highlight and Add Quote to AI Chat for
+  text. Highlight uses the current color; its arrow opens the preset colors
+  and selecting one applies it. For a drawn rectangle it shows Copy Selection
+  as Image and Attach Selection to AI Chat. Other selection actions are under
+  the ellipsis, with the same icons as the context menu. The bar uses the
+  toolbar background and avoids the selected content. A custom
+  `SelectionToolbarLayout` can still use `Colors` for individual color dots.
 - The compact find bar's menu offers search history, search options and the
   floating Find window (`CmdToggleFindWindow`, which the window's dock button
   runs too). Right-click a match there to go to it or copy its excerpt.
@@ -708,15 +707,15 @@ dashed ring of a focused list, the Merge grid's focused page) take the
 accent's outline color (`ThemeFocusColorOn`, upstream: the text color or
 `HotEdgeColor`).
 
-The command palette and the floating selection toolbar are the topmost layer,
-so they take a raised surface (`ThemeRaisedColor`), lighter than the canvas
+The command palette takes a raised surface (`ThemeRaisedColor`), lighter than the canvas
 as Fluent's flyouts (#2c2c2c over #202020 dark, #f9f9f9 over #f3f3f3 light).
 A theme's `ControlBackgroundColor` wins; otherwise the canvas is mixed toward
 white until it stands out by Fluent's own step, 1.17 in dark themes and 1.05
 in light ones, as long as the text keeps 4.5:1 on it: Solarized Dark (1.05)
 and Greeny (1.03) stop there. Muted text keeps its minimum contrast on both
 the canvas and the raised surface. Dialogs and other controls keep
-`ControlBackgroundColor`'s canvas fallback. On the page, the toolbar has an
+`ControlBackgroundColor`'s canvas fallback. The floating selection toolbar takes
+the main toolbar's background (ADR-067). On the page, the toolbar has an
 `EdgeColor` border and a drop shadow; those, not the card's color, set it
 apart from images (E91). The shadow is Fluent 2's shadow8 (0 0 2px and
 0 4px 8px), black at 12/14% and twice that in dark themes, as Fluent's; a

@@ -39,6 +39,11 @@ static const SelectionToolbarButton gCandidateButtons[] = {
     {CmdCreateAnnotText, TrN("Add text annotation"), {}, Str(gIconAnnotText)},
 #if defined(SOLOKPDF_PDFIUM)
     {CmdAIChatAddQuote, TrN("Add Quote to AI Chat"), {}, Str(gIconAIChatPanel)},
+    {CmdAIChatAttachSelection, TrN("Attach Selection to AI Chat"), {}, Str(gIconAIChatPanel)},
+    {CmdCopySelectionAsImage, TrN("Copy Selection as Image"), {}, Str(gIconCopy)},
+    {CmdSaveSelectionAsImage, TrN("Save Selection as Image"), {}, Str(gIconSave)},
+    {CmdPrintSelection, TrN("Print Selection"), {}, Str(gIconPrint)},
+    {CmdZoomToSelection, TrN("Zoom to Selection"), {}, Str(gIconZoomIn)},
 #endif
 };
 
@@ -55,16 +60,29 @@ const SelectionToolbarButton* FindCandidateButton(int cmdId) {
 }
 
 #if !defined(SUMATRA_NG)
-// Copy and the highlight colors, the rest under ⌄, as Zotero's popup
+// Common actions first, followed by the overflow menu.
 static const int gStandardButtons[] = {
-    CmdCopySelection,        kSelTbColors,
 #if defined(SOLOKPDF_PDFIUM)
-    CmdAIChatAddQuote,
-#endif
-    kSelTbOverflow,          CmdTranslateSelection,  CmdReadAloudSelection,
-    CmdCreateAnnotUnderline, CmdCreateAnnotSquiggly, CmdCreateAnnotStrikeOut,
+    CmdCopySelection,       CmdCreateAnnotHighlight, 0,
+    CmdAIChatAddQuote,      kSelTbOverflow,          CmdAIChatAttachSelection,
+    CmdTranslateSelection,  CmdReadAloudSelection,   CmdCreateAnnotUnderline,
+    CmdCreateAnnotSquiggly, CmdCreateAnnotStrikeOut, CmdCreateAnnotText,
+#else
+    CmdCopySelection,       kSelTbColors,
+    kSelTbOverflow,         CmdTranslateSelection,
+    CmdReadAloudSelection,  CmdCreateAnnotUnderline,
+    CmdCreateAnnotSquiggly, CmdCreateAnnotStrikeOut,
     CmdCreateAnnotText,
+#endif
 };
+#if defined(SOLOKPDF_PDFIUM)
+static const int gRectangleButtons[] = {
+    CmdCopySelectionAsImage,  0,
+    CmdAIChatAttachSelection, kSelTbOverflow,
+    CmdSaveSelectionAsImage,  CmdPrintSelection,
+    CmdZoomToSelection,       CmdCreateAnnotHighlight,
+};
+#endif
 #endif
 
 // Built-in buttons the selection toolbar should offer, in order.
@@ -188,6 +206,12 @@ void InitButtons(Vec<SelectionToolbarButton>& buttons, MainWindow* win) {
     VecReset(buttons);
     Vec<int> ids;
     CollectBuiltInSelectionToolbarCmds(ids);
+#if defined(SOLOKPDF_PDFIUM)
+    if (ctx.hasDrawnRectSelection && str::IsEmptyOrWhiteSpace(gSettings->selectionToolbarLayout)) {
+        VecReset(ids);
+        for (int id : gRectangleButtons) VecAppend(ids, id);
+    }
+#endif
     bool overflow = false;
     for (int i = 0; i < len(ids); i++) {
         if (ids[i] == 0) {

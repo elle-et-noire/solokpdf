@@ -66,6 +66,7 @@
 #include "TableOfContents.h"
 #include "SidebarPanel.h"
 #include "SvgIcons.h"
+#include "SelectionToolbarCommon.h"
 #include "SumatraControl.h"
 #include "Menu.h"
 #include "MenuCommon.h"
@@ -775,6 +776,7 @@ static const char* ContextMenuIcon(int cmd) {
         case CmdProperties:
             return gIconProperties;
         default:
+            if (const auto* button = FindCandidateButton(cmd)) return button->svgIcon.s;
             return nullptr;
     }
 }

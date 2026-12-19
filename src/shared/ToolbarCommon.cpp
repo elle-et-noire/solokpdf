@@ -753,9 +753,6 @@ ToolbarButtonInfo gPdfAnnotationButtons[] = {
     {gIconAnnotFreeText, CmdCreateAnnotFreeText, TrN("Free Text")},
 #if defined(SOLOKPDF_PDFIUM)
     {gIconAnnotInk, CmdCreateAnnotInk, TrN("Ink")},
-    {nullptr, 0, {}},
-    // drawn as a swatch of the color in use; the icon only marks it a button
-    {gIconChevronDown, AnnotColorMenuId, TrN("Color")},
 // no Undo and Redo: Ctrl+Z, Ctrl+Shift+Z and the palette have them (ADR-029)
 #else
     {nullptr, 0, {}},

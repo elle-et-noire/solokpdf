@@ -153,7 +153,6 @@ struct ToolbarVirt {
     Vec<u8> annotationAvailable;
     bool annotationsShown = false;
     // the tool the color button shows and sets the color of
-    int colorToolCmdId = 0;
     VirtCtrl* annotationSep = nullptr;
     // how many main buttons come before the tools in the row
     int annotationToolsAt = 0;

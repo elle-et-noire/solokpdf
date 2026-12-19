@@ -447,21 +447,14 @@ void ToolbarUpdateStateForWindow(MainWindow* win, bool setButtonsVisibility) {
     bool showPdfAnnotationsToolbar = ctx.supportsAnnots && !home;
     // Keep the active tool, its color and Save available during placement.
     int placingCmdId = IsPlacingAnnotation(win) ? OriginalCommandId(win->annotPlacement.cmdId) : 0;
-    if (win->toolbarVirt && IsAnnotColorCmd(placingCmdId)) {
-        win->toolbarVirt->colorToolCmdId = placingCmdId;
-    }
     bool annotVisibilityChanged = false;
     for (int i = 0; i < kPdfAnnotationButtonsCount; i++) {
         const ToolbarButtonInfo& bi = gPdfAnnotationButtons[i];
         if (!HasToolbarButtonContent(bi)) {
             continue;
         }
-        bool colorButton = bi.cmdId == AnnotColorMenuId;
         bool saveButton = bi.cmdId == CmdSaveAnnotations;
-        CommandState state = CommandVisibility::Show;
-        if (!colorButton) {
-            state = GetCommandState(bi.cmdId, ctx, CommandSurface::Toolbar);
-        }
+        CommandState state = GetCommandState(bi.cmdId, ctx, CommandSurface::Toolbar);
         bool remove = CommandShouldRemove(state.visibility);
         // ADR-031
         if (saveButton && !ctx.hasUnsavedAnnotations) {
@@ -469,8 +462,7 @@ void ToolbarUpdateStateForWindow(MainWindow* win, bool setButtonsVisibility) {
         }
         annotVisibilityChanged |= SetPdfAnnotationButtonHiddenByIdx(win, i, remove);
         bool placing = placingCmdId != 0 && OriginalCommandId(bi.cmdId) == placingCmdId;
-        bool colorOfPlacing = colorButton && win->toolbarVirt && win->toolbarVirt->colorToolCmdId == placingCmdId;
-        bool modeAllows = placingCmdId == 0 || placing || colorOfPlacing || saveButton;
+        bool modeAllows = placingCmdId == 0 || placing || saveButton;
         bool enabled = showPdfAnnotationsToolbar && modeAllows && !CommandShouldDisable(state.visibility) && !remove;
         SetPdfAnnotationButtonEnabledByIdx(win, i, enabled);
         SetPdfAnnotationButtonSelectedByIdx(win, i, placing);
@@ -1251,7 +1243,7 @@ static bool IsAnnotColorCmd(int cmdId);
 static bool IsAnnotTool(int cmdId) {
     for (int i = 0; i < kPdfAnnotationButtonsCount; i++) {
         int id = gPdfAnnotationButtons[i].cmdId;
-        if (id != 0 && id == cmdId && id != CmdSaveAnnotations && id != AnnotColorMenuId) {
+        if (id != 0 && id == cmdId && id != CmdSaveAnnotations) {
             return true;
         }
     }
@@ -1261,11 +1253,6 @@ static bool IsAnnotTool(int cmdId) {
 static void PickAnnotTool(MainWindow* win, int cmdId) {
     if (!IsAnnotTool(cmdId)) {
         return;
-    }
-    ToolbarVirt* tb = win->toolbarVirt;
-    if (tb && IsAnnotColorCmd(cmdId) && tb->colorToolCmdId != cmdId) {
-        tb->colorToolCmdId = cmdId;
-        tb->host->Invalidate(true);
     }
     StartLoadingAnnotationsForUi(win->CurrentTab());
 }
@@ -1283,16 +1270,20 @@ static void OnToolbarButtonClicked(MainWindow* win, VirtMouseEvent* ev) {
         ev->didHandle = true;
         return;
     }
-    if (cmdId == kAnnotMoreId || cmdId == PageViewMenuId || cmdId == AnnotColorMenuId) {
+    if (cmdId == kAnnotMoreId || cmdId == PageViewMenuId) {
         ev->didHandle = w->IsEnabled() && ShowToolbarButtonDropdown(win, cmdId);
         return;
     }
     // clicking the tool being placed ends the placement, as Esc does
     ToolbarVirt* tbv = win->toolbarVirt;
     if (cmdId != CmdSaveAnnotations && tbv && IsPlacingAnnotation(win) && VecContains(tbv->annotationItems, w)) {
-        if (ev->button != 1 && w->IsEnabled()) {
-            CancelAnnotationPlacement(win);
-            ev->didHandle = true;
+        if (w->IsEnabled()) {
+            if (ev->button == 1) {
+                ev->didHandle = ShowToolbarButtonDropdown(win, cmdId);
+            } else {
+                CancelAnnotationPlacement(win);
+                ev->didHandle = true;
+            }
         }
         return;
     }
@@ -2250,37 +2241,6 @@ struct ToolbarPenButton : VirtIconButton {
 };
 #endif
 
-struct ToolbarColorButton : VirtIconButton {
-    MainWindow* win = nullptr;
-
-    void Paint(VirtPaintCtx& ctx) override {
-        Insets in = highlightInsets;
-        Rect hi{ctx.bounds.x + in.left, ctx.bounds.y + in.top, ctx.bounds.dx - in.left - in.right,
-                ctx.bounds.dy - in.top - in.bottom};
-        bool enabled = IsEnabled();
-        if (enabled && HasFlag(vwfHovered)) {
-            ctx.gfx->FillRoundedRect(hi, highlightRadius, GetColor(kColIconBtnBgHover));
-        }
-        ToolbarVirt* tb = win ? win->toolbarVirt : nullptr;
-        int iconPx = pixmap ? pixmap->width : DpiScale(16);
-        // as wide as a filled icon's body: three quarters of the icon
-        int d = (iconPx * 3) / 4;
-        Rect r = ctx.content;
-        Rect disc{r.x + ((r.dx - d) / 2), r.y + ((r.dy - d) / 2), d, d};
-        if (!enabled) {
-            ctx.gfx->FillEllipse(disc, TbDisabledColor());
-            return;
-        }
-        // an outline keeps a color as light as the bar visible
-        ctx.gfx->FillEllipse(disc, TbEdgeColor());
-        int t = DpiScale(1);
-        disc.Inflate(-t, -t);
-        Color col = AnnotColorForCmd(tb ? tb->colorToolCmdId : CmdAnnotationHighlightBrush);
-        u8 a = GetAlpha(col);
-        ctx.gfx->FillEllipse(disc, col & 0xffffff, a == 0 ? 255 : a);
-    }
-};
-
 static void OnAnnotColorClicked(MainWindow* win, VirtMouseEvent* ev) {
     auto* sw = ev ? (ToolbarColorSwatch*)ev->target : nullptr;
     if (!sw) {
@@ -2288,7 +2248,6 @@ static void OnAnnotColorClicked(MainWindow* win, VirtMouseEvent* ev) {
     }
     SetAnnotPresetColor(sw->id, sw->col);
     if (ToolbarVirt* tb = win->toolbarVirt) {
-        tb->colorToolCmdId = sw->id;
         tb->host->Invalidate(true);
     }
     if (CanCreateAnnotFromSelection(win, sw->id)) {
@@ -2618,7 +2577,7 @@ static void BuildAnnotColorsHoverMenu(MainWindow* win, ToolbarHoverBuildEvent* e
     if (!tb) {
         return;
     }
-    int cmdId = ev->cmdId == AnnotColorMenuId ? tb->colorToolCmdId : ev->cmdId;
+    int cmdId = ev->cmdId;
     if (!AnnotPresetColorSetting(cmdId)) {
         return;
     }
@@ -3039,7 +2998,6 @@ struct ToolbarZoomField : VirtCtrl {
 static const int kAnnotToolPriority[] = {
     CmdSaveAnnotations,
     CmdAnnotationHighlightBrush,
-    AnnotColorMenuId,
     CmdUndo,
     CmdRedo,
     CmdCreateAnnotText,
@@ -3307,7 +3265,6 @@ static void FitReaderRow(ToolbarVirt* tb, int rowDx) {
     auto fits = [&]() { return tb->buttonRow->MinIntrinsicHeight(rowDx) <= tb->rowDy; };
     VirtCtrl* save = nullptr;
     if (tb->annotationsShown) {
-        SetShown(tb->annotationMore, true);
         for (int i = 0; i < len(tb->annotationItems); i++) {
             auto* w = tb->annotationItems[i];
             if (w->id == CmdSaveAnnotations) {
@@ -3332,11 +3289,12 @@ static void FitReaderRow(ToolbarVirt* tb, int rowDx) {
         for (auto* w : tb->annotationItems) {
             if (w->id == cmd && IsShown(w) && !w->UiaIsOn()) {
                 SetShown(w, false);
+                SetShown(tb->annotationMore, true);
                 ShowAnnotSeparators(tb);
             }
         }
     };
-    static const int secondary[] = {CmdCreateAnnotInk, CmdCreateAnnotFreeText, CmdCreateAnnotText, AnnotColorMenuId};
+    static const int secondary[] = {CmdCreateAnnotInk, CmdCreateAnnotFreeText, CmdCreateAnnotText};
     for (int cmd : secondary) {
         if (fits()) return;
         fold(cmd);
@@ -3514,9 +3472,7 @@ static void CollectAnnotActions(MainWindow* win, Vec<ToolbarHoverMenuItem>& item
     for (int i = 0; i < len(tb->annotationItems); i++) {
         const ToolbarButtonInfo& bi = gPdfAnnotationButtons[i];
         VirtCtrl* w = tb->annotationItems[i];
-        bool colorButton = bi.cmdId == AnnotColorMenuId;
-        if (!HasToolbarButtonContent(bi) || colorButton || !tb->annotationAvailable[i] ||
-            (IsShown(w) && (!tb->grouped || !gUsesDefaultToolbarLayout || bi.cmdId == CmdSaveAnnotations))) {
+        if (!HasToolbarButtonContent(bi) || !tb->annotationAvailable[i] || IsShown(w)) {
             continue;
         }
         Str label = bi.cmdId == CmdSaveAnnotations ? SaveAnnotationsLabel(win->CurrentTab())
@@ -3707,17 +3663,15 @@ static void BuildToolbarLayout(MainWindow* win) {
                 w = MakeToolbarSeparator(tb);
             } else {
                 VirtIconButton* ib = nullptr;
-                if (bi.cmdId == AnnotColorMenuId) {
-                    auto* cb = new ToolbarColorButton();
-                    cb->win = win;
-                    ib = cb;
 #if defined(SOLOKPDF_PDFIUM)
-                } else if (bi.cmdId == CmdAnnotationHighlightBrush || bi.cmdId == CmdCreateAnnotInk) {
+                if (IsAnnotColorCmd(bi.cmdId)) {
                     ib = new ToolbarPenButton();
-#endif
                 } else {
+#endif
                     ib = new VirtIconButton();
+#if defined(SOLOKPDF_PDFIUM)
                 }
+#endif
                 ib->isToggle = CommandUsesPlacementMode(bi.cmdId);
                 ib->padding = iconPadding(annotIconPad);
                 SetToolbarIconPixmaps(ib, Str(bi.icon), tb->iconSize);
@@ -3884,7 +3838,6 @@ static void BuildToolbarLayout(MainWindow* win) {
     SetToolbarHoverDropdown(win, kAnnotMoreId, MkFunc1(BuildAnnotMoreHoverMenu, win));
 
     SetToolbarHoverDropdown(win, CmdSaveAnnotations, MkFunc1(BuildSaveHoverMenu, win));
-    SetToolbarHoverDropdown(win, AnnotColorMenuId, MkFunc1(BuildAnnotColorsHoverMenu, win));
 #if defined(SOLOKPDF_PDFIUM)
     SetToolbarHoverDropdown(win, PageViewMenuId, MkFunc1(BuildPageViewHoverMenu, win));
 #endif
@@ -3944,7 +3897,6 @@ void CreateToolbar(MainWindow* win) {
 
     auto* tb = new ToolbarVirt();
     tb->host = host;
-    tb->colorToolCmdId = CmdAnnotationHighlightBrush;
     tb->iconSize = iconSize;
     int newSize = GetAppFontSize();
     int maxFontSize = iconSize - (yPad * 2) - 2;

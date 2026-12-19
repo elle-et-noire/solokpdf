@@ -418,7 +418,7 @@ export async function testit(): Promise<void> {
     }
   }
   const wideHasRoom = APP_NAME !== "SolokPDF" || wideDx === kWideDx;
-  if ((wideHasRoom && wide.readingMore !== (APP_NAME === "SolokPDF")) || !narrow.readingMore || !narrow.more) {
+  if ((wideHasRoom && wide.readingMore) || !narrow.readingMore || !narrow.more) {
     throw new Error(`toolbar-wrap: unexpected annotation menu visibility: ${JSON.stringify(all)}`);
   }
   if (wideHasRoom && wide.more !== wide.readingMore) {

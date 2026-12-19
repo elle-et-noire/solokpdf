@@ -3,9 +3,8 @@
 // the selection changes. Underline consumes the selection: it
 // turns it into an annotation, so the selection and its toolbar go away and
 // the new annotation is not selected, so reading goes on (ADR-031).
-// The standard set is Copy and a dot per highlight color, as in Zotero: one
-// click on a dot highlights in that color and makes it the highlight color.
-// The other actions (Underline, ...) are in its ⌄ menu.
+// Selecting a highlight color also applies it and updates the preset.
+// Other markup actions are in the overflow menu.
 //
 // Run: bun tests/selection-toolbar-stays.ts [--no-build]
 
@@ -39,6 +38,7 @@ import {
   findTopWindow,
   getMenuItemChecked,
   getMenuItemCount,
+  getMenuItemId,
   getMenuItemText,
   getPopupMenuHandle,
   getWindowRect,
@@ -63,7 +63,17 @@ function writeAppData(dir: string): string {
   mkdirSync(dir, { recursive: true });
   writeFileSync(
     join(dir, SETTINGS_FILE),
-    ["RestoreSession = false", "CheckForUpdates = false", "ShowToc = false", "SelectionToolbar = true", ""].join("\n"),
+    [
+      "RestoreSession = false",
+      "CheckForUpdates = false",
+      "ShowToc = false",
+      "SelectionToolbar = true",
+      "Annotations [",
+      "  HighlightColor = #ffff00",
+      "  PresetColors = #ffff00 #8bf05d",
+      "]",
+      "",
+    ].join("\n"),
   );
   return dir;
 }
@@ -199,13 +209,13 @@ async function underlineFromOverflow(client: ControlClient, bar: number, frame: 
     throw new Error(`selection-toolbar-stays: Copy is not first\n${raw}`);
   }
   const dots = colorDots(raw);
-  if (dots.length < 2 || dots[0]!.tooltip !== "Highlight: Yellow") {
+  if (APP_NAME !== "SolokPDF" && (dots.length < 2 || dots[0]!.tooltip !== "Highlight: Yellow")) {
     throw new Error(`selection-toolbar-stays: no color dots named for their color\n${raw}`);
   }
   const { popup, labels } = await openOverflow(client, bar, frame);
   const names = ["Underline", "Squiggly", "Strike Out"];
   for (const want of names) {
-    if (!labels.includes(want)) {
+    if (!labels.some((label) => label.split("\t")[0] === want)) {
       postMessage(popup, WM_KEYDOWN, VK_ESCAPE, 0);
       throw new Error(`selection-toolbar-stays: ⌄ menu lacks ${want}: ${labels.join(", ")}`);
     }
@@ -215,18 +225,40 @@ async function underlineFromOverflow(client: ControlClient, bar: number, frame: 
   }
 }
 
-async function highlightFromDot(client: ControlClient, bar: number): Promise<void> {
+async function highlightWithColor(client: ControlClient, bar: number, frame: number): Promise<void> {
   await client.seedTextSelection(1, 0, 8);
   let raw = await waitForToolbarVisible(client);
-  const dot = colorDots(raw)[1]!;
-  const p = center(dot.rect);
-  await clickAt(bar, p.x, p.y, 200, 0, client);
-  const hex = dot.color.slice(1).toLowerCase();
+  let color: string;
+  if (APP_NAME === "SolokPDF") {
+    const button = new RegExp(`^button=(\\d+) cmd=${cmdId("CmdCreateAnnotHighlight")} kind=icon `, "m").exec(raw);
+    const r = new RegExp(`^buttonAt=${button?.[1]} overflow=0 rect=(\\d+),(\\d+),(\\d+),(\\d+) `, "m").exec(raw);
+    if (!r) throw new Error(`selection-toolbar-stays: highlight button missing\n${raw}`);
+    const p = { x: +r[1]! + +r[3]! - 3, y: +r[2]! + (+r[4]! >> 1) };
+    const screen = clientToScreen(bar, p.x, p.y);
+    await moveTestCursor(screen.x, screen.y, client);
+    postMessage(bar, WM_LBUTTONDOWN, MK_LBUTTON, packCoords(p.x, p.y));
+    postMessage(bar, WM_LBUTTONUP, 0, packCoords(p.x, p.y));
+    const popup = await waitForContextMenu(3000, frame);
+    if (!popup) throw new Error("selection-toolbar-stays: highlight colors did not open");
+    const menu = getPopupMenuHandle(popup);
+    const green = Array.from({ length: getMenuItemCount(menu) }, (_, i) => i).find(
+      (i) => getMenuItemText(menu, i) === "Green",
+    );
+    if (green === undefined || !choosePopupCommand(popup, getMenuItemId(menu, green)))
+      throw new Error("selection-toolbar-stays: could not pick Green");
+    color = "#8bf05d";
+  } else {
+    const dot = colorDots(raw)[1]!;
+    const p = center(dot.rect);
+    await clickAt(bar, p.x, p.y, 200, 0, client);
+    color = dot.color;
+  }
+  const hex = color.slice(1).toLowerCase();
   const highlight = new RegExp(`^type=Highlight [^\n]*\ncolor=#(?:ff)?${hex}$`, "mi");
-  await waitForMarkup(client, highlight, `${dot.color} highlight`);
+  await waitForMarkup(client, highlight, `${color} highlight`);
   raw = await toolbarDump(client);
-  if (!new RegExp(`^highlightColor=${dot.color}$`, "mi").test(raw)) {
-    throw new Error(`selection-toolbar-stays: the dot did not set the highlight color\n${raw}`);
+  if (!new RegExp(`^highlightColor=${color}$`, "mi").test(raw)) {
+    throw new Error(`selection-toolbar-stays: color choice did not set the highlight color\n${raw}`);
   }
 }
 
@@ -327,9 +359,9 @@ export async function testit(): Promise<void> {
       throw new Error(`selection-toolbar-stays: the new underline was selected\n${markup}`);
     }
 
-    // one click on the second dot highlights in its color and makes it the highlight color
+    // Picking a color highlights in that color and makes it the highlight color.
     if (!USE_NG) {
-      await highlightFromDot(client, bar);
+      await highlightWithColor(client, bar, frame);
     }
 
     sendCommandSync(frame, cmdId("CmdDiscardChanges"));

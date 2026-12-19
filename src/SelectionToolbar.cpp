@@ -28,6 +28,8 @@
 #include "Canvas.h"
 #include "Selection.h"
 #include "Commands.h"
+#include "AnnotPlacement.h"
+#include "Menu.h"
 #include "Accelerators.h"
 #include "CommandPalette.h"
 #include "CommandAvailability.h"
@@ -89,10 +91,13 @@ static bool SelectionBoundsChanged(Rect a, Rect b, int slack) {
     return abs(a.x - b.x) > slack || abs(a.y - b.y) > slack || abs(a.dx - b.dx) > slack || abs(a.dy - b.dy) > slack;
 }
 
-// a raised surface, as the command palette: the shadow and the border set it
-// apart from the page
+// A border and shadow distinguish the floating bar from the page.
 static Color SelBarBg() {
+#if defined(SOLOKPDF_PDFIUM)
+    return ThemeChromeColor();
+#else
     return ThemeRaisedColor();
+#endif
 }
 
 static Color SelBarBorderColor() {
@@ -154,9 +159,18 @@ struct SelToolbarIconButton : VirtIconButton {
             ctx.gfx->FillRoundedRect(ctx.bounds, radius, hoverBg);
         }
         VirtIconButton::Paint(ctx);
+#if defined(SOLOKPDF_PDFIUM)
+        if (hasDropdown && IsEnabled() && pixmap && !ThemeUsesHighContrastColors()) {
+            Rect r = ctx.content;
+            int dx = pixmap->width;
+            int x = r.x + (r.dx - DropdownDx() - dx) / 2;
+            int y = r.Bottom() - DpiScale(3);
+            ctx.gfx->FillRect({x, y, dx, DpiScale(2)}, AnnotColorForCmd(CmdCreateAnnotHighlight) & 0xffffff);
+        }
+#endif
     }
     // square, as tall as the row: the icon is centered in it
-    Size GetIdealSize() override { return {sideLen, sideLen}; }
+    Size GetIdealSize() override { return {sideLen + DropdownDx(), sideLen}; }
     Color hoverBg = kColorUnset;
     int sideLen = 0;
 };
@@ -240,9 +254,17 @@ void InvokeSelectionToolbarCommand(MainWindow* win, int cmdId) {
     ShowNotification(args);
 }
 
+static void ShowHighlightColors(SelectionToolbar* tb, Rect btn);
+
 static void OnSelToolbarButtonClicked(SelectionToolbar* tb, VirtMouseEvent* ev) {
     int cmdId = ev->target ? ev->target->id : 0;
     if (!cmdId) {
+        return;
+    }
+    auto* ib = AsVirtIconButton(ev->target);
+    if (ib && ib->hasDropdown && ev->pt.x >= ib->bounds.dx - ib->DropdownDx()) {
+        ev->didHandle = true;
+        ShowHighlightColors(tb, ib->bounds);
         return;
     }
     InvokeSelectionToolbarCommand(tb->win, cmdId);
@@ -257,6 +279,39 @@ static void InvokeSelectionToolbarColor(MainWindow* win, Color col) {
     SetAnnotPresetColor(CmdCreateAnnotHighlight, col);
     UpdateToolbarState(win);
     InvokeSelectionToolbarCommand(win, CmdCreateAnnotHighlight);
+}
+
+static void ShowHighlightColors(SelectionToolbar* tb, Rect btn) {
+    MainWindow* win = tb->win;
+    WindowTab* tab = tb->tab;
+    Vec<Color> colors;
+    AnnotPresetColors(CmdCreateAnnotHighlight, colors);
+    Color current = AnnotColorForCmd(CmdCreateAnnotHighlight);
+    if (!VecContains(colors, current)) VecInsertAt(colors, 0, current);
+    HMENU menu = CreatePopupMenu();
+    if (!menu) return;
+    constexpr Str dot = StrL(
+        R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="currentColor"/></svg>)");
+    int size = DpiScale(16);
+    for (int i = 0; i < len(colors); i++) {
+        Color color = colors[i];
+        UINT flags = MF_STRING | (color == current ? MF_CHECKED : MF_UNCHECKED);
+        AppendMenuW(menu, flags, i + 1, CWStrTemp(AnnotColorNameTemp(color)));
+        Pixmap* icon = GetCachedPixmapForSvg(dot, size, size, color & 0xffffff);
+        if (icon && icon->hbmp) {
+            MENUITEMINFOW info{sizeof(info)};
+            info.fMask = MIIM_BITMAP;
+            info.hbmpItem = icon->hbmp;
+            SetMenuItemInfoW(menu, i, TRUE, &info);
+        }
+    }
+    Point pt = HwndClientToScreen(tb->host->native, Point(btn.x, btn.y + btn.dy));
+    int cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, win->hwndFrame, nullptr);
+    DestroyMenu(menu);
+    if (cmd > 0 && cmd <= len(colors) && IsMainWindowValidAndNotClosing(win) && IsCurrentTab(win, tab) &&
+        IsSelectionToolbarVisible(win)) {
+        InvokeSelectionToolbarColor(win, colors[cmd - 1]);
+    }
 }
 
 static void OnSelToolbarDotClicked(SelectionToolbar* tb, VirtMouseEvent* ev) {
@@ -277,13 +332,11 @@ static void ShowSelToolbarOverflow(SelectionToolbar* tb, Rect btn) {
         }
         UINT flags = MF_STRING | (b.enabled ? 0 : MF_GRAYED);
         TempStr label = ButtonLabel(b);
-        if (SharedCommandLabel(b.cmdId)) {
-            label = AppendAccelKeyToMenuStringTemp(label, b.cmdId);
-        }
+        label = AppendAccelKeyToMenuStringTemp(label, b.cmdId);
         AppendMenuW(menu, flags, (UINT)b.cmdId, CWStrTemp(label));
     }
     Point pt = HwndClientToScreen(tb->host->native, Point(btn.x, btn.y + btn.dy));
-    int cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, win->hwndFrame, nullptr);
+    int cmd = TrackContextMenu(menu, win->hwndFrame, pt);
     DestroyMenu(menu);
     if (cmd != 0 && IsMainWindowValidAndNotClosing(win) && IsSelectionToolbarVisible(win)) {
         InvokeSelectionToolbarCommand(win, cmd);
@@ -344,6 +397,9 @@ static void LayoutToolbar(SelectionToolbar* tb) {
             ib->pixmapDisabled = b.iconDisabled;
             ib->sideLen = rowDy;
             ib->hoverBg = hoverBg;
+#if defined(SOLOKPDF_PDFIUM)
+            ib->hasDropdown = b.cmdId == CmdCreateAnnotHighlight;
+#endif
             Str label = ButtonLabel(b);
             ib->SetTooltip(CommandTipTemp(label, b.cmdId));
             ib->onClick = MkFunc1(OnSelToolbarButtonClicked, tb);
@@ -372,7 +428,7 @@ static void LayoutToolbar(SelectionToolbar* tb) {
     }
     if (hasOverflow) {
         auto* more = new SelToolbarIconButton();
-        more->pixmap = GetCachedPixmapForSvg(Str(gIconChevronDown), iconSize, iconSize, textCol);
+        more->pixmap = GetCachedPixmapForSvg(Str(gIconToolbarMore), iconSize, iconSize, textCol);
         more->sideLen = rowDy;
         more->hoverBg = hoverBg;
         more->SetTooltip(Tr("More"));
@@ -435,6 +491,22 @@ static bool PositionToolbar(SelectionToolbar* tb, const Rect& sel) {
     if (y < canvas.y) {
         y = sel.y + sel.dy + gap;
     }
+#if defined(SOLOKPDF_PDFIUM)
+    if (w > canvas.dx || h > canvas.dy) {
+        HideSelectionToolbar(win);
+        return false;
+    }
+    if (y + h > canvas.Bottom()) {
+        // Try beside the selection before placing anything over selected content.
+        y = sel.y;
+        x = sel.Right() + gap;
+        if (x + w > canvas.Right()) x = sel.x - gap - w;
+        if (x < canvas.x) {
+            HideSelectionToolbar(win);
+            return false;
+        }
+    }
+#endif
 
     int maxX = canvas.x + canvas.dx - w;
     x = std::min(x, maxX);
@@ -599,7 +671,10 @@ static void ShowSelectionToolbarNow(MainWindow* win) {
     if (!dm) {
         return;
     }
-    if (len(dm->textSelection->result) <= 0) {
+    if (IsPlacingHighlighterAnnotation(win)) {
+        return;
+    }
+    if (len(dm->textSelection->result) <= 0 && !IsDrawnRectSelection(win)) {
         return;
     }
     Rect sel;
@@ -620,7 +695,7 @@ static void ShowSelectionToolbarNow(MainWindow* win) {
     LayoutToolbar(tb);
     // Force SetWindowPos + region even if lastPlaced matched (e.g. after hide).
     tb->lastPlaced = Rect();
-    PositionToolbar(tb, sel);
+    if (!PositionToolbar(tb, sel)) return;
     tb->host->Show(true);
     AnchorArgs anchorArgs;
     anchorArgs.anchor = win->hwndCanvas;
@@ -689,7 +764,7 @@ void UpdateSelectionToolbarPosition(MainWindow* win) {
         return;
     }
     // Hide during drag so the bar does not chase the rubber-band selection.
-    if (IsActivelySelecting(win)) {
+    if (IsActivelySelecting(win) || IsPlacingHighlighterAnnotation(win)) {
         SelectionToolbar* activeTb = win->selectionToolbar;
         if (activeTb && activeTb->host && activeTb->host->IsVisible()) {
             HideSelectionToolbar(win);

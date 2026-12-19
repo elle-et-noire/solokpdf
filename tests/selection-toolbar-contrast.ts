@@ -121,10 +121,9 @@ async function checkTheme(theme: string, pdf: string): Promise<void> {
     const x = Math.floor((tw.left + tw.right) / 2);
     const y = tw.bottom + 1;
     const page = before(x, y);
-    // themed pages take the canvas color, which the card rises above; Light's
-    // page and card are both white (ADR-028), so only the shadow sets it apart
-    if (theme !== "Light" && sum(want) <= sum(page)) {
-      throw new Error(`selection-toolbar-contrast: ${theme}: card ${hex(want)} isn't lighter than page ${hex(page)}`);
+    // The selection card and page have distinct colors. The shadow also sets it apart.
+    if (theme !== "Light" && hex(want) === hex(page)) {
+      throw new Error(`selection-toolbar-contrast: ${theme}: card ${hex(want)} matches page ${hex(page)}`);
     }
     // on a black page no shadow can show: the border sets the card apart
     if (sum(page) > 0) {
