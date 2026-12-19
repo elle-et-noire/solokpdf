@@ -634,6 +634,7 @@ export const tests: NamedTest[] = [
   // first: it drives the home page, whose thumbnail selection follows the
   // mouse, so it is the one test that cares what the machine was doing before
   ["issue-5978", issue5978],
+  ["side-panels-narrow", sidePanelsNarrow],
   ["codex-provider", codexProvider],
   ["attachment-open-external", attachmentOpenExternal],
   ["sidebar-theme-colors", sidebarThemeColors],
@@ -1063,7 +1064,6 @@ export const tests: NamedTest[] = [
   ["command-palette-thumbnails", commandPaletteThumbnails],
   ["sidebar-thumbnails-close", sidebarThumbnailsClose],
   ["sidebar-legacy-panels", sidebarLegacyPanels],
-  ["side-panels-narrow", sidePanelsNarrow],
   ["sidebar-home-favorites", sidebarHomeFavorites],
   ["sidebar-outline-search", sidebarOutlineSearch],
   ["settings-live-apply", settingsLiveApply],

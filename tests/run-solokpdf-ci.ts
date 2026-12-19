@@ -148,6 +148,7 @@ import { testit as upstreamD14 } from "./ad-hoc-pdfium-d14.ts";
 
 const tests: NamedTest[] = [
   ["uia-names", uiaNames],
+  ["side-panels-narrow", sidePanelsNarrow],
   ["ad-hoc-caption-glyphs", captionGlyphs],
   ["ad-hoc-e144-focus-restores", focusRestoresE144],
   ["ad-hoc-vim-keys", vimKeys],
@@ -162,7 +163,6 @@ const tests: NamedTest[] = [
   ["issue-6464-startup-home", testStartupHomeTab],
   ["ad-hoc-sidebar-tree-bars", sidebarTreeBars],
   ["sidebar-legacy-panels", sidebarLegacyPanels],
-  ["side-panels-narrow", sidePanelsNarrow],
   ["sidebar-home-favorites", sidebarHomeFavorites],
   ["sidebar-outline-search", sidebarOutlineSearch],
   ["annot-sidebar", annotSidebar],

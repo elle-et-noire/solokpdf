@@ -458,7 +458,7 @@ export async function testit(): Promise<void> {
         "Page",
         "Outline",
         "Search Outline",
-        "Sidebar (Ctrl + Shift + B)",
+        "Toggle Sidebar (Ctrl + Shift + B)",
       ]);
       sendCommandSync(frame, cmdId("CmdFindAnnotation"));
       if (APP_NAME === "SolokPDF") await checkAnnotationEvents(client, frame);

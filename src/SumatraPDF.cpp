@@ -2944,7 +2944,7 @@ static void CreateFrameLayout(MainWindow* win) {
 }
 
 static void UpdateChromeSplitters(MainWindow* win) {
-    Color bg = ThemeChromeColor();
+    Color bg = ThemePanelColor();
     Color hover = ThemeHoverColorOn(bg);
     VirtSplitter* splitters[] = {win->sidebarSplitter, win->aiChatSplitter, win->aiChatBelowSplitter};
     for (VirtSplitter* splitter : splitters) {
