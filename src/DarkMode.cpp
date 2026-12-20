@@ -148,14 +148,14 @@ void ThemeStartPlatformColors() {
 // a check mark against the accent fill (WCAG non-text contrast)
 constexpr float kMinMarkContrast = 3.0f;
 
-static void SetCtrlPalette(Color* cols, Color surface, Color fill, Color edge) {
+static void SetCtrlPalette(Color* cols, Color surface, Color fill) {
     cols[kColCtrlText] = ThemeWindowTextColor();
     cols[kColCtrlTextDisabled] = ThemeWindowTextDisabledColor();
     cols[kColCtrlSurface] = surface;
     cols[kColCtrlFill] = fill;
     cols[kColCtrlHover] = ThemeHoverColorOn(fill);
     cols[kColCtrlPressed] = ThemePressedColorOn(fill);
-    cols[kColCtrlEdge] = edge;
+    cols[kColCtrlEdge] = ThemeCtrlEdgeOn(fill);
     cols[kColCtrlEdgeHover] = ThemeHoverEdgeOn(fill);
     cols[kColCtrlEdgeDisabled] = ThemeDisabledEdgeColor();
     Color accent = ThemeFocusColorOn(fill);
@@ -250,10 +250,10 @@ void ThemeApplyPlatformColors() {
     gColsWin[kColWinComboBg] = comboThemed ? ctlBg : kColorUnset;
     gColsWin[kColWinFocus] = ThemeFocusColorOn(ctlBg);
     gColsEdit[kColEditBottomBorder] = edge;
-    SetCtrlPalette(gColsCtrlChrome, ThemeChromeColor(), ThemeChromeFieldColor(), ThemeChromeEdgeColor());
+    SetCtrlPalette(gColsCtrlChrome, ThemeChromeColor(), ThemeChromeFieldColor());
     Color raised = ThemeRaisedColor();
-    SetCtrlPalette(gColsCtrlRaised, raised, raised, ThemeCtrlEdgeOn(raised));
-    SetCtrlPalette(gColsCtrlDialog, ctlBg, ctlBg, ThemeCtrlEdgeOn(ctlBg));
+    SetCtrlPalette(gColsCtrlRaised, raised, raised);
+    SetCtrlPalette(gColsCtrlDialog, ctlBg, ctlBg);
     GuiDeriveRolePalettes();
 }
 

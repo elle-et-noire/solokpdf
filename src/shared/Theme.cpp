@@ -1249,7 +1249,8 @@ static Color WithMinContrastOn(Color col, Color bg, float minRatio) {
 }
 
 static Color WithMinContrast(Color col, float minRatio) {
-    for (Color bg : {ThemeWindowControlBackgroundColor(), ThemeRaisedColor(), ThemeChromeColor()}) {
+    for (Color bg :
+         {ThemeWindowControlBackgroundColor(), ThemeRaisedColor(), ThemeChromeColor(), ThemeChromeFieldColor()}) {
         col = WithMinContrastOn(col, bg, minRatio);
     }
     return col;
