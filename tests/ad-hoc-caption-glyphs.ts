@@ -19,8 +19,9 @@ function gray(c: Cap, x: number, y: number): number {
   return (c.data[i]! + c.data[i + 1]! + c.data[i + 2]!) / 3;
 }
 
-// ChromeIconPx: the toolbar size scaled like MulDiv, rounded up to 4
+// ChromeIconPx: SolokPDF rounds in DIP; upstream rounds after scaling.
 function iconPx(pct: number): number {
+  if (APP_NAME === "SolokPDF") return Math.round((Math.ceil(kToolbarSize / 4) * 4 * pct) / 100);
   const scaled = Math.round((kToolbarSize * pct) / 100);
   return Math.ceil(scaled / 4) * 4;
 }
@@ -36,7 +37,7 @@ function strokeArea(px: number, lengths: number[], overlaps = 0, stroke = kGlyph
   return lengths.reduce((a, l) => a + l * k * w + caps, 0) - overlaps * w * w;
 }
 
-// coverage summed over a button: 0 at its background, 1 at black (Light's text)
+// coverage summed over a button: 0 at its background, 1 at black
 function measuredInk(c: Cap, b: Box): number {
   const bg = gray(c, b.x + 1, b.y + 1);
   let sum = 0;
@@ -64,7 +65,23 @@ async function toolbarWeight(s: Awaited<ReturnType<typeof launchControlled>>, px
 }
 
 async function checkScale(pct: number, pdf: string): Promise<void> {
-  const dir = writeAppdata(`caption-glyphs-${pct}`, "Theme = Light\nToolbar = show\n");
+  // Use the same ink color for normal and muted glyphs when measuring stroke weight.
+  const dir = writeAppdata(
+    `caption-glyphs-${pct}`,
+    `Theme = Caption Test
+Toolbar = show
+ToolbarSize = ${kToolbarSize}
+Themes [
+ [
+ Name = Caption Test
+ TextColor = #000000
+ DarkerTextColor = #000000
+ BackgroundColor = #ffffff
+ InactiveTabBackgroundColor = #e6e6e6
+ ]
+]
+`,
+  );
   const s = await launchControlled(["-appdata", dir, pdf], { env: { SUMATRA_DPI_OVERRIDE: String(pct) } });
   try {
     await s.client.request(ControlCommand.SetNotificationsEnabled, [0]);

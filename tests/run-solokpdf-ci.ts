@@ -147,9 +147,9 @@ import { testit as pdfScriptHscrollMark } from "./pdf-script-hscroll-mark.ts";
 import { testit as upstreamD14 } from "./ad-hoc-pdfium-d14.ts";
 
 const tests: NamedTest[] = [
+  ["ad-hoc-caption-glyphs", captionGlyphs],
   ["uia-names", uiaNames],
   ["side-panels-narrow", sidePanelsNarrow],
-  ["ad-hoc-caption-glyphs", captionGlyphs],
   ["ad-hoc-e144-focus-restores", focusRestoresE144],
   ["ad-hoc-vim-keys", vimKeys],
   ["solok-menu-layout", menuLayout],
