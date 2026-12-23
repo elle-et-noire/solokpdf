@@ -1402,7 +1402,7 @@ static bool IsDirectFilePath(HANDLE h, Str path) {
     return str::EqI(actual, path::NormalizeTemp(path));
 }
 
-static Str FileSecurity(HANDLE h) {
+static PSECURITY_DESCRIPTOR FileSecurity(HANDLE h) {
     constexpr SECURITY_INFORMATION info = OWNER_SECURITY_INFORMATION | GROUP_SECURITY_INFORMATION |
                                           DACL_SECURITY_INFORMATION | LABEL_SECURITY_INFORMATION |
                                           ATTRIBUTE_SECURITY_INFORMATION | SCOPE_SECURITY_INFORMATION;
@@ -1415,7 +1415,50 @@ static Str FileSecurity(HANDLE h) {
     if (!data || !GetKernelObjectSecurity(h, info, data, need, &need)) {
         return {};
     }
-    return Str(data, (int)need);
+    return data;
+}
+
+static PSID ProcessUserSidTemp() {
+    HANDLE token = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) return nullptr;
+    AutoCloseHandle closeToken(token);
+    constexpr DWORD size = sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE;
+    auto* user = (TOKEN_USER*)AllocArrayTemp<char>(size);
+    DWORD needed = 0;
+    if (!user || !GetTokenInformation(token, TokenUser, user, size, &needed)) return nullptr;
+    return user->User.Sid;
+}
+
+// Ownership grants implicit rights. Require full control without relying on groups or owner-specific rules.
+static bool CanOwnCopy(PACL acl, PSID user) {
+    bool fullControl = false;
+    for (DWORD i = 0; i < acl->AceCount; i++) {
+        void* raw = nullptr;
+        if (!GetAce(acl, i, &raw)) return false;
+        auto* ace = (ACCESS_ALLOWED_ACE*)raw;
+        if (ace->Header.AceType != ACCESS_ALLOWED_ACE_TYPE || IsWellKnownSid(&ace->SidStart, WinCreatorOwnerRightsSid))
+            return false;
+        if (!(ace->Header.AceFlags & INHERIT_ONLY_ACE) && EqualSid(&ace->SidStart, user) &&
+            (ace->Mask & FILE_ALL_ACCESS) == FILE_ALL_ACCESS)
+            fullControl = true;
+    }
+    return fullControl;
+}
+
+static bool UserOwnedCopySecurity(PSECURITY_DESCRIPTOR source, SECURITY_DESCRIPTOR& copy) {
+    PSID user = ProcessUserSidTemp();
+    PSID group = nullptr;
+    PACL dacl = nullptr, sacl = nullptr;
+    BOOL present = FALSE, ignored = FALSE;
+    if (!user || !GetSecurityDescriptorGroup(source, &group, &ignored) || !group ||
+        !GetSecurityDescriptorSacl(source, &present, &sacl, &ignored) || present ||
+        !GetSecurityDescriptorDacl(source, &present, &dacl, &ignored) || !present || !dacl || !CanOwnCopy(dacl, user))
+        return false;
+
+    return InitializeSecurityDescriptor(&copy, SECURITY_DESCRIPTOR_REVISION) &&
+           SetSecurityDescriptorOwner(&copy, user, FALSE) && SetSecurityDescriptorGroup(&copy, group, FALSE) &&
+           SetSecurityDescriptorDacl(&copy, TRUE, dacl, FALSE) &&
+           SetSecurityDescriptorControl(&copy, SE_DACL_PROTECTED, SE_DACL_PROTECTED);
 }
 
 static bool EqualAcl(PACL a, PACL b) {
@@ -1428,20 +1471,20 @@ static bool EqualAcl(PACL a, PACL b) {
            ai.AceCount == bi.AceCount && memcmp(a + 1, b + 1, ai.AclBytesInUse - sizeof(ACL)) == 0;
 }
 
-static bool SameFileSecurity(Str a, Str b) {
-    if (len(a) == 0 || len(b) == 0) {
+static bool SameFileSecurity(PSECURITY_DESCRIPTOR a, PSECURITY_DESCRIPTOR b) {
+    if (!a || !b) {
         return false;
     }
     PSID ao = nullptr, bo = nullptr, ag = nullptr, bg = nullptr;
     PACL ad = nullptr, bd = nullptr, as = nullptr, bs = nullptr;
     BOOL ignored = FALSE, adPresent = FALSE, bdPresent = FALSE, asPresent = FALSE, bsPresent = FALSE;
-    return GetSecurityDescriptorOwner(a.s, &ao, &ignored) && GetSecurityDescriptorOwner(b.s, &bo, &ignored) && ao &&
-           bo && EqualSid(ao, bo) && GetSecurityDescriptorGroup(a.s, &ag, &ignored) &&
-           GetSecurityDescriptorGroup(b.s, &bg, &ignored) && ag && bg && EqualSid(ag, bg) &&
-           GetSecurityDescriptorDacl(a.s, &adPresent, &ad, &ignored) &&
-           GetSecurityDescriptorDacl(b.s, &bdPresent, &bd, &ignored) && adPresent && bdPresent && EqualAcl(ad, bd) &&
-           GetSecurityDescriptorSacl(a.s, &asPresent, &as, &ignored) &&
-           GetSecurityDescriptorSacl(b.s, &bsPresent, &bs, &ignored) && asPresent == bsPresent && EqualAcl(as, bs);
+    return GetSecurityDescriptorOwner(a, &ao, &ignored) && GetSecurityDescriptorOwner(b, &bo, &ignored) && ao && bo &&
+           EqualSid(ao, bo) && GetSecurityDescriptorGroup(a, &ag, &ignored) &&
+           GetSecurityDescriptorGroup(b, &bg, &ignored) && ag && bg && EqualSid(ag, bg) &&
+           GetSecurityDescriptorDacl(a, &adPresent, &ad, &ignored) &&
+           GetSecurityDescriptorDacl(b, &bdPresent, &bd, &ignored) && adPresent && bdPresent && EqualAcl(ad, bd) &&
+           GetSecurityDescriptorSacl(a, &asPresent, &as, &ignored) &&
+           GetSecurityDescriptorSacl(b, &bsPresent, &bs, &ignored) && asPresent == bsPresent && EqualAcl(as, bs);
 }
 
 void DeleteIfSame(Str path, const Version& expected) {
@@ -1464,13 +1507,22 @@ FileHandle CopyAdjacent(FileHandle source, Str sourcePath, Str dst, HANDLE cance
         (info.dwFileAttributes & (FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_ENCRYPTED))) {
         return kInvalidFileHandle;
     }
-    Str security = FileSecurity(source);
-    if (len(security) == 0 || !SetSecurityDescriptorControl(security.s, SE_DACL_PROTECTED, SE_DACL_PROTECTED)) {
+    auto security = FileSecurity(source);
+    if (!security || !SetSecurityDescriptorControl(security, SE_DACL_PROTECTED, SE_DACL_PROTECTED)) {
         return kInvalidFileHandle;
     }
-    SECURITY_ATTRIBUTES attrs{sizeof(attrs), security.s, FALSE};
-    HANDLE out = CreateFileW(CWStrTemp(dst), GENERIC_READ | GENERIC_WRITE | DELETE, FILE_SHARE_READ, &attrs, CREATE_NEW,
-                             FILE_ATTRIBUTE_TEMPORARY | FILE_ATTRIBUTE_HIDDEN, nullptr);
+    auto create = [&]() {
+        SECURITY_ATTRIBUTES attrs{sizeof(attrs), security, FALSE};
+        return CreateFileW(CWStrTemp(dst), GENERIC_READ | GENERIC_WRITE | DELETE, FILE_SHARE_READ, &attrs, CREATE_NEW,
+                           FILE_ATTRIBUTE_TEMPORARY | FILE_ATTRIBUTE_HIDDEN, nullptr);
+    };
+    HANDLE out = create();
+    SECURITY_DESCRIPTOR userOwned{};
+    if (out == kInvalidFileHandle && GetLastError() == ERROR_INVALID_OWNER &&
+        UserOwnedCopySecurity(security, userOwned)) {
+        security = &userOwned;
+        out = create();
+    }
     if (out == kInvalidFileHandle) {
         return out;
     }

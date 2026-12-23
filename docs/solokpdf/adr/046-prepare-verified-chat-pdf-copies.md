@@ -16,6 +16,8 @@ date: "2026-12-12"
 
 Path のコピーは元 PDF と同じ親フォルダーに作る。元ファイルと同じアクセス制御を確認してから書き込み、選択版と SHA-256 が一致したコピーを CLI に渡す。照合や作成に失敗した場合は下書きと添付を保持する。文書のコピー制限、CLI の作業フォルダー、サンドボックス、承認方式を引き継ぐ。表示名と引用先には元の文書とページを使う。
 
+サンドボックスが作った PDF などで Windows が元の所有者の指定を拒否した場合、実行ユーザーをコピーの所有者にできる。所有権による権限の拡大を防ぐため、元の DACL が通常の許可項目だけで、実行ユーザー本人にフルコントロールを許可し、所有者に依存する項目や取得対象の SACL がない場合に限る。グループと ACL は元のまま照合する。
+
 ## 影響
 
 - 処理中も他のアプリで元 PDF を編集できる。元ファイルと同じアクセス制御を確認できるローカル固定ドライブを使う。ネットワーク共有、WSL の UNC パス、EFS、再解析で別の場所へ移るパス、コピーの作成権限がないフォルダーでは Path 付きの送信が失敗する。
@@ -33,3 +35,5 @@ Path のコピーは元 PDF と同じ親フォルダーに作る。元ファイ�
 ## 参照
 
 2026-12-12 に模擬 CLI で元 PDF を外部置換した後にも添付した版を読めることを確認した。`PrepareChatPdf`、`CopyAdjacent`、`ShowChatCitation`。 [Chat パネル](../../../src/AIChatPanel.cpp) · [ファイル操作](../../../src/base/File.cpp) · [模擬 CLI の試験](../../../tests/codex-provider.ts)
+
+2026-12-24 に別ユーザー所有の PDF で `ERROR_INVALID_OWNER` を確認した。[新規オブジェクトの所有者](https://learn.microsoft.com/en-us/windows/win32/secauthz/owner-of-a-new-object) · [`CanOwnCopy` と `UserOwnedCopySecurity`](../../../src/base/File.cpp)
