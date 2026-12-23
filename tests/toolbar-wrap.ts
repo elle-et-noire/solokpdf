@@ -132,13 +132,13 @@ async function checkTabCloseTarget(client: ControlClient): Promise<void> {
     (item) =>
       item.kind === "tabCtrl" && close && close.x >= item.rect.x && close.x + close.dx <= item.rect.x + item.rect.dx,
   )?.rect;
-  if (!tab || !close || close.y !== tab.y || close.dy !== tab.dy)
-    throw new Error(`The tab's close target does not span its height: ${JSON.stringify(items)}`);
+  if (!tab || !close || close.y <= tab.y || close.y + close.dy >= tab.y + tab.dy)
+    throw new Error(`The tab's close target must sit inside the tab: ${JSON.stringify(items)}`);
   const x = close.x + Math.floor(close.dx / 2);
-  for (const y of [close.y, close.y + close.dy - 1]) {
-    const hit = await client.virtHit(cls, x, y);
-    if (hit?.kind !== "virtCtrlCloseButton") throw new Error(`The tab's close target missed (${x}, ${y})`);
-  }
+  const top = await client.virtHit(cls, x, tab.y);
+  const center = await client.virtHit(cls, x, close.y + Math.floor(close.dy / 2));
+  if (top?.kind !== "tabCtrl" || center?.kind !== "virtCtrlCloseButton")
+    throw new Error(`Unexpected tab hits above and on the close button: ${top?.kind}, ${center?.kind}`);
 }
 
 // the page arrows yield last (ADR-013)

@@ -176,8 +176,6 @@ static int CloseRoomDx(int tabDy) {
     return closeDx + CloseGlyphPad(closeDx) + DpiScale(4);
 }
 
-// the ✕ is inset from the tab's edge, but its hit area is the whole gutter
-// (~40 DIP, full height) so it stays easy to hit
 void TabCtrl::SetBounds(Rect r) {
     VirtCtrl::SetBounds(r);
     HWND hwnd = GetHwnd();
@@ -187,38 +185,33 @@ void TabCtrl::SetBounds(Rect r) {
     int closeDx = CloseGlyphDx(dy);
     // the ✕ is the toolbar's icon at the toolbar's size (ADR-024)
     closeBtn->iconPx = ChromeIconPx(DpiGetForHwnd(hwnd));
+#if !defined(SOLOKPDF_PDFIUM)
     closeDx = std::max(closeDx, std::min(closeBtn->iconPx, dy));
+#endif
     closeBtn->iconPx = std::max(1, closeBtn->iconPx * 3 / 4);
-    int closeDy = closeDx;
     int closePad = CloseGlyphPad(closeDx);
     // Keep the glyph inside the tab when tabs are very narrow.
     if (closeDx + closePad > dx) {
         closeDx = limitValue(dx - 2, 0, closeDx);
-        closeDy = closeDx;
         closePad = std::max(0, (dx - closeDx) / 2);
     }
     closeBtn->iconPx = std::min(closeBtn->iconPx, closeDx);
-    int closeY = (dy - closeDy) / 2;
+    bool isRtl = IsTabsRtl(hwnd);
+    int closeX = isRtl ? closePad : dx - closeDx - closePad;
+    rClose = {r.x + closeX, r.y + (dy - closeDx) / 2, closeDx, closeDx};
 
+#if defined(SOLOKPDF_PDFIUM)
+    // Match the hover circle's bounds so the top edge selects the tab even above the ✕.
+    closeBtn->SetBounds(rClose);
+#else
     // Hit target: at least ~40 DIP wide (touch-friendly), full tab height.
     // Cap at half the tab so title still has a drag/select zone.
     int minHitDx = DpiScale(40);
     int hitDx = std::max(closeDx + (2 * closePad), minHitDx);
     hitDx = std::min(hitDx, std::max(closeDx + closePad, dx / 2));
-#if defined(SOLOKPDF_PDFIUM)
-    hitDx = std::max(hitDx, std::min(DpiScale(kReaderTargetDip), dx / 2));
-#endif
     hitDx = std::min(hitDx, dx);
 
-    bool isRtl = IsTabsRtl(hwnd);
-    Rect hit;
-    if (isRtl) {
-        hit = {r.x, r.y, hitDx, dy};
-        rClose = {r.x + closePad, r.y + closeY, closeDx, closeDy};
-    } else {
-        hit = {r.x + dx - hitDx, r.y, hitDx, dy};
-        rClose = {r.x + dx - closeDx - closePad, r.y + closeY, closeDx, closeDy};
-    }
+    Rect hit = {isRtl ? r.x : r.x + dx - hitDx, r.y, hitDx, dy};
     // the glyph is painted in the button's content rect, so the padding is what
     // makes the hit area bigger than the ✕ itself
     closeBtn->padding.left = rClose.x - hit.x;
@@ -226,6 +219,7 @@ void TabCtrl::SetBounds(Rect r) {
     closeBtn->padding.right = hit.Right() - rClose.Right();
     closeBtn->padding.bottom = hit.Bottom() - rClose.Bottom();
     closeBtn->SetBounds(hit);
+#endif
 
     closeBtn->visibility = CloseVisible() ? Visibility::Visible : Visibility::Collapse;
 }
