@@ -1367,6 +1367,7 @@ static Color PickPaletteColor(const PalettePickArgs& a) {
 
 // a selection against the surface it sits on
 constexpr float kSelectedContrast = 1.35f;
+constexpr float kPressedContrast = 1.28f;
 // how far a selection moves toward the text color per step
 constexpr float kSelectionMixStep = 0.01f;
 
@@ -1397,7 +1398,7 @@ Color ThemePressedColorOn(Color bg) {
     Color text = ThemeWindowTextColor();
     for (float t = kSelectionMixStep; t < 1.0f; t += kSelectionMixStep) {
         Color c = MixColors(bg, text, t);
-        if (ContrastRatio(c, bg) >= kSelectedContrast) {
+        if (ContrastRatio(c, bg) >= kPressedContrast) {
             return c;
         }
     }

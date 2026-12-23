@@ -20,6 +20,7 @@
 
 #include "base/Base.h"
 #include "base/File.h"
+#include "base/GuessFileType.h"
 #include "base/Win.h"
 #include "gui/Dpi.h"
 #include "base/UITask.h"
@@ -41,6 +42,7 @@
 #include "DisplayMode.h"
 #include "DocController.h"
 #include "EngineBase.h"
+#include "EngineAll.h"
 #include "MainWindow.h"
 #include "Theme.h"
 #include "ThemeEditor.h"
@@ -51,6 +53,7 @@
 #include "Translations.h"
 #include "FilterUtil.h"
 #include "SumatraDialogs.h"
+#include "shared/PdfToolsCommon.h"
 #include "Toolbar.h"
 #include "RestrictedUseConfig.h"
 #include "AdvancedSettingsDialogCommon.h"
@@ -224,6 +227,7 @@ struct AdvancedSettingsWnd : WindowBase {
     bool CommitEditValue();
     void CancelEditValue();
     void BeginEditEnum(int idx);
+    void EditFontList(int idx);
     void OnEnumSelectionChanged();
     void OnEnumDropDownClosed();
     void CheckDropDownClosed();
@@ -847,7 +851,10 @@ void AdvancedSettingsWnd::ActivateRow(int lbIdx) {
             return;
         case SettingCtrl::Choice:
         case SettingCtrl::EditableChoice:
-            BeginEditEnum(idx);
+            if (SettingAllowsFontList(item))
+                EditFontList(idx);
+            else
+                BeginEditEnum(idx);
             return;
         default:
             BeginEditValue(idx);
@@ -1541,6 +1548,195 @@ static Rect CenterDropDownIn(DropDown* dd, Rect r) {
     int dy = HwndWindowRect(dd->hwnd).dy;
     r.y += (r.dy - dy) / 2;
     return r;
+}
+
+struct FontListWnd : WindowBase {
+    ListBoxModelStrings* model = nullptr;
+    VirtListBox* list = nullptr;
+    DropDown* picker = nullptr;
+    VirtButton* add = nullptr;
+    VirtButton* remove = nullptr;
+    VirtButton* up = nullptr;
+    VirtButton* down = nullptr;
+    StrVec fonts;
+    Str* result = nullptr;
+    bool* accepted = nullptr;
+
+    bool Create(HWND owner, Str title, Str value);
+    void UpdateButtons();
+    void FilterFonts();
+    void Select(int idx);
+    void Move(int offset);
+    void Add(VirtMouseEvent*);
+    void Remove(VirtMouseEvent*);
+    void Up(VirtMouseEvent*) { Move(-1); }
+    void Down(VirtMouseEvent*) { Move(1); }
+    void Cancel(VirtMouseEvent*) { ScheduleDelete(); }
+    void Apply(VirtMouseEvent*);
+};
+
+void FontListWnd::UpdateButtons() {
+    int idx = list->GetCurrentSelection();
+    remove->SetIsEnabled(idx >= 0);
+    up->SetIsEnabled(idx > 0);
+    down->SetIsEnabled(idx >= 0 && idx + 1 < len(model->strings));
+    add->SetIsEnabled(len(picker->items) > 0 && (CbGetCurrentSelection(picker) >= 0 || len(picker->GetTextTemp()) > 0));
+}
+
+void FontListWnd::FilterFonts() {
+    Str text = picker->GetTextTemp();
+    StrVec shown;
+    for (Str font : fonts) {
+        if (IsSafeEbookFontName(font) && model->strings.FindI(font) < 0 && (!len(text) || str::ContainsI(font, text))) {
+            shown.Append(font);
+        }
+    }
+    picker->SetItemsKeepText(shown);
+    UpdateButtons();
+    if (len(text) > 0 && picker->IsFocused() && !CbIsDropped(picker)) {
+        SendMessageW(picker->hwnd, CB_SHOWDROPDOWN, TRUE, 0);
+    }
+}
+
+void FontListWnd::Select(int idx) {
+    list->SetModel(model, ListViewport::Keep);
+    list->SetCurrentSelection(idx);
+    if (idx >= 0) list->EnsureVisible(idx);
+    UpdateButtons();
+}
+
+void FontListWnd::Move(int offset) {
+    int idx = list->GetCurrentSelection();
+    int next = idx + offset;
+    if (idx < 0 || next < 0 || next >= len(model->strings)) return;
+    Str name = str::DupTemp(model->strings[idx]);
+    model->strings.RemoveAt(idx);
+    model->strings.InsertAt(next, name);
+    Select(next);
+}
+
+void FontListWnd::Add(VirtMouseEvent*) {
+    int idx = CbGetCurrentSelection(picker);
+    if (idx < 0) idx = picker->items.FindI(picker->GetTextTemp());
+    if (idx < 0 && len(picker->items) > 0) idx = 0;
+    if (idx < 0 || model->strings.FindI(picker->items[idx]) >= 0) return;
+    model->strings.Append(picker->items[idx]);
+    picker->SetText({});
+    FilterFonts();
+    Select(len(model->strings) - 1);
+}
+
+void FontListWnd::Remove(VirtMouseEvent*) {
+    int idx = list->GetCurrentSelection();
+    if (idx < 0) return;
+    model->strings.RemoveAt(idx);
+    FilterFonts();
+    Select(std::min(idx, len(model->strings) - 1));
+}
+
+void FontListWnd::Apply(VirtMouseEvent*) {
+    if (deleteScheduled) return;
+    *result = Join(&model->strings, StrL(", "));
+    *accepted = true;
+    ScheduleDelete();
+}
+
+bool FontListWnd::Create(HWND owner, Str title, Str value) {
+    PlatformFont* font = DlgUiFont(kToolDlgTextFontPx);
+    if (!CreateToolDialog(this, owner, title, font, ThemeWindowTextColor(), ThemeWindowControlBackgroundColor())) {
+        return false;
+    }
+    auto* box = new VBox();
+    box->alignCross = CrossAxisAlign::Stretch;
+    box->AddChild(NewDlgSection(
+        NewDlgLabel(Tr("Fonts in priority order. Empty uses Default."), font, TextRole::Muted, kToolDlgLineDy)));
+    list = NewDlgList(GetDpi(), font);
+    list->idealSizeLines = 5;
+    list->SetUiaName(Tr("Font priority"));
+    model = new ListBoxModelStrings();
+    if (!str::EqI(value, StrL("automatic"))) SplitFontNames(model->strings, value);
+    list->SetModel(model);
+    box->AddChild(NewDlgListBox(list));
+
+    auto* order = NewDlgRow();
+    up = NewDlgButton(hwnd, Tr("Move Up"), font, CtrlButton::Secondary);
+    down = NewDlgButton(hwnd, Tr("Move Down"), font, CtrlButton::Secondary);
+    remove = NewDlgButton(hwnd, Tr("Remove"), font, CtrlButton::Secondary);
+    up->onClick = MkMethod1<FontListWnd, VirtMouseEvent*, &FontListWnd::Up>(this);
+    down->onClick = MkMethod1<FontListWnd, VirtMouseEvent*, &FontListWnd::Down>(this);
+    remove->onClick = MkMethod1<FontListWnd, VirtMouseEvent*, &FontListWnd::Remove>(this);
+    order->AddChild(up);
+    order->AddChild(down);
+    order->AddChild(remove);
+    box->AddChild(NewDlgSection(order));
+
+    auto* row = NewDlgRow();
+    DropDown::CreateArgs args;
+    args.parent = hwnd;
+    args.font = font;
+    args.ctrlSurface = CtrlSurface::Dialog;
+    args.isEditable = true;
+    picker = new DropDown();
+    picker->Create(args);
+    HwndSetUiaName(picker->hwnd, Tr("Installed fonts"));
+    CollectInstalledFonts(fonts);
+    picker->onTextChanged = MkMethod0<FontListWnd, &FontListWnd::FilterFonts>(this);
+    picker->onSelectionChanged = MkMethod0<FontListWnd, &FontListWnd::UpdateButtons>(this);
+    add = NewDlgButton(hwnd, Tr("Add"), font, CtrlButton::Secondary);
+    add->onClick = MkMethod1<FontListWnd, VirtMouseEvent*, &FontListWnd::Add>(this);
+    row->AddChild(picker, 1);
+    row->AddChild(add);
+    box->AddChild(NewDlgSection(row));
+
+    auto* cancel = NewDlgButton(hwnd, Tr("Cancel"), font, CtrlButton::Secondary);
+    auto* apply = NewDlgButton(hwnd, Tr("Apply"), font, CtrlButton::Primary);
+    cancel->onClick = MkMethod1<FontListWnd, VirtMouseEvent*, &FontListWnd::Cancel>(this);
+    apply->onClick = MkMethod1<FontListWnd, VirtMouseEvent*, &FontListWnd::Apply>(this);
+    box->AddChild(NewDlgFooter(cancel, apply));
+    list->onSelectionChanged = MkMethod0<FontListWnd, &FontListWnd::UpdateButtons>(this);
+    layout = box;
+    FilterFonts();
+    Select(len(model->strings) ? 0 : -1);
+    SizeToLayout(this, layout, DpiScale(420), 0, owner);
+    UpdateTheme();
+    SetIsVisible(true);
+    HwndSetFocus(picker->hwnd);
+    return true;
+}
+
+void AdvancedSettingsWnd::EditFontList(int idx) {
+    CommitEditors();
+    SettingItem* item = items[idx];
+    Str name = str::Dup(item->name);
+    defer {
+        str::Free(name);
+    };
+    Str result;
+    bool accepted = false;
+    auto* dlg = new FontListWnd();
+    dlg->result = &result;
+    dlg->accepted = &accepted;
+    dlg->closeOnEsc = true;
+    dlg->onClose = MkFunc1Void<WindowBase::CloseEvent*>(
+        [](WindowBase::CloseEvent* ev) { ((WindowBase*)ev->e->self)->ScheduleDelete(); });
+    if (!dlg->Create(hwnd, SettingLabelTemp(name, SettingCategoryOf(name)), item->strVal)) {
+        delete dlg;
+        return;
+    }
+    RunModalWindow(dlg->hwnd, hwnd);
+    defer {
+        str::Free(result);
+    };
+    if (!accepted || gAdvancedSettingsWnd.Get() != this) return;
+    for (SettingItem* current : items) {
+        if (!str::Eq(current->name, name)) continue;
+        Str value = result;
+        if (!len(value) && str::Eq(name, StrL("TreeFontName"))) value = StrL("automatic");
+        str::ReplaceWithCopy(&current->strVal, value);
+        SetItemChanged(current);
+        ApplyPending();
+        break;
+    }
 }
 
 void AdvancedSettingsWnd::BeginEditEnum(int idx) {

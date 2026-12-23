@@ -751,7 +751,7 @@ one. The fallback selection background is its surface mixed toward the accent
 by the first 1% step that stands out by 1.35 (at most halfway, then on toward
 the text color, so an accent as light as the surface never fills a row), so it
 stands out equally in every theme in the accent's hue. The selected button
-fill mixes its surface toward the text color to a contrast of 1.35
+fill mixes its surface toward the text color to a contrast of 1.28
 (`ThemePressedColorOn`). Hover uses half that mix.
 The accent is not the app icon's yellow of reading progress and search matches
 (`ThemeAccentColor`); text selection on the page, search matches and
@@ -1076,10 +1076,10 @@ which opens the app's color dialog (themed, unlike Windows' ChooseColor). A
 pick applies at once; an `#aarrggbb` setting keeps its alpha on a palette
 swatch and gets an opacity slider in the dialog. Arrays
 show a count and **Edit in settings file**. The row's context menu restores
-the default. The font settings (UIFontName, TreeFontName, AIChat.FontName,
-EBookUI.FontName, ChmUI.FontName) use a drop-down of **Default** and the
-installed fonts; typing filters it, Enter takes the first match, and a name
-that is not installed is refused. `UIFontName` sets the font of menus, the
+the default. `UIFontName`, `TreeFontName` and `AIChat.FontName` open a list
+of fonts in priority order, with Add, Remove, Move Up and Move Down.
+An empty list uses Default. Ebook and CHM font settings use a drop-down of
+**Default** and installed fonts. `UIFontName` sets the font of menus, the
 toolbar, tabs, sidebars, dialogs and the AI Chat controls; an `automatic`
 tree font follows it. The interface and tree fonts and sizes apply to open
 windows at once (before: after a restart). A setting that takes effect only

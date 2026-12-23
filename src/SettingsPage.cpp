@@ -465,7 +465,8 @@ static const char* kFontSettings[] = {"UIFontName",       "TreeFontName",   "AIC
                                       "EBookUI.FontName", "ChmUI.FontName", nullptr};
 
 bool SettingAllowsFontList(SettingItem* item) {
-    return str::Eq(item->name, StrL("UIFontName")) || str::Eq(item->name, StrL("AIChat.FontName"));
+    return str::Eq(item->name, StrL("UIFontName")) || str::Eq(item->name, StrL("TreeFontName")) ||
+           str::Eq(item->name, StrL("AIChat.FontName"));
 }
 
 // what Default stores: TreeFontName says automatic, the others are empty

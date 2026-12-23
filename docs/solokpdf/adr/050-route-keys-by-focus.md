@@ -31,4 +31,5 @@ IME、候補、Vim とフレームが一回のキーを重ねて処理しない�
 - 2026-12-15 確認。`AdvanceFocus`、`OnFrameKeyEsc`、`HwndMoveFocus`、Find の `OnKeyDown` に既存の経路がある。 [SumatraPDF.cpp](../../../src/SumatraPDF.cpp) · [Win.cpp](../../../src/base/Win.cpp) · [FindBar.cpp](../../../src/FindBar.cpp) · [FindWindow.cpp](../../../src/FindWindow.cpp)
 - 2026-12-17 に `WindowBase::RememberOwnerFocus` と `RunModalWindow` にツールダイアログのフォーカス復帰を適用した。 [WindowBase.cpp](../../../src/gui/win/WindowBase.cpp)
 - 2026-12-17 に所有者の依頼で、仮想コントロールのフォーカス枠を入力方法に応じて表示するようにした。 [VirtCtrl.cpp](../../../src/gui/VirtCtrl.cpp)
+- 2026-12-23 に AI Chat の回答欄も共通のキー割り当てから `SafeAcceleratorCmd` で解決し、回答欄が使うコピー・文字選択のキーを除いてフレームに渡すようにした。 [AIChatPanel.cpp](../../../src/AIChatPanel.cpp)
 - [閲覧画面の操作仕様「キーボードと通知」](../reader-ux.md#キーボードと通知)

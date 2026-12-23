@@ -56,6 +56,7 @@ AI Chat では常に表示される入力欄の枠が目立ちすぎるため、
 - ボタンと一覧のフォーカス枠 `kColWinFocus`。 [VirtCtrl.cpp](../../../src/gui/VirtCtrl.cpp) · [DarkMode.cpp](../../../src/DarkMode.cpp)
 - 2026-12-11 に AI Chat の部品を `CtrlFocus::Neutral` に変更した。 [AIChatPanel.cpp](../../../src/AIChatPanel.cpp) · [ChromeCtrl.cpp](../../../src/gui/win/ChromeCtrl.cpp)
 - 2026-12-12 に所有者の指示で、選択中のアイコンボタンを面の濃淡で示すようにし、強調色の下線を廃止した。 [DarkMode.cpp](../../../src/DarkMode.cpp) · [VirtCtrl.cpp](../../../src/gui/VirtCtrl.cpp) · [Home の試験](../../../tests/ad-hoc-e88-home-focus-hover.ts)
+- 2026-12-23 に所有者の依頼で、選択中のボタンの塗りのコントラストを 1.28 に下げた。`kPressedContrast`。 [Theme.cpp](../../../src/shared/Theme.cpp)
 - 全組み込みテーマの塗り、文字、縁の下限と、塗りが灰色の段と異なること。 [Sumatra_ut.cpp](../../../src/tests/Sumatra_ut.cpp)
 - 現在位置の帯が選択の塗りと異なり、強調色を指定したテーマで選択が強調色の色相になること。 [目次の現在位置の試験](../../../tests/toc-highlight-all.ts)
 

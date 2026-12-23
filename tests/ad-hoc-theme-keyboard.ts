@@ -78,10 +78,10 @@ function findDialog(title: string): number {
   return found;
 }
 
-function writeSettings(dir: string, theme: string) {
+function writeSettings(dir: string, theme: string, toolbar = "show") {
   writeFileSync(
     join(dir, "SolokPDF-settings.txt"),
-    `UiLanguage = en\nCheckForUpdates = false\nShowStartPage = false\nTheme = ${theme}\nDefaultZoom = 50\n`,
+    `UiLanguage = en\nCheckForUpdates = false\nShowStartPage = false\nTheme = ${theme}\nDefaultZoom = 50\nToolbar = ${toolbar}\n`,
   );
 }
 
@@ -127,7 +127,7 @@ export async function testit(): Promise<void> {
 }
 
 async function checkNotificationStack(dir: string, pdf: string): Promise<void> {
-  writeSettings(dir, "Light");
+  writeSettings(dir, "Light", "hide");
   const { proc, client, frame } = await launchControlled(["-appdata", dir, pdf]);
   const command = (name: string) => sendCommandSync(frame, cmdId(name));
   const shown = (title: RegExp) => findNotification(frame, (s) => title.test(s)) !== 0;
@@ -162,6 +162,7 @@ async function checkNotificationStack(dir: string, pdf: string): Promise<void> {
 }
 
 async function checkNotificationScope(dir: string, otherPdf: string): Promise<void> {
+  writeSettings(dir, "Light", "hide");
   const xfa = join(dir, "xfa.pdf");
   writeFileSync(xfa, plainPdf("/AcroForm << /Fields [] /XFA [] >>"), "latin1");
   const { proc, client, frame } = await launchControlled(["-appdata", dir, xfa], {
@@ -267,7 +268,7 @@ async function checkPaletteAndDialog(dir: string, pdf: string): Promise<string[]
 
 // Light is the first theme: previous wraps to the last one (Sepia), next wraps back
 async function checkCycleWraps(dir: string, pdf: string): Promise<string[]> {
-  writeSettings(dir, "Light");
+  writeSettings(dir, "Light", "hide");
   const { proc, client, frame } = await launchControlled(["-appdata", dir, pdf]);
   const failures: string[] = [];
   try {

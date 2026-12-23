@@ -7,7 +7,7 @@
 import { readFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 import { join } from "node:path";
-import { ROOT, USE_NG, cmdId, runStandalone, tmpPath } from "./util.ts";
+import { ROOT, USE_NG, cmdId, runStandalone, tmpPath, writeAppdata } from "./util.ts";
 import { ControlCommand, type ControlClient } from "./control.ts";
 import { captureWindowToPng, enumChildWindows, getClassName, getWindowText, isWindowVisible, sleep } from "./winapi.ts";
 import { findCanvas, killAndWait, launchControlled, sendCommandSync } from "./win-automation.ts";
@@ -278,7 +278,8 @@ export async function testit(): Promise<void> {
   }
 
   const pdf = join(ROOT, "ext", "a-zlib", "zlib.3.pdf");
-  const { proc, client, frame } = await launchControlled([pdf]);
+  const appdata = writeAppdata("issue-6113", "Toolbar = hide\nShowToolbar = false\n");
+  const { proc, client, frame } = await launchControlled(["-appdata", appdata, pdf]);
   try {
     await client.waitForRenderIdle();
     if (USE_NG) {

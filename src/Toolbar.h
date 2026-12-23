@@ -199,6 +199,7 @@ VirtCtrl* ToolbarItemFromPoint(MainWindow*, Point);
 void ToolbarSetNativeHooks(MainWindow*, VirtHost*);
 void ToolbarUpdateFindEditCursor(MainWindow*);
 void UpdateToolbarZoomText(MainWindow*);
+bool ToolbarShowsZoom(MainWindow*);
 Rect ToolbarCanvasRectInFrame(MainWindow*);
 Point ToolbarScreenToFrame(MainWindow*, Point);
 void ToolbarRepaintUncovered(MainWindow*, Rect rInFrame);

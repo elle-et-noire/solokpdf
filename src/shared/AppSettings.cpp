@@ -1172,11 +1172,8 @@ void UnregisterSettingsForFileChanges() {
 constexpr int kMinFontSize = 9;
 
 // Win32 controls take one family. Use the first installed name in a list.
-Str UiFontName(Str fallback) {
-    Str name = gSettings ? gSettings->uIFontName : Str();
+static Str FirstInstalledFont(Str name, Str& cachedList, Str& cachedFamily) {
     if (str::LastIndexOfChar(name, ',') >= 0) {
-        static Str cachedList;
-        static Str cachedFamily;
         if (!str::Eq(cachedList, name)) {
             StrVec names, installed;
             SplitFontNames(names, name);
@@ -1193,6 +1190,12 @@ Str UiFontName(Str fallback) {
         }
         name = cachedFamily;
     }
+    return name;
+}
+
+Str UiFontName(Str fallback) {
+    static Str cachedList, cachedFamily;
+    Str name = FirstInstalledFont(gSettings ? gSettings->uIFontName : Str(), cachedList, cachedFamily);
     return len(name) > 0 ? name : fallback;
 }
 
@@ -1331,6 +1334,10 @@ PlatformFont* GetAppTreeFontExForDpi(int dpi, bool bold, bool italic) {
     Str fntNameUser = gSettings->treeFontName;
     if (len(fntNameUser) == 0 || str::EqI(fntNameUser, StrL("automatic"))) {
         fntNameUser = UiFontName({});
+    } else {
+        static Str cachedList, cachedFamily;
+        fntNameUser = FirstInstalledFont(fntNameUser, cachedList, cachedFamily);
+        if (len(fntNameUser) == 0) fntNameUser = UiFontName({});
     }
     fonts->treeFontEx[idx] = GetUserGuiFontEx(fntNameUser, fntSize, bold, italic);
     return fonts->treeFontEx[idx];

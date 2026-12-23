@@ -1083,6 +1083,7 @@ var currentRaw = '';
 // a replayed log renders each message once, at its end, and scrolls once
 var chatReplaying = false;
 var currentStale = false;
+var currentRenderTimer;
 var chatViewId = 0;
 var pageSources = new Map();
 // attached PDFs by path, for citations that name a page by path
@@ -1753,6 +1754,19 @@ function renderMessage(body, text, readCitations) {
   }
 }
 function appendText(text) {
+  currentRaw += text;
+  currentStale = true;
+  scheduleCurrentRender();
+}
+function scheduleCurrentRender() {
+  if (!chatReplaying && currentStale && currentRenderTimer === undefined) {
+    currentRenderTimer = setTimeout(renderCurrentBlock, 50);
+  }
+}
+function renderCurrentBlock() {
+  clearTimeout(currentRenderTimer);
+  currentRenderTimer = undefined;
+  if (!currentStale) return;
   var position = chatScrollPosition();
   if (!currentBlock) {
     var message = document.createElement('div');
@@ -1762,29 +1776,24 @@ function appendText(text) {
     message.appendChild(currentBlock);
     addCopyButton(message, currentBlock);
     chatDiv.appendChild(message);
-    currentRaw = '';
   }
-  currentRaw += text;
-  currentStale = true;
-  if (!chatReplaying) renderCurrentBlock();
-  restoreChatScroll(position);
-}
-function renderCurrentBlock() {
-  if (currentBlock && currentStale) renderMessage(currentBlock, currentRaw, true);
+  renderMessage(currentBlock, currentRaw, true);
   currentStale = false;
+  restoreChatScroll(position);
 }
 function flushBlock() {
   renderCurrentBlock();
   currentBlock = null; currentRaw = '';
 }
-function replayChat(commands) {
+function replayChat(commands, live = false) {
   var position = chatScrollPosition();
   chatReplaying = true;
   try {
     commands();
   } finally {
     chatReplaying = false;
-    renderCurrentBlock();
+    if (live) scheduleCurrentRender();
+    else renderCurrentBlock();
     restoreChatScroll(position);
   }
 }

@@ -8712,7 +8712,7 @@ void SmartZoom(MainWindow* win, float factor, Point* pt, bool smartZoom) {
 
     win->ctrl->SetZoomVirtual(factor, pt);
     UpdateToolbarState(win);
-    ShowZoomNotification(win, factor);
+    if (!ToolbarShowsZoom(win)) ShowZoomNotification(win, factor);
 }
 
 /* Zoom document in window 'hwnd' to zoom level 'zoom'.

@@ -529,7 +529,7 @@ static TempStr ChatReplayScript(AIChatTabState* st, int from) {
     Str log = ToStr(st->chatLog);
     Str rest(log.s + from, len(log) - from);
     Str historyError = from == 0 && st->historySaveFailed ? StrL("setChatSaveError(true);\n") : Str{};
-    return fmt("replayChat(() => {\n%s%s})", rest, historyError);
+    return fmt("replayChat(() => {\n%s%s}, %s)", rest, historyError, from > 0 ? StrL("true") : StrL("false"));
 }
 
 // --- Layout ---
@@ -4916,8 +4916,14 @@ static void EnsureWebViewReady(MainWindow* win) {
     webView->events.ctx = win;
     webView->events.navigationCompleted = OnAIChatWebViewNavigated;
     webView->events.resolveAccelCmd = [](void*, u16 vk, bool ctrl, bool shift, bool alt) {
-        int cmd = SafeAcceleratorCmd(vk, ctrl, shift, alt);
-        return cmd == CmdOptions ? cmd : 0;
+        // Keep the transcript's text selection and clipboard shortcuts local.
+        if (ctrl && !alt && !shift && (vk == 'A' || vk == 'C' || vk == 'X' || vk == 'V' || vk == 'Z' || vk == 'Y')) {
+            return 0;
+        }
+        if (ctrl && shift && !alt && (vk == VK_LEFT || vk == VK_RIGHT || vk == VK_UP || vk == VK_DOWN || vk == 'Z')) {
+            return 0;
+        }
+        return SafeAcceleratorCmd(vk, ctrl, shift, alt);
     };
     webView->events.jsNotify = [](void* ctx, Str method, Str params) {
         MainWindow* win = (MainWindow*)ctx;

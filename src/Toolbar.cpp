@@ -832,6 +832,14 @@ void UpdateFindbox(MainWindow* win) {
 
 static void UpdateZoomHoverDropdown(MainWindow* win);
 
+bool ToolbarShowsZoom(MainWindow* win) {
+    if (!win->toolbarVirt) return false;
+    for (auto* edit : win->toolbarVirt->zoomEdits) {
+        if (edit->hwnd && IsWindowVisible(edit->hwnd)) return true;
+    }
+    return false;
+}
+
 void UpdateToolbarZoomText(MainWindow* win) {
     auto* tb = win->toolbarVirt;
     if (!tb || len(tb->zoomEdits) == 0) return;
