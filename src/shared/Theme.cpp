@@ -1390,7 +1390,6 @@ Color ThemeStateAccentColor() {
     return IsLightColor(ThemeCanvasColor()) ? MkRgb(0x0f, 0x6c, 0xbd) : MkRgb(0x4c, 0x9e, 0xe8);
 }
 
-// A pressed button takes it, a hovered one half of it.
 Color ThemePressedColorOn(Color bg) {
     if (gUseHighContrast) {
         return AccentColor(bg, 28);
@@ -1690,15 +1689,34 @@ Color ThemeActiveTabColorOn(Color below) {
     return gUseHighContrast ? SysWindowBgColor() : GetThemeCol(gCurrentTheme->activeTabBackgroundColor, below);
 }
 
-// how far a hovered button's fill goes from its surface to the pressed step
-constexpr float kHoverTowardPressed = 0.5f;
-
-// Neutral, unlike the selection, which takes the accent (ADR-026).
+// Equal contrast steps multiply. Cap the target for low-contrast custom themes.
 Color ThemeHoverColorOn(Color bg) {
     if (gUseHighContrast) {
         return ThemeHotBackgroundColor();
     }
-    return MixColors(bg, ThemePressedColorOn(bg), kHoverTowardPressed);
+    Color pressed = ThemePressedColorOn(bg);
+    float target = sqrtf(std::min(kPressedContrast, ContrastRatio(pressed, bg)));
+
+    // Search to 8-bit channel precision and keep the closest rounded color.
+    float lo = 0.f;
+    float hi = 1.f;
+    Color best = bg;
+    float error = target - 1.f;
+    while (hi - lo > 1.f / 255.f) {
+        float mid = (lo + hi) * 0.5f;
+        Color c = MixColors(bg, pressed, mid);
+        float delta = ContrastRatio(c, bg) - target;
+        if (fabsf(delta) < error) {
+            best = c;
+            error = fabsf(delta);
+        }
+        if (delta < 0.f) {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    return best;
 }
 
 Color ThemeEdgeColor() {

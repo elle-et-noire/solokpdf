@@ -752,7 +752,10 @@ by the first 1% step that stands out by 1.35 (at most halfway, then on toward
 the text color, so an accent as light as the surface never fills a row), so it
 stands out equally in every theme in the accent's hue. The selected button
 fill mixes its surface toward the text color to a contrast of 1.28
-(`ThemePressedColorOn`). Hover uses half that mix.
+(`ThemePressedColorOn`). Hover targets the square root of that contrast
+(about 1.13), so both steps have roughly the same contrast ratio.
+If a custom theme falls short of 1.28, hover uses the square root of the
+actual selected button contrast.
 The accent is not the app icon's yellow of reading progress and search matches
 (`ThemeAccentColor`); text selection on the page, search matches and
 annotation colors keep their own colors.
