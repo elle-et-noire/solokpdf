@@ -634,9 +634,10 @@ export const tests: NamedTest[] = [
   // first: it drives the home page, whose thumbnail selection follows the
   // mouse, so it is the one test that cares what the machine was doing before
   ["issue-5978", issue5978],
+  ["codex-provider", codexProvider],
+  ["issue-6464", issue6464],
   ["side-panels-narrow", sidePanelsNarrow],
   ["chat-transcript-first-paint", chatTranscriptFirstPaint],
-  ["codex-provider", codexProvider],
   ["attachment-open-external", attachmentOpenExternal],
   ["sidebar-theme-colors", sidebarThemeColors],
   ["issue-6118", issue6118],
@@ -676,7 +677,6 @@ export const tests: NamedTest[] = [
   ["issue-6442", issue6442],
   ["lint-app-input", lintAppInput],
   ["app-unit-tests", appUnitTests],
-  ["issue-6464", issue6464],
   ["issue-6140", issue6140],
   ["issue-6167", issue6167],
   ["issue-6151", issue6151],

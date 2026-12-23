@@ -309,6 +309,7 @@ async function checkChatRendering(chat: ControlClient): Promise<void> {
     `(() => {
       addUser(${JSON.stringify(text)});
       appendText(${JSON.stringify(text)});
+      flushBlock();
       const bodies = Array.from(document.querySelectorAll('.message-body'));
       const correct = bodies.length === 2 && bodies.every(body =>
         body.querySelector('strong')?.textContent === '「重要」' &&
@@ -316,7 +317,6 @@ async function checkChatRendering(chat: ControlClient): Promise<void> {
         getComputedStyle(body.querySelector('.katex')).fontFamily.includes('KaTeX_Main') &&
         body.querySelector('code')?.textContent === '$x$' &&
         body.textContent.includes('<img') && !body.querySelector('img'));
-      flushBlock();
       addTool('Tool output', 'a line\\n'.repeat(120));
       window.chatThemeTest = document.querySelector('.user');
       const tool = document.querySelector('details');
@@ -474,10 +474,12 @@ async function checkChatScroll(chat: ControlClient): Promise<void> {
     clearChat();
     addUser('Question');
     appendText('A line of the streaming response.\\n\\n'.repeat(160));
+    renderCurrentBlock();
     const start = view.scrollTop;
     view.scrollTop = Math.floor(start / 2);
     const reading = view.scrollTop;
     appendText('Another part of the response.');
+    renderCurrentBlock();
     const afterText = view.scrollTop;
     addTool('Tool finished', 'Details');
     const afterTool = view.scrollTop;
@@ -485,6 +487,7 @@ async function checkChatScroll(chat: ControlClient): Promise<void> {
     const afterError = view.scrollTop;
     view.scrollTop = view.scrollHeight;
     appendText('New text.\\n\\n'.repeat(40));
+    renderCurrentBlock();
     return {
       reading,
       updates: [afterText, afterTool, afterError],
@@ -771,7 +774,7 @@ async function checkFolderChats(mockDir: string): Promise<void> {
     async (client, proc) => {
       const frame = await waitForTopWindow(proc.pid!, FRAME_CLASS);
       await client.waitForRenderIdle();
-      let grokDraft = "";
+      let draft = "";
       let previousProvider = "";
       for (const idx of [0, 1]) {
         await client.selectTab(idx);
@@ -786,7 +789,7 @@ async function checkFolderChats(mockDir: string): Promise<void> {
           const title = "Folder history: " + question;
           const host = provider === "CmdAIChatWithGrokBuild" ? "grok" : "antigravity";
           const chat = await waitChat(client, host);
-          if (idx === 0 && (!grokDraft || host === "antigravity")) {
+          if (idx === 0 && (!draft || host === "antigravity")) {
             const isGrok = host === "grok";
             const settings = isGrok ? "Grok settings" : "Antigravity settings";
             const bypass = isGrok ? "Always Approve" : "Bypass permissions";
@@ -806,20 +809,17 @@ async function checkFolderChats(mockDir: string): Promise<void> {
             }
           }
           if (comboItems(combo).includes(title)) throw new Error(provider + " offered history from the old format");
-          if (provider === "CmdAIChatWithGrokBuild" && grokDraft) {
-            if (getControlText(input) !== grokDraft) throw new Error("Provider switch did not restore the Grok draft");
-          } else {
-            if (
-              selectedSession(combo) !== "New conversation" ||
-              (await evalChat(chat, "document.body.textContent.includes('Question from a.pdf')"))
-            ) {
-              throw new Error(provider + " automatically opened a folder conversation");
-            }
-            if (getControlText(input)) throw new Error(provider + " inherited another provider or document's draft");
-            if (provider === "CmdAIChatWithGrokBuild") {
-              grokDraft = "Grok draft for tab " + idx;
-              sendText(input, grokDraft);
-            }
+          if (
+            selectedSession(combo) !== "New conversation" ||
+            (await evalChat(chat, "document.body.textContent.includes('Question from a.pdf')"))
+          ) {
+            throw new Error(provider + " automatically opened a folder conversation");
+          }
+          // ADR-023: the unsent input follows the new conversation and survives tab changes.
+          if (getControlText(input) !== draft) throw new Error(provider + " did not preserve the unsent draft");
+          if (!draft) {
+            draft = "Unsent Grok draft";
+            sendText(input, draft);
           }
         }
       }

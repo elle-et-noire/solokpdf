@@ -267,8 +267,16 @@ async function testCrowded(paths: string[], appdata: string): Promise<void> {
     const withHome = await waitForTabs(client, paths.length + 1);
     sendCommandSync(frame, cmdId("CmdPrevTab"));
     check(await onDocument(client), "should be on the document next to the extra Home tab");
+    const home = withHome.tabs.at(-1)!;
+    if (APP_NAME === "SolokPDF") {
+      const x = home.rect.x + Math.floor(home.rect.dx / 2);
+      const y = home.rect.y + Math.floor(home.rect.dy / 2);
+      const screen = clientToScreen(home.hwnd, x, y);
+      await moveTestCursor(screen.x, screen.y);
+      sendMessage(home.hwnd, WM_MOUSEMOVE, 0, packCoords(x, y));
+    }
     const unselected = await readBar(client);
-    check(closeButtonIn(unselected, withHome.tabs.at(-1)!), "the narrow unselected Home tab should show its ✕");
+    check(closeButtonIn(unselected, home), "the narrow unselected Home tab should show its ✕ on hover");
   } finally {
     await killAndWait(proc);
   }
