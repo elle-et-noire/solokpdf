@@ -1465,10 +1465,10 @@ function fullySelected(el, range) {
   return true;
 }
 // the block's source lines without the quote markers and indentation around it
-function sourceText(el) {
+function sourceText(el, sourceLines) {
   var body = el.closest('.message-body');
   var [start, end] = el.dataset.src.split(',').map(Number);
-  var lines = body.markdown.split(/\r\n?|\n/).slice(start, end);
+  var lines = (sourceLines ?? body.markdown.split(/\r\n?|\n/)).slice(start, end);
   for (var p = el.parentElement; p && p !== body; p = p.parentElement) {
     if (p.tagName === 'BLOCKQUOTE') lines = lines.map((line) => line.replace(/^ {0,3}> ?/, ''));
   }
@@ -1682,8 +1682,36 @@ document.addEventListener('keydown', (e) => {
   e.preventDefault();
   window.__sumatra__.notify('leaveChatTranscript', chatViewId, '', e.shiftKey ? -1 : 1);
 });
-function mathNode({content, displayMode, source, map}) {
-  var node = document.createElement('span');
+var mathOperators = Object.fromEntries(
+  ['Tr', 'tr', 'rank', 'diag', 'sgn', 'Res', 'Var', 'Cov', 'Hom', 'End', 'Aut', 'supp', 'codim', 'coker']
+    .map(name => ['\\' + name, '\\operatorname{' + name + '}']));
+
+function typesetMath(node, content, displayMode, env) {
+  var options = {displayMode, trust: false, maxExpand: 500, maxSize: 20, strict: 'ignore', globalGroup: true};
+  // KaTeX can change the macro table even when parsing fails. Commit only successful attempts.
+  var macros = {...env.macros};
+  try {
+    extensions.katex.render(content, node, {...options, macros});
+  } catch (error) {
+    if (!error.rawMessage?.startsWith('Undefined control sequence:')) return false;
+    var aliases = {...mathOperators};
+    for (var match of content.matchAll(/\\(?:newcommand|providecommand)\s*\{?\s*(\\[a-zA-Z]+)/g)) {
+      delete aliases[match[1]];
+    }
+    macros = {...aliases, ...env.macros};
+    // Keep unrecognized commands visible alongside the typeset parts of the formula.
+    extensions.katex.render(content, node, {...options, macros, throwOnError: false});
+    if (node.querySelector('.katex-error')) return false;
+    for (var name of Object.keys(aliases)) {
+      if (macros[name] === aliases[name]) delete macros[name];
+    }
+  }
+  env.macros = macros;
+  return true;
+}
+function renderMath(node, env, markdown) {
+  var {content, displayMode, source, map} = env.math[Number(node.dataset.math)];
+  delete node.dataset.math;
   if (displayMode) {
     node.className = 'math-display';
     node.dataset.src = map.join(',');
@@ -1691,26 +1719,28 @@ function mathNode({content, displayMode, source, map}) {
     node.dataset.md = source;
   }
   try {
-    if (content.length <= 4096) {
-      extensions.katex.render(content, node, {displayMode, trust: false, maxExpand: 500, maxSize: 20, strict: 'ignore'});
-      return node;
-    }
+    if (content.length <= 4096 && typesetMath(node, content, displayMode, env)) return;
   } catch (_) {}
-  var delimiter = displayMode ? '$$' : '$';
   node.classList.add('math-error');
-  node.textContent = delimiter + content + delimiter;
-  return node;
+  if (displayMode) {
+    // Recover the original line breaks, excluding any list marker before the opening delimiter.
+    env.lines ??= markdown.split(/\r\n?|\n/);
+    var block = sourceText(node, env.lines);
+    var start = block.search(/\$\$|\\\[/);
+    if (start >= 0) source = block.slice(start);
+  }
+  node.textContent = source;
 }
 function sanitizedMarkdown(markdown, readCitations) {
   var t = document.createElement('template');
-  var env = { readCitations, citations: [], math: [] };
+  var env = { readCitations, citations: [], math: [], macros: {} };
   t.innerHTML = md.render(markdown, env);
   var allowed = new Set(['A', 'BLOCKQUOTE', 'BR', 'CODE', 'DEL', 'S', 'EM', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6',
                          'HR', 'LI', 'OL', 'P', 'PRE', 'STRONG', 'TABLE', 'TBODY', 'TD', 'TH', 'THEAD', 'TR', 'UL']);
   var nodes = Array.from(t.content.querySelectorAll('*'));
   for (var el of nodes) {
     if (el.tagName === 'SPAN' && el.hasAttribute('data-math')) {
-      el.replaceWith(mathNode(env.math[Number(el.getAttribute('data-math'))]));
+      renderMath(el, env, markdown);
       continue;
     }
     if (el.tagName === 'SPAN' && el.hasAttribute('data-citation')) {
