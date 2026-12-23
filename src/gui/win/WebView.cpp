@@ -627,6 +627,9 @@ class webview2_navigation_starting_handler : public ICoreWebView2NavigationStart
             return S_OK;
         }
         bool trackLatest = m_wnd->events.latestNavigationOnly;
+        if (trackLatest && str::Eq(m_wnd->requestedNavigationPath, url::GetFullPathTemp(url))) {
+            str::FreePtr(&m_wnd->requestedNavigationPath);
+        }
         bool allow = m_wnd->events.navigationStarting(m_wnd->events.ctx, url, false);
         if (!allow) {
             args->put_Cancel(TRUE);
@@ -649,8 +652,16 @@ class webview2_navigation_starting_handler : public ICoreWebView2NavigationStart
 
 void WebviewWnd::NotifyNavigationComplete(u64 id, Str url, bool success) {
     // A late completion must not replace the page a newer navigation is loading.
-    if (events.latestNavigationOnly && id && latestNavigationId && id != latestNavigationId) {
-        return;
+    if (events.latestNavigationOnly) {
+        if (requestedNavigationPath) {
+            if (!str::Eq(requestedNavigationPath, url::GetFullPathTemp(url))) {
+                return;
+            }
+            str::FreePtr(&requestedNavigationPath);
+        }
+        if (id && latestNavigationId && id != latestNavigationId) {
+            return;
+        }
     }
     events.navigationCompleted(events.ctx, url, success);
 }
@@ -1241,6 +1252,7 @@ void WebviewWnd::OnProcessFailed(WebViewProcessFailure kind) {
         case WebViewProcessFailure::RenderUnresponsive:
             // the browser process is still alive, so a reload rebuilds the renderer
             if (webview) {
+                str::FreePtr(&requestedNavigationPath);
                 webview->Reload();
             }
             break;
@@ -1859,17 +1871,42 @@ void WebviewWnd::Navigate(Str url) {
         return;
     }
     WCHAR* ws = CWStrTemp(url);
-    webview->Navigate(ws);
+    if (events.latestNavigationOnly) {
+        WCHAR* source = nullptr;
+        webview->get_Source(&source);
+        TempStr current = UrlForWebViewEvent(WStr(source), resourceUriPrefix);
+        CoTaskMemFree(source);
+        TempStr requested = UrlForWebViewEvent(WStr(ws), resourceUriPrefix);
+        TempStr requestedPath = url::GetFullPathTemp(requested);
+        // WebView2 resolves dot segments and encodes spaces in navigation URLs.
+        WCHAR canonical[INTERNET_MAX_URL_LENGTH];
+        DWORD size = dimof(canonical);
+        if (SUCCEEDED(UrlCanonicalizeW(ws, canonical, &size, 0))) {
+            requestedPath = url::GetFullPathTemp(UrlForWebViewEvent(WStr(canonical, (int)size), resourceUriPrefix));
+        }
+        // NavigationStarting arrives asynchronously. Suppress completions of
+        // the previous page as soon as a different page has been requested.
+        if (requestedNavigationPath || !str::Eq(url::GetFullPathTemp(current), requestedPath)) {
+            str::ReplaceWithCopy(&requestedNavigationPath, requestedPath);
+        } else {
+            str::FreePtr(&requestedNavigationPath);
+        }
+    }
+    if (FAILED(webview->Navigate(ws))) {
+        str::FreePtr(&requestedNavigationPath);
+    }
 }
 
 void WebviewWnd::GoBack() {
     if (webview) {
+        str::FreePtr(&requestedNavigationPath);
         webview->GoBack();
     }
 }
 
 void WebviewWnd::GoForward() {
     if (webview) {
+        str::FreePtr(&requestedNavigationPath);
         webview->GoForward();
     }
 }
@@ -2444,6 +2481,7 @@ WebviewWnd::~WebviewWnd() {
         controller = nullptr;
     }
     str::Free(dataDir);
+    str::Free(requestedNavigationPath);
     str::Free(contextSelection);
     str::Free(contextLink);
     wstr::Free(userDataFolder);

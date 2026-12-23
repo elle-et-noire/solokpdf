@@ -214,6 +214,7 @@ struct WebviewWnd : WindowBase {
     WebViewResourceProvider resourceProvider;
     WebViewEvents events;
     u64 latestNavigationId = 0;
+    Str requestedNavigationPath;
 #if defined(DEBUG)
     u64 previousNavigationId = 0;
 #endif
