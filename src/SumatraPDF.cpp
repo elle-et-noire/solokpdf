@@ -12090,16 +12090,9 @@ static LRESULT FrameOnCommand(MainWindow* win, HWND hwnd, UINT msg, WPARAM wp, L
             break;
         }
 
-        case CmdReadAloudSelection: {
-            if (!tab) {
-                break;
-            }
-            if (TtsIsSpeaking()) {
-                TtsStop();
-            }
+        case CmdReadAloudSelection:
             ReadAloudSelectionInTab(tab);
             break;
-        }
 
         case CmdReadAloudFromCursorPosition: {
             if (!tab) {
@@ -12615,9 +12608,6 @@ static LRESULT FrameOnCommand(MainWindow* win, HWND hwnd, UINT msg, WPARAM wp, L
         } break;
 
         case CmdOptions:
-            ShowAdvancedSettingsDialog(win);
-            break;
-
         case CmdAdvancedSettings:
             ShowAdvancedSettingsDialog(win);
             break;

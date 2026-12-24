@@ -12,10 +12,9 @@ Lay out pages, zoom, move through a document and read it full screen. Most of th
 
 ## Change the page layout
 
-- **View → Single Page**, **Facing**, **Book View** and **Show Pages Continuously**, or `Ctrl + 6`, `Ctrl + 7`, `Ctrl + 8` and `C`.
-- The toolbar's Page View drop-down offers the layouts and rotation.
-- When space permits, **Trim Empty Margins** is beside Page View. The button is highlighted while trimming is on.
-- Rotate with `[` and `]` (**View → Rotate Left / Rotate Right**).
+- Open **View → Page Layout** for **Single Page**, **Facing**, **Book View** and **Show Pages Continuously**, or press `Ctrl + 6`, `Ctrl + 7`, `Ctrl + 8` and `C`.
+- Rotate with `[` and `]` or choose **Rotate Left** or **Rotate Right** in **Page Layout**.
+- The toolbar also offers layouts and rotation under **More actions → Page View**.
 - **View → Page Display** has the rest: manga mode, uniform page width, trimming empty margins, reading columns, mirroring and the reading bar.
 - Right-click outside the page for zoom and layout.
 

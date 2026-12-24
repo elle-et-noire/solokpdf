@@ -227,7 +227,7 @@ async function check(engine: string): Promise<void> {
     if (!filter) throw new Error("Filter box missing");
     sendText(filter, "outline sidebar");
     const byLabel = await adv(client, "visible");
-    if (!byLabel.includes("ShowToc|Show the outline sidebar when available") || !byLabel.includes("ShowToc|Show TOC"))
+    if (!byLabel.includes("ShowToc|Show the outline sidebar when available"))
       throw new Error(`Translated-label filter omitted a row: ${byLabel}`);
     sendText(filter, "ShowToc");
     if (!(await adv(client, "visible")).includes("ShowToc|Show the outline sidebar when available"))

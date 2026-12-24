@@ -435,25 +435,30 @@ static MenuDef solokWindowLayout[] = {
     {},
 };
 
-static MenuDef solokView[] = {
+static MenuDef solokPageLayout[] = {
     {TrN("&Single Page"), CmdSinglePageView},
     {TrN("&Facing"), CmdFacingView},
     {TrN("&Book View"), CmdBookView},
     {TrN("Show &Pages Continuously"), CmdToggleContinuousView},
-    {TrN("Fit &Width"), CmdZoomFitWidth},
-    {TrN("Fit Page"), CmdZoomFitPage},
-    {TrN("&Zoom"), (UINT_PTR)menuDefZoom},
     {StrL(kMenuSeparator)},
     {TrN("Rotate &Left"), CmdRotateLeft},
     {TrN("Rotate &Right"), CmdRotateRight},
+    {},
+};
+
+static MenuDef solokView[] = {
+    {TrN("Fit &Width"), CmdZoomFitWidth},
+    {TrN("Fit Page"), CmdZoomFitPage},
+    {TrN("&Zoom"), (UINT_PTR)menuDefZoom},
+    {TrN("Page &Layout"), (UINT_PTR)solokPageLayout},
+    {TrN("Page Display"), (UINT_PTR)solokPageView},
+    {StrL(kMenuSeparator)},
     {TrN("Fulls&creen"), CmdToggleFullscreen},
     {TrN("Pr&esentation"), CmdTogglePresentationMode},
     {TrN("&Automatically Scroll"), CmdToggleAutomaticallyScroll},
     {StrL(kMenuSeparator)},
     {TrN("Show &Outline"), CmdToggleBookmarks},
     {TrN("Show &Thumbnails"), CmdToggleThumbnails},
-    {StrL(kMenuSeparator)},
-    {TrN("Page Display"), (UINT_PTR)solokPageView},
     {TrN("Window Layout"), (UINT_PTR)solokWindowLayout},
     {},
 };
@@ -539,6 +544,9 @@ static MenuDef solokMenubar[] = {
 };
 
 static MenuDef solokContextSelection[] = {
+    {TrN("&Translate with"), (UINT_PTR)menuDefTranslateWith},
+    {TrN("S&earch with"), (UINT_PTR)menuDefSearchWith},
+    {StrL(kMenuSeparator)},
     {TrN("&Print Selection..."), CmdPrintSelection},
     {TrN("Visual Search With Google &Lens"), CmdSearchGoogleLens},
     {TrN("&Zoom To Selection"), CmdZoomToSelection},
@@ -558,8 +566,6 @@ static MenuDef solokSelectionMenu[] = {
     {TrN("Save Image..."), CmdSaveImage},
     {StrL(kMenuSeparator)},
     {TrN("&Highlight"), CmdCreateAnnotHighlight},
-    {TrN("&Underline"), CmdCreateAnnotUnderline},
-    {TrN("Strike &Out"), CmdCreateAnnotStrikeOut},
     {TrN("Add text annotation"), CmdCreateAnnotText},
     {TrN("More Annotations"), (UINT_PTR)menuDefCreateAnnotFromSelection},
     {StrL(kMenuSeparator)},
@@ -567,9 +573,6 @@ static MenuDef solokSelectionMenu[] = {
     {TrN("Attach Selection to AI Chat"), CmdAIChatAttachSelection},
     {StrL(kMenuSeparator)},
     {TrN("Translate"), CmdTranslateSelection},
-    {TrN("&Translate with"), (UINT_PTR)menuDefTranslateWith},
-    {TrN("S&earch with"), (UINT_PTR)menuDefSearchWith},
-    {TrN("Read Aloud Selection"), CmdReadAloudSelection},
     {TrN("Read Aloud"), (UINT_PTR)menuDefContextReadAloud},
     {StrL(kMenuSeparator)},
     {TrN("More Selection Actions"), (UINT_PTR)solokContextSelection},
@@ -1275,20 +1278,22 @@ HMENU BuildMenuFromDef(MenuDef* menuDef, HMENU menu, BuildMenuCtx* ctx) {
                 subMenuDef == menuDefContextReadAloud && (!ctx->ttsAvailable || ctx->isImageCollection || !canCopy);
         }
         if (ctx && menuDef == solokSelectionMenu && !ctx->hasTextSelection) {
-            removeMenu |= cmdId == CmdCopySelection || cmdId == CmdCreateAnnotUnderline ||
-                          cmdId == CmdCreateAnnotStrikeOut || subMenuDef == menuDefTranslateWith ||
-                          subMenuDef == menuDefSearchWith;
+            removeMenu |= cmdId == CmdCopySelection || cmdId == CmdTranslateSelection;
+            removeMenu |= cmdId == CmdCreateAnnotHighlight && !ctx->hasDrawnRectSelection;
         }
         if (menuDef == solokAnnotMenu && IsTargetAnnotCmd(cmdId)) removeMenu |= disableMenu;
         if (ctx && menuDef == solokContextSelection) {
             bool isRect = ctx->hasDrawnRectSelection;
             removeMenu |= (cmdId == CmdSearchGoogleLens || cmdId == CmdZoomToSelection) && !isRect;
-            removeMenu |= (cmdId == CmdCountWords || cmdId == CmdShowSelectedText) && !ctx->hasTextSelection;
+            removeMenu |=
+                !ctx->hasTextSelection && (cmdId == CmdCountWords || cmdId == CmdShowSelectedText ||
+                                           subMenuDef == menuDefTranslateWith || subMenuDef == menuDefSearchWith);
         }
         if (ctx && menuDef == menuDefCreateAnnotFromSelection && ctx->cursorOnSelection) {
-            removeMenu |= cmdId == CmdCreateAnnotHighlight || cmdId == CmdCreateAnnotUnderline ||
-                          cmdId == CmdCreateAnnotStrikeOut ||
-                          (cmdId == CmdCreateAnnotSquiggly && !ctx->hasTextSelection);
+            removeMenu |= cmdId == CmdCreateAnnotHighlight;
+            removeMenu |=
+                !ctx->hasTextSelection && (cmdId == CmdCreateAnnotUnderline || cmdId == CmdCreateAnnotStrikeOut ||
+                                           cmdId == CmdCreateAnnotSquiggly);
         }
 #endif
         removeMenu |= ((subMenuDef == menuDefDebug) && !ShowDebugMenu());

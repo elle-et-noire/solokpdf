@@ -47,6 +47,7 @@ void CopyAboutInfoToClipboard(MainWindow* win);
 
 #if OS_WIN
 void DrawAboutPage(MainWindow* win, Gfx* gfx);
+bool HomePageShouldShow(MainWindow* win);
 void DrawHomePage(MainWindow* win, Gfx* gfx);
 void HomePageCreate(MainWindow* win);
 void HomePageRelayout(MainWindow* win);

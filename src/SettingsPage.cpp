@@ -784,6 +784,7 @@ static bool RowMatches(SettingItem* item, int cat, const StrVec& words) {
 void BuildSearchRows(Vec<SettingItem*>& items, const StrVec& words, Vec<PageRow>& rows) {
     VecReset(rows);
     Vec<PageRow> catRows;
+    Vec<int> commonMatches;
     for (int cat = 0; cat < kCatCount; cat++) {
         BuildCategoryRows(items, cat, catRows);
         Vec<PageRow> kept;
@@ -795,8 +796,12 @@ void BuildSearchRows(Vec<SettingItem*>& items, const StrVec& words, Vec<PageRow>
                 hasPendingGroup = true;
                 continue;
             }
-            if (row.kind != PageRowKind::Setting || !RowMatches(items[row.itemIdx], cat, words)) {
+            if (row.kind != PageRowKind::Setting || VecFind(commonMatches, row.itemIdx) >= 0 ||
+                !RowMatches(items[row.itemIdx], cat, words)) {
                 continue;
+            }
+            if (cat == kCatCommon) {
+                VecAppend(commonMatches, row.itemIdx);
             }
             if (len(kept) == 0) {
                 AppendRow(kept, PageRowKind::Title, cat, -1);
@@ -891,7 +896,8 @@ void BuildHotkeyRows(const HotkeyState& state, const StrVec& words, HotkeyFilter
     Vec<int> ids;
     for (int i = 0; i < gCommandsCount; i++) {
         int id = gCommands[i].id;
-        if (!IsHotkeyCmd(id) || (filter == HotkeyFilter::Customized && !HotkeyCustomized(state, id))) {
+        if (HotkeyCommandId(id) != id || !IsHotkeyCmd(id) ||
+            (filter == HotkeyFilter::Customized && !HotkeyCustomized(state, id))) {
             continue;
         }
         if (len(words) > 0 && !CommandMatches(state, id, {}, words) && !ArgRowMatches(state, id, words)) {

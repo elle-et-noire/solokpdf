@@ -181,7 +181,7 @@ export async function testit(): Promise<void> {
   writeFileSync(pdf, makeBlankPdf(), "latin1");
   writeFileSync(
     join(appdata, SETTINGS_FILE),
-    "UiLanguage = en\nRestoreSession = false\nShowStartPage = false\nCheckForUpdates = false\n",
+    "UiLanguage = en\nRestoreSession = false\nShowStartPage = false\nCheckForUpdates = false\nToolbarCustomLayout = CmdOpenFile\n",
   );
 
   // Keep Ink on the row so the test can click the tool itself.

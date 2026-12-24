@@ -79,6 +79,7 @@ function writeSettings(appdata: string): void {
     [
       "UiLanguage = en",
       "RestoreSession = false",
+      "ToolbarCustomLayout = CmdOpenFile",
       "ShowStartPage = false",
       "CheckForUpdates = false",
       "Annotations [",
@@ -767,6 +768,7 @@ async function testCurrentColorAdded(): Promise<void> {
     [
       "UiLanguage = en",
       "RestoreSession = false",
+      "ToolbarCustomLayout = CmdOpenFile",
       "ShowStartPage = false",
       "CheckForUpdates = false",
       "Annotations [",

@@ -7,6 +7,8 @@
 //   SettingsPage(Draw)      the Hotkeys page's rows
 //   AdvancedSettingsDialog  the window, key recording and the conflict prompt
 
+int HotkeyCommandId(int id);
+
 // a key that runs a command
 struct HotkeyChip {
     int cmdId = 0;

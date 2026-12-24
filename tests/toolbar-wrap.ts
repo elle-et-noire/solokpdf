@@ -43,7 +43,7 @@ import {
   WM_KEYDOWN,
 } from "./winapi.ts";
 
-// wide enough for one row with every annotation tool at 125%, and too narrow for it
+// Wide and compact reader layouts at 125%.
 const kWideDx = 1560;
 const kNarrowDx = 430;
 const kScalePercent = 125;
@@ -90,7 +90,7 @@ function checkGroupedLayout(raw: string, hwnd: number): void {
   if (got !== want) throw new Error(`toolbar metrics at ${dpi} dpi: ${got}, want ${want}`);
 
   const names = ["CmdToggleSidebar", "CmdZoomOut", "CmdZoomIn", "CmdZoomFitPage", "CmdZoomFitWidth", "CmdGoToPrevPage"];
-  names.push("CmdGoToNextPage", "CmdOpenFile", "CmdPrint", "CmdShowInFolder", "CmdProperties", "CmdFindFirst");
+  names.push("CmdGoToNextPage", "CmdOpenFile", "CmdFindFirst");
   const rects = new Map<string, Rect>();
   for (const name of names) {
     const r = buttonRect(raw, name);
@@ -142,14 +142,16 @@ async function checkTabCloseTarget(client: ControlClient): Promise<void> {
 }
 
 // the page arrows yield last (ADR-013)
-async function checkDefaultButtons(
+async function checkReaderButtons(
   client: ControlClient,
   frame: number,
   hwnd: number,
   width: number,
   pid: number,
+  layout: "default" | "custom",
 ): Promise<void> {
   const wide = width > kNarrowDx;
+  const optional = layout === "custom";
   const readButtons = async () => String((await client.request(ControlCommand.TestToolbarButtons, []))[1]);
   const raw = await readButtons();
   const button = (name: string, layout = raw) => {
@@ -159,14 +161,16 @@ async function checkDefaultButtons(
       throw new Error(`${name} is outside the first row: ${layout}`);
     return { x: Math.floor((r.x + r.right) / 2), y: Math.floor((r.y + r.bottom) / 2) };
   };
-  for (const cmd of ["CmdFindFirst", "CmdToggleSidebar"]) button(cmd);
+  if (!optional) {
+    for (const cmd of ["CmdFindFirst", "CmdToggleSidebar"]) button(cmd);
+  }
   for (const cmd of ["Highlight", "Underline", "Squiggly", "StrikeOut"]) {
     if (new RegExp(`^annotation-idx=\\d+ cmd=${cmdId(`CmdCreateAnnot${cmd}`)} `, "m").test(raw)) {
       throw new Error(`${cmd} is still in the annotation tools or overflow: ${raw}`);
     }
   }
-  if (!wide && wideButtons.some((cmd) => buttonRect(raw, cmd))) {
-    throw new Error(`A wide-window button is visible in the narrow toolbar: ${raw}`);
+  if (!optional && wideButtons.some((cmd) => buttonRect(raw, cmd))) {
+    throw new Error(`An optional button is visible in the default toolbar: ${raw}`);
   }
   if (!wide) {
     const more = /^toolbar-more visible=1 rect=(\d+),0,(\d+),(\d+)/m.exec(raw);
@@ -184,8 +188,7 @@ async function checkDefaultButtons(
       postMessage(popup, WM_KEYDOWN, VK_ESCAPE, 0);
     }
   }
-  if (wide) {
-    checkGroupedLayout(raw, hwnd);
+  if (optional) {
     for (const [cmd, title] of [
       ["CmdShowInFolder", "Navigate Files in Folder"],
       ["CmdProperties", "Document Properties"],
@@ -206,8 +209,11 @@ async function checkDefaultButtons(
       );
       postMessage(opened, WM_CLOSE, 0, 0);
     }
-  } else if (!/^annotation-more visible=1 rect=\d+,0,/m.test(raw)) {
-    throw new Error(`The narrow reading toolbar has no overflow button: ${raw}`);
+  } else {
+    if (wide) checkGroupedLayout(raw, hwnd);
+    if (!/^annotation-more visible=1 rect=\d+,0,/m.test(raw)) {
+      throw new Error(`The reading toolbar has no annotation menu: ${raw}`);
+    }
   }
   for (const [cmd, page] of [
     ["CmdGoToNextPage", 2],
@@ -227,6 +233,7 @@ async function checkDefaultButtons(
     throw new Error(`Highlighter is missing from the wide toolbar: ${raw}`);
   }
 
+  if (!optional) return;
   for (const cmd of wideButtons) button(cmd);
   await client.goToLocation(0, 2);
   for (const [cmd, page] of [
@@ -290,9 +297,13 @@ async function checkAnnotationOverflow(client: ControlClient, frame: number, hwn
 
 async function measure(dx: number, png: string, custom = false, scale = kScalePercent): Promise<Measured> {
   const input = join(ROOT, "ext", "a-zlib", "zlib.3.pdf");
+  const optional = custom && dx > kNarrowDx;
+  const layout = optional
+    ? `${customLayout} CmdShowInFolder CmdProperties CmdToggleTrimEmptyMargins CmdCommandPalette`
+    : customLayout;
   const settings =
     "RestoreSession = false\nToolbar = show\nFilePicker = sumatrapdf\n" +
-    (custom ? `ToolbarCustomLayout = ${customLayout}\n` : "");
+    (custom ? `ToolbarCustomLayout = ${layout}\n` : "");
   const appdata = writeAppdata(`toolbar-wrap-${dx}-${scale}`, settings);
   const pdf = join(appdata, "zlib.3.pdf");
   copyFileSync(input, pdf);
@@ -317,8 +328,8 @@ async function measure(dx: number, png: string, custom = false, scale = kScalePe
       captureWindowToPng(hwnd, tmpPath(png));
     }
     const atMinimum = scale === kMinWidthScale;
-    if (APP_NAME === "SolokPDF" && !custom && !atMinimum) {
-      await checkDefaultButtons(client, frame, hwnd, dx, proc.pid!);
+    if (APP_NAME === "SolokPDF" && (!custom || optional) && !atMinimum) {
+      await checkReaderButtons(client, frame, hwnd, dx, proc.pid!, optional ? "custom" : "default");
       await checkTabCloseTarget(client);
     }
     const readingMore = /^annotation-more visible=1 /m.test(
@@ -399,6 +410,7 @@ export async function testit(): Promise<void> {
   const all = [wide, narrow];
   if (APP_NAME === "SolokPDF") {
     if (narrow.dy !== row) throw new Error(`SolokPDF's default toolbar wraps (${row} -> ${narrow.dy})`);
+    if (wideDx === kWideDx) await measure(wideDx, "toolbar-wrap-optional.png", true);
     const custom = await measure(kNarrowDx, "toolbar-wrap-custom.png", true);
     if (custom.dy <= row) throw new Error(`The custom toolbar did not wrap: ${JSON.stringify(custom)}`);
     all.push(custom);
@@ -418,7 +430,7 @@ export async function testit(): Promise<void> {
     }
   }
   const wideHasRoom = APP_NAME !== "SolokPDF" || wideDx === kWideDx;
-  if ((wideHasRoom && wide.readingMore) || !narrow.readingMore || !narrow.more) {
+  if ((wideHasRoom && wide.readingMore !== (APP_NAME === "SolokPDF")) || !narrow.readingMore || !narrow.more) {
     throw new Error(`toolbar-wrap: unexpected annotation menu visibility: ${JSON.stringify(all)}`);
   }
   if (wideHasRoom && wide.more !== wide.readingMore) {

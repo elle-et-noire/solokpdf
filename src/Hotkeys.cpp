@@ -31,6 +31,15 @@ void HotkeyState::Reset() {
     VecReset(customized);
 }
 
+// Keep old bindings editable on the same row as their current command.
+int HotkeyCommandId(int id) {
+#if defined(SOLOKPDF_PDFIUM)
+    if (id == CmdAdvancedSettings) return CmdOptions;
+    if (id == CmdToggleTableOfContents) return CmdToggleBookmarks;
+#endif
+    return id;
+}
+
 // "CmdScrollDown 4" => CmdScrollDown, "4"
 static int DefinitionCmdId(Str definition, Str* argOut = nullptr) {
     str::TrimWs(definition);
@@ -41,13 +50,13 @@ static int DefinitionCmdId(Str definition, Str* argOut = nullptr) {
     if (argOut) {
         *argOut = arg;
     }
-    return GetCommandIdByName(name);
+    return HotkeyCommandId(GetCommandIdByName(name));
 }
 
 // a default key can run a custom command made for it ("CmdCreateAnnotHighlight openedit")
 static int OriginalCmdId(int id) {
     CustomCommand* custom = FindCustomCommand(id);
-    return custom ? custom->origId : id;
+    return HotkeyCommandId(custom ? custom->origId : id);
 }
 
 // the key of a Shortcuts entry; a global one (registered with Windows) too

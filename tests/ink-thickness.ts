@@ -211,6 +211,7 @@ export async function testit(): Promise<void> {
     [
       "UiLanguage = en",
       "RestoreSession = false",
+      "ToolbarCustomLayout = CmdOpenFile",
       "ShowStartPage = false",
       "CheckForUpdates = false",
       "Annotations [",

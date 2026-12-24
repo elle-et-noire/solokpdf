@@ -3137,7 +3137,7 @@ static void DrawHomePageLayout(HomePageLayout& l) {
     }
 }
 
-static bool HomePageShouldShow(MainWindow* win) {
+bool HomePageShouldShow(MainWindow* win) {
     if (!win || !win->IsCurrentTabAbout()) {
         return false;
     }

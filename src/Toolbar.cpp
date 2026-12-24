@@ -24,6 +24,7 @@
 #include "TextSearch.h"
 #include "SumatraPDF.h"
 #include "MainWindow.h"
+#include "HomePage.h"
 #include "AnnotPlacement.h"
 #include "Notifications.h"
 #include "Canvas.h"
@@ -416,6 +417,11 @@ void ToolbarUpdateStateForWindow(MainWindow* win, bool setButtonsVisibility) {
             if (home && (cmdId == PageInfoId || !IsCmdEnabled(win, cmdId, &ctx))) {
                 hide = true;
             }
+#if defined(SOLOKPDF_PDFIUM)
+            if (home && gUsesDefaultToolbarLayout && cmdId == CmdOpenFile && HomePageShouldShow(win)) {
+                hide = true;
+            }
+#endif
             visibilityChanged |= SetToolbarButtonHiddenByIdx(win, i, hide);
         }
         if (!HasToolbarButtonContent(tb)) {
@@ -3268,7 +3274,7 @@ static void MarkAnnotationMore(MainWindow* win, const Vec<int>& order) {
 }
 
 #if defined(SOLOKPDF_PDFIUM)
-// Start full and remove controls in one order. Freed space never brings back a tool.
+// Keep secondary actions in their menus even when the window grows.
 static void FitReaderRow(ToolbarVirt* tb, int rowDx) {
     auto fits = [&]() { return tb->buttonRow->MinIntrinsicHeight(rowDx) <= tb->rowDy; };
     VirtCtrl* save = nullptr;
@@ -3285,14 +3291,8 @@ static void FitReaderRow(ToolbarVirt* tb, int rowDx) {
         }
         ShowAnnotSeparators(tb);
     }
-    static const YieldPair extras[] = {
-        {CmdToggleTrimEmptyMargins, 0},   {CmdCommandPalette, 0}, {CmdNavigateBack, CmdNavigateForward},
-        {CmdShowInFolder, CmdProperties}, {CmdPrint, 0},          {CmdToggleReadAloud, CmdPauseReadAloud},
-    };
-    for (auto pair : extras) {
-        if (fits()) return;
-        YieldButtons(tb, pair);
-    }
+    YieldButtons(tb, {CmdProperties, CmdCommandPalette});
+    YieldButtons(tb, {PageViewMenuId, 0});
     auto fold = [&](int cmd) {
         for (auto* w : tb->annotationItems) {
             if (w->id == cmd && IsShown(w) && !w->UiaIsOn()) {
@@ -3304,11 +3304,13 @@ static void FitReaderRow(ToolbarVirt* tb, int rowDx) {
     };
     static const int secondary[] = {CmdCreateAnnotInk, CmdCreateAnnotFreeText, CmdCreateAnnotText};
     for (int cmd : secondary) {
-        if (fits()) return;
         fold(cmd);
     }
     static const YieldPair compact[] = {
-        {CmdZoomFitPage, CmdZoomFitWidth}, {PageViewMenuId, 0}, {CmdOpenFile, 0}, {ZoomFieldId, 0},
+        {CmdToggleReadAloud, CmdPauseReadAloud},
+        {CmdZoomFitPage, CmdZoomFitWidth},
+        {CmdOpenFile, 0},
+        {ZoomFieldId, 0},
         {CmdZoomOut, CmdZoomIn},
     };
     for (auto pair : compact) {

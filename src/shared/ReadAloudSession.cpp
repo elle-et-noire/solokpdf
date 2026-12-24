@@ -1017,6 +1017,9 @@ void ReadAloudSelectionInTab(WindowTab* tab) {
         return;
     }
 
+    if (TtsIsSpeaking()) {
+        TtsStop();
+    }
     tab->readAloudScope = WindowTab::ReadAloudScopeSelection;
     ReadAloudStartFromSelection(tab, Tr("No text available to read aloud"));
 }
@@ -1239,9 +1242,6 @@ void HandleReadAloudMenuSelection(MainWindow* win, int selected) {
         }
         ReadAloudContinueInTab(currTab);
     } else if (selected == CmdTtsMenuReadSelection) {
-        if (TtsIsSpeaking()) {
-            TtsStop();
-        }
         ReadAloudSelectionInTab(currTab);
     } else if (selected == CmdTtsVoiceDefault) {
         if (TtsSetVoiceById(StrL(""))) {

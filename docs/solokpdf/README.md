@@ -31,6 +31,8 @@ are outside the current scope.
 
 ## Status
 
+See the [reader UI audit](ux-audit.md) for the command, menu and settings inventories and the changes to the default layout.
+
 Current behavior and its limits are in [features.md](features.md) and
 [limitations.md](limitations.md). The last upstream merge incorporated
 `b1a8e2257` (D14). [Merge record](upstream-merges.md#current-status-2026-11-15)

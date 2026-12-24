@@ -491,16 +491,10 @@ static ToolbarButtonInfo gSolokToolbarButtons[] = {
     {nullptr, PageInfoId, {}},
     {nullptr, 0, {}},
     {gIconPageView, PageViewMenuId, TrN("Page View")},
-    {gIconTrimMargins, CmdToggleTrimEmptyMargins, TrN("Trim Empty Margins")},
     {gIconSpeak, CmdToggleReadAloud, TrN("Read Aloud")},
-    {nullptr, 0, {}},
-    {gIconNavigateBack, CmdNavigateBack, TrN("Previous Reading Position")},
-    {gIconNavigateForward, CmdNavigateForward, TrN("Next Reading Position")},
     {nullptr, ToolbarGroupId, {}},
     {nullptr, ToolbarGroupId, {}},
     {gIconFileOpen, CmdOpenFile, TrN("Open")},
-    {gIconPrint, CmdPrint, TrN("Print")},
-    {gIconShowInFolder, CmdShowInFolder, TrN("Show in folder")},
     {gIconProperties, CmdProperties, TrN("Properties")},
     {nullptr, 0, {}},
     {gIconSearch, CmdFindFirst, TrN("Find")},
@@ -513,6 +507,8 @@ static ToolbarButtonInfo gSolokToolbarButtons[] = {
 static ToolbarButtonInfo gOptionalToolbarButtons[] = {
 #if defined(SOLOKPDF_PDFIUM)
     {gIconZoomToggle, CmdToggleZoom, TrN("Toggle Zoom")},
+    {gIconTrimMargins, CmdToggleTrimEmptyMargins, TrN("Trim Empty Margins")},
+    {gIconShowInFolder, CmdShowInFolder, TrN("Show in folder")},
 #endif
     {gIconChapterPrev, CmdGoToPrevChapter, TrN("Previous Chapter")},
     {gIconChapterNext, CmdGoToNextChapter, TrN("Next Chapter")},

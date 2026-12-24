@@ -421,7 +421,7 @@ export async function testit(): Promise<void> {
     const { proc, client, frame } = await launchControlled(["-appdata", appdata]);
     try {
       await waitForHome(client, (s) => s.ready && s.entries === 1, "Home has no entry");
-      check("Home", frame, ["Start Page", "Open (Ctrl + O)"]);
+      check("Home", frame, ["Start Page", APP_NAME === "SolokPDF" ? "Open..." : "Open (Ctrl + O)"]);
       sendCommandSync(frame, cmdId("CmdAdvancedSettings"));
       const dialog = await waitToolWindow(client, proc.pid!, "advanced-settings", { title: "Settings" });
       if (!dialog) throw new Error(`${kTag}: Settings did not open`);

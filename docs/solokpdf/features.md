@@ -12,16 +12,16 @@ Debug and prerelease builds also show Debug.
   under Settings. File groups other ways to open a document, external viewers
   and email, and file management. **Properties** is in File and **Show in
   folder** is under **File → File Management**.
-- View puts page layouts, fit width, fit page, rotation and fullscreen at the
-  top level, along with Outline (upstream: Bookmarks; ADR-029) and
-  Thumbnails. Other magnifications are under Zoom. Page Display contains reading and page options, including
+- View offers Fit Width, Fit Page, Fullscreen, Outline and Thumbnails.
+  Page Layout groups layouts and rotation. Other magnifications are under Zoom.
+  Page Display contains reading and page options, including
   trimming and restoring the whole-page view. Window Layout
   contains other sidebar and toolbar controls. Outline titles wrap by default.
-- The default toolbar puts the sidebar button, zoom, page controls, page view
-  and reading history on the left, annotations in the middle and file controls,
-  search, Command Palette, More actions and the right sidebar button on the right. As the window
-  narrows it folds controls in a fixed order into More actions and Annotation
-  Tools (ADR-062). Making the window narrower cannot bring back a hidden tool.
+- The default toolbar puts sidebar, zoom and page controls on the left,
+  Highlighter and Annotation Tools in the middle and Open, Find, More actions
+  and AI Chat on the right. Home with history keeps Open in the page itself.
+  Page View, Properties and Command Palette stay in More actions. Use Go To for
+  reading history. Making the window narrower cannot bring back a hidden tool.
   The page box and search stay on the row. Right-click Zoom In or Zoom Out
   to open the zoom levels. Hovering shows the tooltip.
   Custom toolbars keep upstream's look and can wrap onto additional rows;
@@ -222,12 +222,10 @@ Debug and prerelease builds also show Debug.
   and the button stays pressed while it is open (ADR-029); it used to sit on
   the toolbar row, where it covered the AI Chat panel's top. Without the
   toolbar it goes at the window's top right.
-- Annotating has no mode (ADR-031; upstream: Edit PDF). The
-  annotation tools are in the toolbar row whenever the document takes
-  annotations, and picking one starts placing it. They never add a row, so
-  starting or ending an edit doesn't move the sidebar or the document. They
-  group markup and notes, then a color button: a disc of the color the tool
-  in use makes annotations in, whose drop-down sets it. Save shows while
+- Picking an annotation tool starts placement directly (ADR-031).
+  Annotation Tools offers Text, Free Text and Ink. The active tool takes
+  priority on the same row. Right-click its icon to change color.
+  Starting or ending an edit keeps the document in place. Save shows while
   there are edits to save, and its tooltip names the document it writes to.
   Undo and Redo are Ctrl+Z and Ctrl+Shift+Z and in the command palette,
   not on the toolbar. The default row reserves Save's space before the first edit.

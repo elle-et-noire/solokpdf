@@ -101,7 +101,6 @@ export async function testit(): Promise<void> {
       const [, buttonsDoc] = await client.request(ControlCommand.TestToolbarButtons, []);
       const tbXDoc = parseToolbarX(String(layoutDoc));
       const openDoc = parseButtonRect(String(buttonsDoc), cmdOpen);
-      const printDoc = parseButtonRect(String(buttonsDoc), cmdPrint);
 
       await client.request(ControlCommand.TestInvokeCommand, ["CmdGoToHomePage"]);
       await waitHiddenTabGoToPage(client);
@@ -122,12 +121,14 @@ export async function testit(): Promise<void> {
         for (const cmd of ["CmdPrint", "CmdGoToNextPage", "CmdZoomIn", "CmdFindFirst"]) {
           if (home.shown(cmdId(cmd))) throw new Error(`Home shows ${cmd}`);
         }
-        if (!home.shown(cmdOpen)) throw new Error(`Home hides Open:\n${buttonsHome}`);
+        if (home.shown(cmdOpen) !== (APP_NAME !== "SolokPDF"))
+          throw new Error(`Unexpected Home Open button:\n${buttonsHome}`);
         if (tbXDoc !== tbXHome || tbXDoc + openDoc.x !== tbXHome + openHome.x) {
           throw new Error(`Open icon shifted: doc=${tbXDoc + openDoc.x} home=${tbXHome + openHome.x}`);
         }
         return;
       }
+      const printDoc = parseButtonRect(String(buttonsDoc), cmdPrint);
       const printHome = parseButtonRect(String(buttonsHome), cmdPrint);
 
       if (tbXDoc !== tbXHome) {

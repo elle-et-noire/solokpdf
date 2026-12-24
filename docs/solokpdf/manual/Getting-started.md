@@ -4,7 +4,7 @@ Open documents, move between them with tabs and Home, and save or print. SolokPD
 
 **Press `Ctrl + O` to open a document.** At a glance:
 
-- **Open:** `Ctrl + O`, **File → Open…** or the toolbar's Open button.
+- **Open:** `Ctrl + O`, **File → Open…** or **Open…** on Home.
 - **Home:** your recent files; `Ctrl + T` opens it in a new tab.
 - **Tabs:** `Ctrl + Tab` switches, `Ctrl + W` closes, `Ctrl + Shift + T` reopens the last closed document.
 - **Command palette:** `Ctrl + K` runs any command by name.
@@ -12,7 +12,7 @@ Open documents, move between them with tabs and Home, and save or print. SolokPD
 
 ## Open a document
 
-- Press `Ctrl + O`, choose **File → Open…** or click Open on the toolbar.
+- Press `Ctrl + O` or choose **File → Open…**. When reading a document, you can also click Open on the toolbar.
 - Drag a file onto the window.
 - Open a file from Explorer: choose SolokPDF under **Open with**.
 - **File → Other Ways to Open** opens from a URL, or the next, previous or any file in the same folder (`Ctrl + Shift + Right`, `Ctrl + Shift + Left`, `Ctrl + Shift + Up`).
@@ -63,9 +63,9 @@ All three are under **Settings → Files and history**.
 ## Find your way around the window
 
 - The menu bar: File, View, Go To, Favorites, Tools, Settings, Help and AI Chat. `F9` hides it.
-- The toolbar groups reading controls on the left, annotation tools in the middle, and Open, Print, Show in folder, Properties, search and AI Chat on the right. `F8` hides it.
-- In a narrow window, toolbar buttons make room by hiding; the page box and search stay.
-- On the default toolbar, open **More actions** at the right end for reading and file controls that made room.
+- The toolbar groups reading controls on the left, annotation tools in the middle, and Open, Find, More actions and AI Chat on the right. `F8` hides it.
+- **More actions** offers Page View, Properties, the command palette and controls that do not fit. The page box and search stay visible in narrow windows.
+- Use **File → Print** or **File → File Management → Show in folder**. You can [add buttons to the toolbar](Settings.md#customize-the-toolbar).
 - Notifications appear at the top right of the document. `Esc` closes one.
 
 ## Tips

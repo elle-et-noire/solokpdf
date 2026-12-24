@@ -1,28 +1,28 @@
 # Annotating
 
-Highlight, underline, add notes, draw and stamp on a PDF. There is no edit mode: the annotation tools are always in the middle of the toolbar while the document takes annotations, and picking one starts placing it.
+Highlight, underline, add notes, draw and stamp on a PDF. Pick a tool to start placing an annotation.
 
-**Select text and click a color dot to highlight it.** At a glance:
+**Select text and click Highlight to mark it.**
 
-- **Highlight:** select text, then a color dot on the selection toolbar, or press `A`.
+- Select text and press `A` to highlight it.
 - **Underline:** select text, then `U`.
-- **Tools:** Highlighter, Note, Free Text and Ink on the toolbar; shapes, stamps and redaction under **Tools → Annotations**.
+- Open **Annotation Tools** for Text, Free Text and Ink. **Tools → Annotations** offers shapes, stamps and redaction.
 - **Delete:** select an annotation, then `Ctrl + Delete`.
 - **Undo:** `Ctrl + Z`; redo `Ctrl + Shift + Z`.
 - **Save:** the toolbar's Save button or `Ctrl + Shift + S`.
 
 ## Highlight text
 
-- Select text. The selection toolbar shows Copy and a dot per highlight color; click a dot to highlight in that color. That color becomes the highlight color.
+- Select text. Click **Highlight** on the selection toolbar, or use its arrow to choose a color.
 - Or press `A` (highlight) or `U` (underline). `Shift + A` and `Shift + U` also select the new annotation.
-- Or right-click the selection and choose **Highlight**, **Underline**, **Strike Out** or **More Annotations**.
+- Or right-click the selection and choose **Highlight**. Open **More Annotations** for **Underline**, **Squiggly** and **Strike Out**.
 - Or pick the Highlighter on the toolbar and select text: each selection becomes a highlight.
 
-The selection toolbar's ⌄ menu has Underline, Squiggly, Strike Out, a text note, Translate and Read Aloud.
+Right-click selected text to add a note, translate or read aloud. **More Selection Actions** offers translation and search providers.
 
 ## Use the annotation tools
 
-The toolbar holds Highlighter, Note (Text), Free Text and Ink, then the color button. The lines under Highlighter and Ink show their colors. Open **Annotation Tools** for hidden tools. In the narrowest windows, use **More actions → Annotations**.
+The default toolbar shows Highlighter and **Annotation Tools**. Select a tool to see its button and color. In the narrowest windows, use **More actions → Annotations**.
 
 **Tools → Annotations** has the rest: **Shapes** (Line, Polyline, Square, Circle, Polygon), Stamp, Caret, File Attachment, Redact and Apply Redactions.
 
@@ -46,8 +46,8 @@ The toolbar holds Highlighter, Note (Text), Free Text and Ink, then the color bu
 
 ## Change colors
 
-- The color button on the toolbar shows the color the current tool uses. Its drop-down sets it.
-- The dots on the selection toolbar come from `Annotations.PresetColors`.
+- Right-click a tool on the toolbar to change its color.
+- The highlight arrow on the selection toolbar offers colors from `Annotations.PresetColors`.
 - **Custom...** in the palette picks any color. Right-click a custom swatch and choose **Remove this color** to drop it.
 
 ## Undo and save
