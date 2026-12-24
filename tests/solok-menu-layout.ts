@@ -424,7 +424,8 @@ export async function testit(): Promise<void> {
     sendMessage(frame, WM_COMMAND, cmdId("CmdSinglePageView"), 0);
     await goToPage(client, 3);
 
-    const hasChat = (await client.layout()).nodes.some((node) => node.path === "aiChat");
+    const [, chatState] = await client.request(ControlCommand.TestCommandVisibility, ["CmdToggleAIChat", "toolbar"]);
+    const hasChat = String(chatState).includes("vis=show");
     for (const mode of ["CmdToggleFullscreen", "CmdTogglePresentationMode"]) {
       sendMessage(frame, WM_COMMAND, cmdId(mode), 0);
       const fullscreen = await body(mode, await pagePoint(client, { x: 310, y: 300 }, 3), "CmdToggleFullscreen");

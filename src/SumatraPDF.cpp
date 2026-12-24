@@ -2999,7 +2999,10 @@ static void CreateSidebar(MainWindow* win) {
     CreateFavorites(win);
     AttachSidebarViews(win);
 
-    CreateAIChatPanel(win);
+#if defined(SOLOKPDF_PDFIUM)
+    // Expire old logs even when the chat panel is never opened.
+    if (HasPermission(Perm::DiskAccess)) AIChatExpireLog();
+#endif
 
     if (win->uiState.sidebarVisible) {
         HwndRepaintNow(win->sidebarPanel->hwnd);

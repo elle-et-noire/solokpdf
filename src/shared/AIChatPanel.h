@@ -23,7 +23,6 @@ AIChatProvider* GetAntiGravityProvider();
 
 AIChatProvider* GetAIChatProvider(int providerId);
 
-void CreateAIChatPanel(MainWindow* win);
 void DestroyAIChatPanel(MainWindow* win);
 void ShutdownAIChatForMainWindow(MainWindow* win);
 

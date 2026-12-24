@@ -5092,18 +5092,13 @@ void UpdateAIChatTheme(MainWindow* win) {
 
 // --- Public API ---
 
-void CreateAIChatPanel(MainWindow* win) {
-#if defined(SOLOKPDF_PDFIUM)
-    if (HasPermission(Perm::DiskAccess)) AIChatExpireLog();
-#endif
-    if (!IsAIChatAvailable()) {
-        return;
-    }
+static void CreateAIChatPanel(MainWindow* win, int providerId) {
     HMODULE hmod = GetModuleHandle(nullptr);
     int dx = gSettings->sidebarDx;
     DWORD style = WS_CHILD | WS_CLIPCHILDREN;
     HWND parent = win->hwndFrame;
     win->hwndAiChatBox = CreateWindowExW(0, WC_STATIC, L"", style, 0, 0, dx, 0, parent, nullptr, hmod, nullptr);
+    if (!win->hwndAiChatBox) return;
 
     // the splitter is part of the frame's content row and outlives the panel;
     // we only take it over while the panel exists
@@ -5112,7 +5107,7 @@ void CreateAIChatPanel(MainWindow* win) {
         win->aiChatSplitter->onMove = MkFunc1Void(OnAIChatSplitterMove);
     }
 
-    PlatformFont* font = GetAppFont();
+    PlatformFont* font = GetAppFontForDpi(DpiGetForHwnd(win->hwndAiChatBox));
 
     // session combo
     {
@@ -5308,10 +5303,7 @@ void CreateAIChatPanel(MainWindow* win) {
         win->aiChatLayout = new Padding(vbox, Insets{});
     }
 
-    // initialize provider-specific parts (default: Claude)
-    win->aiChatProvider = -1;
-    SetPanelProvider(win, 0);
-
+    SetPanelProvider(win, providerId);
     AIChatApplySavedSidebarDx(win);
     UpdateAIChatTheme(win);
 }
@@ -5352,7 +5344,7 @@ static void HideChatPanel(MainWindow* win) {
 }
 
 void ToggleDocumentChat(MainWindow* win) {
-    if (!win->hwndAiChatBox || !IsAIChatAvailable()) return;
+    if (!IsAIChatAvailable()) return;
     if (win->uiState.aiChatVisible) {
         HideChatPanel(win);
         return;
@@ -5372,7 +5364,7 @@ void ToggleDocumentChat(MainWindow* win) {
 
 // the panel shown; opening it selects a conversation and focuses the input
 static bool ShowChatPanel(MainWindow* win) {
-    if (!win->hwndAiChatBox || !IsAIChatAvailable()) return false;
+    if (!IsAIChatAvailable()) return false;
     if (!win->uiState.aiChatVisible) ToggleDocumentChat(win);
     return win->uiState.aiChatVisible && CurrentChat(win);
 }
@@ -5675,7 +5667,7 @@ void OnAIChatToggle(MainWindow* win, int providerId) {
     AIChatProvider* p = GetAIChatProvider(providerId);
     {
         ChatStartupSpan available(StrL("chat-availability"));
-        if (!p || !IsAIChatAvailable() || !win->hwndAiChatBox) return;
+        if (!p || !IsAIChatAvailable()) return;
     }
     ChatStartupSpan detection(StrL("provider-detection"));
     bool installed = p->IsInstalled();
@@ -5691,6 +5683,10 @@ void OnAIChatToggle(MainWindow* win, int providerId) {
     if (win->uiState.aiChatVisible && win->aiChatProvider == providerId) {
         HideChatPanel(win);
         return;
+    }
+    if (!win->hwndAiChatBox) {
+        CreateAIChatPanel(win, providerId);
+        if (!win->hwndAiChatBox) return;
     }
     win->uiState.aiChatVisible = true;
     LoadConversations();
