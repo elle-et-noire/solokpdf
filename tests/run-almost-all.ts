@@ -634,9 +634,10 @@ export const tests: NamedTest[] = [
   // first: it drives the home page, whose thumbnail selection follows the
   // mouse, so it is the one test that cares what the machine was doing before
   ["issue-5978", issue5978],
+  ["side-panels-narrow", sidePanelsNarrow],
+  ["ai-chat-tab-focus", aiChatTabFocus],
   ["codex-provider", codexProvider],
   ["issue-6464", issue6464],
-  ["side-panels-narrow", sidePanelsNarrow],
   ["chat-transcript-first-paint", chatTranscriptFirstPaint],
   ["attachment-open-external", attachmentOpenExternal],
   ["sidebar-theme-colors", sidebarThemeColors],
@@ -1069,7 +1070,6 @@ export const tests: NamedTest[] = [
   ["sidebar-outline-search", sidebarOutlineSearch],
   ["settings-live-apply", settingsLiveApply],
   ["ai-chat-narrow-wrap", aiChatNarrowWrap],
-  ["ai-chat-tab-focus", aiChatTabFocus],
   ["ai-chat-codex-access", aiChatCodexAccess],
   ["ai-chat-page-text", aiChatPageText],
   ["chat-input-scroll-mark", chatInputScrollMark],

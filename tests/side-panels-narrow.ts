@@ -213,7 +213,8 @@ async function transcriptLeft(client: ControlClient): Promise<number> {
 async function transcriptHeight(client: ControlClient): Promise<number> {
   const [status, res] = await client.request(ControlCommand.TestAIChat, [
     "eval",
-    "document.scrollingElement.clientHeight",
+    // WebView2 keeps the monitor scale even when the frame uses the test DPI.
+    "Math.round(document.scrollingElement.clientHeight * window.devicePixelRatio)",
   ]);
   if (status !== 0) throw new Error(`${kTag}: ${res}`);
   return Number(res);
@@ -277,7 +278,7 @@ async function checkCompactChat(client: ControlClient, frame: number, input: num
     throw new Error(`${kTag}: the short panel disturbed the question or its focus`);
   await pollUntil(
     () => transcriptHeight(client),
-    (dy) => dy >= 24,
+    (dy) => dy >= scale(24),
     { error: (dy) => `${kTag}: only ${dy}px of transcript in the short panel (${short.chat.dy}px)` },
   );
   await pollUntil(
@@ -304,7 +305,7 @@ async function checkCompactChat(client: ControlClient, frame: number, input: num
   );
   await pollUntil(
     () => transcriptHeight(client),
-    (dy) => dy >= 80,
+    (dy) => dy >= scale(80),
     { error: (dy) => `${kTag}: restoring the frame height left only ${dy}px of transcript` },
   );
   if (getControlText(input) !== kDraft || getControlText(range) !== "2") {

@@ -29,12 +29,12 @@ import {
   packCoords,
   postMessage,
   sendMessage,
-  sleep,
   VK_DOWN,
   VK_ESCAPE,
   VK_TAB,
   WM_GETTEXTLENGTH,
   WM_KEYDOWN,
+  WM_KEYUP,
   WM_LBUTTONDOWN,
   WM_LBUTTONUP,
 } from "./winapi.ts";
@@ -57,10 +57,19 @@ async function focusName(client: ControlClient): Promise<string> {
 
 // posted, so the key takes the message loop's path, as a typed one does
 async function tab(client: ControlClient, from: number, back: boolean): Promise<void> {
+  await client.waitForRenderIdle();
   if (back) await client.request(ControlCommand.TestFocusState, ["shift-down"]);
-  postMessage(from, WM_KEYDOWN, VK_TAB, 0);
-  await sleep(200);
-  if (back) await client.request(ControlCommand.TestFocusState, ["shift-up"]);
+  try {
+    postMessage(from, WM_KEYDOWN, VK_TAB, 1);
+    postMessage(from, WM_KEYUP, VK_TAB, 0xc0000001);
+    await pollUntil(
+      () => getFocusedHwnd(from),
+      (hwnd) => !!hwnd && hwnd !== from,
+      { error: `${back ? "Shift+Tab" : "Tab"} did not leave ${from}` },
+    );
+  } finally {
+    if (back) await client.request(ControlCommand.TestFocusState, ["shift-up"]);
+  }
 }
 
 export async function testit(): Promise<void> {
@@ -112,6 +121,12 @@ export async function testit(): Promise<void> {
       (n) => n === 1,
     );
 
+    // WebView2 can run its own message loop while the transcript loads.
+    await pollUntil(
+      () => client.request(ControlCommand.TestAIChat, ["perf-transcript"]),
+      ([status]) => status === 0,
+      { timeoutMs: 30000, error: "Chat transcript did not load" },
+    );
     await tab(client, input, false);
     const next = getFocusedHwnd(frame);
     const typed = Number(sendMessage(input, WM_GETTEXTLENGTH, 0, 0));

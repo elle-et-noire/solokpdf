@@ -2233,7 +2233,10 @@ void UpdateAIChatPanelForCurrentTab(MainWindow* win) {
             cue = StrL("Draft a follow-up...");
         }
         EditSetCueText(win->aiChatInput, cue);
-        if (supported && HwndThreadFocus() == win->hwndAiChatBox) HwndSetFocus(win->aiChatInput->hwnd);
+        // A transcript refresh can arrive after Tab has focused a virtual button.
+        if (supported && HwndThreadFocus() == win->hwndAiChatBox && !AIChatVirtFocus(win)) {
+            HwndSetFocus(win->aiChatInput->hwnd);
+        }
     }
     if (win->aiChatSessionCombo) {
         EnableWindow(win->aiChatSessionCombo->hwnd, supported);
