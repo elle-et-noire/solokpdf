@@ -54,6 +54,18 @@ Bookmarks and favorites use virtual trees in Debug
 and Release, following the document's scrollbar mode. See the
 [tree rollout results](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md#virtual-sidebar-rollout-2026-11-09).
 
+## Local workspace
+
+Keep build outputs in `out/`. Put local logs, experiments, reports and backups
+in `.work/logs/`, `.work/scratch/`, `.work/reports/` and `.work/backups/`.
+Keep tools and build dependencies in `.work/tools/` and `.work/build-deps/`.
+
+Run `./tools/solokpdf/clean.ps1` in PowerShell to preview cleanup. Stop builds
+and tests before adding `-Apply`. This removes `.work/tests-tmp/` and the
+`obj`, `obj-s`, `embedded` and `embedded-static` directories and embedded
+`.lzsa` archives in `out/dbg64/` and `out/dbg64_asan/`. It keeps the runnable
+builds and their debug symbols.
+
 ## Original SumatraPDF project
 
 [![Build](https://github.com/sumatrapdfreader/sumatrapdf/actions/workflows/build.yml/badge.svg?branch=master)](https://github.com/sumatrapdfreader/sumatrapdf/actions/workflows/build.yml)
