@@ -16686,6 +16686,64 @@ static void DeleteStaleOpenCacheFiles() {
     }
 }
 
+static bool WebViewOwnerExited(Str pidText) {
+    if (len(pidText) == 0 || pidText.s[0] == '0') {
+        return false;
+    }
+    i64 pid = 0;
+    for (int i = 0; i < len(pidText); i++) {
+        char c = pidText.s[i];
+        if (!str::IsDigit(c)) {
+            return false;
+        }
+        pid = pid * 10 + (c - '0');
+        if (pid > INT_MAX) {
+            return false;
+        }
+    }
+
+    AutoCloseHandle process = OpenProcess(SYNCHRONIZE, FALSE, (DWORD)pid);
+    if (!process.IsValid()) {
+        return GetLastError() == ERROR_INVALID_PARAMETER;
+    }
+    return WaitForSingleObject(process, 0) == WAIT_OBJECT_0;
+}
+
+// Only SolokPDF used AIChatWebView_<pid>_<hwnd>. The provider-specific names also belong to SumatraPDF.
+static void DeleteOldChatWebViews() {
+    Str local = gForTesting ? GetAppDataDirTemp() : GetSpecialFolderTemp(CSIDL_LOCAL_APPDATA, false);
+    if (len(local) == 0) {
+        return;
+    }
+    Str root = path::JoinTemp(local, StrL("SumatraPDF"));
+    if (GetFileAttributesW(CWStrTemp(root)) & FILE_ATTRIBUTE_REPARSE_POINT) {
+        return;
+    }
+
+    DirIter profiles{root};
+    profiles.includeFiles = false;
+    profiles.includeDirs = true;
+    for (DirIterEntry* de : profiles) {
+        AutoArenaSavepoint scratch;
+        Str name = de->name;
+        Str pid, hwnd;
+        if ((de->fd->dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) ||
+            !str::TrimPrefix(name, StrL("AIChatWebView_")) || !str::CutChar(name, '_', &pid, &hwnd)) {
+            continue;
+        }
+        char handle[sizeof(HWND)];
+        if (!str::HexToMem(hwnd, Str(handle, sizeofi(handle))) || !WebViewOwnerExited(pid)) {
+            continue;
+        }
+
+        Str cache = path::JoinTemp(de->filePath, StrL("EBWebView"));
+        if (!(GetFileAttributesW(CWStrTemp(cache)) & FILE_ATTRIBUTE_REPARSE_POINT)) {
+            dir::RemoveAll(cache);
+        }
+        RemoveDirectoryW(CWStrTemp(de->filePath));
+    }
+}
+
 static void DeleteStaleFilesAsync() {
     DeleteStaleCbxCacheFiles();
     DeleteStaleDviCache();
@@ -16704,35 +16762,19 @@ static void DeleteStaleFilesAsync() {
         webViews.includeFiles = false;
         webViews.includeDirs = true;
         for (DirIterEntry* de : webViews) {
+            AutoArenaSavepoint scratch;
             Str pidText = de->name;
-            if (!str::TrimPrefix(pidText, StrL("webview-")) || len(pidText) == 0) {
-                continue;
-            }
-            bool isPid = true;
-            for (int i = 0; i < len(pidText); i++) {
-                if (!str::IsDigit(pidText.s[i])) {
-                    isPid = false;
-                    break;
-                }
-            }
-            if (!isPid) {
-                continue;
-            }
-            int pid = ParseInt(pidText);
-            if (pid <= 0) {
-                continue;
-            }
-            AutoCloseHandle process = OpenProcess(SYNCHRONIZE, FALSE, (DWORD)pid);
-            if (process.IsValid()) {
-                if (WaitForSingleObject(process, 0) == WAIT_TIMEOUT) {
-                    continue;
-                }
-            } else if (GetLastError() != ERROR_INVALID_PARAMETER) {
+            if ((de->fd->dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) ||
+                !str::TrimPrefix(pidText, StrL("webview-")) || !WebViewOwnerExited(pidText)) {
                 continue;
             }
             bool ok = dir::RemoveAll(de->filePath);
             logf("DeleteStaleFilesAsync: remove WebView profile '%s' -> %d\n", de->filePath, (int)ok);
         }
+    }
+
+    if (CanAccessDisk()) {
+        DeleteOldChatWebViews();
     }
 
     if (!(gIsPreReleaseBuild || gIsDebugBuild)) {

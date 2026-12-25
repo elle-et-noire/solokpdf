@@ -4982,9 +4982,7 @@ static void EnsureWebViewReady(MainWindow* win) {
         }
         return false;
     };
-    TempStr localAppData = GetSpecialFolderTemp(CSIDL_LOCAL_APPDATA);
-    webView->dataDir = str::Dup(fmt("%s\\SumatraPDF\\AIChatWebView_%d_%p", localAppData, (int)GetCurrentProcessId(),
-                                    (const void*)win->hwndAiChatBox));
+    webView->dataDir = str::Dup(GetWebViewDataDirTemp());
     wstr::Free(webView->resourceUriPrefix);
     webView->resourceUriPrefix = wstr::Dup(ToWStrTemp(kChatHost));
     webView->resourceProvider.ctx = win;
@@ -5751,13 +5749,8 @@ void DestroyAIChatPanel(MainWindow* win) {
         }
     }
 
-    // save webview dataDir before deleting so we can clean up
-    Str webViewDataDir;
     WebviewWnd* webView = win->aiChatWebView;
     win->aiChatWebView = nullptr;
-    if (webView) {
-        webViewDataDir = str::Dup(webView->dataDir);
-    }
     delete webView;
 
     // deleting the layout deletes the controls in it
@@ -5809,11 +5802,5 @@ void DestroyAIChatPanel(MainWindow* win) {
     if (win->hwndAiChatBox) {
         DestroyWindow(win->hwndAiChatBox);
         win->hwndAiChatBox = nullptr;
-    }
-
-    // clean up per-process WebView2 cache dir
-    if (webViewDataDir) {
-        dir::RemoveAll(webViewDataDir);
-        str::Free(webViewDataDir);
     }
 }
