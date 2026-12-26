@@ -17,6 +17,8 @@ jobs:
   startup:
     runs-on: windows-2025-vs2026
     timeout-minutes: 120
+    env:
+      SUMATRA_TEST_EXE: ${{ github.workspace }}\out\solokpdf-portable\SolokPDF.exe
     steps:
       - uses: actions/checkout@v5
         with:
@@ -52,9 +54,9 @@ jobs:
       - name: Build release
         run: bun cmd/solok-build.ts -rel
       - name: Measure normal PDF open
-        run: bun experiments/pdfium/normal-startup-ui.ts --ci --exe out/solokpdf-portable/SolokPDF.exe --output out/solok-perf/normal .work/corpus/attention-1706.03762v7.pdf .work/corpus/bert-1810.04805.pdf
+        run: bun experiments/pdfium/normal-startup-ui.ts --ci --exe "$env:SUMATRA_TEST_EXE" --output out/solok-perf/normal .work/corpus/attention-1706.03762v7.pdf .work/corpus/bert-1810.04805.pdf
       - name: Measure direct launch
-        run: bun experiments/pdfium/direct-startup-ui.ts --ci --exe out/solokpdf-portable/SolokPDF.exe --output out/solok-perf/direct .work/corpus/attention-1706.03762v7.pdf .work/corpus/bert-1810.04805.pdf
+        run: bun experiments/pdfium/direct-startup-ui.ts --ci --exe "$env:SUMATRA_TEST_EXE" --output out/solok-perf/direct .work/corpus/attention-1706.03762v7.pdf .work/corpus/bert-1810.04805.pdf
       - name: Summarize pairs
         run: bun experiments/pdfium/startup-summary.ts out/solok-perf
       - name: Upload measurements
