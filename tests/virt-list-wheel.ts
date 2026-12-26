@@ -48,6 +48,9 @@ export async function testit(): Promise<void> {
       return fields.slice(1).map(Number);
     };
 
+    // Keep the common settings scrollable even when the extra rows are collapsed.
+    const settingsRect = getWindowRect(dialog);
+    moveWindow(dialog, settingsRect.left, settingsRect.top, settingsRect.right - settingsRect.left, 400);
     const [x, y, w, h] = await geometry();
     const scroll = async () => (await geometry())[4];
     await checkWheel(dialog, x + Math.floor(w / 2), y + Math.floor(h / 2), scroll);
@@ -60,8 +63,6 @@ export async function testit(): Promise<void> {
     sendMessage(dialog, 0x0115, 6, bar); // WM_VSCROLL, SB_TOP
     assert.equal(await scroll(), 0, "the shared bar must scroll its list");
 
-    const settingsRect = getWindowRect(dialog);
-    moveWindow(dialog, settingsRect.left, settingsRect.top, settingsRect.right - settingsRect.left, 400);
     // Enabling TeX inserts the inverse-search setting into the same list.
     const texToggle = async () => {
       const response = await client.request(ControlCommand.TestAdvSettingsRows, ["toggle-common", 11]);

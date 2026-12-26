@@ -30,7 +30,7 @@ A row that says **Restart required** takes effect after a restart. One that says
 
 Type in the search box. It matches the label, the setting's name in the settings file and its description, in every category.
 
-**Commonly used** starts with the theme and holds the default layout and zoom, tabs, session restore, the file picker and Vim keys.
+**Commonly used** opens with eight settings for reading, tabs and history. Select **Show Vim, file picker and LaTeX settings** to see the rest. Search finds these settings even when they're hidden.
 
 ## Set fonts
 

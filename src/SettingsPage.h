@@ -56,9 +56,16 @@ enum class SettingChoices {
 enum class PageRowKind {
     Title,
     Group,
+    More,
     Setting,
     // a command and its keys, on the Hotkeys page
     Command,
+};
+
+enum class CommonView {
+    All,
+    Collapsed,
+    Expanded,
 };
 
 // a row of the right pane
@@ -66,7 +73,7 @@ struct PageRow {
     PageRowKind kind = PageRowKind::Setting;
     int category = -1;
     int itemIdx = -1;
-    // Group: the struct its settings are in ("ComicBookUI"), a view of an item's name
+    // Group: a struct name ("ComicBookUI"). More: the button label.
     Str group;
     // a separator above: a setting under another setting
     bool lineAbove = false;
@@ -107,7 +114,7 @@ TempStr SettingValueLabelTemp(SettingItem* item, Str detected);
 TempStr SettingSummaryTemp(SettingItem* item);
 bool SettingEnabled(SettingItem* item, const Vec<SettingItem*>& items);
 void CollectPageItems(Vec<SettingItem*>& items, Vec<SettingSection*>& sections);
-void BuildCategoryRows(Vec<SettingItem*>& items, int cat, Vec<PageRow>& rows);
+void BuildCategoryRows(Vec<SettingItem*>& items, int cat, Vec<PageRow>& rows, CommonView view = CommonView::All);
 void BuildSearchRows(Vec<SettingItem*>& items, const StrVec& words, Vec<PageRow>& rows);
 struct HotkeyState;
 struct KeyShortcut;

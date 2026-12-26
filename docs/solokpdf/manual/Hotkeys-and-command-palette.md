@@ -87,7 +87,7 @@ In the document, type a number before a scroll or page key: `3j` scrolls three l
 
 ## Use Vim keys
 
-Turn on **Vim-style keyboard shortcuts** under **Settings → Commonly used** (`VimKeys`), or from the command palette. The keys work in the document, not in text fields; your own `Shortcuts` win.
+Search Settings for `VimKeys` and turn on **Vim-style keyboard shortcuts**, or enable them from the command palette. The keys work in the document. Text fields keep their usual keys and your own `Shortcuts` take priority.
 
 | Keys                                             | Action                                             |
 | ------------------------------------------------ | -------------------------------------------------- |

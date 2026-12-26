@@ -1100,8 +1100,9 @@ old value and shows the reason under the row. Esc closes the screen when no
 editor is open. Tab moves through categories, search, rows and buttons; arrow
 keys change the category and Space flips a switch.
 
-**Commonly used** starts with the theme and includes the default layout and
-zoom, tabs, session restore, the file picker and Vim key mode.
+**Commonly used** opens with eight settings for reading, tabs and history.
+The button below them shows or hides Vim, file picker and LaTeX settings.
+Search includes these settings even when hidden.
 The file picker choices are **Windows file picker** and **Built-in file
 picker**. The theme picker lists built-in themes, custom themes from the
 settings file and **Follow Windows**; a pick applies at once. Theme commands

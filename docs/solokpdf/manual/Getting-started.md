@@ -17,7 +17,7 @@ Open documents, move between them with tabs and Home, and save or print. SolokPD
 - Open a file from Explorer: choose SolokPDF under **Open with**.
 - **File → Other Ways to Open** opens from a URL, or the next, previous or any file in the same folder (`Ctrl + Shift + Right`, `Ctrl + Shift + Left`, `Ctrl + Shift + Up`).
 
-`Ctrl + O` uses the Windows file picker. To use the built-in one, set **File picker** under **Settings → Commonly used**; the command palette offers either picker for one use.
+`Ctrl + O` uses the Windows file picker. To use the built-in one, search Settings for `FilePicker` and choose **Built-in file picker**. The command palette offers either picker for one use.
 
 ## Use Home
 

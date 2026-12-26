@@ -98,6 +98,9 @@ struct ListBoxModelPage : ListBoxModel {
         if (row.kind == PageRowKind::Group) {
             return SettingGroupTemp(row.group);
         }
+        if (row.kind == PageRowKind::More) {
+            return row.group;
+        }
         if (row.kind == PageRowKind::Command) {
             return HotkeyRowLabelTemp(row.cmdId, row.arg);
         }
@@ -114,6 +117,7 @@ struct ListBoxModelPage : ListBoxModel {
     bool IsHeading(int i) {
         return i >= 0 && i < len(rows) && (rows[i].kind == PageRowKind::Title || rows[i].kind == PageRowKind::Group);
     }
+    bool IsMore(int i) { return i >= 0 && i < len(rows) && rows[i].kind == PageRowKind::More; }
     // 0 unless a Hotkeys row
     int CmdAt(int i) { return i >= 0 && i < len(rows) && rows[i].kind == PageRowKind::Command ? rows[i].cmdId : 0; }
     // "4" of a "Scroll Down 4" row, copied: the rows go when the keys change
@@ -146,6 +150,11 @@ struct AdvancedSettingsWnd : WindowBase {
     Vec<SettingSection*> sections;
     StrVec detectedEditors;
     int category = kCatCommon;
+#ifdef SOLOKPDF_PDFIUM
+    CommonView commonView = CommonView::Collapsed;
+#else
+    CommonView commonView = CommonView::All;
+#endif
     StrVec words;
     Vec<u8> highlighted; // scratch for DrawMaybeHighlightedText
     // the width the rows were measured for
@@ -395,6 +404,11 @@ void SettingsUia::ListItems(VirtListBox* list, int parent, Vec<VirtUiaNode>& out
         }
         if (!item) {
             row.role = VirtUiaRole::Text;
+            if (wnd->model->IsMore(i)) {
+                row.role = VirtUiaRole::Button;
+                row.part = 1;
+                row.focused = i == sel && listFocused;
+            }
             row.name = wnd->model->Item(i);
             VecAppend(out, row);
             continue;
@@ -600,6 +614,10 @@ int AdvancedSettingsWnd::SelectedItemIdx() {
 
 // the rows of the category, or of every category matching the search
 void AdvancedSettingsWnd::RebuildRows(ListViewport vp) {
+    int prevMore = rowList->GetCurrentSelection();
+    if (!model->IsMore(prevMore)) {
+        prevMore = -1;
+    }
     int selItem = SelectedItemIdx();
     int selCmd = SelectedCmd();
     TempStr selArg = str::DupTemp(model->ArgAt(rowList->GetCurrentSelection()));
@@ -616,7 +634,7 @@ void AdvancedSettingsWnd::RebuildRows(ListViewport vp) {
     } else if (len(words) > 0) {
         BuildSearchRows(items, words, model->rows);
     } else {
-        BuildCategoryRows(items, category, model->rows);
+        BuildCategoryRows(items, category, model->rows, commonView);
     }
     rowList->SetModel(model, vp);
     MeasureRows();
@@ -624,6 +642,9 @@ void AdvancedSettingsWnd::RebuildRows(ListViewport vp) {
         rowList->ScrollTo(scrollY);
     }
     int sel = selItem >= 0 ? FindPageRow(model->rows, selItem) : -1;
+    if (model->IsMore(prevMore)) {
+        sel = prevMore;
+    }
     if (selCmd) {
         sel = FindCommandRow(model->rows, selCmd, selArg);
         sel = sel < 0 ? FindCommandRow(model->rows, selCmd) : sel;
@@ -728,6 +749,10 @@ void AdvancedSettingsWnd::OnRowClicked(int lbIdx, Point pt) {
     if (gAdvancedSettingsWnd.Get() != this || lbIdx >= len(model->rows)) {
         return;
     }
+    if (model->IsMore(lbIdx)) {
+        ActivateRow(lbIdx);
+        return;
+    }
     if (model->CmdAt(lbIdx)) {
         OnCommandRowClicked(lbIdx, pt);
         return;
@@ -823,6 +848,17 @@ void AdvancedSettingsWnd::OnRowDoubleClicked() {
 // change a setting the way its control does: flip a switch, open a list or a
 // text box, or open the settings file
 void AdvancedSettingsWnd::ActivateRow(int lbIdx) {
+    if (model->IsMore(lbIdx)) {
+        rowList->SetCurrentSelection(lbIdx);
+        OnRowSelectionChanged();
+        FocusRows();
+        commonView = commonView == CommonView::Collapsed ? CommonView::Expanded : CommonView::Collapsed;
+        RebuildRows(ListViewport::Keep);
+        // Reveal the new rows without scrolling their button out of reach.
+        rowList->EnsureVisible(len(model->rows) - 1);
+        rowList->EnsureVisible(lbIdx);
+        return;
+    }
     if (model->CmdAt(lbIdx)) {
         BeginRecording(model->CmdAt(lbIdx), model->ArgAt(lbIdx));
         return;
@@ -2344,7 +2380,7 @@ bool AdvancedSettingsWnd::Create(MainWindow* mainWin) {
         c->onGetTooltip = MkMethod1<PageListBox, VirtTooltipEvent*, &PageListBox::OnPageTooltip>(c);
         model = new ListBoxModelPage();
         model->items = &items;
-        BuildCategoryRows(items, category, model->rows);
+        BuildCategoryRows(items, category, model->rows, commonView);
         c->SetModel(model);
         rowList = c;
     }
@@ -2536,7 +2572,14 @@ static int ShowCommonRow(AdvancedSettingsWnd* wnd, int arg) {
         return -1;
     }
     int itemIdx = FindItemByName(wnd, CommonSettingName(arg));
-    return itemIdx < 0 ? -1 : ShowItemRow(wnd, itemIdx, kCatCommon);
+    if (itemIdx < 0) return -1;
+    int row = ShowItemRow(wnd, itemIdx, kCatCommon);
+    int last = len(wnd->model->rows) - 1;
+    if (row < 0 && wnd->model->IsMore(last)) {
+        wnd->ActivateRow(last);
+        row = ShowItemRow(wnd, itemIdx, kCatCommon);
+    }
+    return row;
 }
 
 static TempStr ItemValueTemp(AdvancedSettingsWnd* wnd, SettingItem* item) {
@@ -2562,6 +2605,8 @@ static void AppendRows(AdvancedSettingsWnd* wnd, str::Builder& out) {
             out.Append(fmt("# %s\n", SettingCategoryName(row.category)));
         } else if (row.kind == PageRowKind::Group) {
             out.Append(fmt("## %s\n", SettingGroupTemp(row.group)));
+        } else if (row.kind == PageRowKind::More) {
+            out.Append(fmt("## %s\n", row.group));
         } else if (row.kind == PageRowKind::Command) {
             out.Append(fmt("> %s %s\n", GetCommandName(row.cmdId), HotkeyCmdLabel(row.cmdId)));
         } else {

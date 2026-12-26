@@ -41,6 +41,9 @@ static const char* kCommonNames[] = {
     "RememberOpenedFiles",
     "RestoreSession",
     "RememberStatePerDocument",
+};
+
+static const char* kMoreNames[] = {
 #ifdef SOLOKPDF_PDFIUM
     "VimKeys",
     "FilePicker",
@@ -261,11 +264,11 @@ int SettingCategoryOf(Str name) {
 }
 
 int CommonSettingCount() {
-    return dimofi(kCommonNames);
+    return dimofi(kCommonNames) + dimofi(kMoreNames);
 }
 
 Str CommonSettingName(int i) {
-    return Str(kCommonNames[i]);
+    return Str(i < dimofi(kCommonNames) ? kCommonNames[i] : kMoreNames[i - dimofi(kCommonNames)]);
 }
 
 //--- labels
@@ -719,16 +722,27 @@ static int FindItemIdx(Vec<SettingItem*>& items, Str name) {
 }
 
 // the title, then the category's settings in the order kCatEntries lists them
-void BuildCategoryRows(Vec<SettingItem*>& items, int cat, Vec<PageRow>& rows) {
+void BuildCategoryRows(Vec<SettingItem*>& items, int cat, Vec<PageRow>& rows, CommonView view) {
     VecReset(rows);
     AppendRow(rows, PageRowKind::Title, cat, -1);
     Str lastGroup;
     if (cat == kCatCommon) {
-        for (const char* name : kCommonNames) {
-            int idx = FindItemIdx(items, Str(name));
-            if (idx >= 0 && SettingVisible(items[idx], items)) {
-                AppendRow(rows, PageRowKind::Setting, cat, idx);
+        for (int i = 0; i < CommonSettingCount(); i++) {
+            int idx = FindItemIdx(items, CommonSettingName(i));
+            if (idx < 0 || !SettingVisible(items[idx], items)) {
+                continue;
             }
+            // Search and enumeration always use the full list.
+            if (i >= dimofi(kCommonNames) && view != CommonView::All) {
+                Str label = view == CommonView::Collapsed ? StrL("Show Vim, file picker and LaTeX settings")
+                                                          : StrL("Hide Vim, file picker and LaTeX settings");
+                AppendRow(rows, PageRowKind::More, cat, -1, label);
+                if (view == CommonView::Collapsed) {
+                    break;
+                }
+                view = CommonView::All;
+            }
+            AppendRow(rows, PageRowKind::Setting, cat, idx);
         }
         return;
     }
@@ -944,10 +958,10 @@ int FindPageRow(const Vec<PageRow>& rows, int itemIdx) {
     return -1;
 }
 
-// the nearest setting or command row from `row` in direction `dir`; -1 when there is none
+// the nearest selectable row in direction `dir`; -1 when there is none
 int NextPageSettingRow(const Vec<PageRow>& rows, int row, int dir) {
     for (int i = row + dir; i >= 0 && i < len(rows); i += dir) {
-        if (rows[i].kind == PageRowKind::Setting || rows[i].kind == PageRowKind::Command) return i;
+        if (rows[i].kind != PageRowKind::Title && rows[i].kind != PageRowKind::Group) return i;
     }
     return -1;
 }

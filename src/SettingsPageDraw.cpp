@@ -38,6 +38,7 @@ constexpr int kGroupFontPx = 14;
 
 // spacing (DIP), roomy like Obsidian's
 constexpr int kRowPadDy = 14;
+constexpr int kCommonPadDy = 8;
 constexpr int kDescGapDy = 3;
 constexpr int kErrorGapDy = 8;
 // the tinted band behind the reason a value was refused
@@ -146,7 +147,19 @@ static Str ErrorFor(SettingItem* item, const PageRow& row, const PageRowCtx& ctx
     return row.itemIdx == ctx.errorItemIdx && item ? ctx.error : Str();
 }
 
+static int RowPadding(const PageRow& row, const PageRowCtx& ctx) {
+#ifdef SOLOKPDF_PDFIUM
+    if (row.category == kCatCommon && (!ctx.words || !len(*ctx.words))) {
+        return Dip(ctx, kCommonPadDy);
+    }
+#endif
+    return Dip(ctx, kRowPadDy);
+}
+
 int MeasurePageRow(Gfx* gfx, const PageRow& row, const PageRowCtx& ctx, int width) {
+    if (row.kind == PageRowKind::More) {
+        return GetCtrlMetrics(CtrlRole::Button, PageValueFont(), ctx.dpi).dy + 2 * RowPadding(row, ctx);
+    }
     if (row.kind == PageRowKind::Title) {
         PlatformFont* font = GetBoldPlatformFont(DlgUiFont(kTitleFontPx));
         return Dip(ctx, kTitleTopDy) + gfx->MeasureText(StrL("Ag"), font).dy + Dip(ctx, kTitleBottomDy);
@@ -178,7 +191,7 @@ int MeasurePageRow(Gfx* gfx, const PageRow& row, const PageRowCtx& ctx, int widt
         dy += Dip(ctx, kErrorGapDy) + gfx->MeasureWrappedHeight(error, DescFont(), textDx);
     }
     dy = std::max(dy, ctrl.dy);
-    return dy + 2 * Dip(ctx, kRowPadDy);
+    return dy + 2 * RowPadding(row, ctx);
 }
 
 // a part `dx` wide at the start (or end) of `r`, in reading order
@@ -307,7 +320,8 @@ PageRowParts LayoutPageRow(Gfx* gfx, const PageRow& row, const PageRowCtx& ctx, 
     Size ctrl = CtrlSize(gfx, item, ctx, rc.dx, &columnDx);
     int textDx = std::max(rc.dx - columnDx - Dip(ctx, kCtrlGapDx), 1);
     Rect inner = rc;
-    inner.SubTB(Dip(ctx, kRowPadDy), Dip(ctx, kRowPadDy));
+    int pad = RowPadding(row, ctx);
+    inner.SubTB(pad, pad);
 
     Rect text = AtSide(inner, textDx, false, ctx.rtl);
     int nameDy = gfx->MeasureText(StrL("Ag"), NameFont()).dy;
@@ -508,6 +522,17 @@ static void DrawCommandRow(Gfx* gfx, const PageRow& row, const PageRowCtx& ctx, 
 
 void DrawPageRow(Gfx* gfx, const PageRow& row, const PageRowCtx& ctx, Rect rc, bool focused, Vec<u8>& highlighted) {
     gfx->FillRect(rc, ctx.bg);
+    if (row.kind == PageRowKind::More) {
+        int pad = RowPadding(row, ctx);
+        rc.SubTB(pad, pad);
+        CtrlLook look;
+        look.focused = focused;
+        CtrlMetrics m = GetCtrlMetrics(CtrlRole::Button, PageValueFont(), ctx.dpi);
+        PaintCtrlFrame(gfx, rc, CtrlSurface::Dialog, CtrlRole::Button, m, look);
+        gfx->DrawText(row.group, rc, gfxTextCenter | gfxTextVCenter | gfxTextEllipsis, PageValueFont(),
+                      CtrlTextColor(CtrlSurface::Dialog, look, CtrlRole::Button));
+        return;
+    }
     if (row.kind == PageRowKind::Command) {
         DrawCommandRow(gfx, row, ctx, rc, focused, highlighted);
         return;
