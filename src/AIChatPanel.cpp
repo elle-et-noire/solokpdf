@@ -1828,17 +1828,20 @@ struct ChatSourceName : VirtText {
         if (!bc.HasBoundedWidth()) sz.dx = std::min(sz.dx, 2 * sz.dy);
         return sz;
     }
-    int MinIntrinsicWidth(int) override { return 0; }
+    // Count the same name width when predicting wraps for the scroll box.
+    int MinIntrinsicWidth(int) override { return Layout(ExpandInf()).dx; }
 };
 
-// one attached PDF: [file name][pages][path][page no.][text][image][×], wrapping
-// the buttons to a second line only when the panel is narrower than them
+// Keep the file and remove button available when the summary replaces the controls.
 struct AIChatSourceRow {
     MainWindow* win = nullptr;
     // index in the current chat's attachments
     int idx = 0;
     Wrap* box = nullptr;
+    VirtIconButton* fold = nullptr;
     VirtText* name = nullptr;
+    VirtText* scope = nullptr;
+    VirtText* items = nullptr;
     Edit* range = nullptr;
     VirtIconButton* opts[kChatSourceOptCount]{};
     VirtIconButton* remove = nullptr;
@@ -1869,7 +1872,7 @@ static AIChatSourceRow* FocusedChatSource(MainWindow* win) {
     HWND focus = GetFocus();
     VirtCtrl* virt = AIChatVirtFocus(win);
     for (auto* row : win->aiChatSourceRows) {
-        if (focus == row->range->hwnd || (virt && (virt == row->name || virt == row->remove))) return row;
+        if (focus == row->range->hwnd || virt == row->fold || virt == row->name || virt == row->remove) return row;
         for (auto* opt : row->opts) {
             if (virt == opt) return row;
         }
@@ -2026,6 +2029,41 @@ static TempStr SourceItemsTemp(const AIChatAttachment& source) {
     return text;
 }
 
+static bool UsesChatPages(const AIChatAttachment& source) {
+    return source.includePage || source.includeText || source.includeImage;
+}
+
+static Str ChatSourceScope(const AIChatAttachment& source) {
+    if (!UsesChatPages(source)) {
+        return source.includePath ? StrL("Full PDF") : StrL("Not sent");
+    }
+    Str range = source.range;
+    str::TrimWsBoth(range);
+    if (!len(range)) range = fmt("%d", source.page);
+    return source.includePath ? fmt("Full PDF + p. %s", range) : fmt("p. %s", range);
+}
+
+static Str ChatPageItems(const AIChatAttachment& source) {
+    str::Builder items;
+    if (source.includePage) items.Append(StrL("Page no. "));
+    if (source.includeText) items.Append(StrL("Text "));
+    if (source.includeImage) items.Append(StrL("Image"));
+    Str text = str::DupTemp(ToStr(items));
+    str::TrimWsBoth(text);
+    return text;
+}
+
+static void ToggleChatSourceRow(AIChatSourceRow* row) {
+    auto* source = RowSource(row);
+    if (!source) return;
+    auto* win = row->win;
+    auto* chat = CurrentChat(win);
+    source->collapsed = !source->collapsed;
+    win->aiChatReviewSources = true;
+    UpdateAIChatPanelForCurrentTab(win);
+    SyncChatViews(chat, win, len(chat->chatLog));
+}
+
 static void AttachChatPdf(MainWindow* win, WindowTab* tab) {
     auto* chat = CurrentChat(win);
     if (!chat || ChatIsWorking(chat) || !IsAIChatSupportedForTab(tab) || !tab->documentLoadId) return;
@@ -2050,6 +2088,7 @@ static void AttachChatPdf(MainWindow* win, WindowTab* tab) {
             str::Eq(existing.version, source.version)) {
             str::Free(source.path);
             str::Free(source.version);
+            if (existing.collapsed) ToggleChatSourceRow(win->aiChatSourceRows[i]);
             return;
         }
         str::Free(existing.version);
@@ -2059,6 +2098,8 @@ static void AttachChatPdf(MainWindow* win, WindowTab* tab) {
         existing.generation = source.generation;
         existing.elements = source.elements;
         existing.page = source.page;
+        existing.collapsed = false;
+        win->aiChatReviewSources = true;
         str::Free(source.path);
         UpdateAIChatPanelForCurrentTab(win);
         SyncChatViews(chat, win, len(chat->chatLog));
@@ -2171,6 +2212,13 @@ static AIChatSourceRow* NewChatSourceRow(MainWindow* win) {
     row->name->ellipsis = true;
     row->name->name = StrL("pdf-name");
     row->name->uiaRole = VirtUiaRole::Text;
+    row->fold = NewChatButton(StrL("toggle-pdf"), MkFunc0(ToggleChatSourceRow, row));
+    row->scope = new VirtText(Str{}, font);
+    row->items = new VirtText(Str{}, font);
+    for (auto* label : {row->scope, row->items}) {
+        label->uiaRole = VirtUiaRole::Text;
+        label->ellipsis = true;
+    }
 
     Edit::CreateArgs args;
     args.parent = win->hwndAiChatBox;
@@ -2191,7 +2239,10 @@ static AIChatSourceRow* NewChatSourceRow(MainWindow* win) {
 
     row->box = new Wrap();
     row->box->alignCross = CrossAxisAlign::CrossCenter;
+    row->box->AddChild(row->fold);
     row->box->AddChild(row->name, 1);
+    row->box->AddChild(row->scope);
+    row->box->AddChild(row->items);
     row->box->AddChild(row->range);
     for (int i = 0; i < kChatSourceOptCount; i++) {
         auto* b = NewChatButton(kChatSourceOptLabels[i], MkFunc1(ToggleChatSourceOpt, row));
@@ -2213,6 +2264,8 @@ static AIChatSourceRow* NewChatSourceRow(MainWindow* win) {
 
 static void StyleChatSourceRow(AIChatSourceRow* row) {
     DpiSetFromHwnd(row->win->hwndAiChatBox);
+    auto* source = RowSource(row);
+    StyleChatButton(row->fold, source && source->collapsed ? gIconChevronDown : gIconChevronUp);
     for (int i = 0; i < kChatSourceOptCount; i++) {
         auto* b = row->opts[i];
         const char* icon = ChatSourceOptIcon((ChatSourceOpt)i);
@@ -2228,6 +2281,10 @@ static void UpdateChatSourceRow(AIChatSourceRow* row, bool enabled) {
     auto* source = RowSource(row);
     bool show = source != nullptr;
     row->box->SetVisibility(show ? Visibility::Visible : Visibility::Collapse);
+    bool collapsed = show && source->collapsed;
+    row->fold->SetIsVisible(show);
+    row->scope->SetIsVisible(collapsed);
+    row->items->SetIsVisible(collapsed && UsesChatPages(*source));
     row->name->SetIsVisible(show);
     row->remove->SetIsVisible(show);
     if (!show) {
@@ -2246,7 +2303,7 @@ static void UpdateChatSourceRow(AIChatSourceRow* row, bool enabled) {
     for (int i = 0; i < kChatSourceOptCount; i++) {
         auto* b = row->opts[i];
         bool on = ChatSourceFlag(*source, (ChatSourceOpt)i);
-        b->SetIsVisible(shown[i]);
+        b->SetIsVisible(!collapsed && shown[i]);
         b->SetIsEnabled(enabled && canSet[i]);
         b->isSelected = on;
         b->SetTooltip(fmt("%s: %s", kChatSourceOptLabels[i], on ? StrL("on") : StrL("off")));
@@ -2257,6 +2314,16 @@ static void UpdateChatSourceRow(AIChatSourceRow* row, bool enabled) {
     row->remove->SetIsEnabled(enabled);
 
     Str name = path::GetBaseNameTemp(source->path);
+    Str action = collapsed ? fmt("Expand %s", name) : fmt("Collapse %s", name);
+    row->fold->SetUiaName(action);
+    row->fold->SetTooltip(action);
+    if (collapsed) {
+        Str scope = ChatSourceScope(*source);
+        Str items = ChatPageItems(*source);
+        row->scope->SetText(scope);
+        row->items->SetText(items);
+        row->scope->SetTooltip(scope);
+    }
     if (!str::Eq(row->name->s, name)) row->name->SetText(name);
     row->remove->SetUiaName(fmt("Remove %s", name));
     Str issue = SourceIssueTemp(*source, tab);
@@ -2264,8 +2331,7 @@ static void UpdateChatSourceRow(AIChatSourceRow* row, bool enabled) {
     row->name->SetTooltip(issue ? fmt("%s\n%s", source->path, issue) : source->path);
 
     // the range picks the pages for page numbers, text and images; empty is the page shown when added
-    bool usesRange = source->includePage || source->includeText || source->includeImage;
-    row->range->SetIsVisible(usesRange);
+    row->range->SetIsVisible(!collapsed && UsesChatPages(*source));
     EnableWindow(row->range->hwnd, enabled);
     EditSetCueText(row->range, fmt("%d", source->page));
     if (!str::Eq(source->range, row->range->GetTextTemp())) row->range->SetText(source->range);
@@ -3219,9 +3285,10 @@ static Str ChatSandboxLabel(Str sandbox) {
 }
 
 static TempStr ChatSourceSummary(const AIChatAttachment& source) {
-    Str range = source.range ? source.range : fmt("%d", source.page);
-    Str items = SourceItemsTemp(source);
-    return fmt("%s · %s · %s", path::GetBaseNameTemp(source.path), range, items ? items : StrL("No items selected"));
+    Str name = path::GetBaseNameTemp(source.path);
+    Str scope = ChatSourceScope(source);
+    Str items = ChatPageItems(source);
+    return items ? fmt("%s · %s · %s", name, scope, items) : fmt("%s · %s", name, scope);
 }
 
 static Str ChatScopeTemp(MainWindow* win, AIChatTabState* chat) {
@@ -4167,8 +4234,9 @@ static void SendAIChatMessage(MainWindow* win) {
         }
         auto* engine = tab->GetEngine();
         PageRange pages;
-        Str range = source.includePage || source.includeText || source.includeImage ? source.range : Str{};
+        Str range = UsesChatPages(source) ? source.range : Str{};
         if (!GetAIChatPages(range, source.page, engine, pages)) {
+            source.collapsed = false;
             win->aiChatReviewSources = true;
             UpdateAIChatPanelForCurrentTab(win);
             HwndSetFocus(win->aiChatSourceRows[i]->range->hwnd);
@@ -4341,7 +4409,7 @@ VirtCtrl* AIChatVirtFocus(MainWindow* win) {
 void FocusAIChatVirt(MainWindow* win, VirtCtrl* w) {
     if (!win->aiChatRoot) return;
     for (auto* row : win->aiChatSourceRows) {
-        bool inRow = w == row->name || w == row->remove;
+        bool inRow = w == row->fold || w == row->name || w == row->remove;
         for (auto* b : row->opts) inRow |= w == b;
         if (inRow) ShowChatSourceRow(row);
     }
@@ -5385,6 +5453,8 @@ void UpdateAIChatDpi(MainWindow* win, int dpi) {
     win->aiChatApprovalCombo->SetFont(font);
     for (auto* row : win->aiChatSourceRows) {
         row->name->font = font;
+        row->scope->font = font;
+        row->items->font = font;
         row->range->SetFont(font);
         row->range->idealDx = row->range->maxDx = PlatformFontMeasureText(font, StrL("000-000")).dx;
     }

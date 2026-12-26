@@ -140,6 +140,7 @@ struct AIChatAttachment {
     bool includePage = true;
     bool includeText = false;
     bool includeImage = false;
+    bool collapsed = false;
 };
 #endif
 
