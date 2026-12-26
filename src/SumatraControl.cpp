@@ -2542,6 +2542,8 @@ static void ExecuteControlRequest(ControlRequest* req) {
             if (gForTesting && len(gWindows) && str::Eq(action, StrL("input"))) {
                 MainWindow* win = gWindows[0];
                 win->testFindStart = win->testFindPaint = 0;
+                // SetText may skip CBN_EDITCHANGE. Only a timer armed by this edit counts.
+                CancelPendingFind(win);
                 FindEditSetText(win, StringArg(req, 1));
                 FindEditSetModified(win, true);
                 if (!win->findDebouncePending) {
