@@ -33,6 +33,7 @@ are outside the current scope.
 
 See the [reader UI audit](ux-audit.md) for the command, menu and settings inventories and the changes to the default layout.
 The [Phase 5A measurements](performance-5a.md) cover startup, reading latency and memory use.
+[Phase 5B](performance-5b.md) compares tab close times and memory use before and after deferring PDFium cleanup.
 
 Current behavior and its limits are in [features.md](features.md) and
 [limitations.md](limitations.md). The last upstream merge incorporated
