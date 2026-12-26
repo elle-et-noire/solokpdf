@@ -105,7 +105,9 @@ A message's copy button, or `Ctrl + C` on selected text, copies the Markdown sou
 
 ## Let Codex outside its sandbox
 
-Codex runs commands in a sandbox. Its approval drop-down, beside the sandbox, sets what happens when it needs more:
+The permissions drop-down below the question shows both the Codex sandbox and the approval policy. Choose **Chat options → Sandbox** to change access. Use the permissions drop-down to change when Codex can ask for more access.
+
+In a narrow panel, **Read**, **Write** and **Full** mean read-only, workspace write and full access. Open the list or hover over the short label for the full names.
 
 - **Never ask** (default): it stays inside.
 - **Ask on request**: the chat shows the request with **Allow once** and **Deny**, and the reply waits. `Esc` denies and Stop cancels. If Codex can't confirm the approval policy, the question stays in the input so you can retry.

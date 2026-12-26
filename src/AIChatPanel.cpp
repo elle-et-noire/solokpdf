@@ -576,24 +576,17 @@ constexpr int kChatTranscriptDip = 80;
 constexpr int kShortTranscriptDip = 24;
 constexpr int kChatInputLines = 3;
 
-enum class ChatPlacement {
-    Hidden,
-    Inline,
-    Menu
-};
-
 struct ChatChoice {
     DropDown* combo;
     Str label;
-    ChatPlacement placement;
 };
 
 struct ChatChoices {
-    ChatChoice rows[3];
+    ChatChoice rows[2];
 
     bool HasMenu() const {
         for (const auto& choice : rows) {
-            if (choice.placement == ChatPlacement::Menu) return true;
+            if (choice.combo && len(choice.combo->items) > 1) return true;
         }
         return false;
     }
@@ -607,12 +600,14 @@ static Pixmap* ApprovalIcon(int dx, Color ink) {
 
 struct ChatActions : Wrap {
     DropDown* approval = nullptr;
+    MainWindow* win = nullptr;
     Tooltip tip;
 
-    // Shorten only the provider default, and only if the shield avoids a second row.
-    int ShieldWidth(int width) {
+    void FitApproval(int width) {
         auto& item = approval->compactItem;
-        if (item.index < 0 || IsCollapsed(approval) || CbGetCurrentSelection(approval) != item.index) return 0;
+        if (IsCollapsed(approval)) return;
+        int selected = CbGetCurrentSelection(approval);
+        if (selected < 0 || selected >= len(approval->items)) return;
         int available = width;
         for (auto& child : children) {
             if (child.layout == approval || IsCollapsed(child.layout)) continue;
@@ -621,21 +616,39 @@ struct ChatActions : Wrap {
         int dpi = DpiGetForHwnd(approval->hwnd);
         auto m = GetCtrlMetrics(CtrlRole::DropDown, approval->font, dpi);
         int room = available - m.padX * 2 - m.chevronDx;
+        if (win->aiChatProvider == (int)AIChatBackend::Codex) {
+            // Keep both Codex decisions legible when the full label would wrap.
+            constexpr Str labels[][2] = {{StrL("Read · Never"), StrL("Read · Ask")},
+                                         {StrL("Write · Never"), StrL("Write · Ask")},
+                                         {StrL("Full · Never"), StrL("Full · Ask")}};
+            item = {};
+            int index = CbGetCurrentSelection(win->aiChatOptionCombo);
+            if (index < 0 || index >= dimof(labels) || selected >= dimof(labels[0])) return;
+            Str text = labels[index][selected];
+            int full = MeasureLabel(approval->font, approval->items[selected]).dx;
+            if (full > room &&
+                (MeasureLabel(approval->font, text).dx <= room || full + 2 * m.padX + m.chevronDx > width)) {
+                item = {selected, text};
+            }
+            return;
+        }
+        // Only the provider default can be replaced by a shield.
+        if (selected != item.index) return;
         int glyph = GetReaderIconMetrics(ReaderIconRole::View, dpi).glyph;
-        return room >= glyph && room < MeasureLabel(approval->font, item.label).dx ? glyph : 0;
+        item.iconDx = room >= glyph && room < MeasureLabel(approval->font, item.label).dx ? glyph : 0;
     }
 
     int MinIntrinsicHeight(int width) override {
-        int saved = approval->compactItem.iconDx;
-        approval->compactItem.iconDx = ShieldWidth(width);
+        auto saved = approval->compactItem;
+        FitApproval(width);
         int dy = Wrap::MinIntrinsicHeight(width);
-        approval->compactItem.iconDx = saved;
+        approval->compactItem = saved;
         return dy;
     }
 
     Size Layout(Constraints bc) override {
         auto& item = approval->compactItem;
-        item.iconDx = ShieldWidth(bc.max.dx);
+        FitApproval(bc.max.dx);
         bool shortened = item.index >= 0 && !IsCollapsed(approval) && CbGetCurrentSelection(approval) == item.index;
         if (shortened && !tip.hwnd) tip.Create({.parent = approval->hwnd, .font = approval->font});
         if (tip.hwnd) tip.SetControlText(shortened ? approval->items[item.index] : Str{});
@@ -643,23 +656,13 @@ struct ChatActions : Wrap {
     }
 };
 
-static ChatChoices OptionalChatChoices(MainWindow* win, ChatDensity density) {
-    auto* chat = CurrentChat(win);
+static ChatChoices OptionalChatChoices(MainWindow* win) {
     auto* p = CurrentProvider(win);
-    bool codex = chat && p && p->backend == AIChatBackend::Codex;
-    auto permissions = density == ChatDensity::Compact ? ChatPlacement::Menu : ChatPlacement::Inline;
-    auto effort = [](DropDown* combo) { return len(combo->items) > 1 ? ChatPlacement::Menu : ChatPlacement::Hidden; };
-    auto option = ChatPlacement::Hidden;
-    if (codex) {
-        option = permissions;
-    } else if (chat && p && p->backend != AIChatBackend::CustomAPI) {
-        option = effort(win->aiChatOptionCombo);
-    }
+    if (!CurrentChat(win) || !p || p->backend == AIChatBackend::CustomAPI) return {};
+    bool codex = p->backend == AIChatBackend::Codex;
     return {{
-        {win->aiChatEffortCombo, Tr("Reasoning effort"),
-         codex ? effort(win->aiChatEffortCombo) : ChatPlacement::Hidden},
-        {win->aiChatOptionCombo, codex ? Tr("Sandbox") : Tr("Reasoning effort"), option},
-        {win->aiChatApprovalCombo, Tr("Approval"), chat && HasChatApproval(p) ? permissions : ChatPlacement::Hidden},
+        {codex ? win->aiChatEffortCombo : win->aiChatOptionCombo, Tr("Reasoning effort")},
+        {codex ? win->aiChatOptionCombo : nullptr, Tr("Sandbox")},
     }};
 }
 
@@ -670,9 +673,7 @@ static int ChatPdfCount(MainWindow* win) {
 
 static int ChatControlsDy(MainWindow* win, int dx, ChatDensity density) {
     bool compact = density == ChatDensity::Compact;
-    auto choices = OptionalChatChoices(win, density);
-    ILayout* controls[] = {choices.rows[0].combo, choices.rows[1].combo, choices.rows[2].combo, win->aiChatMore,
-                           win->aiChatSourceScroll};
+    ILayout* controls[] = {win->aiChatMore, win->aiChatSourceScroll};
     Visibility before[dimof(controls)];
     for (int i = 0; i < dimof(controls); i++) before[i] = controls[i]->visibility;
     auto* input = win->aiChatInput;
@@ -690,11 +691,7 @@ static int ChatControlsDy(MainWindow* win, int dx, ChatDensity density) {
     };
 
     // Measure the candidate layout without changing any HWND's visibility or focus.
-    bool more = choices.HasMenu() || (compact && ChatPdfCount(win) > 0);
-    for (const auto& choice : choices.rows) {
-        choice.combo->visibility =
-            choice.placement == ChatPlacement::Inline ? Visibility::Visible : Visibility::Collapse;
-    }
+    bool more = OptionalChatChoices(win).HasMenu() || (compact && ChatPdfCount(win) > 0);
     win->aiChatMore->visibility = more ? Visibility::Visible : Visibility::Collapse;
     sources->visibility = !compact && ChatPdfCount(win) > 0 ? Visibility::Visible : Visibility::Collapse;
     auto* layout = (Padding*)win->aiChatLayout;
@@ -713,15 +710,7 @@ static void FitChatControls(MainWindow* win, Rect rc) {
     bool compact = win->aiChatCompact;
     int pdfs = ChatPdfCount(win);
     if (!compact || !pdfs) win->aiChatReviewSources = false;
-    auto choices = OptionalChatChoices(win, compact ? ChatDensity::Compact : ChatDensity::Regular);
-    bool more = choices.HasMenu() || (compact && pdfs > 0);
-    int keptDy = 0;
-    for (const auto& choice : choices.rows) {
-        bool keepFocus =
-            choice.placement == ChatPlacement::Menu && (choice.combo->IsFocused() || CbIsDropped(choice.combo));
-        choice.combo->SetIsVisible(choice.placement == ChatPlacement::Inline || keepFocus);
-        if (keepFocus) keptDy = std::max(keptDy, choice.combo->GetIdealSize().dy);
-    }
+    bool more = OptionalChatChoices(win).HasMenu() || (compact && pdfs > 0);
     if (!more && AIChatVirtFocus(win) == win->aiChatMore) {
         HwndMoveFocus(win->hwndAiChatBox, win->aiChatInput->hwnd);
     }
@@ -742,7 +731,7 @@ static void FitChatControls(MainWindow* win, Rect rc) {
     if (compact) {
         bool review = win->aiChatReviewSources || FocusedChatSource(win);
         int gap = DpiScaleByDpi(dpi, kCtrlRowGapDip);
-        int available = std::max(0, rc.dy - ChatControlsDy(win, rc.dx, ChatDensity::Compact) - keptDy - gap);
+        int available = std::max(0, rc.dy - ChatControlsDy(win, rc.dx, ChatDensity::Compact) - gap);
         int room = std::max(available - DpiScaleByDpi(dpi, kShortTranscriptDip),
                             std::min(available, DpiScaleByDpi(dpi, kReaderTargetDip)));
         cap = review ? std::min(cap, room) : 0;
@@ -1525,6 +1514,36 @@ static int ChatApprovalIndex(AIChatProvider* p) {
     return approval == AIChatApproval::Bypass ? 1 : 0;
 }
 
+static int ChatOption(AIChatProvider* p) {
+    int option = p->GetOption();
+    return option >= 0 && option < p->optionCount ? option : p->optionDefault;
+}
+
+static void ApplyChatPermissions(MainWindow* win, AIChatProvider* p) {
+    if (!HasChatApproval(p)) return;
+    auto* approval = win->aiChatApprovalCombo;
+    if (p->backend == AIChatBackend::Codex) {
+        int sandbox = ChatOption(p);
+        auto* options = win->aiChatOptionCombo;
+        CbSetCurrentSelection(options, sandbox);
+        StrVec items;
+        for (Str label : kCodexApprovalLabels) {
+            items.Append(fmt("%s · %s", options->items[sandbox], label));
+        }
+        approval->SetItems(items);
+    }
+    CbSetCurrentSelection(approval, ChatApprovalIndex(p));
+}
+
+// Permissions are shared across windows, including conversations that are already open.
+static void RefreshChatPermissions(AIChatProvider* p) {
+    for (auto* win : gWindows) {
+        if (!win->hwndAiChatBox || CurrentProvider(win) != p) continue;
+        ApplyChatPermissions(win, p);
+        UpdateChatScope(win);
+    }
+}
+
 static void OnChatApprovalChange(MainWindow* win) {
     AIChatProvider* p = CurrentProvider(win);
     if (!HasChatApproval(p)) return;
@@ -1541,21 +1560,17 @@ static void OnChatApprovalChange(MainWindow* win) {
         p->SetFlag(selected == 1);
     }
     ScheduleSaveSettings();
+    RefreshChatPermissions(p);
 }
 
-static int ChatOption(AIChatProvider* p) {
-    int option = p->GetOption();
-    return option >= 0 && option < p->optionCount ? option : p->optionDefault;
-}
-
-static void OnChatSandboxChange(MainWindow* win) {
+static void OnChatOptionChange(MainWindow* win) {
     AIChatProvider* p = CurrentProvider(win);
     if (!p || CbIsDropped(win->aiChatOptionCombo)) return;
     int selected = CbGetCurrentSelection(win->aiChatOptionCombo);
     if (selected < 0 || selected == ChatOption(p)) return;
     p->SetOption(selected);
     ScheduleSaveSettings();
-    UpdateChatScope(win);
+    if (p->backend == AIChatBackend::Codex) RefreshChatPermissions(p);
 }
 
 // Apply persisted settings to the UI controls
@@ -1576,12 +1591,10 @@ static void ApplyAIChatSettingsToUI(MainWindow* win) {
         if (p->backend == AIChatBackend::Codex) PopulateEffortCombo(win, p, model);
     }
     ChatStartupSpan permissions(StrL("permission-settings"));
-    if (win->aiChatOptionCombo) {
+    if (win->aiChatOptionCombo && p->backend != AIChatBackend::Codex) {
         CbSetCurrentSelection(win->aiChatOptionCombo, ChatOption(p));
     }
-    if (HasChatApproval(p)) {
-        CbSetCurrentSelection(win->aiChatApprovalCombo, ChatApprovalIndex(p));
-    }
+    ApplyChatPermissions(win, p);
 }
 
 // Read current settings from UI controls and save
@@ -1970,9 +1983,9 @@ static void ShowChatOptions(MainWindow* win) {
     };
     Vec<Pick> picks;
     StrVec labels;
-    auto choices = OptionalChatChoices(win, win->aiChatCompact ? ChatDensity::Compact : ChatDensity::Regular);
+    auto choices = OptionalChatChoices(win);
     for (const auto& choice : choices.rows) {
-        if (choice.placement != ChatPlacement::Menu || len(choice.combo->items) == 0) continue;
+        if (!choice.combo || len(choice.combo->items) <= 1) continue;
         HMENU items = CreatePopupMenu();
         if (!items) continue;
         int selected = CbGetCurrentSelection(choice.combo);
@@ -2307,6 +2320,7 @@ void UpdateAIChatPanelForCurrentTab(MainWindow* win) {
     if (win->aiChatOptionCombo) {
         EnableWindow(win->aiChatOptionCombo->hwnd, enableOptions);
     }
+    win->aiChatApprovalCombo->SetIsVisible(supported && HasChatApproval(CurrentProvider(win)));
     EnableWindow(win->aiChatApprovalCombo->hwnd, enableOptions);
     UpdateChatSources(win);
     UpdateChatProgress(win);
@@ -5078,11 +5092,7 @@ static void SetPanelProvider(MainWindow* win, int providerId) {
     win->aiChatProvider = providerId;
     CbSetCurrentSelection(win->aiChatProviderCombo, providerId);
     win->aiChatApprovalCombo->compactItem = {};
-    if (p->backend == AIChatBackend::Codex) {
-        StrVec items;
-        for (Str label : kCodexApprovalLabels) items.Append(label);
-        win->aiChatApprovalCombo->SetItems(items);
-    } else if (HasChatApproval(p)) {
+    if (p->backend != AIChatBackend::Codex && HasChatApproval(p)) {
         StrVec items;
         items.Append(ChatApprovalLabel(p, AIChatApproval::Settings));
         if (p->backend == AIChatBackend::Claude) items.Append(ChatApprovalLabel(p, AIChatApproval::Auto));
@@ -5239,8 +5249,9 @@ static void CreateAIChatPanel(MainWindow* win, int providerId) {
         args.ctrlSurface = CtrlSurface::Chrome;
         win->aiChatOptionCombo = new DropDown();
         win->aiChatOptionCombo->Create(args);
-        win->aiChatOptionCombo->onSelectionChanged = MkFunc0(OnChatSandboxChange, win);
-        win->aiChatOptionCombo->onCloseUp = MkFunc0(OnChatSandboxChange, win);
+        win->aiChatOptionCombo->SetIsVisible(false);
+        win->aiChatOptionCombo->onSelectionChanged = MkFunc0(OnChatOptionChange, win);
+        win->aiChatOptionCombo->onCloseUp = MkFunc0(OnChatOptionChange, win);
 
         win->aiChatApprovalCombo = new DropDown();
         win->aiChatApprovalCombo->Create(args);
@@ -5336,6 +5347,7 @@ static void CreateAIChatPanel(MainWindow* win, int providerId) {
         vbox->AddChild(input);
 
         auto* actions = new ChatActions();
+        actions->win = win;
         actions->approval = win->aiChatApprovalCombo;
         actions->alignCross = CrossAxisAlign::CrossCenter;
         for (auto* combo :
