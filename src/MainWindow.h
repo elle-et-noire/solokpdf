@@ -723,6 +723,10 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
     AtomicBool printCanceled = 0;
 
     ThreadHandle findThread = nullptr;
+#if defined(SOLOKPDF_PDFIUM)
+    i64 testFindStart = 0;
+    i64 testFindPaint = 0;
+#endif
     // set on the UI thread, read by the find thread
     AtomicBool findCancelled = 0;
     bool findMatchCase = false;

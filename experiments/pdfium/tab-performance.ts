@@ -4,8 +4,8 @@ import { release } from "node:os";
 import { basename, dirname, join, normalize, resolve } from "node:path";
 import { pdfiumOpenLog, pdfiumPin } from "../../cmd/solok-fetch-pdfium";
 import { ControlClient, ControlCommand, withControlledSumatra } from "../../tests/control";
-import { APP_NAME, EXE, SETTINGS_FILE, assemblePdf, pollUntil } from "../../tests/util";
-import { FRAME_CLASS, waitForFrame } from "../../tests/win-automation";
+import { APP_NAME, EXE, SETTINGS_FILE, assemblePdf, cmdId, pollUntil } from "../../tests/util";
+import { FRAME_CLASS, sendCommandSync, waitForFrame } from "../../tests/win-automation";
 import {
   getClassName,
   getWindowPid,
@@ -51,6 +51,8 @@ const operationKinds = [
   "zoom-150",
   "zoom-100",
   "search",
+  "find",
+  "find-next",
   "theme-dark",
   "theme-light",
   "close",
@@ -65,6 +67,16 @@ function sampleProcess(pid: number, atMs: number, stage?: string) {
 }
 
 type Sample = ReturnType<typeof sampleProcess>;
+type FindTiming = {
+  startMs?: number;
+  paintMs?: number;
+  nextAtMs?: number;
+  nextCommandMs?: number;
+  nextPaintMs?: number;
+  firstHit?: string;
+  nextHit?: string;
+  countRepliesMs: number[];
+};
 type Operation = {
   kind: OperationKind;
   document: string;
@@ -73,6 +85,7 @@ type Operation = {
   renderIdleMs?: number;
   renderState?: string;
   completionMs?: number;
+  find?: FindTiming;
   result?: string;
 };
 type Cycle = {
@@ -153,7 +166,7 @@ type Measure = (
   kind: OperationKind,
   file: string,
   action: () => Promise<boolean>,
-  finish?: () => Promise<string>,
+  finish?: (operation: Operation, began: bigint) => Promise<string>,
 ) => Promise<bigint>;
 
 async function selectFixture(client: ControlClient, paths: string[], file: string) {
@@ -178,6 +191,86 @@ async function zoomFixture(client: ControlClient, file: string, measure: Measure
       );
       return true;
     });
+  }
+}
+
+async function findState(client: ControlClient, action: string, ...args: string[]) {
+  const [code, state] = await client.request(ControlCommand.TestFindUiState, [action, ...args]);
+  if (code !== 0) throw new Error(`Find ${action} failed: ${state}`);
+  return String(state);
+}
+
+async function measureFind(
+  client: ControlClient,
+  frame: number,
+  fixtures: Fixture[],
+  measure: Measure,
+  cycle: number,
+  clock: ReturnType<typeof openQpcClock>,
+) {
+  const { paths } = await readTabs(client);
+  const nextDelayMs = 200;
+  const findNext = cmdId("CmdFindNext");
+  const longest = Math.max(...fixtures.map((f) => f.pages ?? 0));
+  const elapsed = (start: bigint, end = clock.ticks()) => qpcMilliseconds(end - start, clock.frequency);
+  for (const { file, pages, search } of fixtures) {
+    if (!search) throw new Error(`Missing search term for ${file}`);
+    await measure("switch", file, () => selectFixture(client, paths, file));
+    await findState(client, "show-all");
+    await findState(client, "clear-first");
+    await client.waitForRenderIdle(operationTimeoutMs);
+    const advance = pages === longest && cycle % 2 === 0;
+    await measure(
+      advance ? "find-next" : "find",
+      file,
+      async () => {
+        await findState(client, "input", search.term);
+        return true;
+      },
+      async (op, began) => {
+        const timing: FindTiming = { countRepliesMs: [] };
+        op.find = timing;
+        let next = 0n;
+        let lastEpoch: string | undefined;
+        while (elapsed(began) < searchTimeoutMs) {
+          const sent = clock.ticks();
+          const state = await findState(client, "timing");
+          const received = clock.ticks();
+          const row = Object.fromEntries(state.split(" ").map((s) => s.split("=")));
+          const start = BigInt(row.start);
+          const paint = BigInt(row.paint);
+          if (row.counting === "1" && row.epoch === lastEpoch) {
+            timing.countRepliesMs.push(elapsed(sent, received));
+          }
+          lastEpoch = row.counting === "1" ? row.epoch : undefined;
+          const hit = row.page + ":" + row.glyph;
+          if (start >= began) timing.startMs ??= elapsed(began, start);
+          if (paint >= began && !next) {
+            timing.paintMs ??= elapsed(began, paint);
+            timing.firstHit ??= hit;
+            if (advance && row.counting === "1" && elapsed(paint, received) >= nextDelayMs) {
+              next = clock.ticks();
+              timing.nextAtMs = elapsed(began, next);
+              sendCommandSync(frame, findNext);
+              timing.nextCommandMs = elapsed(next);
+              continue;
+            }
+          }
+          if (next && paint >= next && hit !== timing.firstHit) {
+            timing.nextHit = hit;
+            timing.nextPaintMs = elapsed(next, paint);
+          }
+          if (row.busy === "0" && (!search.expectMatch || paint >= began) && (!next || timing.nextHit)) {
+            if (Number(row.matches) > 0 !== search.expectMatch || (advance && !next))
+              throw new Error(`Unexpected find result for ${file}: ${state}`);
+            return state;
+          }
+          await Bun.sleep(10);
+        }
+        throw new Error(`Find did not finish for ${file}: ${await findState(client, "timing")}`);
+      },
+    );
+    await findState(client, "hide-first");
   }
 }
 
@@ -295,6 +388,26 @@ function markdown(
       );
     }
   }
+  const searches = operations.filter((o) => o.find);
+  if (searches.length) {
+    lines.push(
+      "",
+      "Find bar timings in ms. First highlight includes the input debounce. Next starts at the Find Next command. Counting replies are UI round trips while the same count is active.",
+      "",
+      "| PDF | Operation | Search start | First highlight | Next highlight | Counting replies |",
+      "| --- | --- | ---: | ---: | ---: | ---: |",
+    );
+    for (const { name } of fixtures ?? []) {
+      for (const kind of ["find", "find-next"]) {
+        const rows = searches.filter((o) => o.document === name && o.kind === kind).map((o) => o.find!);
+        if (!rows.length) continue;
+        const values = (["startMs", "paintMs", "nextPaintMs", "countRepliesMs"] as const).map((key) =>
+          range(rows.flatMap((r) => r[key] ?? [])),
+        );
+        lines.push(`| ${name} | ${kind} | ${values.join(" | ")} |`);
+      }
+    }
+  }
   lines.push(
     "",
     "| Counter | After warm-up | Sampled max | Last close +2 s | Last close +5 s | +5 s Δ from warm-up |",
@@ -353,9 +466,10 @@ async function main() {
   const [, , exeArg, outArg, scenario = "tabs"] = process.argv;
   if (!exeArg || !outArg || !env.GITHUB_SHA)
     throw new Error("Expected the portable executable, output directory and workflow SHA");
-  if (scenario !== "tabs" && scenario !== "reading") throw new Error(`Unknown tab measurement scenario: ${scenario}`);
-  const reading = scenario === "reading";
-  const measuredCycles = reading ? 3 : 5;
+  if (!["tabs", "reading", "search"].includes(scenario))
+    throw new Error(`Unknown tab measurement scenario: ${scenario}`);
+  const reading = scenario !== "tabs";
+  const measuredCycles = scenario === "search" ? 6 : reading ? 3 : 5;
   const sessionTimeoutMs = reading ? 6 * 60_000 : 150_000;
   const exe = resolve(exeArg);
   const out = resolve(outArg);
@@ -498,7 +612,7 @@ async function main() {
                   kind: OperationKind,
                   file: string,
                   action: () => Promise<boolean>,
-                  finish?: () => Promise<string>,
+                  finish?: (operation: Operation, began: bigint) => Promise<string>,
                 ) => {
                   const document = basename(file);
                   const step = `${kind} ${document}`;
@@ -512,7 +626,7 @@ async function main() {
                   cycle.operations.push(operation);
                   cycle.samples.push(snapshot(step + " UI complete"));
                   if (finish) {
-                    operation.result = await finish();
+                    operation.result = await finish(operation, began);
                     operation.completionMs = elapsed(clock.ticks());
                     cycle.samples.push(snapshot(step + " complete"));
                   }
@@ -534,7 +648,8 @@ async function main() {
                 try {
                   if (work((await readTabs(client)).paths).length)
                     throw new Error("Fixture tabs remained from the previous cycle");
-                  const order = reading ? [...fixtures.slice(number), ...fixtures.slice(0, number)] : fixtures;
+                  const offset = number % fixtures.length;
+                  const order = reading ? [...fixtures.slice(offset), ...fixtures.slice(0, offset)] : fixtures;
                   for (const fixture of order) {
                     const { file } = fixture;
                     await measure("open", file, async () => {
@@ -556,7 +671,8 @@ async function main() {
                       fixture.pages = pages;
                     }
                   }
-                  if (reading) await measureReading(client, frame, order, measure);
+                  if (scenario === "search") await measureFind(client, frame, order, measure, number, clock);
+                  else if (reading) await measureReading(client, frame, order, measure);
                   else {
                     const opened = await readTabs(client);
                     if (work(opened.paths).length !== fixtures.length)

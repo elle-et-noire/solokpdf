@@ -4,12 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       scenario:
-        description: "Small tab fixtures or practical-size PDF reading"
+        description: "Small tabs, practical-size reading or interactive search"
         type: choice
         default: tabs
         options:
           - tabs
           - reading
+          - search
       profile:
         description: "Repeat with tab close and PDFium diagnostics"
         type: boolean
@@ -41,7 +42,7 @@ jobs:
           path: .work/pdfium
           key: pdfium-win-x64-${{ hashFiles('cmd/solok-pdfium-pin.json', 'cmd/solok-fetch-pdfium.ts') }}
       - uses: actions/cache@v5
-        if: inputs.scenario == 'reading'
+        if: inputs.scenario != 'tabs'
         with:
           path: |
             .work/corpus/attention-1706.03762v7.pdf
@@ -52,7 +53,7 @@ jobs:
         run: bun cmd/solok-build.ts -rel
       - name: Measure PDF tabs
         id: measure
-        timeout-minutes: ${{ inputs.scenario == 'reading' && 12 || 5 }}
+        timeout-minutes: ${{ inputs.scenario != 'tabs' && 12 || 5 }}
         env:
           SUMATRA_TEST_EXE: ${{ github.workspace }}\out\solokpdf-portable\SolokPDF.exe
           TAB_PERF_SCENARIO: ${{ inputs.scenario }}

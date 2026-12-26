@@ -2538,6 +2538,32 @@ static void ExecuteControlRequest(ControlRequest* req) {
 
         case ControlCmd::TestFindUiState: {
             Str action = StringArg(req, 0);
+#if defined(SOLOKPDF_PDFIUM)
+            if (gForTesting && len(gWindows) && str::Eq(action, StrL("input"))) {
+                MainWindow* win = gWindows[0];
+                win->testFindStart = win->testFindPaint = 0;
+                FindEditSetText(win, StringArg(req, 1));
+                FindEditSetModified(win, true);
+                if (!win->findDebouncePending) {
+                    OnFindBarTextChanged(win);
+                }
+                AppendTestResult(req, win->findDebouncePending ? 0 : 1, StrL("find input"));
+                break;
+            }
+            if (gForTesting && len(gWindows) && str::Eq(action, StrL("timing"))) {
+                MainWindow* win = gWindows[0];
+                DisplayModel* dm = win->AsFixed();
+                TextSearch* ts = dm && !win->findThread ? dm->textSearch : nullptr;
+                bool hit = ts && len(ts->result);
+                bool busy = win->findDebouncePending || win->findThread || win->findCountThread;
+                AppendTestResult(req, 0,
+                                 fmt("start=%lld paint=%lld busy=%d counting=%d matches=%d page=%d glyph=%d epoch=%d",
+                                     win->testFindStart, win->testFindPaint, (int)busy, (int)!!win->findCountThread,
+                                     len(win->findMatches), hit ? ts->startPage : 0, hit ? ts->startGlyph : -1,
+                                     AtomicIntGet(&win->findCountEpoch)));
+                break;
+            }
+#endif
 #ifdef _DEBUG
             if (str::Eq(action, StrL("progress")) || str::Eq(action, StrL("count")) ||
                 str::Eq(action, StrL("status"))) {

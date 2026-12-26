@@ -3332,6 +3332,12 @@ static bool DrawDocument(MainWindow* win, HDC hdc, Rect rcArea) {
     // when all-match painting was on (issue #5737).
     Vec<Rect> currentFindRects;
     PaintAllFindMatches(win, &gfx, currentFindRects);
+#if defined(SOLOKPDF_PDFIUM)
+    // Record the first visible search highlight before chat citations add their own rectangles.
+    if (win->testFindStart && !win->testFindPaint && !win->findThread && len(currentFindRects)) {
+        win->testFindPaint = TimeGet().QuadPart;
+    }
+#endif
     if (win->showSelection) {
         PaintSelection(win, &gfx);
     }

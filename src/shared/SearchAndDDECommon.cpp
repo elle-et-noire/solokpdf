@@ -2230,6 +2230,12 @@ void FindTextOnThread(MainWindow* win, TextSearch::Direction direction, Str text
     if (!win) {
         return;
     }
+#if defined(SOLOKPDF_PDFIUM)
+    if (gForTesting) {
+        win->testFindStart = TimeGet().QuadPart;
+        win->testFindPaint = 0;
+    }
+#endif
     AbortFinding(win, false);
     if (len(text) == 0) {
         return;
