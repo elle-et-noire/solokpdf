@@ -4100,7 +4100,10 @@ int ToolbarDyForWidth(MainWindow* win, int dx) {
         return tb ? tb->rowDy : 0;
     }
     int rowDx = ToolbarRowDx(dx);
-    FitAnnotationTools(win, rowDx);
+    // A tab switch can restore buttons without a WM_SIZE to position them.
+    if (FitAnnotationTools(win, rowDx) && tb->host->ClientRect().dx == dx) {
+        tb->host->Relayout();
+    }
     if (tb->grouped) {
         // one row: Home and a document make room the same way
         return std::max(tb->buttonRow->MinIntrinsicHeight(rowDx), tb->rowDy);

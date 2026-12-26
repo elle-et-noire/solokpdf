@@ -1818,18 +1818,71 @@ static bool& ChatSourceFlag(AIChatAttachment& source, ChatSourceOpt opt) {
     }
 }
 
-// a file name that takes the width its row leaves (ellipsized) instead of
-// pushing the toggles out of a narrow panel
-struct ChatSourceName : VirtText {
-    using VirtText::VirtText;
-    Size Layout(Constraints bc) override {
-        Size sz = VirtText::Layout(bc);
-        // a few characters at least, so a full row still shows where the name is
-        if (!bc.HasBoundedWidth()) sz.dx = std::min(sz.dx, 2 * sz.dy);
-        return sz;
+// Keep the file and × together. Only the fields move below them when space runs out.
+struct ChatSourceLayout : VBox {
+    HBox* title = new HBox();
+    Wrap* fields = new Wrap();
+    VirtText* fileName;
+    VirtIconButton* remove;
+    struct Parts {
+        Rect title, fields, remove;
+        int Height() const { return std::max(title.dy, fields.Bottom()); }
+    } parts;
+
+    ChatSourceLayout(VirtIconButton* fold, VirtText* name, VirtIconButton* close) : fileName(name), remove(close) {
+        title->alignCross = fields->alignCross = CrossAxisAlign::CrossCenter;
+        title->AddChild(fold);
+        title->AddChild(name, 1);
+        AddChild(title);
+        AddChild(fields);
+        AddChild(remove);
     }
-    // Count the same name width when predicting wraps for the scroll box.
-    int MinIntrinsicWidth(int) override { return Layout(ExpandInf()).dx; }
+
+    Parts Measure(int width) {
+        int gapX = fields->colGap;
+        Size button = remove->GetIdealSize();
+        int fieldsDx = 0;
+        for (auto& child : fields->children) {
+            if (IsCollapsed(child.layout)) continue;
+            if (fieldsDx) fieldsDx += gapX;
+            fieldsDx += child.layout->MinIntrinsicWidth(Inf);
+        }
+        int titleDx = width - button.dx - gapX;
+        // Leave a few characters of the file name before sharing the line.
+        Size name = fileName->GetIdealSize();
+        int titleMin = button.dx + gapX + std::min(name.dx, 2 * name.dy);
+        bool below = titleDx < titleMin + gapX + fieldsDx;
+        if (!below) titleDx -= gapX + fieldsDx;
+        int fieldsDy = fields->MinIntrinsicHeight(below ? width : Inf);
+        int headerDy = below ? button.dy : std::max(button.dy, fieldsDy);
+        Rect heading{0, 0, std::max(0, titleDx), headerDy};
+        Rect close{width - button.dx, (headerDy - button.dy) / 2, button.dx, button.dy};
+        Rect items = below ? Rect{0, headerDy + gap, width, fieldsDy}
+                           : Rect{titleDx + gapX, (headerDy - fieldsDy) / 2, fieldsDx, fieldsDy};
+        return {heading, items, close};
+    }
+
+    int MinIntrinsicHeight(int width) override { return Measure(width).Height(); }
+
+    Size Layout(Constraints bc) override {
+        parts = Measure(bc.max.dx);
+        title->Layout(Tight(parts.title.Size()));
+        fields->Layout(Tight(parts.fields.Size()));
+        remove->Layout(Tight(parts.remove.Size()));
+        return bc.Constrain(Size{bc.max.dx, parts.Height()});
+    }
+
+    void SetBounds(Rect bounds) override {
+        lastBounds = bounds;
+        auto place = [&](ILayout* child, Rect r) {
+            r.x += bounds.x;
+            r.y += bounds.y;
+            child->SetBounds(r);
+        };
+        place(title, parts.title);
+        place(fields, parts.fields);
+        place(remove, parts.remove);
+    }
 };
 
 // Keep the file and remove button available when the summary replaces the controls.
@@ -1837,7 +1890,7 @@ struct AIChatSourceRow {
     MainWindow* win = nullptr;
     // index in the current chat's attachments
     int idx = 0;
-    Wrap* box = nullptr;
+    ChatSourceLayout* box = nullptr;
     VirtIconButton* fold = nullptr;
     VirtText* name = nullptr;
     VirtText* scope = nullptr;
@@ -2208,7 +2261,7 @@ static AIChatSourceRow* NewChatSourceRow(MainWindow* win) {
     row->win = win;
     row->idx = len(win->aiChatSourceRows);
     PlatformFont* font = GetAppFontForDpi(DpiGetForHwnd(win->hwndAiChatBox));
-    row->name = new ChatSourceName(Str{}, font);
+    row->name = new VirtText(Str{}, font);
     row->name->ellipsis = true;
     row->name->name = StrL("pdf-name");
     row->name->uiaRole = VirtUiaRole::Text;
@@ -2237,24 +2290,21 @@ static AIChatSourceRow* NewChatSourceRow(MainWindow* win) {
     ApplyCtrlColors(row->range);
     DarkModeApplyToChildControls(win->hwndAiChatBox);
 
-    row->box = new Wrap();
-    row->box->alignCross = CrossAxisAlign::CrossCenter;
-    row->box->AddChild(row->fold);
-    row->box->AddChild(row->name, 1);
-    row->box->AddChild(row->scope);
-    row->box->AddChild(row->items);
-    row->box->AddChild(row->range);
+    row->remove = NewChatButton(StrL("Remove"), MkFunc0(RemoveChatSource, row));
+    row->remove->name = StrL("remove-pdf");
+    row->box = new ChatSourceLayout(row->fold, row->name, row->remove);
+    auto* fields = row->box->fields;
+    fields->AddChild(row->scope);
+    fields->AddChild(row->items);
+    fields->AddChild(row->range);
     for (int i = 0; i < kChatSourceOptCount; i++) {
         auto* b = NewChatButton(kChatSourceOptLabels[i], MkFunc1(ToggleChatSourceOpt, row));
         b->id = i;
         b->uiaRole = VirtUiaRole::Toggle;
         b->SetUiaName(kChatSourceOptLabels[i]);
         row->opts[i] = b;
-        row->box->AddChild(b);
+        fields->AddChild(b);
     }
-    row->remove = NewChatButton(StrL("Remove"), MkFunc0(RemoveChatSource, row));
-    row->remove->name = StrL("remove-pdf");
-    row->box->AddChild(row->remove);
     int dpi = DpiGetForHwnd(win->hwndAiChatBox);
     SetLayoutGaps(row->box, DpiScaleByDpi(dpi, kCtrlGapDip), DpiScaleByDpi(dpi, kCtrlRowGapDip));
     win->aiChatSourceList->AddChild(row->box);

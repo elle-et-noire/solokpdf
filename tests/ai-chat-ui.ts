@@ -160,6 +160,7 @@ export type ChatPdfOption = "path" | "page-no" | "text" | "image";
 
 export type ChatPdfRow = {
   name: VirtCtrlInfo;
+  bottom: number;
   // a hidden option (Path for Custom AI) is missing
   options: Partial<Record<ChatPdfOption, VirtCtrlInfo & { on: boolean }>>;
   remove?: VirtCtrlInfo;
@@ -169,15 +170,19 @@ export type ChatPdfRow = {
 export async function chatPdfRows(client: ControlClient, panel: number): Promise<ChatPdfRow[]> {
   const ctrls = (await client.virtTree()).filter((r) => r.hwnd === panel && r.rect.dx > 0 && r.rect.dy > 0);
   const names = ctrls.filter((r) => r.name === "pdf-name").sort((a, b) => a.rect.y - b.rect.y);
-  return names.map((name) => {
-    const cy = name.rect.y + (name.rect.dy >> 1);
-    const inRow = ctrls.filter((r) => r.rect.y <= cy && cy < r.rect.y + r.rect.dy);
+  return names.map((name, i) => {
+    // Page fields and toggles can wrap below their file name.
+    const bottom = names[i + 1]?.rect.y ?? Infinity;
+    const inRow = ctrls.filter(({ rect }) => {
+      const cy = rect.y + (rect.dy >> 1);
+      return name.rect.y <= cy && cy < bottom;
+    });
     const options: ChatPdfRow["options"] = {};
     for (const r of inRow) {
       const m = /^(path|page-no|text|image):(on|off)$/.exec(r.name);
       if (m) options[m[1] as ChatPdfOption] = { ...r, on: m[2] === "on" };
     }
-    return { name, options, remove: inRow.find((r) => r.name === "remove-pdf") };
+    return { name, bottom, options, remove: inRow.find((r) => r.name === "remove-pdf") };
   });
 }
 
@@ -240,15 +245,15 @@ export async function removeChatPdf(client: ControlClient, panel: number, n: num
 
 // the page range field of PDF n, shown while page numbers, text or images are on
 export async function chatPdfRange(client: ControlClient, panel: number, n: number): Promise<number> {
-  const { name } = await chatPdfRow(client, panel, n);
+  const { name, bottom } = await chatPdfRow(client, panel, n);
   const origin = clientToScreen(panel, 0, 0);
-  const cy = origin.y + name.rect.y + (name.rect.dy >> 1);
   let range = 0;
   enumChildWindows(panel, (hwnd) => {
     if (!isWindowVisible(hwnd) || getClassName(hwnd) !== "Edit" || getWindowLong(hwnd, GWL_STYLE) & ES_MULTILINE)
       return true;
     const r = getWindowRect(hwnd);
-    if (r.top <= cy && cy < r.bottom) range = hwnd;
+    const cy = ((r.top + r.bottom) >> 1) - origin.y;
+    if (name.rect.y <= cy && cy < bottom) range = hwnd;
     return !range;
   });
   assert.ok(range, `PDF row ${n} shows no page range`);

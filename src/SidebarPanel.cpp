@@ -701,6 +701,20 @@ void FocusSidebarPanel(SidebarPanel* p) {
     }
 }
 
+static void FitSidebarHeader(SidebarPanel* p, int width) {
+    auto* header = p->header;
+    int count = 0;
+    int freeDx = width;
+    for (auto& child : header->children) {
+        if (IsCollapsed(child.layout)) continue;
+        freeDx -= child.layout->MinIntrinsicWidth(Inf);
+        count++;
+    }
+    // Tighten only the gaps if that keeps the full-size buttons on one line.
+    int gap = header->rowGap;
+    header->colGap = count > 1 && freeDx >= 0 ? std::min(gap, freeDx / (count - 1)) : gap;
+}
+
 void LayoutSidebarPanel(SidebarPanel* p) {
     if (!p || !p->layout) {
         return;
@@ -710,6 +724,7 @@ void LayoutSidebarPanel(SidebarPanel* p) {
         return;
     }
     if (p->layout->lastBounds.dx != rc.dx || p->layout->lastBounds.dy != rc.dy) {
+        FitSidebarHeader(p, rc.dx);
         LayoutTreeToSize(p->hwnd, p->layout, {rc.dx, rc.dy}, &p->root);
         // a new layout drops the root's focus: the focused thumbnails keep it
         bool thumbsFocused = p->hosted && p->hosted == p->win->pageThumbs && GetFocus() == p->hwnd;
@@ -888,6 +903,20 @@ static void UpdateViewIcons(SidebarPanel* p, int dpi) {
         search->IsVisible() || p->kind == SidebarPanelKind::FavoritesTab ? Visibility::Visible : Visibility::Collapse);
 }
 
+struct SidebarHeader : Wrap {
+    VirtIconButton* search = nullptr;
+
+    void SetBounds(Rect bounds) override {
+        Wrap::SetBounds(bounds);
+        if (!search->IsVisible()) return;
+        // With extra document views, search can wrap past the flexible spacer.
+        Rect r = search->lastBounds;
+        if (r.y == bounds.y) return;
+        r.x = rtl ? bounds.x : bounds.Right() - r.dx;
+        search->SetBounds(r);
+    }
+};
+
 SidebarPanel* CreateSidebarPanel(MainWindow* win, SidebarPanelKind kind) {
     auto* p = new SidebarPanel();
     p->win = win;
@@ -902,7 +931,7 @@ SidebarPanel* CreateSidebarPanel(MainWindow* win, SidebarPanelKind kind) {
     p->hwnd = CreateWindowExW(0, WC_STATIC, L"", style, 0, 0, dx, 0, win->hwndFrame, nullptr, hmod, nullptr);
 
     // [B][T][F] ... [S]; the Favorites tab has only the search button
-    auto* header = new Wrap();
+    auto* header = new SidebarHeader();
     p->header = header;
     header->alignCross = CrossAxisAlign::CrossCenter;
     header->rtl = IsUIRtl();
@@ -921,6 +950,7 @@ SidebarPanel* CreateSidebarPanel(MainWindow* win, SidebarPanelKind kind) {
     p->headerStrut = new Spacer(0, 0);
     header->AddChild(p->headerStrut, 1);
     p->searchBtn = new VirtIconButton();
+    header->search = p->searchBtn;
     p->searchBtn->onClick = MkFunc1(OnSearchClick, p);
     header->AddChild(p->searchBtn);
 
