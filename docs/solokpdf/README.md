@@ -35,6 +35,7 @@ See the [reader UI audit](ux-audit.md) for the command, menu and settings invent
 The [Phase 5A measurements](performance-5a.md) cover startup, reading latency and memory use.
 [Phase 5B](performance-5b.md) compares tab close times and memory use before and after deferring PDFium cleanup.
 [Phase 5C](performance-5c.md) measures the first search highlight and Find Next while matches are being counted.
+[Phase 5D](performance-5d.md) separates UI waits from highlight latency when navigating or changing the query during counting.
 
 Current behavior and its limits are in [features.md](features.md) and
 [limitations.md](limitations.md). The last upstream merge incorporated
