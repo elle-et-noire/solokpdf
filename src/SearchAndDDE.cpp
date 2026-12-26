@@ -144,6 +144,10 @@ void OnFindBarTextChanged(MainWindow* win) {
         FindWindowRefreshResults(win); // empty the results list
         return;
     }
+    // Let the old scan wind down during the debounce delay.
+    if (win->findCountThread) {
+        CancelCount(win);
+    }
     size_t nChars = CbGetTextLen(win->findEdit);
     UINT delay = (UINT)FindDebounceDelayMs((int)nChars);
     // SetTimer with the same id replaces the previous timer, so each keystroke

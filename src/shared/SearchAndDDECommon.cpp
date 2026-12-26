@@ -461,7 +461,7 @@ Vec<FindMatch>* CloneMatchesRange(Vec<FindMatch>* matches, int from, int to) {
 // Rebuild the match-count / snippet list for the current term without starting
 // a new interactive Find Next (opening Find after -search must not skip a hit).
 void EnsureFindSnippets(MainWindow* win) {
-    if (!win || win->findThread) {
+    if (!win || win->findThread || win->findAfterCount.text) {
         return;
     }
     TempStr text = CurrentFindTermTemp(win);
@@ -1020,7 +1020,7 @@ void GoToFindMatch(MainWindow* win, int startPage, int startGlyph, int endPage, 
     // document from being searched - that only happens when the find window is
     // closed. Skip the join when idle so stepping through the floating results
     // list stays responsive.
-    if (win->findThread || win->findDebouncePending) {
+    if (win->findThread || win->findDebouncePending || win->findAfterCount.text) {
         CancelPendingFind(win);
         JoinFindThread(win, true);
     }
@@ -1057,8 +1057,9 @@ void GoToFindMatch(MainWindow* win, int startPage, int startGlyph, int endPage, 
 
 bool AbortFinding(MainWindow* win, bool hideMessage) {
     CancelPendingFind(win);
+    bool queued = len(win->findAfterCount.text) > 0;
     AbortCount(win);
-    return JoinFindThread(win, hideMessage);
+    return JoinFindThread(win, hideMessage) || queued;
 }
 
 // A command-line search can target a session-restored tab that is not loaded
@@ -1540,8 +1541,7 @@ void InvalidateFindForDocumentChange(MainWindow* win) {
     win->findCountEngine = nullptr;
     VecReset(win->findCountPositions);
     str::FreePtr(&win->findCountText);
-    // a count queued for the previous document
-    str::FreePtr(&win->findCountPendingText);
+    CancelCount(win);
     FindWindowDocChanged(win);
 
     if (!IsFindUIVisible(win)) {
@@ -1670,6 +1670,14 @@ static void CountEndTask(CountEndTaskData* d) {
         return; // superseded (or already joined by AbortCount)
     }
     win->findCountThread = nullptr;
+    if (win->findAfterCount.text) {
+        auto pending = win->findAfterCount;
+        win->findAfterCount = {};
+        auto dir = pending.backward ? TextSearch::Direction::Backward : TextSearch::Direction::Forward;
+        FindTextOnThread(win, dir, pending.text, pending.wasModified, pending.showProgress);
+        str::Free(pending.text);
+        return;
+    }
     if (win->findCountEpoch == ctd->epoch) {
         // not canceled: install the freshly built cache (steal text from ctd)
         str::FreePtr(&win->findCountText);
@@ -1974,14 +1982,15 @@ void CountThread(CountThreadData* d) {
     }
 }
 
-// cancel any running/pending count and wait for the worker to exit. The find
-// thread and the count thread must never use the engine's text extraction at
-// the same time (mupdf isn't safe for concurrent page access), so a find must
-// not start while a count is running. The wait is bounded: the worker checks
-// the epoch after every match, so it exits within one page's work.
-void AbortCount(MainWindow* win) {
+void CancelCount(MainWindow* win) {
     AtomicIntInc(&win->findCountEpoch);
     str::FreePtr(&win->findCountPendingText);
+    str::FreePtr(&win->findAfterCount.text);
+}
+
+// Closing or replacing a document still needs a synchronous stop.
+void AbortCount(MainWindow* win) {
+    CancelCount(win);
     if (win->findCountThread) {
 #if defined(SOLOKPDF_PDFIUM)
         i64 start = gForTesting ? TimeGet().QuadPart : 0;
@@ -2209,7 +2218,8 @@ void FindThread(FindThreadData* ftd) {
 // counting scan running: that one has its own TextSearch, so only callers that
 // mean to stop searching the document need AbortFinding()
 bool JoinFindThread(MainWindow* win, bool hideMessage) {
-    bool res = false;
+    bool res = len(win->findAfterCount.text) > 0;
+    str::FreePtr(&win->findAfterCount.text);
     if (win->findThread) {
         res = true;
         logf("JoinFindThread: setting win->findCancelled to true\n");
@@ -2236,6 +2246,13 @@ bool JoinFindThread(MainWindow* win, bool hideMessage) {
 // still pass true for the same text (restart after match-case toggle, etc.).
 void FindTextOnThread(MainWindow* win, TextSearch::Direction direction, Str text, bool wasModified, bool showProgress) {
     if (!win) {
+        return;
+    }
+    // Serialize engine access without blocking the UI. CountEndTask runs the latest request.
+    if (kHasThreads && win->findCountThread && !win->findThread && len(text) > 0) {
+        CancelPendingFind(win);
+        CancelCount(win);
+        win->findAfterCount = {str::Dup(text), direction == TextSearch::Direction::Backward, wasModified, showProgress};
         return;
     }
 #if defined(SOLOKPDF_PDFIUM)

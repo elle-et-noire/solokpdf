@@ -167,6 +167,7 @@ MainWindow::~MainWindow() {
     str::FreePtr(&findPageRangeText);
     str::FreePtr(&findCountRangeText);
     str::FreePtr(&findCountPendingText);
+    str::FreePtr(&findAfterCount.text);
     str::FreePtr(&browserFindTerm);
     ClearFindMatches(this);
 

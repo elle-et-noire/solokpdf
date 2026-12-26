@@ -744,6 +744,12 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
     // matches for findCountText are cached so prev/next is instant; a background
     // thread (re)builds the cache when the search term or match-case changes.
     ThreadHandle findCountThread = nullptr;
+    struct {
+        Str text;
+        bool backward = false;
+        bool wasModified = false;
+        bool showProgress = false;
+    } findAfterCount;
     AtomicInt findCountEpoch = 0;
     int findCountPage = 0;
     Str findCountText;

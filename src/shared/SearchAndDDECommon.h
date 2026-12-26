@@ -72,6 +72,7 @@ void HighlightRestoredFindTerm(MainWindow* win);
 
 // implemented by each app
 void CancelPendingFind(MainWindow* win);
+void CancelCount(MainWindow* win);
 void AbortCount(MainWindow* win);
 bool JoinFindThread(MainWindow* win, bool hideMessage);
 
