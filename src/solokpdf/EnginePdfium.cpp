@@ -2184,7 +2184,9 @@ class EnginePdfium : public EngineBase {
         AtomicBoolSet(&pageTimerClosing, true);
         StopIdleTimer(pageTimer);
         StopIdleTimer(probeTimer);
+        profile.Mark(StrL("timers"));
         ScopedMutex lock(&gPdfiumLock);
+        profile.Mark(StrL("lock"));
         if (profile.enabled) {
             logf("PDFium MuPDF-route tiles: probe=%d opened=%d\n", AtomicIntGet(&probeTiles),
                  AtomicIntGet(&openedTiles));
@@ -2193,7 +2195,9 @@ class EnginePdfium : public EngineBase {
         }
         // before the form environment: closing a page with a form view uses it
         CloseCachedPages();
+        profile.Mark(StrL("pages"));
         CloseThemeDocuments();
+        profile.Mark(StrL("themes"));
         if (!tocFromEditor) {
             DestroyTocTree(toc);
         }
@@ -2212,6 +2216,7 @@ class EnginePdfium : public EngineBase {
         for (auto* dest : namedDests) {
             delete dest;
         }
+        profile.Mark(StrL("metadata"));
         if (form) {
             gPdfium.FPDFDOC_ExitFormFillEnvironment(form);
         }
@@ -2220,6 +2225,7 @@ class EnginePdfium : public EngineBase {
         }
         profile.Mark(StrL("document"));
         DeletePdfRenderProbe(renderProbe);
+        profile.Mark(StrL("probe"));
         if (file != INVALID_HANDLE_VALUE) {
             CloseHandle(file);
         }

@@ -10,6 +10,10 @@ on:
         options:
           - tabs
           - reading
+      profile:
+        description: "Repeat with tab close and PDFium diagnostics"
+        type: boolean
+        default: false
 
 concurrency:
   group: solokpdf-tab-performance
@@ -53,6 +57,14 @@ jobs:
           SUMATRA_TEST_EXE: ${{ github.workspace }}\out\solokpdf-portable\SolokPDF.exe
           TAB_PERF_SCENARIO: ${{ inputs.scenario }}
         run: bun experiments/pdfium/tab-performance.ts out/solokpdf-portable/SolokPDF.exe out/solok-perf/tabs $env:TAB_PERF_SCENARIO
+      - name: Profile tab close
+        if: inputs.profile
+        timeout-minutes: 12
+        env:
+          SUMATRA_TEST_EXE: ${{ github.workspace }}\out\solokpdf-portable\SolokPDF.exe
+          TAB_PERF_SCENARIO: ${{ inputs.scenario }}
+          SOLOKPDF_PROFILE: "1"
+        run: bun experiments/pdfium/tab-performance.ts out/solokpdf-portable/SolokPDF.exe out/solok-perf/tabs/profile $env:TAB_PERF_SCENARIO
       - name: Publish measurements to Summary
         if: always()
         shell: pwsh
@@ -79,5 +91,7 @@ jobs:
             out/solok-perf/tabs/summary.md
             out/solok-perf/tabs/app.log
             out/solok-perf/tabs/fixtures/manifest.json
+            out/solok-perf/tabs/profile/app.log
+            out/solok-perf/tabs/profile/results.json
           if-no-files-found: warn
           retention-days: 30

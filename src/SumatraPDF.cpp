@@ -5893,6 +5893,14 @@ void CloseTab(WindowTab* tab, bool quitIfLast) {
     if (!tab) {
         return;
     }
+    static const bool profile = gForTesting && str::Eq(GetEnvVariableTemp(StrL("SOLOKPDF_PROFILE")), StrL("1"));
+    auto start = profile ? TimeGet() : TimeStamp{};
+    auto mark = [&](Str phase) {
+        if (profile) {
+            logf("CloseTab profile: %s=%.3f ms\n", phase, TimeSinceInMs(start));
+            start = TimeGet();
+        }
+    };
     MainWindow* win = tab->win;
     if (!TabStillInWindow(win, tab)) {
         return;
@@ -5955,9 +5963,11 @@ void CloseTab(WindowTab* tab, bool quitIfLast) {
     // closing a Home tab isn't "the last document is gone": see below
     bool closedHome = tab->IsAboutTab();
     int tabCount = win->TabCount();
+    mark(StrL("prepare"));
     if (tabCount == 1 || (tabCount == 0 && quitIfLast)) {
         if (CanCloseWindow(win)) {
             CloseWindow(win, quitIfLast, false);
+            mark(StrL("last"));
             return;
         }
     } else {
@@ -5968,6 +5978,7 @@ void CloseTab(WindowTab* tab, bool quitIfLast) {
             return;
         }
         RemoveTab(tab);
+        mark(StrL("remove"));
         // RemoveTab -> LoadModelIntoTab can pump messages, potentially destroying win
         // and its cbHandler. Since tab was already removed from win's tab list,
         // ~MainWindow won't delete it, so we must delete it here.
@@ -5980,6 +5991,7 @@ void CloseTab(WindowTab* tab, bool quitIfLast) {
             return;
         }
         delete tab;
+        mark(StrL("delete"));
     }
 
     if (!IsMainWindowValid(win)) {
