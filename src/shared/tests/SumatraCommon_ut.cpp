@@ -109,8 +109,8 @@ void OpenDdeCmdTest() {
 
     utassert(!ParseOpenDdeCmd(StrL("[Search(\"x\",\"y\")]")).parsed);
 
-    utassert(FindDebounceDelayMs(0) == 1000);
-    utassert(FindDebounceDelayMs(2) == 1000);
+    utassert(FindDebounceDelayMs(0) == 600);
+    utassert(FindDebounceDelayMs(2) == 600);
     utassert(FindDebounceDelayMs(3) == 200);
 
     TempStr page = ForwardSearchFailTextTemp(PDFSYNCERR_INVALID_PAGE_NUMBER, StrL("a.tex"), 12, 7);

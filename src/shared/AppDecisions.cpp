@@ -66,7 +66,7 @@ int ApplyOpenNewWindow(int newWindow, int inCurrentTab) {
 // Short terms (1-2 chars) match a lot, so wait longer (issue #4626).
 int FindDebounceDelayMs(int nChars) {
     constexpr int kFindDebounceDelayMs = 200;
-    constexpr int kFindDebounceShortDelayMs = 1000;
+    constexpr int kFindDebounceShortDelayMs = 600;
     return nChars <= 2 ? kFindDebounceShortDelayMs : kFindDebounceDelayMs;
 }
 

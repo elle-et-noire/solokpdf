@@ -158,6 +158,13 @@ void OnFindBarTextChanged(MainWindow* win) {
 
 // fired by the debounce WM_TIMER on hwndFrame: runs the deferred search
 void FindDebounceTimerFired(MainWindow* win) {
+    // Leave the repeating timer armed so canceling IME conversion still searches the original text.
+    if (win->findDebouncePending && win->findEdit) {
+        HWND edit = CbEditHwnd(win->findEdit);
+        if (edit && edit == GetFocus() && HwndImeComposing(edit)) {
+            return;
+        }
+    }
     KillTimer(win->hwndFrame, kFindDebounceTimerId);
     if (!win->findDebouncePending) {
         return;
