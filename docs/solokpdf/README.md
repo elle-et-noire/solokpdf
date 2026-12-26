@@ -32,6 +32,7 @@ are outside the current scope.
 ## Status
 
 See the [reader UI audit](ux-audit.md) for the command, menu and settings inventories and the changes to the default layout.
+The [Phase 5A measurements](performance-5a.md) cover startup, reading latency and memory use.
 
 Current behavior and its limits are in [features.md](features.md) and
 [limitations.md](limitations.md). The last upstream merge incorporated

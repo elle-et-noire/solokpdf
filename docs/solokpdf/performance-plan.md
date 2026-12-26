@@ -101,6 +101,6 @@ DOM と入力欄の確認は要求 10 ms 間隔。表示済みかつ有効な入
 
 比較専用の入力・実装とその通信遮断は現行ツリーから廃止した。現行の手動ワークフローでは `scenario=startup` でプロバイダー別の初回表示、`scenario=attachments` で添付・送信・停止を計測できる。A/B の比較条件と手順は当時の実装を参照する。 [当時のワークフロー](https://github.com/elle-et-noire/solokpdf/blob/870b345b58fec4ad2e0cfb928ca46db12ea4381e/.github/workflows/solokpdf-chat-perf.yml) · [当時の計測コード](https://github.com/elle-et-noire/solokpdf/blob/870b345b58fec4ad2e0cfb928ca46db12ea4381e/experiments/pdfium/chat-startup-performance.ts) · [当時の通信制限](https://github.com/elle-et-noire/solokpdf/blob/870b345b58fec4ad2e0cfb928ca46db12ea4381e/experiments/pdfium/chat-host-guard.ps1)
 
-### 起動計測の修正候補
+### 起動計測の実行ファイル
 
-別件として、起動計測の `--exe` は各スクリプトの引数であり、共通ヘルパーはモジュール読込時に `-exe` または `SUMATRA_TEST_EXE` で実行ファイルを判定する。起動計測のステップでも Bun 起動前に Release 版を指定し、製品名とフレームクラスを事前確認する候補を残す。 [起動計測ワークフロー](../../.github/workflows/solokpdf-perf.yml) · [共通の実行ファイル判定](../../tests/util.ts#L74)
+[共通ヘルパー](../../tests/util.ts#L74)は各スクリプトが `--exe` を読む前に実行ファイルから製品名とフレームクラスを決める。2026-12-27 の [Phase 5A](performance-5a.md) から、[起動計測ワークフロー](../../.github/workflows/solokpdf-perf.yml)は Bun 起動前に `SUMATRA_TEST_EXE` を設定し、同じ Release 版のパスを `--exe` に渡す。
