@@ -15,7 +15,8 @@ import {
   systemMemory,
 } from "../../tests/winapi.ts";
 
-export const sampleMs = 200;
+// Fit eight CPU intervals in the one-second settle period even on fast launches.
+export const sampleMs = 100;
 const mib = 1048576;
 const ddeOpen = 0x44646557;
 export const policy = {
@@ -156,7 +157,7 @@ async function main() {
           ci: !!values.ci,
           status,
           conditions:
-            "Same Release executable and DLLs; fresh isolated settings; one PDF opened from an empty window; 900x1000, 100% zoom; warm OS file cache; application PDBs hidden. Open time ends at render idle, then 1000ms settle and close. Independent Bun process monitors host and target CPU/memory at 200ms. Background includes harness and OS. These are warm document-open timings, not process startup or first paint.",
+            `Same Release executable and DLLs; fresh isolated settings; one PDF opened from an empty window; 900x1000, 100% zoom; warm OS file cache; application PDBs hidden. Open time ends at render idle, then 1000ms settle and close. Independent Bun process monitors host and target CPU/memory at ${sampleMs}ms. Background includes harness and OS. These are warm document-open timings, not process startup or first paint.`,
           gates,
           rows,
           pairs,
