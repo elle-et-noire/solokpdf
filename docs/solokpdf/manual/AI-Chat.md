@@ -18,7 +18,7 @@ A conversation stays open while you switch or close PDF tabs, and works from Hom
 
 ## Pick a provider and model
 
-Choose the provider at the top of the panel; the model button opens the model list.
+Choose the provider at the top of the panel and the model below the question field. To adjust how much reasoning the model uses, open the gear menu (**Chat options**) and choose **Reasoning effort**. A check mark shows the current level. The gear appears only when there are options to show.
 
 ### OpenAI Codex
 

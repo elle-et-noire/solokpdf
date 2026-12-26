@@ -576,14 +576,27 @@ constexpr int kChatTranscriptDip = 80;
 constexpr int kShortTranscriptDip = 24;
 constexpr int kChatInputLines = 3;
 
+enum class ChatPlacement {
+    Hidden,
+    Inline,
+    Menu
+};
+
 struct ChatChoice {
     DropDown* combo;
     Str label;
-    bool available;
+    ChatPlacement placement;
 };
 
 struct ChatChoices {
     ChatChoice rows[3];
+
+    bool HasMenu() const {
+        for (const auto& choice : rows) {
+            if (choice.placement == ChatPlacement::Menu) return true;
+        }
+        return false;
+    }
 };
 
 static Pixmap* ApprovalIcon(int dx, Color ink) {
@@ -630,15 +643,23 @@ struct ChatActions : Wrap {
     }
 };
 
-static ChatChoices OptionalChatChoices(MainWindow* win) {
+static ChatChoices OptionalChatChoices(MainWindow* win, ChatDensity density) {
     auto* chat = CurrentChat(win);
     auto* p = CurrentProvider(win);
-    bool codex = p && p->backend == AIChatBackend::Codex;
+    bool codex = chat && p && p->backend == AIChatBackend::Codex;
+    auto permissions = density == ChatDensity::Compact ? ChatPlacement::Menu : ChatPlacement::Inline;
+    auto effort = [](DropDown* combo) { return len(combo->items) > 1 ? ChatPlacement::Menu : ChatPlacement::Hidden; };
+    auto option = ChatPlacement::Hidden;
+    if (codex) {
+        option = permissions;
+    } else if (chat && p && p->backend != AIChatBackend::CustomAPI) {
+        option = effort(win->aiChatOptionCombo);
+    }
     return {{
-        {win->aiChatEffortCombo, Tr("Reasoning effort"), chat && codex},
-        {win->aiChatOptionCombo, codex ? Tr("Sandbox") : Tr("Reasoning effort"),
-         chat && p && p->backend != AIChatBackend::CustomAPI},
-        {win->aiChatApprovalCombo, Tr("Approval"), chat && HasChatApproval(p)},
+        {win->aiChatEffortCombo, Tr("Reasoning effort"),
+         codex ? effort(win->aiChatEffortCombo) : ChatPlacement::Hidden},
+        {win->aiChatOptionCombo, codex ? Tr("Sandbox") : Tr("Reasoning effort"), option},
+        {win->aiChatApprovalCombo, Tr("Approval"), chat && HasChatApproval(p) ? permissions : ChatPlacement::Hidden},
     }};
 }
 
@@ -649,7 +670,7 @@ static int ChatPdfCount(MainWindow* win) {
 
 static int ChatControlsDy(MainWindow* win, int dx, ChatDensity density) {
     bool compact = density == ChatDensity::Compact;
-    auto choices = OptionalChatChoices(win);
+    auto choices = OptionalChatChoices(win, density);
     ILayout* controls[] = {choices.rows[0].combo, choices.rows[1].combo, choices.rows[2].combo, win->aiChatMore,
                            win->aiChatSourceScroll};
     Visibility before[dimof(controls)];
@@ -669,12 +690,12 @@ static int ChatControlsDy(MainWindow* win, int dx, ChatDensity density) {
     };
 
     // Measure the candidate layout without changing any HWND's visibility or focus.
-    bool more = ChatPdfCount(win) > 0;
+    bool more = choices.HasMenu() || (compact && ChatPdfCount(win) > 0);
     for (const auto& choice : choices.rows) {
-        more |= choice.available;
-        choice.combo->visibility = !compact && choice.available ? Visibility::Visible : Visibility::Collapse;
+        choice.combo->visibility =
+            choice.placement == ChatPlacement::Inline ? Visibility::Visible : Visibility::Collapse;
     }
-    win->aiChatMore->visibility = compact && more ? Visibility::Visible : Visibility::Collapse;
+    win->aiChatMore->visibility = more ? Visibility::Visible : Visibility::Collapse;
     sources->visibility = !compact && ChatPdfCount(win) > 0 ? Visibility::Visible : Visibility::Collapse;
     auto* layout = (Padding*)win->aiChatLayout;
     const auto& pad = layout->insets;
@@ -692,22 +713,22 @@ static void FitChatControls(MainWindow* win, Rect rc) {
     bool compact = win->aiChatCompact;
     int pdfs = ChatPdfCount(win);
     if (!compact || !pdfs) win->aiChatReviewSources = false;
-    auto choices = OptionalChatChoices(win);
-    bool more = pdfs > 0;
+    auto choices = OptionalChatChoices(win, compact ? ChatDensity::Compact : ChatDensity::Regular);
+    bool more = choices.HasMenu() || (compact && pdfs > 0);
     int keptDy = 0;
     for (const auto& choice : choices.rows) {
-        more |= choice.available;
-        bool keepFocus = compact && (choice.combo->IsFocused() || CbIsDropped(choice.combo));
-        choice.combo->SetIsVisible(choice.available && (!compact || keepFocus));
-        if (keepFocus && choice.available) keptDy = std::max(keptDy, choice.combo->GetIdealSize().dy);
+        bool keepFocus =
+            choice.placement == ChatPlacement::Menu && (choice.combo->IsFocused() || CbIsDropped(choice.combo));
+        choice.combo->SetIsVisible(choice.placement == ChatPlacement::Inline || keepFocus);
+        if (keepFocus) keptDy = std::max(keptDy, choice.combo->GetIdealSize().dy);
     }
-    if ((!compact || !more) && AIChatVirtFocus(win) == win->aiChatMore) {
+    if (!more && AIChatVirtFocus(win) == win->aiChatMore) {
         HwndMoveFocus(win->hwndAiChatBox, win->aiChatInput->hwnd);
     }
-    win->aiChatMore->SetIsVisible(compact && more);
-    if (compact && more) {
+    win->aiChatMore->SetIsVisible(more);
+    if (more) {
         Str noun = pdfs == 1 ? StrL("PDF attachment") : StrL("PDF attachments");
-        Str tip = pdfs ? fmt("Chat options · %d %s", pdfs, noun) : StrL("Chat options");
+        Str tip = compact && pdfs ? fmt("Chat options · %d %s", pdfs, noun) : Tr("Chat options");
         if (!str::Eq(tip, win->aiChatMore->UiaName())) {
             win->aiChatMore->SetUiaName(tip);
             win->aiChatMore->SetTooltip(tip);
@@ -975,6 +996,8 @@ static VirtIconButton* NewChatButton(Str label, const VirtMouseHandler& onClick)
 }
 
 constexpr Str kChatSessionMenu = StrL("conversation-actions");
+constexpr const char* kChatOptionsIcon =
+    R"(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M10 2h4l.6 2.7 2.1 1.2 2.6-.8 2 3.5-2 1.9v3l2 1.9-2 3.5-2.6-.8-2.1 1.2L14 22h-4l-.6-2.7-2.1-1.2-2.6.8-2-3.5 2-1.9v-3l-2-1.9 2-3.5 2.6.8 2.1-1.2Z"/><circle cx="12" cy="12" r="3.5"/></svg>)";
 constexpr const char* kChatSaveNameIcon =
     R"(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg>)";
 constexpr Str kChatAddPdf = StrL("Add PDF");
@@ -1045,7 +1068,7 @@ static void UpdateChatIcons(MainWindow* win) {
     bool send = str::Eq(win->aiChatActionBtn->name, StrL("Send"));
     StyleChatButton(win->aiChatActionBtn, send ? gIconArrowUp : kChatStopIcon);
     StyleChatButton(win->aiChatAddSource, gIconPlus);
-    StyleChatButton(win->aiChatMore, gIconMenu);
+    StyleChatButton(win->aiChatMore, kChatOptionsIcon);
     for (auto* row : win->aiChatSourceRows) StyleChatSourceRow(row);
     PlaceSendInInput(win);
 }
@@ -1528,10 +1551,6 @@ static int ChatOption(AIChatProvider* p) {
 static void OnChatSandboxChange(MainWindow* win) {
     AIChatProvider* p = CurrentProvider(win);
     if (!p || CbIsDropped(win->aiChatOptionCombo)) return;
-    if (p->backend != AIChatBackend::Codex) {
-        LayoutAIChatBox(win);
-        return;
-    }
     int selected = CbGetCurrentSelection(win->aiChatOptionCombo);
     if (selected < 0 || selected == ChatOption(p)) return;
     p->SetOption(selected);
@@ -1940,7 +1959,7 @@ static void ShowChatOptions(MainWindow* win) {
     constexpr int kReviewPdfs = 1;
     constexpr int kFirstChoice = 2;
     int pdfs = ChatPdfCount(win);
-    if (pdfs) {
+    if (win->aiChatCompact && pdfs) {
         Str label = fmt("PDF attachments (%d)", pdfs);
         UINT flags = MF_STRING | (win->aiChatSourceScroll->IsVisible() ? MF_CHECKED : MF_UNCHECKED);
         AppendMenuW(menu, flags, kReviewPdfs, ToWStrTemp(label).s);
@@ -1951,9 +1970,9 @@ static void ShowChatOptions(MainWindow* win) {
     };
     Vec<Pick> picks;
     StrVec labels;
-    auto choices = OptionalChatChoices(win);
+    auto choices = OptionalChatChoices(win, win->aiChatCompact ? ChatDensity::Compact : ChatDensity::Regular);
     for (const auto& choice : choices.rows) {
-        if (!choice.available || len(choice.combo->items) == 0) continue;
+        if (choice.placement != ChatPlacement::Menu || len(choice.combo->items) == 0) continue;
         HMENU items = CreatePopupMenu();
         if (!items) continue;
         int selected = CbGetCurrentSelection(choice.combo);
@@ -1968,8 +1987,9 @@ static void ShowChatOptions(MainWindow* win) {
         AppendMenuW(menu, flags, (UINT_PTR)items, ToWStrTemp(choice.label).s);
     }
     int cmd = TrackChatMenu(win, win->aiChatMore, menu);
-    if (!cmd || !win->aiChatCompact) return;
+    if (!cmd) return;
     if (cmd == kReviewPdfs) {
+        if (!win->aiChatCompact) return;
         win->aiChatReviewSources = !win->aiChatSourceScroll->IsVisible();
         LayoutAIChatBox(win);
         return;
@@ -5324,10 +5344,10 @@ static void CreateAIChatPanel(MainWindow* win, int providerId) {
         }
         actions->AddChild(win->aiChatAddSource);
         actions->AddChild(win->aiChatModelCombo);
-        actions->AddChild(win->aiChatMore);
         actions->AddChild(win->aiChatEffortCombo);
         actions->AddChild(win->aiChatOptionCombo);
         actions->AddChild(win->aiChatApprovalCombo);
+        actions->AddChild(win->aiChatMore);
         actions->AddChild(win->aiChatPermissionNotice);
         vbox->AddChild(actions);
         // StyleChatControls() sets the room to the panel's edges
