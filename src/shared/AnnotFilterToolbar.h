@@ -27,7 +27,6 @@ TempStr AnnotFilterToolbarStateTemp(MainWindow*);
 
 #if !defined(SUMATRA_NG)
 // the Annotations sidebar view (ADR-038)
-struct Edit;
 struct ILayout;
 struct VirtCtrl;
 struct WindowTab;
@@ -38,7 +37,8 @@ TempStr AnnotationExcerptTemp(WindowTab*, Annotation*);
 void CreateAnnotsView(MainWindow*);
 ILayout* AnnotsViewLayout(MainWindow*);
 VirtCtrl* AnnotsListView(MainWindow*);
-Edit* AnnotsSearchEdit(MainWindow*);
+bool AnnotsSearchShown(MainWindow*);
+void ToggleAnnotsSearch(MainWindow*);
 bool AnnotsViewAvailable(WindowTab*);
 void AnnotsViewColorsAndDpi(MainWindow*, int dpi);
 void UpdateAnnotsView(MainWindow*, bool shown);

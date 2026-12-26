@@ -13,15 +13,14 @@ import { APP_NAME, assemblePdf, cmdId, runStandalone, SLOW_BUILD_FACTOR, tmpPath
 import {
   captureWindowToPng,
   clientToScreen,
-  enumChildWindows,
   getClassName,
   getClientRect,
   getFocusedHwnd,
   getMenuItemCount,
   getMenuItemId,
   getMenuItemText,
+  getParentWindow,
   getPopupMenuHandle,
-  isWindowVisible,
   sendMessage,
   sendText,
   sleep,
@@ -298,16 +297,6 @@ export async function testit(): Promise<void> {
       throw new Error("annot-filter-toolbar: no toolbar");
     }
     captureWindowToPng(toolbar, join(dir, "toolbar.png"));
-    let nEdits = 0;
-    enumChildWindows(toolbar, (hwnd) => {
-      if (getClassName(hwnd) === "Edit" && isWindowVisible(hwnd)) {
-        nEdits++;
-      }
-      return true;
-    });
-    if (nEdits > 1) {
-      throw new Error(`annot-filter-toolbar: toolbar still has a filter box (${nEdits} edits)`);
-    }
     if ((await waitFilter(client, () => true)).visible) {
       throw new Error("annot-filter-toolbar: annotation list opened without being asked for");
     }
@@ -317,6 +306,9 @@ export async function testit(): Promise<void> {
     let st = await waitFilter(client, (s) => s.visible && s.nAll >= 2 && s.search !== 0, 8000);
     const panel = st.panel;
     const edit = st.search;
+    if (getParentWindow(edit) !== panel) {
+      throw new Error("annot-filter-toolbar: search field is outside the Annotations sidebar");
+    }
     const editRc = getClientRect(edit);
     await clickAt(edit, Math.floor(editRc.right / 2), Math.floor(editRc.bottom / 2), 200);
 

@@ -50,16 +50,20 @@ The Annotations view lists every annotation as a card, in reading order: its col
 
 Cards appear as their pages are indexed. You can search the cards already shown, choose **Stop annotation scan**, or continue with **Resume annotation scan**.
 
-- Open it with **Tools → Annotations → Find Annotation** or its view icon.
+- Click the Annotations icon to browse the cards. **Tools → Annotations → Find Annotation** opens the list with the search field focused.
 - Click a card to go to the annotation and select it.
 - Click the comment, or press `F2`, to edit it in place. `Enter` commits, `Shift + Enter` adds a line, `Esc` reverts.
 - `Delete` removes the selected cards. Right-click for **Go to Annotation Page** and **Copy Marked Text**.
 - **Copy as Markdown** copies the selected cards with their marked text, comments, and page links. Paste the result into your notes app.
-- **Compact Annotation Cards** in **Settings → Toolbar and sidebar** shows a one-line quote and comment on unselected cards. Select a card to see more.
+- Right-click the sidebar header and choose **Compact Annotation Cards** to show a one-line quote and comment on unselected cards. Select a card to see more. The same option is in **Settings → Toolbar and sidebar**.
 
 ## Filter annotations
 
-Type in the view's search box to filter by comment or marked text. With two or more colors, the color dots filter by color. The box also takes conditions:
+Click the magnifier at the top right to search comments and marked text. If the annotations use two or more colors, click the dots to filter by color.
+
+In the search field, press `Esc` to clear both filters, then `Esc` again to close the field. Clicking the magnifier again clears and closes both filters.
+
+You can also enter conditions in the search field.
 
 | Filter         | Keeps                                              |
 | -------------- | -------------------------------------------------- |

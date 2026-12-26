@@ -156,9 +156,6 @@ static int ViewControls(MainWindow* win, SidebarView v, ControlBase* out[2]) {
             out[0] = win->favFilterEdit;
             out[1] = win->favTreeView;
             return 2;
-        case SidebarView::Annotations:
-            out[0] = AnnotsSearchEdit(win);
-            return out[0] ? 1 : 0;
         default:
             return 0;
     }
@@ -435,10 +432,16 @@ static void OnAnnotationsClick(SidebarPanel* p, VirtMouseEvent*) {
 static bool ShowsSearchBtn(SidebarPanel* p) {
     MainWindow* win = p->win;
     if (!p->hosted || p->hosted != ViewLayout(win, p->view)) return false;
-    return p->view == SidebarView::Favorites || (p->view == SidebarView::Bookmarks && win->tocLoaded);
+    return p->view == SidebarView::Favorites || p->view == SidebarView::Annotations ||
+           (p->view == SidebarView::Bookmarks && win->tocLoaded);
 }
 
 static void UpdateSearchTooltip(SidebarPanel* p) {
+    if (p->view == SidebarView::Annotations) {
+        Str label = str::Eq(trans::GetCurrentLangCode(), StrL("ja")) ? StrL("注釈を検索") : Tr("Search annotations");
+        SetViewTooltip(p->searchBtn, label, CmdFindAnnotation);
+        return;
+    }
     bool favorites = p->view == SidebarView::Favorites;
     SetViewTooltip(p->searchBtn, favorites ? Tr("Search Favorites") : Tr("Search Outline"),
                    favorites ? 0 : CmdToggleOutlineSearch);
@@ -534,6 +537,10 @@ void ToggleOutlineSearch(MainWindow* win) {
 }
 
 static void OnSearchClick(SidebarPanel* p, VirtMouseEvent*) {
+    if (p->view == SidebarView::Annotations) {
+        ToggleAnnotsSearch(p->win);
+        return;
+    }
     if (p->view == SidebarView::Favorites) {
         ToggleFavoritesSearch(p->win);
         return;
@@ -545,6 +552,7 @@ enum SidebarMenuItem {
     kSidebarFirstView = 10,
     kSidebarThumbnailsFallback = kSidebarFirstView + kSidebarViewCount,
     kSidebarResetLayers,
+    kSidebarCompactCards,
 };
 
 static void AppendSidebarSettings(SidebarPanel* p, HMENU menu) {
@@ -566,6 +574,12 @@ static void AppendSidebarSettings(SidebarPanel* p, HMENU menu) {
                                                                      : Tr("Show Thumbnails Without Outline");
         MenuAppendString(menu, label, kSidebarThumbnailsFallback);
         MenuSetChecked(menu, kSidebarThumbnailsFallback, gSettings->showThumbnailsIfNoToc);
+    }
+    if (PanelHostsAnnots(p)) {
+        Str label = str::Eq(trans::GetCurrentLangCode(), StrL("ja")) ? StrL("注釈カードをコンパクトに表示")
+                                                                     : Tr("Compact Annotation Cards");
+        MenuAppendString(menu, label, kSidebarCompactCards);
+        MenuSetChecked(menu, kSidebarCompactCards, gSettings->compactAnnotationCards);
     }
     if (p->view == SidebarView::Favorites) {
         MenuAppendString(menu, Tr("Sort By Name"), CmdToggleFavoritesSort);
@@ -620,6 +634,8 @@ static void ShowSidebarHeaderMenu(SidebarPanel* p, Point screen) {
         ToggleSettingsBool(&gSettings->showThumbnailsIfNoToc);
     } else if (cmd == kSidebarResetLayers) {
         ResetLayerVisibility(win);
+    } else if (cmd == kSidebarCompactCards) {
+        ToggleSettingsBool(&gSettings->compactAnnotationCards);
     } else {
         SendMessageW(frame, WM_COMMAND, cmd, 0);
     }
@@ -860,7 +876,11 @@ static void UpdateViewIcons(SidebarPanel* p, int dpi) {
     VirtIconButton* search = p->searchBtn;
     StyleReaderIcon(search, Str(gIconSearch), ReaderIconRole::Action, dpi, bg);
     search->isToggle = true;
-    search->SetSelected(p->view == SidebarView::Favorites ? p->win->favSearchShown : p->win->tocSearchShown);
+    bool selected = p->view == SidebarView::Favorites ? p->win->favSearchShown : p->win->tocSearchShown;
+    if (p->view == SidebarView::Annotations) {
+        selected = AnnotsSearchShown(p->win);
+    }
+    search->SetSelected(selected);
     search->SetIsVisible(ShowsSearchBtn(p));
     search->Invalidate();
     p->headerStrut->dy = DpiScaleByDpi(dpi, kReaderTargetDip);

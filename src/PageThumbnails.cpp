@@ -41,8 +41,6 @@ constexpr int kThumbnailGap = 16;
 constexpr int kThumbnailPadding = 16;
 constexpr int kThumbnailSelectionGap = 4;
 constexpr int kThumbnailSelectionWidth = 2;
-// leave room for the selected ring at the sidebar edges
-constexpr int kThumbnailSidebarPadding = 8;
 constexpr int kThumbnailMaxCols = 6;
 constexpr int kThumbnailRenderScreens = 1;
 constexpr int kThumbnailKeepScreens = 2;
@@ -436,7 +434,7 @@ void PageThumbnailsCtrl::SetTab(WindowTab* newTab) {
     gap = DpiScaleByDpi(dpi, kThumbnailGap);
     rowGap = gap;
     itemDy = thumbDy + gap;
-    int pad = host == ThumbnailsHost::Sidebar ? kThumbnailSidebarPadding : kThumbnailPadding;
+    int pad = host == ThumbnailsHost::Sidebar ? kSidebarPadX : kThumbnailPadding;
     padding = DpiScaledInsets(pad, pad);
 
     dm = tab ? tab->AsFixed() : nullptr;
@@ -516,8 +514,9 @@ void PageThumbnailsCtrl::SetBounds(Rect r) {
         rowGap = std::max(gap, freeDy / (visibleRows + 1));
     }
     itemDy = thumbDy + rowGap;
-    padding.top = rowGap;
     padding.bottom = DpiScaleByDpi(dpi, kThumbnailSelectionGap + kThumbnailSelectionWidth);
+    // Align the outside of the current page's frame with the Outline.
+    padding.top = host == ThumbnailsHost::Sidebar ? DpiScaleByDpi(dpi, kSidebarPadY) + padding.bottom : rowGap;
 
     VirtListBox::SetBounds(r);
     EnsureVisible((selectedPage - 1) / cols);
@@ -604,8 +603,11 @@ void PageThumbnailsCtrl::DrawRow(DrawItemEvent* ev) {
         }
         Rect box{boxX, boxY, boxDx, boxDy};
         // a pill: half the height rounds the short sides into semicircles
-        ev->gfx->FillRoundedRect(box, boxDy / 2, ThemeWindowBackgroundColor());
-        ev->gfx->DrawText(label, box, gfxTextCenter | gfxTextVCenter, font, ThemeWindowTextColor());
+        bool selected = host == ThumbnailsHost::Sidebar && isCurrent;
+        Color bg = selected ? ThemeSelectionBg(listBg) : ThemeWindowBackgroundColor();
+        Color text = selected ? ThemeSelectionText(bg, ThemeWindowTextColor()) : ThemeWindowTextColor();
+        ev->gfx->FillRoundedRect(box, boxDy / 2, bg);
+        ev->gfx->DrawText(label, box, gfxTextCenter | gfxTextVCenter, font, text);
     }
 }
 

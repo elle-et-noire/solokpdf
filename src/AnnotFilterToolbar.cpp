@@ -2,8 +2,7 @@
    License: GPLv3 */
 
 // The Annotations sidebar view (ADR-038): a card per annotation in reading
-// order, under a search box and the colors the document uses. It replaced the
-// floating Annotations window.
+// order, with search and color filters on request.
 //
 //   [Search annotations     ]
 //   (o) (o) (o)                  colors in use; picked ones filter the cards
@@ -152,6 +151,7 @@ struct AnnotColorDots : VirtCtrl {
 
 struct AnnotFilterToolbar : AnnotFilterToolbarBase {
     Edit* searchEdit = nullptr;
+    ILayout* searchRow = nullptr;
     AnnotColorDots* dots = nullptr;
     VirtButton* scanButton = nullptr;
     ILayout* scanRow = nullptr;
@@ -160,6 +160,7 @@ struct AnnotFilterToolbar : AnnotFilterToolbarBase {
     ILayout* dotsRow = nullptr;
     VBox* layout = nullptr;
     AnnotListFilter filter;
+    bool filterChanged = false;
     // parallel to annotations, and to visibleAnnots
     Vec<AnnotCard*> cards;
     Vec<AnnotCard*> visibleCards;
@@ -454,6 +455,22 @@ static void ReloadCards(AnnotFilterToolbar* f, ListViewport viewport) {
     ApplyFilter(f, viewport);
 }
 
+bool AnnotsSearchShown(MainWindow* win) {
+    auto* f = win->annotFilterToolbar;
+    return f && f->searchRow->GetVisibility() == Visibility::Visible;
+}
+
+static bool UpdateDotsVisibility(AnnotFilterToolbar* f) {
+    bool show = f->list->IsVisible() && AnnotsSearchShown(f->win) && len(f->dots->colors) > 1;
+    f->dots->SetIsVisible(show);
+    Visibility vis = show ? Visibility::Visible : Visibility::Collapse;
+    if (f->dotsRow->GetVisibility() == vis) {
+        return false;
+    }
+    f->dotsRow->SetVisibility(vis);
+    return true;
+}
+
 // the colors in use, in the order their first annotations appear
 static void UpdateDots(AnnotFilterToolbar* f) {
     AnnotColorDots* d = f->dots;
@@ -469,11 +486,7 @@ static void UpdateDots(AnnotFilterToolbar* f) {
             VecRemoveAt(f->filter.colors, i);
         }
     }
-    // one color has nothing to tell apart
-    bool show = len(d->colors) > 1;
-    Visibility vis = show ? Visibility::Visible : Visibility::Collapse;
-    if (f->dotsRow->GetVisibility() != vis) {
-        f->dotsRow->SetVisibility(vis);
+    if (UpdateDotsVisibility(f)) {
         RelayoutSidebarPanel(f->win->sidebarPanel);
     }
     d->Invalidate();
@@ -540,6 +553,7 @@ static void ToggleScan(AnnotFilterToolbar* f) {
 
 // runs the filter, keeping the selected cards and, with Keep, the scroll position
 static void ApplyFilter(AnnotFilterToolbar* f, ListViewport viewport) {
+    f->filterChanged = false;
     AnnotCardsList* lb = f->list;
     Vec<Annotation*> keepSel;
     Vec<int> idxs;
@@ -596,7 +610,7 @@ static void EnsureCardsLoaded(AnnotFilterToolbar* f) {
     if (f->loadedTab == tab && f->loadedId == loadId) {
         if (f->stale && !f->quotesPaused) {
             ReloadCards(f, ListViewport::Keep);
-        } else if (FillQuotes(f)) {
+        } else if (FillQuotes(f) || f->filterChanged) {
             ApplyFilter(f, ListViewport::Keep);
         }
         UpdateScanButton(f);
@@ -1400,14 +1414,51 @@ void ShowSelectedAnnotsMenu(MainWindow* win) {
 
 static void OnSearchTextChanged(AnnotFilterToolbar* f) {
     SetAnnotListText(f->filter, f->searchEdit->GetTextTemp());
+    if (!f->list->IsVisible()) {
+        f->filterChanged = true;
+        return;
+    }
     ApplyFilter(f, ListViewport::Reset);
+}
+
+static bool ClearSearch(AnnotFilterToolbar* f) {
+    bool colors = len(f->filter.colors) > 0;
+    VecReset(f->filter.colors);
+    if (len(f->searchEdit->GetTextTemp()) > 0) {
+        f->searchEdit->SetText(StrL(""));
+        return true;
+    }
+    if (colors) {
+        OnSearchTextChanged(f);
+    }
+    return colors;
+}
+
+static void PlaceSearch(AnnotFilterToolbar* f) {
+    bool show = f->list->IsVisible() && AnnotsSearchShown(f->win);
+    ShowWindow(f->searchEdit->hwnd, show ? SW_SHOW : SW_HIDE);
+    f->searchEdit->SetIsVisible(show);
+    UpdateDotsVisibility(f);
+}
+
+static void SetSearchRow(AnnotFilterToolbar* f, Visibility visibility) {
+    if (f->searchRow->GetVisibility() == visibility) {
+        return;
+    }
+    if (visibility == Visibility::Collapse) {
+        ClearSearch(f);
+    }
+    f->searchRow->SetVisibility(visibility);
+    PlaceSearch(f);
+    UpdateSidebarPanelsIcons(f->win);
+    RelayoutSidebarPanel(f->win->sidebarPanel);
 }
 
 static void OnScanClick(AnnotFilterToolbar* f, VirtMouseEvent*) {
     ToggleScan(f);
 }
 
-// Down moves into the cards; Esc clears the search, then leaves for the document
+// Down moves into the cards. Esc clears both filters, then closes the search.
 static LRESULT CALLBACK WndProcAnnotSearch(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR data) {
     auto* f = (AnnotFilterToolbar*)data;
     if (msg == WM_KEYDOWN && (wp == VK_DOWN || wp == VK_ESCAPE || wp == VK_RETURN) && HwndImeComposing(hwnd)) {
@@ -1425,11 +1476,10 @@ static LRESULT CALLBACK WndProcAnnotSearch(HWND hwnd, UINT msg, WPARAM wp, LPARA
         return 0;
     }
     if (msg == WM_KEYDOWN && wp == VK_ESCAPE) {
-        if (len(f->searchEdit->GetTextTemp()) > 0) {
-            f->searchEdit->SetText(StrL(""));
-            return 0;
+        if (!ClearSearch(f)) {
+            HwndMoveFocus(hwnd, f->win->hwndCanvas);
+            SetSearchRow(f, Visibility::Collapse);
         }
-        HwndMoveFocus(hwnd, f->win->hwndCanvas);
         return 0;
     }
     if (msg == WM_KEYDOWN && wp == VK_RETURN) {
@@ -1486,7 +1536,9 @@ void CreateAnnotsView(MainWindow* win) {
     auto* vbox = new VBox();
     vbox->alignMain = MainAxisAlign::MainStart;
     vbox->alignCross = CrossAxisAlign::Stretch;
-    vbox->AddChild(PadSidebarItem(edit, parent));
+    f->searchRow = PadSidebarItem(edit, parent);
+    f->searchRow->SetVisibility(Visibility::Collapse);
+    vbox->AddChild(f->searchRow);
     f->dotsRow = PadSidebarItem(f->dots, parent);
     f->dotsRow->SetVisibility(Visibility::Collapse);
     vbox->AddChild(f->dotsRow);
@@ -1510,11 +1562,6 @@ ILayout* AnnotsViewLayout(MainWindow* win) {
 VirtCtrl* AnnotsListView(MainWindow* win) {
     AnnotFilterToolbar* f = win->annotFilterToolbar;
     return f ? f->list : nullptr;
-}
-
-Edit* AnnotsSearchEdit(MainWindow* win) {
-    AnnotFilterToolbar* f = win->annotFilterToolbar;
-    return f ? f->searchEdit : nullptr;
 }
 
 // PDFs: every one can take annotations, even with none yet
@@ -1554,7 +1601,12 @@ void UpdateAnnotsView(MainWindow* win, bool shown) {
         return;
     }
     f->list->SetIsVisible(shown);
-    f->dots->SetIsVisible(shown);
+    // A dock can temporarily cover the view without ending the search.
+    if (!shown && AnnotsSearchShown(win) && win->sidebarPanel->view != SidebarView::Annotations) {
+        f->searchRow->SetVisibility(Visibility::Collapse);
+        ClearSearch(f);
+    }
+    PlaceSearch(f);
     if (!shown) {
         EndCommentEdit(f, true);
         StopCardRetry(f);
@@ -1582,9 +1634,19 @@ void FindAnnotationInSidebar(MainWindow* win) {
 static void FocusAnnotSearch(MainWindow* win) {
     AnnotFilterToolbar* f = win->annotFilterToolbar;
     if (f && IsViewShown(f)) {
+        SetSearchRow(f, Visibility::Visible);
         EditSetFocus(f->searchEdit);
         EditSelectAll(f->searchEdit);
     }
+}
+
+void ToggleAnnotsSearch(MainWindow* win) {
+    if (!AnnotsSearchShown(win)) {
+        FocusAnnotSearch(win);
+        return;
+    }
+    SetSearchRow(win->annotFilterToolbar, Visibility::Collapse);
+    FocusSidebarPanel(win->sidebarPanel);
 }
 
 // posted after the sidebar shows the view: another app or window that took the focus keeps it
@@ -1593,6 +1655,7 @@ static void PostedFocusAnnotSearch(MainWindow* win) {
     if (!f || !IsViewShown(f)) {
         return;
     }
+    SetSearchRow(f, Visibility::Visible);
     HWND edit = f->searchEdit->hwnd;
     if (HwndMoveFocus(win->hwndFrame, edit) || HwndMoveFocus(nullptr, edit)) {
         EditSelectAll(f->searchEdit);

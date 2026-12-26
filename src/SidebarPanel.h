@@ -9,7 +9,7 @@ enum class SidebarPanelKind {
 };
 
 // The sidebar's one panel (ADR-027): a header with an icon per view and, for
-// Outline and Favorites, a search toggle (ADR-032), above the view it shows. The views
+// Outline, Annotations and Favorites, a search toggle above the view it shows. The views
 // (bookmarks tree, page thumbnails, annotations, favorites tree) are the
 // window's; the Favorites tab borrows its view.
 //
