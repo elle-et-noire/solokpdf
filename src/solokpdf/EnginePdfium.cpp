@@ -404,6 +404,60 @@ static void ReleaseFileBytes(PdfiumFileBytes* bytes) {
     delete bytes;
 }
 
+// PDFium can still call ReadBlock during close. Keep the callback and its input together.
+struct PdfiumInput {
+    FPDF_FILEACCESS access{};
+    HANDLE file = INVALID_HANDLE_VALUE;
+    PdfiumFileBytes* bytes = nullptr;
+    FPDF_DOCUMENT closing = nullptr;
+
+    ~PdfiumInput() {
+        if (file != INVALID_HANDLE_VALUE) {
+            CloseHandle(file);
+        }
+        ReleaseFileBytes(bytes);
+    }
+};
+
+static thread_local PdfiumCloseMode gCloseMode = PdfiumCloseMode::Synchronous;
+static bool gClosePending = false; // under gPdfiumLock
+
+void SetPdfiumCloseMode(PdfiumCloseMode mode) {
+    gCloseMode = mode;
+}
+
+static void ClosePdfiumDocument(PdfiumInput* input) {
+    {
+        ScopedMutex lock(&gPdfiumLock);
+        PdfiumProfile profile(StrL("close"));
+        gPdfium.FPDF_CloseDocument(input->closing);
+        profile.Mark(StrL("worker"));
+        delete input;
+        gPdfium.Release();
+        gClosePending = false;
+    }
+    AtomicIntDec(&gDangerousThreadCount);
+}
+
+// Caller holds gPdfiumLock. Bound retained documents to one, even during Close All.
+static bool TryDeferClose(PdfiumInput* input, FPDF_DOCUMENT doc, int pageLoads) {
+    constexpr int kMinPageLoads = 64;
+    if (gCloseMode != PdfiumCloseMode::AllowWorker || gClosePending || !doc || pageLoads < kMinPageLoads) {
+        return false;
+    }
+    input->closing = doc;
+    AtomicIntInc(&gDangerousThreadCount);
+    auto fn = MkFunc0<PdfiumInput>(ClosePdfiumDocument, input);
+    ThreadHandle thread = StartThread(fn, StrL("PdfiumClose"));
+    if (!thread) {
+        AtomicIntDec(&gDangerousThreadCount);
+        return false;
+    }
+    SafeCloseThreadHandle(&thread);
+    gClosePending = true;
+    return true;
+}
+
 // Keys a byte scan looks for; each needs a MuPDF query.
 enum PdfKeys {
     kGeometryKeys = 1, // /UserUnit, /Rotate off a multiple of 90
@@ -724,13 +778,12 @@ class EnginePdfium : public EngineBase {
     PTP_TIMER pageTimer = nullptr;
     bool pageTimerArmed = false;
     AtomicBool pageTimerClosing = 0;
-    HANDLE file = INVALID_HANDLE_VALUE;
+    PdfiumInput* input = new PdfiumInput();
     file::Version sourceVersion{};
-    // fileData views fileBytes, which clones share
-    PdfiumFileBytes* fileBytes = nullptr;
+    // fileData views input->bytes, which clones share
     Str fileData;
     bool dataBacked = false;
-    FPDF_FILEACCESS access{};
+    FPDF_FILEACCESS& access = input->access;
     Str password;
     bool runtime = false;
     Vec<PdfiumPage*> pages;
@@ -791,19 +844,19 @@ class EnginePdfium : public EngineBase {
     u64 themeClock = 0;
 
     static int ReadBlock(void* user, unsigned long offset, unsigned char* data, unsigned long count) {
-        auto* e = (EnginePdfium*)user;
+        auto* e = (PdfiumInput*)user;
         if (offset > e->access.m_FileLen || count > e->access.m_FileLen - offset) {
             return 0;
         }
-        if (e->fileData.s) {
-            memcpy(data, e->fileData.s + offset, count);
+        if (e->bytes) {
+            memcpy(data, e->bytes->data.s + offset, count);
             return 1;
         }
         return file::ReadAt(e->file, offset, data, count);
     }
 
     static int ReadThemeSource(void* user, u32 offset, u8* data, u32 count) {
-        return ReadBlock(user, offset, data, count);
+        return ReadBlock(((EnginePdfium*)user)->input, offset, data, count);
     }
 
     PdfRenderSource ReadSource() { return {this, (u32)access.m_FileLen, ReadThemeSource, nullptr, nullptr}; }
@@ -817,7 +870,7 @@ class EnginePdfium : public EngineBase {
         }
         if (offset < sourceSize) {
             u32 first = count < sourceSize - offset ? count : sourceSize - offset;
-            if (!ReadBlock(access->engine, offset, data, first)) {
+            if (!ReadBlock(access->engine->input, offset, data, first)) {
                 return 0;
             }
             offset += first;
@@ -938,7 +991,7 @@ class EnginePdfium : public EngineBase {
         unsigned long overlap = len(marker) - 1;
         for (unsigned long offset = 0; offset < access.m_FileLen;) {
             unsigned long count = std::min(kScanSize, access.m_FileLen - offset);
-            if (!ReadBlock(this, offset, data, count)) {
+            if (!ReadBlock(input, offset, data, count)) {
                 break;
             }
             if (str::Contains(Str((char*)data, (int)count), marker)) {
@@ -956,6 +1009,7 @@ class EnginePdfium : public EngineBase {
 
     // Release the handle of a small file so producers (e.g. LaTeX) can overwrite it while it's shown.
     bool ReadIntoMemory() {
+        HANDLE& file = input->file;
         int n = (int)access.m_FileLen;
         char* d = AllocArray<char>(n + 1);
         bool ok = d && file::ReadAt(file, 0, d, n);
@@ -968,8 +1022,8 @@ class EnginePdfium : public EngineBase {
             free(d);
             return false;
         }
-        fileBytes = NewFileBytes(Str(d, n));
-        fileData = fileBytes->data;
+        input->bytes = NewFileBytes(Str(d, n));
+        fileData = input->bytes->data;
         return true;
     }
 
@@ -2220,21 +2274,21 @@ class EnginePdfium : public EngineBase {
         if (form) {
             gPdfium.FPDFDOC_ExitFormFillEnvironment(form);
         }
-        if (doc) {
+        bool deferred = TryDeferClose(input, doc, pageLoads);
+        if (doc && !deferred) {
             gPdfium.FPDF_CloseDocument(doc);
         }
         profile.Mark(StrL("document"));
         DeletePdfRenderProbe(renderProbe);
         profile.Mark(StrL("probe"));
-        if (file != INVALID_HANDLE_VALUE) {
-            CloseHandle(file);
+        if (!deferred) {
+            delete input;
         }
-        ReleaseFileBytes(fileBytes);
         str::Free(password);
         for (auto& entry : themeEntries) {
             str::Free(entry.snapshot.data);
         }
-        if (runtime) {
+        if (runtime && !deferred) {
             gPdfium.Release();
         }
         profile.Mark(StrL("runtime"));
@@ -2254,7 +2308,7 @@ class EnginePdfium : public EngineBase {
             for (unsigned long offset = 0; offset < access.m_FileLen;) {
                 unsigned long remaining = access.m_FileLen - offset;
                 unsigned long count = remaining < kChunkSize ? remaining : kChunkSize;
-                if (!ReadBlock(this, offset, data, count)) {
+                if (!ReadBlock(input, offset, data, count)) {
                     return false;
                 }
 #if IS_DEBUG
@@ -2323,11 +2377,11 @@ class EnginePdfium : public EngineBase {
         SetFilePath(path);
 
         dataBacked = source ? source->dataBacked : len(data) > 0;
-        if (source && source->fileBytes) {
+        if (source && source->input->bytes) {
             sourceVersion = source->sourceVersion;
-            fileBytes = source->fileBytes;
-            AtomicRefCountAdd(&fileBytes->refs);
-            fileData = fileBytes->data;
+            input->bytes = source->input->bytes;
+            AtomicRefCountAdd(&input->bytes->refs);
+            fileData = input->bytes->data;
             access.m_FileLen = (unsigned long)len(fileData);
         } else if (!source && data.s) {
             Str copy = str::Dup(data);
@@ -2335,13 +2389,14 @@ class EnginePdfium : public EngineBase {
                 *error = StrL("PDFium memory allocation failed.");
                 return false;
             }
-            fileBytes = NewFileBytes(copy);
-            fileData = fileBytes->data;
+            input->bytes = NewFileBytes(copy);
+            fileData = input->bytes->data;
             access.m_FileLen = (unsigned long)len(fileData);
         } else {
             // Share writes so producers can overwrite a file kept open; it then reloads.
             DWORD share = FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
-            file = source ? file::DupHandle(source->file)
+            HANDLE& file = input->file;
+            file = source ? file::DupHandle(source->input->file)
                           : CreateFileW(CWStrTemp(ToWStrTemp(path)), GENERIC_READ, share, nullptr, OPEN_EXISTING,
                                         FILE_ATTRIBUTE_NORMAL, nullptr);
             LARGE_INTEGER size{};
@@ -2358,7 +2413,7 @@ class EnginePdfium : public EngineBase {
             }
         }
         access.m_GetBlock = ReadBlock;
-        access.m_Param = this;
+        access.m_Param = input;
         profile.Mark(StrL("file"));
 
         ScopedMutex lock(&gPdfiumLock);
@@ -2845,7 +2900,7 @@ class EnginePdfium : public EngineBase {
         if (!forceFailure) {
             res = fileData.s
                       ? CreateEngineMupdfFromData(fileData, StrL("file.pdf"), &pwdUI, dataBacked ? nullptr : this)
-                      : CreateEngineMupdfFromHandle(file, FilePath(), &pwdUI, sourceVersion);
+                      : CreateEngineMupdfFromHandle(input->file, FilePath(), &pwdUI, sourceVersion);
         }
         profile.Mark(StrL("loaded"));
         if (!res) {
@@ -4038,7 +4093,7 @@ class EnginePdfium : public EngineBase {
         }
         int n = (int)access.m_FileLen;
         char* data = AllocArray<char>(n + 1);
-        if (!data || !ReadBlock(this, 0, (unsigned char*)data, (unsigned long)n)) {
+        if (!data || !ReadBlock(input, 0, (unsigned char*)data, (unsigned long)n)) {
             free(data);
             return {};
         }
@@ -4062,7 +4117,8 @@ class EnginePdfium : public EngineBase {
                 return false;
             }
             BY_HANDLE_FILE_INFORMATION srcInfo{}, dstInfo{};
-            bool infoOk = GetFileInformationByHandle(file, &srcInfo) && GetFileInformationByHandle(existing, &dstInfo);
+            bool infoOk =
+                GetFileInformationByHandle(input->file, &srcInfo) && GetFileInformationByHandle(existing, &dstInfo);
             CloseHandle(existing);
             if (!infoOk) {
                 return false;
@@ -4100,7 +4156,7 @@ class EnginePdfium : public EngineBase {
                 count = kCopyChunkSize;
             }
             DWORD written = 0;
-            if (!ReadBlock(this, offset, data, count) || !WriteFile(dst, data, count, &written, nullptr) ||
+            if (!ReadBlock(input, offset, data, count) || !WriteFile(dst, data, count, &written, nullptr) ||
                 written != count) {
                 ok = false;
                 break;

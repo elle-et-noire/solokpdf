@@ -18357,7 +18357,13 @@ ContinueOpenWindow:
         StartUiHangDetector();
     }
 
+#if defined(SOLOKPDF_PDFIUM)
+    SetPdfiumCloseMode(PdfiumCloseMode::AllowWorker);
+#endif
     exitCode = RunMessageLoop();
+#if defined(SOLOKPDF_PDFIUM)
+    SetPdfiumCloseMode(PdfiumCloseMode::Synchronous);
+#endif
     StopUiHangDetector();
     SafeCloseHandle(&hMutex);
 
