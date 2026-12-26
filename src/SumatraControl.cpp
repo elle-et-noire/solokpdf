@@ -2556,11 +2556,12 @@ static void ExecuteControlRequest(ControlRequest* req) {
                 TextSearch* ts = dm && !win->findThread ? dm->textSearch : nullptr;
                 bool hit = ts && len(ts->result);
                 bool busy = win->findDebouncePending || win->findThread || win->findCountThread;
-                AppendTestResult(req, 0,
-                                 fmt("start=%lld paint=%lld busy=%d counting=%d matches=%d page=%d glyph=%d epoch=%d",
-                                     win->testFindStart, win->testFindPaint, (int)busy, (int)!!win->findCountThread,
-                                     len(win->findMatches), hit ? ts->startPage : 0, hit ? ts->startGlyph : -1,
-                                     AtomicIntGet(&win->findCountEpoch)));
+                AppendTestResult(
+                    req, 0,
+                    fmt("start=%lld paint=%lld busy=%d counting=%d matches=%d page=%d glyph=%d epoch=%d wait=%lld",
+                        win->testFindStart, win->testFindPaint, (int)busy, (int)!!win->findCountThread,
+                        len(win->findMatches), hit ? ts->startPage : 0, hit ? ts->startGlyph : -1,
+                        AtomicIntGet(&win->findCountEpoch), win->testCountWaitTicks));
                 break;
             }
 #endif

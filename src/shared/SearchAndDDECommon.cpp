@@ -1983,7 +1983,15 @@ void AbortCount(MainWindow* win) {
     AtomicIntInc(&win->findCountEpoch);
     str::FreePtr(&win->findCountPendingText);
     if (win->findCountThread) {
+#if defined(SOLOKPDF_PDFIUM)
+        i64 start = gForTesting ? TimeGet().QuadPart : 0;
+#endif
         WaitThread(win->findCountThread, -1);
+#if defined(SOLOKPDF_PDFIUM)
+        if (gForTesting) {
+            win->testCountWaitTicks += TimeGet().QuadPart - start;
+        }
+#endif
         win->findCountThread = nullptr;
     }
 }

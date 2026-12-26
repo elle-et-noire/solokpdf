@@ -53,6 +53,7 @@ const operationKinds = [
   "search",
   "find",
   "find-next",
+  "find-replace",
   "theme-dark",
   "theme-light",
   "close",
@@ -72,6 +73,8 @@ type FindTiming = {
   paintMs?: number;
   nextAtMs?: number;
   nextCommandMs?: number;
+  countWaitMs?: number;
+  replacement?: string;
   nextPaintMs?: number;
   firstHit?: string;
   nextHit?: string;
@@ -219,9 +222,9 @@ async function measureFind(
     await findState(client, "show-all");
     await findState(client, "clear-first");
     await client.waitForRenderIdle(operationTimeoutMs);
-    const advance = pages === longest && cycle % 2 === 0;
+    const kind = pages !== longest || cycle % 3 === 1 ? "find" : cycle % 3 === 2 ? "find-next" : "find-replace";
     await measure(
-      advance ? "find-next" : "find",
+      kind,
       file,
       async () => {
         await findState(client, "input", search.term);
@@ -231,6 +234,7 @@ async function measureFind(
         const timing: FindTiming = { countRepliesMs: [] };
         op.find = timing;
         let next = 0n;
+        let waitBefore = 0n;
         let lastEpoch: string | undefined;
         while (elapsed(began) < searchTimeoutMs) {
           const sent = clock.ticks();
@@ -248,20 +252,27 @@ async function measureFind(
           if (paint >= began && !next) {
             timing.paintMs ??= elapsed(began, paint);
             timing.firstHit ??= hit;
-            if (advance && row.counting === "1" && elapsed(paint, received) >= nextDelayMs) {
+            if (kind !== "find" && row.counting === "1" && elapsed(paint, received) >= nextDelayMs) {
+              waitBefore = BigInt(row.wait);
               next = clock.ticks();
               timing.nextAtMs = elapsed(began, next);
-              sendCommandSync(frame, findNext);
+              if (kind === "find-replace") {
+                timing.replacement = "Transformer";
+                await findState(client, "input", timing.replacement);
+              } else {
+                sendCommandSync(frame, findNext);
+              }
               timing.nextCommandMs = elapsed(next);
               continue;
             }
           }
           if (next && paint >= next && hit !== timing.firstHit) {
+            timing.countWaitMs = elapsed(waitBefore, BigInt(row.wait));
             timing.nextHit = hit;
             timing.nextPaintMs = elapsed(next, paint);
           }
           if (row.busy === "0" && (!search.expectMatch || paint >= began) && (!next || timing.nextHit)) {
-            if (Number(row.matches) > 0 !== search.expectMatch || (advance && !next))
+            if (Number(row.matches) > 0 !== search.expectMatch || (kind !== "find" && !next))
               throw new Error(`Unexpected find result for ${file}: ${state}`);
             return state;
           }
@@ -392,18 +403,18 @@ function markdown(
   if (searches.length) {
     lines.push(
       "",
-      "Find bar timings in ms. First highlight includes the input debounce. Next starts at the Find Next command. Counting replies are UI round trips while the same count is active.",
+      "Find bar timings in ms. Highlights include input debounce where applicable. Follow-up is Find Next or replacement input. Wait measures UI time joining the count worker. Counting replies are UI round trips while the same count is active.",
       "",
-      "| PDF | Operation | Search start | First highlight | Next highlight | Counting replies |",
-      "| --- | --- | ---: | ---: | ---: | ---: |",
+      "| PDF | Operation | Search start | First highlight | Follow-up return | Wait | Next highlight | Counting replies |",
+      "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |",
     );
     for (const { name } of fixtures ?? []) {
-      for (const kind of ["find", "find-next"]) {
+      for (const kind of ["find", "find-next", "find-replace"]) {
         const rows = searches.filter((o) => o.document === name && o.kind === kind).map((o) => o.find!);
         if (!rows.length) continue;
-        const values = (["startMs", "paintMs", "nextPaintMs", "countRepliesMs"] as const).map((key) =>
-          range(rows.flatMap((r) => r[key] ?? [])),
-        );
+        const values = (
+          ["startMs", "paintMs", "nextCommandMs", "countWaitMs", "nextPaintMs", "countRepliesMs"] as const
+        ).map((key) => range(rows.flatMap((r) => r[key] ?? [])));
         lines.push(`| ${name} | ${kind} | ${values.join(" | ")} |`);
       }
     }
@@ -469,7 +480,7 @@ async function main() {
   if (!["tabs", "reading", "search"].includes(scenario))
     throw new Error(`Unknown tab measurement scenario: ${scenario}`);
   const reading = scenario !== "tabs";
-  const measuredCycles = scenario === "search" ? 6 : reading ? 3 : 5;
+  const measuredCycles = scenario === "search" ? 9 : reading ? 3 : 5;
   const sessionTimeoutMs = reading ? 6 * 60_000 : 150_000;
   const exe = resolve(exeArg);
   const out = resolve(outArg);
