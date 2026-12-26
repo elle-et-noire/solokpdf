@@ -2,6 +2,8 @@
 
 2026-12-24。比較元は `0b9d59e0b3`。対象は Windows 版の標準配置。[設計方針案](adr/069-prioritize-reading.md)と[操作仕様](reader-ux.md#ツールバー設定ペイン)を参照。
 
+Phase 3C 後の再確認は [Phase 4A の画面監査](ui-audit-4a.md) に記録した。
+
 ## 変更した操作
 
 | 場面               | 変更前                                                 | 変更後                                                                                    | 代替操作・負担                                                   |
