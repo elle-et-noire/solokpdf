@@ -75,7 +75,11 @@ constexpr int kSidePadDy = 12;
 constexpr int kSideGapDy = 8;
 constexpr int kCatRowDy = 30;
 // the settings pane (DIP)
+#ifdef SOLOKPDF_PDFIUM
+constexpr int kPagePadDx = 20;
+#else
 constexpr int kPagePadDx = 32;
+#endif
 constexpr int kPagePadDy = 8;
 constexpr int kScrollStripDx = 6;
 // how far the wheel scrolls per notch step
@@ -586,13 +590,14 @@ PageRowParts AdvancedSettingsWnd::PartsOf(int lbIdx) {
     return parts;
 }
 
-// each row is as tall as its wrapped description at the list's width
+// Measure at the same width with or without a scrollbar.
 void AdvancedSettingsWnd::MeasureRows() {
     Rect content = rowList->ContentRectInWindow();
     if (content.dx <= 0) {
         return;
     }
-    rowsDx = std::max(content.dx - Dip(kPagePadDx - kScrollStripDx), 1);
+    int reserve = std::max(Dip(kPagePadDx - kScrollStripDx), DpiGetSystemMetrics(SM_CXVSCROLL, GetDpi()));
+    rowsDx = std::max(content.dx - reserve, 1);
     HDC dc = GetDC(hwnd);
     Gfx* gfx = GfxCreate(dc);
     PageRowCtx ctx = RowCtx();
@@ -2257,8 +2262,18 @@ void AdvancedSettingsWnd::OnSize(WindowBase::SizeEvent* ev) {
     }
     gAdvSettingsLastClientDx = dx;
     gAdvSettingsLastClientDy = dy;
+#ifdef SOLOKPDF_PDFIUM
+    // Follow the focused row through reflow unless the user scrolled away from it.
+    int sel = rowList->GetCurrentSelection();
+    bool keepRow = (rowList->HasFlag(vwfFocused) || editItemIdx >= 0) && !rowList->ItemRect(sel).IsEmpty();
+#endif
     DoLayout({dx, dy});
     MeasureRows();
+#ifdef SOLOKPDF_PDFIUM
+    if (keepRow) {
+        rowList->EnsureVisible(sel);
+    }
+#endif
     RelayoutInPlaceEditor();
     HwndInvalidate(hwnd);
 }

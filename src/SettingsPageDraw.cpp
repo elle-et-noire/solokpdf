@@ -45,12 +45,17 @@ constexpr int kErrorGapDy = 8;
 constexpr int kErrorPadDx = 6;
 constexpr int kErrorPadDy = 3;
 constexpr int kCtrlGapDx = 24;
+constexpr int kCtrlGapDy = 8;
 constexpr int kTitleTopDy = 8;
 constexpr int kTitleBottomDy = 10;
 constexpr int kGroupTopDy = 22;
 constexpr int kGroupBottomDy = 4;
 // a field's or list's width: a share of the row between these
+#ifdef SOLOKPDF_PDFIUM
+constexpr int kFieldMinDx = 160;
+#else
 constexpr int kFieldMinDx = 140;
+#endif
 constexpr int kFieldMaxDx = 240;
 constexpr int kFieldSharePct = 40;
 constexpr int kSummaryMaxDx = 160;
@@ -143,6 +148,31 @@ static Size CtrlSize(Gfx* gfx, SettingItem* item, const PageRowCtx& ctx, int wid
     return sz;
 }
 
+struct SettingColumns {
+    Size ctrl;
+    int columnDx = 0;
+    int textDx = 0;
+    bool stacked = false;
+};
+
+static SettingColumns SettingColumnsFor(Gfx* gfx, const PageRow& row, const PageRowCtx& ctx, int width) {
+    SettingItem* item = RowItem(row, ctx);
+    SettingColumns cols;
+    cols.ctrl = CtrlSize(gfx, item, ctx, width, &cols.columnDx);
+    cols.textDx = std::max(width - cols.columnDx - Dip(ctx, kCtrlGapDx), 1);
+#ifdef SOLOKPDF_PDFIUM
+    // Give long names and application notes the full width above the control.
+    Str label = SettingLabelTemp(item->name, row.category);
+    Str note = NoteLabel(SettingNoteFor(item));
+    if (gfx->MeasureText(label, NameFont()).dx > cols.textDx ||
+        (len(note) && gfx->MeasureText(note, NoteFont()).dx > cols.textDx)) {
+        cols.textDx = width;
+        cols.stacked = true;
+    }
+#endif
+    return cols;
+}
+
 static Str ErrorFor(SettingItem* item, const PageRow& row, const PageRowCtx& ctx) {
     return row.itemIdx == ctx.errorItemIdx && item ? ctx.error : Str();
 }
@@ -174,9 +204,8 @@ int MeasurePageRow(Gfx* gfx, const PageRow& row, const PageRowCtx& ctx, int widt
         return std::max({nameDy, chipDy, Dip(ctx, kIconBtnDx)}) + 2 * Dip(ctx, kHotkeyPadDy);
     }
     SettingItem* item = RowItem(row, ctx);
-    int columnDx = 0;
-    Size ctrl = CtrlSize(gfx, item, ctx, width, &columnDx);
-    int textDx = std::max(width - columnDx - Dip(ctx, kCtrlGapDx), 1);
+    SettingColumns cols = SettingColumnsFor(gfx, row, ctx, width);
+    int textDx = cols.textDx;
     int dy = gfx->MeasureText(StrL("Ag"), NameFont()).dy;
     Str desc = SettingDescription(item);
     if (len(desc) > 0) {
@@ -190,7 +219,7 @@ int MeasurePageRow(Gfx* gfx, const PageRow& row, const PageRowCtx& ctx, int widt
     if (len(error) > 0) {
         dy += Dip(ctx, kErrorGapDy) + gfx->MeasureWrappedHeight(error, DescFont(), textDx);
     }
-    dy = std::max(dy, ctrl.dy);
+    dy = cols.stacked ? dy + Dip(ctx, kCtrlGapDy) + cols.ctrl.dy : std::max(dy, cols.ctrl.dy);
     return dy + 2 * RowPadding(row, ctx);
 }
 
@@ -316,9 +345,8 @@ PageRowParts LayoutPageRow(Gfx* gfx, const PageRow& row, const PageRowCtx& ctx, 
     if (!item) {
         return p;
     }
-    int columnDx = 0;
-    Size ctrl = CtrlSize(gfx, item, ctx, rc.dx, &columnDx);
-    int textDx = std::max(rc.dx - columnDx - Dip(ctx, kCtrlGapDx), 1);
+    SettingColumns cols = SettingColumnsFor(gfx, row, ctx, rc.dx);
+    int textDx = cols.textDx;
     Rect inner = rc;
     int pad = RowPadding(row, ctx);
     inner.SubTB(pad, pad);
@@ -347,15 +375,15 @@ PageRowParts LayoutPageRow(Gfx* gfx, const PageRow& row, const PageRowCtx& ctx, 
         p.error = {text.x, y, text.dx, gfx->MeasureWrappedHeight(error, DescFont(), textDx)};
     }
 
-    Rect column = AtSide(inner, columnDx, true, ctx.rtl);
-    p.ctrl = AtSide(column, ctrl.dx, true, ctx.rtl);
-    p.ctrl.y = inner.y + (inner.dy - ctrl.dy) / 2;
-    p.ctrl.dy = ctrl.dy;
+    Rect column = AtSide(inner, cols.columnDx, true, ctx.rtl);
+    p.ctrl = AtSide(column, cols.ctrl.dx, true, ctx.rtl);
+    p.ctrl.dy = cols.ctrl.dy;
+    p.ctrl.y = cols.stacked ? inner.Bottom() - p.ctrl.dy : inner.y + (inner.dy - p.ctrl.dy) / 2;
     if (SettingCtrlFor(item) == SettingCtrl::Color) {
         p.swatch = SwatchRect(ctx, p.ctrl, GetCtrlMetrics(RoleFor(SettingCtrl::Color), PageValueFont(), ctx.dpi));
     }
     if (SettingCtrlFor(item) == SettingCtrl::External) {
-        int summaryDx = columnDx - ctrl.dx - Dip(ctx, kCtrlGapDx) / 2;
+        int summaryDx = cols.columnDx - p.ctrl.dx - Dip(ctx, kCtrlGapDx) / 2;
         p.summary = AtSide(column, summaryDx, false, ctx.rtl);
         p.summary.y = p.ctrl.y;
         p.summary.dy = p.ctrl.dy;
