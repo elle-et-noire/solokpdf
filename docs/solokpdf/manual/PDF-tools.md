@@ -1,15 +1,10 @@
 # PDF tools
 
-Merge, split, redact, sign, fill, convert and script PDFs. The tools are under **Tools → PDF Operations** and **Tools → Annotations**, and in the command palette. They write new files and keep your unsaved edits.
+Merge, split, redact, sign, fill, convert and script PDFs. Find these commands in **Tools** or the command palette.
 
-**Choose Tools → PDF Operations, then the tool.** At a glance:
-
-- **Merge PDF…:** combine PDFs and reorder their pages.
-- **Extract Pages / Delete Pages From PDF:** split a PDF.
-- **Redact / Apply Redactions:** remove text and images for good.
-- **Sign Document… / Sign With Image:** sign a PDF.
-- **Encrypt PDF / Decrypt PDF:** add or remove a password.
-- **Convert to Images… / Convert to PDF…:** change the format.
+- **PDF Operations** lets you merge or split files, sign documents and manage passwords.
+- **Annotations** lets you mark and permanently redact text and images.
+- **Convert and Export** lets you change the format or extract text.
 
 ## Merge PDFs and reorder pages
 
@@ -47,7 +42,7 @@ Click a form field and type, or pick an option. **View → Page Display → High
 
 ## Extract text
 
-**Tools → PDF Operations → Extract Text From Document** saves the document's text to a file. To copy one page's text, right-click it and choose **Select Page Text**, then `Ctrl + C`.
+**Tools → Convert and Export → Extract Text From Document** saves the document's text to a file. To copy one page's text, right-click it and choose **Select Page Text**, then `Ctrl + C`.
 
 ## Save a page region as an image
 
@@ -68,8 +63,10 @@ Save current edits before opening Run PDF Script. The script receives the path t
 
 ## Convert, compress and encrypt
 
-- **Convert to Images…** saves pages as images in the background; Cancel stops the rest.
-- **Convert to PDF…**, **Convert EPUB to PDF…** and **Convert CAJ to PDF…** make PDFs from other formats.
+Under **Tools → Convert and Export**, choose **Convert to Images…** to save pages as images in the background. Cancel stops the rest. **Convert to PDF…**, **Convert EPUB to PDF…** and **Convert CAJ to PDF…** make PDFs from other formats.
+
+For compression and password changes, open **Tools → PDF Operations**.
+
 - **Compress PDF** and **Decompress PDF** rewrite the file's streams.
 - **Encrypt PDF** adds a password; **Decrypt PDF** writes a copy that opens without one.
 - **Bake PDF** makes annotations and form entries part of the page.

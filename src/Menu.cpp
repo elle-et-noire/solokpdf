@@ -390,16 +390,17 @@ MenuDef solokTabBarMenu[] = {
 
 static MenuDef solokFile[] = {
     {TrN("&Open..."), CmdOpenFile},
+    {TrN("Other Ways to Open"), (UINT_PTR)solokOpenOther},
     {TrN("New &window"), CmdNewWindow},
+    {TrN("Tabs"), (UINT_PTR)solokTabBarMenu},
     {TrN("&Close"), CmdClose},
+    {StrL(kMenuSeparator)},
     {TrN("&Save As..."), CmdSaveAs},
     {TrN("&Print..."), CmdPrint},
     {TrN("P&roperties"), CmdProperties},
     {StrL(kMenuSeparator)},
-    {TrN("Other Ways to Open"), (UINT_PTR)solokOpenOther},
     {TrN("Open Externally or Send"), (UINT_PTR)solokOpenExternal},
     {TrN("File &Management"), (UINT_PTR)solokFileManagement},
-    {TrN("Tabs"), (UINT_PTR)solokTabBarMenu},
     {StrL(kMenuSeparator)},
     {TrN("E&xit"), CmdExit},
     {},
@@ -423,7 +424,6 @@ static MenuDef solokPageView[] = {
 
 static MenuDef solokWindowLayout[] = {
     {TrN("Navigate Thumbnails"), CmdNavigateThumbnail},
-    {TrN("Show Favorites"), CmdFavoriteToggle},
     {TrN("Show Signatures"), CmdShowSignatures},
     {TrN("Show Layers"), CmdToggleLayers},
     {TrN("Change Scrollbars (App-wide)..."), CmdChangeScrollbar},
@@ -489,13 +489,25 @@ static MenuDef solokAnnotations[] = {
     {},
 };
 
+static MenuDef solokExport[] = {
+    {TrN("Extract Text From Document"), CmdDocumentExtractText},
+    {TrN("Convert to Images..."), CmdConvertPdfToImages},
+    {TrN("Convert to PDF..."), CmdConvertToPDF},
+    {TrN("Convert EPUB to PDF..."), CmdConvertEpubToPdf},
+    {TrN("Convert CAJ to PDF..."), CmdConvertCajToPDF},
+    {},
+};
+
 static MenuDef solokTools[] = {
     {TrN("Command Palette"), CmdCommandPalette},
-    {TrN("Annotations"), (UINT_PTR)solokAnnotations},
+    {StrL(kMenuSeparator)},
     {TrN("S&election"), (UINT_PTR)menuDefMainSelection},
     {TrN("Read Aloud"), (UINT_PTR)menuDefReadAloud},
-    {TrN("PDF Operations"), (UINT_PTR)menuDefDocumentOperations},
+    {TrN("Annotations"), (UINT_PTR)solokAnnotations},
     {TrN("Measurement"), (UINT_PTR)solokMeasure},
+    {StrL(kMenuSeparator)},
+    {TrN("PDF Operations"), (UINT_PTR)menuDefDocumentOperations},
+    {TrN("Convert and Export"), (UINT_PTR)solokExport},
     {},
 };
 
@@ -544,15 +556,14 @@ static MenuDef solokMenubar[] = {
 };
 
 static MenuDef solokContextSelection[] = {
-    {TrN("&Translate with"), (UINT_PTR)menuDefTranslateWith},
-    {TrN("S&earch with"), (UINT_PTR)menuDefSearchWith},
+    {TrN("Attach Selection to AI Chat"), CmdAIChatAttachSelection},
+    {TrN("Count &Words"), CmdCountWords},
+    {TrN("Show Selected Te&xt"), CmdShowSelectedText},
     {StrL(kMenuSeparator)},
     {TrN("&Print Selection..."), CmdPrintSelection},
     {TrN("Visual Search With Google &Lens"), CmdSearchGoogleLens},
     {TrN("&Zoom To Selection"), CmdZoomToSelection},
     {TrN("Trim Pages To &Selection"), CmdTrimPagesToSelection},
-    {TrN("Count &Words"), CmdCountWords},
-    {TrN("Show Selected Te&xt"), CmdShowSelectedText},
     {TrN("Select &All"), CmdSelectAll},
     {},
 };
@@ -561,18 +572,17 @@ static MenuDef solokSelectionMenu[] = {
     {TrN("E&xit Fullscreen"), CmdToggleFullscreen},
     {TrN("&Copy"), CmdCopySelection},
     {TrN("Copy Selection as Image"), CmdCopySelectionAsImage},
+    {TrN("&Highlight"), CmdCreateAnnotHighlight},
+    {TrN("Add Quote to AI Chat"), CmdAIChatAddQuote},
+    {TrN("Attach Selection to AI Chat"), CmdAIChatAttachSelection},
     {TrN("Save Selection as Image..."), CmdSaveSelectionAsImage},
+    {StrL(kMenuSeparator)},
     {TrN("Copy Image"), CmdCopyImage},
     {TrN("Save Image..."), CmdSaveImage},
     {StrL(kMenuSeparator)},
-    {TrN("&Highlight"), CmdCreateAnnotHighlight},
-    {TrN("Add text annotation"), CmdCreateAnnotText},
     {TrN("More Annotations"), (UINT_PTR)menuDefCreateAnnotFromSelection},
-    {StrL(kMenuSeparator)},
-    {TrN("Add Quote to AI Chat"), CmdAIChatAddQuote},
-    {TrN("Attach Selection to AI Chat"), CmdAIChatAttachSelection},
-    {StrL(kMenuSeparator)},
-    {TrN("Translate"), CmdTranslateSelection},
+    {TrN("&Translate with"), (UINT_PTR)menuDefTranslateWith},
+    {TrN("S&earch with"), (UINT_PTR)menuDefSearchWith},
     {TrN("Read Aloud"), (UINT_PTR)menuDefContextReadAloud},
     {StrL(kMenuSeparator)},
     {TrN("More Selection Actions"), (UINT_PTR)solokContextSelection},
@@ -632,8 +642,8 @@ static MenuDef solokPageDisplay[] = {
 
 static MenuDef solokContext[] = {
     {TrN("E&xit Fullscreen"), CmdToggleFullscreen},
-    {TrN("Select &All"), CmdSelectAll},
     {TrN("Select &Page Text"), CmdSelectCurrentPage},
+    {TrN("Select &All"), CmdSelectAll},
     {StrL(kMenuSeparator)},
     {StrL("Add to favorites"), CmdFavoriteAdd},
     {StrL("Remove from favorites"), CmdFavoriteDel},
@@ -1240,6 +1250,10 @@ HMENU BuildMenuFromDef(MenuDef* menuDef, HMENU menu, BuildMenuCtx* ctx) {
             // these annotations need text to mark up, except Highlight, which can
             // fill a drawn rectangle
             bool canMarkUp = ctx->hasTextSelection || ctx->hasDrawnRectSelection;
+#ifdef SOLOKPDF_PDFIUM
+            // A text note only needs a point, even on an image-only page.
+            canMarkUp |= menuDef == solokSelectionMenu;
+#endif
             removeMenu |= (!canMarkUp || !ctx->supportsAnnots) && (subMenuDef == menuDefCreateAnnotFromSelection);
             // in the context menu only show translate / search items for a text
             // selection (the menubar variant is live-updated via
@@ -1277,23 +1291,28 @@ HMENU BuildMenuFromDef(MenuDef* menuDef, HMENU menu, BuildMenuCtx* ctx) {
             removeMenu |=
                 subMenuDef == menuDefContextReadAloud && (!ctx->ttsAvailable || ctx->isImageCollection || !canCopy);
         }
-        if (ctx && menuDef == solokSelectionMenu && !ctx->hasTextSelection) {
-            removeMenu |= cmdId == CmdCopySelection || cmdId == CmdTranslateSelection;
-            removeMenu |= cmdId == CmdCreateAnnotHighlight && !ctx->hasDrawnRectSelection;
+        if (ctx && menuDef == solokSelectionMenu) {
+            // Keep the first group in the same order as the selection toolbar.
+            removeMenu |= cmdId == CmdAIChatAttachSelection && ctx->hasTextSelection;
+            if (!ctx->hasTextSelection) {
+                removeMenu |= cmdId == CmdCopySelection || cmdId == CmdCreateAnnotHighlight;
+                removeMenu |= subMenuDef == menuDefTranslateWith || subMenuDef == menuDefSearchWith ||
+                              subMenuDef == menuDefContextReadAloud;
+            }
         }
         if (menuDef == solokAnnotMenu && IsTargetAnnotCmd(cmdId)) removeMenu |= disableMenu;
         if (ctx && menuDef == solokContextSelection) {
             bool isRect = ctx->hasDrawnRectSelection;
             removeMenu |= (cmdId == CmdSearchGoogleLens || cmdId == CmdZoomToSelection) && !isRect;
-            removeMenu |=
-                !ctx->hasTextSelection && (cmdId == CmdCountWords || cmdId == CmdShowSelectedText ||
-                                           subMenuDef == menuDefTranslateWith || subMenuDef == menuDefSearchWith);
+            removeMenu |= !ctx->hasTextSelection &&
+                          (cmdId == CmdCountWords || cmdId == CmdShowSelectedText || cmdId == CmdAIChatAttachSelection);
         }
         if (ctx && menuDef == menuDefCreateAnnotFromSelection && ctx->cursorOnSelection) {
-            removeMenu |= cmdId == CmdCreateAnnotHighlight;
-            removeMenu |=
-                !ctx->hasTextSelection && (cmdId == CmdCreateAnnotUnderline || cmdId == CmdCreateAnnotStrikeOut ||
-                                           cmdId == CmdCreateAnnotSquiggly);
+            if (cmdId == CmdCreateAnnotHighlight) {
+                removeMenu |= ctx->hasTextSelection || !ctx->hasDrawnRectSelection;
+            } else if (cmdId != CmdCreateAnnotText) {
+                removeMenu |= !ctx->hasTextSelection && !(cmdId == CmdCreateAnnotRedact && ctx->hasDrawnRectSelection);
+            }
         }
 #endif
         removeMenu |= ((subMenuDef == menuDefDebug) && !ShowDebugMenu());
@@ -2108,9 +2127,8 @@ void OnWindowContextMenu(MainWindow* win, int x, int y, CanvasMenuInput input) {
             MenuRemove(popup, CmdConvertImageToPdf);
         }
     }
-    if ((def == solokContext || def == solokLinkMenu || def == solokSelectionMenu) && IsPdfDoc(tab) &&
-        CanAccessDisk() && HasPermission(Perm::CopySelection) && file::Exists(filePath) &&
-        PdfPageLinkTemp(filePath, linkPage)) {
+    if ((def == solokContext || def == solokSelectionMenu) && IsPdfDoc(tab) && CanAccessDisk() &&
+        HasPermission(Perm::CopySelection) && file::Exists(filePath) && PdfPageLinkTemp(filePath, linkPage)) {
         if (def != solokSelectionMenu) {
             int pos = GetMenuItemCount(popup);
             for (int i = 0; i < pos; i++) {
@@ -2126,7 +2144,7 @@ void OnWindowContextMenu(MainWindow* win, int x, int y, CanvasMenuInput input) {
             }
             selectionLink = str::Dup(ReaderLinkTemp(filePath, page, area));
             if (selectionLink) {
-                InsertMenuW(popup, isFullScreen ? 2 : 1, MF_BYPOSITION | MF_STRING, kCanvasCopySelectionLink,
+                InsertMenuW(popup, CmdSelectAll, MF_BYCOMMAND | MF_STRING, kCanvasCopySelectionLink,
                             CWStrTemp(Tr("Copy Selection Link")));
             }
         }
@@ -2429,6 +2447,9 @@ static void RebuildFavoritesMenu(MainWindow* win, HMENU menu) {
 #ifdef SOLOKPDF_PDFIUM
     BuildMenuFromDef(solokFavorites, menu, ctx);
     RebuildFavMenu(win, menu);
+    for (int cmd : {CmdFavoriteAdd, CmdFavoriteDel}) {
+        if (GetMenuState(menu, cmd, MF_BYCOMMAND) & (MF_DISABLED | MF_GRAYED)) MenuRemove(menu, cmd);
+    }
     BuildMenuFromDef(solokFavoritesMore, menu, ctx);
     MenuSetEnabled(menu, CmdEditFavorites, HasFavorites());
 #else

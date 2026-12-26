@@ -503,8 +503,8 @@ export async function testit(): Promise<void> {
         const layout = submenuWith(menu, cmdId("CmdChangeScrollbar"));
         check(ids.includes(cmdId("CmdToggleThumbnails")), "View offers Thumbnails directly");
         check(
-          layout !== undefined && directIds(getSubMenu(menu, layout)).includes(cmdId("CmdFavoriteToggle")),
-          "View puts Favorites and scrollbar actions in Window Layout",
+          layout !== undefined && directIds(getSubMenu(menu, layout)).includes(cmdId("CmdToggleToolbar")),
+          "View puts toolbar and scrollbar actions in Window Layout",
         );
         check(isChecked(menu, cmdId("CmdZoomFitPage")), "Fit Page is checked in View");
         const zoomPopup = zoomPos === undefined ? 0 : await openPopupSubmenu(popup, zoomPos);

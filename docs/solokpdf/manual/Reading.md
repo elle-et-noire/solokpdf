@@ -79,7 +79,7 @@ Choose **Tools → Read Aloud**. A bar with Pause and Stop appears while it read
 Set `CitationHoverDelay` (for example to `300`) and hover over an internal link, such as a citation or a figure reference: a popup shows its target. `-1` turns it off.
 
 Right-click a blank area of a page in a saved PDF and choose **Copy Page Link** to copy a file link to that page.
-Choose **Copy Selection Link** to link to the selected area on its first page. In the Annotations sidebar, choose **Copy Annotation Location Link** to link to an annotation's position. Put these links in an app that opens `solokpdf:` links. The SolokPDF installer registers the link handler in Windows.
+Right-click a selection and choose **More Selection Actions → Copy Selection Link** to link to the selected area on its first page. In the Annotations sidebar, choose **Copy Annotation Location Link** to link to an annotation's position. Put these links in an app that opens `solokpdf:` links. The SolokPDF installer registers the link handler in Windows.
 
 For a figure, paste the result of **Copy Image** or **Copy Selection as Image** first. Then copy and paste the page link as its source.
 

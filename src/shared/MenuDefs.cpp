@@ -774,6 +774,10 @@ MenuDef menuDefGoogleLens[] = {
 //[ ACCESSKEY_GROUP Translate With Menu
 // shared by the Selection menu and the selection context menu
 MenuDef menuDefTranslateWith[] = {
+#if defined(SOLOKPDF_PDFIUM)
+    {TrN("Default"), CmdTranslateSelection},
+    {StrL(kMenuSeparator)},
+#endif
     {
         TrN("&Google"),
         CmdTranslateSelectionWithGoogle,
@@ -947,6 +951,9 @@ MenuDef menuDefMenubar[] = {
 
 //[ ACCESSKEY_GROUP Context Menu (Create annot from selection)
 MenuDef menuDefCreateAnnotFromSelection[] = {
+#if defined(SOLOKPDF_PDFIUM)
+    {TrN("Add text annotation"), CmdCreateAnnotText},
+#endif
     {
         TrN("&Highlight"),
         CmdCreateAnnotHighlight,
@@ -1149,10 +1156,14 @@ MenuDef menuDefDocumentOperations[] = {
         TrN("Run PDF Script..."),
         CmdRunPDFScript,
     },
+#if !defined(SOLOKPDF_PDFIUM) || defined(SUMATRA_NG)
     {
         TrN("Extract Text From Document"),
         CmdDocumentExtractText,
     },
+#else
+    {StrL(kMenuSeparator)},
+#endif
     {
         TrN("Compress PDF"),
         CmdPdfCompress,
@@ -1185,6 +1196,7 @@ MenuDef menuDefDocumentOperations[] = {
         TrN("Sign Document..."),
         CmdSignDocument,
     },
+#if !defined(SOLOKPDF_PDFIUM) || defined(SUMATRA_NG)
     {
         TrN("Convert to PDF..."),
         CmdConvertToPDF,
@@ -1201,7 +1213,6 @@ MenuDef menuDefDocumentOperations[] = {
         TrN("Convert CAJ to PDF..."),
         CmdConvertCajToPDF,
     },
-#if !defined(SOLOKPDF_PDFIUM) || defined(SUMATRA_NG)
     {
         TrN("Show in fo&lder"),
         CmdShowInFolder,

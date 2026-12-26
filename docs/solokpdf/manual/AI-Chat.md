@@ -50,7 +50,9 @@ All of these are under **Settings → AI chat**. If a CLI is not installed, choo
 
 To quote selected text, choose **Add Quote to AI Chat** on the selection toolbar. The same action is on annotation cards. It inserts the quote, document name and page into the question draft for you to review before sending.
 
-To attach an excerpt, choose **Attach Selection to AI Chat** in the selection menu or command palette. Select text or draw a rectangle on one page. Codex and Claude Code can receive rectangle images. On an annotation card, choose **Attach Annotation to AI Chat** to attach its quote and comment. Expand each excerpt above the question input to review its contents, page label and PDF version, or remove it before sending.
+To attach text, right-click the selection and choose **More Selection Actions → Attach Selection to AI Chat**. For an image, draw a rectangle on one page and click the paperclip on the selection toolbar. Codex and Claude Code can receive rectangle images.
+
+On an annotation card, choose **Attach Annotation to AI Chat** to attach its quote and comment. Expand each excerpt above the question input to review its contents, page label and PDF version, or remove it before sending.
 
 Click **+** below the input to add the current PDF. On Home, **+** shows the list of open PDFs. Use **AI Chat: Add PDF...** in the command palette to pick another open PDF. Each PDF gets a row above the input with its name, toggles and **×**.
 

@@ -18,7 +18,7 @@ Highlight, underline, add notes, draw and stamp on a PDF. Pick a tool to start p
 - Or right-click the selection and choose **Highlight**. Open **More Annotations** for **Underline**, **Squiggly** and **Strike Out**.
 - Or pick the Highlighter on the toolbar and select text: each selection becomes a highlight.
 
-Right-click selected text to add a note, translate or read aloud. **More Selection Actions** offers translation and search providers.
+Right-click selected text and open **More Annotations** to add a note, underline or strike out text. **Translate with**, **Search with** and **Read Aloud** are on the same right-click menu.
 
 ## Use the annotation tools
 

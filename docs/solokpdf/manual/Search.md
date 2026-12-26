@@ -31,7 +31,7 @@ Choose **Dock Find in Sidebar** in the Find window to show the list beside the d
 Select text, right-click and open **Search with** or **Translate with**. The same are in **Tools → Selection**.
 
 - **Search with:** Google, Bing, Wikipedia, Google Scholar.
-- **Translate with:** Google, DeepL, and Grok Build, Claude Code, OpenAI Codex or Antigravity when installed.
+- **Translate with** lets you use **Default** or choose a provider such as Google or DeepL. Installed tools such as Grok Build, Claude Code, OpenAI Codex and Antigravity also appear here.
 - **Visual Search With Google Lens** sends the selection, an image or the page as a picture.
 
 To add a service of your own, add an entry to `SelectionHandlers` in the settings file (**Settings → Advanced**): a name and a URL in which `${selection}` stands for the selected text.
