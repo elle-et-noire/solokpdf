@@ -111,7 +111,7 @@ void OpenDdeCmdTest() {
 
     utassert(FindDebounceDelayMs(0) == 1000);
     utassert(FindDebounceDelayMs(2) == 1000);
-    utassert(FindDebounceDelayMs(3) == 500);
+    utassert(FindDebounceDelayMs(3) == 200);
 
     TempStr page = ForwardSearchFailTextTemp(PDFSYNCERR_INVALID_PAGE_NUMBER, StrL("a.tex"), 12, 7);
     utassert(str::Eq(page, StrL("Page 7 does not exist")));
