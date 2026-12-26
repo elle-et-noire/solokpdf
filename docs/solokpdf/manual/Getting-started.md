@@ -12,7 +12,7 @@ Open documents, move between them with tabs and Home, and save or print. SolokPD
 
 ## Open a document
 
-- Press `Ctrl + O` or choose **File → Open…**. When reading a document, you can also click Open on the toolbar.
+- Press `Ctrl + O` or choose **File → Open…**.
 - Drag a file onto the window.
 - Open a file from Explorer: choose SolokPDF under **Open with**.
 - **File → Other Ways to Open** opens from a URL, or the next, previous or any file in the same folder (`Ctrl + Shift + Right`, `Ctrl + Shift + Left`, `Ctrl + Shift + Up`).
@@ -63,7 +63,7 @@ All three are under **Settings → Files and history**.
 ## Find your way around the window
 
 - The menu bar: File, View, Go To, Favorites, Tools, Settings, Help and AI Chat. `F9` hides it.
-- The toolbar groups reading controls on the left, annotation tools in the middle, and Open, Find, More actions and AI Chat on the right. `F8` hides it.
+- The toolbar groups reading controls on the left, annotation tools in the middle, and Find, More actions and AI Chat on the right. `F8` hides it.
 - **More actions** offers Page View, Properties, the command palette and controls that do not fit. The page box and search stay visible in narrow windows.
 - Use **File → Print** or **File → File Management → Show in folder**. You can [add buttons to the toolbar](Settings.md#customize-the-toolbar).
 - Notifications appear at the top right of the document. `Esc` closes one.

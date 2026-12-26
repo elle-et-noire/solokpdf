@@ -634,6 +634,7 @@ export const tests: NamedTest[] = [
   // first: it drives the home page, whose thumbnail selection follows the
   // mouse, so it is the one test that cares what the machine was doing before
   ["issue-5978", issue5978],
+  ["issue-5095", issue5095],
   ["side-panels-narrow", sidePanelsNarrow],
   ["ai-chat-tab-focus", aiChatTabFocus],
   ["codex-provider", codexProvider],
@@ -670,7 +671,6 @@ export const tests: NamedTest[] = [
   ["shape-annotation-placement", shapeAnnotationPlacement],
   ["stamp-caret-annotation-placement", stampCaretAnnotationPlacement],
   ["redact-annotations", redactAnnotations],
-  ["issue-5095", issue5095],
   ["issue-6469", issue6469],
   ["palette-command-availability", paletteCommandAvailability],
   ["issue-6367", issue6367],

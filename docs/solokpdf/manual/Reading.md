@@ -23,7 +23,8 @@ The default layout is **Default Layout** under **Settings → Commonly used**.
 ## Zoom in and out
 
 - `Ctrl + +` and `Ctrl + -`, the toolbar's zoom buttons, or `Ctrl` + mouse wheel.
-- In the default toolbar, type a percentage between the zoom buttons and press `Enter`. `Esc` restores the current value. **Fit Page** and **Fit Width** keep the current page layout. Use **More actions** for these commands when space is tight.
+- Type a percentage in the toolbar and press `Enter`. `Esc` restores the current value.
+- Click the arrow next to the percentage to choose a zoom level. **Fit Page** and **Fit Width** keep the current page layout. If the zoom field is hidden, find both under **More actions**.
 - Fit page `Ctrl + 0`, actual size `Ctrl + 1`, fit width `Ctrl + 2`, fit content `Ctrl + 3`, zoom to the selection `Ctrl + 4`.
 - `Z` cycles through fit page, fit width, fit height, fit content, fit visible and shrink to fit; `Ctrl + Y` enters a zoom level.
 - **View → Zoom** also has Fit Height, Fit by Orientation, Fit Visible and Shrink To Fit.
@@ -37,7 +38,6 @@ The default zoom is **Default Zoom** under **Settings → Commonly used**.
 - `G` or `Ctrl + G` goes to a page number; the toolbar's page box does too.
 - **Go To → Next Chapter / Previous Chapter** move by chapter.
 - `Backspace` and `Shift + Backspace` (or `Alt + Left` / `Alt + Right`) go back and forward through the places you jumped from.
-- A wide toolbar also has **Previous Reading Position** and **Next Reading Position** buttons after the page display controls.
 - Type a number before a scroll or page key to repeat it: `3J` scrolls three lines. The count shows at the bottom right; `Esc` clears it.
 
 `KeyScrollLineAmount` sets how far one key press scrolls.
@@ -67,7 +67,7 @@ Press `Ctrl + Shift + H` or choose **View → Automatically Scroll**. A bar appe
 
 ## Have the document read aloud
 
-Use the toolbar's read aloud button or **Tools → Read Aloud**. A bar with Pause and Stop appears while it reads. `ReadAloudVoiceId` and `ReadAloudSpeed` set the voice and speed.
+Choose **Tools → Read Aloud**. A bar with Pause and Stop appears while it reads. `ToolbarShowReadAloud` adds a toolbar button. `ReadAloudVoiceId` and `ReadAloudSpeed` set the voice and speed.
 
 ## Read comics and manga
 

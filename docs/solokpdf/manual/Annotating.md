@@ -22,7 +22,7 @@ Right-click selected text to add a note, translate or read aloud. **More Selecti
 
 ## Use the annotation tools
 
-The default toolbar shows Highlighter and **Annotation Tools**. Select a tool to see its button and color. In the narrowest windows, use **More actions → Annotations**.
+Click the arrow next to Highlighter to open **Annotation Tools**. The tool you choose takes Highlighter’s place until you finish. In narrow windows, look for the **Annotation Tools** icon or **More actions → Annotations**.
 
 **Tools → Annotations** has the rest: **Shapes** (Line, Polyline, Square, Circle, Polygon), Stamp, Caret, File Attachment, Redact and Apply Redactions.
 

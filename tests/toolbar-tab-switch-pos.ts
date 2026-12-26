@@ -1,4 +1,4 @@
-// Regression test: toolbar Open stays put when switching document <-> Home,
+// Regression test: the toolbar's first button stays put when switching document <-> Home,
 // and a background tab's GoToPage must not crash UpdateScrollbars. Home keeps
 // the toolbar's height but shows only buttons that work without a document,
 // none disabled (ADR-027).
@@ -92,6 +92,7 @@ export async function testit(): Promise<void> {
   const mobi = "C:\\Users\\kjk\\OneDrive\\!sumatra\\1000.mobi";
   const docPath = existsSync(mobi) ? mobi : "tests/issue-5846.epub";
   const cmdOpen = cmdId("CmdOpenFile");
+  const first = APP_NAME === "SolokPDF" ? cmdId("CmdToggleSidebar") : cmdOpen;
   const cmdPrint = cmdId("CmdPrint");
   const appdata = writeAppdata("toolbar-tab-switch-pos", "RestoreSession = false\n");
   await withControlledSumatra(
@@ -100,7 +101,7 @@ export async function testit(): Promise<void> {
       const [, layoutDoc] = await client.request(ControlCommand.TestLayout, []);
       const [, buttonsDoc] = await client.request(ControlCommand.TestToolbarButtons, []);
       const tbXDoc = parseToolbarX(String(layoutDoc));
-      const openDoc = parseButtonRect(String(buttonsDoc), cmdOpen);
+      const firstDoc = parseButtonRect(String(buttonsDoc), first);
 
       await client.request(ControlCommand.TestInvokeCommand, ["CmdGoToHomePage"]);
       await waitHiddenTabGoToPage(client);
@@ -108,7 +109,7 @@ export async function testit(): Promise<void> {
       const [, layoutHome] = await client.request(ControlCommand.TestLayout, []);
       const [, buttonsHome] = await client.request(ControlCommand.TestToolbarButtons, []);
       const tbXHome = parseToolbarX(String(layoutHome));
-      const openHome = parseButtonRect(String(buttonsHome), cmdOpen);
+      const firstHome = parseButtonRect(String(buttonsHome), first);
 
       const tbDoc = parseToolbarRect(String(layoutDoc));
       const tbHome = parseToolbarRect(String(layoutHome));
@@ -123,8 +124,8 @@ export async function testit(): Promise<void> {
         }
         if (home.shown(cmdOpen) !== (APP_NAME !== "SolokPDF"))
           throw new Error(`Unexpected Home Open button:\n${buttonsHome}`);
-        if (tbXDoc !== tbXHome || tbXDoc + openDoc.x !== tbXHome + openHome.x) {
-          throw new Error(`Open icon shifted: doc=${tbXDoc + openDoc.x} home=${tbXHome + openHome.x}`);
+        if (tbXDoc !== tbXHome || tbXDoc + firstDoc.x !== tbXHome + firstHome.x) {
+          throw new Error(`First icon shifted: doc=${tbXDoc + firstDoc.x} home=${tbXHome + firstHome.x}`);
         }
         return;
       }
@@ -135,8 +136,8 @@ export async function testit(): Promise<void> {
         throw new Error(`Toolbar X shifted: doc=${tbXDoc} home=${tbXHome}`);
       }
 
-      const openScreenXDoc = tbXDoc + openDoc.x;
-      const openScreenXHome = tbXHome + openHome.x;
+      const openScreenXDoc = tbXDoc + firstDoc.x;
+      const openScreenXHome = tbXHome + firstHome.x;
       if (openScreenXDoc !== openScreenXHome) {
         throw new Error(`Open icon shifted: doc=${openScreenXDoc} home=${openScreenXHome}`);
       }

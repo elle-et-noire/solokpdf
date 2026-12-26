@@ -749,7 +749,10 @@ async function checkCustomZoomLevels(dir: string, pdf: string): Promise<void> {
   writeFileSync(
     join(appdata, SETTINGS_FILE),
     "UiLanguage = en\nRestoreSession = false\nShowStartPage = false\nCheckForUpdates = false\n" +
-      `Theme = Dark\nZoomLevels = ${CUSTOM_ZOOM_LEVELS.join(" ")}\n`,
+      `Theme = Dark\nZoomLevels = ${CUSTOM_ZOOM_LEVELS.join(" ")}\n` +
+      (APP_NAME === "SolokPDF"
+        ? "ToolbarCustomLayout = CmdOpenFile CmdZoomOut CmdZoomIn\nFilePicker = sumatrapdf\n"
+        : ""),
   );
   const { proc, client, frame } = await launchControlled([
     "-appdata",
@@ -764,6 +767,7 @@ async function checkCustomZoomLevels(dir: string, pdf: string): Promise<void> {
     await client.waitForRenderIdle();
     await client.setNotificationsEnabled(false);
     const toolbar = toolbarOf(frame);
+    if (APP_NAME === "SolokPDF") await checkOpenButton(client, toolbar);
     const zoomIn = (await mainButtons(client)).find((b) => b.cmd === cmdId("CmdZoomIn") && !b.hidden && b.dx > 0);
     if (!zoomIn) {
       throw new Error("toolbar-hover-dropdown: no Zoom In button");
@@ -862,7 +866,7 @@ export async function testit(): Promise<void> {
     await client.setNotificationsEnabled(false);
     const pid = proc.pid!;
     const toolbar = toolbarOf(frame);
-    if (!USE_NG) await checkOpenButton(client, toolbar);
+    if (!USE_NG && APP_NAME !== "SolokPDF") await checkOpenButton(client, toolbar);
     await prepareAnnotEditing(client);
 
     // Save shows only with something to save (ADR-031)

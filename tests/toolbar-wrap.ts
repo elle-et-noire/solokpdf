@@ -89,8 +89,7 @@ function checkGroupedLayout(raw: string, hwnd: number): void {
   const want = JSON.stringify({ grouped: 1, row: wantFill + scale(4), fill: wantFill, icon: wantIcon });
   if (got !== want) throw new Error(`toolbar metrics at ${dpi} dpi: ${got}, want ${want}`);
 
-  const names = ["CmdToggleSidebar", "CmdZoomOut", "CmdZoomIn", "CmdZoomFitPage", "CmdZoomFitWidth", "CmdGoToPrevPage"];
-  names.push("CmdGoToNextPage", "CmdOpenFile", "CmdFindFirst");
+  const names = ["CmdToggleSidebar", "CmdZoomOut", "CmdZoomIn", "CmdGoToPrevPage", "CmdGoToNextPage", "CmdFindFirst"];
   const rects = new Map<string, Rect>();
   for (const name of names) {
     const r = buttonRect(raw, name);
@@ -116,7 +115,7 @@ function checkGroupedLayout(raw: string, hwnd: number): void {
   if (rects.get("CmdToggleSidebar")!.x >= row / 2 || rowEnd <= getClientRect(hwnd).right - row / 2) {
     throw new Error(`the left and right groups are not at the edges: ${raw}`);
   }
-  if (rects.get("CmdGoToNextPage")!.right > g1x! || rects.get("CmdOpenFile")!.x < g2r!) {
+  if (rects.get("CmdGoToNextPage")!.right > g1x! || rects.get("CmdFindFirst")!.x < g2r!) {
     throw new Error(`the left or right group crosses a group gap: ${raw}`);
   }
   if (edit.x < g1r! || edit.right > g2x! || Math.abs(g1r! - g1x! - (g2r! - g2x!)) > 1) {

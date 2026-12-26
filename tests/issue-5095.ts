@@ -51,9 +51,8 @@ const DEFAULT_LAYOUT =
 // SolokPDF's: three groups, pushed apart by Spacer (ADR-029)
 const SOLOK_LAYOUT =
   "CmdToggleSidebar | CmdZoomOut ZoomField CmdZoomIn CmdZoomFitPage CmdZoomFitWidth | " +
-  "PageView CmdToggleTrimEmptyMargins CmdToggleReadAloud | " +
-  "CmdGoToPrevPage CmdGoToNextPage PageInfo | CmdNavigateBack CmdNavigateForward Spacer Spacer " +
-  "CmdOpenFile CmdPrint CmdShowInFolder CmdProperties | CmdFindFirst CmdCommandPalette CmdToggleAIChat";
+  "CmdGoToPrevPage CmdGoToNextPage PageInfo | PageView CmdToggleReadAloud Spacer Spacer " +
+  "CmdOpenFile CmdProperties | CmdFindFirst CmdCommandPalette CmdToggleAIChat";
 
 function makePdf(): string {
   // a bookmark, so the chapter buttons have something to go to
@@ -231,7 +230,8 @@ async function editToolbar(dir: string, pdf: string): Promise<void> {
     await clickButton(client, editor, "Restore Default");
     await pollUntil(readLayout, (s) => s === "", { error: "Restoring the standard toolbar was not saved" });
     const restored = parseButtons(await dump(client));
-    if (!restored.some((b) => b.cmd === cmdId("CmdPrint"))) throw new Error("Restore Default did not restore Print");
+    if (!restored.some((b) => b.cmd === cmdId("CmdGoToNextPage")))
+      throw new Error("Restore Default did not restore Next Page");
     sendMessage(editor, WM_CLOSE, 0, 0);
     await pollUntil(() => !isWindowVisible(editor), Boolean);
   } finally {
@@ -251,14 +251,14 @@ export async function testit(): Promise<void> {
 
   const cmds = ["CmdOpenFile", "CmdPrint", "CmdGoToPrevPage", "CmdGoToNextPage", "CmdFindFirst", "CmdToggleEditPDF"];
 
-  // the standard layout: everything is there, Open comes before Find
+  // SolokPDF keeps file operations in the File menu while reading.
   writeSettings(appdata, "");
   const std = await readToolbar(appdata, pdf, cmds);
   const solok = APP_NAME === "SolokPDF";
   for (const name of cmds) {
     // neither default toolbar has Edit PDF; SolokPDF has no such mode (ADR-031)
-    if (name === "CmdToggleEditPDF") {
-      if (std.get(name)!.visible) throw new Error("Edit PDF is on the default toolbar");
+    if (name === "CmdToggleEditPDF" || (solok && ["CmdOpenFile", "CmdPrint"].includes(name))) {
+      if (std.get(name)!.visible) throw new Error(`${name} is on the default toolbar`);
       continue;
     }
     if (!std.get(name)!.visible) {
