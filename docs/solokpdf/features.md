@@ -217,6 +217,8 @@ Debug and prerelease builds also show Debug.
 - The compact find bar's menu offers search history, search options and the
   floating Find window (`CmdToggleFindWindow`, which the window's dock button
   runs too). Right-click a match there to go to it or copy its excerpt.
+  Both start searching 200 ms after typing stops for queries of three or
+  more characters. Shorter queries still wait one second.
   The bar groups the query, count, match arrows and window button. Switching
   between the bar and window keeps the query and matches. It is a flyout
   below the toolbar's search button, right-aligned to it,
