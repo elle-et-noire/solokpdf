@@ -634,6 +634,7 @@ export const tests: NamedTest[] = [
   // first: it drives the home page, whose thumbnail selection follows the
   // mouse, so it is the one test that cares what the machine was doing before
   ["issue-5978", issue5978],
+  ["custom-ai-ui", customAIUI],
   ["issue-5095", issue5095],
   ["side-panels-narrow", sidePanelsNarrow],
   ["ai-chat-tab-focus", aiChatTabFocus],
@@ -1229,7 +1230,6 @@ export const tests: NamedTest[] = [
   ["issue-6520", issue6520],
   ["find-ui-one-at-a-time", findUiOneAtATime],
   ["custom-ai", customAI],
-  ["custom-ai-ui", customAIUI],
   ["page-links-fresh-engine", pageLinksFreshEngine],
 ];
 

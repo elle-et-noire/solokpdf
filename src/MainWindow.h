@@ -369,7 +369,7 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
     DropDown* aiChatSessionCombo = nullptr;
     Vec<AIChatTabState*> aiChatSessions;
     AIChatTabState* aiChatConversation = nullptr;
-    VirtIconButton* aiChatRenameBtn = nullptr;
+    VirtIconButton* aiChatSessionBtn = nullptr;
     Edit* aiChatSessionName = nullptr;
     bool aiChatRenaming = false;
     bool aiChatSessionTitlesDirty = false;
@@ -398,7 +398,6 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
     VirtText* aiChatContextNotice = nullptr;
     VirtButton* aiChatRemoveImage = nullptr;
     VirtText* aiChatPermissionNotice = nullptr;
-    VirtIconButton* aiChatDetailsBtn = nullptr;
     VirtIconButton* aiChatActionBtn = nullptr;
     Edit* aiChatInput = nullptr;
     bool aiChatRestoreInputFocus = false;

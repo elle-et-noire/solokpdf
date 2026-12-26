@@ -87,16 +87,18 @@ export async function clickChatButton(client: ControlClient, panel: number, labe
   await clickAt(panel, x + (dx >> 1), y + (dy >> 1), 0, 0, client);
 }
 
+export async function chooseChatAction(client: ControlClient, panel: number, command: string): Promise<void> {
+  await clickVirt(client, panel, { rect: await chatButton(client, panel, "conversation-actions") });
+  const popup = await waitForContextMenu(3000, panel);
+  if (!popup || !choosePopupCommand(popup, cmdId(command))) throw new Error("Missing chat action: " + command);
+  await pollUntil(
+    () => isWindowVisible(popup),
+    (visible) => !visible,
+  );
+}
+
 export async function openChatDetails(client: ControlClient, panel: number): Promise<number> {
-  const { x, y, dx, dy } = await chatButton(client, panel, "Details…");
-  const cx = x + (dx >> 1);
-  const cy = y + (dy >> 1);
-  const screen = clientToScreen(panel, cx, cy);
-  await moveTestCursor(screen.x, screen.y, client);
-  const point = (cy << 16) | (cx & 0xffff);
-  sendMessage(panel, WM_MOUSEMOVE, 0, point);
-  sendMessage(panel, WM_LBUTTONDOWN, MK_LBUTTON, point);
-  postMessage(panel, WM_LBUTTONUP, 0, point);
+  await chooseChatAction(client, panel, "CmdAIChatDetails");
   return pollUntil(
     () => {
       const dialog = findTopWindow(getWindowPid(panel), "#32770");
@@ -134,7 +136,7 @@ export async function checkChatUsage(client: ControlClient, panel: number, expec
   }
 }
 
-async function clickVirt(client: ControlClient, panel: number, target: VirtCtrlInfo): Promise<void> {
+async function clickVirt(client: ControlClient, panel: number, target: Pick<VirtCtrlInfo, "rect">): Promise<void> {
   const x = target.rect.x + Math.floor(target.rect.dx / 2);
   const y = target.rect.y + Math.floor(target.rect.dy / 2);
   const point = (y << 16) | (x & 0xffff);

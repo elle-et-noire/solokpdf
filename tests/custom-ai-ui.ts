@@ -265,6 +265,8 @@ export async function testit(): Promise<void> {
         sendMessage(input, WM_KEYDOWN, VK_UP, 0);
         assert.equal(getControlText(input), "");
         sendText(input, "draft for a new conversation");
+        // The new session uses the PDF's folder. The first one has its own.
+        selectChatSession(panel, "Show All Folders");
         selectChatSession(panel, firstTitle);
         assert.equal(getControlText(input), "draft for first conversation");
         sendText(input, "");

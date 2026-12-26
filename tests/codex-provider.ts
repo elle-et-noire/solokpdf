@@ -19,6 +19,7 @@ import {
   chatPdfRange,
   chatPdfRows,
   checkChatUsage,
+  chooseChatAction,
   clickChatButton,
   clickChatSourceButton,
   selectChatSession,
@@ -1119,7 +1120,7 @@ async function checkCodexSessions(mockDir: string): Promise<void> {
     const combo = chatCombo(run.panel);
     await openChatDropdown(combo);
     sendMessage(combo, WM_KEYDOWN, VK_ESCAPE, 0);
-    await clickChatButton(run.client, run.panel, "Rename");
+    await chooseChatAction(run.client, run.panel, "CmdAIChatRename");
     const rename = chatEdit(run.panel, true, run.input);
     sendText(rename, 'Renamed "会話"');
     sendMessage(rename, WM_KEYDOWN, VK_RETURN, 0);

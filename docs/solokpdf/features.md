@@ -57,8 +57,9 @@ Debug and prerelease builds also show Debug.
   is under **Tools → PDF Operations**. The palette offers hex view and either
   file picker for one-time use.
 - **AI Chat** in the menu bar opens or closes the conversation panel
-  (`CmdToggleAIChat`). The panel has no header (ADR-039): it starts with the
-  provider, then the conversation, whose drop-down alone shows its title. A chat
+  (`CmdToggleAIChat`). The panel starts with the provider and conversation
+  rows (ADR-039). The **…** menu beside the title offers **Rename** and
+  **Details…**. A check mark replaces **…** while editing the title. A chat
   stays open as you switch or close PDF tabs and works from Home. Its buttons
   run commands a key can run too: `CmdAIChatFocusInput`,
   `CmdAIChatNewConversation`, `CmdAIChatAddPdf` (the **+** menu, below the

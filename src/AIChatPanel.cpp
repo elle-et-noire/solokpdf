@@ -974,13 +974,15 @@ static VirtIconButton* NewChatButton(Str label, const VirtMouseHandler& onClick)
     return button;
 }
 
-constexpr Str kChatRename = StrL("Rename");
+constexpr Str kChatSessionMenu = StrL("conversation-actions");
+constexpr const char* kChatSaveNameIcon =
+    R"(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg>)";
 constexpr Str kChatAddPdf = StrL("Add PDF");
 constexpr const char* kChatStopIcon =
     R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></svg>)";
 // DIP between the send button and the input's frame
 constexpr int kSendInsetDip = 2;
-constexpr Str kChatSaveName = StrL("Save Name");
+constexpr Str kChatSaveName = StrL("save-name");
 
 static void StyleChatButton(VirtIconButton* button, const char* icon) {
     StyleReaderIcon(button, Str(icon), ReaderIconRole::Action, DpiGet(), ThemePanelColor());
@@ -1039,9 +1041,7 @@ static void PaintSendOverInput(MainWindow* win, HDC given) {
 
 static void UpdateChatIcons(MainWindow* win) {
     DpiSetFromHwnd(win->hwndAiChatBox);
-    const char* rename = str::Eq(win->aiChatRenameBtn->name, kChatSaveName) ? gIconSave : gIconEditAnnotations;
-    StyleChatButton(win->aiChatRenameBtn, rename);
-    StyleChatButton(win->aiChatDetailsBtn, gIconHelpCircle);
+    StyleChatButton(win->aiChatSessionBtn, win->aiChatRenaming ? kChatSaveNameIcon : gIconToolbarMore);
     bool send = str::Eq(win->aiChatActionBtn->name, StrL("Send"));
     StyleChatButton(win->aiChatActionBtn, send ? gIconArrowUp : kChatStopIcon);
     StyleChatButton(win->aiChatAddSource, gIconPlus);
@@ -1222,21 +1222,29 @@ static Str CustomModel(MainWindow* win) {
     return gSettings->customAI.model;
 }
 
+static bool CanRenameSession(AIChatTabState* st) {
+    return st && len(st->sessionTitle) > 0 && HasPermission(Perm::SavePreferences) && !ChatIsWorking(st) &&
+           !st->process && !st->preparingChatPages;
+}
+
 static void UpdateRenameSession(MainWindow* win) {
     AIChatTabState* st = CurrentChat(win);
-    bool canRename = st && st->sessionTitle && HasPermission(Perm::SavePreferences);
-    bool editing = canRename && win->aiChatRenaming;
+    bool editing = win->aiChatRenaming;
     win->aiChatSessionName->SetIsVisible(editing);
     win->aiChatSessionCombo->SetIsVisible(!editing);
-    win->aiChatRenameBtn->SetIsVisible(canRename);
-    win->aiChatRenameBtn->SetIsEnabled(canRename && !st->process && !st->preparingChatPages);
-    auto* button = win->aiChatRenameBtn;
-    Str label = editing ? kChatSaveName : kChatRename;
-    if (!str::Eq(button->name, label)) {
-        button->name = label;
+    auto* button = win->aiChatSessionBtn;
+    button->SetIsEnabled(editing ? CanRenameSession(st) : st != nullptr);
+    Str name = editing ? kChatSaveName : kChatSessionMenu;
+    Str label = editing ? Tr("Save Name") : Tr("Conversation actions");
+    if (str::Eq(trans::GetCurrentLangCode(), StrL("ja"))) {
+        label = editing ? StrL("会話名を保存") : StrL("会話の操作");
+    }
+    if (!str::Eq(button->name, name) || !str::Eq(button->UiaName(), label)) {
+        button->name = name;
+        button->SetUiaName(label);
         button->SetTooltip(label);
         DpiSetFromHwnd(win->hwndAiChatBox);
-        StyleChatButton(button, editing ? gIconSave : gIconEditAnnotations);
+        StyleChatButton(button, editing ? kChatSaveNameIcon : gIconToolbarMore);
         button->Invalidate();
     }
 }
@@ -1351,7 +1359,7 @@ static void EndRenameSession(MainWindow* win) {
 
 static void RenameChatSession(MainWindow* win) {
     AIChatTabState* st = CurrentChat(win);
-    if (!st || len(st->sessionTitle) == 0 || st->turnId) return;
+    if (!CanRenameSession(st)) return;
     if (win->aiChatRenaming) {
         TempStr name = HwndGetTextTemp(win->aiChatSessionName->hwnd);
         str::TrimWsBoth(name);
@@ -1885,6 +1893,41 @@ static bool ChatRowsWheel(MainWindow* win, WPARAM wp, LPARAM lp) {
     return ev.didHandle;
 }
 
+// A popup can outlive the panel or the conversation it opened for.
+static int TrackChatMenu(MainWindow* win, VirtIconButton* button, HMENU menu) {
+    auto* chat = CurrentChat(win);
+    HWND panel = win->hwndAiChatBox;
+    if (!chat || !IsWindowVisible(panel)) return 0;
+    Rect anchor = HwndMapLtrClientRectToScreen(panel, button->BoundsInWindow());
+    TPMPARAMS placement{sizeof(placement)};
+    placement.rcExclude = ToRECT(anchor);
+    Str conversation = str::Dup(chat->conversationId);
+    AutoFree freeConversation(conversation.s);
+    int cmd = TrackPopupMenuEx(menu, TPM_RETURNCMD | TPM_VERTICAL, anchor.x, anchor.y, win->hwndFrame, &placement);
+    if (!cmd || !IsMainWindowValidAndNotClosing(win) || win->hwndAiChatBox != panel || !IsWindowVisible(panel))
+        return 0;
+    if (CurrentChat(win) != chat || !str::Eq(chat->conversationId, conversation)) return 0;
+    return cmd;
+}
+
+static void RunSessionAction(MainWindow* win) {
+    if (win->aiChatRenaming) {
+        HwndSendCommand(win->hwndFrame, CmdAIChatRename);
+        return;
+    }
+    HMENU menu = CreatePopupMenu();
+    if (!menu) return;
+    bool ja = str::Eq(trans::GetCurrentLangCode(), StrL("ja"));
+    Str rename = ja ? StrL("会話名を変更") : Tr("Rename");
+    Str details = ja ? StrL("詳細を表示…") : Tr("Details…");
+    UINT flags = CanRenameSession(CurrentChat(win)) ? MF_ENABLED : MF_GRAYED;
+    AppendMenuW(menu, MF_STRING | flags, CmdAIChatRename, ToWStrTemp(rename).s);
+    AppendMenuW(menu, MF_STRING, CmdAIChatDetails, ToWStrTemp(details).s);
+    int cmd = TrackChatMenu(win, win->aiChatSessionBtn, menu);
+    DestroyMenu(menu);
+    if (cmd && !win->aiChatRenaming) HwndSendCommand(win->hwndFrame, cmd);
+}
+
 static void ShowChatOptions(MainWindow* win) {
     auto* chat = CurrentChat(win);
     HWND panel = win->hwndAiChatBox;
@@ -1924,15 +1967,8 @@ static void ShowChatOptions(MainWindow* win) {
         UINT flags = MF_POPUP | (IsWindowEnabled(choice.combo->hwnd) ? MF_ENABLED : MF_GRAYED);
         AppendMenuW(menu, flags, (UINT_PTR)items, ToWStrTemp(choice.label).s);
     }
-    Rect anchor = HwndMapLtrClientRectToScreen(panel, win->aiChatMore->BoundsInWindow());
-    TPMPARAMS placement{sizeof(placement)};
-    placement.rcExclude = ToRECT(anchor);
-    Str conversation = str::Dup(chat->conversationId);
-    AutoFree freeConversation(conversation.s);
-    int cmd = TrackPopupMenuEx(menu, TPM_RETURNCMD | TPM_VERTICAL, anchor.x, anchor.y, win->hwndFrame, &placement);
-    if (!cmd || !IsMainWindowValidAndNotClosing(win) || win->hwndAiChatBox != panel || !IsWindowVisible(panel)) return;
-    chat = CurrentChat(win);
-    if (!chat || !str::Eq(chat->conversationId, conversation) || !win->aiChatCompact) return;
+    int cmd = TrackChatMenu(win, win->aiChatMore, menu);
+    if (!cmd || !win->aiChatCompact) return;
     if (cmd == kReviewPdfs) {
         win->aiChatReviewSources = !win->aiChatSourceScroll->IsVisible();
         LayoutAIChatBox(win);
@@ -2253,7 +2289,6 @@ void UpdateAIChatPanelForCurrentTab(MainWindow* win) {
     }
     EnableWindow(win->aiChatApprovalCombo->hwnd, enableOptions);
     UpdateChatSources(win);
-    win->aiChatDetailsBtn->SetIsEnabled(supported);
     UpdateChatProgress(win);
     UpdatePastedImages(win);
     UpdateChatExcerpts(win);
@@ -5134,9 +5169,7 @@ static void CreateAIChatPanel(MainWindow* win, int providerId) {
         win->aiChatSessionName->SetIsVisible(false);
         SetWindowSubclass(win->aiChatSessionName->hwnd, WndProcChatSessionName, NextSubclassId(), (DWORD_PTR)win);
 
-        auto rename = [](MainWindow* win) { HwndSendCommand(win->hwndFrame, CmdAIChatRename); };
-        win->aiChatRenameBtn = NewChatButton(kChatRename, MkFunc0(+rename, win));
-        win->aiChatRenameBtn->SetIsVisible(false);
+        win->aiChatSessionBtn = NewChatButton(kChatSessionMenu, MkFunc0(RunSessionAction, win));
     }
     {
         DropDown::CreateArgs args;
@@ -5242,8 +5275,6 @@ static void CreateAIChatPanel(MainWindow* win, int providerId) {
     win->aiChatEditLabel = NewVirtText({.font = font});
     win->aiChatEditLabel->name = StrL("chat-edit-mode");
     win->aiChatEditLabel->SetIsVisible(false);
-    auto details = [](MainWindow* win) { HwndSendCommand(win->hwndFrame, CmdAIChatDetails); };
-    win->aiChatDetailsBtn = NewChatButton(StrL("Details…"), MkFunc0(+details, win));
     win->aiChatActionBtn = NewChatButton(StrL("Send"), MkFunc0(RunChatAction, win));
     win->aiChatActionBtn->SetFlag(vwfNoMouseFocus, true);
     win->aiChatActionBtn->SetUiaName(StrL("Send"));
@@ -5264,8 +5295,7 @@ static void CreateAIChatPanel(MainWindow* win, int providerId) {
         sessionRow->alignCross = CrossAxisAlign::Stretch;
         sessionRow->AddChild(win->aiChatSessionCombo, 1);
         sessionRow->AddChild(win->aiChatSessionName, 1);
-        sessionRow->AddChild(win->aiChatRenameBtn);
-        sessionRow->AddChild(win->aiChatDetailsBtn);
+        sessionRow->AddChild(win->aiChatSessionBtn);
         vbox->AddChild(sessionRow);
         win->aiChatWebViewSlot = new Spacer(0, 0);
         vbox->AddChild(win->aiChatWebViewSlot, 1);
@@ -5647,11 +5677,10 @@ void RunAIChatCommand(MainWindow* win, int cmdId) {
             CheckCodexAccess(win);
             break;
         case CmdAIChatRename:
-            // the button saves while renaming
-            if (win->aiChatRenameBtn->IsVisible() && win->aiChatRenameBtn->IsEnabled()) RenameChatSession(win);
+            RenameChatSession(win);
             break;
         case CmdAIChatDetails:
-            if (win->aiChatDetailsBtn->IsEnabled()) ShowChatDetails(win);
+            ShowChatDetails(win);
             break;
         case CmdAIChatPickModel: {
             DropDown* models = win->aiChatModelCombo;
@@ -5764,7 +5793,7 @@ void DestroyAIChatPanel(MainWindow* win) {
     win->aiChatSessionCombo = nullptr;
     VecReset(win->aiChatSessions);
     win->aiChatSessionName = nullptr;
-    win->aiChatRenameBtn = nullptr;
+    win->aiChatSessionBtn = nullptr;
     win->aiChatRenaming = false;
     win->aiChatModelCombo = nullptr;
     win->aiChatEffortCombo = nullptr;
@@ -5785,7 +5814,6 @@ void DestroyAIChatPanel(MainWindow* win) {
     win->aiChatContextNotice = nullptr;
     win->aiChatRemoveImage = nullptr;
     win->aiChatPermissionNotice = nullptr;
-    win->aiChatDetailsBtn = nullptr;
     win->aiChatActionBtn = nullptr;
     win->aiChatInput = nullptr;
     win->aiChatEditLabel = nullptr;
