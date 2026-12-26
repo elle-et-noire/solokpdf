@@ -15,7 +15,7 @@ import {
   sendCopyDataW,
   setProcessDpiAware,
 } from "../../tests/winapi";
-import { makeReadingCorpus, type ReadingFixture } from "./make-corpus";
+import { makeReadingCorpus, makeShortSearchCorpus, type ReadingFixture } from "./make-corpus";
 import {
   formatValue,
   missingValue,
@@ -59,7 +59,10 @@ const operationKinds = [
   "close",
 ] as const;
 type OperationKind = (typeof operationKinds)[number];
-type Fixture = Omit<ReadingFixture, "search" | "source"> & Partial<Pick<ReadingFixture, "search" | "source">>;
+type Fixture = Omit<ReadingFixture, "search" | "source"> & {
+  search?: ReadingFixture["search"] & { intervalMs?: number };
+  source?: string;
+};
 
 function sampleProcess(pid: number, atMs: number, stage?: string) {
   const { privateBytes, workingSetBytes } = processMemory(pid);
@@ -69,6 +72,8 @@ function sampleProcess(pid: number, atMs: number, stage?: string) {
 
 type Sample = ReturnType<typeof sampleProcess>;
 type FindTiming = {
+  cpuMs?: number;
+  prefixStarts?: number;
   startMs?: number;
   paintMs?: number;
   nextAtMs?: number;
@@ -210,8 +215,14 @@ async function measureFind(
   measure: Measure,
   cycle: number,
   clock: ReturnType<typeof openQpcClock>,
+  scenario: string,
 ) {
   const { paths } = await readTabs(client);
+  const short = scenario === "short-search";
+  const cpu = () => {
+    const { kernelCpuMs, userCpuMs } = processGuiResources(getWindowPid(frame));
+    return kernelCpuMs + userCpuMs;
+  };
   const nextDelayMs = 200;
   const findNext = cmdId("CmdFindNext");
   const longest = Math.max(...fixtures.map((f) => f.pages ?? 0));
@@ -222,7 +233,18 @@ async function measureFind(
     await findState(client, "show-all");
     await findState(client, "clear-first");
     await client.waitForRenderIdle(operationTimeoutMs);
-    const kind = pages !== longest || cycle % 3 === 1 ? "find" : cycle % 3 === 2 ? "find-next" : "find-replace";
+    const kind =
+      short || pages !== longest || cycle % 3 === 1 ? "find" : cycle % 3 === 2 ? "find-next" : "find-replace";
+    // Include prefix searches in CPU cost, but time the highlight from the last edit.
+    const cpuBefore = short ? cpu() : 0;
+    let prefixStarts = 0;
+    if (search.intervalMs) {
+      for (let i = 1; i < search.term.length; i++) {
+        await findState(client, "input", search.term.slice(0, i));
+        await Bun.sleep(search.intervalMs);
+        if (!/^start=0 /.test(await findState(client, "timing"))) prefixStarts++;
+      }
+    }
     await measure(
       kind,
       file,
@@ -271,7 +293,13 @@ async function measureFind(
             timing.nextHit = hit;
             timing.nextPaintMs = elapsed(next, paint);
           }
-          if (row.busy === "0" && (!search.expectMatch || paint >= began) && (!next || timing.nextHit)) {
+          // An incremental search can stop early and leave only the all-page count.
+          const countOnly = short && start >= began && row.page === "0";
+          if (row.busy === "0" && (!search.expectMatch || paint >= began || countOnly) && (!next || timing.nextHit)) {
+            if (short) {
+              timing.cpuMs = cpu() - cpuBefore;
+              timing.prefixStarts = prefixStarts;
+            }
             if (Number(row.matches) > 0 !== search.expectMatch || (kind !== "find" && !next))
               throw new Error(`Unexpected find result for ${file}: ${state}`);
             return state;
@@ -401,6 +429,22 @@ function markdown(
   }
   const searches = operations.filter((o) => o.find);
   if (searches.length) {
+    const short = searches.filter((o) => o.find?.cpuMs !== undefined);
+    if (short.length) {
+      lines.push(
+        "",
+        "Target process CPU covers all edits through the final count. Highlight latency starts at the final edit.",
+        "",
+        "| PDF | CPU ms | Prefix searches started |",
+        "| --- | ---: | ---: |",
+      );
+      for (const { name } of fixtures ?? []) {
+        const rows = short.filter((o) => o.document === name);
+        lines.push(
+          `| ${name} | ${range(rows.map((o) => o.find!.cpuMs!))} | ${range(rows.map((o) => o.find!.prefixStarts!))} |`,
+        );
+      }
+    }
     lines.push(
       "",
       "Find bar timings in ms. Highlights include input debounce where applicable. Follow-up is Find Next or replacement input. Wait measures UI time joining the count worker. Counting replies are UI round trips while the same count is active.",
@@ -477,10 +521,10 @@ async function main() {
   const [, , exeArg, outArg, scenario = "tabs"] = process.argv;
   if (!exeArg || !outArg || !env.GITHUB_SHA)
     throw new Error("Expected the portable executable, output directory and workflow SHA");
-  if (!["tabs", "reading", "search"].includes(scenario))
+  if (!["tabs", "reading", "search", "short-search"].includes(scenario))
     throw new Error(`Unknown tab measurement scenario: ${scenario}`);
   const reading = scenario !== "tabs";
-  const measuredCycles = scenario === "search" ? 9 : reading ? 3 : 5;
+  const measuredCycles = scenario === "search" ? 9 : scenario === "short-search" ? 5 : reading ? 3 : 5;
   const sessionTimeoutMs = reading ? 6 * 60_000 : 150_000;
   const exe = resolve(exeArg);
   const out = resolve(outArg);
@@ -535,15 +579,18 @@ async function main() {
   try {
     verifyPerformanceExe(exe);
     run.stage = "prepare fixtures";
-    fixtures = reading
-      ? await makeReadingCorpus(join(out, "fixtures"), join(dirname(exe), "sumatrapdf-tool.exe"))
-      : Array.from({ length: fixtureCount }, (_, i) => {
-          const name = "tab-" + (i + 1) + ".pdf";
-          const file = join(out, name);
-          const data = makeFixture(i + 1);
-          writeFileSync(file, data);
-          return { name, file, sha256: sha256(data), bytes: Buffer.byteLength(data), pages: pagesPerFixture };
-        });
+    fixtures =
+      scenario === "short-search"
+        ? makeShortSearchCorpus(join(out, "fixtures"))
+        : reading
+          ? await makeReadingCorpus(join(out, "fixtures"), join(dirname(exe), "sumatrapdf-tool.exe"))
+          : Array.from({ length: fixtureCount }, (_, i) => {
+              const name = "tab-" + (i + 1) + ".pdf";
+              const file = join(out, name);
+              const data = makeFixture(i + 1);
+              writeFileSync(file, data);
+              return { name, file, sha256: sha256(data), bytes: Buffer.byteLength(data), pages: pagesPerFixture };
+            });
     const fixturePaths = new Set(fixtures.map(({ file }) => pathKey(file)));
     const work = (paths: string[]) => paths.filter((file) => fixturePaths.has(pathKey(file)));
     writeFileSync(
@@ -682,7 +729,8 @@ async function main() {
                       fixture.pages = pages;
                     }
                   }
-                  if (scenario === "search") await measureFind(client, frame, order, measure, number, clock);
+                  if (scenario === "search" || scenario === "short-search")
+                    await measureFind(client, frame, order, measure, number, clock, scenario);
                   else if (reading) await measureReading(client, frame, order, measure);
                   else {
                     const opened = await readTabs(client);

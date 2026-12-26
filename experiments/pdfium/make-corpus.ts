@@ -89,6 +89,45 @@ async function makeCorpus(source: string, tool: string, out: string, mode: "phas
   return { vector: files[0]!, raster: files[1]! };
 }
 
+// Keep document bytes and hit counts identical across runners and scripts.
+export function makeShortSearchCorpus(out: string) {
+  const pages = 300;
+  const kids = Array.from({ length: pages }, (_, i) => `${i + 8} 0 R`).join(" ");
+  // 設計書, 設計, 設 and their alphanumeric counterparts give 1, 2 or 3 hits per page.
+  const content =
+    "BT /J 18 Tf 72 720 Td <8A2D8A0866F8> Tj 100 0 Td <8A2D8A08> Tj 100 0 Td <8A2D> Tj ET\nBT /L 18 Tf 72 680 Td (A12 A1 A) Tj ET\n";
+  const pdf = assemblePdf([
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    `<< /Type /Pages /Kids [${kids}] /Count ${pages} /MediaBox [0 0 612 792] /Resources << /Font << /J 3 0 R /L 6 0 R >> >> >>`,
+    "<< /Type /Font /Subtype /Type0 /BaseFont /HeiseiMin-W3 /Encoding /UniJIS-UCS2-H /DescendantFonts [4 0 R] >>",
+    "<< /Type /Font /Subtype /CIDFontType0 /BaseFont /HeiseiMin-W3 /CIDSystemInfo << /Registry (Adobe) /Ordering (Japan1) /Supplement 6 >> /FontDescriptor 5 0 R /DW 1000 >>",
+    "<< /Type /FontDescriptor /FontName /HeiseiMin-W3 /Flags 6 /FontBBox [-100 -250 1100 1000] /ItalicAngle 0 /Ascent 900 /Descent -250 /CapHeight 700 /StemV 80 >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    `<< /Length ${content.length} >>\nstream\n${content}endstream`,
+    ...Array(pages).fill("<< /Type /Page /Parent 2 0 R /Contents 7 0 R >>"),
+  ]);
+  mkdirSync(out, { recursive: true });
+  return [
+    { name: "ja-1", term: "設" },
+    { name: "ja-2", term: "設計" },
+    { name: "latin-1", term: "A" },
+    { name: "latin-2", term: "A1" },
+    { name: "typing-300", term: "A12", intervalMs: 300 },
+    { name: "typing-500", term: "A12", intervalMs: 500 },
+  ].map(({ name, term, intervalMs }) => {
+    const file = join(out, name + ".pdf");
+    writeFileSync(file, pdf);
+    return {
+      name: basename(file),
+      file,
+      pages,
+      bytes: statSync(file).size,
+      sha256: sha256(file),
+      search: { term, expectMatch: true, intervalMs },
+    };
+  });
+}
+
 export async function makeReadingCorpus(out: string, tool: string): Promise<ReadingFixture[]> {
   const papers: ReadingFixture[] = [];
   for (const [i, item] of corpus.entries()) {
