@@ -420,21 +420,34 @@ struct PdfiumInput {
 };
 
 static thread_local PdfiumCloseMode gCloseMode = PdfiumCloseMode::Synchronous;
-static bool gClosePending = false; // under gPdfiumLock
+static u64 gCloseAfter = 0; // under gPdfiumLock, zero when no close is pending
+constexpr int kCloseGraceMs = 250;
+constexpr int kMaxCloseDelayMs = 1000;
 
 void SetPdfiumCloseMode(PdfiumCloseMode mode) {
     gCloseMode = mode;
 }
 
 static void ClosePdfiumDocument(PdfiumInput* input) {
-    {
+    // Give consecutive closes and the next tab's render a turn before taking the global lock.
+    u64 deadline = GetTickCount64() + kMaxCloseDelayMs;
+    int delay = kCloseGraceMs;
+    for (;;) {
+        SleepInMs(delay);
         ScopedMutex lock(&gPdfiumLock);
+        u64 now = GetTickCount64();
+        u64 due = std::min(gCloseAfter, deadline);
+        if (now < due) {
+            delay = (int)(due - now);
+            continue;
+        }
         PdfiumProfile profile(StrL("close"));
         gPdfium.FPDF_CloseDocument(input->closing);
         profile.Mark(StrL("worker"));
         delete input;
         gPdfium.Release();
-        gClosePending = false;
+        gCloseAfter = 0;
+        break;
     }
     AtomicIntDec(&gDangerousThreadCount);
 }
@@ -442,7 +455,14 @@ static void ClosePdfiumDocument(PdfiumInput* input) {
 // Caller holds gPdfiumLock. Bound retained documents to one, even during Close All.
 static bool TryDeferClose(PdfiumInput* input, FPDF_DOCUMENT doc, int pageLoads) {
     constexpr int kMinPageLoads = 64;
-    if (gCloseMode != PdfiumCloseMode::AllowWorker || gClosePending || !doc || pageLoads < kMinPageLoads) {
+    if (gCloseMode != PdfiumCloseMode::AllowWorker || !doc) {
+        return false;
+    }
+    if (gCloseAfter) {
+        gCloseAfter = GetTickCount64() + kCloseGraceMs;
+        return false;
+    }
+    if (pageLoads < kMinPageLoads) {
         return false;
     }
     input->closing = doc;
@@ -454,7 +474,7 @@ static bool TryDeferClose(PdfiumInput* input, FPDF_DOCUMENT doc, int pageLoads) 
         return false;
     }
     SafeCloseThreadHandle(&thread);
-    gClosePending = true;
+    gCloseAfter = GetTickCount64() + kCloseGraceMs;
     return true;
 }
 
