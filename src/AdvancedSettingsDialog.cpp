@@ -102,7 +102,7 @@ struct ListBoxModelPage : ListBoxModel {
         if (row.kind == PageRowKind::Group) {
             return SettingGroupTemp(row.group);
         }
-        if (row.kind == PageRowKind::More) {
+        if (row.IsButton() || row.kind == PageRowKind::Message) {
             return row.group;
         }
         if (row.kind == PageRowKind::Command) {
@@ -117,10 +117,8 @@ struct ListBoxModelPage : ListBoxModel {
         }
         return (*items)[rows[i].itemIdx];
     }
-    // a title or a group's heading: not a row to select
-    bool IsHeading(int i) {
-        return i >= 0 && i < len(rows) && (rows[i].kind == PageRowKind::Title || rows[i].kind == PageRowKind::Group);
-    }
+    bool IsStatic(int i) { return i >= 0 && i < len(rows) && !rows[i].IsSelectable(); }
+    bool IsButton(int i) { return i >= 0 && i < len(rows) && rows[i].IsButton(); }
     bool IsMore(int i) { return i >= 0 && i < len(rows) && rows[i].kind == PageRowKind::More; }
     // 0 unless a Hotkeys row
     int CmdAt(int i) { return i >= 0 && i < len(rows) && rows[i].kind == PageRowKind::Command ? rows[i].cmdId : 0; }
@@ -408,7 +406,7 @@ void SettingsUia::ListItems(VirtListBox* list, int parent, Vec<VirtUiaNode>& out
         }
         if (!item) {
             row.role = VirtUiaRole::Text;
-            if (wnd->model->IsMore(i)) {
+            if (wnd->model->IsButton(i)) {
                 row.role = VirtUiaRole::Button;
                 row.part = 1;
                 row.focused = i == sel && listFocused;
@@ -492,7 +490,7 @@ AdvancedSettingsWnd::~AdvancedSettingsWnd() {
 
 void PageListBox::OnPageMouseDown(VirtMouseEvent* ev) {
     int idx = ItemFromPoint(ev->pt);
-    if (wnd->model->IsHeading(idx)) {
+    if (wnd->model->IsStatic(idx)) {
         ev->didHandle = true;
         return;
     }
@@ -706,7 +704,7 @@ void AdvancedSettingsWnd::OnCategoryChanged() {
 void AdvancedSettingsWnd::OnRowSelectionChanged() {
     int sel = rowList->GetCurrentSelection();
     // a heading is not a row to land on: step over it the way the selection was going
-    if (model->IsHeading(sel)) {
+    if (model->IsStatic(sel)) {
         int dir = sel >= prevSel ? 1 : -1;
         int next = NextPageSettingRow(model->rows, sel, dir);
         if (next < 0) {
@@ -754,7 +752,7 @@ void AdvancedSettingsWnd::OnRowClicked(int lbIdx, Point pt) {
     if (gAdvancedSettingsWnd.Get() != this || lbIdx >= len(model->rows)) {
         return;
     }
-    if (model->IsMore(lbIdx)) {
+    if (model->IsButton(lbIdx)) {
         ActivateRow(lbIdx);
         return;
     }
@@ -853,6 +851,10 @@ void AdvancedSettingsWnd::OnRowDoubleClicked() {
 // change a setting the way its control does: flip a switch, open a list or a
 // text box, or open the settings file
 void AdvancedSettingsWnd::ActivateRow(int lbIdx) {
+    if (model->IsButton(lbIdx) && model->rows[lbIdx].kind == PageRowKind::OpenHotkeys) {
+        ShowHotkeysSettings(win);
+        return;
+    }
     if (model->IsMore(lbIdx)) {
         rowList->SetCurrentSelection(lbIdx);
         OnRowSelectionChanged();
@@ -2621,7 +2623,7 @@ static void AppendRows(AdvancedSettingsWnd* wnd, str::Builder& out) {
             out.Append(fmt("# %s\n", SettingCategoryName(row.category)));
         } else if (row.kind == PageRowKind::Group) {
             out.Append(fmt("## %s\n", SettingGroupTemp(row.group)));
-        } else if (row.kind == PageRowKind::More) {
+        } else if (row.IsButton() || row.kind == PageRowKind::Message) {
             out.Append(fmt("## %s\n", row.group));
         } else if (row.kind == PageRowKind::Command) {
             out.Append(fmt("> %s %s\n", GetCommandName(row.cmdId), HotkeyCmdLabel(row.cmdId)));

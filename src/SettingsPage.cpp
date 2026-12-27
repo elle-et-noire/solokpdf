@@ -789,14 +789,49 @@ void BuildCategoryRows(Vec<SettingItem*>& items, int cat, Vec<PageRow>& rows, Co
     }
 }
 
+static bool MatchesLabel(Str label, const StrVec& words) {
+    for (Str word : words) {
+        if (!str::EqI(str::NextWord(label), word)) return false;
+    }
+    return len(str::NextWord(label)) == 0;
+}
+
+static bool MatchesHotkeys(const StrVec& words) {
+    const Str labels[] = {SettingCategoryName(kCatHotkeys),
+                          StrL("hotkey"),
+                          StrL("keyboard"),
+                          StrL("shortcuts"),
+                          StrL("shortcut"),
+                          StrL("keyboard shortcuts"),
+                          StrL("keyboard shortcut")};
+    for (Str label : labels) {
+        if (MatchesLabel(label, words)) return true;
+    }
+    return false;
+}
+
 static bool RowMatches(SettingItem* item, int cat, const StrVec& words) {
     TempStr text = str::JoinTemp(item->name, StrL(" "), SettingLabelTemp(item->name, cat), StrL(" "), item->comment);
-    return FilterMatches(text, words);
+    if (FilterMatches(text, words)) return true;
+    if (cat != kCatCommon) return false;
+
+    // Match whole choices such as "Dark" and "Fit Width" without adding a row per choice.
+    SettingChoices kind = SettingChoicesFor(item);
+    if (kind != SettingChoices::Theme && kind != SettingChoices::Layout && kind != SettingChoices::Zoom) return false;
+    SettingChoiceList choices;
+    CollectSettingChoices(item, {}, choices);
+    for (Str label : choices.labels) {
+        if (MatchesLabel(label, words)) return true;
+    }
+    return false;
 }
 
 // every category's matching settings under its title, and their struct headings
 void BuildSearchRows(Vec<SettingItem*>& items, const StrVec& words, Vec<PageRow>& rows) {
     VecReset(rows);
+    if (MatchesHotkeys(words)) {
+        AppendRow(rows, PageRowKind::OpenHotkeys, kCatHotkeys, -1, StrL("Open Hotkeys"));
+    }
     Vec<PageRow> catRows;
     Vec<int> commonMatches;
     for (int cat = 0; cat < kCatCount; cat++) {
@@ -829,6 +864,10 @@ void BuildSearchRows(Vec<SettingItem*>& items, const StrVec& words, Vec<PageRow>
         for (const PageRow& row : kept) {
             VecAppend(rows, row);
         }
+    }
+    if (len(rows) == 0) {
+        AppendRow(rows, PageRowKind::Message, -1, -1,
+                  StrL("No matching settings. Clear the search or choose a category."));
     }
 }
 
@@ -961,7 +1000,7 @@ int FindPageRow(const Vec<PageRow>& rows, int itemIdx) {
 // the nearest selectable row in direction `dir`; -1 when there is none
 int NextPageSettingRow(const Vec<PageRow>& rows, int row, int dir) {
     for (int i = row + dir; i >= 0 && i < len(rows); i += dir) {
-        if (rows[i].kind != PageRowKind::Title && rows[i].kind != PageRowKind::Group) return i;
+        if (rows[i].IsSelectable()) return i;
     }
     return -1;
 }

@@ -57,6 +57,8 @@ enum class PageRowKind {
     Title,
     Group,
     More,
+    OpenHotkeys,
+    Message,
     Setting,
     // a command and its keys, on the Hotkeys page
     Command,
@@ -73,7 +75,7 @@ struct PageRow {
     PageRowKind kind = PageRowKind::Setting;
     int category = -1;
     int itemIdx = -1;
-    // Group: a struct name ("ComicBookUI"). More: the button label.
+    // A struct name ("ComicBookUI"), button label or message.
     Str group;
     // a separator above: a setting under another setting
     bool lineAbove = false;
@@ -81,6 +83,9 @@ struct PageRow {
     // (a view of a HotkeyChip's, rebuilt with them)
     int cmdId = 0;
     Str arg;
+
+    bool IsButton() const { return kind == PageRowKind::More || kind == PageRowKind::OpenHotkeys; }
+    bool IsSelectable() const { return IsButton() || kind == PageRowKind::Setting || kind == PageRowKind::Command; }
 };
 
 // the values a choice row offers, as shown and as stored

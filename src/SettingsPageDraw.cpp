@@ -187,7 +187,10 @@ static int RowPadding(const PageRow& row, const PageRowCtx& ctx) {
 }
 
 int MeasurePageRow(Gfx* gfx, const PageRow& row, const PageRowCtx& ctx, int width) {
-    if (row.kind == PageRowKind::More) {
+    if (row.kind == PageRowKind::Message) {
+        return gfx->MeasureWrappedHeight(row.group, NameFont(), width) + 2 * RowPadding(row, ctx);
+    }
+    if (row.IsButton()) {
         return GetCtrlMetrics(CtrlRole::Button, PageValueFont(), ctx.dpi).dy + 2 * RowPadding(row, ctx);
     }
     if (row.kind == PageRowKind::Title) {
@@ -550,7 +553,13 @@ static void DrawCommandRow(Gfx* gfx, const PageRow& row, const PageRowCtx& ctx, 
 
 void DrawPageRow(Gfx* gfx, const PageRow& row, const PageRowCtx& ctx, Rect rc, bool focused, Vec<u8>& highlighted) {
     gfx->FillRect(rc, ctx.bg);
-    if (row.kind == PageRowKind::More) {
+    if (row.kind == PageRowKind::Message) {
+        int pad = RowPadding(row, ctx);
+        rc.SubTB(pad, pad);
+        gfx->DrawText(row.group, rc, TextFlags(ctx, gfxTextWrap), NameFont(), ctx.text);
+        return;
+    }
+    if (row.IsButton()) {
         int pad = RowPadding(row, ctx);
         rc.SubTB(pad, pad);
         CtrlLook look;
