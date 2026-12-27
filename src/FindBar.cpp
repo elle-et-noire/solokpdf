@@ -53,6 +53,7 @@ constexpr int kBtnMatchCase = 2;
 constexpr int kBtnMatchWholeWord = 3;
 // between the toolbar's search button and the find flyout below it
 constexpr int kFindFlyoutGapDip = 4;
+constexpr int kCompactEditDx = 48;
 static_assert(kFindBarBtnCmds[kBtnMatchCase] == CmdFindToggleMatchCase);
 static_assert(kFindBarBtnCmds[kBtnMatchWholeWord] == CmdFindToggleMatchWholeWord);
 
@@ -83,11 +84,14 @@ struct FindBarWnd : WindowBase {
     Spacer* actionGap = nullptr;
     Padding* padLayout = nullptr;
     int layoutDpi = 96;
+    int buttonPadDx = 0;
     // prev / next / match-case / match-whole-word / pop-out / close
     VirtIconButton* btns[kFindBarBtnCount]{};
 
     int barDx = 0;
     int barDy = 0;
+    int preferredDx = 0;
+    Rect match;
     // when set, programmatic edits to the text don't kick off a search
     bool suppressTextChanged = false;
     // set while Layout() runs so the WM_SIZE its own SetWindowPos generates
@@ -107,6 +111,7 @@ struct FindBarWnd : WindowBase {
     // forceBarDx > 0: fit the bar into exactly that window width, giving the
     // slack to the edit box. 0: the default edit width.
     void Layout(int forceBarDx = 0);
+    void FitToWidth(int available);
     int MinBarDx() const;
 
     void OnTextChanged();
@@ -170,6 +175,7 @@ void FindBarWnd::UpdateButtonIcons(int dpi) {
             b->pixmapSelected = GetCachedPixmapForSvg(svg, isz, isz, ThemeSelectionText(fill, ThemeWindowTextColor()));
         }
 #endif
+        buttonPadDx = b->padding.left + b->padding.right;
     }
 }
 
@@ -269,6 +275,7 @@ bool FindBarWnd::Create(MainWindow* mainWin) {
 
     DarkModeApplyToPopupWindow(hwnd);
     Layout();
+    preferredDx = barDx;
     return true;
 }
 
@@ -319,6 +326,26 @@ int FindBarWnd::MinBarDx() const {
     Rect wr = HwndWindowRect(hwnd);
     Rect cr = HwndClientRect(hwnd);
     return client + (wr.dx - cr.dx);
+}
+
+void FindBarWnd::FitToWidth(int available) {
+    // Compress button spacing before shortening the edit below its usual minimum.
+    Insets prev = btns[0]->padding;
+    int fixed = MinBarDx() - edit->idealDx - kFindBarBtnCount * (prev.left + prev.right);
+    int minEdit = DpiScaleByDpi(layoutDpi, kFindBarMinEditDx);
+    int pad = (available - fixed - minEdit) / kFindBarBtnCount;
+    pad = std::max(buttonPadDx / 2, std::min(pad, buttonPadDx));
+    for (auto* btn : btns) {
+        btn->padding.left = pad / 2;
+        btn->padding.right = pad - btn->padding.left;
+    }
+    int controls = fixed + kFindBarBtnCount * pad;
+    int compact = DpiScaleByDpi(layoutDpi, kCompactEditDx);
+    edit->idealDx = edit->maxDx = std::max(compact, std::min(minEdit, available - controls));
+    int dx = std::max(controls + edit->idealDx, std::min(preferredDx, available));
+    if (dx != barDx || pad != prev.left + prev.right) {
+        Layout(dx);
+    }
 }
 
 void FindBarWnd::Layout(int forceBarDx) {
@@ -424,6 +451,7 @@ void FindBarWnd::OnSize(WindowBase::SizeEvent* ev) {
         // window size (barDx), not client size from the size event
         Rect wr = HwndWindowRect(hwnd);
         Layout(wr.dx);
+        preferredDx = barDx;
     }
 }
 
@@ -435,6 +463,10 @@ void FindBarWnd::OnGetMinMaxInfo(WindowBase::GetMinMaxInfoEvent* ev) {
     // fixed: it comes from the font metrics, not from the user
     auto* mmi = ev->mmi;
     mmi->ptMinTrackSize.x = MinBarDx();
+    if (!inLayout && HwndIsVisible(hwnd)) {
+        int available = HwndWindowRect(hwnd).Right() - HwndWindowRect(win->hwndCanvas).x;
+        mmi->ptMaxTrackSize.x = std::max(mmi->ptMinTrackSize.x, (LONG)available);
+    }
     mmi->ptMinTrackSize.y = barDy;
     mmi->ptMaxTrackSize.y = barDy;
 }
@@ -483,14 +515,10 @@ void FindBarWnd::UpdateDpi(int dpi) {
     if (statusBox && status) {
         statusBox->dx = FindStatusDx(status->font, statusTotalHits, statusCapped);
     }
-    int newBarDx = barDx > 0 ? MulDiv(barDx, dpi, prevDpi) : 0;
+    preferredDx = MulDiv(preferredDx, dpi, prevDpi);
     layoutDpi = dpi;
     UpdateButtonIcons(dpi);
-    if (newBarDx > 0) {
-        Layout(newBarDx);
-    } else {
-        Layout();
-    }
+    Layout(preferredDx);
 }
 
 void FindBarWnd::OnDpiChanged(WindowBase::DpiChangedEvent* ev) {
@@ -677,31 +705,62 @@ int FindBarWindowHeight(MainWindow* win) {
     return HwndWindowRect(win->findBar->hwnd).dy;
 }
 
-// A flyout below the toolbar's search button, right-aligned to it (ADR-029),
-// so it covers neither the toolbar nor a panel's top. Without the button
-// (toolbar hidden) it goes at the right edge of the client area, just below
-// the frame top (#5739). Either way it is a raised surface.
+// Prefer the toolbar button (ADR-029). Leave panel headers and the search hit accessible.
 static void PositionFindBar(FindBarWnd* bar) {
     MainWindow* win = bar->win;
     Rect btn = GetToolbarButtonScreenRect(win, CmdFindFirst);
-    Rect fr = HwndWindowRect(win->hwndFrame);
     // the client area, not the outer window rect: HwndWindowRect includes the
     // resize border (and sits off-screen when maximized) (#5762)
     Rect frClient = HwndMapLtrClientRectToScreen(win->hwndFrame, HwndClientRect(win->hwndFrame));
-    int clientRight = frClient.x + frClient.dx;
-    int cx = clientRight - bar->barDx;
-    int cy = fr.y + bar->barDy;
-    if (!btn.IsEmpty()) {
-        cx = std::max(frClient.x, std::min(btn.x + btn.dx - bar->barDx, cx));
-        cy = btn.y + btn.dy + DpiScaleByDpi(DpiGetForHwnd(win->hwndFrame), kFindFlyoutGapDip);
+    Rect canvas = HwndWindowRect(win->hwndCanvas).Intersect(frClient);
+    if (canvas.IsEmpty()) {
+        canvas = frClient;
     }
+    bar->FitToWidth(canvas.dx);
+    int gap = DpiScaleByDpi(bar->layoutDpi, kFindFlyoutGapDip);
+    int right = btn.IsEmpty() ? canvas.Right() : std::min(btn.Right(), canvas.Right());
+    int cx = std::max(canvas.x, right - bar->barDx);
+    cx = std::max(frClient.x, std::min(cx, frClient.Right() - bar->barDx));
+    int cy = btn.IsEmpty() ? HwndWindowRect(win->hwndFrame).y + bar->barDy : btn.Bottom() + gap;
     Rect r{cx, cy, bar->barDx, bar->barDy};
     r = ShiftRectToWorkArea(r, win->hwndFrame, true);
-    SetWindowPos(bar->hwnd, AppWindowZOrder(bar->hwnd, HWND_TOP), r.x, r.y, r.dx, r.dy, SWP_NOACTIVATE);
+    Rect hit;
+    if (!bar->match.IsEmpty()) {
+        hit = HwndMapLtrClientRectToScreen(win->hwndCanvas, bar->match);
+        hit.Inflate(gap, gap);
+    }
+    if (bar->barDx > canvas.dx || !r.Intersect(hit).IsEmpty()) {
+        Rect bottom{cx, canvas.Bottom() - bar->barDy - gap, bar->barDx, bar->barDy};
+        bottom = ShiftRectToWorkArea(bottom, win->hwndFrame, true);
+        if (bar->barDx > canvas.dx && !bottom.Intersect(hit).IsEmpty()) {
+            bottom.y = hit.y - bar->barDy;
+        }
+        if (bottom.y > r.y && bottom.Intersect(hit).IsEmpty()) {
+            r = bottom;
+        }
+    }
+    if (r != HwndWindowRect(bar->hwnd)) {
+        SetWindowPos(bar->hwnd, AppWindowZOrder(bar->hwnd, HWND_TOP), r.x, r.y, r.dx, r.dy, SWP_NOACTIVATE);
+    }
 
     if (bar->surface != WinSurface::Raised) {
         bar->surface = WinSurface::Raised;
         bar->UpdateTheme();
+    }
+}
+
+void FindBarAvoidMatch(MainWindow* win, const Vec<Rect>& current, Rect preview) {
+    FindBarWnd* bar = win->findBar;
+    if (!bar || win->findThread || !IsFindBarVisible(win)) {
+        return;
+    }
+    Rect match = len(current) ? Rect{} : preview;
+    for (Rect r : current) {
+        match = match.Union(r);
+    }
+    if (bar->match != match) {
+        bar->match = match;
+        PositionFindBar(bar);
     }
 }
 
@@ -760,6 +819,7 @@ static void HideCompactBar(MainWindow* win, FindWindowDismissal dismissal) {
     }
     MoveFocusAfterFind(win, win->findBar->hwnd, dismissal);
     ShowWindow(win->findBar->hwnd, SW_HIDE);
+    win->findBar->match = {};
     SetToolbarButtonCheckedState(win, CmdFindFirst, false);
     ScheduleRepaint(win, 0);
 }
@@ -987,10 +1047,9 @@ void FindBarSetStatus(MainWindow* win, Str s, int totalHits) {
         bar->status->Invalidate();
         return;
     }
-    if (bar->barDx > 0) {
-        bar->Layout(bar->barDx);
-    } else {
-        bar->Layout();
+    bar->Layout(bar->barDx);
+    if (IsFindBarVisible(win)) {
+        PositionFindBar(bar);
     }
 }
 

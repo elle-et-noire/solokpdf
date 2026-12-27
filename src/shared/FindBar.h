@@ -51,6 +51,7 @@ void HideFindBar(MainWindow* win);
 bool IsFindBarVisible(MainWindow* win);
 bool IsFindUIVisible(MainWindow* win);
 void FindBarReposition(MainWindow* win);
+void FindBarAvoidMatch(MainWindow* win, const Vec<Rect>& current, Rect preview);
 void FindBarSetStatus(MainWindow* win, Str s, int totalHits = -1);
 #if defined(_DEBUG) && !defined(SUMATRA_NG)
 Str FindBarStatus(MainWindow* win);

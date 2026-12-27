@@ -2856,13 +2856,14 @@ static void PaintCurrentFindFill(PaintRef ctx, Rect clipRc, Vec<Rect>& currentRe
     PaintTransparentRectangles(ctx, clipRc, currentRects, currentColor, alpha);
 }
 
-void PaintAllFindMatches(MainWindow* win, PaintRef ctx, Vec<Rect>& currentRects) {
+// Return the first visible highlight as a preview while no match is selected.
+Rect PaintAllFindMatches(MainWindow* win, PaintRef ctx, Vec<Rect>& currentRects) {
     if (!win->IsDocLoaded() || !win->AsFixed()) {
-        return;
+        return {};
     }
     InvalidateFindForTextChange(win);
     if (FindEditTextLen(win) == 0) {
-        return;
+        return {};
     }
 
     DisplayModel* dm = win->AsFixed();
@@ -2876,7 +2877,7 @@ void PaintAllFindMatches(MainWindow* win, PaintRef ctx, Vec<Rect>& currentRects)
         win->findCountEngine = nullptr;
         VecReset(win->findCountPositions);
         str::FreePtr(&win->findCountText);
-        return;
+        return {};
     }
     TextSearch* ts = dm->textSearch;
     Rect clipRc = FindPaintClipRc(win, dm);
@@ -2888,16 +2889,16 @@ void PaintAllFindMatches(MainWindow* win, PaintRef ctx, Vec<Rect>& currentRects)
             AppendTextSelScreenRects(dm, clipRc, &ts->result, currentRects);
         }
         PaintCurrentFindFill(ctx, clipRc, currentRects);
-        return;
+        return {};
     }
     if (len(win->findMatches) == 0) {
-        return;
+        return {};
     }
     int firstPage = 0;
     int lastPage = 0;
     GetVisiblePageRange(dm, firstPage, lastPage);
     if (!dm->ValidPageNo(firstPage)) {
-        return;
+        return {};
     }
 
     FindMatchPaintCache& cache = gFindMatchPaintCache;
@@ -2928,6 +2929,7 @@ void PaintAllFindMatches(MainWindow* win, PaintRef ctx, Vec<Rect>& currentRects)
         AppendTextSelScreenRects(dm, clipRc, &ts->result, currentRects);
     }
     PaintCurrentFindFill(ctx, clipRc, currentRects);
+    return !currentKey && len(otherRects) ? otherRects[0] : Rect{};
 }
 
 void PaintForwardSearchMark(MainWindow* win, PaintRef ctx) {

@@ -53,6 +53,7 @@
 #include "Menu.h"
 #include "uia/Provider.h"
 #include "SearchAndDDE.h"
+#include "FindBar.h"
 #include "SignatureUI.h"
 #include "Selection.h"
 #include "LinkFollow.h"
@@ -3331,13 +3332,14 @@ static bool DrawDocument(MainWindow* win, HDC hdc, Rect rcArea) {
     // searching). Using "else if" here hid the normal selection highlight
     // when all-match painting was on (issue #5737).
     Vec<Rect> currentFindRects;
-    PaintAllFindMatches(win, &gfx, currentFindRects);
+    Rect preview = PaintAllFindMatches(win, &gfx, currentFindRects);
 #if defined(SOLOKPDF_PDFIUM)
     // Record the first visible search highlight before chat citations add their own rectangles.
     if (win->testFindStart && !win->testFindPaint && !win->findThread && len(currentFindRects)) {
         win->testFindPaint = TimeGet().QuadPart;
     }
 #endif
+    FindBarAvoidMatch(win, currentFindRects, preview);
     if (win->showSelection) {
         PaintSelection(win, &gfx);
     }

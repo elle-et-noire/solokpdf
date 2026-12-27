@@ -67,7 +67,7 @@ enum class LinkHighlight {
 void ShowLinkDestHighlight(MainWindow* win, int pageNo, RectF dest, LinkHighlight = LinkHighlight::Preference);
 void PaintForwardSearchMark(MainWindow* win, Gfx* gfx);
 TempStr LinkDestHighlightResultTemp(int* exitCodeOut);
-void PaintAllFindMatches(MainWindow* win, Gfx* gfx, Vec<Rect>& currentRects);
+Rect PaintAllFindMatches(MainWindow* win, Gfx* gfx, Vec<Rect>& currentRects);
 void DismissFindFromUser(MainWindow* win);
 void InvalidateFindMatchPaintCache();
 
