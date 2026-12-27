@@ -1279,7 +1279,8 @@ void ShowMatchCount(MainWindow* win) {
     int total = len(win->findCountPositions);
     int n = 0;
     DisplayModel* dm = win->AsFixed();
-    if (dm && dm->textSearch) {
+    // Closing Find clears the result but leaves its start coordinates.
+    if (dm && dm->textSearch && len(dm->textSearch->result) > 0) {
         u64 key = MatchKey(dm->textSearch->startPage, dm->textSearch->startGlyph);
         n = MatchIndexInCache(win, key);
     }
