@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SolokPDF 本文検索欄の位置</title>
+    <style>
+      body {
+        max-width: 1380px;
+        margin: 2rem auto;
+        padding: 0 1rem;
+        background: #f2f5f6;
+        color: #142f3c;
+        font:
+          1rem/1.65 system-ui,
+          sans-serif;
+      }
+      h1 {
+        font-size: 1.5rem;
+        margin-bottom: 0;
+      }
+      h2 {
+        font-size: 1.1rem;
+        margin-bottom: 0.5rem;
+      }
+      main {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 560px), 1fr));
+        gap: 1rem;
+      }
+      input {
+        width: 1rem;
+        height: 1rem;
+        accent-color: #114e60;
+      }
+      label {
+        cursor: pointer;
+      }
+      figure {
+        margin: 0.75rem 0;
+        max-width: 673px;
+        position: relative;
+      }
+      img {
+        display: block;
+        width: calc(100% * 660 / 673);
+      }
+      .bar {
+        position: absolute;
+        left: calc(100% * 9 / 673);
+        top: calc(100% * 107 / 760);
+        width: calc(100% * 664 / 673);
+      }
+      input:not(:checked) ~ figure .bar {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>本文検索欄の下に何があるか</h1>
+    <p>
+      表示倍率 150%、窓の外寸 660 × 760
+      px。本体と検索欄を別々に撮影し、実測した位置に重ねています。チェックを外すと検索欄の下を確認できます。
+    </p>
+    <main>
+      <section>
+        <h2>1 件目はページ右上の「Estuary」</h2>
+        <input type="checkbox" id="hit" checked />
+        <label for="hit">本文検索欄を重ねる</label>
+        <figure>
+          <img src="Light-150-660-hit.png" alt="1 ページ目の右上にある Estuary が強調された本文" />
+          <img class="bar" src="Light-150-660-bar.png" alt="2 件中 1 件目を示す本文検索欄" />
+        </figure>
+      </section>
+      <section>
+        <h2>注釈検索の虫眼鏡は左パネルの右上</h2>
+        <input type="checkbox" id="notes" checked />
+        <label for="notes">本文検索欄を重ねる</label>
+        <figure>
+          <img src="Dark-150-660-panelFind.png" alt="注釈一覧とその見出しにある検索ボタン" />
+          <img class="bar" src="Dark-150-660-panelBar.png" alt="注釈検索ボタンの上に重なる本文検索欄" />
+        </figure>
+      </section>
+    </main>
+  </body>
+</html>

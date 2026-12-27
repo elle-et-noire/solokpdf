@@ -1,0 +1,11 @@
+theme,dpiPct,width,height,pageAfterHomeClick,nextWhileMarking,buttonsRestored,notes,findX,findY,findW,findH,rightOverhang,hitX,hitY,hitW,hitH,hitOverlapPct,hitCenterCovered,filterCenterX,filterCenterY,filterCenterCovered,onCloseRestored,typed,enter
+Dark,100,1280,900,2,1,1,3,748,75,445,42,0,725,83,50,20,54,1,311,85,0,1,2 page=0 glyph=-1,2 page=1 glyph=28
+Dark,100,660,760,2,1,1,3,128,75,445,42,0,398,81,43,17,100,1,156,85,1,1,2 page=0 glyph=-1,2 page=1 glyph=28
+Dark,125,960,855,2,1,1,3,299,92,553,53,0,555,99,47,19,100,1,227,104,0,1,2 page=0 glyph=-1,2 page=1 glyph=28
+Dark,150,1280,900,2,1,1,3,492,107,664,62,0,712,110,54,26,100,1,304,122,0,1,2 page=0 glyph=-1,2 page=1 glyph=28
+Dark,150,660,760,2,0,1,3,9,107,664,62,13,385,108,46,23,100,1,214,122,1,1,2 page=0 glyph=-1,2 page=1 glyph=28
+Light,100,1280,900,2,1,1,3,748,75,445,42,0,726,84,48,18,54.2,1,311,85,0,1,2 page=0 glyph=-1,2 page=1 glyph=28
+Light,100,660,760,2,1,1,3,128,75,445,42,0,399,82,42,15,100,1,156,85,1,1,2 page=0 glyph=-1,2 page=1 glyph=28
+Light,125,960,855,2,1,1,3,299,92,553,53,0,556,100,46,17,100,1,227,104,0,1,2 page=0 glyph=-1,2 page=1 glyph=28
+Light,150,1280,900,2,1,1,3,492,107,664,62,0,714,112,52,22,100,1,304,122,0,1,2 page=0 glyph=-1,2 page=1 glyph=28
+Light,150,660,760,2,0,1,3,9,107,664,62,13,387,110,44,19,100,1,214,122,1,1,2 page=0 glyph=-1,2 page=1 glyph=28
