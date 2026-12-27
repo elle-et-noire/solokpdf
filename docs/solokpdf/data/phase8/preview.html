@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SolokPDF 設定画面の再評価</title>
+    <style>
+      body {
+        margin: 2rem auto;
+        max-width: 1380px;
+        padding: 0 1rem;
+        background: #f2f5f6;
+        color: #163342;
+        font:
+          1rem/1.6 system-ui,
+          sans-serif;
+      }
+      h1 {
+        font-size: 1.55rem;
+      }
+      h2 {
+        font-size: 1.2rem;
+        margin: 1.6rem 0 0.3rem;
+      }
+      p {
+        margin: 0 0 0.6rem;
+      }
+      main {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 540px), 1fr));
+        gap: 1rem;
+      }
+      figure {
+        margin: 0;
+      }
+      figcaption {
+        margin: 0.6rem 0;
+        font-weight: 600;
+      }
+      img {
+        width: 100%;
+        display: block;
+      }
+      .window {
+        position: relative;
+      }
+      #mark:checked ~ main .window::after {
+        content: "";
+        position: absolute;
+        inset: calc(100% * 1140 / 1207) 0 0;
+        border-top: 2px solid #af2d1b;
+        background: #dc543732;
+      }
+      label {
+        cursor: pointer;
+        margin-right: 1rem;
+      }
+      input {
+        accent-color: #126773;
+      }
+      input[type="radio"]:not(:checked) + label + figure {
+        display: none;
+      }
+      section {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        row-gap: 0.5rem;
+      }
+      section figure {
+        order: 1;
+        flex-basis: 100%;
+        max-width: 960px;
+      }
+      input:checked + label {
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>SolokPDF 設定画面の再評価</h1>
+    <h2>200% 表示での Help ボタンの位置</h2>
+    <p>
+      作業領域は 1920 × 1140
+      px。赤い部分が作業領域からはみ出しています。手動で縮めても、開き直すと初回の高さに戻りました。
+    </p>
+    <input type="checkbox" id="mark" checked /><label for="mark">作業領域の下端を示す</label>
+    <main>
+      <figure>
+        <figcaption>初回の高さ 1207 px</figcaption>
+        <div class="window">
+          <img src="Light-200-660-boundary-initial.png" alt="Help ボタンの下 34 px が作業領域を超える" />
+        </div>
+      </figure>
+      <figure>
+        <figcaption>手動で高さを 1140 px に変更</figcaption>
+        <img
+          src="Light-200-660-boundary-fitted.png"
+          alt="Help 全体が収まり、左のカテゴリ一覧にスクロールバーが現れる"
+        />
+      </figure>
+    </main>
+    <h2>検索語と実際の表示</h2>
+    <section>
+      <input type="radio" name="query" id="keys" checked /><label for="keys">keyboard shortcuts</label>
+      <figure>
+        <figcaption>この状態で Enter を押すと Vim がオンになります。</figcaption>
+        <img
+          src="Light-125-1280-query-keyboard-shortcuts.png"
+          alt="先頭に Vim、次に設定ファイルで編集する Shortcuts が並ぶ"
+        />
+      </figure>
+      <input type="radio" name="query" id="hotkeys" /><label for="hotkeys">hotkeys</label>
+      <figure>
+        <figcaption>左に Hotkeys があっても右側は空白です。</figcaption>
+        <img src="Dark-150-660-grid-hotkeys.png" alt="Hotkeys カテゴリと空の結果欄" />
+      </figure>
+      <input type="radio" name="query" id="dark" /><label for="dark">dark</label>
+      <figure>
+        <figcaption>テーマの選択肢に Dark がありますが、検索結果は 0 件です。</figcaption>
+        <img src="Light-150-660-grid-dark.png" alt="dark の検索結果が空白" />
+      </figure>
+      <input type="radio" name="query" id="fit" /><label for="fit">fit width</label>
+      <figure>
+        <figcaption>Fit width percent だけが表示され、Default Zoom は見つかりません。</figcaption>
+        <img src="Light-125-1280-query-fit-width.png" alt="Fit width percent のみ表示" />
+      </figure>
+    </section>
+  </body>
+</html>

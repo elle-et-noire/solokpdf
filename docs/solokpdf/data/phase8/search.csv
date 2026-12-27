@@ -1,0 +1,73 @@
+query,count,first,results
+Theme,7,Theme,Theme DocumentColorsFollowTheme HelpTheme Themes EBookUI.WindowBgCol ComicBookUI.WindowBgCol ImageUI.WindowBgCol
+DefaultDisplayMode,3,DefaultDisplayMode,DefaultDisplayMode EBookUI.DefaultDisplayMode ComicBookUI.DefaultDisplayMode
+Default Layout,4,DefaultDisplayMode,DefaultDisplayMode EBookUI.LayoutDx EBookUI.DefaultDisplayMode ComicBookUI.DefaultDisplayMode
+DefaultZoom,3,DefaultZoom,DefaultZoom ComicBookUI.DefaultZoom ImageUI.DefaultZoom
+Default Zoom,3,DefaultZoom,DefaultZoom ComicBookUI.DefaultZoom ImageUI.DefaultZoom
+ShowToc,2,ShowToc,ShowToc ShowTocPageNumbers
+Show the outline sidebar when available,1,ShowToc,ShowToc
+UseTabs,1,UseTabs,UseTabs
+Use tabs,4,UseTabs,UseTabs UIFontName UsePdfTitleInTabs TabsMru
+RememberOpenedFiles,1,RememberOpenedFiles,RememberOpenedFiles
+Remember opened files,1,RememberOpenedFiles,RememberOpenedFiles
+RestoreSession,1,RestoreSession,RestoreSession
+Reopen last documents at startup,1,RestoreSession,RestoreSession
+RememberStatePerDocument,1,RememberStatePerDocument,RememberStatePerDocument
+Remember these settings for each document,1,RememberStatePerDocument,RememberStatePerDocument
+VimKeys,1,VimKeys,VimKeys
+Vim-style keyboard shortcuts,1,VimKeys,VimKeys
+FilePicker,1,FilePicker,FilePicker
+File picker,1,FilePicker,FilePicker
+EnableTeXEnhancements,1,EnableTeXEnhancements,EnableTeXEnhancements
+Enable TeX enhancements,1,EnableTeXEnhancements,EnableTeXEnhancements
+Commonly used,0,,
+Appearance,0,,
+Windows and tabs,1,UIFontName,UIFontName
+Toolbar and sidebar,1,UIFontName,UIFontName
+Reading and navigation,0,,
+Keyboard,3,VimKeys,VimKeys ShowDocumentFocusIndicator Shortcuts
+Hotkeys,0,,
+Files and history,1,RememberOpenedFiles,RememberOpenedFiles
+Document types,0,,
+Annotations,27,Annotations.HighlightColor,Annotations.HighlightColor Annotations.UnderlineColor Annotations.SquigglyColor Annotations.StrikeOutColor Annotations.FreeTextColor Annotations.FreeTextBackgroundColor Annotations.FreeTextOpacity Annotations.FreeTextSize Annotations.FreeTextBorderWidth Annotations.FreeTextAlignment Annotations.PresetColors Annotations.TextIconColor Annotations.LineColor Annotations.PolyLineColor Annotations.SquareColor Annotations.CircleColor Annotations.PolygonColor Annotations.InkColor Annotations.InkColors Annotations.InkBorderWidth Annotations.StampColor Annotations.CaretColor Annotations.FileAttachmentColor Annotations.TextIconType Annotations.DefaultAuthor Annotations.SignatureImage Annotations.PopupFontSize
+Printing,1,PrinterDefaults.PrintDpi,PrinterDefaults.PrintDpi
+LaTeX,1,EnableTeXEnhancements,EnableTeXEnhancements
+AI chat,10,AIChat.VimEditing,AIChat.VimEditing AIChat.FontName AIChat.FontSize AIChat.LineSpacing AIChat.MessagePadding AIChat.Bubbles CodexBuild.BgColor CustomAI.Name CustomAI.IncludeCurrentPage CustomAI.BgColor
+Advanced,0,,
+theme,7,Theme,Theme DocumentColorsFollowTheme HelpTheme Themes EBookUI.WindowBgCol ComicBookUI.WindowBgCol ImageUI.WindowBgCol
+dark,0,,
+dark mode,0,,
+light,10,HighlightFormFields,HighlightFormFields SelectionToolbar TocHighlightAllMatches HighlightLinkDestination ReadingBar.Invert Annotations.HighlightColor ForwardSearch.HighlightOffset ForwardSearch.HighlightWidth ForwardSearch.HighlightColor ForwardSearch.HighlightPermanent
+font,11,UIFontName,UIFontName UIFontSize TreeFontName TreeFontSize EBookUI.FontName EBookUI.FontSize ChmUI.FontName Annotations.FreeTextSize Annotations.PopupFontSize AIChat.FontName AIChat.FontSize
+zoom,11,DefaultZoom,DefaultZoom RememberStatePerDocument ZoomIncrement ZoomLevels IgnoreDestinationZoom ComicBookUI.LimitToWindowWidth ComicBookUI.LimitToWindowHeight ComicBookUI.DefaultZoom ImageUI.DefaultZoom ImageUI.LimitToWindowWidth ImageUI.LimitToWindowHeight
+fit page,2,ComicBookUI.DefaultZoom,ComicBookUI.DefaultZoom PrinterDefaults.AutoRotate
+fit width,1,FitWidthPercent,FitWidthPercent
+default zoom,3,DefaultZoom,DefaultZoom ComicBookUI.DefaultZoom ImageUI.DefaultZoom
+layout,10,DefaultDisplayMode,DefaultDisplayMode RememberStatePerDocument Fullscreen.DisplayMode ToolbarCustomLayout SelectionToolbarLayout EBookUI.LayoutDx EBookUI.LayoutDy EBookUI.DefaultDisplayMode ComicBookUI.AutoRotateWidePages ComicBookUI.DefaultDisplayMode
+continuous,1,ContinuousScrollFollowsRotation,ContinuousScrollFollowsRotation
+outline,12,ShowToc,ShowToc TreeFontName TreeFontSize AlwaysShowSidebar ShowThumbnailsIfNoToc ShowTocPageNumbers TocWrapText CompactReaderLists TocHighlightAllMatches AutoGenerateTOC IgnoreDestinationZoom HighlightLinkDestination
+toc,6,ShowToc,ShowToc ShowThumbnailsIfNoToc ShowTocPageNumbers TocWrapText TocHighlightAllMatches AutoGenerateTOC
+bookmarks,0,,
+sidebar,7,ShowToc,ShowToc UIFontName AlwaysShowSidebar ShowThumbnailsIfNoToc SidebarOnRight SidebarAutoHide SidebarWindowSize
+tabs,9,UseTabs,UseTabs UIFontName ShowMenubarWithTabs TabsEqualWidth UsePdfTitleInTabs ShowPageNumberInTabs TabsMru CtrlTabSimple KeepMissingSessionTabs
+history,2,RememberOpenedFiles,RememberOpenedFiles HomePageViewMode
+restore,2,RestoreSession,RestoreSession KeepMissingSessionTabs
+reopen,1,RestoreSession,RestoreSession
+session,3,RestoreSession,RestoreSession KeepMissingSessionTabs LazyLoading
+startup,1,RestoreSession,RestoreSession
+remember,3,RememberOpenedFiles,RememberOpenedFiles RememberStatePerDocument RememberViewOffsetOnPageTurn
+recent,2,ShowStartPage,ShowStartPage HomePageSortByFrequentlyRead
+file picker,1,FilePicker,FilePicker
+latex,1,EnableTeXEnhancements,EnableTeXEnhancements
+vim,2,VimKeys,VimKeys AIChat.VimEditing
+search,7,EnableTeXEnhancements,EnableTeXEnhancements SearchUIFloating ForwardSearch.HighlightOffset ForwardSearch.HighlightWidth ForwardSearch.HighlightColor ForwardSearch.HighlightPermanent SelectionHandlers
+find,3,HighlightFormFields,HighlightFormFields SearchUIFloating CompactReaderLists
+hotkeys,0,,
+keyboard shortcuts,2,VimKeys,VimKeys Shortcuts
+shortcut,2,VimKeys,VimKeys Shortcuts
+shortcuts,2,VimKeys,VimKeys Shortcuts
+toolbar,11,UIFontName,UIFontName UIFontSize Fullscreen.Toolbar Toolbar ToolbarPosition ToolbarSize ToolbarShowReadAloud ToolbarCustomLayout SelectionToolbar SelectionToolbarLayout Annotations.PresetColors
+annotations,27,Annotations.HighlightColor,Annotations.HighlightColor Annotations.UnderlineColor Annotations.SquigglyColor Annotations.StrikeOutColor Annotations.FreeTextColor Annotations.FreeTextBackgroundColor Annotations.FreeTextOpacity Annotations.FreeTextSize Annotations.FreeTextBorderWidth Annotations.FreeTextAlignment Annotations.PresetColors Annotations.TextIconColor Annotations.LineColor Annotations.PolyLineColor Annotations.SquareColor Annotations.CircleColor Annotations.PolygonColor Annotations.InkColor Annotations.InkColors Annotations.InkBorderWidth Annotations.StampColor Annotations.CaretColor Annotations.FileAttachmentColor Annotations.TextIconType Annotations.DefaultAuthor Annotations.SignatureImage Annotations.PopupFontSize
+highlight,10,HighlightFormFields,HighlightFormFields SelectionToolbar TocHighlightAllMatches HighlightLinkDestination ReadingBar.Invert Annotations.HighlightColor ForwardSearch.HighlightOffset ForwardSearch.HighlightWidth ForwardSearch.HighlightColor ForwardSearch.HighlightPermanent
+print,4,PrinterDefaults.PrintScale,PrinterDefaults.PrintScale PrinterDefaults.Collate PrinterDefaults.PrintDpi PrinterDefaults.AutoRotate
+nohitxyz,0,,
