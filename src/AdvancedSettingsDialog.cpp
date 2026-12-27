@@ -2247,8 +2247,7 @@ static void OnDestroy(WindowBase::DestroyEvent* ev) {
 }
 
 // the last client size, reused when the window is reopened in the same process
-static int gAdvSettingsLastClientDx = 0;
-static int gAdvSettingsLastClientDy = 0;
+static Size gAdvSettingsLastClient;
 
 void AdvancedSettingsWnd::OnSize(WindowBase::SizeEvent* ev) {
     // WM_SIZE arrives during CreateCustom, before the controls exist
@@ -2260,8 +2259,7 @@ void AdvancedSettingsWnd::OnSize(WindowBase::SizeEvent* ev) {
     if (dx == 0 || dy == 0) {
         return;
     }
-    gAdvSettingsLastClientDx = dx;
-    gAdvSettingsLastClientDy = dy;
+    gAdvSettingsLastClient = {dx, dy};
 #ifdef SOLOKPDF_PDFIUM
     // Follow the focused row through reflow unless the user scrolled away from it.
     int sel = rowList->GetCurrentSelection();
@@ -2286,19 +2284,20 @@ void AdvancedSettingsWnd::OnGetMinMaxInfo(WindowBase::GetMinMaxInfoEvent* ev) {
     Rect cr = HwndClientRect(hwnd);
     int chromeX = cr.dx > 0 && wr.dx > cr.dx ? wr.dx - cr.dx : 0;
     int chromeY = cr.dy > 0 && wr.dy > cr.dy ? wr.dy - cr.dy : 0;
-    ev->mmi->ptMinTrackSize.x = Dip(kMinClientDx) + chromeX;
-    ev->mmi->ptMinTrackSize.y = Dip(kMinClientDy) + chromeY;
+    Size minimum{Dip(kMinClientDx) + chromeX, Dip(kMinClientDy) + chromeY};
+    HWND target = IsWindowVisible(hwnd) ? hwnd : win->hwndFrame;
+    minimum = HwndLimitSizeToScreen(target, minimum);
+    ev->mmi->ptMinTrackSize = {minimum.dx, minimum.dy};
 }
 
 // center the dialog over the main window frame
 static void PositionDialog(HWND hwnd, HWND hwndRelative) {
     Rect rRelative = HwndWindowRect(hwndRelative);
-    Rect r = HwndWindowRect(hwnd);
-    int x = rRelative.x + (rRelative.dx / 2) - (r.dx / 2);
-    int y = rRelative.y + (rRelative.dy / 2) - (r.dy / 2);
-    r = {x, y, r.dx, r.dy};
-    Rect r2 = ShiftRectToWorkArea(r, hwndRelative, true);
-    SetWindowPos(hwnd, nullptr, r2.x, r2.y, 0, 0, SWP_NOZORDER | SWP_NOSIZE | SWP_NOACTIVATE);
+    Size size = HwndLimitSizeToScreen(hwndRelative, HwndWindowRect(hwnd).Size());
+    int x = rRelative.x + (rRelative.dx / 2) - (size.dx / 2);
+    int y = rRelative.y + (rRelative.dy / 2) - (size.dy / 2);
+    Rect r = ShiftRectToWorkArea({x, y, size.dx, size.dy}, hwndRelative, true);
+    SetWindowPos(hwnd, nullptr, r.x, r.y, r.dx, r.dy, SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
 static VirtButton* NewSideButton(AdvancedSettingsWnd* w, Str text, VirtMouseHandler onClick) {
@@ -2459,23 +2458,25 @@ bool AdvancedSettingsWnd::Create(MainWindow* mainWin) {
     DarkModeApplyToPopupWindow(hwnd);
     layout = root;
 
-    auto rc = HwndClientRect(win->hwndFrame);
-    int dx = gAdvSettingsLastClientDx > 0 ? gAdvSettingsLastClientDx : limitValue(rc.dx - 128, 860, 1100);
-    int dy = gAdvSettingsLastClientDy > 0 ? gAdvSettingsLastClientDy : limitValue(rc.dy - 72, 520, 900);
-    dx = std::max(dx, Dip(kMinClientDx));
-    dy = std::max(dy, Dip(kMinClientDy));
-    LayoutAndSizeToContent(layout, dx, dy, hwnd);
+    if (gAdvSettingsLastClient.IsEmpty()) {
+        Rect rc = HwndClientRect(win->hwndFrame);
+        int dx = std::max(limitValue(rc.dx - 128, 860, 1100), Dip(kMinClientDx));
+        int dy = std::max(limitValue(rc.dy - 72, 520, 900), Dip(kMinClientDy));
+        LayoutAndSizeToContent(layout, dx, dy, hwnd);
+    } else {
+        // Restore the chosen size even when the category list needs to scroll.
+        HwndResizeClientSize(hwnd, gAdvSettingsLastClient.dx, gAdvSettingsLastClient.dy);
+    }
+    PositionDialog(hwnd, win->hwndFrame);
+    gAdvSettingsLastClient = HwndClientRect(hwnd).Size();
     // pick up the virtual controls so we paint them and they get their input
     DoLayout();
     EnableVirtUia(vroot, new SettingsUia(this));
     catList->SetUiaName(Tr("Categories"));
     rowList->SetUiaName(Tr("Settings"));
     HwndSetUiaName(editSearch->hwnd, Tr("Search settings"));
-    gAdvSettingsLastClientDx = HwndClientRect(hwnd).dx;
-    gAdvSettingsLastClientDy = HwndClientRect(hwnd).dy;
     RebuildRows(ListViewport::Reset);
     SelectFirstSetting();
-    PositionDialog(hwnd, win->hwndFrame);
 
     SetIsVisible(true);
     SetFocusTo(catList);
