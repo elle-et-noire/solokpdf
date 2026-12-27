@@ -1,0 +1,9 @@
+theme,dpiPercent,frameW,frameH,windowW,windowH,workBottom,helpBottom,minW,minH,minHelpBottom,reopenedW,reopenedH,common,expanded,afterClear,afterReopen,emptyTabCycle,vimBefore,vimAfter,command
+Dark,100,660,760,878,726,1140,722,658,447,426,658,447,8,11,11,8,5,VimKeys=false,VimKeys=false,CmdCommandPalette
+Dark,125,660,760,878,773,1140,749,818,547,523,818,547,8,11,11,8,5,VimKeys=false,VimKeys=false,CmdCommandPalette
+Dark,150,660,760,978,921,1140,894,978,647,620,978,647,8,11,11,8,5,VimKeys=false,VimKeys=false,CmdCommandPalette
+Dark,200,660,760,1298,1140,1140,1107,1298,847,814,1298,847,8,11,11,8,5,VimKeys=false,VimKeys=false,CmdCommandPalette
+Light,100,1280,900,1118,866,1140,862,658,447,426,658,447,8,11,11,8,5,VimKeys=false,VimKeys=false,CmdCommandPalette
+Light,125,1280,900,1118,866,1140,859,818,547,523,818,547,8,11,11,8,5,VimKeys=false,VimKeys=false,CmdCommandPalette
+Light,150,1280,900,1118,921,1140,894,978,647,620,978,647,8,11,11,8,5,VimKeys=false,VimKeys=false,CmdCommandPalette
+Light,200,1280,900,1298,1140,1140,1107,1298,847,814,1298,847,8,11,11,8,5,VimKeys=false,VimKeys=false,CmdCommandPalette

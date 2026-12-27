@@ -797,17 +797,18 @@ static bool MatchesLabel(Str label, const StrVec& words) {
 }
 
 static bool MatchesHotkeys(const StrVec& words) {
-    const Str labels[] = {SettingCategoryName(kCatHotkeys),
-                          StrL("hotkey"),
-                          StrL("keyboard"),
-                          StrL("shortcuts"),
-                          StrL("shortcut"),
-                          StrL("keyboard shortcuts"),
-                          StrL("keyboard shortcut")};
-    for (Str label : labels) {
-        if (MatchesLabel(label, words)) return true;
+    // Keep the action first while typing "keyboard sh", without claiming every "s".
+    constexpr int kMinPrefix = 3;
+    if (len(words) == 0 || (len(words) == 1 && len(words[0]) < kMinPrefix)) {
+        return false;
     }
-    return false;
+    for (Str word : words) {
+        if (!str::StartsWithI(SettingCategoryName(kCatHotkeys), word) && !str::StartsWithI(StrL("keyboard"), word) &&
+            !str::StartsWithI(StrL("shortcuts"), word) && !str::StartsWithI(StrL("keys"), word)) {
+            return false;
+        }
+    }
+    return true;
 }
 
 static bool RowMatches(SettingItem* item, int cat, const StrVec& words) {
@@ -979,6 +980,10 @@ void BuildHotkeyRows(const HotkeyState& state, const StrVec& words, HotkeyFilter
             row.lineAbove = VecLast(rows).kind == PageRowKind::Command;
             VecAppend(rows, row);
         }
+    }
+    if (len(rows) == 1) {
+        AppendRow(rows, PageRowKind::Message, kCatHotkeys, -1,
+                  StrL("No matching commands. Check the search and filter."));
     }
 }
 

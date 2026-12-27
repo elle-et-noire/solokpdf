@@ -2085,8 +2085,9 @@ bool AdvancedSettingsWnd::HandleTabKey(bool backwards) {
     VirtCtrl* hkKey = hk ? btnKeySearch : nullptr;
     VirtCtrl* hkFilter = hk ? btnHotkeyFilter : nullptr;
     VirtCtrl* hkUndo = hk && hotkeyUndo ? btnHotkeyUndo : nullptr;
+    VirtCtrl* rows = NextPageSettingRow(model->rows, -1, 1) >= 0 ? rowList : nullptr;
     Edit* editStops[] = {nullptr, editSearch, hkSearch, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
-    VirtCtrl* virtStops[] = {catList,       nullptr, nullptr, hkKey, hkFilter, hkUndo, rowList, btnOpenSettingsFile,
+    VirtCtrl* virtStops[] = {catList,       nullptr, nullptr, hkKey, hkFilter, hkUndo, rows, btnOpenSettingsFile,
                              btnRestricted, btnHelp};
     constexpr int kRowsStop = 6;
     int n = dimofi(virtStops);
