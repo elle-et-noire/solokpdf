@@ -1,6 +1,6 @@
 import { copyFileSync } from "node:fs";
 import { join } from "node:path";
-import { packageSolokPdf } from "./helper/solok-portable";
+import { packageSolokPdf, writeInstallerNotices } from "./helper/solok-portable";
 import { fetchPdfium } from "./solok-fetch-pdfium";
 import { detectVisualStudio2026, runLogged } from "./util";
 
@@ -14,6 +14,7 @@ if (config === "-asan") {
   process.env.SUMATRA_ASAN_TOOLS = await fetchAsanTools();
 }
 const pdfium = await fetchPdfium();
+writeInstallerNotices(pdfium);
 // vs2022/ stays upstream's; the PDFium projects go to the ignored vs2026/
 await runLogged(join("bin", "premake5.exe"), ["--with-pdfium", "vs2026"]);
 

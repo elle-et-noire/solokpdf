@@ -106,13 +106,9 @@ Developer tests
 `;
 }
 
-export async function packageSolokPdf(out: string, pdfium: string, portable: string, zip: string): Promise<void> {
+function collectSolokNotices(pdfium: string): Map<string, string> {
   const pdfiumLicenses = join(pdfium, "licenses");
   const files = new Map<string, string>([
-    ["SolokPDF.exe", join(out, "SumatraPDF.exe")],
-    ["libsumatrapdf.dll", join(out, "libsumatrapdf.dll")],
-    ["sumatrapdf-tool.exe", join(out, "sumatrapdf-tool.exe")],
-    ["pdfium.dll", join(out, "pdfium.dll")],
     ["AUTHORS", "AUTHORS"],
     ["COPYING", "COPYING"],
     ["COPYING.BSD", "COPYING.BSD"],
@@ -121,17 +117,37 @@ export async function packageSolokPdf(out: string, pdfium: string, portable: str
     [join("licenses/pdfium/pdfium.txt"), join(pdfiumLicenses, "pdfium.txt")],
     [join("licenses/pdfium/solok-pin.json"), join(pdfium, "solok-pin.json")],
   ]);
-  for (const source of files.values()) {
-    const file = statSync(source, { throwIfNoEntry: false });
-    if (!file?.isFile() || file.size === 0) throw new Error(`Required portable file is missing or empty: ${source}`);
-  }
-
   if (existsSync("COPYING.AGPL")) files.set("COPYING.AGPL", "COPYING.AGPL");
   collectNotices("ext", files);
   for (const entry of readdirSync(pdfiumLicenses, { recursive: true, withFileTypes: true })) {
     if (!entry.isFile()) continue;
     const path = join(entry.parentPath, entry.name);
     files.set(join("licenses/pdfium", relative(pdfiumLicenses, path)), path);
+  }
+  return files;
+}
+
+export function writeInstallerNotices(pdfium: string): void {
+  const parts: Buffer[] = [];
+  for (const [name, source] of collectSolokNotices(pdfium)) {
+    const data = readFileSync(source);
+    if (!data.length) throw new Error(`Empty notice: ${source}`);
+    parts.push(Buffer.from(`=== ${name.replaceAll("\\", "/")} ===\n\n`), data, Buffer.from("\n\n"));
+  }
+  writeFileSync(".work/SolokPDF-notices.txt", Buffer.concat(parts));
+}
+
+export async function packageSolokPdf(out: string, pdfium: string, portable: string, zip: string): Promise<void> {
+  const files = new Map<string, string>([
+    ["SolokPDF.exe", join(out, "SumatraPDF.exe")],
+    ["libsumatrapdf.dll", join(out, "libsumatrapdf.dll")],
+    ["sumatrapdf-tool.exe", join(out, "sumatrapdf-tool.exe")],
+    ["pdfium.dll", join(out, "pdfium.dll")],
+    ...collectSolokNotices(pdfium),
+  ]);
+  for (const source of files.values()) {
+    const file = statSync(source, { throwIfNoEntry: false });
+    if (!file?.isFile() || file.size === 0) throw new Error(`Required portable file is missing or empty: ${source}`);
   }
 
   const readme = await portableReadme();

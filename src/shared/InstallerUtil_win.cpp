@@ -358,7 +358,13 @@ bool HasPreviousInstall() {
     return hasPrev;
 }
 
+#if defined(SOLOKPDF_PDFIUM)
+constexpr const char* kLogFileName = "solokpdf-install-log.txt";
+constexpr const char* kTempUninstaller = "SolokPDF-Uninstaller.exe";
+#else
 constexpr const char* kLogFileName = "sumatra-install-log.txt";
+constexpr const char* kTempUninstaller = "Sumatra-Uninstaller.exe";
+#endif
 
 // caller has to free()
 Str GetInstallerLogPath() {
@@ -560,7 +566,7 @@ static TempStr GetUninstallerPathInTemp() {
     DWORD res = ::GetTempPathW(dimof(tempDir), tempDir);
     ReportIf(res == 0 || res >= dimof(tempDir));
     TempStr dirA = ToUtf8Temp(tempDir);
-    return path::JoinTemp(dirA, StrL("Sumatra-Uninstaller.exe"));
+    return path::JoinTemp(dirA, Str(kTempUninstaller));
 }
 
 // %SystemRoot%\Temp, used instead of the per-user temp directory for the
@@ -574,7 +580,7 @@ static TempStr GetUninstallerPathInSystemTemp() {
         return {};
     }
     TempStr dir = path::JoinTemp(ToUtf8Temp(winDir), StrL("Temp"));
-    return path::JoinTemp(dir, StrL("Sumatra-Uninstaller.exe"));
+    return path::JoinTemp(dir, Str(kTempUninstaller));
 }
 
 // to be able to delete installation directory we must copy
@@ -785,7 +791,7 @@ bool CopySelfToDir(Str destDir) {
     logf("CopySelfToDir(%s)\n", destDir);
     TempStr exePath = GetSelfExePathTemp();
     TempStr dstPath = path::JoinTemp(destDir, Str(kExeName));
-    TempStr tmpPath = str::JoinTemp(dstPath, StrL(".tmp"));
+    TempStr tmpPath = MakeUniqueFilePathTemp(str::JoinTemp(dstPath, StrL(".tmp")));
     DWORD lastErr = 0;
 
     auto tryDirectCopy = [&]() -> bool {
@@ -920,6 +926,9 @@ bool IsProcessUsingFiles(DWORD procId, Str file1, Str file2) {
 // modulePath
 // returns -1 on error, 0 if no matching processes
 int KillProcessesWithModule(Str modulePath, bool waitUntilTerminated) {
+    if (gCli && gCli->justExtractFiles) {
+        return 0;
+    }
     logf("KillProcessesWithModule: '%s'\n", modulePath);
     AutoCloseHandle hProcSnapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
     if (INVALID_HANDLE_VALUE == hProcSnapshot) {
@@ -1081,7 +1090,16 @@ void RemoveInstalledFiles() {
         log(StrL("RemoveInstalledFiles(): dir is empty\n"));
         return;
     }
+#if defined(SOLOKPDF_PDFIUM)
+    // A portable folder can also contain settings, documents and older backups.
+    for (const char* name : kInstallerFiles) {
+        file::Delete(path::JoinTemp(dir, Str(name)));
+    }
+    file::Delete(path::JoinTemp(dir, Str(kExeName)));
+    bool ok = RemoveDirectoryW(CWStrTemp(dir)) != FALSE;
+#else
     bool ok = dir::RemoveAll(dir);
+#endif
     logf("RemoveInstalledFiles(): removed dir '%s', ok = %d\n", dir, (int)ok);
 }
 

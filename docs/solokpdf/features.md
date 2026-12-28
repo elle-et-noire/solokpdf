@@ -301,8 +301,11 @@ SolokPDF disables upstream update checks, commands and settings UI. Existing
 - About links to this repository's manual, limitations, source and licenses;
   its footer names the upstream SumatraPDF version with a link to upstream's
   website. Upstream's author's product promos are not shown.
-- The default-app association works through `Applications\SolokPDF.exe`;
-  installer behavior remains unvalidated.
+- The default-app association works through `Applications\SolokPDF.exe`.
+- Installation and `-x` extract the pinned PDFium DLL and a combined notice
+  file. Failed extraction restores this attempt's backups. Uninstall targets
+  the app files and removes the folder only if empty. Full Windows installation
+  and removal remain unvalidated. See [ADR-073](adr/073-installer-files.md).
 - The installer uses SolokPDF CLSIDs for Explorer previews, thumbnails and
   search filters. **Replace existing handlers for selected features** permits
   changing the current handler for the selected options. Silent installs use

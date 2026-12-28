@@ -16522,7 +16522,7 @@ static Str kInstallerHelpTmpl() {
 -x
     extracts the files, doesn't install
 -log
-    writes installation log to %LOCALAPPDATA%\sumatra-install-log.txt
+    writes installation log to ${logPath}
 )");
 }
 
@@ -16534,6 +16534,9 @@ static void ShowInstallerHelp() {
     Str url = StrL("https://www.sumatrapdfreader.org/docs/Installer-cmd-line-arguments");
 #endif
     TempStr msg = str::ReplaceTemp(kInstallerHelpTmpl(), StrL("${appName}"), StrL(kAppName));
+    Str logPath = GetInstallerLogPath();
+    msg = str::ReplaceTemp(msg, StrL("${logPath}"), logPath);
+    str::Free(logPath);
 
     bool ok = RedirectIOToExistingConsole();
     if (ok) {

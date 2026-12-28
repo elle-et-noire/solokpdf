@@ -4,6 +4,12 @@
 // --- shared by InstallerUtil_win.cpp and each app's Installer.cpp, InstallerCommon.cpp, Uninstaller.cpp ---
 
 constexpr DWORD kTenSecondsInMs = 10 * 1000;
+constexpr const char* kInstallerFiles[] = {
+    "PdfFilter.dll", "PdfPreview.dll",       "libsumatrapdf.dll", "sumatrapdf-tool.exe",
+#if defined(SOLOKPDF_PDFIUM)
+    "pdfium.dll",    "SolokPDF-notices.txt",
+#endif
+};
 bool IsProcWithModule(DWORD processId, Str modulePath);
 bool KillProcWithId(DWORD processId, bool waitUntilTerminated);
 bool KillProcWithIdAndModule(DWORD processId, Str modulePath, bool waitUntilTerminated);

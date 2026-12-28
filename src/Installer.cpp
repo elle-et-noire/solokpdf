@@ -216,7 +216,7 @@ static bool WriteInstallerFileRobust(Str path, Str data) {
     };
 
     auto tryTempRename = [&]() -> bool {
-        TempStr tmp = str::JoinTemp(path, StrL(".tmp"));
+        TempStr tmp = MakeUniqueFilePathTemp(str::JoinTemp(path, StrL(".tmp")));
         logf("  trying write via temp '%s'\n", tmp);
         ClearReadOnly(tmp);
         file::Delete(tmp);
@@ -387,6 +387,9 @@ static void StopServiceAndDependents(SC_HANDLE scm, Str serviceName, int depth =
 // Stop Windows Search (and dependents) so SearchIndexer / SearchFilterHost
 // release PdfFilter.dll. Best-effort: fails quietly if absent or denied.
 static void StopWindowsSearchService() {
+    if (gCli && gCli->justExtractFiles) {
+        return;
+    }
     SC_HANDLE scm = OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT);
     if (!scm) {
         logf("StopWindowsSearchService: OpenSCManager failed err=%u\n", GetLastError());
@@ -563,19 +566,14 @@ static void LogFileAttrsAndAclSummary(Str path) {
     LocalFree(sd);
 }
 
-// One rename attempt: clear RO, delete stale .copy, kill holders, MoveFileEx.
-// ClearReadOnly runs for every file (including libsumatrapdf.dll), same as the
-// legacy libmupdf path — a RO bit alone must not block upgrades.
+// A backup from another attempt may be the only working copy.
 static bool TryRenameAsideOnce(Str path, Str copyPath) {
     if (!file::Exists(path)) {
         return true;
     }
     ClearReadOnly(path);
-    if (file::Exists(copyPath)) {
-        file::Delete(copyPath);
-    }
     KillProcessesWithModule(path, true);
-    if (MoveFileExW(CWStrTemp(path), CWStrTemp(copyPath), MOVEFILE_REPLACE_EXISTING)) {
+    if (MoveFileExW(CWStrTemp(path), CWStrTemp(copyPath), 0)) {
         logf("TryRenameAsideOnce: ok '%s' -> '%s'\n", path, copyPath);
         gLastMoveAsideError = 0;
         return true;
@@ -823,15 +821,7 @@ static bool ShowMoveAsideBlockedDialog(Str path, Str copyPath, Str fileName) {
     return ctx.success;
 }
 
-// Rename path to path+".copy" so a new file can be written. Returns false only
-// if the user aborts (interactive) or silent retries are exhausted.
-static bool MoveAsideInstallFile(Str installDir, Str fileName, bool silent) {
-    TempStr path = path::JoinTemp(installDir, fileName);
-    if (!file::Exists(path)) {
-        logf("MoveAsideInstallFile: no existing '%s'\n", path);
-        return true;
-    }
-    TempStr copyPath = str::JoinTemp(path, StrL(".copy"));
+static bool MoveAsideInstallFile(Str path, Str copyPath, Str fileName, bool silent) {
     i64 existingSize = file::GetSize(path);
     logf("MoveAsideInstallFile: '%s' (size=%lld) -> '%s' silent=%d\n", path, (long long)existingSize, copyPath,
          (int)silent);
@@ -876,6 +866,7 @@ static bool MoveAsideInstallFile(Str installDir, Str fileName, bool silent) {
     return true;
 }
 
+#if !defined(SOLOKPDF_PDFIUM)
 // Through 3.6 the engine DLL was libmupdf.dll; 3.7+ ships libsumatrapdf.dll.
 // Best-effort only: a locked legacy file must not abort install — the new DLL
 // has a different name and can still be written. Prefer rename-aside so a
@@ -891,6 +882,7 @@ static void MoveAsideOrDeleteLegacyLibmupdf(Str installDir) {
     TempStr copyPath = str::JoinTemp(path, StrL(".copy"));
     if (TryRenameAsideOnce(path, copyPath)) {
         logf("MoveAsideOrDeleteLegacyLibmupdf: renamed to '%s'\n", copyPath);
+        file::Delete(copyPath);
         return;
     }
     ClearReadOnly(path);
@@ -901,112 +893,85 @@ static void MoveAsideOrDeleteLegacyLibmupdf(Str installDir) {
     logf("MoveAsideOrDeleteLegacyLibmupdf: could not rename/delete '%s' (ok; install continues)\n", path);
     LogLastError();
 }
+#endif
 
-// destDir\SumatraPDF.exe is the running installer (e.g. `./SumatraPDF.exe -x`
-// from the exe's own directory). Overwriting/renaming it is confusing and fails.
 static bool IsExtractingOverSelf(Str destDir) {
     TempStr dstExe = path::JoinTemp(destDir, Str(kExeName));
     return path::IsSame(dstExe, GetSelfExePathTemp());
 }
 
-// Rename lockable DLLs aside before extract so new files can be written freely.
-static bool PrepareInstallDirByRenaming(Str installDir, bool silent, bool skipExe) {
-    logf("PrepareInstallDirByRenaming('%s' silent=%d skipExe=%d)\n", installDir, (int)silent, (int)skipExe);
+// Only undo writes and renames made by this extraction.
+struct InstallChanges {
+    StrVec originals;
+    StrVec backups;
+    StrVec written;
+
+    bool Prepare(Str dir, Str name, bool silent) {
+        TempStr path = path::JoinTemp(dir, name);
+        if (!file::Exists(path)) {
+            return true;
+        }
+        TempStr copy = MakeUniqueFilePathTemp(str::JoinTemp(path, StrL(".copy")));
+        if (!MoveAsideInstallFile(path, copy, name, silent)) {
+            return false;
+        }
+        if (file::Exists(copy)) {
+            originals.Append(path);
+            backups.Append(copy);
+        }
+        return true;
+    }
+
+    void Commit() {
+        for (Str copy : backups) {
+            if (!file::Delete(copy)) {
+                logf("Could not delete install backup '%s'\n", copy);
+            }
+        }
+    }
+
+    void Rollback() {
+        for (Str path : written) {
+            if (!file::Exists(path)) {
+                continue;
+            }
+            ClearReadOnly(path);
+            if (file::Delete(path)) {
+                continue;
+            }
+            // A mapped partial file can still be renamed to make room for the old one.
+            TempStr failed = MakeUniqueFilePathTemp(str::JoinTemp(path, StrL(".failed")));
+            if (!MoveFileExW(CWStrTemp(path), CWStrTemp(failed), 0)) {
+                logf("Could not remove partial file '%s' (error %u)\n", path, GetLastError());
+            }
+        }
+        for (int i = len(backups) - 1; i >= 0; i--) {
+            Str path = originals[i];
+            Str copy = backups[i];
+            if (!MoveFileExW(CWStrTemp(copy), CWStrTemp(path), MOVEFILE_REPLACE_EXISTING)) {
+                logf("Failed to restore '%s'. Backup retained at '%s' (error %u)\n", path, copy, GetLastError());
+            }
+        }
+    }
+};
+
+static bool PrepareInstallDirByRenaming(InstallChanges& changes, Str dir, bool silent, bool skipExe) {
     StopWindowsSearchService();
-    // Order: filter/preview first (often locked by Search/Explorer), then engine DLL.
-    static const Str kFiles[] = {
-        StrL("PdfFilter.dll"),
-        StrL("PdfPreview.dll"),
-        StrL("libsumatrapdf.dll"),
-    };
-    for (Str name : kFiles) {
-        if (!MoveAsideInstallFile(installDir, name, silent)) {
+    for (const char* name : kInstallerFiles) {
+        if (!changes.Prepare(dir, Str(name), silent)) {
             return false;
         }
     }
-    // The exe itself: a just-killed (TerminateProcess is async) or relaunched
-    // instance can still map SumatraPDF.exe, which would make CopySelfToDir's
-    // overwrite fail with a sharing violation. Rename it aside too - renaming a
-    // mapped image is allowed even though overwriting/deleting it is not.
-    // Skip when -x extracts into this exe's own directory: we keep the running
-    // file and only unpack the payload.
-    if (!skipExe && !MoveAsideInstallFile(installDir, Str(kExeName), silent)) {
-        return false;
-    }
-    // Older installs: move libmupdf.dll out of the way without blocking on it.
-    MoveAsideOrDeleteLegacyLibmupdf(installDir);
-    return true;
+    return skipExe || changes.Prepare(dir, Str(kExeName), silent);
 }
 
-static void DeleteInstallCopyLeftovers(Str destDir) {
-    static const Str kCopies[] = {
-        StrL("libsumatrapdf.dll.copy"), StrL("libmupdf.dll.copy"),   StrL("PdfFilter.dll.copy"),
-        StrL("PdfPreview.dll.copy"),    StrL("SumatraPDF.exe.copy"),
-    };
-    for (Str name : kCopies) {
-        TempStr copyPath = path::JoinTemp(destDir, name);
-        if (!file::Exists(copyPath)) {
-            continue;
-        }
-        if (file::Delete(copyPath)) {
-            logf("  deleted leftover '%s'\n", copyPath);
-        } else {
-            logf("  could not delete leftover '%s' (ok to ignore)\n", copyPath);
-        }
-    }
-    // If a still-locked legacy DLL survived prepare, try again after extract
-    // (holders may have exited); never fail the install on this.
-    MoveAsideOrDeleteLegacyLibmupdf(destDir);
-}
-
-// After a failed upgrade that renamed install files to *.copy, put the previous
-// install back so the user is not left without SumatraPDF.exe / companion DLLs.
-// Also undoes a partial PrepareInstallDirByRenaming when a later rename fails.
-static void RestoreInstallCopyFiles(Str installDir) {
-    logf("RestoreInstallCopyFiles('%s')\n", installDir);
-    static const Str kFiles[] = {
-        StrL("SumatraPDF.exe"), StrL("libsumatrapdf.dll"), StrL("PdfFilter.dll"),
-        StrL("PdfPreview.dll"), StrL("libmupdf.dll"),
-    };
-    for (Str name : kFiles) {
-        TempStr path = path::JoinTemp(installDir, name);
-        TempStr copyPath = str::JoinTemp(path, StrL(".copy"));
-        if (!file::Exists(copyPath)) {
-            continue;
-        }
-        // Prefer the previous working file over any partial new write.
-        if (file::Exists(path)) {
-            ClearReadOnly(path);
-            if (file::Delete(path)) {
-                logf("  deleted partial '%s'\n", path);
-            } else {
-                TempStr failedPath = str::JoinTemp(path, StrL(".failed"));
-                file::Delete(failedPath);
-                if (MoveFileExW(CWStrTemp(path), CWStrTemp(failedPath), MOVEFILE_REPLACE_EXISTING)) {
-                    logf("  moved partial '%s' -> '%s'\n", path, failedPath);
-                } else {
-                    logf("  could not clear partial '%s' lastError=%u\n", path, GetLastError());
-                    LogLastError();
-                }
-            }
-        }
-        if (MoveFileExW(CWStrTemp(copyPath), CWStrTemp(path), MOVEFILE_REPLACE_EXISTING)) {
-            logf("  restored '%s' <- .copy\n", path);
-        } else {
-            logf("  failed to restore '%s' from .copy lastError=%u\n", path, GetLastError());
-            LogLastError();
-        }
-    }
-}
-
-// IDR_EMBEDDED_PAK also holds translations and the manual; the installer only
-// writes the top-level binaries (libsumatrapdf.dll, PdfFilter.dll, PdfPreview.dll,
-// sumatrapdf-tool.exe) to the install dir.
 static bool IsInstallerPayload(Str name) {
-    if (str::ContainsCharAny(name, StrL("\\/"))) {
-        return false;
+    for (const char* file : kInstallerFiles) {
+        if (str::Eq(name, Str(file))) {
+            return true;
+        }
     }
-    return str::EndsWithI(name, StrL(".dll")) || str::EndsWithI(name, StrL(".exe"));
+    return false;
 }
 
 static int CountInstallerPayloadFiles(lzma::SimpleArchive* archive) {
@@ -1019,7 +984,7 @@ static int CountInstallerPayloadFiles(lzma::SimpleArchive* archive) {
     return n;
 }
 
-static bool ExtractInstallerFiles(lzma::SimpleArchive* archive, Str destDir) {
+static bool ExtractInstallerFiles(lzma::SimpleArchive* archive, Str destDir, InstallChanges& changes) {
     lzma::FileInfo* fi;
     u8* uncompressed;
 
@@ -1045,6 +1010,7 @@ static bool ExtractInstallerFiles(lzma::SimpleArchive* archive, Str destDir) {
         TempStr filePath = path::JoinTemp(destDir, fi->name);
 
         Str d = Str((char*)uncompressed, (int)fi->uncompressedSize);
+        changes.written.Append(filePath);
         bool ok = WriteInstallerFileRobust(filePath, d);
         free(uncompressed);
 
@@ -1056,7 +1022,6 @@ static bool ExtractInstallerFiles(lzma::SimpleArchive* archive, Str destDir) {
         ProgressStep();
     }
 
-    DeleteInstallCopyLeftovers(destDir);
     return true;
 }
 
@@ -1948,36 +1913,38 @@ bool ExtractInstallerFiles(Str dir) {
         return false;
     }
 
-    // Rename lockable DLLs aside (PdfFilter / PdfPreview / libsumatrapdf) before
-    // extract. Dialog retries every 3s if a file stays locked; user can abort.
-    // Legacy libmupdf.dll (through 3.6) is moved/deleted best-effort (different name).
+    for (const char* name : kInstallerFiles) {
+        if (lzma::GetIdxFromName(gArchive, Str(name)) < 0) {
+            NotifyFailed(fmt("The installer is missing %s.", Str(name)));
+            return false;
+        }
+    }
+
+    InstallChanges changes;
     bool silent = gCliNew.silent || (gCli && gCli->silent);
-    bool skipSelfExe = gCli && gCli->justExtractFiles && IsExtractingOverSelf(dir);
-    if (!PrepareInstallDirByRenaming(dir, silent, skipSelfExe)) {
-        log(StrL("ExtractInstallerFiles: PrepareInstallDirByRenaming failed\n"));
-        // Some files may already be *.copy; put them back before aborting.
-        RestoreInstallCopyFiles(dir);
+    bool skipSelfExe = IsExtractingOverSelf(dir);
+    if (!PrepareInstallDirByRenaming(changes, dir, silent, skipSelfExe)) {
+        changes.Rollback();
         return false;
     }
 
-    if (skipSelfExe) {
-        logf("ExtractInstallerFiles: dest is this exe's directory, not copying SumatraPDF.exe\n");
-    } else {
-        ok = CopySelfToDir(dir);
-        if (!ok) {
-            // NotifyFailed already called inside CopySelfToDir with a specific reason.
-            RestoreInstallCopyFiles(dir);
+    if (!skipSelfExe) {
+        changes.written.Append(path::JoinTemp(dir, Str(kExeName)));
+        if (!CopySelfToDir(dir)) {
+            changes.Rollback();
             return false;
         }
     }
     ProgressStep();
 
-    // on error, ExtractFiles() shows error message itself
-    ok = ExtractInstallerFiles(gArchive, dir);
-    if (!ok) {
-        RestoreInstallCopyFiles(dir);
+    if (!ExtractInstallerFiles(gArchive, dir, changes)) {
+        changes.Rollback();
         return false;
     }
+    changes.Commit();
+#if !defined(SOLOKPDF_PDFIUM)
+    MoveAsideOrDeleteLegacyLibmupdf(dir);
+#endif
     return true;
 }
 
@@ -2057,7 +2024,7 @@ int RunInstaller() {
         bool removeLog = !gCli->runInstallNow;
         StartLogToFile(installerLogPath, removeLog);
     }
-    logf("------------- Starting SumatraPDF installation\n");
+    logf("------------- Starting %s installation\n", StrL(kAppName));
     LogParentProcessChain();
     if (!gCli->silent && !IsProcessAndOsArchSame()) {
         logf("quitting because !IsProcessAndOsArchSame()\n");

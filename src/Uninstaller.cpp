@@ -222,7 +222,7 @@ int RunUninstaller() {
         if (uninstallerLogPath) {
             StartLogToFile(uninstallerLogPath, false);
         }
-        logf("------------- Starting SumatraPDF uninstallation\n");
+        logf("------------- Starting %s uninstallation\n", StrL(kAppName));
     }
 
     // TODO: remove dependency on this in the uninstaller

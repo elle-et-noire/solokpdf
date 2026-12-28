@@ -42,7 +42,13 @@ SolokPDF and SumatraPDF don't share settings, history or the running instance: S
 
 ## Install instead
 
+Keep SolokPDF and SumatraPDF in separate folders. They use some of the same DLL names. The ZIP is the recommended way to run SolokPDF.
+
+To extract the app without registering it in Windows, run `SolokPDF.exe -x -d "C:\Tools\SolokPDF"`. Choose a dedicated folder. Both extraction and installation place the matching `pdfium.dll` and `SolokPDF-notices.txt` beside the EXE.
+
 If the installer cannot replace a file, close the programs listed in the dialog and any File Explorer previews. The installer retries automatically. If Windows denies access, cancel and choose a writable folder or ask your administrator.
+
+If an update fails while writing files, the installer tries to restore the previous files. Keep any remaining `.copy` files until you have confirmed the app works. For an installation log, add `-log` and check `%TEMP%\solokpdf-install-log.txt`.
 
 The installer is not validated for SolokPDF. It can register Explorer previews, thumbnails and the search filter: choose them in the installer, or run it with `-with-preview`, `-with-thumbnails` or `-with-filter`. **Replace existing handlers for selected features** (`-replace-shell-handlers`) lets it take over those already registered by another app.
 

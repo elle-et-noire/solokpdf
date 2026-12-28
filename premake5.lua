@@ -1587,8 +1587,13 @@ workspace "SumatraPDF"
     -- Always re-packed: MakeLZSA reuses unchanged entries, and signed release
     -- builds sign the DLLs in place before this prebuild runs (with
     -- BuildProjectReferences=false).
+    local solokPayload = ""
+    if _OPTIONS["with-pdfium"] then
+      solokPayload = " " .. rootDirWin .. "\\" .. path.translate(solok_pdfium_dir(), "\\") .. "\\bin\\pdfium.dll:pdfium.dll" ..
+        " " .. rootDirWin .. "\\.work\\SolokPDF-notices.txt:SolokPDF-notices.txt"
+    end
     prebuildcommands {
-      "call " .. rootDirWin .. "\\cmd\\pack-embedded-prebuild.cmd %{cfg.targetdir}\\embedded %{cfg.targetdir}\\embedded.lzsa %{cfg.targetdir}\\libsumatrapdf.dll:libsumatrapdf.dll %{cfg.targetdir}\\PdfFilter.dll:PdfFilter.dll %{cfg.targetdir}\\PdfPreview.dll:PdfPreview.dll %{cfg.targetdir}\\sumatrapdf-tool.exe:sumatrapdf-tool.exe",
+      "call " .. rootDirWin .. "\\cmd\\pack-embedded-prebuild.cmd %{cfg.targetdir}\\embedded %{cfg.targetdir}\\embedded.lzsa %{cfg.targetdir}\\libsumatrapdf.dll:libsumatrapdf.dll %{cfg.targetdir}\\PdfFilter.dll:PdfFilter.dll %{cfg.targetdir}\\PdfPreview.dll:PdfPreview.dll %{cfg.targetdir}\\sumatrapdf-tool.exe:sumatrapdf-tool.exe" .. solokPayload,
     }
     -- /INFERASANLIBS pulls in the *dynamic* ASan runtime, so
     -- clang_rt.asan_dynamic-x86_64.dll must sit next to the exe or it
