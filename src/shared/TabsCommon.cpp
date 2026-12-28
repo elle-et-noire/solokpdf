@@ -33,6 +33,54 @@
 #include "Tabs.h"
 #include "TabsCommon.h"
 
+// Keep just enough parent folders to distinguish East\Reports from West\Reports.
+static Str DistinctFolder(Str dir, Str other) {
+    Str part = dir;
+    while (len(part) > 0 && len(other) > 0) {
+        Str name = path::GetBaseNameTemp(part);
+        Str peer = path::GetBaseNameTemp(other);
+        if (len(name) == 0 || len(name) == len(part)) {
+            return dir;
+        }
+        if (!str::EqI(name, peer)) {
+            return Str(name.s, len(dir) - len(part) + len(name));
+        }
+        if (len(peer) == len(other)) {
+            return dir;
+        }
+        part.len -= len(name) + 1;
+        other.len -= len(peer) + 1;
+    }
+    return dir;
+}
+
+Str TabLabelTemp(const Vec<TabLabel>& labels, int idx) {
+    auto& tab = labels[idx];
+    if (len(tab.path) == 0) {
+        return tab.title;
+    }
+    Str dir;
+    Str folder;
+    for (auto& other : labels) {
+        if (&other == &tab || len(other.path) == 0 || !str::EqI(tab.title, other.title) ||
+            str::EqI(tab.path, other.path)) {
+            continue;
+        }
+        if (str::IsNull(dir)) {
+            dir = path::GetDirTemp(tab.path);
+        }
+        Str otherDir = path::GetDirTemp(other.path);
+        if (str::EqI(dir, otherDir)) {
+            return fmt("%s | %s", path::GetBaseNameTemp(tab.path), tab.title);
+        }
+        Str suffix = DistinctFolder(dir, otherDir);
+        if (len(suffix) > len(folder)) {
+            folder = suffix;
+        }
+    }
+    return folder ? fmt("%s | %s", folder, tab.title) : tab.title;
+}
+
 // always full path (FullPathInTitle only affects tab/window title text).
 // Append size when GetSize succeeds (may fail for offline network paths).
 // Used by Tabs and Toolbar (toolbar was overwriting tooltips with path-only).

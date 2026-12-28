@@ -80,6 +80,7 @@ struct TabCtrl : VirtCtrl {
     int Idx();
     bool IsSelected();
     bool IsUnderMouse();
+    bool HasCloseRoom();
     bool CloseVisible();
     Color BgColor();
 
@@ -224,13 +225,17 @@ void TabCtrl::SetBounds(Rect r) {
     closeBtn->visibility = CloseVisible() ? Visibility::Visible : Visibility::Collapse;
 }
 
-// Home tabs reserve room for the ✕ even when sized to their label.
+// Keep the middle of a document tab available for selection, even on hover.
+bool TabCtrl::HasCloseRoom() {
+    return ti->fitToLabel || bounds.dx >= 2 * CloseRoomDx(bounds.dy);
+}
+
 bool TabCtrl::CloseVisible() {
     if (!ti->canClose) {
         return false;
     }
 #if defined(SOLOKPDF_PDFIUM)
-    return IsSelected() || IsUnderMouse();
+    return HasCloseRoom() && (IsSelected() || IsUnderMouse());
 #else
     return ti->fitToLabel || IsSelected() || bounds.dx >= DpiScale(kCloseMinTabDx);
 #endif
@@ -253,15 +258,19 @@ void TabCtrl::Paint(VirtPaintCtx& ctx) {
     // rounded top corners, a hovered one gets a soft rounded fill, the others
     // sit on the strip with a muted title
     Color stripCol = tabsCtrl->GetColor(kColTabInactiveBg);
-    int round = DpiScale(12);
+    int round = std::min(r.dx, DpiScale(12));
     gfx->FillRect(r, stripCol);
     if (IsSelected() || !IsSpecialColor(ti->tabColor)) {
         gfx->PushClip(r);
         gfx->FillRoundedRect({r.x, r.y, r.dx, r.dy + round}, round, tabBgCol);
         gfx->PopClip();
     } else if (tabBgCol != stripCol) {
-        int in = DpiScale(4);
+        int in = std::min(r.dx / 2, DpiScale(4));
         gfx->FillRoundedRect({r.x + (in / 2), r.y + in, r.dx - in, r.dy - (2 * in)}, DpiScale(8), tabBgCol);
+    }
+    if (!HasCloseRoom() && !IsSelected() && r.dx > 1) {
+        int inset = r.dy / 4;
+        gfx->FillRect({r.Right() - 1, r.y + inset, 1, r.dy - 2 * inset}, AccentColor(stripCol, 18));
     }
     if (!IsSelected() && !ti->isError) {
         textColor = TabTextColorForBackground(tabsCtrl->GetColor(kColTabInactiveText), tabBgCol);
@@ -280,7 +289,10 @@ void TabCtrl::Paint(VirtPaintCtx& ctx) {
     int textGap = DpiScale(4);
 #if defined(SOLOKPDF_PDFIUM)
     // Keep the label and unsaved dot still when the close button appears.
-    bool closeVisible = ti->canClose;
+    bool closeVisible = ti->canClose && HasCloseRoom();
+    if (!HasCloseRoom()) {
+        textPad = std::min(DpiScale(4), r.dx / 6);
+    }
 #else
     bool closeVisible = CloseVisible();
 #endif
@@ -307,6 +319,13 @@ void TabCtrl::Paint(VirtPaintCtx& ctx) {
             rTxt.dx -= used;
         }
     }
+    // Reserve the dot before eliding text so it never covers the name or the ✕.
+    int dotDx = ti->isDirty ? std::min(rTxt.dx, 2 * DpiScale(3)) : 0;
+    int dotGap = dotDx ? std::min(rTxt.dx - dotDx, DpiScale(3)) : 0;
+    if (isRtl) {
+        rTxt.x += dotDx + dotGap;
+    }
+    rTxt.dx -= dotDx + dotGap;
     PlatformFont* pageFont = font;
     int pageDx = 0;
     if (tabsCtrl->showPageText && len(ti->pageText) > 0) {
@@ -345,7 +364,24 @@ void TabCtrl::Paint(VirtPaintCtx& ctx) {
         }
         fmt = gfxTextEllipsis | gfxTextVCenter | gfxTextCenter;
     }
-    gfx->DrawText(ti->text, rFile, fmt, font, textColor);
+    Str label = ti->text;
+#if defined(SOLOKPDF_PDFIUM)
+    // A sliver of a letter is hard to distinguish from the tab separators.
+    if (!HasCloseRoom() && rFile.dx < rFile.dy && len(label) > 0) {
+        int n = utf8RuneLen((const u8*)label.s);
+        if (n > 0 && n <= len(label)) {
+            Str first(label.s, n);
+            int firstDx = gfx->MeasureText(first, font).dx;
+            if (firstDx + gfx->MeasureText(StrL("..."), font).dx > rFile.dx) {
+                label = firstDx <= rFile.dx ? first : Str{};
+                fmt = gfxTextVCenter | gfxTextCenter;
+            }
+        }
+    }
+#endif
+    if (len(label) > 0) {
+        gfx->DrawText(label, rFile, fmt, font, textColor);
+    }
     if (pageDx > 0) {
         Color pageCol = AccentColor(textColor, 40);
         u32 pageFmt = gfxTextVCenter | gfxTextNoClip | (isRtl ? gfxTextRight : gfxTextLeft);
@@ -353,16 +389,12 @@ void TabCtrl::Paint(VirtPaintCtx& ctx) {
     }
 
     // draw red dot after tab text for dirty (unsaved) tabs
-    if (ti->isDirty) {
-        int dotRadius = DpiScale(3);
-        // the text may have been ellipsized, so the dot goes after whichever is
-        // narrower: the text or the room it had
+    if (dotDx > 0) {
         int textDx = std::min(gfx->MeasureText(ti->text, font).dx, rFile.dx);
-        int textEnd = isRtl ? rFile.Right() : rFile.x + textDx;
-        int maxX = rFile.Right() - (dotRadius * 2);
-        int dotX = std::min(textEnd + dotRadius, maxX);
-        int dotY = r.y + ((r.dy - (dotRadius * 2)) / 2);
-        gfx->FillEllipse({dotX, dotY, dotRadius * 2, dotRadius * 2}, MkRgb(0xEE, 0x22, 0x22));
+        int offset = (pageDx ? rTxt.dx : textDx) + dotGap;
+        int dotX = isRtl ? rTxt.Right() - offset - dotDx : rTxt.x + offset;
+        int dotY = r.y + (r.dy - dotDx) / 2;
+        gfx->FillEllipse({dotX, dotY, dotDx, dotDx}, MkRgb(0xEE, 0x22, 0x22));
     }
 
     // the ✕ blends into the tab, so it takes the tab's background; hovered it

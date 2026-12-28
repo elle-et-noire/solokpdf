@@ -57,6 +57,7 @@
 #include "AnnotEditToolbar.h"
 #include "AnnotPlacement.h"
 #include "PageThumbnails.h"
+#include "TabsCommon.h"
 #include "CommandPalette.h"
 #include "CommandPaletteCommon.h"
 
@@ -1785,6 +1786,19 @@ void CommandPaletteWnd::CollectStrings(MainWindow* mainWin) {
         CollectTabsMru(mainWin, tab);
     } else {
         CollectTabsRegular(mainWin, tab);
+    }
+    // Qualify duplicate file names across all windows without changing tab order.
+    Vec<TabLabel> labels;
+    for (int i = 0; i < len(tabs); i++) {
+        Str filePath = tabs.AtData(i)->tab->filePath;
+        Str name = filePath ? path::GetBaseNameTemp(filePath) : Str{};
+        VecAppend(labels, TabLabel{filePath, name});
+    }
+    for (int i = 0; i < len(tabs); i++) {
+        Str title = TabLabelTemp(labels, i);
+        if (title && !str::Eq(title, tabs[i])) {
+            tabs.SetAt(i, title);
+        }
     }
     if (tabsOnly) {
         return;

@@ -53,44 +53,16 @@ void UpdateTabPageText(WindowTab* tab) {
     tab->win->tabsCtrl->SetPageText(idx, TabPageSuffixTemp(tab));
 }
 
-static Str TabLabel(int idx, const Vec<WindowTab*>& peers, const Vec<Str>& labels) {
-    WindowTab* tab = peers[idx];
-    Str title = labels[idx];
-    if (len(tab->filePath) == 0 || tab->displayName || gSettings->fullPathInTitle) {
-        return title;
-    }
-
-    Str dir;
-    Str folder;
-    bool fullDir = false;
-    for (int i = 0; i < len(peers); i++) {
-        Str other = peers[i]->filePath;
-        if (i == idx || !str::EqI(title, labels[i]) || len(other) == 0 || str::EqI(tab->filePath, other)) {
-            continue;
-        }
-        if (str::IsNull(dir)) {
-            dir = path::GetDirTemp(tab->filePath);
-            folder = path::GetBaseNameTemp(dir);
-        }
-        Str otherDir = path::GetDirTemp(other);
-        if (str::EqI(dir, otherDir)) {
-            return fmt("%s | %s", path::GetBaseNameTemp(tab->filePath), title);
-        }
-        fullDir |= str::EqI(folder, path::GetBaseNameTemp(otherDir));
-    }
-    return dir ? fmt("%s | %s", fullDir || len(folder) == 0 ? dir : folder, title) : title;
-}
-
 static void UpdateTabLabels(MainWindow* win, WindowTab* refresh) {
     auto peers = win->Tabs();
-    Vec<Str> labels;
+    Vec<TabLabel> labels;
     for (WindowTab* tab : peers) {
-        VecAppend(labels, tab->GetTabTitle());
+        VecAppend(labels, TabLabel{tab->filePath, tab->GetTabTitle()});
     }
     for (int i = 0; i < len(peers); i++) {
         WindowTab* tab = peers[i];
         TabInfo* ti = win->tabsCtrl->GetTab(i);
-        Str title = TabLabel(i, peers, labels);
+        Str title = tab->displayName || gSettings->fullPathInTitle ? labels[i].title : TabLabelTemp(labels, i);
         if (tab != refresh && str::Eq(ti->text, title)) {
             continue;
         }
