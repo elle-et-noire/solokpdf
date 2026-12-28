@@ -256,6 +256,183 @@ TempStr CommandPaletteShortcutTemp(i32 cmdId) {
     return Str(withAccel.s + 1, len(withAccel) - 1);
 }
 
+// Alternate search terms point to the existing row, including its current availability.
+static const struct {
+    int cmd;
+    Str name;
+} paletteAliases[] = {
+    {CmdClose, StrL("Close Tab")},
+    {CmdClose, StrL("Close Current Tab")},
+    {CmdDuplicateInNewTab, StrL("Duplicate Tab")},
+    {CmdDuplicateInNewWindow, StrL("Duplicate Window")},
+    {CmdOptions, StrL("Preferences")},
+    {CmdOptions, StrL("Options")},
+    {CmdOptions, StrL("Advanced Settings")},
+    {CmdOptions, StrL("Open Settings")},
+    {CmdCustomizeShortcuts, StrL("Hotkeys")},
+    {CmdToggleBookmarks, StrL("Outline")},
+    {CmdToggleBookmarks, StrL("Show Outline")},
+    {CmdToggleBookmarks, StrL("Bookmarks")},
+    {CmdToggleBookmarks, StrL("Table of Contents")},
+    {CmdToggleBookmarks, StrL("TOC")},
+    {CmdDocumentShowOutline, StrL("Show Document Outline...")},
+    {CmdToggleThumbnails, StrL("Show Thumbnails")},
+    {CmdToggleSidebar, StrL("Sidebar")},
+    {CmdToggleToolbar, StrL("Toolbar")},
+    {CmdFindFirst, StrL("Find in Document")},
+    {CmdFindFirst, StrL("Search")},
+    {CmdFindFirst, StrL("Text Search")},
+    {CmdMergePDF, StrL("Combine PDF")},
+    {CmdCreateAnnotHighlight, StrL("Highlight Text")},
+};
+
+enum class PaletteMatch {
+    Exact,
+    Prefix,
+    Words,
+    None
+};
+
+struct PaletteHit {
+    int index;
+    bool debug;
+    bool blocked;
+    PaletteMatch match = PaletteMatch::None;
+    int nameLen = 0;
+
+    void MatchName(Str name, Str query, const StrVec& words) {
+        bool prefix = str::StartsWithI(name, query);
+        if (!prefix && !FilterMatches(name, words)) {
+            return;
+        }
+        str::TrimSuffix(name, StrL("..."));
+        PaletteMatch rank = PaletteMatch::Words;
+        if (prefix) {
+            rank = len(name) <= len(query) ? PaletteMatch::Exact : PaletteMatch::Prefix;
+        }
+        // Compare the name that matched, even when the row shows a different label.
+        if (rank < match || (rank == match && len(name) < nameLen)) {
+            match = rank;
+            nameLen = len(name);
+        }
+    }
+};
+
+// "open next file" must not select Delete File And Open Next.
+static Str RequiredCommandWord(int cmd) {
+    switch (cmd) {
+        case CmdDeleteFile:
+        case CmdDeleteFileAndOpenNext:
+        case CmdDeleteCachedFiles:
+        case CmdDeleteAnnotation:
+        case CmdPdfDeletePages:
+            return StrL("delete");
+        case CmdCloseAllTabs:
+            return StrL("all");
+        case CmdCloseOtherTabs:
+            return StrL("other");
+        case CmdCloseTabsToTheLeft:
+            return StrL("left");
+        case CmdCloseTabsToTheRight:
+            return StrL("right");
+        case CmdCloseMissingTabs:
+            return StrL("missing");
+        default:
+            return {};
+    }
+}
+
+static void MatchCommand(PaletteHit& hit, int cmd, Str name, Str query, const StrVec& words) {
+    Str required = RequiredCommandWord(cmd);
+    if (required) {
+        if (words.FindI(required) >= 0) {
+            hit.MatchName(name, query, words);
+        } else if (len(query) > 1 && str::EqI(CommandPaletteShortcutTemp(cmd), query)) {
+            hit.match = PaletteMatch::Exact;
+        }
+        return;
+    }
+    hit.MatchName(name, query, words);
+    for (int i = 0; i < gCommandAltDescsCount; i++) {
+        const auto& alt = gCommandAltDescs[i];
+        if (cmd == alt.id) {
+            hit.MatchName(trans::GetTranslation(alt.description), query, words);
+        }
+    }
+    for (const auto& alt : paletteAliases) {
+        if (cmd == alt.cmd) {
+            hit.MatchName(alt.name, query, words);
+        }
+    }
+    if (hit.match == PaletteMatch::None) {
+        Str shortcut = CommandPaletteShortcutTemp(cmd);
+        if (len(query) > 1 && str::EqI(shortcut, query)) {
+            hit.match = PaletteMatch::Exact;
+        } else if (FilterMatches(shortcut, words)) {
+            hit.match = PaletteMatch::Words;
+            hit.nameLen = len(name);
+        }
+    }
+}
+
+// Compare the displayed binding as a whole. The last + in Ctrl++ is the key.
+static bool FilterShortcut(PaletteSources& src, Str query, StrVecCP& out) {
+    if (str::IndexOfChar(query, '+') < 0) {
+        return false;
+    }
+    Str key = str::ReplaceTemp(query, StrL(" "), StrL(""));
+    if (!str::StartsWithI(key, StrL("Ctrl+")) && !str::StartsWithI(key, StrL("Shift+")) &&
+        !str::StartsWithI(key, StrL("Alt+")) && !str::StartsWithI(key, StrL("AltGr+"))) {
+        return false;
+    }
+    for (int i = 0; i < len(src.commands); i++) {
+        Str label = CommandPaletteShortcutTemp(src.commands.AtData(i)->cmdId);
+        if (len(label) == 0) {
+            continue;
+        }
+        Str compact = str::ReplaceTemp(label, StrL(" "), StrL(""));
+        if (!str::EqI(compact, key)) {
+            continue;
+        }
+        src.filterWords.Reset();
+        src.filterWords.Append(label);
+        out.AppendFrom(&src.commands, i);
+    }
+    return true;
+}
+
+static void FilterCommands(PaletteSources& src, Str query, StrVecCP& out) {
+    str::TrimWsBoth(query);
+    auto& commands = src.commands;
+    if (len(query) == 0) {
+        FilterStrings(commands, src.filterWords, out);
+        return;
+    }
+    if (FilterShortcut(src, query, out)) {
+        return;
+    }
+    Vec<PaletteHit> hits;
+    for (int i = 0; i < len(commands); i++) {
+        const auto* data = commands.AtData(i);
+        PaletteHit hit{i, data->isDebug, data->block != CommandBlock::None};
+        MatchCommand(hit, data->cmdId, commands[i], query, src.filterWords);
+        if (hit.match != PaletteMatch::None) {
+            VecAppend(hits, hit);
+        }
+    }
+    // Preserve availability groups and the original order for equal matches.
+    VecSort(hits, [](const PaletteHit* a, const PaletteHit* b) {
+        if (a->debug != b->debug) return a->debug ? 1 : -1;
+        if (a->blocked != b->blocked) return a->blocked ? 1 : -1;
+        if (a->match != b->match) return (int)a->match - (int)b->match;
+        if (a->nameLen != b->nameLen) return a->nameLen - b->nameLen;
+        return a->index - b->index;
+    });
+    for (const auto& hit : hits) {
+        out.AppendFrom(&commands, hit.index);
+    }
+}
+
 void FilterStrings(StrVecCP& strs, const StrVec& words, StrVecCP& matchedOut) {
     int n = len(strs);
     for (int i = 0; i < n; i++) {
@@ -265,10 +442,6 @@ void FilterStrings(StrVecCP& strs, const StrVec& words, StrVecCP& matchedOut) {
         }
         bool matches = FilterMatches(s, words);
         ItemDataCP* data = strs.AtData(i);
-        if (!matches && data && data->cmdId != 0) {
-            TempStr shortcut = CommandPaletteShortcutTemp(data->cmdId);
-            matches = FilterMatches(shortcut, words);
-        }
         if (!matches && data && IsSettingRow(data)) {
             TempStr val = FormatSettingValueTemp(data->settingType, SettingRowPtr(data));
             matches = FilterMatches(val, words);
@@ -442,7 +615,7 @@ void FilterPaletteStrings(PaletteSources& src, Str filter, StrVecCP& out) {
         FilterStrings(src.fileHistory, src.filterWords, out);
     }
     if (searchCommands) {
-        FilterStrings(src.commands, src.filterWords, out);
+        FilterCommands(src, filter, out);
     }
     if (searchToc) {
         FilterStrings(src.toc, src.filterWords, out);

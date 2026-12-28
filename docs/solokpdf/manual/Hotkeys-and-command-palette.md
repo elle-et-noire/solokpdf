@@ -14,7 +14,13 @@ Some commands stay in the results when they need a PDF, a selection, or saved ed
 
 ## Run a command from the palette
 
-Press `Ctrl + K`, type a few letters of the command and press `Enter`. Every theme is listed too, as "Set theme '…'". [Commands](Commands.md) lists every command.
+Press `Ctrl + K`, type part of a command name and press `Enter`. Available commands come first. An exact name such as `find` ranks above longer names, even if you leave off the trailing dots. You can also type a shortcut such as `Ctrl+F` or `Ctrl + F`.
+
+- Search for `close tab` to close the current document. Type `close all` to close all tabs.
+- Search for `open next file` to move to the next file. Include `delete` to find **Delete File And Open Next**.
+- Search for `hotkeys` to customize shortcuts or `toc` to toggle the Outline sidebar. Alternate names lead to one result per command.
+
+Every theme is listed too, as "Set theme '…'". [Commands](Commands.md) lists every command.
 
 ## Switch palette modes
 

@@ -1389,8 +1389,13 @@ static TempStr UpdateCommandNameTemp(MainWindow* win, int cmdId, Str s) {
             isToggle = true;
             newIsOn = !gSettings->sidebarAutoHide;
         } break;
+        case CmdDocumentShowOutline:
+            return Tr("Show Document Outline in Separate Window...");
         case CmdToggleBookmarks:
         case CmdToggleTableOfContents: {
+            if (cmdId == CmdToggleBookmarks) {
+                s = Tr("Toggle Outline Sidebar");
+            }
             isToggle = true;
             newIsOn = !IsSidebarViewShown(win, SidebarView::Bookmarks);
         } break;
@@ -1783,21 +1788,6 @@ void CommandPaletteWnd::CollectStrings(MainWindow* mainWin) {
         if (len(nameTranslated) == 0) {
             nameTranslated = trans::GetTranslation(name);
         }
-        auto nameUpdated = UpdateCommandNameTemp(mainWin, cmdId, nameTranslated);
-        tempCommands.Append(nameUpdated, data);
-    }
-
-    // the same command under another wording a user may search for
-    for (int i = 0; i < gCommandAltDescsCount; i++) {
-        Str name = gCommandAltDescs[i].description;
-        cmdId = gCommandAltDescs[i].id;
-        CommandState state = GetCommandState(cmdId, ctx, CommandSurface::Palette);
-        if (state.visibility != CommandVisibility::Show) {
-            continue;
-        }
-        ItemDataCP data;
-        data.cmdId = (i32)cmdId;
-        auto nameTranslated = trans::GetTranslation(name);
         auto nameUpdated = UpdateCommandNameTemp(mainWin, cmdId, nameTranslated);
         tempCommands.Append(nameUpdated, data);
     }

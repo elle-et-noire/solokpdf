@@ -1,0 +1,323 @@
+query,length,input,count,first_command,first_label,right_column
+open file,1,o,230,CmdOptions,Settings...,"Ctrl + ,"
+open file,2,op,17,CmdOptions,Settings...,"Ctrl + ,"
+open file,3,ope,12,CmdOpenFile,Open File...,Ctrl + O
+open file,4,open,11,CmdOpenFile,Open File...,Ctrl + O
+open file,5,open ,11,CmdOpenFile,Open File...,Ctrl + O
+open file,6,open f,7,CmdOpenFile,Open File...,Ctrl + O
+open file,7,open fi,6,CmdOpenFile,Open File...,Ctrl + O
+open file,8,open fil,6,CmdOpenFile,Open File...,Ctrl + O
+open file,9,open file,6,CmdOpenFile,Open File...,Ctrl + O
+close tab,1,c,168,CmdClose,Close Document,Ctrl + W
+close tab,2,cl,9,CmdClose,Close Document,Ctrl + W
+close tab,3,clo,4,CmdClose,Close Document,Ctrl + W
+close tab,4,clos,4,CmdClose,Close Document,Ctrl + W
+close tab,5,close,4,CmdClose,Close Document,Ctrl + W
+close tab,6,close ,4,CmdClose,Close Document,Ctrl + W
+close tab,7,close t,3,CmdClose,Close Document,Ctrl + W
+close tab,8,close ta,1,CmdClose,Close Document,Ctrl + W
+close tab,9,close tab,1,CmdClose,Close Document,Ctrl + W
+print,1,p,108,CmdOptions,Settings...,"Ctrl + ,"
+print,2,pr,17,CmdOptions,Settings...,"Ctrl + ,"
+print,3,pri,2,CmdPrint,Print Document...,Ctrl + P
+print,4,prin,2,CmdPrint,Print Document...,Ctrl + P
+print,5,print,2,CmdPrint,Print Document...,Ctrl + P
+find,1,f,108,CmdFindFirst,Find...,Ctrl + F
+find,2,fi,42,CmdFindFirst,Find...,Ctrl + F
+find,3,fin,11,CmdFindFirst,Find...,Ctrl + F
+find,4,find,11,CmdFindFirst,Find...,Ctrl + F
+ctrl+f,1,c,168,CmdClose,Close Document,Ctrl + W
+ctrl+f,2,ct,53,CmdToggleAIChat,AI Chat,Ctrl + Shift + A
+ctrl+f,3,ctr,40,CmdToggleAIChat,AI Chat,Ctrl + Shift + A
+ctrl+f,4,ctrl,40,CmdToggleAIChat,AI Chat,Ctrl + Shift + A
+ctrl+f,5,ctrl+,0,,,
+ctrl+f,6,ctrl+f,1,CmdFindFirst,Find...,Ctrl + F
+ctrl + f,1,c,168,CmdClose,Close Document,Ctrl + W
+ctrl + f,2,ct,53,CmdToggleAIChat,AI Chat,Ctrl + Shift + A
+ctrl + f,3,ctr,40,CmdToggleAIChat,AI Chat,Ctrl + Shift + A
+ctrl + f,4,ctrl,40,CmdToggleAIChat,AI Chat,Ctrl + Shift + A
+ctrl + f,5,ctrl ,40,CmdToggleAIChat,AI Chat,Ctrl + Shift + A
+ctrl + f,6,ctrl +,0,,,
+ctrl + f,7,ctrl + ,0,,,
+ctrl + f,8,ctrl + f,1,CmdFindFirst,Find...,Ctrl + F
+hotkeys,1,h,149,CmdCustomizeShortcuts,Customize Keyboard Shortcuts...,
+hotkeys,2,ho,31,CmdCustomizeShortcuts,Customize Keyboard Shortcuts...,
+hotkeys,3,hot,3,CmdCustomizeShortcuts,Customize Keyboard Shortcuts...,
+hotkeys,4,hotk,2,CmdCustomizeShortcuts,Customize Keyboard Shortcuts...,
+hotkeys,5,hotke,2,CmdCustomizeShortcuts,Customize Keyboard Shortcuts...,
+hotkeys,6,hotkey,2,CmdCustomizeShortcuts,Customize Keyboard Shortcuts...,
+hotkeys,7,hotkeys,1,CmdCustomizeShortcuts,Customize Keyboard Shortcuts...,
+ai chat,1,a,201,CmdToggleAIChat,AI Chat,Ctrl + Shift + A
+ai chat,2,ai,19,CmdToggleAIChat,AI Chat,Ctrl + Shift + A
+ai chat,3,ai ,19,CmdToggleAIChat,AI Chat,Ctrl + Shift + A
+ai chat,4,ai c,16,CmdToggleAIChat,AI Chat,Ctrl + Shift + A
+ai chat,5,ai ch,15,CmdToggleAIChat,AI Chat,Ctrl + Shift + A
+ai chat,6,ai cha,15,CmdToggleAIChat,AI Chat,Ctrl + Shift + A
+ai chat,7,ai chat,15,CmdToggleAIChat,AI Chat,Ctrl + Shift + A
+show outline,1,s,208,CmdFindFirst,Find...,Ctrl + F
+show outline,2,sh,48,CmdShowLog,Show Logs,
+show outline,3,sho,23,CmdShowLog,Show Logs,
+show outline,4,show,19,CmdShowLog,Show Logs,
+show outline,5,show ,19,CmdShowLog,Show Logs,
+show outline,6,show o,19,CmdToggleBookmarks,Toggle Outline Sidebar: set to true,F12
+show outline,7,show ou,3,CmdToggleBookmarks,Toggle Outline Sidebar: set to true,F12
+show outline,8,show out,2,CmdToggleBookmarks,Toggle Outline Sidebar: set to true,F12
+show outline,9,show outl,2,CmdToggleBookmarks,Toggle Outline Sidebar: set to true,F12
+show outline,10,show outli,2,CmdToggleBookmarks,Toggle Outline Sidebar: set to true,F12
+show outline,11,show outlin,2,CmdToggleBookmarks,Toggle Outline Sidebar: set to true,F12
+show outline,12,show outline,2,CmdToggleBookmarks,Toggle Outline Sidebar: set to true,F12
+toggle outline,1,t,244,CmdToggleBookmarks,Toggle Outline Sidebar: set to true,F12
+toggle outline,2,to,74,CmdToggleBookmarks,Toggle Outline Sidebar: set to true,F12
+toggle outline,3,tog,42,CmdToggleSidebar,Toggle Sidebar,Ctrl + Shift + B
+toggle outline,4,togg,42,CmdToggleSidebar,Toggle Sidebar,Ctrl + Shift + B
+toggle outline,5,toggl,42,CmdToggleSidebar,Toggle Sidebar,Ctrl + Shift + B
+toggle outline,6,toggle,42,CmdToggleSidebar,Toggle Sidebar,Ctrl + Shift + B
+toggle outline,7,toggle ,42,CmdToggleSidebar,Toggle Sidebar,Ctrl + Shift + B
+toggle outline,8,toggle o,42,CmdToggleBookmarks,Toggle Outline Sidebar: set to true,F12
+toggle outline,9,toggle ou,3,CmdToggleBookmarks,Toggle Outline Sidebar: set to true,F12
+toggle outline,10,toggle out,1,CmdToggleBookmarks,Toggle Outline Sidebar: set to true,F12
+toggle outline,11,toggle outl,1,CmdToggleBookmarks,Toggle Outline Sidebar: set to true,F12
+toggle outline,12,toggle outli,1,CmdToggleBookmarks,Toggle Outline Sidebar: set to true,F12
+toggle outline,13,toggle outlin,1,CmdToggleBookmarks,Toggle Outline Sidebar: set to true,F12
+toggle outline,14,toggle outline,1,CmdToggleBookmarks,Toggle Outline Sidebar: set to true,F12
+outline search,1,o,230,CmdOptions,Settings...,"Ctrl + ,"
+outline search,2,ou,22,CmdToggleBookmarks,Toggle Outline Sidebar: set to true,F12
+outline search,3,out,9,CmdToggleBookmarks,Toggle Outline Sidebar: set to true,F12
+outline search,4,outl,5,CmdToggleBookmarks,Toggle Outline Sidebar: set to true,F12
+outline search,5,outli,5,CmdToggleBookmarks,Toggle Outline Sidebar: set to true,F12
+outline search,6,outlin,5,CmdToggleBookmarks,Toggle Outline Sidebar: set to true,F12
+outline search,7,outline,5,CmdToggleBookmarks,Toggle Outline Sidebar: set to true,F12
+outline search,8,outline ,5,CmdToggleBookmarks,Toggle Outline Sidebar: set to true,F12
+outline search,9,outline s,3,CmdToggleBookmarks,Toggle Outline Sidebar: set to true,F12
+outline search,10,outline se,3,CmdToggleOutlineSearch,Outline: Search,Ctrl + Shift + O
+outline search,11,outline sea,1,CmdToggleOutlineSearch,Outline: Search,Ctrl + Shift + O
+outline search,12,outline sear,1,CmdToggleOutlineSearch,Outline: Search,Ctrl + Shift + O
+outline search,13,outline searc,1,CmdToggleOutlineSearch,Outline: Search,Ctrl + Shift + O
+outline search,14,outline search,1,CmdToggleOutlineSearch,Outline: Search,Ctrl + Shift + O
+expand all,1,e,247,CmdPdfEncrypt,Encrypt PDF...,
+expand all,2,ex,27,CmdPdfExtractPages,Extract Pages...,
+expand all,3,exp,2,CmdOpenWithExplorer,Open Directory In Explorer,
+expand all,4,expa,1,CmdExpandToCurrentPage,Outline: Expand to Current Page,
+expand all,5,expan,1,CmdExpandToCurrentPage,Outline: Expand to Current Page,
+expand all,6,expand,1,CmdExpandToCurrentPage,Outline: Expand to Current Page,
+expand all,7,expand ,1,CmdExpandToCurrentPage,Outline: Expand to Current Page,
+expand all,8,expand a,1,CmdExpandToCurrentPage,Outline: Expand to Current Page,
+expand all,9,expand al,0,,,
+expand all,10,expand all,0,,,
+outline,1,o,230,CmdOptions,Settings...,"Ctrl + ,"
+outline,2,ou,22,CmdToggleBookmarks,Toggle Outline Sidebar: set to true,F12
+outline,3,out,9,CmdToggleBookmarks,Toggle Outline Sidebar: set to true,F12
+outline,4,outl,5,CmdToggleBookmarks,Toggle Outline Sidebar: set to true,F12
+outline,5,outli,5,CmdToggleBookmarks,Toggle Outline Sidebar: set to true,F12
+outline,6,outlin,5,CmdToggleBookmarks,Toggle Outline Sidebar: set to true,F12
+outline,7,outline,5,CmdToggleBookmarks,Toggle Outline Sidebar: set to true,F12
+highlight,1,h,149,CmdCustomizeShortcuts,Customize Keyboard Shortcuts...,
+highlight,2,hi,33,CmdAnnotationHighlightBrush,Highlighter,
+highlight,3,hig,3,CmdAnnotationHighlightBrush,Highlighter,
+highlight,4,high,3,CmdAnnotationHighlightBrush,Highlighter,
+highlight,5,highl,3,CmdAnnotationHighlightBrush,Highlighter,
+highlight,6,highli,3,CmdAnnotationHighlightBrush,Highlighter,
+highlight,7,highlig,3,CmdAnnotationHighlightBrush,Highlighter,
+highlight,8,highligh,3,CmdAnnotationHighlightBrush,Highlighter,
+highlight,9,highlight,3,CmdAnnotationHighlightBrush,Highlighter,
+go to page,1,g,129,CmdGoToPage,Go to Page...,Ctrl + G
+go to page,2,go,4,CmdGoToPage,Go to Page...,Ctrl + G
+go to page,3,go ,4,CmdGoToPage,Go to Page...,Ctrl + G
+go to page,4,go t,4,CmdGoToPage,Go to Page...,Ctrl + G
+go to page,5,go to,2,CmdGoToPage,Go to Page...,Ctrl + G
+go to page,6,go to ,2,CmdGoToPage,Go to Page...,Ctrl + G
+go to page,7,go to p,2,CmdGoToPage,Go to Page...,Ctrl + G
+go to page,8,go to pa,2,CmdGoToPage,Go to Page...,Ctrl + G
+go to page,9,go to pag,2,CmdGoToPage,Go to Page...,Ctrl + G
+go to page,10,go to page,2,CmdGoToPage,Go to Page...,Ctrl + G
+files in folder,1,f,108,CmdFindFirst,Find...,Ctrl + F
+files in folder,2,fi,42,CmdFindFirst,Find...,Ctrl + F
+files in folder,3,fil,15,CmdOpenFile,Open File...,Ctrl + O
+files in folder,4,file,15,CmdOpenFile,Open File...,Ctrl + O
+files in folder,5,files,2,CmdNavigateFilesInFolder,Navigate Files in Folder...,Ctrl + Shift + Up
+files in folder,6,files ,2,CmdNavigateFilesInFolder,Navigate Files in Folder...,Ctrl + Shift + Up
+files in folder,7,files i,2,CmdNavigateFilesInFolder,Navigate Files in Folder...,Ctrl + Shift + Up
+files in folder,8,files in,1,CmdNavigateFilesInFolder,Navigate Files in Folder...,Ctrl + Shift + Up
+files in folder,9,files in ,1,CmdNavigateFilesInFolder,Navigate Files in Folder...,Ctrl + Shift + Up
+files in folder,10,files in f,1,CmdNavigateFilesInFolder,Navigate Files in Folder...,Ctrl + Shift + Up
+files in folder,11,files in fo,1,CmdNavigateFilesInFolder,Navigate Files in Folder...,Ctrl + Shift + Up
+files in folder,12,files in fol,1,CmdNavigateFilesInFolder,Navigate Files in Folder...,Ctrl + Shift + Up
+files in folder,13,files in fold,1,CmdNavigateFilesInFolder,Navigate Files in Folder...,Ctrl + Shift + Up
+files in folder,14,files in folde,1,CmdNavigateFilesInFolder,Navigate Files in Folder...,Ctrl + Shift + Up
+files in folder,15,files in folder,1,CmdNavigateFilesInFolder,Navigate Files in Folder...,Ctrl + Shift + Up
+duplicate tab,1,d,134,CmdDuplicateInNewTab,Open Current Document In New Tab,
+duplicate tab,2,du,3,CmdDuplicateInNewTab,Open Current Document In New Tab,
+duplicate tab,3,dup,2,CmdDuplicateInNewTab,Open Current Document In New Tab,
+duplicate tab,4,dupl,2,CmdDuplicateInNewTab,Open Current Document In New Tab,
+duplicate tab,5,dupli,2,CmdDuplicateInNewTab,Open Current Document In New Tab,
+duplicate tab,6,duplic,2,CmdDuplicateInNewTab,Open Current Document In New Tab,
+duplicate tab,7,duplica,2,CmdDuplicateInNewTab,Open Current Document In New Tab,
+duplicate tab,8,duplicat,2,CmdDuplicateInNewTab,Open Current Document In New Tab,
+duplicate tab,9,duplicate,2,CmdDuplicateInNewTab,Open Current Document In New Tab,
+duplicate tab,10,duplicate ,2,CmdDuplicateInNewTab,Open Current Document In New Tab,
+duplicate tab,11,duplicate t,2,CmdDuplicateInNewTab,Open Current Document In New Tab,
+duplicate tab,12,duplicate ta,1,CmdDuplicateInNewTab,Open Current Document In New Tab,
+duplicate tab,13,duplicate tab,1,CmdDuplicateInNewTab,Open Current Document In New Tab,
+save as,1,s,208,CmdFindFirst,Find...,Ctrl + F
+save as,2,sa,9,CmdSaveAs,Save File As...,Ctrl + S
+save as,3,sav,6,CmdSaveAs,Save File As...,Ctrl + S
+save as,4,save,6,CmdSaveAs,Save File As...,Ctrl + S
+save as,5,save ,6,CmdSaveAs,Save File As...,Ctrl + S
+save as,6,save a,6,CmdSaveAs,Save File As...,Ctrl + S
+save as,7,save as,2,CmdSaveAs,Save File As...,Ctrl + S
+open next,1,o,230,CmdOptions,Settings...,"Ctrl + ,"
+open next,2,op,17,CmdOptions,Settings...,"Ctrl + ,"
+open next,3,ope,12,CmdOpenFile,Open File...,Ctrl + O
+open next,4,open,11,CmdOpenFile,Open File...,Ctrl + O
+open next,5,open ,11,CmdOpenFile,Open File...,Ctrl + O
+open next,6,open n,11,CmdOpenNextFileInFolder,Open Next File In Folder,Ctrl + Shift + Right
+open next,7,open ne,3,CmdOpenNextFileInFolder,Open Next File In Folder,Ctrl + Shift + Right
+open next,8,open nex,1,CmdOpenNextFileInFolder,Open Next File In Folder,Ctrl + Shift + Right
+open next,9,open next,1,CmdOpenNextFileInFolder,Open Next File In Folder,Ctrl + Shift + Right
+open next file,1,o,230,CmdOptions,Settings...,"Ctrl + ,"
+open next file,2,op,17,CmdOptions,Settings...,"Ctrl + ,"
+open next file,3,ope,12,CmdOpenFile,Open File...,Ctrl + O
+open next file,4,open,11,CmdOpenFile,Open File...,Ctrl + O
+open next file,5,open ,11,CmdOpenFile,Open File...,Ctrl + O
+open next file,6,open n,11,CmdOpenNextFileInFolder,Open Next File In Folder,Ctrl + Shift + Right
+open next file,7,open ne,3,CmdOpenNextFileInFolder,Open Next File In Folder,Ctrl + Shift + Right
+open next file,8,open nex,1,CmdOpenNextFileInFolder,Open Next File In Folder,Ctrl + Shift + Right
+open next file,9,open next,1,CmdOpenNextFileInFolder,Open Next File In Folder,Ctrl + Shift + Right
+open next file,10,open next ,1,CmdOpenNextFileInFolder,Open Next File In Folder,Ctrl + Shift + Right
+open next file,11,open next f,1,CmdOpenNextFileInFolder,Open Next File In Folder,Ctrl + Shift + Right
+open next file,12,open next fi,1,CmdOpenNextFileInFolder,Open Next File In Folder,Ctrl + Shift + Right
+open next file,13,open next fil,1,CmdOpenNextFileInFolder,Open Next File In Folder,Ctrl + Shift + Right
+open next file,14,open next file,1,CmdOpenNextFileInFolder,Open Next File In Folder,Ctrl + Shift + Right
+open next file in folder,1,o,230,CmdOptions,Settings...,"Ctrl + ,"
+open next file in folder,2,op,17,CmdOptions,Settings...,"Ctrl + ,"
+open next file in folder,3,ope,12,CmdOpenFile,Open File...,Ctrl + O
+open next file in folder,4,open,11,CmdOpenFile,Open File...,Ctrl + O
+open next file in folder,5,open ,11,CmdOpenFile,Open File...,Ctrl + O
+open next file in folder,6,open n,11,CmdOpenNextFileInFolder,Open Next File In Folder,Ctrl + Shift + Right
+open next file in folder,7,open ne,3,CmdOpenNextFileInFolder,Open Next File In Folder,Ctrl + Shift + Right
+open next file in folder,8,open nex,1,CmdOpenNextFileInFolder,Open Next File In Folder,Ctrl + Shift + Right
+open next file in folder,9,open next,1,CmdOpenNextFileInFolder,Open Next File In Folder,Ctrl + Shift + Right
+open next file in folder,10,open next ,1,CmdOpenNextFileInFolder,Open Next File In Folder,Ctrl + Shift + Right
+open next file in folder,11,open next f,1,CmdOpenNextFileInFolder,Open Next File In Folder,Ctrl + Shift + Right
+open next file in folder,12,open next fi,1,CmdOpenNextFileInFolder,Open Next File In Folder,Ctrl + Shift + Right
+open next file in folder,13,open next fil,1,CmdOpenNextFileInFolder,Open Next File In Folder,Ctrl + Shift + Right
+open next file in folder,14,open next file,1,CmdOpenNextFileInFolder,Open Next File In Folder,Ctrl + Shift + Right
+open next file in folder,15,open next file ,1,CmdOpenNextFileInFolder,Open Next File In Folder,Ctrl + Shift + Right
+open next file in folder,16,open next file i,1,CmdOpenNextFileInFolder,Open Next File In Folder,Ctrl + Shift + Right
+open next file in folder,17,open next file in,1,CmdOpenNextFileInFolder,Open Next File In Folder,Ctrl + Shift + Right
+open next file in folder,18,open next file in ,1,CmdOpenNextFileInFolder,Open Next File In Folder,Ctrl + Shift + Right
+open next file in folder,19,open next file in f,1,CmdOpenNextFileInFolder,Open Next File In Folder,Ctrl + Shift + Right
+open next file in folder,20,open next file in fo,1,CmdOpenNextFileInFolder,Open Next File In Folder,Ctrl + Shift + Right
+open next file in folder,21,open next file in fol,1,CmdOpenNextFileInFolder,Open Next File In Folder,Ctrl + Shift + Right
+open next file in folder,22,open next file in fold,1,CmdOpenNextFileInFolder,Open Next File In Folder,Ctrl + Shift + Right
+open next file in folder,23,open next file in folde,1,CmdOpenNextFileInFolder,Open Next File In Folder,Ctrl + Shift + Right
+open next file in folder,24,open next file in folder,1,CmdOpenNextFileInFolder,Open Next File In Folder,Ctrl + Shift + Right
+next file,1,n,174,CmdNewTab,New Tab,Ctrl + T
+next file,2,ne,31,CmdNewTab,New Tab,Ctrl + T
+next file,3,nex,6,CmdGoToNextPage,Next Page,N
+next file,4,next,6,CmdGoToNextPage,Next Page,N
+next file,5,next ,6,CmdGoToNextPage,Next Page,N
+next file,6,next f,3,CmdFindNext,Find Next,F3
+next file,7,next fi,3,CmdFindNext,Find Next,F3
+next file,8,next fil,1,CmdOpenNextFileInFolder,Open Next File In Folder,Ctrl + Shift + Right
+next file,9,next file,1,CmdOpenNextFileInFolder,Open Next File In Folder,Ctrl + Shift + Right
+delete file and open next,1,d,134,CmdDuplicateInNewTab,Open Current Document In New Tab,
+delete file and open next,2,de,33,CmdPdfDecompress,Decompress PDF...,
+delete file and open next,3,del,2,CmdAIChatPickModel,AI Chat: Choose Model,
+delete file and open next,4,dele,1,CmdRemoveDeletedFilesFromHistory,Remove Deleted Files From History,
+delete file and open next,5,delet,1,CmdRemoveDeletedFilesFromHistory,Remove Deleted Files From History,
+delete file and open next,6,delete,5,CmdDeleteFile,Delete File,
+delete file and open next,7,delete ,5,CmdDeleteFile,Delete File,
+delete file and open next,8,delete f,5,CmdDeleteFile,Delete File,
+delete file and open next,9,delete fi,4,CmdDeleteFile,Delete File,
+delete file and open next,10,delete fil,4,CmdDeleteFile,Delete File,
+delete file and open next,11,delete file,4,CmdDeleteFile,Delete File,
+delete file and open next,12,delete file ,4,CmdDeleteFile,Delete File,
+delete file and open next,13,delete file a,2,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+delete file and open next,14,delete file an,1,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+delete file and open next,15,delete file and,1,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+delete file and open next,16,delete file and ,1,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+delete file and open next,17,delete file and o,1,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+delete file and open next,18,delete file and op,1,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+delete file and open next,19,delete file and ope,1,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+delete file and open next,20,delete file and open,1,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+delete file and open next,21,delete file and open ,1,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+delete file and open next,22,delete file and open n,1,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+delete file and open next,23,delete file and open ne,1,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+delete file and open next,24,delete file and open nex,1,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+delete file and open next,25,delete file and open next,1,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+delete file,1,d,134,CmdDuplicateInNewTab,Open Current Document In New Tab,
+delete file,2,de,33,CmdPdfDecompress,Decompress PDF...,
+delete file,3,del,2,CmdAIChatPickModel,AI Chat: Choose Model,
+delete file,4,dele,1,CmdRemoveDeletedFilesFromHistory,Remove Deleted Files From History,
+delete file,5,delet,1,CmdRemoveDeletedFilesFromHistory,Remove Deleted Files From History,
+delete file,6,delete,5,CmdDeleteFile,Delete File,
+delete file,7,delete ,5,CmdDeleteFile,Delete File,
+delete file,8,delete f,5,CmdDeleteFile,Delete File,
+delete file,9,delete fi,4,CmdDeleteFile,Delete File,
+delete file,10,delete fil,4,CmdDeleteFile,Delete File,
+delete file,11,delete file,4,CmdDeleteFile,Delete File,
+open file with,1,o,230,CmdOptions,Settings...,"Ctrl + ,"
+open file with,2,op,17,CmdOptions,Settings...,"Ctrl + ,"
+open file with,3,ope,12,CmdOpenFile,Open File...,Ctrl + O
+open file with,4,open,11,CmdOpenFile,Open File...,Ctrl + O
+open file with,5,open ,11,CmdOpenFile,Open File...,Ctrl + O
+open file with,6,open f,7,CmdOpenFile,Open File...,Ctrl + O
+open file with,7,open fi,6,CmdOpenFile,Open File...,Ctrl + O
+open file with,8,open fil,6,CmdOpenFile,Open File...,Ctrl + O
+open file with,9,open file,6,CmdOpenFile,Open File...,Ctrl + O
+open file with,10,open file ,6,CmdOpenFile,Open File...,Ctrl + O
+open file with,11,open file w,3,CmdOpenFileNoHistory,Open File Without History...,
+open file with,12,open file wi,3,CmdOpenFileNoHistory,Open File Without History...,
+open file with,13,open file wit,3,CmdOpenFileNoHistory,Open File Without History...,
+open file with,14,open file with,3,CmdOpenFileNoHistory,Open File Without History...,
+open directory,1,o,230,CmdOptions,Settings...,"Ctrl + ,"
+open directory,2,op,17,CmdOptions,Settings...,"Ctrl + ,"
+open directory,3,ope,12,CmdOpenFile,Open File...,Ctrl + O
+open directory,4,open,11,CmdOpenFile,Open File...,Ctrl + O
+open directory,5,open ,11,CmdOpenFile,Open File...,Ctrl + O
+open directory,6,open d,7,CmdOpenWithExplorer,Open Directory In Explorer,
+open directory,7,open di,1,CmdOpenWithExplorer,Open Directory In Explorer,
+open directory,8,open dir,1,CmdOpenWithExplorer,Open Directory In Explorer,
+open directory,9,open dire,1,CmdOpenWithExplorer,Open Directory In Explorer,
+open directory,10,open direc,1,CmdOpenWithExplorer,Open Directory In Explorer,
+open directory,11,open direct,1,CmdOpenWithExplorer,Open Directory In Explorer,
+open directory,12,open directo,1,CmdOpenWithExplorer,Open Directory In Explorer,
+open directory,13,open director,1,CmdOpenWithExplorer,Open Directory In Explorer,
+open directory,14,open directory,1,CmdOpenWithExplorer,Open Directory In Explorer,
+open new tab,1,o,230,CmdOptions,Settings...,"Ctrl + ,"
+open new tab,2,op,17,CmdOptions,Settings...,"Ctrl + ,"
+open new tab,3,ope,12,CmdOpenFile,Open File...,Ctrl + O
+open new tab,4,open,11,CmdOpenFile,Open File...,Ctrl + O
+open new tab,5,open ,11,CmdOpenFile,Open File...,Ctrl + O
+open new tab,6,open n,11,CmdOpenNextFileInFolder,Open Next File In Folder,Ctrl + Shift + Right
+open new tab,7,open ne,3,CmdOpenNextFileInFolder,Open Next File In Folder,Ctrl + Shift + Right
+open new tab,8,open new,2,CmdDuplicateInNewTab,Open Current Document In New Tab,
+open new tab,9,open new ,2,CmdDuplicateInNewTab,Open Current Document In New Tab,
+open new tab,10,open new t,2,CmdDuplicateInNewTab,Open Current Document In New Tab,
+open new tab,11,open new ta,1,CmdDuplicateInNewTab,Open Current Document In New Tab,
+open new tab,12,open new tab,1,CmdDuplicateInNewTab,Open Current Document In New Tab,
+new tab,1,n,174,CmdNewTab,New Tab,Ctrl + T
+new tab,2,ne,31,CmdNewTab,New Tab,Ctrl + T
+new tab,3,new,6,CmdNewTab,New Tab,Ctrl + T
+new tab,4,new ,6,CmdNewTab,New Tab,Ctrl + T
+new tab,5,new t,5,CmdNewTab,New Tab,Ctrl + T
+new tab,6,new ta,3,CmdNewTab,New Tab,Ctrl + T
+new tab,7,new tab,2,CmdNewTab,New Tab,Ctrl + T
+ctrl + shift + up,1,c,168,CmdClose,Close Document,Ctrl + W
+ctrl + shift + up,2,ct,53,CmdToggleAIChat,AI Chat,Ctrl + Shift + A
+ctrl + shift + up,3,ctr,40,CmdToggleAIChat,AI Chat,Ctrl + Shift + A
+ctrl + shift + up,4,ctrl,40,CmdToggleAIChat,AI Chat,Ctrl + Shift + A
+ctrl + shift + up,5,ctrl ,40,CmdToggleAIChat,AI Chat,Ctrl + Shift + A
+ctrl + shift + up,6,ctrl +,0,,,
+ctrl + shift + up,7,ctrl + ,0,,,
+ctrl + shift + up,8,ctrl + s,1,CmdSaveAs,Save File As...,Ctrl + S
+ctrl + shift + up,9,ctrl + sh,0,,,
+ctrl + shift + up,10,ctrl + shi,0,,,
+ctrl + shift + up,11,ctrl + shif,0,,,
+ctrl + shift + up,12,ctrl + shift,0,,,
+ctrl + shift + up,13,ctrl + shift ,0,,,
+ctrl + shift + up,14,ctrl + shift +,0,,,
+ctrl + shift + up,15,ctrl + shift + ,0,,,
+ctrl + shift + up,16,ctrl + shift + u,0,,,
+ctrl + shift + up,17,ctrl + shift + up,1,CmdNavigateFilesInFolder,Navigate Files in Folder...,Ctrl + Shift + Up
