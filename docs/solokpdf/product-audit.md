@@ -49,6 +49,11 @@
 
 **H1 · P1 · 説明の確認**。[AI Chat](manual/AI-Chat.md#L59-L75) では、保存済みでコピー可能な PDF を CLI に追加すると [Path が初期選択](../../src/AIChatPanel.cpp#L2157-L2174) される場合がある。ページ範囲を指定しても Path は PDF 全体の一時コピーを渡す。[折りたたみ表示](../../src/AIChatPanel.cpp#L2088-L2097) の `Full PDF` とマニュアルはこの挙動に一致する。意図しない送信は確認していない。展開時にも送信前に全体と範囲の違いが読み取れるか確認する。CLI の Path と [Custom AI の API](../../src/shared/AIChatAPI.cpp#L526-L592) は分けて検証する。
 
+### C1・H1 の追試（2026-12-29）
+
+- **C1**。Debug 版でテスト用 EPUB を開き、ローカルサーバーでフォント要求を計測した。修正前は `InternetAccess = 0` と `-restrict` でも各 1 件。修正後は両方とも 0 件。通信禁止時は正常なキャッシュを保持し、破損時にも再取得しなかった。通信許可時の初回取得は 1 件。[通信の契機と設定](manual/Settings.md#network-access) と [クラッシュ報告の方針](adr/074-keep-crash-reports-local.md#決定) を記載した。
+- **H1**。4 ページの合成 PDF で 2 ページ目の Text を選択した。模擬 Codex CLI には Path オンで原本と同一のコピーと指定ページのテキスト、オフで指定ページのテキストだけが渡った。ローカルの Custom AI には PDF パスが含まれず、本文は指定ページだけだった。Path オンでは添付行の開閉にかかわらず [Full PDF](manual/AI-Chat.md#add-pdfs-to-a-question) を表示する。
+
 ## A・D・F・G ほかの修正候補
 
 | ID      | 根拠と影響                                                                                                                                                                                                                                                                                                         | 修正後の確認                                                                                                                                                   |

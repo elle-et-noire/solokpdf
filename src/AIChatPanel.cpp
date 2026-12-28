@@ -1851,14 +1851,15 @@ struct ChatSourceLayout : VBox {
         // Leave a few characters of the file name before sharing the line.
         Size name = fileName->GetIdealSize();
         int titleMin = button.dx + gapX + std::min(name.dx, 2 * name.dy);
-        bool below = titleDx < titleMin + gapX + fieldsDx;
-        if (!below) titleDx -= gapX + fieldsDx;
+        int titleGap = 2 * gapX;
+        bool below = titleDx < titleMin + titleGap + fieldsDx;
+        if (!below) titleDx -= titleGap + fieldsDx;
         int fieldsDy = fields->MinIntrinsicHeight(below ? width : Inf);
         int headerDy = below ? button.dy : std::max(button.dy, fieldsDy);
         Rect heading{0, 0, std::max(0, titleDx), headerDy};
         Rect close{width - button.dx, (headerDy - button.dy) / 2, button.dx, button.dy};
         Rect items = below ? Rect{0, headerDy + gap, width, fieldsDy}
-                           : Rect{titleDx + gapX, (headerDy - fieldsDy) / 2, fieldsDx, fieldsDy};
+                           : Rect{titleDx + titleGap, (headerDy - fieldsDy) / 2, fieldsDx, fieldsDy};
         return {heading, items, close};
     }
 
@@ -2086,14 +2087,20 @@ static bool UsesChatPages(const AIChatAttachment& source) {
     return source.includePage || source.includeText || source.includeImage;
 }
 
+static const Str kFullPdf = StrL("Full PDF");
+static const Str kPathHint = StrL("Path gives the CLI a copy of the entire PDF, even with a page range.");
+
 static Str ChatSourceScope(const AIChatAttachment& source) {
     if (!UsesChatPages(source)) {
-        return source.includePath ? StrL("Full PDF") : StrL("Not sent");
+        return source.includePath ? kFullPdf : StrL("Not sent");
+    }
+    if (!source.collapsed) {
+        return source.includePath ? fmt("%s +", kFullPdf) : Str{};
     }
     Str range = source.range;
     str::TrimWsBoth(range);
     if (!len(range)) range = fmt("%d", source.page);
-    return source.includePath ? fmt("Full PDF + p. %s", range) : fmt("p. %s", range);
+    return source.includePath ? fmt("%s + p. %s", kFullPdf, range) : fmt("p. %s", range);
 }
 
 static Str ChatPageItems(const AIChatAttachment& source) {
@@ -2333,7 +2340,7 @@ static void UpdateChatSourceRow(AIChatSourceRow* row, bool enabled) {
     row->box->SetVisibility(show ? Visibility::Visible : Visibility::Collapse);
     bool collapsed = show && source->collapsed;
     row->fold->SetIsVisible(show);
-    row->scope->SetIsVisible(collapsed);
+    row->scope->SetIsVisible(show && (collapsed || source->includePath));
     row->items->SetIsVisible(collapsed && UsesChatPages(*source));
     row->name->SetIsVisible(show);
     row->remove->SetIsVisible(show);
@@ -2356,7 +2363,8 @@ static void UpdateChatSourceRow(AIChatSourceRow* row, bool enabled) {
         b->SetIsVisible(!collapsed && shown[i]);
         b->SetIsEnabled(enabled && canSet[i]);
         b->isSelected = on;
-        b->SetTooltip(fmt("%s: %s", kChatSourceOptLabels[i], on ? StrL("on") : StrL("off")));
+        Str tip = fmt("%s: %s", kChatSourceOptLabels[i], on ? StrL("on") : StrL("off"));
+        b->SetTooltip((ChatSourceOpt)i == ChatSourceOpt::Path ? fmt("%s\n%s", tip, kPathHint) : tip);
         b->name = kChatSourceOptNames[i][on ? 1 : 0];
         b->Invalidate();
     }
@@ -2367,13 +2375,12 @@ static void UpdateChatSourceRow(AIChatSourceRow* row, bool enabled) {
     Str action = collapsed ? fmt("Expand %s", name) : fmt("Collapse %s", name);
     row->fold->SetUiaName(action);
     row->fold->SetTooltip(action);
-    if (collapsed) {
+    if (collapsed || source->includePath) {
         Str scope = ChatSourceScope(*source);
-        Str items = ChatPageItems(*source);
         row->scope->SetText(scope);
-        row->items->SetText(items);
-        row->scope->SetTooltip(scope);
+        row->scope->SetTooltip(source->includePath ? fmt("%s\n%s", scope, kPathHint) : scope);
     }
+    if (collapsed) row->items->SetText(ChatPageItems(*source));
     if (!str::Eq(row->name->s, name)) row->name->SetText(name);
     row->remove->SetUiaName(fmt("Remove %s", name));
     Str issue = SourceIssueTemp(*source, tab);

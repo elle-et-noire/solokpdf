@@ -7,7 +7,7 @@ SolokPDF runs from a folder without installing. It keeps its settings apart from
 - **Run:** keep the DLLs beside `SolokPDF.exe`.
 - **Settings:** [Find your settings](#find-your-settings) if `SolokPDF-settings.txt` isn't next to the EXE.
 - **Separate from SumatraPDF:** its own settings, data folder and window names.
-- **Updates:** SolokPDF doesn't check for or install updates.
+- **Updates:** SolokPDF doesn't check for or install app updates. See [Network access](Settings.md#network-access) for font and converter downloads and other online features.
 
 ## Run SolokPDF
 

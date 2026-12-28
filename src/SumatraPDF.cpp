@@ -17456,10 +17456,16 @@ static TempStr BuildSubmitUrlTemp() {
 
 #define kOfficialSigner "Krzysztof Kowalczyk"
 
-// crashes from third-party builds (forks, distro rebuilds) aren't ours to fix
-static bool IsOfficialBuild() {
+static bool CanUploadCrashReports() {
+    if (gIsDebugBuild) {
+        return true; // local test server
+    }
+#if defined(SOLOKPDF_PDFIUM)
+    return false;
+#else
     TempStr signer = GetExecutableSignerTemp(GetSelfExePathTemp());
     return str::Eq(signer, StrL(kOfficialSigner));
+#endif
 }
 
 // the crash handler's prepareCrashInfo, on its thread
@@ -17477,27 +17483,14 @@ static void InstallSumatraCrashHandler(bool localOnly) {
 
     CrashHandlerConfig cfg{};
     cfg.crashDumpPath = path::JoinTemp(crashInfoDir, StrL("sumatrapdfcrash.dmp"));
-    cfg.submitUrl = BuildSubmitUrlTemp();
     cfg.fullDumpEnvVar = StrL("SUMATRAPDF_FULLDUMP");
     cfg.localOnly = localOnly;
     cfg.forTesting = gForTesting;
-    // a debug build submits to a local test server (see kMinidumpSubmitUrl), so
-    // it uploads too, otherwise that path would never be exercised
-    cfg.uploadCrashes = !gIsAsanBuild;
-    // a debug report carries too much info to send from a release build
-    cfg.uploadDebugReports = gIsPreReleaseBuild;
-    if (!gIsDebugBuild && !IsOfficialBuild()) {
-        log(StrL("InstallSumatraCrashHandler: not signed by us, not uploading\n"));
-        cfg.uploadCrashes = false;
-        cfg.uploadDebugReports = false;
-    }
-    // a policy without internet access still gets a local .dmp to attach to
-    // an issue; must run after InitializePolicies()
-    if (!HasPermission(Perm::InternetAccess)) {
-        log(StrL("InstallSumatraCrashHandler: no Perm::InternetAccess, not uploading\n"));
-        cfg.submitUrl = {};
-        cfg.uploadCrashes = false;
-        cfg.uploadDebugReports = false;
+    // Keep local dumps available even when uploads are disabled.
+    if (HasPermission(Perm::InternetAccess) && CanUploadCrashReports()) {
+        cfg.submitUrl = BuildSubmitUrlTemp();
+        cfg.uploadCrashes = true;
+        cfg.uploadDebugReports = gIsPreReleaseBuild;
     }
     cfg.getCrashComment = GetCrashComment;
     cfg.prepareCrashInfo = PrepareCrashInfo;

@@ -13,7 +13,11 @@ static const char* kRestrictedUseNames[] = {
 };
 
 static const char* kRestrictedUseDescriptions[] = {
+#if defined(SOLOKPDF_PDFIUM)
+    "Allow Internet access for missing fonts, signature trust lists, AI services and other online features.",
+#else
     "Allow update checks, crash reports, and other Internet access.",
+#endif
     "Allow opening and saving files, recent files, and external applications.",
     "Allow preferences, favorites, and file history to be saved.",
     "Allow registry changes, including default PDF viewer registration.",

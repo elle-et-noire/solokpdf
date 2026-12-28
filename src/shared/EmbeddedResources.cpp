@@ -22,7 +22,14 @@
 #if OS_WIN
 #include "resource.h"
 #endif
+#if defined(SOLOKPDF_PDFIUM)
+#include "Permissions.h"
+#endif
 #include "EmbeddedResources.h"
+
+#if defined(SOLOKPDF_PDFIUM)
+bool HasPermission(Perm permission);
+#endif
 
 #if OS_WIN
 EXTERN_C IMAGE_DOS_HEADER __ImageBase;
@@ -435,6 +442,14 @@ bool FontMatchesFileName(Str fileName, Str data) {
     return str::StartsWithI(sha1, hex);
 }
 
+static bool CanDownloadFonts() {
+#if defined(SOLOKPDF_PDFIUM)
+    return HasPermission(Perm::InternetAccess);
+#else
+    return true;
+#endif
+}
+
 // Embedded archive first, then the cache file named by the URL, then a download
 // into that cache. The bytes are kept for the process: mupdf holds the pointer.
 // A miss is remembered too, so a font we cannot get is not retried.
@@ -451,12 +466,15 @@ static void LoadFontFromCacheOrNet(Str name, EmbeddedFont* f) {
     TempStr path = path::JoinTemp(FontCacheDirTemp(), Str(file));
     Str data = ReadKeptFont(path);
     if (len(data) > 0 && !FontMatchesFileName(Str(file), data)) {
-        logf("font '%s': cached file is damaged, downloading again\n", name);
+        logf("font '%s': cached file is damaged\n", name);
         str::Free(data);
         data = {};
         file::Delete(path);
     }
     if (len(data) == 0) {
+        if (!CanDownloadFonts()) {
+            return;
+        }
         TempStr dlUrl = Str((char*)url);
         TempStr base = FontEnvTemp(StrL("SUMATRA_FONT_URL_BASE"));
         if (len(base) > 0) {
@@ -638,6 +656,8 @@ TempStr DownloadedFontsReportTemp() {
             downloadedSize += size;
         } else if (OS_WIN && FindSystemSubstitute(name)) {
             status = fmt("Windows' %s", Str(FindSystemSubstitute(name)->winFile));
+        } else if (!CanDownloadFonts()) {
+            status = StrL("download restricted");
         } else if (FontFailedThisSession(name)) {
             status = StrL("download failed");
         }

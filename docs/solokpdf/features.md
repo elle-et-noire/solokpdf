@@ -88,6 +88,8 @@ Debug and prerelease builds also show Debug.
   **Page no.** (#), **Text** and **Image**, and **×** to remove it. A toggle
   has a shaded background when on. Its tooltip reports the option's state. Path
   appears only with CLI providers and Image only with Codex and Claude Code.
+  With Path on, **Full PDF** appears in both expanded and collapsed rows.
+  The CLI gets a copy of the whole PDF even when you specify pages.
   While Page no., Text or Image is on, a page range field sits before the
   toggles; empty means the page shown when it was added. Past four PDFs the
   rows scroll with the wheel. Tab reaches each toggle and ×, and Space

@@ -80,6 +80,7 @@ SolokPDF Win32 版のエンジンの役割分担、文書の所有権、互換�
 | [ADR-071 件数集計の停止中は最新の本文検索を保留する](071-queue-find-during-count.md)                           | Proposed   |
 | [ADR-072 本文検索欄は一致箇所とサイドバーの操作を避ける](072-keep-find-match-visible.md)                       | Proposed   |
 | [ADR-073 インストーラーが管理するファイルを限定する](073-installer-files.md)                                   | Proposed   |
+| [ADR-074 配布版のクラッシュ報告を端末内に留める](074-keep-crash-reports-local.md)                              | Proposed   |
 
 既存判断の根拠、見送り理由、検証結果と残件は[設計判断の棚卸し](inventory.md)を参照してください。
 

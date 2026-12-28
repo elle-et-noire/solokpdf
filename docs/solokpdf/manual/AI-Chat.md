@@ -56,7 +56,9 @@ On an annotation card, choose **Attach Annotation to AI Chat** to attach its quo
 
 Click **+** below the input to add the current PDF. On Home, **+** shows the list of open PDFs. Use **AI Chat: Add PDF...** in the command palette to pick another open PDF. Each PDF gets a row above the input with its name, toggles and **×**.
 
-Use the arrow beside a file name to collapse or expand its row. A collapsed row shows what you selected. **Full PDF** means a copy of the entire file, even when a page range limits the other items. **Not sent** means every toggle is off. You can still remove the PDF with **×**. If you send with an invalid range, that row opens and the cursor returns to the range field.
+**Full PDF** appears whenever **Path** is on, even with the row expanded. The CLI gets a copy of the entire file. To share only the text of page 2, turn off **Path**, turn on **Text** alone and enter `2`. Custom AI has no Path option.
+
+Use the arrow beside a file name to collapse or expand its row. A collapsed row summarizes your choices. **Full PDF + p. 2** means the whole file plus the selected items for page 2. **Not sent** means every toggle is off. You can still remove the PDF with **×**. If you send with an invalid range, that row opens and the cursor returns to the range field.
 
 - **Path** (link icon) gives a CLI provider a verified temporary copy of the selected PDF version.
 - **Page no.** (#): the pages to look at.

@@ -60,7 +60,23 @@ Where the file lives: see [Portable use](Portable-use.md#find-your-settings).
 
 ## Restrict what users can do
 
-**Configure Restricted Use…**, below the categories, edits `sumatrapdfrestrict.ini` next to `SolokPDF.exe`: what the app may do: internet access, opening and saving files, saving settings, printing, copying text, fullscreen and AI chat. The `-restrict` command-line argument starts SolokPDF restricted.
+**Configure Restricted Use…**, below the categories, edits `sumatrapdfrestrict.ini` next to `SolokPDF.exe`. You can control internet access, opening and saving files, saving settings, printing, copying text, fullscreen and AI chat. Missing permissions in this file are disabled. The `-restrict` command-line argument disables all these permissions for that run, overriding the file.
+
+## Network access
+
+To disable online features in the reader, clear **InternetAccess** in **Configure Restricted Use…**, save and restart SolokPDF. This setting applies to the reader. Browsers and external tools have their own network settings.
+
+SolokPDF releases skip app update checks and keep crash dumps local. With internet access enabled, opening a document can still trigger downloads.
+
+- **Missing fonts.** If a font is unavailable locally, MuPDF can request the font by file name from `files.sumatrapdfreader.org`. The request contains no document content. Cached fonts still work offline. Some characters may be missing without a download.
+- **CAJ, KDH and NH files.** SolokPDF asks before downloading the caj2pdf converter from `files.sumatrapdfreader.org`. After installation, opening these files can trigger a converter update check once a day. Conversion runs locally.
+- **Digital signatures.** Signature verification can download EU trust lists when the cache is missing or more than seven days old.
+
+These actions share content you choose.
+
+- **SumatraPDF Web** uploads the file you select to that service.
+- [Web search and translation](Search.md#search-or-translate-the-selection) send selected text to the chosen service.
+- [AI Chat](AI-Chat.md) gives your question and attachments to the chosen CLI or Custom AI endpoint. The CLI may forward them to its service. **Path** gives the CLI the entire PDF even when you specify pages. AI Chat also requires **AIChat** and **DiskAccess**.
 
 ## Tips
 
