@@ -147,6 +147,7 @@ import { testit as pdfScriptHscrollMark } from "./pdf-script-hscroll-mark.ts";
 import { testit as upstreamD14 } from "./ad-hoc-pdfium-d14.ts";
 
 const tests: NamedTest[] = [
+  ["ad-hoc-b71-window-position", positionB71],
   ["ad-hoc-e144-focus-restores", focusRestoresE144],
   ["ad-hoc-caption-glyphs", captionGlyphs],
   ["uia-names", uiaNames],
@@ -207,7 +208,6 @@ const tests: NamedTest[] = [
   ["ad-hoc-pdfium-bookmarks", bookmarks],
   ["ad-hoc-b71-control-start", controlStartB71],
   ["ad-hoc-b71-activation-trace", activationTraceB71],
-  ["ad-hoc-b71-window-position", positionB71],
   ["ad-hoc-b71-hover", hoverB71],
   ["ad-hoc-e101-physical-moves", physicalMovesE101],
   ["ad-hoc-e103-tab-leave", tabLeaveE103],

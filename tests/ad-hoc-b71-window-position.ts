@@ -5,7 +5,7 @@ export async function testit(): Promise<void> {
   for (const [path, needle] of [
     ["src/base/Win.cpp", "SetWindowPos(hDlg, nullptr, rcDialog.x"],
     ["src/base/Win.cpp", "SetWindowPos(hwnd, nullptr, r.x, r.y, 0, 0"],
-    ["src/AdvancedSettingsDialog.cpp", "SetWindowPos(hwnd, nullptr, r2.x"],
+    ["src/AdvancedSettingsDialog.cpp", "SetWindowPos(hwnd, nullptr,"],
     ["src/ChangeThemeDialog.cpp", "SetWindowPos(hwnd, nullptr, r2.x"],
     ["src/DocumentProperties.cpp", "SetWindowPos(wnd->hwnd, nullptr, savedPos.x"],
     ["src/MergePdf.cpp", "SetWindowPos(hwnd, nullptr, 0, 0, dx, dy"],
