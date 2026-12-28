@@ -16,6 +16,7 @@
 #include "gui/win/WinGui.h"
 
 #include "ImageReader.h"
+#include "Version.h"
 #include "SumatraConfig.h"
 #include "Settings.h"
 #include "AppSettings.h"
@@ -56,7 +57,7 @@ static bool SaveBitmapAsPdf(Bitmap* bmp, Str destPath) {
         TempStr now = FormatPdfDateNowTemp();
         c->SetProperty(DocProp::CreationDate, now);
         c->SetProperty(DocProp::ModificationDate, now);
-        c->SetProperty(DocProp::CreatorApp, StrL("SumatraPDF"));
+        c->SetProperty(DocProp::CreatorApp, StrL(kAppName));
         ok = c->SaveToFile(destPath);
     }
     delete c;

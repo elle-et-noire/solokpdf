@@ -18,6 +18,7 @@
 #include "PngOptimizer.h"
 #include "base/Pixmap.h"
 #include "SumatraPDF.h"
+#include "Version.h"
 #include "SumatraConfig.h"
 #include "MainWindow.h"
 #include "AIChatTypes.h"
@@ -335,9 +336,8 @@ bool ConvertImageCollectionToPdf(EngineBase* engine, Str destPath) {
         return false;
     }
 
-    TempStr producer = fmt("SumatraPDF %s", currentVersion);
-    PdfCreator::SetProducerName(producer);
-    return PdfCreator::SaveImageCollectionAsPdf(destPath, engine);
+    TempStr producer = fmt(kAppName " %s", currentVersion);
+    return PdfCreator::SaveImageCollectionAsPdf(destPath, engine, producer);
 }
 
 // 0 if not a usable font size

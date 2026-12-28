@@ -29,7 +29,5 @@ class PdfCreator {
 
     bool SaveToFile(Str filePath) const;
 
-    static void SetProducerName(Str name);
-
-    static bool SaveImageCollectionAsPdf(Str pdfFileName, EngineBase* engine);
+    static bool SaveImageCollectionAsPdf(Str pdfFileName, EngineBase* engine, Str producer);
 };

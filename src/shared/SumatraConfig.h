@@ -20,12 +20,14 @@ extern Str gitCommidId;
 
 #if defined(SOLOKPDF_PDFIUM)
 #define kSolokRepoUrl "https://github.com/elle-et-noire/solokpdf"
+#define kSourceRepoUrl kSolokRepoUrl
 #define kSolokBlobUrl kSolokRepoUrl "/blob/solokpdf-dev/"
 #define kSolokManualUrl kSolokBlobUrl "docs/solokpdf/manual/"
 constexpr const char* kExeName = "SolokPDF.exe";
 constexpr bool kUseSystemPrintDialog = true;
 constexpr bool kHasChatVimEditing = true;
 #else
+#define kSourceRepoUrl "https://github.com/sumatrapdfreader/sumatrapdf"
 constexpr const char* kExeName = "SumatraPDF.exe";
 constexpr bool kUseSystemPrintDialog = false;
 constexpr bool kHasChatVimEditing = false;

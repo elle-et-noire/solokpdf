@@ -2198,3 +2198,4 @@ EXPORTS
 	pdf_process_glyph
 	pdf_lookup_resource
 	pdf_dict_get_bool
+	pdf_add_new_dict

@@ -74,6 +74,11 @@
 - **F1**。パレットと[コマンド一覧](manual/Commands.md)で `built-in file picker` と `Windows file picker` を使い分けた。パレットの 3 項目は既存のコマンド ID に一致した。SolokPDF の File メニューは従来どおり `Open...` を表示し、`FilePicker = sumatrapdf` で内蔵の選択画面が開いた。
 - **B2**。合成 PDF とローカルサーバーで、50 MiB を 1 バイト超えるとアップロード・ダウンロードの要求を出さず、SolokPDF の上限を示すことを確認した。一覧で上限を超えた行は `(over limit)` で区別できる。一覧のサイズが 50 MiB でも実際の応答が上限を超えれば停止した。続く 50 MiB ちょうどのダウンロードでは全バイトを保存し、前のエラーが消えた。
 
+### A2・C2 の追試（2026-12-29）
+
+- **A2**。同じ Debug プロセスで PNG、[5 ページの CBZ](../../tests/issue-1201.cbz)、PNG の順に PDF を作成した。修正前は最後の PNG に直前の変換の `Producer` が残り、PDFium では文書情報が空欄だった。修正後は SolokPDF と `pdfinfo` の両方で、前後の PNG は `Creator` が `SolokPDF`、CBZ は `Producer` が `SolokPDF 3.7` で、元のタイトルも残った。[既存 PDF](../../tests/issue-6101.pdf) の作成元とファイル内容は変わらなかった。
+- **C2**。テスト用に [65513aeb17](https://github.com/elle-et-noire/solokpdf/commit/65513aeb175679fcb857ff920d48d278a700539b) の ID を指定した Debug 版で、ローカルダンプの `Git` 行が GitHub の返すコミット URL と一致した。ID を指定しない通常の Debug 版ではこの行がないことを確認した。
+
 ### 維持するもの
 
 - [メインアイコン](../../src/SumatraPDF.rc#L79-L81) と [GitHub への表示名](../../src/shared/Commands.cpp#L544)・[遷移先](../../src/SumatraPDF.cpp#L12564) は SolokPDF 用。翻訳協力と更新コマンドは非表示を確認。[英語 UI の方針](adr/017-use-english-ui.md) を維持する。

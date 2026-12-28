@@ -25,15 +25,6 @@ extern "C" {
 Str EngineImagesGetImageData(EngineBase*, int pageNo);
 extern const pdf_write_options gPdfDefaultWriteOptions;
 
-static Str gPdfProducer;
-
-// this name is included in all saved PDF files
-void PdfCreator::SetProducerName(Str name) {
-    if (!str::Eq(gPdfProducer, name)) {
-        gPdfProducer = str::Dup(GetPermArena(), name);
-    }
-}
-
 // Takes ownership of data through the temporary pixmap.
 static fz_image* FzImageFromRgbData(fz_context* ctx, u8* data, int width, int height, int stride) {
     fz_pixmap* pixmap = nullptr;
@@ -292,9 +283,9 @@ bool PdfCreator::SetProperty(DocProp prop, Str value) const {
     fz_try(ctx) {
         pdf_obj* info = pdf_dict_get(ctx, pdf_trailer(ctx, doc), PDF_NAME(Info));
         if (!info) {
-            info = pdf_new_dict(ctx, doc, 8);
-            pdf_dict_put(ctx, pdf_trailer(ctx, doc), PDF_NAME(Info), info);
-            pdf_drop_obj(ctx, info);
+            // PDFium reads the trailer's Info dictionary through an indirect reference.
+            info = pdf_add_new_dict(ctx, doc, 8);
+            pdf_dict_put_drop(ctx, pdf_trailer(ctx, doc), PDF_NAME(Info), info);
         }
 
         // TODO: not sure if pdf_new_text_string() handles utf8
@@ -337,10 +328,6 @@ bool PdfCreator::SaveToFile(Str filePath) const {
         return false;
     }
 
-    if (gPdfProducer) {
-        SetProperty(DocProp::PdfProducer, gPdfProducer);
-    }
-
     fz_try(ctx) {
         pdf_write_options opts = gPdfDefaultWriteOptions;
         opts.do_compress = 1;
@@ -357,7 +344,7 @@ bool PdfCreator::SaveToFile(Str filePath) const {
 // 1) Embed original bytes when MuPDF can re-wrap them (JPEG, PNG, …).
 // 2) Else (WebP, JXL, HEIC, …) render the page at native resolution.
 // Pages that fail every path are skipped.
-bool PdfCreator::SaveImageCollectionAsPdf(Str pdfFileName, EngineBase* engine) {
+bool PdfCreator::SaveImageCollectionAsPdf(Str pdfFileName, EngineBase* engine, Str producer) {
     if (!engine || !engine->isImageCollection || engine->PageCount() <= 0) {
         return false;
     }
@@ -419,6 +406,7 @@ bool PdfCreator::SaveImageCollectionAsPdf(Str pdfFileName, EngineBase* engine) {
     }
 
     c->CopyProperties(engine);
+    c->SetProperty(DocProp::PdfProducer, producer);
     bool ok = c->SaveToFile(pdfFileName);
     delete c;
     return ok;
