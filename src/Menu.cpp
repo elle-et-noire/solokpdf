@@ -577,8 +577,8 @@ static MenuDef solokSelectionMenu[] = {
     {TrN("Attach Selection to AI Chat"), CmdAIChatAttachSelection},
     {TrN("Save Selection as Image..."), CmdSaveSelectionAsImage},
     {StrL(kMenuSeparator)},
-    {TrN("Copy Image"), CmdCopyImage},
-    {TrN("Save Image..."), CmdSaveImage},
+    {TrN("Copy Whole Image"), CmdCopyImage},
+    {TrN("Save Whole Image..."), CmdSaveImage},
     {StrL(kMenuSeparator)},
     {TrN("More Annotations"), (UINT_PTR)menuDefCreateAnnotFromSelection},
     {TrN("&Translate with"), (UINT_PTR)menuDefTranslateWith},
@@ -663,10 +663,7 @@ static MenuDef solokOutsidePage[] = {
     {TrN("Fit Page"), CmdZoomFitPage},
     {TrN("&Zoom"), (UINT_PTR)menuDefZoom},
     {StrL(kMenuSeparator)},
-    {TrN("&Single Page"), CmdSinglePageView},
-    {TrN("&Facing"), CmdFacingView},
-    {TrN("&Book View"), CmdBookView},
-    {TrN("Show &Pages Continuously"), CmdToggleContinuousView},
+    {TrN("Page &Display"), (UINT_PTR)solokPageDisplay},
     {},
 };
 
@@ -1279,6 +1276,12 @@ HMENU BuildMenuFromDef(MenuDef* menuDef, HMENU menu, BuildMenuCtx* ctx) {
 #ifdef SOLOKPDF_PDFIUM
         if (menuDef == menuDefZoom || menuDef == menuDefZoomShort) {
             removeMenu |= cmdId == CmdZoomFitPage || cmdId == CmdZoomFitWidth;
+        }
+        if (ctx && menuDef == solokPageDisplay && !ctx->isCursorOnPage) {
+            removeMenu |= cmdId == CmdToggleHighlightFormFields;
+        }
+        if (menuDef == menuDefCreateAnnotUnderCursor) {
+            removeMenu |= cmdId == CmdCreateAnnotImageFromClipboard && disableMenu;
         }
         bool canCopy = HasPermission(Perm::CopySelection);
         if (!canCopy) {
