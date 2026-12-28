@@ -6,6 +6,7 @@ import {
   killAndWait,
   launchControlled,
   openContextMenu,
+  popupForItem,
   pressKey,
   waitForContextMenu,
 } from "./win-automation.ts";
@@ -100,8 +101,9 @@ async function capture(showPageNumbers: boolean, wrap: boolean, text = title): P
       async function toggle(label: string, checked: boolean) {
         const at = clientToScreen(tree!.hwnd, 80, 2 * row + 4);
         openContextMenu(tree!.hwnd, at.x, at.y);
-        const popup = await waitForContextMenu(2000, frame);
-        if (!popup) throw new Error("bookmark menu did not open");
+        const root = await waitForContextMenu(2000, frame);
+        if (!root) throw new Error("bookmark menu did not open");
+        const popup = await popupForItem(root, label);
         const menu = getPopupMenuHandle(popup);
         for (let i = 0; i < getMenuItemCount(menu); i++) {
           if (getMenuItemText(menu, i) !== label) continue;

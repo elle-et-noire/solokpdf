@@ -650,8 +650,9 @@ it on, those entries get a 3-DIP accent bar at the row's leading edge,
 half a line tall, in the selection outline's color; only the selected row
 takes the selection fill (ADR-026; upstream and before: all of them took the
 fill, so several rows looked selected).
-To switch modes, right-click a row, blank space or the Outline header and
-choose **Highlight Only the Current Item**. The checkmark follows the setting
+To switch modes, right-click a row and choose **Display Options** →
+**Highlight Only the Current Item**. Right-clicking blank space or the
+Outline header offers the setting directly. The checkmark follows the setting
 in Advanced Settings and the `=` palette.
 Always-visible overlay bars reserve room in the tree's viewport so a revealed
 row or title stays clear of the bars.

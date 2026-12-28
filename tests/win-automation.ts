@@ -667,6 +667,18 @@ export async function openPopupSubmenu(popup: number, pos: number): Promise<numb
   return 0;
 }
 
+export async function popupForItem(popup: number, label: string): Promise<number> {
+  const menu = getPopupMenuHandle(popup);
+  for (let i = 0; i < getMenuItemCount(menu); i++) {
+    const sub = getSubMenu(menu, i);
+    if (!sub) continue;
+    for (let j = 0; j < getMenuItemCount(sub); j++) {
+      if (getMenuItemText(sub, j) === label) return openPopupSubmenu(popup, i);
+    }
+  }
+  return popup;
+}
+
 export async function openSolokToolsMenu(frame: number, ...submenus: string[]): Promise<number> {
   const toolsButton = 50004;
   sendCommand(frame, toolsButton);

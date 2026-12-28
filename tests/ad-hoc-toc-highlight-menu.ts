@@ -14,6 +14,7 @@ import {
   openContextMenu,
   paletteSetText,
   paletteState,
+  popupForItem,
   sendCommand,
   waitForContextMenu,
   waitForExit,
@@ -125,9 +126,15 @@ function otherFrame(frame: number): number {
 
 async function checkPaint(tree: SidebarTree, dy: number, checked: boolean) {
   const x = getClientRect(tree.hwnd).right - 3;
+  const marked = (row: number) => {
+    const y = row * dy + Math.floor(dy / 2);
+    const fill = readWindowDCRow(tree.hwnd, x, y, 1)[0];
+    // Only the current row is filled. Related rows have a bar on the left.
+    return row === 1 ? fill === kSelected : readWindowDCRow(tree.hwnd, 1, y, 1)[0] !== fill;
+  };
   const expected = [!checked, true, !checked];
   await pollUntil(
-    () => [0, 1, 2].map((row) => readWindowDCRow(tree.hwnd, x, row * dy + Math.floor(dy / 2), 1)[0] === kSelected),
+    () => [0, 1, 2].map(marked),
     (states) => states.every((state, i) => state === expected[i]),
     { error: (states) => `highlight states ${states}; expected ${expected}` },
   );
@@ -143,8 +150,9 @@ async function menuItem(frame: number, hwnd: number, x: number, y: number, check
   } else {
     openContextMenu(hwnd, pt.x, pt.y);
   }
-  const popup = await waitForContextMenu(3000, frame);
-  assert.ok(popup, `bookmarks popup did not open at ${x},${y}`);
+  const root = await waitForContextMenu(3000, frame);
+  assert.ok(root, `bookmarks popup did not open at ${x},${y}`);
+  const popup = await popupForItem(root, kMenuLabel);
   const menu = getPopupMenuHandle(popup);
   for (let pos = 0; pos < getMenuItemCount(menu); pos++) {
     if (getMenuItemText(menu, pos) !== kMenuLabel) continue;
@@ -277,10 +285,10 @@ async function checkLive(pdf: string) {
     sendText(filter, kSetting);
     postMessage(filter, WM_KEYDOWN, VK_DOWN, 0);
     postMessage(filter, WM_KEYDOWN, VK_RETURN, 0);
-    // Enter flips the matching row's switch, which applies at once
+    // Highlight Only the Current Item is the inverse of TocHighlightAllMatches.
     await pollUntil(
       async () => String((await client.request(ControlCommand.TestAdvSettingsRows, [`value=${kSetting}`]))[1]),
-      (result) => result.includes(`${kSetting}=true`),
+      (result) => result.includes(`${kSetting}=false`),
       { error: "settings row was not changed" },
     );
     const closed = await client.request(ControlCommand.TestAdvSettingsRows, ["close"]);

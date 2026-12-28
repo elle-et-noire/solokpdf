@@ -26,8 +26,10 @@ Press `Ctrl + D` and choose **Dock in Sidebar** to follow the active document. S
 ## Use the outline
 
 - `F12` (**View → Show Outline**) shows the document's table of contents. Click an entry to go there.
-- Right-click an entry to copy its title or act on its destination; right-click blank space to expand the tree or choose a depth.
-- **Show page numbers**, **wrap titles** and **Highlight Only the Current Item** are in the row, blank-space and header menus (`ShowTocPageNumbers`, `TocWrapText`, `TocHighlightAllMatches`).
+- Right-click an entry to copy its title, act on its destination or expand or collapse its chapter.
+- Choose **Outline Expansion** to expand or collapse the whole tree, choose a depth or reveal the current page.
+- Choose **Display Options** for **Show Page Numbers**, **Wrap Outline Titles** and **Highlight Only the Current Item** (`ShowTocPageNumbers`, `TocWrapText`, `TocHighlightAllMatches`).
+- Right-click blank space to access all expansion and display options directly. The header menu also lists the display options.
 - `%` or `Shift + F12` opens the outline in the [command palette](Hotkeys-and-command-palette.md).
 
 ## Search the outline

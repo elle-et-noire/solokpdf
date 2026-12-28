@@ -461,11 +461,24 @@ static MenuDef tocPanelMenu[] = {
     {},
 };
 
-static void AppendTocAction(HMENU menu, TocMenuAction action, Str title, Str japanese, UINT flags = MF_STRING) {
-    if (str::Eq(trans::GetCurrentLangCode(), StrL("ja"))) {
-        title = japanese;
+static Str TocMenuTitle(Str title, Str japanese) {
+    return str::Eq(trans::GetCurrentLangCode(), StrL("ja")) ? japanese : title;
+}
+
+static HMENU AppendTocGroup(HMENU popup, Str title, Str japanese) {
+    HMENU group = CreatePopupMenu();
+    if (!group) {
+        return popup;
     }
-    AppendMenuW(menu, flags, action, CWStrTemp(title));
+    if (!AppendMenuW(popup, MF_POPUP, (UINT_PTR)group, CWStrTemp(TocMenuTitle(title, japanese)))) {
+        DestroyMenu(group);
+        return popup;
+    }
+    return group;
+}
+
+static void AppendTocAction(HMENU menu, TocMenuAction action, Str title, Str japanese, UINT flags = MF_STRING) {
+    AppendMenuW(menu, flags, action, CWStrTemp(TocMenuTitle(title, japanese)));
 }
 
 void AppendTocSettings(HMENU popup) {
@@ -497,11 +510,6 @@ bool HandleTocSetting(int cmd) {
 }
 
 static int TrackTocMenu(MainWindow* win, HMENU popup, Point pt) {
-    if (GetMenuItemCount(popup) > 0) {
-        AppendMenuW(popup, MF_SEPARATOR, 0, nullptr);
-    }
-    AppendTocSettings(popup);
-
     int cmd = TrackPopupMenu(popup, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, win->hwndFrame, nullptr);
     DestroyMenu(popup);
     if (IsMainWindowValidAndNotClosing(win) && HandleTocSetting(cmd)) {
@@ -613,7 +621,8 @@ static void TocContextMenu(ContextMenuEvent* ev) {
         AppendMenuW(popup, MF_SEPARATOR, 0, nullptr);
     }
     if (tree->treeModel) {
-        BuildMenuFromDef(tocPanelMenu, popup, nullptr);
+        HMENU expansion = item ? AppendTocGroup(popup, Tr("Outline Expansion"), StrL("目次全体の展開")) : popup;
+        BuildMenuFromDef(tocPanelMenu, expansion, nullptr);
     }
     if (win->tocFilterEdit) {
         AppendTocAction(popup, kTocFocusSearch, Tr("Search Outline"), StrL("目次を検索"));
@@ -621,6 +630,11 @@ static void TocContextMenu(ContextMenuEvent* ev) {
             AppendTocAction(popup, kTocClearSearch, Tr("Clear Outline Search"), StrL("目次検索を解除"));
         }
     }
+
+    if (!item && GetMenuItemCount(popup) > 0) {
+        AppendMenuW(popup, MF_SEPARATOR, 0, nullptr);
+    }
+    AppendTocSettings(item ? AppendTocGroup(popup, Tr("Display Options"), StrL("表示設定")) : popup);
 
     int cmd = TrackTocMenu(win, popup, pt);
     // The popup runs a message loop. A filter change or document reload can free the clicked row.
