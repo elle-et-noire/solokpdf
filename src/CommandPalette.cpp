@@ -92,6 +92,9 @@ struct CommandPaletteWnd : WindowBase, PaletteSources {
     PageThumbnailsCtrl* thumbnailCtrl = nullptr;
     HBox* switchRow = nullptr;
     HBox* helpRow = nullptr;
+    VirtRichText* selectHint = nullptr;
+    VirtRichText* runHint = nullptr;
+    VirtText* noCommands = nullptr;
     // "26 of 212" at the right end of the help row
     VirtText* countText = nullptr;
     int helpKind = -1;
@@ -129,6 +132,7 @@ struct CommandPaletteWnd : WindowBase, PaletteSources {
     bool Create(MainWindow* win, Str prefix, int smartTabAdvance);
     void QueryChanged();
     void UpdateHelpRow();
+    void UpdateCommandHints();
     void UpdateCount();
     void UpdateSettingHelp();
 
@@ -516,6 +520,7 @@ void CommandPaletteWnd::OnCommand(WindowBase::CommandEvent* ev) {
 }
 
 void CommandPaletteWnd::OnSelectionChange() {
+    UpdateCommandHints();
     UpdateSettingHelp();
     int idx = listBox->GetCurrentSelection();
     if (!smartTabMode) {
@@ -923,6 +928,26 @@ static HBox* NewHelpRow(HBox* box, MainAxisAlign align) {
     return box;
 }
 
+void CommandPaletteWnd::UpdateCommandHints() {
+    if (helpKind != kHelpCommands) {
+        return;
+    }
+    auto* m = (ListBoxModelCP*)listBox->model;
+    int idx = listBox->GetCurrentSelection();
+    bool empty = m->ItemsCount() == 0;
+    bool select = !empty && idx < 0;
+    bool run = idx >= 0 && idx < m->ItemsCount() && m->Data(idx)->block == CommandBlock::None;
+    if (noCommands->IsVisible() == empty && selectHint->IsVisible() == select && runHint->IsVisible() == run) {
+        return;
+    }
+    noCommands->SetIsVisible(empty);
+    selectHint->SetIsVisible(select);
+    runHint->SetIsVisible(run);
+    if (layout) {
+        DoLayout();
+    }
+}
+
 void CommandPaletteWnd::UpdateHelpRow() {
     if (!helpRow) {
         return;
@@ -943,12 +968,22 @@ void CommandPaletteWnd::UpdateHelpRow() {
     }
     VecReset(helpRow->children);
     countText = nullptr;
+    selectHint = runHint = nullptr;
+    noCommands->SetIsVisible(false);
 
     PaletteHint hints[kPaletteMaxHints];
     int nHelp = PaletteHelpHints(kind, hints);
+    auto* hintFont = PaletteFont(kPaletteHintFontPx);
+    if (kind == kHelpCommands) {
+        selectHint = NewKeyHint(hintFont, StrL("↑↓"), Tr("select command"), gColsRichTextRaisedMuted);
+        helpRow->AddChild(selectHint);
+    }
     for (int i = 0; i < nHelp; i++) {
-        helpRow->AddChild(
-            NewKeyHint(PaletteFont(kPaletteHintFontPx), hints[i].key, hints[i].desc, gColsRichTextRaisedMuted));
+        auto* hint = NewKeyHint(hintFont, hints[i].key, hints[i].desc, gColsRichTextRaisedMuted);
+        if (kind == kHelpCommands && i == 0) {
+            runHint = hint;
+        }
+        helpRow->AddChild(hint);
     }
     // the count at the right end
     helpRow->AddChild(new Spacer(0, 0), 1);
@@ -956,6 +991,7 @@ void CommandPaletteWnd::UpdateHelpRow() {
     countText->font = PaletteFont(kPaletteMetaFontPx);
     countText->colorDefaults = gColsTextMuted;
     helpRow->AddChild(countText);
+    UpdateCommandHints();
     UpdateCount();
 
     if (settingHelpBox) {
@@ -1089,6 +1125,12 @@ bool CommandPaletteWnd::Create(MainWindow* win, Str prefix, int smartTabAdvance)
         c->SetModel(m);
         listBox = c;
         overlay->AddChild(c);
+
+        noCommands = NewVirtText({.s = Tr("No matching commands"),
+                                  .font = c->font,
+                                  .role = TextRole::Muted,
+                                  .padding = DpiScaledInsets(kPaletteInsetDx, kPalettePadDx)});
+        overlay->AddChild(noCommands, CrossAxisAlign::CrossStart, CrossAxisAlign::CrossStart);
 
         if (win->AsFixed()) {
             thumbnailCtrl = new PageThumbnailsCtrl(win, font, GetDpi(), ThumbnailsHost::Palette);
@@ -1834,13 +1876,11 @@ void CommandPaletteWnd::CollectStrings(MainWindow* mainWin) {
 
 void PositionCommandPalette(HWND hwnd, HWND hwndRelative) {
     Rect rRelative = HwndWindowRect(hwndRelative);
-    Rect r = HwndWindowRect(hwnd);
-    int x = rRelative.x + (rRelative.dx / 2) - (r.dx / 2);
-    int y = rRelative.y + (rRelative.dy / 2) - (r.dy / 2);
-    r = {x, y, r.dx, r.dy};
-    Rect r2 = ShiftRectToWorkArea(r, hwndRelative, true);
-    r2.y = rRelative.y + 42;
-    SetWindowPos(hwnd, nullptr, r2.x, r2.y, 0, 0, SWP_NOZORDER | SWP_NOSIZE | SWP_NOACTIVATE);
+    Size size = HwndLimitSizeToScreen(hwndRelative, HwndWindowRect(hwnd).Size());
+    int x = rRelative.x + (rRelative.dx / 2) - (size.dx / 2);
+    int y = rRelative.y + 42;
+    Rect r = ShiftRectToWorkArea({x, y, size.dx, size.dy}, hwndRelative, true);
+    SetWindowPos(hwnd, nullptr, r.x, r.y, r.dx, r.dy, SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
 void CommandPaletteWnd::DrawListBoxItem(VirtListBox::DrawItemEvent* ev) {
@@ -2041,6 +2081,7 @@ void CommandPaletteWnd::QueryChanged() {
     UpdateCount();
     int nItems = m->ItemsCount();
     if (nItems == 0) {
+        UpdateCommandHints();
         return;
     }
     if (stickyMode && nItemsPrev == nItems) {

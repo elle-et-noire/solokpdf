@@ -687,12 +687,9 @@ int PaletteSwitches(PaletteSources& src, bool hasPageThumbnails, PaletteSwitch* 
     return n;
 }
 
-// the switch of the mode the query is in; an empty query lists commands
+// A plain query and an explicit '>' both select Commands.
 bool PaletteSwitchIsActive(Str filter, Str prefix) {
-    if (len(filter) == 0) {
-        return str::Eq(prefix, Str(kPalettePrefixCommands));
-    }
-    return len(prefix) > 0 && filter.s[0] == prefix.s[0];
+    return ParsePaletteMode(filter) == ParsePaletteMode(prefix);
 }
 
 static Str RestoreDefaultHelp() {
