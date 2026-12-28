@@ -1,0 +1,323 @@
+query,length,input,count,first_command,first_label,right_column
+open file,1,o,232,CmdFavoriteAdd,Add Favorite,Ctrl + B
+open file,2,op,17,CmdAIChatStop,AI Chat: Stop,
+open file,3,ope,12,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open file,4,open,11,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open file,5,open ,11,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open file,6,open f,8,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open file,7,open fi,7,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open file,8,open fil,7,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open file,9,open file,7,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+close tab,1,c,170,CmdFavoriteAdd,Add Favorite,Ctrl + B
+close tab,2,cl,11,CmdAIChatWithClaudeCode,AI Claude chat with document,
+close tab,3,clo,6,CmdCloseAllTabs,Close All Tabs,
+close tab,4,clos,6,CmdCloseAllTabs,Close All Tabs,
+close tab,5,close,6,CmdCloseAllTabs,Close All Tabs,
+close tab,6,close ,6,CmdCloseAllTabs,Close All Tabs,
+close tab,7,close t,5,CmdCloseAllTabs,Close All Tabs,
+close tab,8,close ta,2,CmdCloseAllTabs,Close All Tabs,
+close tab,9,close tab,2,CmdCloseAllTabs,Close All Tabs,
+print,1,p,109,CmdAIChatAddPdf,AI Chat: Add PDF...,
+print,2,pr,16,CmdPdfCompress,Compress PDF...,
+print,3,pri,2,CmdListPrinters,List Printers...,
+print,4,prin,2,CmdListPrinters,List Printers...,
+print,5,print,2,CmdListPrinters,List Printers...,
+find,1,f,113,CmdFavoriteAdd,Add Favorite,Ctrl + B
+find,2,fi,47,CmdPdfBake,Bake PDF File...,
+find,3,fin,11,CmdFindAnnotation,Find Annotation,
+find,4,find,11,CmdFindAnnotation,Find Annotation,
+ctrl+f,1,c,170,CmdFavoriteAdd,Add Favorite,Ctrl + B
+ctrl+f,2,ct,54,CmdFavoriteAdd,Add Favorite,Ctrl + B
+ctrl+f,3,ctr,41,CmdFavoriteAdd,Add Favorite,Ctrl + B
+ctrl+f,4,ctrl,41,CmdFavoriteAdd,Add Favorite,Ctrl + B
+ctrl+f,5,ctrl+,0,,,
+ctrl+f,6,ctrl+f,0,,,
+ctrl + f,1,c,170,CmdFavoriteAdd,Add Favorite,Ctrl + B
+ctrl + f,2,ct,54,CmdFavoriteAdd,Add Favorite,Ctrl + B
+ctrl + f,3,ctr,41,CmdFavoriteAdd,Add Favorite,Ctrl + B
+ctrl + f,4,ctrl,41,CmdFavoriteAdd,Add Favorite,Ctrl + B
+ctrl + f,5,ctrl ,41,CmdFavoriteAdd,Add Favorite,Ctrl + B
+ctrl + f,6,ctrl +,41,CmdFavoriteAdd,Add Favorite,Ctrl + B
+ctrl + f,7,ctrl + ,41,CmdFavoriteAdd,Add Favorite,Ctrl + B
+ctrl + f,8,ctrl + f,17,CmdToggleAIChat,AI Chat,Ctrl + Shift + A
+hotkeys,1,h,149,CmdAdjustBrightness,Adjust Brightness...,
+hotkeys,2,ho,29,CmdAIChatPickModel,AI Chat: Choose Model,
+hotkeys,3,hot,2,CmdSetScreenshotHotkey,Set Screenshot Hotkey...,
+hotkeys,4,hotk,1,CmdSetScreenshotHotkey,Set Screenshot Hotkey...,
+hotkeys,5,hotke,1,CmdSetScreenshotHotkey,Set Screenshot Hotkey...,
+hotkeys,6,hotkey,1,CmdSetScreenshotHotkey,Set Screenshot Hotkey...,
+hotkeys,7,hotkeys,0,,,
+ai chat,1,a,200,CmdFavoriteAdd,Add Favorite,Ctrl + B
+ai chat,2,ai,19,CmdAIChatWithAntiGravity,AI Antigravity chat with document,
+ai chat,3,ai ,19,CmdAIChatWithAntiGravity,AI Antigravity chat with document,
+ai chat,4,ai c,16,CmdAIChatWithAntiGravity,AI Antigravity chat with document,
+ai chat,5,ai ch,15,CmdAIChatWithAntiGravity,AI Antigravity chat with document,
+ai chat,6,ai cha,15,CmdAIChatWithAntiGravity,AI Antigravity chat with document,
+ai chat,7,ai chat,15,CmdAIChatWithAntiGravity,AI Antigravity chat with document,
+show outline,1,s,212,CmdAdjustBrightness,Adjust Brightness...,
+show outline,2,sh,47,CmdToggleAIChat,AI Chat,Ctrl + Shift + A
+show outline,3,sho,21,CmdCustomizeShortcuts,Customize Keyboard Shortcuts...,
+show outline,4,show,17,CmdToggleToolbarShowReadAloud,Read Aloud: Show In Toolbar,
+show outline,5,show ,17,CmdToggleToolbarShowReadAloud,Read Aloud: Show In Toolbar,
+show outline,6,show o,17,CmdToggleToolbarShowReadAloud,Read Aloud: Show In Toolbar,
+show outline,7,show ou,2,CmdToggleToolbarShowReadAloud,Read Aloud: Show In Toolbar,
+show outline,8,show out,1,CmdDocumentShowOutline,Show Document Outline...,
+show outline,9,show outl,1,CmdDocumentShowOutline,Show Document Outline...,
+show outline,10,show outli,1,CmdDocumentShowOutline,Show Document Outline...,
+show outline,11,show outlin,1,CmdDocumentShowOutline,Show Document Outline...,
+show outline,12,show outline,1,CmdDocumentShowOutline,Show Document Outline...,
+toggle outline,1,t,251,CmdFavoriteAdd,Add Favorite,Ctrl + B
+toggle outline,2,to,74,CmdAIChatStop,AI Chat: Stop,
+toggle outline,3,tog,42,CmdToggleFindWindow,Find: Toggle Find Window,Ctrl + Shift + F
+toggle outline,4,togg,42,CmdToggleFindWindow,Find: Toggle Find Window,Ctrl + Shift + F
+toggle outline,5,toggl,42,CmdToggleFindWindow,Find: Toggle Find Window,Ctrl + Shift + F
+toggle outline,6,toggle,42,CmdToggleFindWindow,Find: Toggle Find Window,Ctrl + Shift + F
+toggle outline,7,toggle ,42,CmdToggleFindWindow,Find: Toggle Find Window,Ctrl + Shift + F
+toggle outline,8,toggle o,42,CmdToggleFindWindow,Find: Toggle Find Window,Ctrl + Shift + F
+toggle outline,9,toggle ou,3,CmdToggleContinuousView,Toggle Continuous View: set to false,C
+toggle outline,10,toggle out,1,CmdToggleBookmarks,Toggle Outline: set to true,F12
+toggle outline,11,toggle outl,1,CmdToggleBookmarks,Toggle Outline: set to true,F12
+toggle outline,12,toggle outli,1,CmdToggleBookmarks,Toggle Outline: set to true,F12
+toggle outline,13,toggle outlin,1,CmdToggleBookmarks,Toggle Outline: set to true,F12
+toggle outline,14,toggle outline,1,CmdToggleBookmarks,Toggle Outline: set to true,F12
+outline search,1,o,232,CmdFavoriteAdd,Add Favorite,Ctrl + B
+outline search,2,ou,22,CmdCountWords,Count Words,
+outline search,3,out,9,CmdAutoGenerateTOC,Generate Outline,
+outline search,4,outl,5,CmdAutoGenerateTOC,Generate Outline,
+outline search,5,outli,5,CmdAutoGenerateTOC,Generate Outline,
+outline search,6,outlin,5,CmdAutoGenerateTOC,Generate Outline,
+outline search,7,outline,5,CmdAutoGenerateTOC,Generate Outline,
+outline search,8,outline ,5,CmdAutoGenerateTOC,Generate Outline,
+outline search,9,outline s,3,CmdToggleOutlineSearch,Outline: Search,Ctrl + Shift + O
+outline search,10,outline se,2,CmdToggleOutlineSearch,Outline: Search,Ctrl + Shift + O
+outline search,11,outline sea,1,CmdToggleOutlineSearch,Outline: Search,Ctrl + Shift + O
+outline search,12,outline sear,1,CmdToggleOutlineSearch,Outline: Search,Ctrl + Shift + O
+outline search,13,outline searc,1,CmdToggleOutlineSearch,Outline: Search,Ctrl + Shift + O
+outline search,14,outline search,1,CmdToggleOutlineSearch,Outline: Search,Ctrl + Shift + O
+expand all,1,e,252,CmdFavoriteAdd,Add Favorite,Ctrl + B
+expand all,2,ex,26,CmdAIChatCheckCodexAccess,AI Chat: Check Codex Access,
+expand all,3,exp,2,CmdOpenWithExplorer,Open Directory In Explorer,
+expand all,4,expa,1,CmdExpandToCurrentPage,Outline: Expand to Current Page,
+expand all,5,expan,1,CmdExpandToCurrentPage,Outline: Expand to Current Page,
+expand all,6,expand,1,CmdExpandToCurrentPage,Outline: Expand to Current Page,
+expand all,7,expand ,1,CmdExpandToCurrentPage,Outline: Expand to Current Page,
+expand all,8,expand a,1,CmdExpandToCurrentPage,Outline: Expand to Current Page,
+expand all,9,expand al,0,,,
+expand all,10,expand all,0,,,
+outline,1,o,232,CmdFavoriteAdd,Add Favorite,Ctrl + B
+outline,2,ou,22,CmdCountWords,Count Words,
+outline,3,out,9,CmdAutoGenerateTOC,Generate Outline,
+outline,4,outl,5,CmdAutoGenerateTOC,Generate Outline,
+outline,5,outli,5,CmdAutoGenerateTOC,Generate Outline,
+outline,6,outlin,5,CmdAutoGenerateTOC,Generate Outline,
+outline,7,outline,5,CmdAutoGenerateTOC,Generate Outline,
+highlight,1,h,149,CmdAdjustBrightness,Adjust Brightness...,
+highlight,2,hi,34,CmdToggleAIChat,AI Chat,Ctrl + Shift + A
+highlight,3,hig,3,CmdAnnotationHighlightBrush,Highlighter,
+highlight,4,high,3,CmdAnnotationHighlightBrush,Highlighter,
+highlight,5,highl,3,CmdAnnotationHighlightBrush,Highlighter,
+highlight,6,highli,3,CmdAnnotationHighlightBrush,Highlighter,
+highlight,7,highlig,3,CmdAnnotationHighlightBrush,Highlighter,
+highlight,8,highligh,3,CmdAnnotationHighlightBrush,Highlighter,
+highlight,9,highlight,3,CmdAnnotationHighlightBrush,Highlighter,
+go to page,1,g,131,CmdAdjustBrightness,Adjust Brightness...,
+go to page,2,go,4,CmdCreateAnnotPolygon,Create Polygon Annotation,
+go to page,3,go ,4,CmdCreateAnnotPolygon,Create Polygon Annotation,
+go to page,4,go t,4,CmdCreateAnnotPolygon,Create Polygon Annotation,
+go to page,5,go to,2,CmdGoToHomePage,Go To Home Page,
+go to page,6,go to ,2,CmdGoToHomePage,Go To Home Page,
+go to page,7,go to p,2,CmdGoToHomePage,Go To Home Page,
+go to page,8,go to pa,2,CmdGoToHomePage,Go To Home Page,
+go to page,9,go to pag,2,CmdGoToHomePage,Go To Home Page,
+go to page,10,go to page,2,CmdGoToHomePage,Go To Home Page,
+files in folder,1,f,113,CmdFavoriteAdd,Add Favorite,Ctrl + B
+files in folder,2,fi,47,CmdPdfBake,Bake PDF File...,
+files in folder,3,fil,20,CmdPdfBake,Bake PDF File...,
+files in folder,4,file,20,CmdPdfBake,Bake PDF File...,
+files in folder,5,files,5,CmdNavigateFilesInFolder,Browse Files In Folder...,Ctrl + Shift + Up
+files in folder,6,files ,5,CmdNavigateFilesInFolder,Browse Files In Folder...,Ctrl + Shift + Up
+files in folder,7,files i,5,CmdNavigateFilesInFolder,Browse Files In Folder...,Ctrl + Shift + Up
+files in folder,8,files in,3,CmdNavigateFilesInFolder,Browse Files In Folder...,Ctrl + Shift + Up
+files in folder,9,files in ,3,CmdNavigateFilesInFolder,Browse Files In Folder...,Ctrl + Shift + Up
+files in folder,10,files in f,3,CmdNavigateFilesInFolder,Browse Files In Folder...,Ctrl + Shift + Up
+files in folder,11,files in fo,2,CmdNavigateFilesInFolder,Browse Files In Folder...,Ctrl + Shift + Up
+files in folder,12,files in fol,2,CmdNavigateFilesInFolder,Browse Files In Folder...,Ctrl + Shift + Up
+files in folder,13,files in fold,2,CmdNavigateFilesInFolder,Browse Files In Folder...,Ctrl + Shift + Up
+files in folder,14,files in folde,2,CmdNavigateFilesInFolder,Browse Files In Folder...,Ctrl + Shift + Up
+files in folder,15,files in folder,2,CmdNavigateFilesInFolder,Browse Files In Folder...,Ctrl + Shift + Up
+duplicate tab,1,d,137,CmdFavoriteAdd,Add Favorite,Ctrl + B
+duplicate tab,2,du,1,CmdDebugShowCrashMiniDumps,Debug: Show Crash Minidumps,
+duplicate tab,3,dup,0,,,
+duplicate tab,4,dupl,0,,,
+duplicate tab,5,dupli,0,,,
+duplicate tab,6,duplic,0,,,
+duplicate tab,7,duplica,0,,,
+duplicate tab,8,duplicat,0,,,
+duplicate tab,9,duplicate,0,,,
+duplicate tab,10,duplicate ,0,,,
+duplicate tab,11,duplicate t,0,,,
+duplicate tab,12,duplicate ta,0,,,
+duplicate tab,13,duplicate tab,0,,,
+save as,1,s,212,CmdAdjustBrightness,Adjust Brightness...,
+save as,2,sa,9,CmdAIChatNewConversation,AI Chat: New Conversation,
+save as,3,sav,6,CmdSaveAs,Save File As...,Ctrl + S
+save as,4,save,6,CmdSaveAs,Save File As...,Ctrl + S
+save as,5,save ,6,CmdSaveAs,Save File As...,Ctrl + S
+save as,6,save a,6,CmdSaveAs,Save File As...,Ctrl + S
+save as,7,save as,2,CmdSaveAs,Save File As...,Ctrl + S
+open next,1,o,232,CmdFavoriteAdd,Add Favorite,Ctrl + B
+open next,2,op,17,CmdAIChatStop,AI Chat: Stop,
+open next,3,ope,12,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open next,4,open,11,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open next,5,open ,11,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open next,6,open n,11,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open next,7,open ne,4,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open next,8,open nex,2,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open next,9,open next,2,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open next file,1,o,232,CmdFavoriteAdd,Add Favorite,Ctrl + B
+open next file,2,op,17,CmdAIChatStop,AI Chat: Stop,
+open next file,3,ope,12,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open next file,4,open,11,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open next file,5,open ,11,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open next file,6,open n,11,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open next file,7,open ne,4,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open next file,8,open nex,2,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open next file,9,open next,2,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open next file,10,open next ,2,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open next file,11,open next f,2,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open next file,12,open next fi,2,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open next file,13,open next fil,2,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open next file,14,open next file,2,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open next file in folder,1,o,232,CmdFavoriteAdd,Add Favorite,Ctrl + B
+open next file in folder,2,op,17,CmdAIChatStop,AI Chat: Stop,
+open next file in folder,3,ope,12,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open next file in folder,4,open,11,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open next file in folder,5,open ,11,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open next file in folder,6,open n,11,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open next file in folder,7,open ne,4,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open next file in folder,8,open nex,2,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open next file in folder,9,open next,2,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open next file in folder,10,open next ,2,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open next file in folder,11,open next f,2,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open next file in folder,12,open next fi,2,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open next file in folder,13,open next fil,2,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open next file in folder,14,open next file,2,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open next file in folder,15,open next file ,2,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open next file in folder,16,open next file i,2,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open next file in folder,17,open next file in,1,CmdOpenNextFileInFolder,Open Next File In Folder,Ctrl + Shift + Right
+open next file in folder,18,open next file in ,1,CmdOpenNextFileInFolder,Open Next File In Folder,Ctrl + Shift + Right
+open next file in folder,19,open next file in f,1,CmdOpenNextFileInFolder,Open Next File In Folder,Ctrl + Shift + Right
+open next file in folder,20,open next file in fo,1,CmdOpenNextFileInFolder,Open Next File In Folder,Ctrl + Shift + Right
+open next file in folder,21,open next file in fol,1,CmdOpenNextFileInFolder,Open Next File In Folder,Ctrl + Shift + Right
+open next file in folder,22,open next file in fold,1,CmdOpenNextFileInFolder,Open Next File In Folder,Ctrl + Shift + Right
+open next file in folder,23,open next file in folde,1,CmdOpenNextFileInFolder,Open Next File In Folder,Ctrl + Shift + Right
+open next file in folder,24,open next file in folder,1,CmdOpenNextFileInFolder,Open Next File In Folder,Ctrl + Shift + Right
+next file,1,n,176,CmdAdjustBrightness,Adjust Brightness...,
+next file,2,ne,31,CmdAdjustBrightness,Adjust Brightness...,
+next file,3,nex,7,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+next file,4,next,7,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+next file,5,next ,7,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+next file,6,next f,4,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+next file,7,next fi,4,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+next file,8,next fil,2,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+next file,9,next file,2,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+delete file and open next,1,d,137,CmdFavoriteAdd,Add Favorite,Ctrl + B
+delete file and open next,2,de,37,CmdAIChatCheckCodexAccess,AI Chat: Check Codex Access,
+delete file and open next,3,del,6,CmdAIChatPickModel,AI Chat: Choose Model,
+delete file and open next,4,dele,5,CmdDeleteCachedFiles,Delete Cached Files,
+delete file and open next,5,delet,5,CmdDeleteCachedFiles,Delete Cached Files,
+delete file and open next,6,delete,5,CmdDeleteCachedFiles,Delete Cached Files,
+delete file and open next,7,delete ,5,CmdDeleteCachedFiles,Delete Cached Files,
+delete file and open next,8,delete f,5,CmdDeleteCachedFiles,Delete Cached Files,
+delete file and open next,9,delete fi,4,CmdDeleteCachedFiles,Delete Cached Files,
+delete file and open next,10,delete fil,4,CmdDeleteCachedFiles,Delete Cached Files,
+delete file and open next,11,delete file,4,CmdDeleteCachedFiles,Delete Cached Files,
+delete file and open next,12,delete file ,4,CmdDeleteCachedFiles,Delete Cached Files,
+delete file and open next,13,delete file a,2,CmdDeleteCachedFiles,Delete Cached Files,
+delete file and open next,14,delete file an,1,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+delete file and open next,15,delete file and,1,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+delete file and open next,16,delete file and ,1,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+delete file and open next,17,delete file and o,1,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+delete file and open next,18,delete file and op,1,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+delete file and open next,19,delete file and ope,1,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+delete file and open next,20,delete file and open,1,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+delete file and open next,21,delete file and open ,1,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+delete file and open next,22,delete file and open n,1,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+delete file and open next,23,delete file and open ne,1,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+delete file and open next,24,delete file and open nex,1,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+delete file and open next,25,delete file and open next,1,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+delete file,1,d,137,CmdFavoriteAdd,Add Favorite,Ctrl + B
+delete file,2,de,37,CmdAIChatCheckCodexAccess,AI Chat: Check Codex Access,
+delete file,3,del,6,CmdAIChatPickModel,AI Chat: Choose Model,
+delete file,4,dele,5,CmdDeleteCachedFiles,Delete Cached Files,
+delete file,5,delet,5,CmdDeleteCachedFiles,Delete Cached Files,
+delete file,6,delete,5,CmdDeleteCachedFiles,Delete Cached Files,
+delete file,7,delete ,5,CmdDeleteCachedFiles,Delete Cached Files,
+delete file,8,delete f,5,CmdDeleteCachedFiles,Delete Cached Files,
+delete file,9,delete fi,4,CmdDeleteCachedFiles,Delete Cached Files,
+delete file,10,delete fil,4,CmdDeleteCachedFiles,Delete Cached Files,
+delete file,11,delete file,4,CmdDeleteCachedFiles,Delete Cached Files,
+open file with,1,o,232,CmdFavoriteAdd,Add Favorite,Ctrl + B
+open file with,2,op,17,CmdAIChatStop,AI Chat: Stop,
+open file with,3,ope,12,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open file with,4,open,11,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open file with,5,open ,11,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open file with,6,open f,8,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open file with,7,open fi,7,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open file with,8,open fil,7,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open file with,9,open file,7,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open file with,10,open file ,7,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open file with,11,open file w,3,CmdOpenFileWithSumatraFilePicker,Open File With SumatraPDF File Picker...,
+open file with,12,open file wi,3,CmdOpenFileWithSumatraFilePicker,Open File With SumatraPDF File Picker...,
+open file with,13,open file wit,3,CmdOpenFileWithSumatraFilePicker,Open File With SumatraPDF File Picker...,
+open file with,14,open file with,3,CmdOpenFileWithSumatraFilePicker,Open File With SumatraPDF File Picker...,
+open directory,1,o,232,CmdFavoriteAdd,Add Favorite,Ctrl + B
+open directory,2,op,17,CmdAIChatStop,AI Chat: Stop,
+open directory,3,ope,12,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open directory,4,open,11,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open directory,5,open ,11,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open directory,6,open d,8,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open directory,7,open di,1,CmdOpenWithExplorer,Open Directory In Explorer,
+open directory,8,open dir,1,CmdOpenWithExplorer,Open Directory In Explorer,
+open directory,9,open dire,1,CmdOpenWithExplorer,Open Directory In Explorer,
+open directory,10,open direc,1,CmdOpenWithExplorer,Open Directory In Explorer,
+open directory,11,open direct,1,CmdOpenWithExplorer,Open Directory In Explorer,
+open directory,12,open directo,1,CmdOpenWithExplorer,Open Directory In Explorer,
+open directory,13,open director,1,CmdOpenWithExplorer,Open Directory In Explorer,
+open directory,14,open directory,1,CmdOpenWithExplorer,Open Directory In Explorer,
+open new tab,1,o,232,CmdFavoriteAdd,Add Favorite,Ctrl + B
+open new tab,2,op,17,CmdAIChatStop,AI Chat: Stop,
+open new tab,3,ope,12,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open new tab,4,open,11,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open new tab,5,open ,11,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open new tab,6,open n,11,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open new tab,7,open ne,4,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+open new tab,8,open new,2,CmdDuplicateInNewTab,Open Current Document In New Tab,
+open new tab,9,open new ,2,CmdDuplicateInNewTab,Open Current Document In New Tab,
+open new tab,10,open new t,2,CmdDuplicateInNewTab,Open Current Document In New Tab,
+open new tab,11,open new ta,1,CmdDuplicateInNewTab,Open Current Document In New Tab,
+open new tab,12,open new tab,1,CmdDuplicateInNewTab,Open Current Document In New Tab,
+new tab,1,n,176,CmdAdjustBrightness,Adjust Brightness...,
+new tab,2,ne,31,CmdAdjustBrightness,Adjust Brightness...,
+new tab,3,new,6,CmdAIChatNewConversation,AI Chat: New Conversation,
+new tab,4,new ,6,CmdAIChatNewConversation,AI Chat: New Conversation,
+new tab,5,new t,5,CmdAIChatNewConversation,AI Chat: New Conversation,
+new tab,6,new ta,3,CmdNewTab,New Tab,Ctrl + T
+new tab,7,new tab,2,CmdNewTab,New Tab,Ctrl + T
+ctrl + shift + up,1,c,170,CmdFavoriteAdd,Add Favorite,Ctrl + B
+ctrl + shift + up,2,ct,54,CmdFavoriteAdd,Add Favorite,Ctrl + B
+ctrl + shift + up,3,ctr,41,CmdFavoriteAdd,Add Favorite,Ctrl + B
+ctrl + shift + up,4,ctrl,41,CmdFavoriteAdd,Add Favorite,Ctrl + B
+ctrl + shift + up,5,ctrl ,41,CmdFavoriteAdd,Add Favorite,Ctrl + B
+ctrl + shift + up,6,ctrl +,41,CmdFavoriteAdd,Add Favorite,Ctrl + B
+ctrl + shift + up,7,ctrl + ,41,CmdFavoriteAdd,Add Favorite,Ctrl + B
+ctrl + shift + up,8,ctrl + s,16,CmdToggleAIChat,AI Chat,Ctrl + Shift + A
+ctrl + shift + up,9,ctrl + sh,15,CmdToggleAIChat,AI Chat,Ctrl + Shift + A
+ctrl + shift + up,10,ctrl + shi,15,CmdToggleAIChat,AI Chat,Ctrl + Shift + A
+ctrl + shift + up,11,ctrl + shif,15,CmdToggleAIChat,AI Chat,Ctrl + Shift + A
+ctrl + shift + up,12,ctrl + shift,15,CmdToggleAIChat,AI Chat,Ctrl + Shift + A
+ctrl + shift + up,13,ctrl + shift ,15,CmdToggleAIChat,AI Chat,Ctrl + Shift + A
+ctrl + shift + up,14,ctrl + shift +,15,CmdToggleAIChat,AI Chat,Ctrl + Shift + A
+ctrl + shift + up,15,ctrl + shift + ,15,CmdToggleAIChat,AI Chat,Ctrl + Shift + A
+ctrl + shift + up,16,ctrl + shift + u,2,CmdNavigateFilesInFolder,Browse Files In Folder...,Ctrl + Shift + Up
+ctrl + shift + up,17,ctrl + shift + up,2,CmdNavigateFilesInFolder,Browse Files In Folder...,Ctrl + Shift + Up

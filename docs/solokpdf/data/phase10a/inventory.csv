@@ -1,0 +1,399 @@
+state,rank,command,label,right_column
+pdf,1,CmdFavoriteAdd,Add Favorite,Ctrl + B
+pdf,2,CmdAdjustBrightness,Adjust Brightness...,
+pdf,3,CmdAdjustContrast,Adjust Contrast...,
+pdf,4,CmdAIChatWithAntiGravity,AI Antigravity chat with document,
+pdf,5,CmdToggleAIChat,AI Chat,Ctrl + Shift + A
+pdf,6,CmdAIChatAddPdf,AI Chat: Add PDF...,
+pdf,7,CmdAIChatCheckCodexAccess,AI Chat: Check Codex Access,
+pdf,8,CmdAIChatPickModel,AI Chat: Choose Model,
+pdf,9,CmdAIChatDetails,AI Chat: Details,
+pdf,10,CmdAIChatFocusInput,AI Chat: Focus Input,
+pdf,11,CmdAIChatNewConversation,AI Chat: New Conversation,
+pdf,12,CmdAIChatRename,AI Chat: Rename Conversation,
+pdf,13,CmdAIChatSend,AI Chat: Send,
+pdf,14,CmdAIChatStop,AI Chat: Stop,
+pdf,15,CmdAIChatWithClaudeCode,AI Claude chat with document,
+pdf,16,CmdAIChatWithOpenAICodex,AI Codex chat with document,
+pdf,17,CmdAIChatWithGrokBuild,AI Grok chat with document,
+pdf,18,CmdToggleAutomaticallyScroll,Automatically Scroll,Ctrl + Shift + H
+pdf,19,CmdPdfBake,Bake PDF File...,
+pdf,20,CmdBookView,Book View,Ctrl + 8
+pdf,21,CmdNavigateFilesInFolder,Browse Files In Folder...,Ctrl + Shift + Up
+pdf,22,CmdChangeScrollbar,Change Scrollbar...,
+pdf,23,CmdSetTabColor,Change Tab Color...,
+pdf,24,CmdChangeTheme,Change Theme...,
+pdf,25,CmdClearHistory,Clear History,
+pdf,26,CmdCloseAllTabs,Close All Tabs,
+pdf,27,CmdCloseCurrentDocument,Close Current Document,Q
+pdf,28,CmdClose,Close Document,Ctrl + W
+pdf,29,CmdCloseNotification,Close Notification,
+pdf,30,CmdCloseMissingTabs,Close Tabs of Missing Files,
+pdf,31,CmdPdfCompress,Compress PDF...,
+pdf,32,CmdConfigurePageGrid,Configure Page Grid...,
+pdf,33,CmdConvertPdfToImages,Convert to Images...,
+pdf,34,CmdCopyFilePath,Copy File Path,
+pdf,35,CmdCopyLocationToClipboard,Copy Location To Clipboard,
+pdf,36,CmdCountWords,Count Words,
+pdf,37,CmdCreateAnnotCaret,Create Caret Annotation,
+pdf,38,CmdCreateAnnotCircle,Create Circle Annotation,
+pdf,39,CmdCreateAnnotFileAttachment,Create File Attachment Annotation,
+pdf,40,CmdCreateAnnotFreeText,Create Free Text Annotation,
+pdf,41,CmdCreateAnnotInk,Create Ink Annotation,
+pdf,42,CmdCreateAnnotLine,Create Line Annotation,
+pdf,43,CmdCreateAnnotLink,Create Link Annotation,
+pdf,44,CmdCreateAnnotPolygon,Create Polygon Annotation,
+pdf,45,CmdCreateAnnotPolyLine,Create Polyline Annotation,
+pdf,46,CmdCreateAnnotPopup,Create Popup Annotation,
+pdf,47,CmdCreateAnnotRedact,Create Redact Annotation,
+pdf,48,CmdCreateAnnotSquare,Create Square Annotation,
+pdf,49,CmdCreateAnnotStamp,Create Stamp Annotation,
+pdf,50,CmdCreateAnnotText,Create Text Annotation,
+pdf,51,CmdAIChatWithCustomAPI,Custom AI chat...,
+pdf,52,CmdCustomizeShortcuts,Customize Keyboard Shortcuts...,
+pdf,53,CmdPdfDecompress,Decompress PDF...,
+pdf,54,CmdDeleteCachedFiles,Delete Cached Files,
+pdf,55,CmdDeleteFile,Delete File,
+pdf,56,CmdDeleteFileAndOpenNext,Delete File And Open Next,
+pdf,57,CmdPdfDeletePages,Delete Pages From PDF...,
+pdf,58,CmdProperties,Document Properties...,Ctrl + D
+pdf,59,CmdEditFavorites,Edit Favorites...,
+pdf,60,CmdPdfEncrypt,Encrypt PDF...,
+pdf,61,CmdExec,Execute a program,
+pdf,62,CmdExit,Exit Application,Ctrl + Q
+pdf,63,CmdExtendSelectionCharLeft,Extend Selection One Character Left,
+pdf,64,CmdExtendSelectionCharRight,Extend Selection One Character Right,
+pdf,65,CmdExtendSelectionWordLeft,Extend Selection One Word Left,
+pdf,66,CmdExtendSelectionWordRight,Extend Selection One Word Right,
+pdf,67,CmdPdfExtractPages,Extract Pages...,
+pdf,68,CmdDocumentExtractText,Extract Text From Document...,
+pdf,69,CmdFacingView,Facing View,Ctrl + 7
+pdf,70,CmdFindAnnotation,Find Annotation,
+pdf,71,CmdFindHistory,Find History,Alt + Down
+pdf,72,CmdFindNext,Find Next,F3
+pdf,73,CmdFindPrev,Find Previous,Shift + F3
+pdf,74,CmdFindFirst,Find...,Ctrl + F
+pdf,75,CmdCloseFindBar,Find: Close Find Bar,
+pdf,76,CmdToggleFindWindow,Find: Toggle Find Window,Ctrl + Shift + F
+pdf,77,CmdFindToggleMatchCase,Find: Toggle Match Case: set to true,
+pdf,78,CmdFindToggleMatchWholeWord,Find: Toggle Match Whole Word: set to true,
+pdf,79,CmdGoToFirstPage,First Page,Home
+pdf,80,CmdZoomFitPage,Fit Page,Ctrl + 0
+pdf,81,CmdZoomFitWidth,Fit Width,Ctrl + 2
+pdf,82,CmdToggleKeyboardLinkFollowing,Follow Link With Keyboard,Shift + F
+pdf,83,CmdAutoGenerateTOC,Generate Outline,
+pdf,84,CmdGoToHomePage,Go To Home Page,
+pdf,85,CmdGoToPage,Go to Page...,Ctrl + G
+pdf,86,CmdHelpAbout,Help: About SolokPDF...,
+pdf,87,CmdHelpOpenKeyboardShortcuts,Help: Keyboard Shortcuts,
+pdf,88,CmdHideAnnotations,Hide Annotations,
+pdf,89,CmdAnnotationHighlightBrush,Highlighter,
+pdf,90,CmdInsertImage,Insert Image...,
+pdf,91,CmdInvertColors,Invert Colors,Shift + I
+pdf,92,CmdInvokeInverseSearch,Invoke Inverse Search,
+pdf,93,CmdGoToLastPage,Last Page,End
+pdf,94,CmdListPrinters,List Printers...,
+pdf,95,CmdMeasure,Measure,
+pdf,96,CmdMergePDF,Merge PDF...,
+pdf,97,CmdMinimizeWindow,Minimize Window,
+pdf,98,CmdToggleMirror,Mirror Pages: set to true,
+pdf,99,CmdNavigateBack,Navigate Back,Back
+pdf,100,CmdNavigateFilesInFolder,Navigate Files in Folder...,Ctrl + Shift + Up
+pdf,101,CmdNavigateForward,Navigate Forward,Shift + Back
+pdf,102,CmdNavigateThumbnail,Navigate Thumbnails,&
+pdf,103,CmdNewTab,New Tab,Ctrl + T
+pdf,104,CmdNewWindow,New Window,Ctrl + N
+pdf,105,CmdGoToNextChapter,Next Chapter,
+pdf,106,CmdGoToNextPage,Next Page,N
+pdf,107,CmdDuplicateInNewTab,Open Current Document In New Tab,
+pdf,108,CmdDuplicateInNewWindow,Open Current Document In New Window,Ctrl + Shift + N
+pdf,109,CmdOpenWithExplorer,Open Directory In Explorer,
+pdf,110,CmdOpenFileWithSumatraFilePicker,Open File With SumatraPDF File Picker...,
+pdf,111,CmdOpenFileWithOSFilePicker,Open File With Windows File Picker...,
+pdf,112,CmdOpenFileNoHistory,Open File Without History...,
+pdf,113,CmdOpenFile,Open File...,Ctrl + O
+pdf,114,CmdOpenFromURL,Open from URL...,
+pdf,115,CmdOpenNextFileInFolder,Open Next File In Folder,Ctrl + Shift + Right
+pdf,116,CmdOpenPrevFileInFolder,Open Previous File In Folder,Ctrl + Shift + Left
+pdf,117,CmdExpandToCurrentPage,Outline: Expand to Current Page,
+pdf,118,CmdToggleOutlineSearch,Outline: Search,Ctrl + Shift + O
+pdf,119,CmdPasteClipboardImage,Paste Image From Clipboard,Ctrl + V
+pdf,120,CmdGoToPrevChapter,Previous Chapter,
+pdf,121,CmdGoToPrevPage,Previous Page,P
+pdf,122,CmdPrint,Print Document...,Ctrl + P
+pdf,123,CmdToggleToolbarShowReadAloud,Read Aloud: Show In Toolbar,
+pdf,124,CmdToggleReadColumns,Read Columns,
+pdf,125,CmdToggleColumnsWholePage,Read Columns: Show Whole Page,
+pdf,126,CmdToggleReadingBar,Reading Bar,
+pdf,127,CmdReloadDocument,Reload Document,R
+pdf,128,CmdRemoveDeletedFilesFromHistory,Remove Deleted Files From History,
+pdf,129,CmdRenameFile,Rename File...,F2
+pdf,130,CmdTabGroupRestore,Restore Tab Group...,
+pdf,131,CmdRotateLeft,Rotate Left,Ctrl + Shift + -
+pdf,132,CmdRotateRight,Rotate Right,Ctrl + Shift + +
+pdf,133,CmdRunPDFScript,Run PDF Script...,
+pdf,134,CmdSaveAs,Save File As...,Ctrl + S
+pdf,135,CmdTabGroupSave,Save Tab Group...,
+pdf,136,CmdScrollDown,Scroll Down,J
+pdf,137,CmdScrollDownHalfPage,Scroll Down By Half Page,Shift + Down
+pdf,138,CmdScrollDownPage,Scroll Down By Page,PageDown
+pdf,139,CmdScrollLeft,Scroll Left,H
+pdf,140,CmdScrollLeftPage,Scroll Left By Page,Shift + Left
+pdf,141,CmdScrollRight,Scroll Right,L
+pdf,142,CmdScrollRightPage,Scroll Right By Page,Shift + Right
+pdf,143,CmdScrollUp,Scroll Up,K
+pdf,144,CmdScrollUpHalfPage,Scroll Up By Half Page,Shift + Up
+pdf,145,CmdScrollUpPage,Scroll Up By Page,PageUp
+pdf,146,CmdSearchGoogleLensPage,Search Page with Google Lens,
+pdf,147,CmdSelectAll,Select All,Ctrl + A
+pdf,148,CmdSelectCurrentPage,Select Current Page,
+pdf,149,CmdSelectTextViaKeyboard,Select Text With Keyboard,F7
+pdf,150,CmdSendByEmail,Send Document By Email...,
+pdf,151,CmdSetInverseSearch,Set Inverse Search Command Line...,
+pdf,152,CmdSetScreenshotHotkey,Set Screenshot Hotkey...,
+pdf,153,Theme,Set theme 'Ayu',
+pdf,154,Theme,Set theme 'Catppuccin Frappe',
+pdf,155,Theme,Set theme 'Catppuccin Latte',
+pdf,156,Theme,Set theme 'Catppuccin Macchiato',
+pdf,157,Theme,Set theme 'Catppuccin Mocha',
+pdf,158,Theme,Set theme 'Charcoal',
+pdf,159,Theme,Set theme 'Choco Navy',
+pdf,160,Theme,Set theme 'Choco',
+pdf,161,Theme,Set theme 'Dark from 3.5',
+pdf,162,Theme,Set theme 'Dark',
+pdf,163,Theme,Set theme 'Dracula',
+pdf,164,Theme,Set theme 'Everforest Light',
+pdf,165,Theme,Set theme 'GitHub Dark',
+pdf,166,Theme,Set theme 'Greeny',
+pdf,167,Theme,Set theme 'Gruvbox Light',
+pdf,168,Theme,Set theme 'Gruvbox',
+pdf,169,Theme,Set theme 'Light Gray',
+pdf,170,Theme,Set theme 'Light Warm',
+pdf,171,Theme,Set theme 'Light',
+pdf,172,Theme,Set theme 'Monokai',
+pdf,173,Theme,Set theme 'Nebula',
+pdf,174,Theme,Set theme 'Night Owl',
+pdf,175,Theme,Set theme 'Nord',
+pdf,176,Theme,Set theme 'One Dark',
+pdf,177,Theme,Set theme 'Palenight',
+pdf,178,Theme,Set theme 'Purpy Slate',
+pdf,179,Theme,Set theme 'Purpy',
+pdf,180,Theme,Set theme 'Rose Pine Dawn',
+pdf,181,Theme,Set theme 'Sepia',
+pdf,182,Theme,Set theme 'Solarized Dark',
+pdf,183,Theme,Set theme 'Solarized Light',
+pdf,184,Theme,Set theme 'Tokyo Night',
+pdf,185,CmdOptions,Settings...,"Ctrl + ,"
+pdf,186,CmdSettingsHelp,Settings: Help,
+pdf,187,CmdDocumentShowOutline,Show Document Outline...,
+pdf,188,CmdFavoriteShowInTab,Show Favorites in Tab,
+pdf,189,CmdShowInFolder,Show File In Folder...,
+pdf,190,CmdToggleKeyboardHelp,Show Keyboard Shortcuts,F1
+pdf,191,CmdShowLog,Show Logs,
+pdf,192,CmdPdfShowInfo,Show PDF Info...,
+pdf,193,CmdShowWholePages,Show Whole Pages,
+pdf,194,CmdSignDocument,Sign Document...,
+pdf,195,CmdSignWithImage,Sign With Image,
+pdf,196,CmdSinglePageView,Single Page View,Ctrl + 6
+pdf,197,CmdHelpOpenManual,SolokPDF Manual,
+pdf,198,CmdHelpOpenManualOnWebsite,SolokPDF Manual on GitHub,
+pdf,199,CmdHelpVisitWebsite,SolokPDF on GitHub,
+pdf,200,CmdToggleFavoritesSort,Sort Favorites By Name,
+pdf,201,CmdStartAutoScroll,Start Auto-Scroll,
+pdf,202,CmdReadAloudFromCursorPosition,Start Reading From Cursor Position,
+pdf,203,CmdReadAloudFromTopPage,Start Reading From Top,
+pdf,204,CmdToggleFilePicker,SumatraPDF File Picker,
+pdf,205,CmdSumatraPDFWeb,SumatraPDF Web...,
+pdf,206,CmdNextTheme,Switch to Next Theme,
+pdf,207,CmdPrevTheme,Switch to Previous Theme,
+pdf,208,CmdScreenshot,Take Screenshot...,
+pdf,209,CmdToggleBoolSetting,Toggle Boolean Setting,
+pdf,210,CmdToggleCaption,Toggle Caption: set to false,Shift + F8
+pdf,211,CmdToggleHoverPreview,Toggle Citation Hover Preview: set to true,
+pdf,212,CmdToggleContinuousView,Toggle Continuous View: set to false,C
+pdf,213,CmdToggleCursorPosition,Toggle Cursor Position: switch to pt,M
+pdf,214,CmdToggleDisableLinks,Toggle Disable Links: set to true,
+pdf,215,CmdToggleFacingStepOne,Toggle Facing: Step One Page: set to true,
+pdf,216,CmdFavoriteToggle,Toggle Favorites: set to true,
+pdf,217,CmdToggleFreePan,Toggle Free Pan: set to true,
+pdf,218,CmdToggleFullscreen,Toggle Fullscreen: set to true,Ctrl + Shift + L
+pdf,219,CmdToggleGrayscale,Toggle Grayscale,
+pdf,220,CmdToggleHighlightFormFields,Toggle Highlight Form Fields: set to false,
+pdf,221,CmdToggleInverseSearch,Toggle Inverse Search: set to true,
+pdf,222,CmdToggleLaserPointer,Toggle Laser Pointer: set to true,
+pdf,223,CmdToggleLightDarkTheme,Toggle Light/Dark Theme: switch to Dark,
+pdf,224,CmdToggleMangaMode,Toggle Manga Mode: set to true,
+pdf,225,CmdToggleMenuBar,Toggle Menu Bar: set to true,F9
+pdf,226,CmdToggleBookmarks,Toggle Outline: set to false,F12
+pdf,227,CmdTogglePageBoxes,Toggle Page Boxes: set to true,
+pdf,228,CmdTogglePageGrid,Toggle Page Grid: set to true,
+pdf,229,CmdTogglePageInfo,Toggle Page Info: set to true,I
+pdf,230,CmdTogglePreservePdfImages,Toggle Preserve PDF Image Colors in Dark Mode: set to false,
+pdf,231,CmdToggleReadAloud,Toggle Read Aloud,
+pdf,232,CmdToggleShowAnnotations,Toggle Show Annotations: set to false,
+pdf,233,CmdToggleImages,Toggle Show Images: set to true,
+pdf,234,CmdToggleLinks,Toggle Show Links: set to true,
+pdf,235,CmdToggleSidebar,Toggle Sidebar,Ctrl + Shift + B
+pdf,236,CmdToggleSidebarAutoHide,Toggle Sidebar Auto-hide: set to true,
+pdf,237,CmdToggleThumbnails,Toggle Thumbnails: set to true,
+pdf,238,CmdToggleToolbar,Toggle Toolbar: set to false,F8
+pdf,239,CmdToggleTransparencyGrid,Toggle Transparency Grid: set to true,
+pdf,240,CmdToggleTrimEmptyMargins,Toggle Trim Empty Margins: set to true,
+pdf,241,CmdToggleUniformPageWidth,Toggle Uniform Page Width: set to true,
+pdf,242,CmdToggleZoom,Toggle Zoom: switch to fit width,Z
+pdf,243,CmdViewAsHex,View As Hex,
+pdf,244,CmdViewWithExternalViewer,View With Custom External Viewer,
+pdf,245,CmdTogglePresentationMode,View: Presentation Mode: set to true,Ctrl + L
+pdf,246,CmdToggleVimKeys,Vim Key Mode: set to true,
+pdf,247,CmdZoomIn,Zoom In,Ctrl + +
+pdf,248,CmdZoomOut,Zoom Out,Ctrl + -
+pdf,249,CmdZoom100,Zoom: 100%,
+pdf,250,CmdZoom12_5,Zoom: 12.5%,
+pdf,251,CmdZoom125,Zoom: 125%,
+pdf,252,CmdZoom150,Zoom: 150%,
+pdf,253,CmdZoom1600,Zoom: 1600%,
+pdf,254,CmdZoom200,Zoom: 200%,
+pdf,255,CmdZoom25,Zoom: 25%,
+pdf,256,CmdZoom3200,Zoom: 3200%,
+pdf,257,CmdZoom400,Zoom: 400%,
+pdf,258,CmdZoom50,Zoom: 50%,
+pdf,259,CmdZoom6400,Zoom: 6400%,
+pdf,260,CmdZoom8_33,Zoom: 8.33%,
+pdf,261,CmdZoom800,Zoom: 800%,
+pdf,262,CmdZoomActualSize,Zoom: Actual Size,Ctrl + 1
+pdf,263,CmdZoomCustom,Zoom: Custom...,Ctrl + Y
+pdf,264,CmdZoomFitContent,Zoom: Fit Content,Ctrl + 3
+pdf,265,CmdZoomFitHeight,Zoom: Fit Height,
+pdf,266,CmdZoomFitPageAndSinglePage,Zoom: Fit Page and Single Page,
+pdf,267,CmdZoomFitByOrientation,Zoom: Fit Page or Width by Orientation,
+pdf,268,CmdZoomFitVisible,Zoom: Fit Visible,
+pdf,269,CmdZoomFitWidthAndContinuous,Zoom: Fit Width And Continuous,
+pdf,270,CmdZoomShrinkToFit,Zoom: Shrink To Fit,
+pdf,271,CmdDiscardChanges,Discard Changes,No unsaved edits
+pdf,272,CmdFindNextSel,Find Next Selection,Select text first  ·  Ctrl + F3
+pdf,273,CmdFindPrevSel,Find Previous Selection,Select text first  ·  Ctrl + Shift + F3
+pdf,274,CmdCreateAnnotHighlight,Highlight,Select text or an area first  ·  A
+pdf,275,CmdSaveAnnotationsNewFile,Save Annotations to a new PDF...,No unsaved edits
+pdf,276,CmdSaveAnnotations,Save Annotations to existing PDF,No unsaved edits  ·  Ctrl + Shift + S
+pdf,277,CmdSaveTrimmedPagesAs,Save Trimmed Pages As...,Trim pages first
+pdf,278,CmdShowSelectedText,Show Selected Text,Select text first
+pdf,279,CmdCreateAnnotSquiggly,Squiggly,Select text first
+pdf,280,CmdCreateAnnotStrikeOut,Strike Out,Select text first
+pdf,281,CmdTrimPagesToSelection,Trim Pages To Selection,Select text or an area first
+pdf,282,CmdCreateAnnotUnderline,Underline,Select text first  ·  U
+pdf,283,CmdDebugCorruptMemory,Debug: Corrupt Memory,
+pdf,284,CmdDebugCrashMe,Debug: Crash Me,
+pdf,285,CmdDebugSaveSettings,Debug: Save Settings,
+pdf,286,CmdDebugShowCrashMiniDumps,Debug: Show Crash Minidumps,
+pdf,287,CmdDebugShowDownloadedFonts,Debug: Show Downloaded Fonts,
+pdf,288,CmdDebugShowFitContentArea,Debug: Show Fit Content Area: set to true,
+pdf,289,CmdDebugShowNotif,Debug: Show Notification,
+pdf,290,CmdDebugStartStressTest,Debug: Start Stress Test,
+pdf,291,CmdDebugToggleCacheInfo,Debug: Toggle Cache Info,
+pdf,292,CmdDebugToggleDpiOverride,Debug: Toggle DPI Override,
+pdf,293,CmdDebugTogglePredictiveRender,Debug: Toggle Predictive Rendering: set to false,
+pdf,294,CmdDebugToggleRenderInfo,Debug: Toggle Render Queue Info,
+pdf,295,CmdDebugToggleRtl,Debug: Toggle RTL,
+home,1,CmdToggleAIChat,AI Chat,Ctrl + Shift + A
+home,2,CmdAIChatAddPdf,AI Chat: Add PDF...,
+home,3,CmdAIChatCheckCodexAccess,AI Chat: Check Codex Access,
+home,4,CmdAIChatPickModel,AI Chat: Choose Model,
+home,5,CmdAIChatDetails,AI Chat: Details,
+home,6,CmdAIChatFocusInput,AI Chat: Focus Input,
+home,7,CmdAIChatNewConversation,AI Chat: New Conversation,
+home,8,CmdAIChatRename,AI Chat: Rename Conversation,
+home,9,CmdAIChatSend,AI Chat: Send,
+home,10,CmdAIChatStop,AI Chat: Stop,
+home,11,CmdNavigateFilesInFolder,Browse Files In Folder...,Ctrl + Shift + Up
+home,12,CmdChangeScrollbar,Change Scrollbar...,
+home,13,CmdChangeTheme,Change Theme...,
+home,14,CmdClearHistory,Clear History,
+home,15,CmdCloseNotification,Close Notification,
+home,16,CmdDeleteCachedFiles,Delete Cached Files,
+home,17,CmdEditFavorites,Edit Favorites...,
+home,18,CmdExit,Exit Application,Ctrl + Q
+home,19,CmdGoToHomePage,Go To Home Page,
+home,20,CmdHelpAbout,Help: About SolokPDF...,
+home,21,CmdHelpOpenKeyboardShortcuts,Help: Keyboard Shortcuts,
+home,22,CmdInvertColors,Invert Colors,Shift + I
+home,23,CmdListPrinters,List Printers...,
+home,24,CmdNavigateFilesInFolder,Navigate Files in Folder...,Ctrl + Shift + Up
+home,25,CmdNewTab,New Tab,Ctrl + T
+home,26,CmdNewWindow,New Window,Ctrl + N
+home,27,CmdOpenFileWithSumatraFilePicker,Open File With SumatraPDF File Picker...,
+home,28,CmdOpenFileWithOSFilePicker,Open File With Windows File Picker...,
+home,29,CmdOpenFileNoHistory,Open File Without History...,
+home,30,CmdOpenFile,Open File...,Ctrl + O
+home,31,CmdPasteClipboardImage,Paste Image From Clipboard,Ctrl + V
+home,32,CmdRemoveDeletedFilesFromHistory,Remove Deleted Files From History,
+home,33,CmdTabGroupRestore,Restore Tab Group...,
+home,34,CmdSetInverseSearch,Set Inverse Search Command Line...,
+home,35,CmdSetScreenshotHotkey,Set Screenshot Hotkey...,
+home,36,Theme,Set theme 'Ayu',
+home,37,Theme,Set theme 'Catppuccin Frappe',
+home,38,Theme,Set theme 'Catppuccin Latte',
+home,39,Theme,Set theme 'Catppuccin Macchiato',
+home,40,Theme,Set theme 'Catppuccin Mocha',
+home,41,Theme,Set theme 'Charcoal',
+home,42,Theme,Set theme 'Choco Navy',
+home,43,Theme,Set theme 'Choco',
+home,44,Theme,Set theme 'Dark from 3.5',
+home,45,Theme,Set theme 'Dark',
+home,46,Theme,Set theme 'Dracula',
+home,47,Theme,Set theme 'Everforest Light',
+home,48,Theme,Set theme 'GitHub Dark',
+home,49,Theme,Set theme 'Greeny',
+home,50,Theme,Set theme 'Gruvbox Light',
+home,51,Theme,Set theme 'Gruvbox',
+home,52,Theme,Set theme 'Light Gray',
+home,53,Theme,Set theme 'Light Warm',
+home,54,Theme,Set theme 'Light',
+home,55,Theme,Set theme 'Monokai',
+home,56,Theme,Set theme 'Nebula',
+home,57,Theme,Set theme 'Night Owl',
+home,58,Theme,Set theme 'Nord',
+home,59,Theme,Set theme 'One Dark',
+home,60,Theme,Set theme 'Palenight',
+home,61,Theme,Set theme 'Purpy Slate',
+home,62,Theme,Set theme 'Purpy',
+home,63,Theme,Set theme 'Rose Pine Dawn',
+home,64,Theme,Set theme 'Sepia',
+home,65,Theme,Set theme 'Solarized Dark',
+home,66,Theme,Set theme 'Solarized Light',
+home,67,Theme,Set theme 'Tokyo Night',
+home,68,CmdOptions,Settings...,"Ctrl + ,"
+home,69,CmdSettingsHelp,Settings: Help,
+home,70,CmdFavoriteShowInTab,Show Favorites in Tab,
+home,71,CmdToggleKeyboardHelp,Show Keyboard Shortcuts,F1
+home,72,CmdShowLog,Show Logs,
+home,73,CmdHelpOpenManual,SolokPDF Manual,
+home,74,CmdHelpOpenManualOnWebsite,SolokPDF Manual on GitHub,
+home,75,CmdHelpVisitWebsite,SolokPDF on GitHub,
+home,76,CmdToggleFilePicker,SumatraPDF File Picker,
+home,77,CmdSumatraPDFWeb,SumatraPDF Web...,
+home,78,CmdNextTheme,Switch to Next Theme,
+home,79,CmdPrevTheme,Switch to Previous Theme,
+home,80,CmdScreenshot,Take Screenshot...,
+home,81,CmdToggleBoolSetting,Toggle Boolean Setting,
+home,82,CmdToggleCaption,Toggle Caption: set to false,Shift + F8
+home,83,CmdToggleHoverPreview,Toggle Citation Hover Preview: set to true,
+home,84,CmdToggleDisableLinks,Toggle Disable Links: set to true,
+home,85,CmdFavoriteToggle,Toggle Favorites: set to true,
+home,86,CmdToggleFullscreen,Toggle Fullscreen: set to true,Ctrl + Shift + L
+home,87,CmdToggleGrayscale,Toggle Grayscale,
+home,88,CmdToggleInverseSearch,Toggle Inverse Search: set to true,
+home,89,CmdToggleMenuBar,Toggle Menu Bar: set to true,F9
+home,90,CmdToggleSidebar,Toggle Sidebar,Ctrl + Shift + B
+home,91,CmdToggleToolbar,Toggle Toolbar: set to false,F8
+home,92,CmdToggleVimKeys,Vim Key Mode: set to true,
+home,93,CmdDebugCorruptMemory,Debug: Corrupt Memory,
+home,94,CmdDebugCrashMe,Debug: Crash Me,
+home,95,CmdDebugSaveSettings,Debug: Save Settings,
+home,96,CmdDebugShowCrashMiniDumps,Debug: Show Crash Minidumps,
+home,97,CmdDebugShowNotif,Debug: Show Notification,
+home,98,CmdDebugStartStressTest,Debug: Start Stress Test,
+home,99,CmdDebugToggleCacheInfo,Debug: Toggle Cache Info,
+home,100,CmdDebugToggleDpiOverride,Debug: Toggle DPI Override,
+home,101,CmdDebugTogglePredictiveRender,Debug: Toggle Predictive Rendering: set to false,
+home,102,CmdDebugToggleRenderInfo,Debug: Toggle Render Queue Info,
+home,103,CmdDebugToggleRtl,Debug: Toggle RTL,
