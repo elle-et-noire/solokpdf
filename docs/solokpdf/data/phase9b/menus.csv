@@ -1,0 +1,35 @@
+menu,case,items,disabled,height_px,labels,checked
+Tabs,Left document,9,0,268,Close | Pin Tab | Duplicate [In New Window / In New Tab] | Show in folder | Close Multiple Tabs [Close Other Tabs / Close Tabs To The Right / Close All Tabs] | Tab Details [Properties... / Copy File Path / Change Tab Color] | Move Tab Right | Reload | Rename...,
+Tabs,Right document,9,0,268,Close | Pin Tab | Duplicate [In New Window / In New Tab] | Show in folder | Close Multiple Tabs [Close Other Tabs / Close Tabs To The Left / Close All Tabs] | Tab Details [Properties... / Copy File Path / Change Tab Color] | Move Tab Left | Reload | Rename...,
+Tabs,Blank with closed file,4,0,123,New Tab | Reopen Last Closed File | Save Tab Group | Restore Tab Group,
+Tabs,Blank without closed file,3,0,97,New Tab | Save Tab Group | Restore Tab Group,
+Tabs,Extra Home,1,0,34,Close,
+Home,Blank,5,0,147,List View | Thumbnail View | Sort by Most Recent | Sort by Most Read | Show Reading Progress,List View | Sort by Most Recent | Show Reading Progress
+Home,History entry,8,0,241,Open Document | Open in New Tab | Open in New Window | Copy File Path | Pin Document | Remove From History | Show in folder | Delete File,
+Outline,Parent in favorites,16,0,444,Go to Item | Copy Item Title | Remove page 2 from favorites | Expand Chapter | Collapse Chapter | Collapse Same Level | Expand All | Collapse All | Expand to Level 1 | Expand to Level 2 | Expand to Level 3 | Expand to Current Page | Search Outline | Highlight Only the Current Item | Show Page Numbers | Wrap Outline Titles,Show Page Numbers | Wrap Outline Titles
+Outline,Parent,16,0,444,Go to Item | Copy Item Title | Add page 2 to favorites | Expand Chapter | Collapse Chapter | Collapse Same Level | Expand All | Collapse All | Expand to Level 1 | Expand to Level 2 | Expand to Level 3 | Expand to Current Page | Search Outline | Highlight Only the Current Item | Show Page Numbers | Wrap Outline Titles,Show Page Numbers | Wrap Outline Titles
+Outline,Blank,10,0,277,Expand All | Collapse All | Expand to Level 1 | Expand to Level 2 | Expand to Level 3 | Expand to Current Page | Search Outline | Highlight Only the Current Item | Show Page Numbers | Wrap Outline Titles,Show Page Numbers | Wrap Outline Titles
+Outline,Leaf,14,0,392,Go to Item | Copy Item Title | Add page 3 to favorites | Collapse Same Level | Expand All | Collapse All | Expand to Level 1 | Expand to Level 2 | Expand to Level 3 | Expand to Current Page | Search Outline | Highlight Only the Current Item | Show Page Numbers | Wrap Outline Titles,Show Page Numbers | Wrap Outline Titles
+Outline,Filtered parent,17,0,470,Go to Item | Copy Item Title | Add page 2 to favorites | Expand Chapter | Collapse Chapter | Collapse Same Level | Expand All | Collapse All | Expand to Level 1 | Expand to Level 2 | Expand to Level 3 | Expand to Current Page | Search Outline | Clear Outline Search | Highlight Only the Current Item | Show Page Numbers | Wrap Outline Titles,Show Page Numbers | Wrap Outline Titles
+Outline,Filtered blank,11,0,303,Expand All | Collapse All | Expand to Level 1 | Expand to Level 2 | Expand to Level 3 | Expand to Current Page | Search Outline | Clear Outline Search | Highlight Only the Current Item | Show Page Numbers | Wrap Outline Titles,Show Page Numbers | Wrap Outline Titles
+Outline,No matches,5,0,147,Search Outline | Clear Outline Search | Highlight Only the Current Item | Show Page Numbers | Wrap Outline Titles,Show Page Numbers | Wrap Outline Titles
+Outline,External link,14,0,392,Open Link | Copy Item Title | Copy Link Address | Collapse Same Level | Expand All | Collapse All | Expand to Level 1 | Expand to Level 2 | Expand to Level 3 | Expand to Current Page | Search Outline | Highlight Only the Current Item | Show Page Numbers | Wrap Outline Titles,Show Page Numbers | Wrap Outline Titles
+Outline,Save-only attachment,13,0,366,Copy Item Title | Save Attachment... | Collapse Same Level | Expand All | Collapse All | Expand to Level 1 | Expand to Level 2 | Expand to Level 3 | Expand to Current Page | Search Outline | Highlight Only the Current Item | Show Page Numbers | Wrap Outline Titles,Show Page Numbers | Wrap Outline Titles
+Outline,Openable attachment,14,0,392,Copy Item Title | Open Attachment | Save Attachment... | Collapse Same Level | Expand All | Collapse All | Expand to Level 1 | Expand to Level 2 | Expand to Level 3 | Expand to Current Page | Search Outline | Highlight Only the Current Item | Show Page Numbers | Wrap Outline Titles,Show Page Numbers | Wrap Outline Titles
+Annotations,Single,8,0,214,Go to Annotation Page | Copy as Markdown | Copy Annotation Location Link | Add Quote to AI Chat | Attach Annotation to AI Chat | Copy Comment | Edit Note | Delete Annotation,
+Annotations,Two selected,7,0,188,Go to Annotation Page | Copy as Markdown | Copy Annotation Location Link | Add Quote to AI Chat | Attach Annotation to AI Chat | Copy Comment | Delete 2 annotations,
+Thumbnails,Blank,1,0,32,Close,
+Thumbnails,Page,4,0,110,Go to Page | Add page 2 to favorites | Save Page As Image... | Extract Pages,
+Thumbnails,Page in favorites,4,0,110,Go to Page | Remove page 1 from favorites | Save Page As Image... | Extract Pages,
+Thumbnails,One-page PDF,3,0,84,Go to Page | Add page 1 to favorites | Save Page As Image...,
+Thumbnails,CBZ,3,0,84,Go to Page | Add page 1 to favorites | Save Page As Image...,
+Thumbnails,EPUB,4,0,110,Go to Page | Add page 1 to favorites | Save Page As Image... | Extract Pages,
+Thumbnails,Restricted PDF,1,0,32,Go to Page,
+Find window,Match,2,0,58,Go to Match | Copy Excerpt,
+Favorites,Collapsed group,5,0,147,Expand | Edit Favorites... | Remove all favorites for this document | Sort By Name | Search Favorites,
+Favorites,Expanded group,5,0,147,Collapse | Edit Favorites... | Remove all favorites for this document | Sort By Name | Search Favorites,
+Favorites,Blank before search,3,0,95,Edit Favorites... | Sort By Name | Search Favorites,
+Favorites,Filtered blank,3,0,95,Edit Favorites... | Sort By Name | Clear Favorites Search,
+Favorites,Blank after clearing,2,0,69,Edit Favorites... | Sort By Name,
+Favorites,Filtered row in sidebar,6,0,173,Go to Favorite | Open in New Tab | Edit Favorites... | Remove from favorites | Sort By Name | Clear Favorites Search,Sort By Name
+Favorites,Filtered row in tab,6,0,173,Go to Favorite | Open in New Tab | Edit Favorites... | Remove from favorites | Sort By Name | Clear Favorites Search,Sort By Name

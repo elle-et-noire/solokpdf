@@ -21,13 +21,13 @@ import {
 import {
   clientToScreen,
   enumWindows,
-  findChildWindow,
+  getClassName,
+  getFocusedHwnd,
   getControlText,
   getMenuItemChecked,
   getMenuItemCount,
   getMenuItemId,
   getMenuItemText,
-  getParentWindow,
   getPopupMenuHandle,
   getWindowPid,
   getWindowText,
@@ -83,6 +83,19 @@ function choose(popup: number, command: string): void {
   assert.ok(choosePopupCommand(popup, cmdId(command)), command);
 }
 
+async function openSearch(frame: number, tree: SidebarTree): Promise<number> {
+  const popup = await openMenu(frame, tree, false, 4);
+  const menu = getPopupMenuHandle(popup);
+  choosePopupCommand(popup, getMenuItemId(menu, menuPosition(menu, "Search Favorites")));
+  return pollUntil(
+    () => getFocusedHwnd(frame),
+    (hwnd) => !isWindowVisible(popup) && getClassName(hwnd) === "Edit",
+    {
+      error: "Favorites filter unavailable",
+    },
+  );
+}
+
 function menuPosition(menu: bigint, title: string): number {
   for (let pos = 0; pos < getMenuItemCount(menu); pos++) {
     if (getMenuItemText(menu, pos) === title) return pos;
@@ -124,8 +137,6 @@ export async function testit(): Promise<void> {
     await client.waitForRenderIdle();
     assert.equal(await favoriteList(client), "Alpha@1,Beta@2", "fixture favorites are missing");
     const tree = await showFavorites(frame);
-    const filter = findChildWindow(getParentWindow(getParentWindow(tree.hwnd)), "Edit");
-    assert.ok(filter, "Favorites filter unavailable");
 
     assert.equal(sidebarRows(tree), 1);
     choose(await openMenu(frame, tree), "CmdExpandAll");
@@ -139,6 +150,7 @@ export async function testit(): Promise<void> {
       (rows) => rows === 1,
     );
 
+    const filter = await openSearch(frame, tree);
     sendText(filter, "Beta");
     const blank = await openMenu(frame, tree, false, 4);
     const blankMenu = getPopupMenuHandle(blank);
@@ -206,6 +218,7 @@ export async function testit(): Promise<void> {
     sendCommandSync(frame, cmdId("CmdFavoriteShowInTab"));
     await pollUntil(async () => !!(await client.layout()).items.favoritesTab?.visible, Boolean);
     const tabTree = await waitForFavorites(frame, "Favorites tab did not display its tree");
+    sendText(await openSearch(frame, tabTree), "Beta");
     assert.match(sidebarRowText(tabTree, 0), /Beta/);
     sidebarSelectRow(tabTree, 0);
     await client.request(ControlCommand.TestFocusState, ["shift-down"]);
@@ -228,7 +241,7 @@ export async function testit(): Promise<void> {
     assert.equal((await client.chapterInfo()).page, 1);
     await waitForFavorites(frame, "Favorites tree did not return to the sidebar");
 
-    sendText(filter, "Alpha");
+    sendText(await openSearch(frame, tree), "Alpha");
     assert.match(sidebarRowText(tree, 0), /Alpha/, "expected a filtered top-level favorite");
     const popup = await openMenu(frame, tree);
     assert.ok(readMenuTree(getPopupMenuHandle(popup)).some((item) => item.text === kRemove));
