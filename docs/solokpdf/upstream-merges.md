@@ -17,6 +17,26 @@ changes there, and to tests deleted with them, as "keep deleted"
 (`git rm` the path). Keep `SUMATRA_NG` branches in `src/shared/` and
 `USE_NG` branches in tests as upstream has them.
 
+## Checking product references
+
+After merging, run `bun tests/lint-solok-identity.ts` and
+`bun tests/lint-manual.ts`. SolokPDF CI runs the first check before both
+Windows builds. Run both locally for docs-only changes, which skip CI.
+
+Review flagged strings in the reader, command and setting generators,
+portable README and manual. Use `kAppName`, `kSolokManualUrl` or
+`kSourceRepoUrl` where appropriate. Fix generated text at its source.
+Keep service names such as SumatraPDF Web and compatibility identifiers.
+Limit any new exception to the reviewed string and file.
+
+The scanner recognizes common build guards and checks both branches of
+unknown conditions. Review computed strings and changed links by hand.
+For startup or packaging changes, follow the [testing guide](testing.md)
+and [product audit](product-audit.md). Check a complete ZIP, then use
+separate disposable copies. Verify fallback and recovery guidance without
+`pdfium.dll`. Check the installer prompt when `libsumatrapdf.dll` is
+absent and the repair guidance when its size is wrong.
+
 ## Merging crash diagnostics
 
 Keep symbol initialization on demand when merging changes to the crash

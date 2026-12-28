@@ -10,13 +10,14 @@
 #if !OS_WASM
 #include "base/FileWatcher.h"
 #endif
+#include "Version.h"
 #include "SumatraLog.h"
 
 #if OS_WIN
 constexpr const WCHAR* kPipeName = L"\\\\.\\pipe\\LOCAL\\ArsLexis-Logger";
 #endif
 
-Str gLogAppName = StrL("SumatraPDF");
+Str gLogAppName = StrL(kAppName);
 
 Mutex gLogMutex;
 
