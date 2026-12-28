@@ -851,6 +851,10 @@ bool CopySelfToDir(Str destDir) {
 
     logf("  failed to copy '%s' to '%s' lastError=%u\n", exePath, dstPath, lastErr);
     if (lastErr == ERROR_ACCESS_DENIED) {
+#if defined(SOLOKPDF_PDFIUM)
+        NotifyFailed(fmt(Tr("Windows denied access while copying %s. Check folder permissions or choose a writable installation folder.").s,
+                         Str(kExeName)));
+#else
         NotifyFailed(
             fmt(Tr("Couldn't copy %s to the installation directory (access denied). "
                    "Temporarily disable antivirus or Controlled Folder Access for this folder, "
@@ -858,21 +862,26 @@ bool CopySelfToDir(Str destDir) {
                    "See https://www.sumatrapdfreader.org/docs/Installation")
                     .s,
                 StrL(kExeName)));
+#endif
     } else if (lastErr == ERROR_SHARING_VIOLATION || lastErr == ERROR_LOCK_VIOLATION) {
+#if defined(SOLOKPDF_PDFIUM)
+        NotifyFailed(fmt(Tr("Could not copy %s. Close SolokPDF and File Explorer previews, then try again.").s, Str(kExeName)));
+#else
         NotifyFailed(
             fmt(Tr("Couldn't copy %s to the installation directory (file in use). "
                    "Close all %s windows and Explorer PDF previews, then try again. "
                    "See https://www.sumatrapdfreader.org/docs/Installation")
                     .s,
                 StrL(kExeName), StrL(kAppName)));
+#endif
     } else if (IsDiskFullError(lastErr)) {
         NotifyFailed(
             fmt(Tr("Not enough free disk space to copy %s to the installation directory.\n\n"
                    "Free up space on this drive and try again.")
                     .s,
-                StrL(kExeName)));
+                Str(kExeName)));
     } else {
-        NotifyFailed(fmt(Tr("Couldn't copy %s to the installation directory").s, StrL(kExeName)));
+        NotifyFailed(fmt(Tr("Couldn't copy %s to the installation directory").s, Str(kExeName)));
     }
     return false;
 }

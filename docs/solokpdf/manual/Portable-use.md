@@ -11,9 +11,20 @@ SolokPDF runs from a folder without installing. It keeps its settings apart from
 
 ## Run SolokPDF
 
+For the Windows x64 ZIP, open the [SolokPDF CI runs](https://github.com/elle-et-noire/solokpdf/actions/workflows/solokpdf-ci.yml). Choose a successful push to `solokpdf-dev` and download `SolokPDF-experimental-x64` under **Artifacts**.
+
 1. Extract the whole ZIP to a folder you can write to.
 2. Run `SolokPDF.exe`. Keep `pdfium.dll`, `libsumatrapdf.dll` and the other files beside it.
 3. To make it open PDFs from Explorer, right-click a PDF, choose **Open with → Choose another app** and pick `SolokPDF.exe`.
+
+## Startup errors
+
+If SolokPDF cannot load `libsumatrapdf.dll`, note the error code. This DLL is part of SolokPDF.
+
+- **Access denied (5).** Check that your account can read the files and run programs in the folder. Check Windows Security for a blocked file.
+- **Windows policy.** On a managed PC, give your administrator the error code and the names `SolokPDF.exe` and `libsumatrapdf.dll`.
+- **File in use.** Close other SolokPDF windows and File Explorer previews, then try again.
+- **Missing or incompatible files.** [Extract the whole ZIP](#run-solokpdf) to a new writable folder. Keep all files from the same build together.
 
 ## Find your settings
 
@@ -28,6 +39,8 @@ SolokPDF runs from a folder without installing. It keeps its settings apart from
 SolokPDF and SumatraPDF don't share settings, history or the running instance: SolokPDF neither reads nor changes SumatraPDF's settings. Its LaTeX DDE server is `SOLOKPDF`; see [LaTeX](LaTeX.md).
 
 ## Install instead
+
+If the installer cannot replace a file, close the programs listed in the dialog and any File Explorer previews. The installer retries automatically. If Windows denies access, cancel and choose a writable folder or ask your administrator.
 
 The installer is not validated for SolokPDF. It can register Explorer previews, thumbnails and the search filter: choose them in the installer, or run it with `-with-preview`, `-with-thumbnails` or `-with-filter`. **Replace existing handlers for selected features** (`-replace-shell-handlers`) lets it take over those already registered by another app.
 

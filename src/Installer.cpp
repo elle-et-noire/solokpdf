@@ -301,7 +301,11 @@ static TempStr WriteInstallerFileFailureMsgTemp(Str filePath) {
 // blocked, show a dialog that retries every 3s (or silent retries for ~60s).
 
 static Str kInstallDocsURL() {
+#if defined(SOLOKPDF_PDFIUM)
+    return StrL(kSolokManualUrl "Portable-use.md#install-instead");
+#else
     return StrL("https://www.sumatrapdfreader.org/docs/Installation");
+#endif
 }
 
 // Wait until a service is stopped (or timeout / query failure).
@@ -605,9 +609,25 @@ static bool MoveAsideLooksLikeAccessDenied(Str path) {
 }
 
 // Dialog body: prefer live Restart Manager holders; ACCESS_DENIED vs file-in-use.
-// When ACCESS_DENIED and already elevated, do not blame UAC — suggest AV/reboot.
 static TempStr FormatMoveAsideDialogContentTemp(Str fileName, Str path) {
     TempStr holders = ProcessesHoldingFileTemp(path);
+#if defined(SOLOKPDF_PDFIUM)
+    TempStr reason;
+    if (holders) {
+        reason =
+            fmt(Tr("Close the programs using %s, then wait for the installer to retry.\n\n%s").s, fileName, holders);
+    } else if (gLastMoveAsideError == ERROR_ACCESS_DENIED) {
+        reason =
+            fmt(Tr("Windows denied access to %s. Check folder permissions or choose a writable installation folder.").s,
+                fileName);
+    } else {
+        reason = fmt(Tr("Close SolokPDF and File Explorer previews that may be using %s.").s, fileName);
+    }
+    return fmt(Tr("%s\n\nThe installer retries automatically until you cancel.\n\n"
+                  "<a href=\"%s\">SolokPDF installation help</a>")
+                   .s,
+               reason, kInstallDocsURL());
+#else
     if (holders) {
         return fmt(Tr("Could not update %s because another program still has the file open.\n\n"
                       "Programs currently using this file:\n"
@@ -663,9 +683,22 @@ static TempStr FormatMoveAsideDialogContentTemp(Str fileName, Str path) {
                   "More help: <a href=\"%s\">Installation documentation</a>")
                    .s,
                fileName, kInstallDocsURL());
+#endif
 }
 
 static void NotifyMoveAsideFailed(Str fileName, Str path, bool userAborted) {
+#if defined(SOLOKPDF_PDFIUM)
+    if (userAborted) {
+        NotifyFailed(fmt(Tr("Installation canceled. Could not update %s.").s, fileName));
+    } else if (MoveAsideLooksLikeAccessDenied(path)) {
+        NotifyFailed(
+            fmt(Tr("Windows denied access to %s. Check folder permissions or choose a writable installation folder.").s,
+                fileName));
+    } else {
+        NotifyFailed(
+            fmt(Tr("Could not update %s. Close SolokPDF and File Explorer previews, then try again.").s, fileName));
+    }
+#else
     if (MoveAsideLooksLikeAccessDenied(path)) {
         bool elevated = IsProcessRunningElevated();
         if (userAborted) {
@@ -704,6 +737,7 @@ static void NotifyMoveAsideFailed(Str fileName, Str path, bool userAborted) {
                              .s,
                          fileName));
     }
+#endif
 }
 
 static HRESULT CALLBACK MoveAsideBlockedDialogCallback(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam,
@@ -1988,10 +2022,14 @@ static bool ShouldInstallMismatchedArch(HWND hwndParent) {
     auto hr = TaskDialogIndirect(&dialogConfig, &buttonPressedId, nullptr, nullptr);
     ReportIf(hr == E_INVALIDARG);
     if (buttonPressedId == kBtnIdDownload) {
+#if defined(SOLOKPDF_PDFIUM)
+        Str url = StrL(kSolokManualUrl "Portable-use.md#run-solokpdf");
+#else
         Str url = StrL("https://www.sumatrapdfreader.org/download-free-pdf-viewer");
         if (gIsPreReleaseBuild) {
             url = StrL("https://www.sumatrapdfreader.org/prerelease");
         }
+#endif
         LaunchBrowser(url);
         return false;
     }

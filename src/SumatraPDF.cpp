@@ -3305,9 +3305,9 @@ static void MaybeShowDefaultAppNotification(MainWindow* win) {
         return;
     }
 
-    // "SumatraPDF is no longer the default app for opening [pdf](CmdFixDefaultApp .pdf), ..."
+    // Each extension links to its own default app settings.
     str::Builder sb;
-    sb.Append(StrL("SumatraPDF is no longer the default app for opening "));
+    sb.Append(StrL(kAppName " is no longer the default app for opening "));
     int nShow = std::min(len(missing), kMaxDefaultAppLinks);
     for (int i = 0; i < nShow; i++) {
         if (i > 0) {
@@ -15990,7 +15990,11 @@ static bool IsInstallerButNotInstalled() {
 // if not, at least I can add logging to figure out why it fails
 constexpr int kBtnIdLearnMore = 100;
 static Str kFailedToLoadURL() {
+#if defined(SOLOKPDF_PDFIUM)
+    return StrL(kSolokManualUrl "Portable-use.md#startup-errors");
+#else
     return StrL("https://www.sumatrapdfreader.org/docs/Failed-to-load-libmupdf");
+#endif
 }
 
 static HRESULT CALLBACK LoadLibsumatrapdfDialogCallback(HWND /*hwnd*/, UINT msg, WPARAM wParam, LPARAM lParam,
@@ -16261,6 +16265,37 @@ static void LogLibsumatrapdfLoadFailureDiagnostics(Str selfDir, Str buildDir, i6
     }
 }
 
+#if defined(SOLOKPDF_PDFIUM)
+static TempStr StartupDllError(DWORD err) {
+    Str reason = StrL("SolokPDF could not load libsumatrapdf.dll.");
+    Str advice = StrL(
+        "Extract the entire SolokPDF ZIP to a new writable folder.\n"
+        "Keep libsumatrapdf.dll beside SolokPDF.exe.");
+    if (IsLibsumatrapdfAppControlError(err)) {
+        reason = StrL("Windows policy blocked loading libsumatrapdf.dll.");
+        advice = StrL("Check Windows Security for details.\nOn a managed PC, contact your administrator.");
+    } else if (err == ERROR_ACCESS_DENIED) {
+        reason = StrL("Windows denied access while loading libsumatrapdf.dll.");
+        advice = StrL(
+            "• Check folder permissions and Windows Security for blocked files.\n"
+            "• Extract the entire SolokPDF ZIP to a new writable folder.\n"
+            "• Keep libsumatrapdf.dll beside SolokPDF.exe.");
+    } else if (err == ERROR_SHARING_VIOLATION || err == ERROR_LOCK_VIOLATION) {
+        reason = StrL("Another program is using libsumatrapdf.dll.");
+        advice = StrL("Close other SolokPDF windows and File Explorer previews, then try again.");
+    } else if (err == ERROR_MOD_NOT_FOUND || err == ERROR_FILE_NOT_FOUND || err == ERROR_PATH_NOT_FOUND) {
+        reason = StrL("Windows could not find libsumatrapdf.dll or one of its dependencies.");
+    } else if (err == ERROR_BAD_EXE_FORMAT) {
+        reason = StrL("The file format of libsumatrapdf.dll or a dependency is invalid.");
+    }
+
+    if (err == ERROR_SUCCESS) {
+        return fmt("%s\n\n%s", reason, advice);
+    }
+    return fmt("%s\n\n%s\n\nError code: %u", reason, advice, err);
+}
+#endif
+
 static bool LoadLibsumatrapdf(bool showErrorDialog) {
     // Static-linked builds (SumatraPDF-static) do
     // not embed/delay-load libsumatrapdf.dll — MuPDF is already in the exe image.
@@ -16311,6 +16346,13 @@ static bool LoadLibsumatrapdf(bool showErrorDialog) {
     }
 
     // Keep this English-only: we may fail before translations / UI language load.
+#if defined(SOLOKPDF_PDFIUM)
+    TempStr msg = StartupDllError(err);
+    const WCHAR* heading = L"SolokPDF could not start";
+    const WCHAR* dismiss = L"Close";
+#else
+    const WCHAR* heading = L"Failed to load libsumatrapdf.dll";
+    const WCHAR* dismiss = L"Ok";
     TempStr msg;
     if (IsLibsumatrapdfAppControlError(err)) {
         msg = fmt(
@@ -16340,10 +16382,11 @@ Try:
 For more information see <a href="%s">Failed to load libsumatrapdf.dll</a>.)",
             (int)err, kFailedToLoadURL());
     }
+#endif
 
     TASKDIALOG_BUTTON buttons[2];
     buttons[0].nButtonID = IDOK;
-    buttons[0].pszButtonText = L"Ok";
+    buttons[0].pszButtonText = dismiss;
     buttons[1].nButtonID = kBtnIdLearnMore;
     buttons[1].pszButtonText = L"Learn more";
 
@@ -16354,7 +16397,7 @@ For more information see <a href="%s">Failed to load libsumatrapdf.dll</a>.)",
     }
     dialogConfig.cbSize = sizeof(TASKDIALOGCONFIG);
     dialogConfig.pszWindowTitle = L"" kAppName;
-    dialogConfig.pszMainInstruction = L"Failed to load libsumatrapdf.dll";
+    dialogConfig.pszMainInstruction = heading;
     dialogConfig.pszContent = CWStrTemp(msg);
     dialogConfig.nDefaultButton = IDOK;
     dialogConfig.dwFlags = flags;
@@ -16405,6 +16448,12 @@ static bool ForceRunningAsInstaller() {
         return false;
     }
 
+#if defined(SOLOKPDF_PDFIUM)
+    Str corruptedInstallation = StrL("SolokPDF.exe and libsumatrapdf.dll do not match.");
+    Str recovery = StrL("Extract the entire SolokPDF ZIP to a new writable folder.");
+    TempStr corruptedInstallationConsole = fmt("%s\n%s\n%s\n", corruptedInstallation, recovery, kFailedToLoadURL());
+    TempStr help = fmt("%s\n\n<a href=\"%s\">Learn more</a>", recovery, kFailedToLoadURL());
+#else
     Str corruptedInstallationConsole = StrL(R"(
 Looks like corrupted installation of SumatraPDF.
 
@@ -16412,13 +16461,14 @@ Learn more at https://www.sumatrapdfreader.org/docs/Corrupted-installation
 )");
     Str corruptedInstallation = StrL(R"(Looks like corrupted installation of SumatraPDF.
 )");
+#endif
     bool ok = RedirectIOToExistingConsole();
     if (ok) {
         // if we're launched from console, print help to consle window
         printf("%s", corruptedInstallationConsole.s);
     }
 
-    const auto* title = L"SumatraPDF installer";
+    const auto* title = L"" kAppName L" installer";
     TASKDIALOGCONFIG dialogConfig{};
 
     DWORD flags =
@@ -16429,8 +16479,12 @@ Learn more at https://www.sumatrapdfreader.org/docs/Corrupted-installation
     dialogConfig.cbSize = sizeof(TASKDIALOGCONFIG);
     dialogConfig.pszWindowTitle = title;
     dialogConfig.pszMainInstruction = CWStrTemp(corruptedInstallation);
+#if defined(SOLOKPDF_PDFIUM)
+    dialogConfig.pszContent = CWStrTemp(help);
+#else
     dialogConfig.pszContent =
         LR"(Learn more at <a href="https://www.sumatrapdfreader.org/docs/Corrupted-installation">www.sumatrapdfreader.org/docs/Corrupted-installation</a>.)";
+#endif
     dialogConfig.nDefaultButton = IDOK;
     dialogConfig.dwFlags = (TASKDIALOG_FLAGS)flags;
     dialogConfig.cxWidth = 0;
@@ -16466,12 +16520,17 @@ static Str kInstallerHelpTmpl() {
 
 static void ShowInstallerHelp() {
     // Note: translation services aren't initialized at this point, so English only
+#if defined(SOLOKPDF_PDFIUM)
+    Str url = StrL(kSolokManualUrl "Portable-use.md#install-instead");
+#else
+    Str url = StrL("https://www.sumatrapdfreader.org/docs/Installer-cmd-line-arguments");
+#endif
     TempStr msg = str::ReplaceTemp(kInstallerHelpTmpl(), StrL("${appName}"), StrL(kAppName));
 
     bool ok = RedirectIOToExistingConsole();
     if (ok) {
         // if we're launched from console, print help to consle window
-        printf("%s\n%s\n", msg.s, "See more at https://www.sumatrapdfreader.org/docs/Installer-cmd-line-arguments");
+        printf("%s\nSee more at %s\n", msg.s, url.s);
         return;
     }
 
@@ -16483,10 +16542,9 @@ static void ShowInstallerHelp() {
         flags |= TDF_RTL_LAYOUT;
     }
     dialogConfig.cbSize = sizeof(TASKDIALOGCONFIG);
-    dialogConfig.pszWindowTitle = L"SumatraPDF installer usage";
+    dialogConfig.pszWindowTitle = L"" kAppName L" installer usage";
     dialogConfig.pszMainInstruction = CWStrTemp(msg);
-    dialogConfig.pszContent =
-        LR"(<a href="https://www.sumatrapdfreader.org/docs/Installer-cmd-line-arguments">Read more on website</a>)";
+    dialogConfig.pszContent = CWStrTemp(fmt("<a href=\"%s\">Learn more</a>", url));
     dialogConfig.nDefaultButton = IDOK;
     dialogConfig.dwFlags = (TASKDIALOG_FLAGS)flags;
     dialogConfig.pfCallback = TaskdialogHandleLinkscallback;
@@ -17135,13 +17193,10 @@ static int MaybeRunMutool() {
             // Emit the message via raw WriteFile (CRT fwrite is what's broken
             // here) to the inherited stderr handle so it survives the bad pipe.
             if (WasLaunchedByPowershellWithPipeRedirect()) {
-                static Str msg = StrL(R"(SumatraPDF: command-line tools don't work when their output is redirected by
-PowerShell (e.g. `SumatraPDF.exe info file.pdf > out.txt` or `... | more`).
-PowerShell pipes a GUI app's output through a pipe that drops the data.
-
-Run the command from cmd.exe instead, e.g.:
-    cmd /c "SumatraPDF.exe info file.pdf > out.txt"
-)");
+                static Str msg = StrL(kAppName
+                                      " cannot redirect tool output through a PowerShell pipe.\n"
+                                      "Run this command from cmd.exe, for example:\n"
+                                      "    " kAppName ".exe info file.pdf > out.txt\n");
                 HANDLE hErr = GetStdHandle(STD_ERROR_HANDLE);
                 if (hErr && hErr != INVALID_HANDLE_VALUE) {
                     DWORD written = 0;
@@ -17277,7 +17332,11 @@ static void ShowCrashHandlerMessage() {
         log(StrL("ShowCrashHandlerMessage: res != IDCANCEL\n"));
         return;
     }
+#if defined(SOLOKPDF_PDFIUM)
+    const auto* url = kSolokRepoUrl "/issues";
+#else
     const auto* url = "https://www.sumatrapdfreader.org/docs/Submit-crash-report.html";
+#endif
     LaunchFileShell(Str(url), {}, StrL("open"));
 }
 
@@ -17763,7 +17822,7 @@ int APIENTRY WinMain(_In_ HINSTANCE /*hInstance*/, _In_opt_ HINSTANCE /*hPrevIns
             }
         };
         if (!HasEmbeddedLibsumatrapdf()) {
-            printExtractErr(StrL("this is not a SumatraPDF installer, -x option not available"));
+            printExtractErr(StrL("this is not a " kAppName " installer, -x option not available"));
             HandleRedirectedConsoleOnShutdown();
             return 1;
         }
