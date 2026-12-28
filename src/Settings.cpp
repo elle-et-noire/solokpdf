@@ -10,8 +10,11 @@
 #include "Settings.h"
 
 #if defined(SOLOKPDF_PDFIUM)
+constexpr const char* kSettingsFileHelp = "For documentation, see " kSolokManualUrl "Settings.md";
 constexpr bool kDefaultTocWrapText = true;
 #else
+constexpr const char* kSettingsFileHelp =
+    "For documentation, see https://www.sumatrapdfreader.org/settings/settings3-7.html";
 constexpr bool kDefaultTocWrapText = false;
 #endif
 
@@ -1048,8 +1051,7 @@ static const char* gEnumSettingsEngineeringDrawingEnhance[] = {"off", "auto", "o
 static const char* gEnumSettingsTranslateEngine[] = {
     "", "Google", "DeepL", "Grok Build", "Claude Code", "OpenAI Codex", "Antigravity", nullptr};
 static const FieldInfo gSettingsFields[] = {
-    {(size_t)-1, SettingType::Comment,
-     (intptr_t)"For documentation, see https://www.sumatrapdfreader.org/settings/settings3-7.html"},
+    {(size_t)-1, SettingType::Comment, (intptr_t)kSettingsFileHelp},
     {(size_t)-1, SettingType::Comment, 0},
     {offsetof(Settings, defaultDisplayMode), SettingType::String, (intptr_t)"automatic", false, false,
      gEnumSettingsDefaultDisplayMode, nullptr},

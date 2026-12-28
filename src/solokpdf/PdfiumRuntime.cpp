@@ -12,6 +12,8 @@ Mutex gPdfiumLock;
 PdfiumRuntime gPdfium;
 
 static constexpr int kPdfiumConfigVersion = 2;
+static constexpr char kPdfiumRecovery[] =
+    "To restore PDFium, extract the entire SolokPDF ZIP to a new writable folder and run SolokPDF.exe there.";
 
 Str PdfiumVersion() {
     return StrL(SOLOKPDF_PDFIUM_VERSION);
@@ -31,17 +33,17 @@ bool PdfiumRuntime::Acquire(TempStr* error) {
         module = LoadLibraryExW(dllPath, nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
         if (!module) {
             DWORD code = GetLastError();
-            *error = fmt("Cannot load PDFium DLL '%s' (Windows error %lu). Run bun cmd/solok-build.ts.",
-                         ToUtf8Temp(WStr(dllPath)), code);
+            *error = fmt("Cannot load PDFium DLL '%s' (Windows error %lu).\n%s", ToUtf8Temp(WStr(dllPath)), code,
+                         StrL(kPdfiumRecovery));
             return false;
         }
-#define LOAD_PDFIUM(name)                                                     \
-    name = reinterpret_cast<decltype(name)>(GetProcAddress(module, #name));   \
-    if (!name) {                                                              \
-        *error = fmt("PDFium DLL is incompatible: missing %s.", StrL(#name)); \
-        FreeLibrary(module);                                                  \
-        module = nullptr;                                                     \
-        return false;                                                         \
+#define LOAD_PDFIUM(name)                                                                              \
+    name = reinterpret_cast<decltype(name)>(GetProcAddress(module, #name));                            \
+    if (!name) {                                                                                       \
+        *error = fmt("Incompatible pdfium.dll (missing %s).\n%s", StrL(#name), StrL(kPdfiumRecovery)); \
+        FreeLibrary(module);                                                                           \
+        module = nullptr;                                                                              \
+        return false;                                                                                  \
     }
         PDFIUM_API(LOAD_PDFIUM)
 #undef LOAD_PDFIUM

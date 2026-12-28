@@ -3313,10 +3313,13 @@ void RestrictedUseListBox::OnRestrictedMouseDown(VirtMouseEvent* ev) {
 }
 
 void RestrictedUseWnd::UpdateButtons() {
-    saveLayout->SetVisibility(RestrictedUseConfigChanged(config) ? Visibility::Visible : Visibility::Collapse);
+    bool changed = RestrictedUseConfigChanged(config);
+    saveLayout->SetVisibility(changed ? Visibility::Visible : Visibility::Collapse);
+    btnSave->SetIsVisible(changed);
     deleteLayout->SetVisibility(config.fileExists ? Visibility::Visible : Visibility::Collapse);
     if (vroot) {
-        vroot->RequestLayout();
+        DoLayout();
+        HwndInvalidate(hwnd);
     }
 }
 

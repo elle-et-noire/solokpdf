@@ -19,6 +19,9 @@ extern Str currentVersion; // e.g. "3.2.1138"
 extern Str gitCommidId;
 
 #if defined(SOLOKPDF_PDFIUM)
+#define kSolokRepoUrl "https://github.com/elle-et-noire/solokpdf"
+#define kSolokBlobUrl kSolokRepoUrl "/blob/solokpdf-dev/"
+#define kSolokManualUrl kSolokBlobUrl "docs/solokpdf/manual/"
 constexpr const char* kExeName = "SolokPDF.exe";
 constexpr bool kUseSystemPrintDialog = true;
 constexpr bool kHasChatVimEditing = true;

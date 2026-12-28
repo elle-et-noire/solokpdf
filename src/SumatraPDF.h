@@ -20,11 +20,6 @@ constexpr int kFrameResizeHitTest = 5;
 extern bool gRedrawLog;
 
 constexpr const char* kWebsiteURL = "https://www.sumatrapdfreader.org/";
-#if defined(SOLOKPDF_PDFIUM)
-#define kSolokRepoUrl "https://github.com/elle-et-noire/solokpdf"
-#define kSolokBlobUrl kSolokRepoUrl "/blob/solokpdf-dev/"
-#define kSolokManualUrl kSolokBlobUrl "docs/solokpdf/manual/"
-#endif
 constexpr const char* kManualURL = "https://www.sumatrapdfreader.org/manual";
 constexpr const char* kContributeTranslationsURL = "https://www.sumatrapdfreader.org/docs/Contribute-translation";
 
@@ -395,7 +390,13 @@ TempStr PageInfoOverlayResultTemp(Str pathTwoPages, Str pathOnePage, int* exitCo
 TempStr WindowStateDuringLoadResultTemp(int* exitCodeOut = nullptr);
 TempStr SaveFileAsResultTemp(Str dstPath, int* exitCodeOut);
 TempStr RenameFileResultTemp(Str dstPath, int* exitCodeOut);
-void ShowErrorLoadingNotification(MainWindow* win, Str path, bool noSavePrefs, bool showWin = true);
+
+enum class LoadFailure {
+    Unknown,
+    PasswordRequired
+};
+void ShowErrorLoadingNotification(MainWindow* win, Str path, bool noSavePrefs, bool showWin = true,
+                                  LoadFailure failure = LoadFailure::Unknown);
 void ShowFileInFolder(MainWindow* win, Str path);
 void SmartZoom(MainWindow* win, float factor, Point* pt, bool smartZoom);
 TempStr GetSumatraDataDirTemp();

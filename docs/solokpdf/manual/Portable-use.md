@@ -5,7 +5,7 @@ SolokPDF runs from a folder without installing. It keeps its settings apart from
 **Extract the ZIP to a writable folder and run `SolokPDF.exe`.** At a glance:
 
 - **Run:** keep the DLLs beside `SolokPDF.exe`.
-- **Settings:** `SolokPDF-settings.txt`, next to the exe when it runs from outside Program Files.
+- **Settings:** [Find your settings](#find-your-settings) if `SolokPDF-settings.txt` isn't next to the EXE.
 - **Separate from SumatraPDF:** its own settings, data folder and window names.
 - **Updates:** SolokPDF doesn't check for or install updates.
 
@@ -19,6 +19,8 @@ For the Windows x64 ZIP, open the [SolokPDF CI runs](https://github.com/elle-et-
 
 ## Startup errors
 
+If SolokPDF starts but reports a problem with `pdfium.dll`, see [If PDFium is unavailable](PDFium-and-MuPDF.md#if-pdfium-is-unavailable).
+
 If SolokPDF cannot load `libsumatrapdf.dll`, note the error code. This DLL is part of SolokPDF.
 
 - **Access denied (5).** Check that your account can read the files and run programs in the folder. Check Windows Security for a blocked file.
@@ -28,9 +30,9 @@ If SolokPDF cannot load `libsumatrapdf.dll`, note the error code. This DLL is pa
 
 ## Find your settings
 
-- Outside Program Files, SolokPDF is portable: `SolokPDF-settings.txt` and its data sit next to `SolokPDF.exe`. If that folder isn't writable, they go to `%LOCALAPPDATA%\SolokPDF`.
-- In Program Files, they are in `%LOCALAPPDATA%\SolokPDF`.
-- `-appdata <folder>` puts them anywhere; see [Command-line arguments](Command-line-arguments.md).
+- The portable app saves `SolokPDF-settings.txt` and its data beside `SolokPDF.exe` when the folder is writable.
+- Installed copies, copies in Program Files and copies in read-only folders use `%LOCALAPPDATA%\SolokPDF`.
+- [`-appdata <folder>`](Command-line-arguments.md) overrides these locations.
 
 **Settings → Open Settings File** opens the file.
 

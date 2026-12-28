@@ -414,6 +414,14 @@ bool IsSupportedFileType(FileType kind, bool enableEngineEbooks) {
            kind == FileType::PalmDoc || kind == FileType::HTML || kind == FileType::Txt;
 }
 
+#if defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
+static void ReportPdfiumFallback(EngineBase* engine, Str error) {
+    if (engine) {
+        engine->AppendError(fmt("Using MuPDF fallback. You can keep reading.\n%s", error));
+    }
+}
+#endif
+
 static EngineBase* CreatePdfFromData(Str data, Str nameHint, PasswordUI* pwdUI) {
 #if defined(SOLOKPDF_PDFIUM) && !defined(SUMATRA_NG)
     if (PdfiumRequested()) {
@@ -424,9 +432,7 @@ static EngineBase* CreatePdfFromData(Str data, Str nameHint, PasswordUI* pwdUI) 
             return engine;
         }
         engine = CreateEngineMupdfFromData(data, nameHint, pwdUI);
-        if (engine) {
-            engine->AppendError(fmt("%s Using MuPDF fallback.", error));
-        }
+        ReportPdfiumFallback(engine, error);
         return engine;
     }
 #endif
@@ -449,9 +455,7 @@ static EngineBase* CreateEngineForKind(FileType kind, FileType contentHintKind, 
             return engine;
         }
         engine = CreateEngineMupdfFromFile(path, kind, dpi, pwdUI);
-        if (engine) {
-            engine->AppendError(fmt("%s Using MuPDF fallback.", error));
-        }
+        ReportPdfiumFallback(engine, error);
         return engine;
     }
 #endif

@@ -4,6 +4,7 @@
 #include "base/Base.h"
 #include "base/File.h"
 #include "base/SquareTreeParser.h"
+#include "Version.h"
 #include "RestrictedUseConfig.h"
 
 static const char* kRestrictedUseNames[] = {
@@ -109,7 +110,7 @@ bool RestrictedUseConfigChanged(const RestrictedUseConfig& cfg) {
 
 TempStr SerializeRestrictedUseConfigTemp(const RestrictedUseConfig& cfg) {
     str::Builder b;
-    b.Append(StrL("; SumatraPDF restricted-use configuration.\n"));
+    b.Append(StrL("; " kAppName " restricted-use configuration.\n"));
     b.Append(StrL("; Missing policies default to 0 (disabled).\n\n[Policies]\n"));
     for (int i = 0; i < RestrictedUseFeatureCount(); i++) {
         b.Append(fmt("%s = %d\n", RestrictedUseFeatureName(i), cfg.items[i].enabled ? 1 : 0));

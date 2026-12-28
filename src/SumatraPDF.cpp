@@ -624,6 +624,7 @@ class HwndPasswordUI : public PasswordUI {
   public:
     explicit HwndPasswordUI(HWND hwnd) : hwnd(hwnd), pwdIdx(0) {}
 
+    LoadFailure failure = LoadFailure::Unknown;
     Str GetPassword(Str path, u8* fileDigest, u8 decryptionKeyOut[32], bool* saveKey) override;
     bool ConfirmCaj2pdfDownload() override;
 };
@@ -740,7 +741,13 @@ Str HwndPasswordUI::GetPassword(Str path, u8* fileDigest, u8 decryptionKeyOut[32
     // remembering the password requires saving per-document state
     bool canRememberPwd = fileDigest && SettingsRememberOpenedFiles() && gSettings->rememberStatePerDocument;
     bool* rememberPwd = canRememberPwd ? saveKey : nullptr;
-    return ShowGetPasswordDialog(hwnd, path, rememberPwd, &gShowPassword);
+    Str password = ShowGetPasswordDialog(hwnd, path, rememberPwd, &gShowPassword);
+#if defined(SOLOKPDF_PDFIUM)
+    if (len(password) == 0) {
+        failure = LoadFailure::PasswordRequired;
+    }
+#endif
+    return password;
 }
 
 // a PDF a dialog reads pages from (Merge PDF); asks for its password like opening it in a tab
@@ -2059,7 +2066,7 @@ static void FinishPendingDocumentRelayout(MainWindow* win) {
 // meaning of the internal values of LoadArgs:
 // isNewWindow : if true then 'win' refers to a newly created window that needs
 //   to be resized and placed
-static void SetTabLoadError(WindowTab* tab, Str path);
+static void SetTabLoadError(WindowTab* tab, Str path, LoadFailure failure = LoadFailure::Unknown);
 
 static void MaybeShowTemporaryFileNotification(MainWindow* win, WindowTab* tab);
 static void MaybeShowSignatureStatus(MainWindow* win, WindowTab* tab);
@@ -3568,12 +3575,11 @@ static void MarkFileOpenedOk(Str path) {
     }
 }
 
-// Why a document failed to load. "Error loading foo.pdf" on its own leaves the
-// user guessing, and the three cases they can actually do something about -
-// the file is gone, they may not read it, another program has it locked - are
-// cheap to tell apart by trying to open it the way the engines do. Anything
-// that opens but doesn't load is a format we don't handle or a damaged file.
-static TempStr FileLoadErrorReasonTemp(Str path) {
+// Keep the known reason before probing for missing, inaccessible or locked files.
+static TempStr FileLoadErrorReasonTemp(Str path, LoadFailure failure) {
+    if (failure == LoadFailure::PasswordRequired) {
+        return StrL("A password is required to open this document.");
+    }
     if (!file::Exists(path)) {
         return str::DupTemp(Tr("The file does not exist"));
     }
@@ -3604,7 +3610,7 @@ static TempStr FileLoadErrorReasonTemp(Str path) {
 }
 
 // remember why, so the canvas can show it next to "Error loading <file>"
-static void SetTabLoadError(WindowTab* tab, Str path) {
+static void SetTabLoadError(WindowTab* tab, Str path, LoadFailure failure) {
     // also remember the file itself: next/prev in folder skips files that
     // failed, so it doesn't stop on the same broken file over and over (#5917).
     // Loads that never got a tab are marked in LoadDocument()
@@ -3614,7 +3620,7 @@ static void SetTabLoadError(WindowTab* tab, Str path) {
     }
     tab->loadState = WindowTab::LoadState::Error;
     str::Free(tab->loadErrorReason);
-    tab->loadErrorReason = str::Dup(FileLoadErrorReasonTemp(path));
+    tab->loadErrorReason = str::Dup(FileLoadErrorReasonTemp(path, failure));
     logf("SetTabLoadError: '%s': %s\n", path, tab->loadErrorReason);
     // the tab title paints in red while in error state
     UpdateTabIsError(tab);
@@ -3646,7 +3652,7 @@ static void ShowFileNotFound(MainWindow* win, Str path, bool noSavePrefs, bool s
 // once replaced one notification with the next (issue #3595). Give the failure a
 // tab instead: the canvas paints the error screen for a tab that has a path and
 // no controller, and the file keeps a place in the UI to act on.
-static void ShowLoadErrorInTab(MainWindow* win, LoadArgs* args, Str path) {
+static void ShowLoadErrorInTab(MainWindow* win, LoadArgs* args, Str path, LoadFailure failure) {
     WindowTab* tab = args->targetTab;
     if (!tab && args->forceReuse) {
         // reload / replace of the current document: the error belongs in its tab
@@ -3669,7 +3675,7 @@ static void ShowLoadErrorInTab(MainWindow* win, LoadArgs* args, Str path) {
         tab->SetDisplayName(args->DisplayName());
         // Must be set before LoadModelIntoTab(), which would otherwise try to
         // load the unsupported file all over again.
-        SetTabLoadError(tab, path);
+        SetTabLoadError(tab, path, failure);
         AddTabToWindow(win, tab);
         // Programmatic tab selection above sends no selection notification.
         // Synchronize the shared document UI explicitly so the previous tab's
@@ -3679,11 +3685,11 @@ static void ShowLoadErrorInTab(MainWindow* win, LoadArgs* args, Str path) {
     }
     if (!tab) {
         // nowhere to put it (plugin mode has no tabs)
-        ShowErrorLoadingNotification(win, path, args->noSavePrefs, args->showWin);
+        ShowErrorLoadingNotification(win, path, args->noSavePrefs, args->showWin, failure);
         return;
     }
     if (!isNewTab) {
-        SetTabLoadError(tab, path);
+        SetTabLoadError(tab, path, failure);
     }
     if (IsCurrentTab(win, tab)) {
         // a failed load into a background tab must not clobber win->ctrl,
@@ -3698,11 +3704,11 @@ static void ShowLoadErrorInTab(MainWindow* win, LoadArgs* args, Str path) {
     LoadDocumentMarkNotExist(win, path, args->noSavePrefs, args->showWin);
 }
 
-void ShowErrorLoadingNotification(MainWindow* win, Str path, bool noSavePrefs, bool showWin) {
+void ShowErrorLoadingNotification(MainWindow* win, Str path, bool noSavePrefs, bool showWin, LoadFailure failure) {
     // Same translation as Canvas OnPaintError ("Error loading %s").
     NotificationCreateArgs nargs;
     nargs.win = win;
-    nargs.msg = fmt("%s: %s", fmt(Tr("Error loading %s").s, path), FileLoadErrorReasonTemp(path));
+    nargs.msg = fmt("%s: %s", fmt(Tr("Error loading %s").s, path), FileLoadErrorReasonTemp(path, failure));
     // `path` is attacker-controlled, so the message must not be parsed as tip
     // markup: a "[x](CmdExec ...)" in it would become a clickable command link
     nargs.plainText = true;
@@ -3928,6 +3934,7 @@ static MainWindow* MaybeCreateWindowForFileLoad(LoadArgs* args) {
 
 struct LoadDocumentAsyncData {
     LoadArgs* args = nullptr;
+    LoadFailure failure = LoadFailure::Unknown;
     // copy of the document's FileStates -> EBookUI block, taken on the UI
     // thread because the load thread can't walk the file history (#4600)
     FileEBookUI* fileEBookUI = nullptr;
@@ -4145,7 +4152,7 @@ static void LoadDocumentAsyncFinish(LoadDocumentAsyncData* d) {
         args->targetTab->loadCopyBytesTotal = 0;
     }
     if (!args->ctrl) {
-        ShowLoadErrorInTab(win, args, path);
+        ShowLoadErrorInTab(win, args, path, d->failure);
         // re-sync win->ctrl with current tab after ShowErrorLoadingNotification
         // which can pump messages and change tab selection
         WindowTab* currTab = win->CurrentTab();
@@ -4239,6 +4246,7 @@ static void LoadDocumentAsync(LoadDocumentAsyncData* d) {
     bool chmInFixedUI = gSettings->chmUI.useFixedPageUI;
     if (!engine) {
         engine = CreateEngineFromFile(path, &pwdUI, chmInFixedUI);
+        d->failure = pwdUI.failure;
     }
     if (engine && engine->pageCount <= 0) {
         // same guard as CreateControllerForEngineOrFile
@@ -4485,7 +4493,7 @@ static void StartLoadDocument(LoadArgs* argsIn, LoadPathCheck check) {
                 return;
             }
             if (!args->ctrl) {
-                ShowLoadErrorInTab(win, args, path);
+                ShowLoadErrorInTab(win, args, path, pwdUI.failure);
                 // re-sync win->ctrl with current tab after ShowErrorLoadingNotification
                 // which can pump messages and change tab selection
                 WindowTab* currTab = win->CurrentTab();
@@ -4751,7 +4759,7 @@ MainWindow* LoadDocument(LoadArgs* args) {
             if (!HwndIsVisible(win->hwndFrame)) {
                 ShowMainWindow(win, gSettings->windowState);
             }
-            ShowLoadErrorInTab(win, args, path);
+            ShowLoadErrorInTab(win, args, path, pwdUI.failure);
             // re-sync win->ctrl with current tab: the above can pump messages
             // and change tab selection
             WindowTab* currTab = win->CurrentTab();

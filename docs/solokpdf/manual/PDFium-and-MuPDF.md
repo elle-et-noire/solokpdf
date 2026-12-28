@@ -2,12 +2,20 @@
 
 SolokPDF draws PDFs with PDFium, the engine of Chrome's PDF viewer, for its text appearance. SumatraPDF's engine, MuPDF, stays as the fallback and as the editor behind annotations and the PDF tools. Other formats keep the engines SumatraPDF uses.
 
-**You don't need to choose: PDFs open in PDFium and fall back to MuPDF when PDFium can't open them.** At a glance:
+**SolokPDF chooses the engine automatically.**
 
 - **Viewing PDFs:** PDFium draws pages, text, search, selection, links and thumbnails.
 - **Editing PDFs:** annotations, forms, signatures, redaction, document JavaScript and the PDF tools load MuPDF for the same file, only when you use them.
-- **Fallback:** a PDF PDFium can't open opens in MuPDF and says why.
+- **Fallback:** if PDFium is unavailable or can't handle the file, SolokPDF tries MuPDF. Canceling a password prompt stops the open attempt.
 - **Other formats:** EPUB, XPS, DjVu, comics, images and the rest use their usual engines.
+
+## If PDFium is unavailable
+
+If the PDF opens in MuPDF, you can keep reading. Use **Show Errors…** in the command palette to see why SolokPDF switched engines.
+
+If `pdfium.dll` is missing or incompatible, extract the entire SolokPDF ZIP to a new writable folder and run `SolokPDF.exe` there. Keep the DLLs from the same ZIP together.
+
+If `libsumatrapdf.dll` fails to load, SolokPDF cannot start. See [Startup errors](Portable-use.md#startup-errors).
 
 ## What PDFium opens
 

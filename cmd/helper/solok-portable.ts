@@ -82,10 +82,16 @@ async function portableReadme(): Promise<string> {
 
 Extract the entire ZIP to a writable folder, then run SolokPDF.exe.
 Press Ctrl+O to open a document. Keep the extracted DLLs beside SolokPDF.exe.
-Outside Program Files, portable settings are saved in the same folder as
-SolokPDF-settings.txt.
 
-PDFs use PDFium by default and fall back to MuPDF when PDFium cannot open them.
+The portable app saves SolokPDF-settings.txt beside SolokPDF.exe when it can
+write there. In Program Files or a read-only folder, it uses
+%LOCALAPPDATA%\\SolokPDF. Use -appdata <folder> to choose another location.
+
+PDFs normally open in PDFium. If PDFium is unavailable, SolokPDF tries MuPDF.
+Canceling a password prompt stops the open attempt.
+If pdfium.dll is missing or incompatible, extract the entire ZIP to a new
+writable folder and run SolokPDF.exe there.
+
 XFA editing and GoToE links are unsupported. Upstream binary updates are disabled.
 Installer behavior is unvalidated.
 
