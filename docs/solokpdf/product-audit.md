@@ -68,6 +68,12 @@
 | C2 · P3 | **実装**。[診断情報](../../src/SumatraPDF.cpp#L17311) はコミット ID があると上流リポジトリの URL を組み立てる。                                                                                                                                                                                                    | SolokPDF のコミットへ到達できることを確認。                                                                                                                    |
 | E3 · P3 | **実装**。[一時アンインストーラー](../../src/shared/InstallerUtil_win.cpp#L558-L570) と [ログ](../../src/shared/InstallerUtil_win.cpp#L361) に上流と同じ名前が残る。衝突は未確認。                                                                                                                                 | 両製品の導入・削除を別々に行い、一時ファイルの使用先とログの帰属を確認。                                                                                       |
 
+### A1・F1・B2 の追試（2026-12-29）
+
+- **A1**。Debug 版でプリンター一覧とフォント一覧を開き、タイトルがそれぞれ `SolokPDF - Printers`、`SolokPDF - Fonts` になることを確認した。
+- **F1**。パレットと[コマンド一覧](manual/Commands.md)で `built-in file picker` と `Windows file picker` を使い分けた。パレットの 3 項目は既存のコマンド ID に一致した。SolokPDF の File メニューは従来どおり `Open...` を表示し、`FilePicker = sumatrapdf` で内蔵の選択画面が開いた。
+- **B2**。合成 PDF とローカルサーバーで、50 MiB を 1 バイト超えるとアップロード・ダウンロードの要求を出さず、SolokPDF の上限を示すことを確認した。一覧で上限を超えた行は `(over limit)` で区別できる。一覧のサイズが 50 MiB でも実際の応答が上限を超えれば停止した。続く 50 MiB ちょうどのダウンロードでは全バイトを保存し、前のエラーが消えた。
+
 ### 維持するもの
 
 - [メインアイコン](../../src/SumatraPDF.rc#L79-L81) と [GitHub への表示名](../../src/shared/Commands.cpp#L544)・[遷移先](../../src/SumatraPDF.cpp#L12564) は SolokPDF 用。翻訳協力と更新コマンドは非表示を確認。[英語 UI の方針](adr/017-use-english-ui.md) を維持する。

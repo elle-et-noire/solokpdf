@@ -47,11 +47,11 @@ MenuDef menuDefFileOpen[] = {
         CmdOpenFile,
     },
     {
-        TrN("Open using &Windows File Picker..."),
+        TrN("Open using &Windows file picker..."),
         CmdOpenFileWithOSFilePicker,
     },
     {
-        TrN("Open using &SumatraPDF File Picker..."),
+        TrN("Open u&sing built-in file picker..."),
         CmdOpenFileWithSumatraFilePicker,
     },
     {
@@ -59,7 +59,7 @@ MenuDef menuDefFileOpen[] = {
         CmdOpenFromURL,
     },
     {
-        TrN("Use SumatraPDF File Picker"),
+        TrN("Use built-in file picker"),
         CmdToggleFilePicker,
     },
     {

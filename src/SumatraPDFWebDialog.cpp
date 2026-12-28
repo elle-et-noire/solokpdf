@@ -26,6 +26,7 @@
 #include "AIChatTypes.h"
 #include "WindowTab.h"
 #include "Theme.h"
+#include "Version.h"
 #include "SumatraConfig.h"
 #include "SumatraPDF.h"
 #include "Translations.h"
@@ -40,7 +41,8 @@ constexpr DWORD kHttpStatusUnauthorized = 401;
 
 // Desktop cap. The website still accepts 200 MiB; refusing here keeps a transfer
 // inside the server's existing timeouts. Exactly 50 MiB is allowed.
-constexpr i64 kOnlineMaxBytes = (i64)50 << 20;
+constexpr int kOnlineMaxMiB = 50;
+constexpr i64 kOnlineMaxBytes = (i64)kOnlineMaxMiB << 20;
 constexpr int kOnlineFileLines = 6;
 
 // 0: nothing in flight. A finished request whose id does not match is dropped.
@@ -67,6 +69,14 @@ enum class OnlineJob : int {
     Upload,
     Download,
 };
+
+static TempStr FileSizeLimitTemp(OnlineJob job) {
+    if (job == OnlineJob::Download) {
+        return fmt(Tr("File too large. %s allows downloads up to %d MiB.").s, StrL(kAppName), kOnlineMaxMiB);
+    }
+    return fmt(Tr("File too large. %s allows uploads up to %d MiB. The website allows 200 MiB.").s, StrL(kAppName),
+               kOnlineMaxMiB);
+}
 
 struct OnlineListedFile {
     Str name;
@@ -351,7 +361,13 @@ void SumatraPDFWebWnd::DrawFileRow(VirtListBox::DrawItemEvent* ev) {
     Str name = ev->listBox->model ? ev->listBox->model->Item(ev->itemIndex) : Str{};
     Str meta;
     if (ev->itemIndex >= 0 && ev->itemIndex < len(fileSizes)) {
-        meta = str::FormatSizeShortTemp(fileSizes[ev->itemIndex]);
+        static const Str units[] = {StrL("GiB"), StrL("MiB"), StrL("KiB")};
+        i64 size = fileSizes[ev->itemIndex];
+        meta = str::FormatSizeShortTemp(size, units);
+        // A file just over the limit can still round to 50.00 MiB.
+        if (size > kOnlineMaxBytes) {
+            meta = fmt(Tr("%s (over limit)").s, meta);
+        }
     }
     DrawDlgListItem(ev->listBox, ev->gfx, ev->itemRect, ev->selected, name, meta);
 }
@@ -599,6 +615,9 @@ static void OnlineJobThread(OnlineJobReq* req) {
 }
 
 void SumatraPDFWebWnd::StartJob(OnlineJobReq* req) {
+    if (req->job != OnlineJob::List) {
+        SetStatus({});
+    }
     inFlight = true;
     reqId = ++gOnlineReqSeq;
     req->id = reqId;
@@ -634,13 +653,7 @@ bool SumatraPDFWebWnd::ShowTransportError(OnlineJobResult* res) {
         if (res->status >= 100 && res->status < 600) {
             lastHttpStatus = res->status;
         }
-        if (res->job == OnlineJob::Download) {
-            SetStatus(Tr("This file is over 50 MiB. SumatraPDF will not download it."));
-        } else {
-            SetStatus(
-                Tr("This file is over 50 MiB. SumatraPDF will not upload it. The website still accepts files up to 200 "
-                   "MiB."));
-        }
+        SetStatus(FileSizeLimitTemp(res->job));
         return true;
     }
     if (res->status == kHttpStatusUnauthorized) {
@@ -825,8 +838,7 @@ void SumatraPDFWebWnd::BeginUpload(Str localPath) {
         return;
     }
     if (sz > kOnlineMaxBytes) {
-        SetStatus(Tr(
-            "This file is over 50 MiB. SumatraPDF will not upload it. The website still accepts files up to 200 MiB."));
+        SetStatus(FileSizeLimitTemp(OnlineJob::Upload));
         return;
     }
 
@@ -894,7 +906,7 @@ void SumatraPDFWebWnd::OnOpen(VirtMouseEvent*) {
     }
     Str name = fileModel->Item(sel);
     if (fileSizes[sel] > kOnlineMaxBytes) {
-        SetStatus(Tr("This file is over 50 MiB. SumatraPDF will not download it."));
+        SetStatus(FileSizeLimitTemp(OnlineJob::Download));
         return;
     }
     if (!ValidUploadName(name)) {

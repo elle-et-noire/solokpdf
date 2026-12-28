@@ -10440,7 +10440,7 @@ static void ListPrintersShowResult(ListPrintersResult* d) {
 
     RemoveNotificationsForGroup(parent, kNotifActionResponse);
     // ShowTextInWindow copies text into the edit control before returning.
-    ShowTextInWindow(StrL("SumatraPDF - Printers"), text);
+    ShowTextInWindow(StrL(kAppName " - Printers"), text);
     str::Free(text);
 }
 
@@ -11747,7 +11747,7 @@ static LRESULT FrameOnCommand(MainWindow* win, HWND hwnd, UINT msg, WPARAM wp, L
             break;
 
         case CmdDebugShowDownloadedFonts:
-            ShowTextInWindow(StrL("SumatraPDF - Fonts"), DownloadedFontsReportTemp());
+            ShowTextInWindow(StrL(kAppName " - Fonts"), DownloadedFontsReportTemp());
             break;
 
         case CmdScreenshot:
