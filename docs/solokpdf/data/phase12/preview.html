@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SolokPDF の検索欄と最初の一致</title>
+    <style>
+      body {
+        max-width: 1370px;
+        margin: 2rem auto;
+        padding: 0 1rem;
+        background: #f2f5f6;
+        color: #142f3c;
+        font:
+          1rem/1.65 system-ui,
+          sans-serif;
+      }
+      h1 {
+        font-size: 1.5rem;
+      }
+      input {
+        accent-color: #114e60;
+      }
+      label {
+        cursor: pointer;
+      }
+      main {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 500px), 1fr));
+        gap: 1.5rem;
+        margin-top: 1rem;
+      }
+      figure {
+        margin: 0;
+        max-width: 673px;
+      }
+      figcaption {
+        margin-bottom: 0.5rem;
+      }
+      .frame {
+        position: relative;
+        width: calc(100% * 660 / 673);
+      }
+      img {
+        display: block;
+        width: 100%;
+      }
+      .bar {
+        position: absolute;
+        left: calc(100% * 10 / 660);
+        top: calc(100% * 682 / 760);
+        width: calc(100% * 640 / 660);
+      }
+      .before .bar {
+        left: calc(100% * 9 / 660);
+        top: calc(100% * 107 / 760);
+        width: calc(100% * 664 / 660);
+      }
+      input:not(:checked) ~ main .bar {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>検索欄と最初の一致</h1>
+    <p>
+      1 ページ目の右上にある「Estuary」を検索。窓は 660 × 760 px、表示倍率は 150% です。
+      本体と検索欄を別々に撮影し、実測した位置に重ねています。
+    </p>
+    <input type="checkbox" id="show" checked />
+    <label for="show">両方の画面に検索欄を重ねる</label>
+    <main>
+      <figure class="before">
+        <figcaption><strong>Phase 6</strong>　検索欄が一致箇所を覆い、右へ 13 px はみ出す</figcaption>
+        <div class="frame">
+          <img src="../phase6/Light-150-660-hit.png" alt="右上の Estuary に一致した本文" />
+          <img class="bar" src="../phase6/Light-150-660-bar.png" alt="一致箇所の上にある検索欄" />
+        </div>
+      </figure>
+      <figure>
+        <figcaption><strong>Phase 12</strong>　検索欄が下に移り、一致箇所が見える</figcaption>
+        <div class="frame">
+          <img src="Light-150-660-hit.png" alt="右上の Estuary に一致した本文" />
+          <img class="bar" src="Light-150-660-bar.png" alt="本文の下端に収まった検索欄" />
+        </div>
+      </figure>
+    </main>
+  </body>
+</html>

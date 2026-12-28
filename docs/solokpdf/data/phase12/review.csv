@@ -1,0 +1,11 @@
+theme,dpiPct,width,height,canvasW,canvasH,phase6CanvasArea,canvasArea,canvasPct,pageAfterNext,tabIndices,unselected,first,second,findX,findY,findW,findH,hitX,hitY,hitW,hitH,phase6OverlapPct,overlapPct,annotations,addedTotal,reopenedTotal,chatPosition,withChatCanvasW,withChatCanvasH,canvasRetainedPct,chatOverlapPx,inputInside,settingsInside,vimKeys,allBoundsRestored
+Dark,100,1280,900,1260,819,1031940,1031940,89.6,2,0>1,0 / 2,1 / 2,2 / 2,748,844,445,42,725,83,50,20,54,0,3,4,4,right,783,819,62.1,0,true,true,off>on>off,true
+Dark,100,660,760,640,679,434560,434560,86.6,2,0>1,0 / 2,1 / 2,2 / 2,128,704,445,42,398,81,43,17,100,0,3,4,4,right,480,679,75,0,true,true,off>on>off,true
+Dark,125,960,855,940,758,712520,712520,86.8,2,0>1,0 / 2,1 / 2,2 / 2,299,787,553,53,555,99,47,19,100,0,3,4,4,right,600,758,63.8,0,true,true,off>on>off,true
+Dark,150,1280,900,1260,789,994140,994140,86.3,2,0>1,0 / 2,1 / 2,2 / 2,492,822,664,62,712,110,54,26,100,0,3,4,4,right,783,789,62.1,0,true,true,off>on>off,true
+Dark,150,660,760,640,649,415360,415360,82.8,2,0>1,0 / 2,1 / 2,2 / 2,10,682,640,62,385,108,46,23,100,0,3,4,4,bottom,640,262,40.4,0,true,true,off>on>off,true
+Light,100,1280,900,1260,819,1031940,1031940,89.6,2,0>1,0 / 2,1 / 2,2 / 2,748,844,445,42,726,84,48,18,54.2,0,3,4,4,right,783,819,62.1,0,true,true,off>on>off,true
+Light,100,660,760,640,679,434560,434560,86.6,2,0>1,0 / 2,1 / 2,2 / 2,128,704,445,42,399,82,42,15,100,0,3,4,4,right,480,679,75,0,true,true,off>on>off,true
+Light,125,960,855,940,758,712520,712520,86.8,2,0>1,0 / 2,1 / 2,2 / 2,299,787,553,53,556,100,46,17,100,0,3,4,4,right,600,758,63.8,0,true,true,off>on>off,true
+Light,150,1280,900,1260,789,994140,994140,86.3,2,0>1,0 / 2,1 / 2,2 / 2,492,822,664,62,714,112,52,22,100,0,3,4,4,right,783,789,62.1,0,true,true,off>on>off,true
+Light,150,660,760,640,649,415360,415360,82.8,2,0>1,0 / 2,1 / 2,2 / 2,10,682,640,62,387,110,44,19,100,0,3,4,4,bottom,640,262,40.4,0,true,true,off>on>off,true

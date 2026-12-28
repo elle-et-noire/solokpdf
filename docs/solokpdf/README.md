@@ -38,6 +38,7 @@ The [Phase 5A measurements](performance-5a.md) cover startup, reading latency an
 [Phase 5D](performance-5d.md) separates UI waits from highlight latency when navigating or changing the query during counting.
 [Phase 5E](performance-5e.md) compares short Japanese and alphanumeric queries, CPU time and searches during IME conversion.
 [Phase 6](ui-audit-6.md) checks the reader, Find and annotation controls at five window sizes and display scales in both themes.
+[Phase 12](ui-audit-12.md) reviews six workflows and compares the reading area and search results with Phase 6.
 
 Current behavior and its limits are in [features.md](features.md) and
 [limitations.md](limitations.md). The last upstream merge incorporated
