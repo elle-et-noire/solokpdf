@@ -1,0 +1,22 @@
+group,unit,planned,executed,decided,pass,defect,review,blocked,pending,excluded,remaining,resume
+before,case,12,12,12,8,4,0,0,0,0,,-
+baseline,case,12,12,12,12,0,0,0,0,0,,-
+swap,case,12,12,12,12,0,0,0,0,0,,-
+matrix,case,35,35,35,35,0,0,0,0,0,,-
+matrixswap,case,35,35,35,35,0,0,0,0,0,,-
+pairs,case,96,96,96,96,0,0,0,0,0,,-
+move,case,42,42,42,42,0,0,0,0,0,,-
+hide,case,56,56,56,46,10,0,0,0,0,,-
+show,case,36,36,36,36,0,0,0,0,0,,-
+cross,case,44,44,42,26,16,2,0,0,0,cross-011 cross-033,see findings
+web,case,9,9,8,0,8,1,0,0,0,web-002,see findings
+send,case,1,1,1,0,1,0,0,0,0,,-
+keys,case,14,14,14,6,8,0,0,0,0,,-
+alias,case,10,10,10,4,6,0,0,0,0,,-
+suite,script,26,26,26,26,0,0,0,0,0,,-
+gap,workstream,9,0,0,0,0,0,0,9,0,gap-001 gap-002 gap-003 gap-004 gap-005 gap-006 gap-007 gap-008 gap-009,see cases.expect
+out,case,0,0,0,0,0,0,0,0,4,out-001 out-002 out-003 out-004,see cases.expect
+inventory,definition,397,397,,,,,,,,,source IDs only
+keys.csv,declaration,159,159,,,,,,,,,source rows only
+visibility,snapshot,3970,3970,,,,,,,,,menu/palette state only
+pairs.csv,pair,92,92,92,92,,,,,,,six axes only

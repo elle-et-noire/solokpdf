@@ -1,0 +1,454 @@
+id,kind,profile,target,key,pre,expect,result,how,status,issue,evidence
+before-001,比較,before/en/Light/96/1270/right,input,Alt+H,01 Edit ,11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=327
+before-002,比較,before/en/Light/96/1270/right,input,Alt+L,11 Edit ,10 draft,10 draft=1,post,合格,,focus=Edit elapsedMs=560
+before-003,比較,before/en/Light/96/1270/right,input,Ctrl+Shift+B,11 Edit ,01 draft,01 draft=1,post,合格,,focus=Edit elapsedMs=332
+before-004,比較,before/en/Light/96/1270/right,input,Ctrl+Shift+A,01 Edit ,00 draft,00 draft=1,post,合格,,focus=Edit elapsedMs=610
+before-005,比較,before/en/Light/96/1270/right,web,Alt+H,"01 Chrome_WidgetWin_1 [true,112,1608]",11 draft,01 draft=1,post,不具合,OLD,focus=Chrome_WidgetWin_1 elapsedMs=329
+before-006,比較,before/en/Light/96/1270/right,web,Alt+H,"01 Chrome_WidgetWin_1 [true,112,1608]",11 draft,01 draft=1,post,不具合,OLD,focus=Chrome_WidgetWin_1 elapsedMs=330
+before-007,比較,before/en/Light/96/1270/right,web,Alt+L,"01 Chrome_WidgetWin_1 [true,112,1608]",00 draft,01 draft=1,post,不具合,OLD,focus=Chrome_WidgetWin_1 elapsedMs=338
+before-008,比較,before/en/Light/96/1270/right,web,Ctrl+Shift+B,"01 Chrome_WidgetWin_1 [true,112,1608]",11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=330
+before-009,比較,before/en/Light/96/1270/right,web,Ctrl+Shift+B,"11 Chrome_WidgetWin_1 [true,112,1608]",01 draft,01 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=326
+before-010,比較,before/en/Light/96/1270/right,web,Ctrl+Shift+A,"01 Chrome_WidgetWin_1 [true,112,1608]",00 draft,00 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=666
+before-011,比較,before/en/Light/96/1270/right,web,Alt+Shift+J,"01 Chrome_WidgetWin_1 [true,112,1608]",11 draft,01 draft=1,post,不具合,OLD,focus=Chrome_WidgetWin_1 elapsedMs=701
+before-012,比較,before/en/Light/96/1270/right,web-empty,Ctrl+A,"01 Chrome_WidgetWin_1 [true,112,0]",01 draft selection,01 draft=1 selection=1608,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=336
+baseline-001,比較,baseline/en/Light/96/1270/right,input,Alt+H,01 Edit ,11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=330
+baseline-002,比較,baseline/en/Light/96/1270/right,input,Alt+L,11 Edit ,10 draft,10 draft=1,post,合格,,focus=Edit elapsedMs=631
+baseline-003,比較,baseline/en/Light/96/1270/right,input,Ctrl+Shift+B,11 Edit ,01 draft,01 draft=1,post,合格,,focus=Edit elapsedMs=330
+baseline-004,比較,baseline/en/Light/96/1270/right,input,Ctrl+Shift+A,01 Edit ,00 draft,00 draft=1,post,合格,,focus=Edit elapsedMs=649
+baseline-005,比較,baseline/en/Light/96/1270/right,web,Alt+H,"01 Chrome_WidgetWin_1 [true,112,1608]",11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=336
+baseline-006,比較,baseline/en/Light/96/1270/right,web,Alt+H,"11 Chrome_WidgetWin_1 [true,112,1608]",01 draft,01 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=330
+baseline-007,比較,baseline/en/Light/96/1270/right,web,Alt+L,"01 Chrome_WidgetWin_1 [true,112,1608]",00 draft,00 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=603
+baseline-008,比較,baseline/en/Light/96/1270/right,web,Ctrl+Shift+B,"01 Chrome_WidgetWin_1 [true,112,1608]",11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=326
+baseline-009,比較,baseline/en/Light/96/1270/right,web,Ctrl+Shift+B,"11 Chrome_WidgetWin_1 [true,112,1608]",01 draft,01 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=326
+baseline-010,比較,baseline/en/Light/96/1270/right,web,Ctrl+Shift+A,"01 Chrome_WidgetWin_1 [true,112,1608]",00 draft,00 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=641
+baseline-011,比較,baseline/en/Light/96/1270/right,web,Alt+Shift+J,"01 Chrome_WidgetWin_1 [true,112,1608]",11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=334
+baseline-012,比較,baseline/en/Light/96/1270/right,web-empty,Ctrl+A,"11 Chrome_WidgetWin_1 [true,112,0]",11 draft selection,11 draft=1 selection=1608,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=349
+swap-001,比較,swap/en/Light/96/1270/right,input,Alt+H,01 Edit ,00 draft,00 draft=1,post,合格,,focus=Edit elapsedMs=627
+swap-002,比較,swap/en/Light/96/1270/right,input,Alt+L,01 Edit ,11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=334
+swap-003,比較,swap/en/Light/96/1270/right,input,Ctrl+Shift+B,11 Edit ,01 draft,01 draft=1,post,合格,,focus=Edit elapsedMs=500
+swap-004,比較,swap/en/Light/96/1270/right,input,Ctrl+Shift+A,01 Edit ,00 draft,00 draft=1,post,合格,,focus=Edit elapsedMs=7752
+swap-005,比較,swap/en/Light/96/1270/right,web,Alt+H,"01 Chrome_WidgetWin_1 [true,112,1608]",00 draft,00 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=615
+swap-006,比較,swap/en/Light/96/1270/right,web,Alt+H,"01 Chrome_WidgetWin_1 [true,112,1608]",00 draft,00 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=521
+swap-007,比較,swap/en/Light/96/1270/right,web,Alt+L,"01 Chrome_WidgetWin_1 [true,112,1608]",11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=327
+swap-008,比較,swap/en/Light/96/1270/right,web,Ctrl+Shift+B,"11 Chrome_WidgetWin_1 [true,112,1608]",01 draft,01 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=327
+swap-009,比較,swap/en/Light/96/1270/right,web,Ctrl+Shift+B,"01 Chrome_WidgetWin_1 [true,112,1608]",11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=331
+swap-010,比較,swap/en/Light/96/1270/right,web,Ctrl+Shift+A,"11 Chrome_WidgetWin_1 [true,112,1608]",10 draft,10 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=623
+swap-011,比較,swap/en/Light/96/1270/right,web,Alt+Shift+J,"11 Chrome_WidgetWin_1 [true,112,1608]",01 draft,01 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=332
+swap-012,比較,swap/en/Light/96/1270/right,web-empty,Ctrl+A,"01 Chrome_WidgetWin_1 [true,112,0]",01 draft selection,01 draft=1 selection=1608,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=328
+matrix-001,追加,matrix/en/Light/96/1270/right,canvas,Alt+H,01 SOLOK_PDF_FRAME ,11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=328
+matrix-002,追加,matrix/en/Light/96/1270/right,canvas,Alt+L,11 SOLOK_PDF_FRAME ,10 draft,10 draft=1,post,合格,,focus=SOLOK_PDF_FRAME elapsedMs=597
+matrix-003,追加,matrix/en/Light/96/1270/right,canvas,Ctrl+Shift+B,11 SOLOK_PDF_FRAME ,01 draft,01 draft=1,post,合格,,focus=SOLOK_PDF_FRAME elapsedMs=323
+matrix-004,追加,matrix/en/Light/96/1270/right,canvas,Ctrl+Shift+A,01 SOLOK_PDF_FRAME ,00 draft,00 draft=1,post,合格,,focus=SOLOK_PDF_FRAME elapsedMs=626
+matrix-005,追加,matrix/en/Light/96/1270/right,canvas,Alt+Shift+J,01 SOLOK_PDF_FRAME ,11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=329
+matrix-006,追加,matrix/en/Light/96/1270/right,page,Alt+H,11 Edit ,01 draft,01 draft=1,post,合格,,focus=Edit elapsedMs=326
+matrix-007,追加,matrix/en/Light/96/1270/right,page,Alt+L,01 Edit ,00 draft,00 draft=1,post,合格,,focus=Edit elapsedMs=596
+matrix-008,追加,matrix/en/Light/96/1270/right,page,Ctrl+Shift+B,01 Edit ,11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=326
+matrix-009,追加,matrix/en/Light/96/1270/right,page,Ctrl+Shift+A,11 Edit ,10 draft,10 draft=1,post,合格,,focus=Edit elapsedMs=599
+matrix-010,追加,matrix/en/Light/96/1270/right,page,Alt+Shift+J,11 Edit ,01 draft,01 draft=1,post,合格,,focus=Edit elapsedMs=327
+matrix-011,追加,matrix/en/Light/96/1270/right,input,Alt+H,01 Edit ,11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=329
+matrix-012,追加,matrix/en/Light/96/1270/right,input,Alt+L,11 Edit ,10 draft,10 draft=1,post,合格,,focus=Edit elapsedMs=612
+matrix-013,追加,matrix/en/Light/96/1270/right,input,Ctrl+Shift+B,11 Edit ,01 draft,01 draft=1,post,合格,,focus=Edit elapsedMs=334
+matrix-014,追加,matrix/en/Light/96/1270/right,input,Ctrl+Shift+A,01 Edit ,00 draft,00 draft=1,post,合格,,focus=Edit elapsedMs=517
+matrix-015,追加,matrix/en/Light/96/1270/right,input,Alt+Shift+J,01 Edit ,11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=325
+matrix-016,追加,matrix/en/Light/96/1270/right,combo,Alt+H,11 ComboBox ,01 draft,01 draft=1,post,合格,,focus=ComboBox elapsedMs=326
+matrix-017,追加,matrix/en/Light/96/1270/right,combo,Alt+L,01 ComboBox ,00 draft,00 draft=1,post,合格,,focus=ComboBox elapsedMs=604
+matrix-018,追加,matrix/en/Light/96/1270/right,combo,Ctrl+Shift+B,01 ComboBox ,11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=329
+matrix-019,追加,matrix/en/Light/96/1270/right,combo,Ctrl+Shift+A,11 ComboBox ,10 draft,10 draft=1,post,合格,,focus=ComboBox elapsedMs=603
+matrix-020,追加,matrix/en/Light/96/1270/right,combo,Alt+Shift+J,11 ComboBox ,01 draft,01 draft=1,post,合格,,focus=ComboBox elapsedMs=326
+matrix-021,追加,matrix/en/Light/96/1270/right,button,Alt+H,01 Static ,11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=326
+matrix-022,追加,matrix/en/Light/96/1270/right,button,Alt+L,11 Static ,10 draft,10 draft=1,post,合格,,focus=SOLOK_PDF_FRAME elapsedMs=604
+matrix-023,追加,matrix/en/Light/96/1270/right,button,Ctrl+Shift+B,11 Static ,01 draft,01 draft=1,post,合格,,focus=Static elapsedMs=327
+matrix-024,追加,matrix/en/Light/96/1270/right,button,Ctrl+Shift+A,01 Static ,00 draft,00 draft=1,post,合格,,focus=SOLOK_PDF_FRAME elapsedMs=611
+matrix-025,追加,matrix/en/Light/96/1270/right,button,Alt+Shift+J,01 Static ,11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=326
+matrix-026,追加,matrix/en/Light/96/1270/right,web,Alt+H,"11 Chrome_WidgetWin_1 [true,112,1608]",01 draft,01 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=328
+matrix-027,追加,matrix/en/Light/96/1270/right,web,Alt+L,"01 Chrome_WidgetWin_1 [true,112,1608]",00 draft,00 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=598
+matrix-028,追加,matrix/en/Light/96/1270/right,web,Ctrl+Shift+B,"01 Chrome_WidgetWin_1 [true,112,1608]",11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=328
+matrix-029,追加,matrix/en/Light/96/1270/right,web,Ctrl+Shift+A,"11 Chrome_WidgetWin_1 [true,112,1608]",10 draft,10 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=617
+matrix-030,追加,matrix/en/Light/96/1270/right,web,Alt+Shift+J,"11 Chrome_WidgetWin_1 [true,112,1608]",01 draft,01 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=332
+matrix-031,追加,matrix/en/Light/96/1270/right,web-empty,Alt+H,"01 Chrome_WidgetWin_1 [true,112,0]",11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=325
+matrix-032,追加,matrix/en/Light/96/1270/right,web-empty,Alt+L,"11 Chrome_WidgetWin_1 [true,112,0]",10 draft,10 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=599
+matrix-033,追加,matrix/en/Light/96/1270/right,web-empty,Ctrl+Shift+B,"11 Chrome_WidgetWin_1 [true,112,0]",01 draft,01 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=325
+matrix-034,追加,matrix/en/Light/96/1270/right,web-empty,Ctrl+Shift+A,"01 Chrome_WidgetWin_1 [true,112,0]",00 draft,00 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=603
+matrix-035,追加,matrix/en/Light/96/1270/right,web-empty,Alt+Shift+J,"01 Chrome_WidgetWin_1 [true,112,0]",11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=326
+matrixswap-001,追加,matrixswap/en/Light/96/1270/right,canvas,Alt+H,01 SOLOK_PDF_FRAME ,00 draft,00 draft=1,post,合格,,focus=SOLOK_PDF_FRAME elapsedMs=520
+matrixswap-002,追加,matrixswap/en/Light/96/1270/right,canvas,Alt+L,01 SOLOK_PDF_FRAME ,11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=328
+matrixswap-003,追加,matrixswap/en/Light/96/1270/right,canvas,Ctrl+Shift+B,11 SOLOK_PDF_FRAME ,01 draft,01 draft=1,post,合格,,focus=SOLOK_PDF_FRAME elapsedMs=330
+matrixswap-004,追加,matrixswap/en/Light/96/1270/right,canvas,Ctrl+Shift+A,01 SOLOK_PDF_FRAME ,00 draft,00 draft=1,post,合格,,focus=SOLOK_PDF_FRAME elapsedMs=517
+matrixswap-005,追加,matrixswap/en/Light/96/1270/right,canvas,Alt+Shift+J,01 SOLOK_PDF_FRAME ,11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=326
+matrixswap-006,追加,matrixswap/en/Light/96/1270/right,page,Alt+H,11 Edit ,10 draft,10 draft=1,post,合格,,focus=Edit elapsedMs=598
+matrixswap-007,追加,matrixswap/en/Light/96/1270/right,page,Alt+L,11 Edit ,01 draft,01 draft=1,post,合格,,focus=Edit elapsedMs=327
+matrixswap-008,追加,matrixswap/en/Light/96/1270/right,page,Ctrl+Shift+B,01 Edit ,11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=327
+matrixswap-009,追加,matrixswap/en/Light/96/1270/right,page,Ctrl+Shift+A,11 Edit ,10 draft,10 draft=1,post,合格,,focus=Edit elapsedMs=610
+matrixswap-010,追加,matrixswap/en/Light/96/1270/right,page,Alt+Shift+J,11 Edit ,01 draft,01 draft=1,post,合格,,focus=Edit elapsedMs=328
+matrixswap-011,追加,matrixswap/en/Light/96/1270/right,input,Alt+H,01 Edit ,00 draft,00 draft=1,post,合格,,focus=Edit elapsedMs=519
+matrixswap-012,追加,matrixswap/en/Light/96/1270/right,input,Alt+L,01 Edit ,11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=326
+matrixswap-013,追加,matrixswap/en/Light/96/1270/right,input,Ctrl+Shift+B,11 Edit ,01 draft,01 draft=1,post,合格,,focus=Edit elapsedMs=326
+matrixswap-014,追加,matrixswap/en/Light/96/1270/right,input,Ctrl+Shift+A,01 Edit ,00 draft,00 draft=1,post,合格,,focus=Edit elapsedMs=629
+matrixswap-015,追加,matrixswap/en/Light/96/1270/right,input,Alt+Shift+J,01 Edit ,11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=562
+matrixswap-016,追加,matrixswap/en/Light/96/1270/right,combo,Alt+H,11 ComboBox ,10 draft,10 draft=1,post,合格,,focus=ComboBox elapsedMs=609
+matrixswap-017,追加,matrixswap/en/Light/96/1270/right,combo,Alt+L,11 ComboBox ,01 draft,01 draft=1,post,合格,,focus=ComboBox elapsedMs=336
+matrixswap-018,追加,matrixswap/en/Light/96/1270/right,combo,Ctrl+Shift+B,01 ComboBox ,11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=1135
+matrixswap-019,追加,matrixswap/en/Light/96/1270/right,combo,Ctrl+Shift+A,11 ComboBox ,10 draft,10 draft=1,post,合格,,focus=ComboBox elapsedMs=691
+matrixswap-020,追加,matrixswap/en/Light/96/1270/right,combo,Alt+Shift+J,11 ComboBox ,01 draft,01 draft=1,post,合格,,focus=ComboBox elapsedMs=355
+matrixswap-021,追加,matrixswap/en/Light/96/1270/right,button,Alt+H,01 Static ,00 draft,00 draft=1,post,合格,,focus=SOLOK_PDF_FRAME elapsedMs=617
+matrixswap-022,追加,matrixswap/en/Light/96/1270/right,button,Alt+L,01 Static ,11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=391
+matrixswap-023,追加,matrixswap/en/Light/96/1270/right,button,Ctrl+Shift+B,11 Static ,01 draft,01 draft=1,post,合格,,focus=Static elapsedMs=7411
+matrixswap-024,追加,matrixswap/en/Light/96/1270/right,button,Ctrl+Shift+A,01 Static ,00 draft,00 draft=1,post,合格,,focus=SOLOK_PDF_FRAME elapsedMs=621
+matrixswap-025,追加,matrixswap/en/Light/96/1270/right,button,Alt+Shift+J,01 Static ,11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=326
+matrixswap-026,追加,matrixswap/en/Light/96/1270/right,web,Alt+H,"11 Chrome_WidgetWin_1 [true,112,1608]",10 draft,10 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=609
+matrixswap-027,追加,matrixswap/en/Light/96/1270/right,web,Alt+L,"11 Chrome_WidgetWin_1 [true,112,1608]",01 draft,01 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=328
+matrixswap-028,追加,matrixswap/en/Light/96/1270/right,web,Ctrl+Shift+B,"01 Chrome_WidgetWin_1 [true,112,1608]",11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=325
+matrixswap-029,追加,matrixswap/en/Light/96/1270/right,web,Ctrl+Shift+A,"11 Chrome_WidgetWin_1 [true,112,1608]",10 draft,10 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=611
+matrixswap-030,追加,matrixswap/en/Light/96/1270/right,web,Alt+Shift+J,"11 Chrome_WidgetWin_1 [true,112,1608]",01 draft,01 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=328
+matrixswap-031,追加,matrixswap/en/Light/96/1270/right,web-empty,Alt+H,"01 Chrome_WidgetWin_1 [true,112,0]",00 draft,00 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=606
+matrixswap-032,追加,matrixswap/en/Light/96/1270/right,web-empty,Alt+L,"01 Chrome_WidgetWin_1 [true,112,0]",11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=328
+matrixswap-033,追加,matrixswap/en/Light/96/1270/right,web-empty,Ctrl+Shift+B,"11 Chrome_WidgetWin_1 [true,112,0]",01 draft,01 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=329
+matrixswap-034,追加,matrixswap/en/Light/96/1270/right,web-empty,Ctrl+Shift+A,"01 Chrome_WidgetWin_1 [true,112,0]",00 draft,00 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=616
+matrixswap-035,追加,matrixswap/en/Light/96/1270/right,web-empty,Alt+Shift+J,"01 Chrome_WidgetWin_1 [true,112,0]",11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=326
+pairs-001,組合せ,pair0/en/Light/96/1320/right,input,Alt+H,01 Edit ,11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=325
+pairs-002,組合せ,pair0/en/Light/96/1320/right,input,Alt+L,11 Edit ,10 draft,10 draft=1,post,合格,,focus=Edit elapsedMs=514
+pairs-003,組合せ,pair0/en/Light/96/1320/right,input,Ctrl+Shift+B,11 Edit ,01 draft,01 draft=1,post,合格,,focus=Edit elapsedMs=329
+pairs-004,組合せ,pair0/en/Light/96/1320/right,input,Ctrl+Shift+A,01 Edit ,00 draft,00 draft=1,post,合格,,focus=Edit elapsedMs=522
+pairs-005,組合せ,pair0/en/Light/96/1320/right,web,Alt+H,"01 Chrome_WidgetWin_1 [true,112,1608]",11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=326
+pairs-006,組合せ,pair0/en/Light/96/1320/right,web,Alt+L,"11 Chrome_WidgetWin_1 [true,112,1608]",10 draft,10 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=620
+pairs-007,組合せ,pair0/en/Light/96/1320/right,web,Ctrl+Shift+B,"11 Chrome_WidgetWin_1 [true,112,1608]",01 draft,01 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=327
+pairs-008,組合せ,pair0/en/Light/96/1320/right,web,Ctrl+Shift+A,"01 Chrome_WidgetWin_1 [true,112,1608]",00 draft,00 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=621
+pairs-009,組合せ,pair1/ja/Light/96/730/right,input,Alt+H,01 Edit ,11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=327
+pairs-010,組合せ,pair1/ja/Light/96/730/right,input,Alt+L,11 Edit ,10 draft,10 draft=1,post,合格,,focus=Edit elapsedMs=534
+pairs-011,組合せ,pair1/ja/Light/96/730/right,input,Ctrl+Shift+B,11 Edit ,01 draft,01 draft=1,post,合格,,focus=Edit elapsedMs=328
+pairs-012,組合せ,pair1/ja/Light/96/730/right,input,Ctrl+Shift+A,01 Edit ,00 draft,00 draft=1,post,合格,,focus=Edit elapsedMs=615
+pairs-013,組合せ,pair1/ja/Light/96/730/right,web,Alt+H,"01 Chrome_WidgetWin_1 [true,112,1608]",11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=325
+pairs-014,組合せ,pair1/ja/Light/96/730/right,web,Alt+L,"11 Chrome_WidgetWin_1 [true,112,1608]",10 draft,10 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=604
+pairs-015,組合せ,pair1/ja/Light/96/730/right,web,Ctrl+Shift+B,"11 Chrome_WidgetWin_1 [true,112,1608]",01 draft,01 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=326
+pairs-016,組合せ,pair1/ja/Light/96/730/right,web,Ctrl+Shift+A,"01 Chrome_WidgetWin_1 [true,112,1608]",00 draft,00 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=602
+pairs-017,組合せ,pair2/en/Dark/96/730/right,input,Alt+H,01 Edit ,11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=330
+pairs-018,組合せ,pair2/en/Dark/96/730/right,input,Alt+L,11 Edit ,10 draft,10 draft=1,post,合格,,focus=Edit elapsedMs=625
+pairs-019,組合せ,pair2/en/Dark/96/730/right,input,Ctrl+Shift+B,11 Edit ,01 draft,01 draft=1,post,合格,,focus=Edit elapsedMs=327
+pairs-020,組合せ,pair2/en/Dark/96/730/right,input,Ctrl+Shift+A,01 Edit ,00 draft,00 draft=1,post,合格,,focus=Edit elapsedMs=612
+pairs-021,組合せ,pair2/en/Dark/96/730/right,web,Alt+H,"01 Chrome_WidgetWin_1 [true,112,1608]",11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=325
+pairs-022,組合せ,pair2/en/Dark/96/730/right,web,Alt+L,"11 Chrome_WidgetWin_1 [true,112,1608]",10 draft,10 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=623
+pairs-023,組合せ,pair2/en/Dark/96/730/right,web,Ctrl+Shift+B,"11 Chrome_WidgetWin_1 [true,112,1608]",01 draft,01 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=325
+pairs-024,組合せ,pair2/en/Dark/96/730/right,web,Ctrl+Shift+A,"01 Chrome_WidgetWin_1 [true,112,1608]",00 draft,00 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=601
+pairs-025,組合せ,pair3/ja/Dark/96/1320/right,input,Alt+H,01 Edit ,11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=329
+pairs-026,組合せ,pair3/ja/Dark/96/1320/right,input,Alt+L,11 Edit ,10 draft,10 draft=1,post,合格,,focus=Edit elapsedMs=652
+pairs-027,組合せ,pair3/ja/Dark/96/1320/right,input,Ctrl+Shift+B,11 Edit ,01 draft,01 draft=1,post,合格,,focus=Edit elapsedMs=329
+pairs-028,組合せ,pair3/ja/Dark/96/1320/right,input,Ctrl+Shift+A,01 Edit ,00 draft,00 draft=1,post,合格,,focus=Edit elapsedMs=656
+pairs-029,組合せ,pair3/ja/Dark/96/1320/right,web,Alt+H,"01 Chrome_WidgetWin_1 [true,112,1608]",11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=326
+pairs-030,組合せ,pair3/ja/Dark/96/1320/right,web,Alt+L,"11 Chrome_WidgetWin_1 [true,112,1608]",10 draft,10 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=620
+pairs-031,組合せ,pair3/ja/Dark/96/1320/right,web,Ctrl+Shift+B,"11 Chrome_WidgetWin_1 [true,112,1608]",01 draft,01 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=332
+pairs-032,組合せ,pair3/ja/Dark/96/1320/right,web,Ctrl+Shift+A,"01 Chrome_WidgetWin_1 [true,112,1608]",00 draft,00 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=612
+pairs-033,組合せ,pair4/en/Light/120/1320/right,input,Alt+H,01 Edit ,11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=327
+pairs-034,組合せ,pair4/en/Light/120/1320/right,input,Alt+L,11 Edit ,10 draft,10 draft=1,post,合格,,focus=Edit elapsedMs=522
+pairs-035,組合せ,pair4/en/Light/120/1320/right,input,Ctrl+Shift+B,11 Edit ,01 draft,01 draft=1,post,合格,,focus=Edit elapsedMs=328
+pairs-036,組合せ,pair4/en/Light/120/1320/right,input,Ctrl+Shift+A,01 Edit ,00 draft,00 draft=1,post,合格,,focus=Edit elapsedMs=633
+pairs-037,組合せ,pair4/en/Light/120/1320/right,web,Alt+H,"01 Chrome_WidgetWin_1 [true,112,1608]",11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=331
+pairs-038,組合せ,pair4/en/Light/120/1320/right,web,Alt+L,"11 Chrome_WidgetWin_1 [true,112,1608]",10 draft,10 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=608
+pairs-039,組合せ,pair4/en/Light/120/1320/right,web,Ctrl+Shift+B,"11 Chrome_WidgetWin_1 [true,112,1608]",01 draft,01 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=329
+pairs-040,組合せ,pair4/en/Light/120/1320/right,web,Ctrl+Shift+A,"01 Chrome_WidgetWin_1 [true,112,1608]",00 draft,00 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=608
+pairs-041,組合せ,pair5/ja/Light/120/730/bottom,input,Alt+H,01 Edit ,11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=332
+pairs-042,組合せ,pair5/ja/Light/120/730/bottom,input,Alt+L,11 Edit ,10 draft,10 draft=1,post,合格,,focus=Edit elapsedMs=552
+pairs-043,組合せ,pair5/ja/Light/120/730/bottom,input,Ctrl+Shift+B,11 Edit ,01 draft,01 draft=1,post,合格,,focus=Edit elapsedMs=328
+pairs-044,組合せ,pair5/ja/Light/120/730/bottom,input,Ctrl+Shift+A,01 Edit ,00 draft,00 draft=1,post,合格,,focus=Edit elapsedMs=536
+pairs-045,組合せ,pair5/ja/Light/120/730/bottom,web,Alt+H,"01 Chrome_WidgetWin_1 [true,112,1608]",11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=344
+pairs-046,組合せ,pair5/ja/Light/120/730/bottom,web,Alt+L,"11 Chrome_WidgetWin_1 [true,112,1608]",10 draft,10 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=1080
+pairs-047,組合せ,pair5/ja/Light/120/730/bottom,web,Ctrl+Shift+B,"11 Chrome_WidgetWin_1 [true,112,1608]",01 draft,01 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=338
+pairs-048,組合せ,pair5/ja/Light/120/730/bottom,web,Ctrl+Shift+A,"01 Chrome_WidgetWin_1 [true,112,1608]",00 draft,00 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=681
+pairs-049,組合せ,pair6/en/Dark/120/730/bottom,input,Alt+H,01 Edit ,11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=332
+pairs-050,組合せ,pair6/en/Dark/120/730/bottom,input,Alt+L,11 Edit ,10 draft,10 draft=1,post,合格,,focus=Edit elapsedMs=600
+pairs-051,組合せ,pair6/en/Dark/120/730/bottom,input,Ctrl+Shift+B,11 Edit ,01 draft,01 draft=1,post,合格,,focus=Edit elapsedMs=327
+pairs-052,組合せ,pair6/en/Dark/120/730/bottom,input,Ctrl+Shift+A,01 Edit ,00 draft,00 draft=1,post,合格,,focus=Edit elapsedMs=639
+pairs-053,組合せ,pair6/en/Dark/120/730/bottom,web,Alt+H,"01 Chrome_WidgetWin_1 [true,112,1608]",11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=327
+pairs-054,組合せ,pair6/en/Dark/120/730/bottom,web,Alt+L,"11 Chrome_WidgetWin_1 [true,112,1608]",10 draft,10 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=598
+pairs-055,組合せ,pair6/en/Dark/120/730/bottom,web,Ctrl+Shift+B,"11 Chrome_WidgetWin_1 [true,112,1608]",01 draft,01 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=327
+pairs-056,組合せ,pair6/en/Dark/120/730/bottom,web,Ctrl+Shift+A,"01 Chrome_WidgetWin_1 [true,112,1608]",00 draft,00 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=625
+pairs-057,組合せ,pair7/ja/Dark/120/1320/right,input,Alt+H,01 Edit ,11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=358
+pairs-058,組合せ,pair7/ja/Dark/120/1320/right,input,Alt+L,11 Edit ,10 draft,10 draft=1,post,合格,,focus=Edit elapsedMs=526
+pairs-059,組合せ,pair7/ja/Dark/120/1320/right,input,Ctrl+Shift+B,11 Edit ,01 draft,01 draft=1,post,合格,,focus=Edit elapsedMs=326
+pairs-060,組合せ,pair7/ja/Dark/120/1320/right,input,Ctrl+Shift+A,01 Edit ,00 draft,00 draft=1,post,合格,,focus=Edit elapsedMs=636
+pairs-061,組合せ,pair7/ja/Dark/120/1320/right,web,Alt+H,"01 Chrome_WidgetWin_1 [true,112,1608]",11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=341
+pairs-062,組合せ,pair7/ja/Dark/120/1320/right,web,Alt+L,"11 Chrome_WidgetWin_1 [true,112,1608]",10 draft,10 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=531
+pairs-063,組合せ,pair7/ja/Dark/120/1320/right,web,Ctrl+Shift+B,"11 Chrome_WidgetWin_1 [true,112,1608]",01 draft,01 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=327
+pairs-064,組合せ,pair7/ja/Dark/120/1320/right,web,Ctrl+Shift+A,"01 Chrome_WidgetWin_1 [true,112,1608]",00 draft,00 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=607
+pairs-065,組合せ,pair8/en/Light/144/1320/right,input,Alt+H,01 Edit ,11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=328
+pairs-066,組合せ,pair8/en/Light/144/1320/right,input,Alt+L,11 Edit ,10 draft,10 draft=1,post,合格,,focus=Edit elapsedMs=523
+pairs-067,組合せ,pair8/en/Light/144/1320/right,input,Ctrl+Shift+B,11 Edit ,01 draft,01 draft=1,post,合格,,focus=Edit elapsedMs=340
+pairs-068,組合せ,pair8/en/Light/144/1320/right,input,Ctrl+Shift+A,01 Edit ,00 draft,00 draft=1,post,合格,,focus=Edit elapsedMs=618
+pairs-069,組合せ,pair8/en/Light/144/1320/right,web,Alt+H,"01 Chrome_WidgetWin_1 [true,112,1608]",11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=325
+pairs-070,組合せ,pair8/en/Light/144/1320/right,web,Alt+L,"11 Chrome_WidgetWin_1 [true,112,1608]",10 draft,10 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=605
+pairs-071,組合せ,pair8/en/Light/144/1320/right,web,Ctrl+Shift+B,"11 Chrome_WidgetWin_1 [true,112,1608]",01 draft,01 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=327
+pairs-072,組合せ,pair8/en/Light/144/1320/right,web,Ctrl+Shift+A,"01 Chrome_WidgetWin_1 [true,112,1608]",00 draft,00 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=597
+pairs-073,組合せ,pair9/ja/Light/144/730/bottom,input,Alt+H,01 Edit ,11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=324
+pairs-074,組合せ,pair9/ja/Light/144/730/bottom,input,Alt+L,11 Edit ,10 draft,10 draft=1,post,合格,,focus=Edit elapsedMs=517
+pairs-075,組合せ,pair9/ja/Light/144/730/bottom,input,Ctrl+Shift+B,11 Edit ,01 draft,01 draft=1,post,合格,,focus=Edit elapsedMs=326
+pairs-076,組合せ,pair9/ja/Light/144/730/bottom,input,Ctrl+Shift+A,01 Edit ,00 draft,00 draft=1,post,合格,,focus=Edit elapsedMs=615
+pairs-077,組合せ,pair9/ja/Light/144/730/bottom,web,Alt+H,"01 Chrome_WidgetWin_1 [true,112,1608]",11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=329
+pairs-078,組合せ,pair9/ja/Light/144/730/bottom,web,Alt+L,"11 Chrome_WidgetWin_1 [true,112,1608]",10 draft,10 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=607
+pairs-079,組合せ,pair9/ja/Light/144/730/bottom,web,Ctrl+Shift+B,"11 Chrome_WidgetWin_1 [true,112,1608]",01 draft,01 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=356
+pairs-080,組合せ,pair9/ja/Light/144/730/bottom,web,Ctrl+Shift+A,"01 Chrome_WidgetWin_1 [true,112,1608]",00 draft,00 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=604
+pairs-081,組合せ,pair10/en/Dark/144/730/bottom,input,Alt+H,01 Edit ,11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=328
+pairs-082,組合せ,pair10/en/Dark/144/730/bottom,input,Alt+L,11 Edit ,10 draft,10 draft=1,post,合格,,focus=Edit elapsedMs=605
+pairs-083,組合せ,pair10/en/Dark/144/730/bottom,input,Ctrl+Shift+B,11 Edit ,01 draft,01 draft=1,post,合格,,focus=Edit elapsedMs=326
+pairs-084,組合せ,pair10/en/Dark/144/730/bottom,input,Ctrl+Shift+A,01 Edit ,00 draft,00 draft=1,post,合格,,focus=Edit elapsedMs=604
+pairs-085,組合せ,pair10/en/Dark/144/730/bottom,web,Alt+H,"01 Chrome_WidgetWin_1 [true,112,1608]",11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=329
+pairs-086,組合せ,pair10/en/Dark/144/730/bottom,web,Alt+L,"11 Chrome_WidgetWin_1 [true,112,1608]",10 draft,10 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=775
+pairs-087,組合せ,pair10/en/Dark/144/730/bottom,web,Ctrl+Shift+B,"11 Chrome_WidgetWin_1 [true,112,1608]",01 draft,01 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=332
+pairs-088,組合せ,pair10/en/Dark/144/730/bottom,web,Ctrl+Shift+A,"01 Chrome_WidgetWin_1 [true,112,1608]",00 draft,00 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=604
+pairs-089,組合せ,pair11/ja/Dark/144/1320/right,input,Alt+H,01 Edit ,11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=331
+pairs-090,組合せ,pair11/ja/Dark/144/1320/right,input,Alt+L,11 Edit ,10 draft,10 draft=1,post,合格,,focus=Edit elapsedMs=538
+pairs-091,組合せ,pair11/ja/Dark/144/1320/right,input,Ctrl+Shift+B,11 Edit ,01 draft,01 draft=1,post,合格,,focus=Edit elapsedMs=325
+pairs-092,組合せ,pair11/ja/Dark/144/1320/right,input,Ctrl+Shift+A,01 Edit ,00 draft,00 draft=1,post,合格,,focus=Edit elapsedMs=621
+pairs-093,組合せ,pair11/ja/Dark/144/1320/right,web,Alt+H,"01 Chrome_WidgetWin_1 [true,112,1608]",11 draft,11 draft=1,post,合格,,focus=SumatraVirtualBookmarksTree elapsedMs=326
+pairs-094,組合せ,pair11/ja/Dark/144/1320/right,web,Alt+L,"11 Chrome_WidgetWin_1 [true,112,1608]",10 draft,10 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=619
+pairs-095,組合せ,pair11/ja/Dark/144/1320/right,web,Ctrl+Shift+B,"11 Chrome_WidgetWin_1 [true,112,1608]",01 draft,01 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=375
+pairs-096,組合せ,pair11/ja/Dark/144/1320/right,web,Ctrl+Shift+A,"01 Chrome_WidgetWin_1 [true,112,1608]",00 draft,00 draft=1,post,合格,,focus=Chrome_WidgetWin_1 elapsedMs=603
+move-001,必須,en/Light/96/1270,canvas,F6,11 frame ,11 tree visible draft,11 tree visible=1 draft=1,post,合格,,SumatraVirtualBookmarksTree
+move-002,必須,en/Light/96/1270,canvas,Shift+F6,11 frame ,11 tabs visible draft,11 tabs visible=1 draft=1,post,合格,,SumatraTabsCtrlClass
+move-003,必須,en/Light/96/1270,canvas,Alt+K,11 frame ,11 tree visible draft,11 tree visible=1 draft=1,post,合格,,SumatraVirtualBookmarksTree
+hide-001,必須,en/Light/96/1270,canvas,Alt+H,11 frame ,01 visible draft,01 visible=1 draft=1,post,合格,,frame
+hide-002,必須,en/Light/96/1270,canvas,Ctrl+Shift+B,11 frame ,01 visible draft,01 visible=1 draft=1,post,合格,,frame
+hide-003,必須,en/Light/96/1270,canvas,Alt+L,11 frame ,10 visible draft,10 visible=1 draft=1,post,合格,,frame
+hide-004,必須,en/Light/96/1270,canvas,Ctrl+Shift+A,11 frame ,10 visible draft,10 visible=1 draft=1,post,合格,,frame
+move-004,必須,en/Light/96/1270,page,F6,11 Edit ,11 tree visible draft,11 tree visible=1 draft=1,post,合格,,SumatraVirtualBookmarksTree
+move-005,必須,en/Light/96/1270,page,Shift+F6,11 Edit ,11 tabs visible draft,11 tabs visible=1 draft=1,post,合格,,SumatraTabsCtrlClass
+move-006,必須,en/Light/96/1270,page,Alt+K,11 Edit ,11 tree visible draft,11 tree visible=1 draft=1,post,合格,,SumatraVirtualBookmarksTree
+hide-005,必須,en/Light/96/1270,page,Alt+H,11 Edit ,01 visible draft,01 visible=1 draft=1,post,合格,,Edit
+hide-006,必須,en/Light/96/1270,page,Ctrl+Shift+B,11 Edit ,01 visible draft,01 visible=1 draft=1,post,合格,,Edit
+hide-007,必須,en/Light/96/1270,page,Alt+L,11 Edit ,10 visible draft,10 visible=1 draft=1,post,合格,,Edit
+hide-008,必須,en/Light/96/1270,page,Ctrl+Shift+A,11 Edit ,10 visible draft,10 visible=1 draft=1,post,合格,,Edit
+move-007,必須,en/Light/96/1270,input,F6,11 input ,11 tabs visible draft,11 tabs visible=1 draft=1,post,合格,,SumatraTabsCtrlClass
+move-008,必須,en/Light/96/1270,input,Shift+F6,11 input ,11 tree visible draft,11 tree visible=1 draft=1,post,合格,,SumatraVirtualBookmarksTree
+move-009,必須,en/Light/96/1270,input,Alt+K,11 input ,11 tabs visible draft,11 tabs visible=1 draft=1,post,合格,,SumatraTabsCtrlClass
+hide-009,必須,en/Light/96/1270,input,Alt+H,11 input ,01 visible draft,01 visible=1 draft=1,post,合格,,input
+hide-010,必須,en/Light/96/1270,input,Ctrl+Shift+B,11 input ,01 visible draft,01 visible=1 draft=1,post,合格,,input
+hide-011,必須,en/Light/96/1270,input,Alt+L,11 input ,10 visible draft,10 visible=0 draft=1,post,不具合,I1,input
+hide-012,必須,en/Light/96/1270,input,Ctrl+Shift+A,11 input ,10 visible draft,10 visible=0 draft=1,post,不具合,I1,input
+move-010,必須,en/Light/96/1270,web,F6,"11 Chrome_WidgetWin_1 [true,112,1608]",11 tabs visible draft,11 tabs visible=1 draft=1,post,合格,,SumatraTabsCtrlClass
+move-011,必須,en/Light/96/1270,web,Shift+F6,"11 Chrome_WidgetWin_1 [true,112,1608]",11 tree visible draft,11 tree visible=1 draft=1,post,合格,,SumatraVirtualBookmarksTree
+move-012,必須,en/Light/96/1270,web,Alt+K,"11 Chrome_WidgetWin_1 [true,112,1608]",11 tabs visible draft,11 tabs visible=1 draft=1,post,合格,,SumatraTabsCtrlClass
+hide-013,必須,en/Light/96/1270,web,Alt+H,"11 Chrome_WidgetWin_1 [true,112,1608]",01 visible draft,01 visible=1 draft=1,post,合格,,Chrome_WidgetWin_1
+hide-014,必須,en/Light/96/1270,web,Ctrl+Shift+B,"11 Chrome_WidgetWin_1 [true,112,1608]",01 visible draft,01 visible=1 draft=1,post,合格,,Chrome_WidgetWin_1
+hide-015,必須,en/Light/96/1270,web,Alt+L,"11 Chrome_WidgetWin_1 [true,112,1608]",10 visible draft,10 visible=0 draft=1,post,不具合,I1,Chrome_WidgetWin_1
+hide-016,必須,en/Light/96/1270,web,Ctrl+Shift+A,"11 Chrome_WidgetWin_1 [true,112,1608]",10 visible draft,10 visible=0 draft=1,post,不具合,I1,Chrome_WidgetWin_1
+move-013,必須,en/Light/96/1270,web-empty,F6,"11 Chrome_WidgetWin_1 [true,112,0]",11 tabs visible draft,11 tabs visible=1 draft=1,post,合格,,SumatraTabsCtrlClass
+move-014,必須,en/Light/96/1270,web-empty,Shift+F6,"11 Chrome_WidgetWin_1 [true,112,0]",11 tree visible draft,11 tree visible=1 draft=1,post,合格,,SumatraVirtualBookmarksTree
+move-015,必須,en/Light/96/1270,web-empty,Alt+K,"11 Chrome_WidgetWin_1 [true,112,0]",11 tabs visible draft,11 tabs visible=1 draft=1,post,合格,,SumatraTabsCtrlClass
+hide-017,必須,en/Light/96/1270,web-empty,Alt+H,"11 Chrome_WidgetWin_1 [true,112,0]",01 visible draft,01 visible=1 draft=1,post,合格,,Chrome_WidgetWin_1
+hide-018,必須,en/Light/96/1270,web-empty,Ctrl+Shift+B,"11 Chrome_WidgetWin_1 [true,112,0]",01 visible draft,01 visible=1 draft=1,post,合格,,Chrome_WidgetWin_1
+hide-019,必須,en/Light/96/1270,web-empty,Alt+L,"11 Chrome_WidgetWin_1 [true,112,0]",10 visible draft,10 visible=0 draft=1,post,不具合,I1,Chrome_WidgetWin_1
+hide-020,必須,en/Light/96/1270,web-empty,Ctrl+Shift+A,"11 Chrome_WidgetWin_1 [true,112,0]",10 visible draft,10 visible=0 draft=1,post,不具合,I1,Chrome_WidgetWin_1
+move-016,必須,en/Light/96/1270,combo,F6,11 ComboBox ,11 tabs visible draft,11 tabs visible=1 draft=1,post,合格,,SumatraTabsCtrlClass
+move-017,必須,en/Light/96/1270,combo,Shift+F6,11 ComboBox ,11 tree visible draft,11 tree visible=1 draft=1,post,合格,,SumatraVirtualBookmarksTree
+move-018,必須,en/Light/96/1270,combo,Alt+K,11 ComboBox ,11 tabs visible draft,11 tabs visible=1 draft=1,post,合格,,SumatraTabsCtrlClass
+hide-021,必須,en/Light/96/1270,combo,Alt+H,11 ComboBox ,01 visible draft,01 visible=1 draft=1,post,合格,,ComboBox
+hide-022,必須,en/Light/96/1270,combo,Ctrl+Shift+B,11 ComboBox ,01 visible draft,01 visible=1 draft=1,post,合格,,ComboBox
+hide-023,必須,en/Light/96/1270,combo,Alt+L,11 ComboBox ,10 visible draft,10 visible=0 draft=1,post,不具合,I1,ComboBox
+hide-024,必須,en/Light/96/1270,combo,Ctrl+Shift+A,11 ComboBox ,10 visible draft,10 visible=0 draft=1,post,不具合,I1,ComboBox
+move-019,必須,en/Light/96/1270,drop,F6,11 ComboBox ,11 tabs visible draft,11 tabs visible=1 draft=1,post,合格,,SumatraTabsCtrlClass
+move-020,必須,en/Light/96/1270,drop,Shift+F6,11 ComboBox ,11 tree visible draft,11 tree visible=1 draft=1,post,合格,,SumatraVirtualBookmarksTree
+move-021,必須,en/Light/96/1270,drop,Alt+K,11 ComboBox ,11 tabs visible draft,11 tabs visible=1 draft=1,post,合格,,SumatraTabsCtrlClass
+hide-025,必須,en/Light/96/1270,drop,Alt+H,11 ComboBox ,01 visible draft,01 visible=1 draft=1,post,合格,,ComboBox
+hide-026,必須,en/Light/96/1270,drop,Ctrl+Shift+B,11 ComboBox ,01 visible draft,01 visible=1 draft=1,post,合格,,ComboBox
+hide-027,必須,en/Light/96/1270,drop,Alt+L,11 ComboBox ,10 visible draft,10 visible=0 draft=1,post,不具合,I1,ComboBox
+hide-028,必須,en/Light/96/1270,drop,Ctrl+Shift+A,11 ComboBox ,10 visible draft,10 visible=0 draft=1,post,不具合,I1,ComboBox
+move-022,必須,en/Light/96/1270,button,F6,11 button ,11 tabs visible draft,11 tabs visible=1 draft=1,post,合格,,SumatraTabsCtrlClass
+move-023,必須,en/Light/96/1270,button,Shift+F6,11 button ,11 tree visible draft,11 tree visible=1 draft=1,post,合格,,SumatraVirtualBookmarksTree
+move-024,必須,en/Light/96/1270,button,Alt+K,11 button ,11 tabs visible draft,11 tabs visible=1 draft=1,post,合格,,SumatraTabsCtrlClass
+hide-029,必須,en/Light/96/1270,button,Alt+H,11 button ,01 visible draft,01 visible=1 draft=1,post,合格,,button
+hide-030,必須,en/Light/96/1270,button,Ctrl+Shift+B,11 button ,01 visible draft,01 visible=1 draft=1,post,合格,,button
+hide-031,必須,en/Light/96/1270,button,Alt+L,11 button ,10 visible draft,10 visible=1 draft=1,post,合格,,frame
+hide-032,必須,en/Light/96/1270,button,Ctrl+Shift+A,11 button ,10 visible draft,10 visible=1 draft=1,post,合格,,frame
+move-025,必須,en/Light/96/1270,tabs,F6,11 SumatraTabsCtrlClass ,11 frame visible draft,11 frame visible=1 draft=1,post,合格,,frame
+move-026,必須,en/Light/96/1270,tabs,Shift+F6,11 SumatraTabsCtrlClass ,11 input visible draft,11 input visible=1 draft=1,post,合格,,input
+move-027,必須,en/Light/96/1270,tabs,Alt+K,11 SumatraTabsCtrlClass ,11 frame visible draft,11 frame visible=1 draft=1,post,合格,,frame
+hide-033,必須,en/Light/96/1270,tabs,Alt+H,11 SumatraTabsCtrlClass ,01 visible draft,01 visible=1 draft=1,post,合格,,SumatraTabsCtrlClass
+hide-034,必須,en/Light/96/1270,tabs,Ctrl+Shift+B,11 SumatraTabsCtrlClass ,01 visible draft,01 visible=1 draft=1,post,合格,,SumatraTabsCtrlClass
+hide-035,必須,en/Light/96/1270,tabs,Alt+L,11 SumatraTabsCtrlClass ,10 visible draft,10 visible=1 draft=1,post,合格,,SumatraTabsCtrlClass
+hide-036,必須,en/Light/96/1270,tabs,Ctrl+Shift+A,11 SumatraTabsCtrlClass ,10 visible draft,10 visible=1 draft=1,post,合格,,SumatraTabsCtrlClass
+move-028,必須,en/Light/96/1270,find,F6,11 Edit ,11 frame visible draft,11 frame visible=1 draft=1,post,合格,,frame
+move-029,必須,en/Light/96/1270,find,Shift+F6,11 Edit ,11 tabs visible draft,11 tabs visible=1 draft=1,post,合格,,SumatraTabsCtrlClass
+move-030,必須,en/Light/96/1270,find,Alt+K,11 Edit ,11 frame visible draft,11 frame visible=1 draft=1,post,合格,,frame
+hide-037,必須,en/Light/96/1270,find,Alt+H,11 Edit ,01 visible draft,01 visible=1 draft=1,post,合格,,Edit
+hide-038,必須,en/Light/96/1270,find,Ctrl+Shift+B,11 Edit ,01 visible draft,01 visible=1 draft=1,post,合格,,Edit
+hide-039,必須,en/Light/96/1270,find,Alt+L,11 Edit ,10 visible draft,10 visible=1 draft=1,post,合格,,Edit
+hide-040,必須,en/Light/96/1270,find,Ctrl+Shift+A,11 Edit ,10 visible draft,10 visible=1 draft=1,post,合格,,Edit
+move-031,必須,en/Light/96/1270,tree,F6,11 SumatraVirtualBookmarksTree ,11 input visible draft,11 input visible=1 draft=1,post,合格,,input
+move-032,必須,en/Light/96/1270,tree,Shift+F6,11 SumatraVirtualBookmarksTree ,11 frame visible draft,11 frame visible=1 draft=1,post,合格,,frame
+move-033,必須,en/Light/96/1270,tree,Alt+K,11 SumatraVirtualBookmarksTree ,11 input visible draft,11 input visible=1 draft=1,post,合格,,input
+hide-041,必須,en/Light/96/1270,tree,Alt+H,11 SumatraVirtualBookmarksTree ,01 visible draft,01 visible=1 draft=1,post,合格,,frame
+hide-042,必須,en/Light/96/1270,tree,Ctrl+Shift+B,11 SumatraVirtualBookmarksTree ,01 visible draft,01 visible=1 draft=1,post,合格,,frame
+hide-043,必須,en/Light/96/1270,tree,Alt+L,11 SumatraVirtualBookmarksTree ,10 visible draft,10 visible=1 draft=1,post,合格,,SumatraVirtualBookmarksTree
+hide-044,必須,en/Light/96/1270,tree,Ctrl+Shift+A,11 SumatraVirtualBookmarksTree ,10 visible draft,10 visible=1 draft=1,post,合格,,SumatraVirtualBookmarksTree
+move-034,必須,en/Light/96/1270,filter,F6,11 Edit ,11 input visible draft,11 input visible=1 draft=1,post,合格,,input
+move-035,必須,en/Light/96/1270,filter,Shift+F6,11 Edit ,11 frame visible draft,11 frame visible=1 draft=1,post,合格,,frame
+move-036,必須,en/Light/96/1270,filter,Alt+K,11 Edit ,11 input visible draft,11 input visible=1 draft=1,post,合格,,input
+hide-045,必須,en/Light/96/1270,filter,Alt+H,11 Edit ,01 visible draft,01 visible=1 draft=1,post,合格,,frame
+hide-046,必須,en/Light/96/1270,filter,Ctrl+Shift+B,11 Edit ,01 visible draft,01 visible=1 draft=1,post,合格,,frame
+hide-047,必須,en/Light/96/1270,filter,Alt+L,11 Edit ,10 visible draft,10 visible=1 draft=1,post,合格,,Edit
+hide-048,必須,en/Light/96/1270,filter,Ctrl+Shift+A,11 Edit ,10 visible draft,10 visible=1 draft=1,post,合格,,Edit
+move-037,必須,en/Light/96/1270,favorites,F6,11 SumatraVirtualFavoritesTree ,11 input visible draft,11 input visible=1 draft=1,post,合格,,input
+move-038,必須,en/Light/96/1270,favorites,Shift+F6,11 SumatraVirtualFavoritesTree ,11 frame visible draft,11 frame visible=1 draft=1,post,合格,,frame
+move-039,必須,en/Light/96/1270,favorites,Alt+K,11 SumatraVirtualFavoritesTree ,11 input visible draft,11 input visible=1 draft=1,post,合格,,input
+hide-049,必須,en/Light/96/1270,favorites,Alt+H,11 SumatraVirtualFavoritesTree ,01 visible draft,01 visible=1 draft=1,post,合格,,frame
+hide-050,必須,en/Light/96/1270,favorites,Ctrl+Shift+B,11 SumatraVirtualFavoritesTree ,01 visible draft,01 visible=1 draft=1,post,合格,,frame
+hide-051,必須,en/Light/96/1270,favorites,Alt+L,11 SumatraVirtualFavoritesTree ,10 visible draft,10 visible=1 draft=1,post,合格,,SumatraVirtualFavoritesTree
+hide-052,必須,en/Light/96/1270,favorites,Ctrl+Shift+A,11 SumatraVirtualFavoritesTree ,10 visible draft,10 visible=1 draft=1,post,合格,,SumatraVirtualFavoritesTree
+move-040,必須,en/Light/96/1270,thumb,F6,11 Static ,11 input visible draft,11 input visible=1 draft=1,post,合格,,input
+move-041,必須,en/Light/96/1270,thumb,Shift+F6,11 Static ,11 frame visible draft,11 frame visible=1 draft=1,post,合格,,frame
+move-042,必須,en/Light/96/1270,thumb,Alt+K,11 Static ,11 input visible draft,11 input visible=1 draft=1,post,合格,,input
+hide-053,必須,en/Light/96/1270,thumb,Alt+H,11 Static ,01 visible draft,01 visible=1 draft=1,post,合格,,frame
+hide-054,必須,en/Light/96/1270,thumb,Ctrl+Shift+B,11 Static ,01 visible draft,01 visible=1 draft=1,post,合格,,frame
+hide-055,必須,en/Light/96/1270,thumb,Alt+L,11 Static ,10 visible draft,10 visible=1 draft=1,post,合格,,Static
+hide-056,必須,en/Light/96/1270,thumb,Ctrl+Shift+A,11 Static ,10 visible draft,10 visible=1 draft=1,post,合格,,Static
+show-001,必須,en/Light/96/1270,canvas,Alt+H,01 frame ,11 visible draft,11 visible=1 draft=1,post,合格,,SumatraVirtualBookmarksTree
+show-002,必須,en/Light/96/1270,canvas,Ctrl+Shift+B,01 frame ,11 visible draft,11 visible=1 draft=1,post,合格,,SumatraVirtualBookmarksTree
+show-003,必須,en/Light/96/1270,canvas,Alt+L,10 frame ,11 visible draft,11 visible=1 draft=1,post,合格,,input
+show-004,必須,en/Light/96/1270,canvas,Ctrl+Shift+A,10 frame ,11 visible draft,11 visible=1 draft=1,post,合格,,input
+show-005,必須,en/Light/96/1270,page,Alt+H,01 Edit ,11 visible draft,11 visible=1 draft=1,post,合格,,SumatraVirtualBookmarksTree
+show-006,必須,en/Light/96/1270,page,Ctrl+Shift+B,01 Edit ,11 visible draft,11 visible=1 draft=1,post,合格,,SumatraVirtualBookmarksTree
+show-007,必須,en/Light/96/1270,page,Alt+L,10 Edit ,11 visible draft,11 visible=1 draft=1,post,合格,,input
+show-008,必須,en/Light/96/1270,page,Ctrl+Shift+A,10 Edit ,11 visible draft,11 visible=1 draft=1,post,合格,,input
+show-009,必須,en/Light/96/1270,tabs,Alt+H,01 SumatraTabsCtrlClass ,11 visible draft,11 visible=1 draft=1,post,合格,,SumatraVirtualBookmarksTree
+show-010,必須,en/Light/96/1270,tabs,Ctrl+Shift+B,01 SumatraTabsCtrlClass ,11 visible draft,11 visible=1 draft=1,post,合格,,SumatraVirtualBookmarksTree
+show-011,必須,en/Light/96/1270,tabs,Alt+L,10 SumatraTabsCtrlClass ,11 visible draft,11 visible=1 draft=1,post,合格,,input
+show-012,必須,en/Light/96/1270,tabs,Ctrl+Shift+A,10 SumatraTabsCtrlClass ,11 visible draft,11 visible=1 draft=1,post,合格,,input
+show-013,必須,en/Light/96/1270,find,Alt+H,01 Edit ,11 visible draft,11 visible=1 draft=1,post,合格,,SumatraVirtualBookmarksTree
+show-014,必須,en/Light/96/1270,find,Ctrl+Shift+B,01 Edit ,11 visible draft,11 visible=1 draft=1,post,合格,,SumatraVirtualBookmarksTree
+show-015,必須,en/Light/96/1270,find,Alt+L,10 Edit ,11 visible draft,11 visible=1 draft=1,post,合格,,input
+show-016,必須,en/Light/96/1270,find,Ctrl+Shift+A,10 Edit ,11 visible draft,11 visible=1 draft=1,post,合格,,input
+show-017,必須,en/Light/96/1270,tree,Alt+L,10 SumatraVirtualBookmarksTree ,11 visible draft,11 visible=1 draft=1,post,合格,,input
+show-018,必須,en/Light/96/1270,tree,Ctrl+Shift+A,10 SumatraVirtualBookmarksTree ,11 visible draft,11 visible=1 draft=1,post,合格,,input
+show-019,必須,en/Light/96/1270,filter,Alt+L,10 Edit ,11 visible draft,11 visible=1 draft=1,post,合格,,input
+show-020,必須,en/Light/96/1270,filter,Ctrl+Shift+A,10 Edit ,11 visible draft,11 visible=1 draft=1,post,合格,,input
+show-021,必須,en/Light/96/1270,favorites,Alt+L,10 SumatraVirtualFavoritesTree ,11 visible draft,11 visible=1 draft=1,post,合格,,input
+show-022,必須,en/Light/96/1270,favorites,Ctrl+Shift+A,10 SumatraVirtualFavoritesTree ,11 visible draft,11 visible=1 draft=1,post,合格,,input
+show-023,必須,en/Light/96/1270,thumb,Alt+L,10 Static ,11 visible draft,11 visible=1 draft=1,post,合格,,input
+show-024,必須,en/Light/96/1270,thumb,Ctrl+Shift+A,10 Static ,11 visible draft,11 visible=1 draft=1,post,合格,,input
+show-025,必須,en/Light/96/1270,input,Alt+H,01 input ,11 visible draft,11 visible=1 draft=1,post,合格,,Static
+show-026,必須,en/Light/96/1270,input,Ctrl+Shift+B,01 input ,11 visible draft,11 visible=1 draft=1,post,合格,,Static
+show-027,必須,en/Light/96/1270,button,Alt+H,01 button ,11 visible draft,11 visible=1 draft=1,post,合格,,Static
+show-028,必須,en/Light/96/1270,button,Ctrl+Shift+B,01 button ,11 visible draft,11 visible=1 draft=1,post,合格,,Static
+show-029,必須,en/Light/96/1270,combo,Alt+H,01 ComboBox ,11 visible draft,11 visible=1 draft=1,post,合格,,Static
+show-030,必須,en/Light/96/1270,combo,Ctrl+Shift+B,01 ComboBox ,11 visible draft,11 visible=1 draft=1,post,合格,,Static
+show-031,必須,en/Light/96/1270,drop,Alt+H,01 ComboBox ,11 visible draft,11 visible=1 draft=1,post,合格,,Static
+show-032,必須,en/Light/96/1270,drop,Ctrl+Shift+B,01 ComboBox ,11 visible draft,11 visible=1 draft=1,post,合格,,Static
+show-033,必須,en/Light/96/1270,web,Alt+H,"01 Chrome_WidgetWin_1 [true,112,1608]",11 visible draft,11 visible=1 draft=1,post,合格,,Static
+show-034,必須,en/Light/96/1270,web,Ctrl+Shift+B,"01 Chrome_WidgetWin_1 [true,112,1608]",11 visible draft,11 visible=1 draft=1,post,合格,,Static
+show-035,必須,en/Light/96/1270,web-empty,Alt+H,"01 Chrome_WidgetWin_1 [true,112,0]",11 visible draft,11 visible=1 draft=1,post,合格,,Static
+show-036,必須,en/Light/96/1270,web-empty,Ctrl+Shift+B,"01 Chrome_WidgetWin_1 [true,112,0]",11 visible draft,11 visible=1 draft=1,post,合格,,Static
+cross-001,追加,cross1,input,Alt+L,01,00 visible draft,00 Edit visible=0 draft=Djraft 123,post,不具合,I1,first=Edit visible=0 same=1 stable=1 J
+cross-002,追加,cross1,input,Ctrl+Shift+A,01,00 visible draft,00 Edit visible=0 draft=Djraft 123,post,不具合,I1,first=Edit visible=0 same=1 stable=1 J
+cross-003,追加,cross1,input,CmdToggleAIChat,01,00 visible draft,00 Edit visible=0 draft=Djraft 123,command,不具合,I1,first=Edit visible=0 same=1 stable=1 J
+cross-004,追加,cross1,combo,Alt+L,01,00 visible draft,00 ComboBox visible=0 draft=Draft 123,post,不具合,I1,first=ComboBox visible=0 same=1 stable=1
+cross-005,追加,cross1,combo,Ctrl+Shift+A,01,00 visible draft,00 ComboBox visible=0 draft=Draft 123,post,不具合,I1,first=ComboBox visible=0 same=1 stable=1
+cross-006,追加,cross1,combo,CmdToggleAIChat,01,00 visible draft,00 ComboBox visible=0 draft=Draft 123,command,不具合,I1,first=ComboBox visible=0 same=1 stable=1
+cross-007,追加,cross1,button,Alt+L,01,00 visible draft,00 SOLOK_PDF_FRAME visible=1 draft=Draft 123,post,合格,,first=SOLOK_PDF_FRAME visible=1 same=0 stable=1
+cross-008,追加,cross1,button,Ctrl+Shift+A,01,00 visible draft,00 SOLOK_PDF_FRAME visible=1 draft=Draft 123,post,合格,,first=SOLOK_PDF_FRAME visible=1 same=0 stable=1
+cross-009,追加,cross1,button,CmdToggleAIChat,01,00 visible draft,00 SOLOK_PDF_FRAME visible=1 draft=Draft 123,command,合格,,first=SOLOK_PDF_FRAME visible=1 same=0 stable=1
+cross-010,追加,cross1,web,Alt+L,01,00 visible draft,00 Chrome_WidgetWin_1 visible=0 draft=Draft 123,post,不具合,I1,first=Chrome_WidgetWin_1 visible=0 same=1 stable=1
+cross-011,追加,cross1,web,Ctrl+Shift+A,01,00 visible draft,01 Chrome_WidgetWin_1 visible=1 draft=Draft 123,post,要判断,W1,first=Chrome_WidgetWin_1 visible=1 same=1 stable=1
+cross-012,追加,cross1,web,CmdToggleAIChat,01,00 visible draft,00 Chrome_WidgetWin_1 visible=0 draft=Draft 123,command,不具合,I1,first=Chrome_WidgetWin_1 visible=0 same=1 stable=1
+cross-013,追加,cross1,canvas,Alt+L,01,00 visible draft,00 SOLOK_PDF_FRAME visible=1 draft=Draft 123,post,合格,,first=SOLOK_PDF_FRAME visible=1 same=1 stable=1
+cross-014,追加,cross1,canvas,Ctrl+Shift+A,01,00 visible draft,00 SOLOK_PDF_FRAME visible=1 draft=Draft 123,post,合格,,first=SOLOK_PDF_FRAME visible=1 same=1 stable=1
+cross-015,追加,cross1,canvas,CmdToggleAIChat,01,00 visible draft,00 SOLOK_PDF_FRAME visible=1 draft=Draft 123,command,合格,,first=SOLOK_PDF_FRAME visible=1 same=1 stable=1
+cross-016,追加,cross1,page,Alt+L,01,00 visible draft,00 Edit visible=1 draft=Draft 123,post,合格,,first=Edit visible=1 same=1 stable=1
+cross-017,追加,cross1,page,Ctrl+Shift+A,01,00 visible draft,00 Edit visible=1 draft=Draft 123,post,合格,,first=Edit visible=1 same=1 stable=1
+cross-018,追加,cross1,page,CmdToggleAIChat,01,00 visible draft,00 Edit visible=1 draft=Draft 123,command,合格,,first=Edit visible=1 same=1 stable=1
+cross-019,追加,cross1,sidebar,Alt+H,11,01 visible draft,01 SOLOK_PDF_FRAME visible=1 draft=Draft 123,post,合格,,first=SOLOK_PDF_FRAME visible=1 same=0 stable=1
+cross-020,追加,cross1,sidebar,Ctrl+Shift+B,11,01 visible draft,01 SOLOK_PDF_FRAME visible=1 draft=Draft 123,post,合格,,first=SOLOK_PDF_FRAME visible=1 same=0 stable=1
+cross-021,追加,cross1,sidebar,CmdToggleSidebar,11,01 visible draft,01 SOLOK_PDF_FRAME visible=1 draft=Draft 123,command,合格,,first=SOLOK_PDF_FRAME visible=1 same=0 stable=1
+cross-022,追加,cross1,find,Esc,01,01 visible draft,01 SOLOK_PDF_FRAME visible=1 draft=Draft 123,post,合格,,first=SOLOK_PDF_FRAME visible=1 same=0 stable=1
+cross-023,追加,cross2,input,Alt+L,01,00 visible draft,00 Edit visible=0 draft=Djraft 123,post,不具合,I1,first=Edit visible=0 same=1 stable=1 J
+cross-024,追加,cross2,input,Ctrl+Shift+A,01,00 visible draft,00 Edit visible=0 draft=Djraft 123,post,不具合,I1,first=Edit visible=0 same=1 stable=1 J
+cross-025,追加,cross2,input,CmdToggleAIChat,01,00 visible draft,00 Edit visible=0 draft=Djraft 123,command,不具合,I1,first=Edit visible=0 same=1 stable=1 J
+cross-026,追加,cross2,combo,Alt+L,01,00 visible draft,00 ComboBox visible=0 draft=Draft 123,post,不具合,I1,first=ComboBox visible=0 same=1 stable=1
+cross-027,追加,cross2,combo,Ctrl+Shift+A,01,00 visible draft,00 ComboBox visible=0 draft=Draft 123,post,不具合,I1,first=ComboBox visible=0 same=1 stable=1
+cross-028,追加,cross2,combo,CmdToggleAIChat,01,00 visible draft,00 ComboBox visible=0 draft=Draft 123,command,不具合,I1,first=ComboBox visible=0 same=1 stable=1
+cross-029,追加,cross2,button,Alt+L,01,00 visible draft,00 SOLOK_PDF_FRAME visible=1 draft=Draft 123,post,合格,,first=SOLOK_PDF_FRAME visible=1 same=0 stable=1
+cross-030,追加,cross2,button,Ctrl+Shift+A,01,00 visible draft,00 SOLOK_PDF_FRAME visible=1 draft=Draft 123,post,合格,,first=SOLOK_PDF_FRAME visible=1 same=0 stable=1
+cross-031,追加,cross2,button,CmdToggleAIChat,01,00 visible draft,00 SOLOK_PDF_FRAME visible=1 draft=Draft 123,command,合格,,first=SOLOK_PDF_FRAME visible=1 same=0 stable=1
+cross-032,追加,cross2,web,Alt+L,01,00 visible draft,00 Chrome_WidgetWin_1 visible=0 draft=Draft 123,post,不具合,I1,first=Chrome_WidgetWin_1 visible=0 same=1 stable=1
+cross-033,追加,cross2,web,Ctrl+Shift+A,01,00 visible draft,01 Chrome_WidgetWin_1 visible=1 draft=Draft 123,post,要判断,W1,first=Chrome_WidgetWin_1 visible=1 same=1 stable=1
+cross-034,追加,cross2,web,CmdToggleAIChat,01,00 visible draft,00 Chrome_WidgetWin_1 visible=0 draft=Draft 123,command,不具合,I1,first=Chrome_WidgetWin_1 visible=0 same=1 stable=1
+cross-035,追加,cross2,canvas,Alt+L,01,00 visible draft,00 SOLOK_PDF_FRAME visible=1 draft=Draft 123,post,合格,,first=SOLOK_PDF_FRAME visible=1 same=1 stable=1
+cross-036,追加,cross2,canvas,Ctrl+Shift+A,01,00 visible draft,00 SOLOK_PDF_FRAME visible=1 draft=Draft 123,post,合格,,first=SOLOK_PDF_FRAME visible=1 same=1 stable=1
+cross-037,追加,cross2,canvas,CmdToggleAIChat,01,00 visible draft,00 SOLOK_PDF_FRAME visible=1 draft=Draft 123,command,合格,,first=SOLOK_PDF_FRAME visible=1 same=1 stable=1
+cross-038,追加,cross2,page,Alt+L,01,00 visible draft,00 Edit visible=1 draft=Draft 123,post,合格,,first=Edit visible=1 same=1 stable=1
+cross-039,追加,cross2,page,Ctrl+Shift+A,01,00 visible draft,00 Edit visible=1 draft=Draft 123,post,合格,,first=Edit visible=1 same=1 stable=1
+cross-040,追加,cross2,page,CmdToggleAIChat,01,00 visible draft,00 Edit visible=1 draft=Draft 123,command,合格,,first=Edit visible=1 same=1 stable=1
+cross-041,追加,cross2,sidebar,Alt+H,11,01 visible draft,01 SOLOK_PDF_FRAME visible=1 draft=Draft 123,post,合格,,first=SOLOK_PDF_FRAME visible=1 same=0 stable=1
+cross-042,追加,cross2,sidebar,Ctrl+Shift+B,11,01 visible draft,01 SOLOK_PDF_FRAME visible=1 draft=Draft 123,post,合格,,first=SOLOK_PDF_FRAME visible=1 same=0 stable=1
+cross-043,追加,cross2,sidebar,CmdToggleSidebar,11,01 visible draft,01 SOLOK_PDF_FRAME visible=1 draft=Draft 123,command,合格,,first=SOLOK_PDF_FRAME visible=1 same=0 stable=1
+cross-044,追加,cross2,find,Esc,01,01 visible draft,01 SOLOK_PDF_FRAME visible=1 draft=Draft 123,post,合格,,first=SOLOK_PDF_FRAME visible=1 same=0 stable=1
+web-001,追加,cycle 0,web,Ctrl+Shift+A,"01 [true,112,1608]",00 visible,00 Chrome_WidgetWin_1 visible=0,post,不具合,I1,"[true,[]]"
+web-002,追加,cycle 1,web,Alt+L,"01 [true,112,1608]",00 visible,01 Chrome_WidgetWin_1 visible=1,post,要判断,W1,"[true,[[""L"",true,true,true]]]"
+web-003,追加,cycle 2,web,Ctrl+Shift+A,"01 [true,112,1608]",00 visible,00 Chrome_WidgetWin_1 visible=0,post,不具合,I1,"[true,[]]"
+web-004,追加,cycle 3,web,Ctrl+Shift+A,"01 [true,112,1608]",00 visible,00 Chrome_WidgetWin_1 visible=0,post,不具合,I1,"[true,[]]"
+web-005,追加,cycle 4,web,Alt+L,"01 [true,112,1608]",00 visible,00 Chrome_WidgetWin_1 visible=0,post,不具合,I1,"[true,[]]"
+web-006,追加,cycle 5,web,Ctrl+Shift+A,"01 [true,112,1608]",00 visible,00 Chrome_WidgetWin_1 visible=0,post,不具合,I1,"[true,[]]"
+web-007,追加,cycle 6,web,Ctrl+Shift+A,"01 [true,112,1608]",00 visible,00 Chrome_WidgetWin_1 visible=0,post,不具合,I1,"[true,[]]"
+web-008,追加,cycle 7,web,Alt+L,"01 [true,112,1608]",00 visible,00 Chrome_WidgetWin_1 visible=0,post,不具合,I1,"[true,[]]"
+web-009,追加,cycle 8,web,Ctrl+Shift+A,"01 [true,112,1608]",00 visible,00 Chrome_WidgetWin_1 visible=0,post,不具合,I1,"[true,[]]"
+send-001,追加,Codex/1200x830,input,Alt+L → Enter,focused hidden Edit / turn=0,turn=0,hidden / turn=1,post + mock,不具合,I1,turn/start with synthetic draft
+keys-001,追加,record,CmdToggleSidebar,ctrl-f22,0,toggle,1,record + post,合格,,CmdToggleSidebar
+keys-002,追加,record,CmdToggleSidebar,ctrl-enter,1,toggle,1,record + post,不具合,K1,invalid key or window
+keys-003,追加,record,CmdToggleSidebar,ctrl-/,1,toggle,1,record + post,不具合,K3,CmdToggleSidebar
+keys-004,追加,record,CmdToggleSidebar,ctrl-alt--,1,toggle,1,record + post,不具合,K2,invalid key or window
+keys-005,追加,record,CmdToggleSidebar,alt-h,1,toggle,0,record + post,合格,,CmdToggleSidebar
+keys-006,追加,record,CmdToggleSidebar,ctrl-;,0,toggle,1,record + post,合格,,CmdToggleSidebar
+keys-007,追加,record,CmdToggleSidebar,ctrl-divide,1,unchanged,0,record + post,不具合,K3,CmdToggleSidebar
+keys-008,追加,reopen,CmdToggleSidebar,ctrl-f22,0,toggle,1,record + post,合格,,CmdToggleSidebar
+keys-009,追加,reopen,CmdToggleSidebar,ctrl-enter,1,toggle,1,record + post,不具合,K1,invalid key or window
+keys-010,追加,reopen,CmdToggleSidebar,ctrl-/,1,toggle,1,record + post,不具合,K3,CmdToggleSidebar
+keys-011,追加,reopen,CmdToggleSidebar,ctrl-alt--,1,toggle,1,record + post,不具合,K2,invalid key or window
+keys-012,追加,reopen,CmdToggleSidebar,alt-h,1,toggle,0,record + post,合格,,CmdToggleSidebar
+keys-013,追加,reopen,CmdToggleSidebar,ctrl-;,0,toggle,1,record + post,合格,,CmdToggleSidebar
+keys-014,追加,reopen,CmdToggleSidebar,ctrl-divide,1,unchanged,0,record + post,不具合,K3,CmdToggleSidebar
+alias-001,追加,record,VK_BROWSER_BACK,ctrl-back,Hotkeys,same VK → CmdToggleSidebar,CmdToggleSidebar,record + resolve,不具合,K4,ctrl-browserback=key unbound ctrl-backspace=CmdToggleSidebar
+alias-002,追加,record,VK_BROWSER_FORWARD,ctrl-forward,Hotkeys,same VK → CmdToggleSidebar,invalid key or window,record + resolve,不具合,K5,ctrl-browserforward=key unbound
+alias-003,追加,record,VK_APPS,ctrl-menu,Hotkeys,same VK → CmdToggleSidebar,invalid key or window,record + resolve,不具合,K6,Key = ctrl-menu
+alias-004,追加,record,VK_NUMPAD0,ctrl-numpad0,Hotkeys,CmdZoomFitPage (pending),CmdZoomFitPage,record + resolve,合格,,PendingKey = ctrl-numpad0
+alias-005,追加,record,VK_DECIMAL,ctrl-decimal,Hotkeys,same VK → CmdToggleSidebar,CmdToggleSidebar,record + resolve,合格,,Key = ctrl-decimal
+alias-006,追加,reopen,VK_BROWSER_BACK,ctrl-back,Hotkeys,same VK → CmdToggleSidebar,CmdToggleSidebar,record + resolve,不具合,K4,ctrl-browserback=key unbound ctrl-backspace=CmdToggleSidebar
+alias-007,追加,reopen,VK_BROWSER_FORWARD,ctrl-forward,Hotkeys,same VK → CmdToggleSidebar,invalid key or window,record + resolve,不具合,K5,ctrl-browserforward=key unbound
+alias-008,追加,reopen,VK_APPS,ctrl-menu,Hotkeys,same VK → CmdToggleSidebar,invalid key or window,record + resolve,不具合,K6,Key = ctrl-menu
+alias-009,追加,reopen,VK_NUMPAD0,ctrl-numpad0,Hotkeys,CmdZoomFitPage (pending),CmdZoomFitPage,record + resolve,合格,,PendingKey = ctrl-numpad0
+alias-010,追加,reopen,VK_DECIMAL,ctrl-decimal,Hotkeys,same VK → CmdToggleSidebar,CmdToggleSidebar,record + resolve,合格,,Key = ctrl-decimal
+suite-001,個別,,tests/keyboard-input-targets.ts,testit,Debug,assertions,exit=0,run-hidden,合格,,28s
+suite-002,個別,,tests/find-history-alt-down.ts,testit,Debug,assertions,exit=0,run-hidden,合格,,34s
+suite-003,個別,,tests/keyboard-ime.ts,testit,Debug,assertions,exit=0,run-hidden,合格,,21s
+suite-004,個別,,tests/ad-hoc-vim-keys.ts,testit,Debug,assertions,exit=0,run-hidden,合格,,62s
+suite-005,個別,,tests/ad-hoc-count-prefix.ts,testit,Debug,assertions,exit=0,run-hidden,合格,,13s
+suite-006,個別,,tests/ad-hoc-hotkeys.ts,testit,Debug,assertions,exit=0,run-hidden,合格,,37s
+suite-007,個別,,tests/ai-chat-tab-focus.ts,testit,Debug,assertions,exit=0,run-hidden,合格,,25s
+suite-008,個別,,tests/side-panels-narrow.ts,testit,Debug,assertions,exit=0,run-hidden,合格,,21s
+suite-009,個別,,tests/ai-chat-conversations.ts,testit,Debug,assertions,exit=0,run-hidden,合格,,48s
+suite-010,個別,,tests/codex-provider.ts,testit,Debug,assertions,exit=0,run-hidden,合格,,72s
+suite-011,個別,,tests/custom-ai-ui.ts,testit,Debug,assertions,exit=0,run-hidden,合格,,36s
+suite-012,個別,,tests/palette-command-availability.ts,testit,Debug,assertions,exit=0,run-hidden,合格,,30s
+suite-013,個別,,tests/solok-menu-layout.ts,testit,Debug,assertions,exit=0,run-hidden,合格,,27s
+suite-014,個別,,tests/uia-names.ts,testit,Debug,assertions,exit=0,run-hidden,合格,,45s
+suite-015,個別,,tests/mouse-button-shortcuts.ts,testit,Debug,assertions,exit=0,run-hidden,合格,,13s
+suite-016,個別,,tests/ad-hoc-virtual-tree-focus.ts,testit,Debug,assertions,exit=0,run-hidden,合格,,17s
+suite-017,個別,,tests/pdf-tools-pending-input.ts,testit,Debug,assertions,exit=0,run-hidden,合格,,45s
+suite-018,個別,,tests/ad-hoc-quit-pending-input.ts,testit,Debug,assertions,exit=0,run-hidden,合格,,21s
+suite-019,個別,,tests/atomic-pdf-save.ts,testit,Debug,assertions,exit=0,run-hidden,合格,,55s
+suite-020,個別,,tests/auto-reload-unsaved.ts,testit,Debug,assertions,exit=0,run-hidden,合格,,71s
+suite-021,個別,,tests/ai-chat-codex-access.ts,testit,Debug,assertions,exit=0,run-hidden,合格,,24s
+suite-022,個別,,tests/pending-document-input.ts,testit,Debug,assertions,exit=0,run-hidden,合格,,145s
+suite-023,個別,,tests/dialog-target-reentry.ts,testit,Debug,assertions,exit=0,run-hidden,合格,,47s
+suite-024,個別,,tests/home-two-windows.ts,testit,Debug,assertions,exit=0,run-hidden,合格,,11s
+suite-025,個別,,tests/command-palette-shortcut-filter.ts,testit,Debug,assertions,exit=0,run-hidden,合格,,18s
+suite-026,個別,,tests/annot-undo-redo.ts,testit,Debug,assertions,exit=0,run-hidden,合格,,11s
+gap-001,残件,,Home・本文・タブ,開閉・焦点移動,履歴・別形式・複数窓の切替直後,各窓の入力先と対象タブを別々に記録,未集計,,未実施,,
+gap-002,残件,,ツールバー・サイドバー,開閉・自動非表示・焦点移動,ツールバー・倍率・注釈・空の一覧,入力可能な実部品と表示条件を列挙,未集計,,未実施,,
+gap-003,残件,,AI Chat,送信・許可・拒否・停止・閉じる,会話名・添付行・ページ範囲・承認待ち・生成中,I1 修正後に模擬 CLI で各手段と無効時を照合,未集計,,未実施,,
+gap-004,残件,,検索・文書情報,開閉・再表示・焦点移動,結果・履歴・浮動窓・プロパティ,検索中と終了後を分けて所有窓と選択を記録,未集計,,未実施,,
+gap-005,残件,,注釈・フォーム・保存,保存・破棄・閉じる,編集・未保存・保存失敗・読み取り専用,未確定値と確認画面ごとに全手段で再読込比較,未集計,,未実施,,
+gap-006,残件,,設定・パレット・メニュー,閉じる・解除・復元,記録中・競合・候補なし・ポップアップ,キー名と実 VK の同一性と背後への入力を比較,未集計,,未実施,,
+gap-007,残件,,別窓・埋め込み表示,親窓への誤配送・取消,マニュアル・別 WebView・印刷・結合・ファイル選択・エラー,窓の所有関係とモーダル中の無効状態を照合,未集計,,未実施,,
+gap-008,残件,,全件照合,利用不可・重複・未到達・UIA,表示面・適用条件・ローカル処理,定義・キー・各ウィンドウの索引から個別に裏付け,未集計,,未実施,,
+gap-009,残件,,組合せ,領域別の値の対,長押し・解放順・IME・Vim・低い窓・配置境界など,状態制約と実行可能な対の分母を先に固定,未集計,,未実施,,
+out-001,除外,,物理キー・OS 競合・実 IME,,,非表示環境で模擬しない,,,対象外,,
+out-002,除外,,タッチ専用操作,,,計画外,,,対象外,,
+out-003,除外,,外部送信・実権限変更,,,模擬環境限定,,,対象外,,
+out-004,除外,,ローカル Release,,,GitHub Actions 限定,,,対象外,,

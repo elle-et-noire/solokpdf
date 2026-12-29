@@ -1,0 +1,160 @@
+line,command,layer,type,shortcut,edit,tree,chat,normal,vim,expectedVim,observation
+29,CmdScrollUp,default,vk,k,local,route,local,CmdScrollUp,CmdScrollUp,CmdScrollUp,MATCH
+30,CmdScrollDown,default,vk,j,local,route,local,CmdScrollDown,CmdScrollDown,CmdScrollDown,MATCH
+31,CmdScrollLeft,default,vk,h,local,route,local,CmdScrollLeft,CmdScrollLeft,CmdScrollLeft,MATCH
+32,CmdScrollRight,default,vk,l,local,route,local,CmdScrollRight,CmdScrollRight,CmdScrollRight,MATCH
+33,CmdScrollUp,default,vk,UP,local,local,local,CmdScrollUp,CmdScrollUp,CmdScrollUp,MATCH
+34,CmdScrollDown,default,vk,DOWN,local,local,local,CmdScrollDown,CmdScrollDown,CmdScrollDown,MATCH
+35,CmdScrollLeft,default,vk,LEFT,local,local,local,CmdScrollLeft,CmdScrollLeft,CmdScrollLeft,MATCH
+36,CmdScrollRight,default,vk,RIGHT,local,local,local,CmdScrollRight,CmdScrollRight,CmdScrollRight,MATCH
+38,CmdScrollUpHalfPage,default,vk,Shift+UP,local,local,local,CmdScrollUpHalfPage,CmdScrollUpHalfPage,CmdScrollUpHalfPage,MATCH
+39,CmdScrollDownHalfPage,default,vk,Shift+DOWN,local,local,local,CmdScrollDownHalfPage,CmdScrollDownHalfPage,CmdScrollDownHalfPage,MATCH
+41,CmdScrollLeftPage,default,vk,Shift+LEFT,local,local,local,CmdScrollLeftPage,CmdScrollLeftPage,CmdScrollLeftPage,MATCH
+42,CmdScrollRightPage,default,vk,Shift+RIGHT,local,local,local,CmdScrollRightPage,CmdScrollRightPage,CmdScrollRightPage,MATCH
+44,CmdScrollDownPage,default,vk,PageDown,local,route,local,CmdScrollDownPage,CmdScrollDownPage,CmdScrollDownPage,MATCH
+45,CmdScrollUpPage,default,vk,PageUp,local,route,local,CmdScrollUpPage,CmdScrollUpPage,CmdScrollUpPage,MATCH
+47,CmdScrollDownPage,default,vk,SPACE,local,local,local,CmdScrollDownPage,CmdScrollDownPage,CmdScrollDownPage,MATCH
+48,CmdScrollDownPage,default,vk,Return,local,local,local,CmdScrollDownPage,CmdScrollDownPage,CmdScrollDownPage,MATCH
+49,CmdScrollDownPage,default,vk,Ctrl+DOWN,local,route,local,CmdScrollDownPage,CmdScrollDownPage,CmdScrollDownPage,MATCH
+51,CmdScrollUpPage,default,vk,Shift+SPACE,local,local,local,CmdScrollUpPage,CmdScrollUpPage,CmdScrollUpPage,MATCH
+52,CmdScrollUpPage,default,vk,Shift+Return,local,local,local,CmdScrollUpPage,CmdScrollUpPage,CmdScrollUpPage,MATCH
+53,CmdScrollUpPage,default,vk,Ctrl+UP,local,route,local,CmdScrollUpPage,CmdScrollUpPage,CmdScrollUpPage,MATCH
+55,CmdGoToNextPage,default,vk,n,local,route,local,CmdGoToNextPage,CmdFindNext,CmdFindNext,MATCH
+58,CmdGoToPrevPage,default,vk,p,local,route,local,CmdGoToPrevPage,CmdGoToPrevPage,CmdGoToPrevPage,MATCH
+61,CmdGoToFirstPage,default,vk,HOME,local,local,local,CmdGoToFirstPage,CmdGoToFirstPage,CmdGoToFirstPage,MATCH
+62,CmdGoToFirstPage,default,vk,Ctrl+HOME,local,route,local,CmdGoToFirstPage,CmdGoToFirstPage,CmdGoToFirstPage,MATCH
+63,CmdGoToLastPage,default,vk,END,local,local,local,CmdGoToLastPage,CmdGoToLastPage,CmdGoToLastPage,MATCH
+64,CmdGoToLastPage,default,vk,Ctrl+END,local,route,local,CmdGoToLastPage,CmdGoToLastPage,CmdGoToLastPage,MATCH
+66,CmdNavigateBack,default,vk,Backspace,local,route,local,CmdNavigateBack,CmdNavigateBack,CmdNavigateBack,MATCH
+67,CmdNavigateBack,default,vk,Alt+LEFT,route,route,route,CmdNavigateBack,CmdNavigateBack,CmdNavigateBack,MATCH
+68,CmdNavigateForward,default,vk,Shift+Backspace,local,route,local,CmdNavigateForward,CmdNavigateForward,CmdNavigateForward,MATCH
+69,CmdNavigateForward,default,vk,Alt+RIGHT,route,route,route,CmdNavigateForward,CmdNavigateForward,CmdNavigateForward,MATCH
+71,CmdOpenFile,default,vk,Ctrl+O,route,route,route,CmdOpenFile,CmdNavigateBack,CmdNavigateBack,MATCH
+72,CmdOpenNextFileInFolder,default,vk,Ctrl+Shift+RIGHT,local,route,local,CmdOpenNextFileInFolder,CmdOpenNextFileInFolder,CmdOpenNextFileInFolder,MATCH
+73,CmdOpenPrevFileInFolder,default,vk,Ctrl+Shift+LEFT,local,route,local,CmdOpenPrevFileInFolder,CmdOpenPrevFileInFolder,CmdOpenPrevFileInFolder,MATCH
+74,CmdNavigateFilesInFolder,default,vk,Ctrl+Shift+UP,local,route,local,CmdNavigateFilesInFolder,CmdNavigateFilesInFolder,CmdNavigateFilesInFolder,MATCH
+75,CmdRenameFile,default,vk,F2,route,route,route,CmdRenameFile,CmdRenameFile,CmdRenameFile,MATCH
+76,CmdClose,default,vk,Ctrl+W,route,route,route,CmdClose,CmdClose,CmdClose,MATCH
+77,CmdNewWindow,default,vk,Ctrl+N,route,route,route,CmdNewWindow,CmdNewWindow,CmdNewWindow,MATCH
+78,CmdDuplicateInNewWindow,default,vk,Ctrl+Shift+N,route,route,route,CmdDuplicateInNewWindow,CmdDuplicateInNewWindow,CmdDuplicateInNewWindow,MATCH
+79,CmdSaveAs,default,vk,Ctrl+S,route,route,route,CmdSaveAs,CmdSaveAs,CmdSaveAs,MATCH
+82,CmdSelectAll,default,vk,Ctrl+A,route,route,local,CmdSelectAll,CmdSelectAll,CmdSelectAll,MATCH
+83,CmdFavoriteAdd,default,vk,Ctrl+B,route,route,route,CmdFavoriteAdd,CmdScrollUpPage,CmdScrollUpPage,MATCH
+84,CmdCopySelection,default,vk,Ctrl+C,route,route,local,CmdCopySelection,CmdCopySelection,CmdCopySelection,MATCH
+85,CmdCopySelection,default,vk,Ctrl+Insert,local,route,local,CmdCopySelection,CmdCopySelection,CmdCopySelection,MATCH
+86,CmdPasteClipboardImage,default,vk,Ctrl+V,local,route,local,CmdPasteClipboardImage,CmdPasteClipboardImage,CmdPasteClipboardImage,MATCH
+87,CmdCutAnnotation,default,vk,Ctrl+X,route,route,local,CmdCutAnnotation,CmdCutAnnotation,CmdCutAnnotation,MATCH
+88,CmdUndo,default,vk,Ctrl+Z,route,route,local,CmdUndo,CmdUndo,CmdUndo,MATCH
+89,CmdRedo,default,vk,Ctrl+Shift+Z,route,route,local,CmdRedo,CmdRedo,CmdRedo,MATCH
+90,CmdProperties,default,vk,Ctrl+D,route,route,route,CmdProperties,CmdScrollDownHalfPage,CmdScrollDownHalfPage,MATCH
+91,CmdFindFirst,default,vk,Ctrl+F,route,route,route,CmdFindFirst,CmdScrollDownPage,CmdScrollDownPage,MATCH
+94,CmdFindHistory,default,vk,Alt+DOWN,local,route,route,CmdFindHistory,CmdFindHistory,CmdFindHistory,MATCH
+96,CmdGoToPage,default,vk,Ctrl+G,route,route,route,CmdGoToPage,CmdGoToPage,CmdGoToPage,MATCH
+97,CmdGoToPage,default,vk,g,local,route,local,CmdGoToPage,CmdVimPrefixG,CmdVimPrefixG,MATCH
+98,CmdCommandPalette,default,vk,Ctrl+K,route,route,route,CmdCommandPalette,CmdCommandPalette,CmdCommandPalette,MATCH
+100,CmdOptions,default,vk,"Ctrl+,",route,route,route,CmdOptions,CmdOptions,CmdOptions,MATCH
+104,CmdCommandPalette,default,char,>,local,route,local,key unbound,key unbound,CmdCommandPalette,ASCII
+105,CmdNavigateTabs,default,char,@,local,route,local,key unbound,key unbound,CmdNavigateTabs,ASCII
+106,CmdNavigateHistory,default,char,#,local,route,local,key unbound,key unbound,CmdNavigateHistory,ASCII
+107,CmdNavigateFavorites,default,char,$,local,route,local,key unbound,key unbound,CmdNavigateFavorites,ASCII
+108,CmdNavigateTableOfContents,default,char,%,local,route,local,key unbound,key unbound,CmdNavigateTableOfContents,ASCII
+109,CmdNavigateThumbnail,default,char,&,local,route,local,key unbound,key unbound,CmdNavigateThumbnail,ASCII
+110,CmdQuickEditSettings,default,char,=,local,route,local,key unbound,key unbound,CmdQuickEditSettings,ASCII
+111,CmdSaveAnnotations,default,vk,Ctrl+Shift+S,route,route,route,CmdSaveAnnotations,CmdSaveAnnotations,CmdSaveAnnotations,MATCH
+112,CmdPrint,default,vk,Ctrl+P,route,route,route,CmdPrint,CmdPrint,CmdPrint,MATCH
+113,CmdExit,default,vk,Ctrl+Q,route,route,route,CmdExit,CmdExit,CmdExit,MATCH
+114,CmdZoomCustom,default,vk,Ctrl+Y,route,route,local,CmdZoomCustom,CmdVimScrollUpLine,CmdVimScrollUpLine,MATCH
+115,CmdZoomFitPage,default,vk,Ctrl+0,route,route,route,CmdZoomFitPage,CmdZoomFitPage,CmdZoomFitPage,MATCH
+116,CmdZoomFitPage,default,vk,Ctrl+NUMPAD0,route,route,route,CmdZoomFitPage,CmdZoomFitPage,CmdZoomFitPage,MATCH
+117,CmdZoomActualSize,default,vk,Ctrl+1,route,route,route,CmdZoomActualSize,CmdZoomActualSize,CmdZoomActualSize,MATCH
+118,CmdZoomActualSize,default,vk,Ctrl+NUMPAD1,route,route,route,CmdZoomActualSize,CmdZoomActualSize,CmdZoomActualSize,MATCH
+119,CmdZoomFitWidth,default,vk,Ctrl+2,route,route,route,CmdZoomFitWidth,CmdZoomFitWidth,CmdZoomFitWidth,MATCH
+120,CmdZoomFitWidth,default,vk,Ctrl+NUMPAD2,route,route,route,CmdZoomFitWidth,CmdZoomFitWidth,CmdZoomFitWidth,MATCH
+121,CmdZoomFitContent,default,vk,Ctrl+3,route,route,route,CmdZoomFitContent,CmdZoomFitContent,CmdZoomFitContent,MATCH
+122,CmdZoomFitContent,default,vk,Ctrl+NUMPAD3,route,route,route,CmdZoomFitContent,CmdZoomFitContent,CmdZoomFitContent,MATCH
+123,CmdZoomToSelection,default,vk,Ctrl+4,route,route,route,CmdZoomToSelection,CmdZoomToSelection,CmdZoomToSelection,MATCH
+124,CmdZoomToSelection,default,vk,Ctrl+NUMPAD4,route,route,route,CmdZoomToSelection,CmdZoomToSelection,CmdZoomToSelection,MATCH
+125,CmdZoomIn,default,vk,Ctrl+Add,route,route,route,CmdZoomIn,CmdZoomIn,CmdZoomIn,MATCH
+126,CmdZoomOut,default,vk,Ctrl+Subtract,route,route,route,CmdZoomOut,CmdZoomOut,CmdZoomOut,MATCH
+127,CmdZoomOut,default,vk,Ctrl+-,route,route,route,invalid key or window,invalid key or window,CmdZoomOut,MINUS
+128,CmdSinglePageView,default,vk,Ctrl+6,route,route,route,CmdSinglePageView,CmdSinglePageView,CmdSinglePageView,MATCH
+129,CmdSinglePageView,default,vk,Ctrl+NUMPAD6,route,route,route,CmdSinglePageView,CmdSinglePageView,CmdSinglePageView,MATCH
+130,CmdFacingView,default,vk,Ctrl+7,route,route,route,CmdFacingView,CmdFacingView,CmdFacingView,MATCH
+131,CmdFacingView,default,vk,Ctrl+NUMPAD7,route,route,route,CmdFacingView,CmdFacingView,CmdFacingView,MATCH
+132,CmdBookView,default,vk,Ctrl+8,route,route,route,CmdBookView,CmdBookView,CmdBookView,MATCH
+133,CmdBookView,default,vk,Ctrl+NUMPAD8,route,route,route,CmdBookView,CmdBookView,CmdBookView,MATCH
+134,CmdRotateRight,default,vk,Ctrl+Shift+Add,route,route,route,CmdRotateRight,CmdRotateRight,CmdRotateRight,MATCH
+135,CmdZoomIn,default,vk,Ctrl+=,route,route,route,CmdZoomIn,CmdZoomIn,CmdZoomIn,MATCH
+136,CmdRotateRight,default,vk,Ctrl+Shift+=,route,route,route,CmdRotateRight,CmdRotateRight,CmdRotateRight,MATCH
+137,CmdFindNext,default,vk,F3,route,route,route,CmdFindNext,CmdFindNext,CmdFindNext,MATCH
+138,CmdFindPrev,default,vk,Shift+F3,route,route,route,CmdFindPrev,CmdFindPrev,CmdFindPrev,MATCH
+139,CmdFindNextSel,default,vk,Ctrl+F3,route,route,route,CmdFindNextSel,CmdFindNextSel,CmdFindNextSel,MATCH
+140,CmdFindPrevSel,default,vk,Ctrl+Shift+F3,route,route,route,CmdFindPrevSel,CmdFindPrevSel,CmdFindPrevSel,MATCH
+141,CmdClose,default,vk,Ctrl+F4,route,route,route,CmdClose,CmdClose,CmdClose,MATCH
+142,CmdMoveFrameFocus,default,vk,F6,route,route,route,CmdMoveFrameFocus,CmdMoveFrameFocus,CmdMoveFrameFocus,MATCH
+144,CmdMoveFrameFocus,default,vk,Shift+F6,route,route,route,CmdMoveFrameFocus,CmdMoveFrameFocus,CmdMoveFrameFocus,MATCH
+146,CmdSelectTextViaKeyboard,default,vk,F7,route,route,route,CmdSelectTextViaKeyboard,CmdSelectTextViaKeyboard,CmdSelectTextViaKeyboard,MATCH
+147,CmdToggleToolbar,default,vk,F8,route,route,route,CmdToggleToolbar,CmdToggleToolbar,CmdToggleToolbar,MATCH
+148,CmdToggleCaption,default,vk,Shift+F8,route,route,route,CmdToggleCaption,CmdToggleCaption,CmdToggleCaption,MATCH
+149,CmdToggleMenuBar,default,vk,F9,route,route,route,CmdToggleMenuBar,CmdToggleMenuBar,CmdToggleMenuBar,MATCH
+150,CmdTogglePresentationMode,default,vk,Ctrl+L,route,route,route,CmdTogglePresentationMode,CmdTogglePresentationMode,CmdTogglePresentationMode,MATCH
+151,CmdTogglePresentationMode,default,vk,F5,route,route,route,CmdTogglePresentationMode,CmdTogglePresentationMode,CmdTogglePresentationMode,MATCH
+152,CmdTogglePresentationMode,default,vk,Shift+F11,route,route,route,CmdTogglePresentationMode,CmdTogglePresentationMode,CmdTogglePresentationMode,MATCH
+153,CmdToggleFullscreen,default,vk,Ctrl+Shift+L,route,route,route,CmdToggleFullscreen,CmdToggleFullscreen,CmdToggleFullscreen,MATCH
+154,CmdToggleFullscreen,default,vk,F11,route,route,route,CmdToggleFullscreen,CmdToggleFullscreen,CmdToggleFullscreen,MATCH
+155,CmdToggleAutomaticallyScroll,default,vk,Ctrl+Shift+H,route,route,route,CmdToggleAutomaticallyScroll,CmdToggleAutomaticallyScroll,CmdToggleAutomaticallyScroll,MATCH
+156,CmdToggleBookmarks,default,vk,F12,route,route,route,CmdToggleBookmarks,CmdToggleBookmarks,CmdToggleBookmarks,MATCH
+157,CmdNavigateTableOfContents,default,vk,Shift+F12,route,route,route,CmdNavigateTableOfContents,CmdNavigateTableOfContents,CmdNavigateTableOfContents,MATCH
+158,CmdRotateLeft,default,vk,Ctrl+Shift+Subtract,route,route,route,CmdRotateLeft,CmdRotateLeft,CmdRotateLeft,MATCH
+159,CmdRotateLeft,default,vk,Ctrl+Shift+-,route,route,route,invalid key or window,invalid key or window,CmdRotateLeft,MINUS
+160,CmdReopenLastClosedFile,default,vk,Ctrl+Shift+T,route,route,route,CmdReopenLastClosedFile,CmdReopenLastClosedFile,CmdReopenLastClosedFile,MATCH
+161,CmdNewTab,default,vk,Ctrl+T,route,route,route,CmdNewTab,CmdNewTab,CmdNewTab,MATCH
+162,CmdNextTab,default,vk,Ctrl+PageDown,local,route,local,CmdNextTab,CmdNextTab,CmdNextTab,MATCH
+163,CmdPrevTab,default,vk,Ctrl+PageUp,local,route,local,CmdPrevTab,CmdPrevTab,CmdPrevTab,MATCH
+164,CmdMoveTabRight,default,vk,Ctrl+Shift+PageDown,local,route,local,CmdMoveTabRight,CmdMoveTabRight,CmdMoveTabRight,MATCH
+165,CmdMoveTabLeft,default,vk,Ctrl+Shift+PageUp,local,route,local,CmdMoveTabLeft,CmdMoveTabLeft,CmdMoveTabLeft,MATCH
+166,CmdNextTabSmart,default,vk,Ctrl+TAB,route,route,route,CmdNextTabSmart,CmdNextTabSmart,CmdNextTabSmart,MATCH
+167,CmdPrevTabSmart,default,vk,Ctrl+Shift+TAB,route,route,route,CmdPrevTabSmart,CmdPrevTabSmart,CmdPrevTabSmart,MATCH
+169,CmdToggleKeyboardHelp,default,vk,F1,route,route,route,CmdToggleKeyboardHelp,CmdToggleKeyboardHelp,CmdToggleKeyboardHelp,MATCH
+171,CmdToggleOutlineSearch,default,vk,Ctrl+Shift+O,route,route,route,CmdToggleOutlineSearch,CmdToggleOutlineSearch,CmdToggleOutlineSearch,MATCH
+172,CmdToggleFindWindow,default,vk,Ctrl+Shift+F,route,route,route,CmdToggleFindWindow,CmdToggleFindWindow,CmdToggleFindWindow,MATCH
+173,CmdToggleSidebar,default,vk,Ctrl+Shift+B,route,route,route,CmdToggleSidebar,CmdToggleSidebar,CmdToggleSidebar,MATCH
+174,CmdToggleAIChat,default,vk,Ctrl+Shift+A,route,route,route,CmdToggleAIChat,CmdToggleAIChat,CmdToggleAIChat,MATCH
+179,CmdToggleKeyboardHelp,default,vk,Shift+/,local,route,local,key unbound,key unbound,CmdToggleKeyboardHelp,SLASH
+181,CmdCreateAnnotHighlight,default,vk,a,local,route,local,CmdCreateAnnotHighlight,CmdCreateAnnotHighlight,CmdCreateAnnotHighlight,MATCH
+182,CmdCreateAnnotUnderline,default,vk,u,local,route,local,CmdCreateAnnotUnderline,CmdCreateAnnotUnderline,CmdCreateAnnotUnderline,MATCH
+184,CmdInvertColors,default,vk,Shift+I,local,route,local,CmdInvertColors,CmdInvertColors,CmdInvertColors,MATCH
+185,CmdTogglePageInfo,default,vk,i,local,route,local,CmdTogglePageInfo,CmdTogglePageInfo,CmdTogglePageInfo,MATCH
+187,CmdDeleteAnnotation,default,vk,Ctrl+Del,local,route,local,CmdDeleteAnnotation,CmdDeleteAnnotation,CmdDeleteAnnotation,MATCH
+189,CmdCloseCurrentDocument,default,vk,q,local,route,local,CmdCloseCurrentDocument,CmdCloseCurrentDocument,CmdCloseCurrentDocument,MATCH
+190,CmdReloadDocument,default,vk,r,local,route,local,CmdReloadDocument,CmdReloadDocument,CmdReloadDocument,MATCH
+191,CmdToggleZoom,default,vk,z,local,route,local,CmdToggleZoom,CmdToggleZoom,CmdToggleZoom,MATCH
+192,CmdToggleFullscreen,default,vk,f,local,route,local,CmdToggleFullscreen,CmdToggleKeyboardLinkFollowing,CmdToggleKeyboardLinkFollowing,MATCH
+193,CmdToggleKeyboardLinkFollowing,default,vk,Shift+F,local,route,local,CmdToggleKeyboardLinkFollowing,CmdToggleKeyboardLinkFollowing,CmdToggleKeyboardLinkFollowing,MATCH
+195,CmdRotateLeft,default,vk,[,local,route,local,CmdRotateLeft,CmdRotateLeft,CmdRotateLeft,MATCH
+197,CmdRotateRight,default,vk,],local,route,local,CmdRotateRight,CmdRotateRight,CmdRotateRight,MATCH
+198,CmdToggleCursorPosition,default,vk,m,local,route,local,CmdToggleCursorPosition,CmdVimSetMark,CmdVimSetMark,MATCH
+199,CmdPresentationWhiteBackground,default,vk,w,local,route,local,CmdPresentationWhiteBackground,CmdPresentationWhiteBackground,CmdPresentationWhiteBackground,MATCH
+203,CmdPresentationBlackBackground,default,char,.,local,route,local,key unbound,key unbound,CmdPresentationBlackBackground,ASCII
+204,CmdToggleContinuousView,default,vk,c,local,route,local,CmdToggleContinuousView,CmdToggleContinuousView,CmdToggleContinuousView,MATCH
+208,CmdCreateAnnotHighlight,default,vk,Shift+A,local,route,local,CmdCreateAnnotHighlight,CmdCreateAnnotHighlight,CmdCreateAnnotHighlight,MATCH
+209,CmdCreateAnnotUnderline,default,vk,Shift+U,local,route,local,CmdCreateAnnotUnderline,CmdCreateAnnotUnderline,CmdCreateAnnotUnderline,MATCH
+213,CmdVimPrefixG,vim,vk,g,omit,omit,omit,CmdGoToPage,CmdVimPrefixG,CmdVimPrefixG,MATCH
+214,CmdGoToLastPage,vim,vk,Shift+G,omit,omit,omit,key unbound,CmdGoToLastPage,CmdGoToLastPage,MATCH
+215,CmdVimSetMark,vim,vk,m,omit,omit,omit,CmdToggleCursorPosition,CmdVimSetMark,CmdVimSetMark,MATCH
+216,CmdVimJumpMark,vim,char,',omit,omit,omit,key unbound,key unbound,CmdVimJumpMark,ASCII
+217,CmdVimJumpMark,vim,char,`,omit,omit,omit,key unbound,key unbound,CmdVimJumpMark,ASCII
+218,CmdVimCommandLine,vim,char,:,omit,omit,omit,key unbound,key unbound,CmdVimCommandLine,ASCII
+219,CmdFindFirst,vim,char,/,omit,omit,omit,key unbound,key unbound,CmdFindFirst,ASCII
+220,CmdToggleKeyboardHelp,vim,char,?,omit,omit,omit,key unbound,key unbound,CmdToggleKeyboardHelp,ASCII
+221,CmdFindNext,vim,vk,n,omit,omit,omit,CmdGoToNextPage,CmdFindNext,CmdFindNext,MATCH
+222,CmdFindPrev,vim,vk,Shift+N,omit,omit,omit,key unbound,CmdFindPrev,CmdFindPrev,MATCH
+223,CmdNavigateBack,vim,vk,Ctrl+O,omit,omit,omit,CmdOpenFile,CmdNavigateBack,CmdNavigateBack,MATCH
+224,CmdNavigateForward,vim,vk,Ctrl+I,omit,omit,omit,key unbound,CmdNavigateForward,CmdNavigateForward,MATCH
+225,CmdToggleKeyboardLinkFollowing,vim,vk,f,omit,omit,omit,CmdToggleFullscreen,CmdToggleKeyboardLinkFollowing,CmdToggleKeyboardLinkFollowing,MATCH
+226,CmdScrollDownHalfPage,vim,vk,Ctrl+D,omit,omit,omit,CmdProperties,CmdScrollDownHalfPage,CmdScrollDownHalfPage,MATCH
+227,CmdScrollUpHalfPage,vim,vk,Ctrl+U,omit,omit,omit,key unbound,CmdScrollUpHalfPage,CmdScrollUpHalfPage,MATCH
+228,CmdScrollDownPage,vim,vk,Ctrl+F,omit,omit,omit,CmdFindFirst,CmdScrollDownPage,CmdScrollDownPage,MATCH
+229,CmdScrollUpPage,vim,vk,Ctrl+B,omit,omit,omit,CmdFavoriteAdd,CmdScrollUpPage,CmdScrollUpPage,MATCH
+230,CmdVimScrollDownLine,vim,vk,Ctrl+E,omit,omit,omit,key unbound,CmdVimScrollDownLine,CmdVimScrollDownLine,MATCH
+231,CmdVimScrollUpLine,vim,vk,Ctrl+Y,omit,omit,omit,CmdZoomCustom,CmdVimScrollUpLine,CmdVimScrollUpLine,MATCH

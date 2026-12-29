@@ -1,0 +1,79 @@
+file,token,lines
+src/AIChatPanel.cpp,WM_CHAR,1427 4494 4512 4514
+src/AIChatPanel.cpp,WM_KEYDOWN,1419 4426 4454 4498 4502 4506 4511 4512
+src/AIChatPanel.cpp,resolveAccelCmd,5185
+src/AdvancedSettingsDialog.cpp,WM_KEYDOWN,2148
+src/AnnotEditToolbar.cpp,WM_CHAR,1387 1898 1954
+src/AnnotEditToolbar.cpp,WM_KEYDOWN,1396 1888 1955
+src/AnnotFilterToolbar.cpp,WM_CHAR,1087 1489
+src/AnnotFilterToolbar.cpp,WM_KEYDOWN,1078 1464 1467 1478 1485
+src/AnnotTextPopup.cpp,WM_CHAR,143
+src/AnnotTextPopup.cpp,WM_KEYDOWN,149
+src/CanvasAboutUI.cpp,WM_CHAR,118
+src/CanvasAboutUI.cpp,WM_KEYDOWN,124
+src/CommandPalette.cpp,WM_KEYUP,751
+src/Favorites.cpp,WM_CHAR,281
+src/Favorites.cpp,WM_KEYDOWN,254
+src/FormFields.cpp,WM_CHAR,187
+src/FormFields.cpp,WM_KEYDOWN,160
+src/HexView.cpp,WM_KEYDOWN,368
+src/HomePage.cpp,WM_CHAR,721 1143 1402
+src/HomePage.cpp,WM_KEYDOWN,727 1148 1161
+src/ImageSaveCropResize.cpp,WM_CHAR,1993
+src/ImageSaveCropResize.cpp,WM_KEYDOWN,264 2014 2374
+src/ImageSaveCropResize.cpp,WM_SYSCHAR,1982
+src/ImageSaveCropResize.cpp,WM_SYSKEYDOWN,1971
+src/KeyboardHelp.cpp,WM_CHAR,123
+src/Menu.cpp,WM_KEYDOWN,1901 2817
+src/Menu.cpp,WM_KEYUP,1907
+src/Menu.cpp,WM_SYSKEYDOWN,1901 2817
+src/Menu.cpp,WM_SYSKEYUP,1907
+src/MergePdf.cpp,WM_KEYDOWN,2309
+src/MergePdf.cpp,WM_KEYUP,2310
+src/NavFilesInFolder.cpp,WM_CHAR,570
+src/PDFScriptDialog.cpp,WM_KEYDOWN,404
+src/PdfTools.cpp,WM_KEYDOWN,984
+src/Screenshot.cpp,WM_KEYDOWN,73 237
+src/Screenshot.cpp,WM_SYSKEYDOWN,73 237
+src/ScreenshotCapture.cpp,WM_KEYDOWN,1072
+src/SidebarPanel.cpp,WM_CHAR,811
+src/SidebarPanel.cpp,WM_KEYDOWN,811 812
+src/SidebarTree.cpp,WM_KEYDOWN,425 430
+src/SumatraPDF.cpp,WM_CHAR,9279 9280 14291 14825 15781 15896
+src/SumatraPDF.cpp,WM_KEYDOWN,9300 9420 14289 14831 15651 15665 15677 15689 15702 15716 15729 15735 15746 15761 15780 15789 15809 15894
+src/SumatraPDF.cpp,WM_KEYUP,15642
+src/SumatraPDF.cpp,WM_SYSCHAR,14847 15853 15855
+src/SumatraPDF.cpp,WM_SYSKEYDOWN,15651 15809 15855
+src/SumatraPDF.cpp,WM_SYSKEYUP,14837 15642 15855
+src/TableOfContents.cpp,WM_CHAR,1093
+src/TableOfContents.cpp,WM_KEYDOWN,1062
+src/VimKeys.cpp,WM_KEYDOWN,283 433 656 696 728 729 732 755 764
+src/VirtTree.cpp,WM_CHAR,1275 1277
+src/VirtTree.cpp,WM_KEYDOWN,1223 1262
+src/gui/VirtCtrl.cpp,WM_CHAR,1480 4207
+src/gui/VirtCtrl.cpp,WM_KEYDOWN,1448 4207
+src/gui/win/BrowserDocView.cpp,WM_KEYDOWN,711
+src/gui/win/BrowserDocView.cpp,resolveAccelCmd,375
+src/gui/win/Checkbox.cpp,WM_KEYDOWN,136
+src/gui/win/Checkbox.cpp,WM_KEYUP,137
+src/gui/win/DropDown.cpp,WM_CHAR,484 694
+src/gui/win/DropDown.cpp,WM_KEYDOWN,483
+src/gui/win/Edit.cpp,WM_CHAR,282 848
+src/gui/win/Edit.cpp,WM_IME_COMPOSITION,290
+src/gui/win/Edit.cpp,WM_KEYDOWN,281
+src/gui/win/HtmlWindow.cpp,WM_KEYDOWN,819
+src/gui/win/PlatformWindowWin.cpp,WM_CHAR,109
+src/gui/win/TreeView.cpp,WM_CHAR,251
+src/gui/win/TreeView.cpp,WM_KEYDOWN,226
+src/gui/win/WebView.cpp,WM_KEYDOWN,542
+src/gui/win/WebView.cpp,WM_KEYUP,543
+src/gui/win/WindowBase.cpp,PreTranslateMessage,1706 2393
+src/gui/win/WindowBase.cpp,WM_CHAR,1718 1725 1729
+src/gui/win/WindowBase.cpp,WM_KEYDOWN,1739
+src/gui/win/WindowBase.cpp,WM_SYSCHAR,1725 1728
+src/gui/win/WindowBase.cpp,WM_SYSKEYDOWN,1739 1748
+src/previewer/PdfPreview.cpp,WM_KEYDOWN,710
+src/shared/ExplorerQuickLook.cpp,WM_KEYDOWN,487
+src/shared/ExplorerQuickLook.cpp,WM_SYSKEYDOWN,487
+src/testcode/TestTree.cpp,WM_KEYDOWN,322 324
+src/tools/logview/logview.cpp,WM_KEYDOWN,1231

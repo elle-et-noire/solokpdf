@@ -1,0 +1,398 @@
+command,line,default,vimLayer,manualCmd,manualKey,home,pdf,selection,multi,chat,references,testRefs,sample
+CmdOpenFile,19,Ctrl+O,,1,1,show/show,show/show,show/show,show/show,show/show,SumatraPDF:11522 CommandAvailability:31 Menu:392 MenuDefs:47 Toolbar:425 CommandPalette:207,12,annot-color-dropdown free-text-annotation-placement
+CmdClose,20,Ctrl+W Ctrl+F4,,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:13243 CommandAvailability:301 Menu:396 MenuDefs:116,32,ad-hoc-b65-last-tab ad-hoc-e101-physical-moves
+CmdCloseCurrentDocument,21,q,,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:13248,2,recent-files-menu reopen-closed-window
+CmdCloseOtherTabs,22,,,1,0,hide/hide,hide/hide,hide/hide,show/show,hide/hide,SumatraPDF:11842 CommandAvailability:743 Menu:671 MenuDefs:1326,2,ad-hoc-monkey issue-6469
+CmdCloseTabsToTheRight,23,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,SumatraPDF:11843 CommandAvailability:746 Menu:672 MenuDefs:1330,1,ad-hoc-monkey
+CmdCloseTabsToTheLeft,24,,,1,0,hide/hide,hide/hide,hide/hide,show/show,hide/hide,SumatraPDF:11844 CommandAvailability:749 Menu:673 MenuDefs:1334,1,ad-hoc-monkey
+CmdCloseAllTabs,25,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11835 Menu:674 MenuDefs:1338,4,ad-hoc-monkey ad-hoc-pdfium-leak
+CmdSaveAs,26,Ctrl+S,,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11620 CommandAvailability:303 Menu:398 MenuDefs:124,3,ad-hoc-pdfium-memory dialog-target-reentry
+CmdPrint,27,Ctrl+P,,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11624 CommandAvailability:1172 Menu:399 MenuDefs:150 Toolbar:3154,6,ad-hoc-pdfium-permissions file-menu-send-by-email
+CmdShowInFolder,28,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11574 CommandAvailability:149 Menu:304 MenuDefs:120 Toolbar:3167,2,solok-menu-layout toolbar-wrap
+CmdRenameFile,29,F2,,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11598 CommandAvailability:305 Menu:297 MenuDefs:140,1,command-palette-shortcut-filter
+CmdDeleteFile,30,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11612 CommandAvailability:306 Menu:298 MenuDefs:146,2,ad-hoc-home-context-menu solok-menu-layout
+CmdExit,31,Ctrl+Q,,1,1,show/show,show/show,show/show,show/show,show/show,SumatraPDF:5232 CommandAvailability:41 Menu:405 MenuDefs:219,14,ad-hoc-e130-measurement-hover control
+CmdReloadDocument,32,r,,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11863,11,ad-hoc-monkey annot-text-popup-reload
+CmdCreateShortcutToFile,33,,,1,0,hide/hide,show/hide,show/hide,show/hide,show/hide,SumatraPDF:11867 CommandAvailability:140 Menu:373 MenuDefs:134,0,
+CmdSendByEmail,34,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12666 CommandAvailability:308 Menu:300 MenuDefs:203,1,file-menu-send-by-email
+CmdProperties,35,Ctrl+D,,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12670 Menu:400 MenuDefs:211 Toolbar:3167 CommandPalette:209,11,ad-hoc-e98-anchored-popups epub-metadata-properties
+CmdSinglePageView,36,Ctrl+6 Ctrl+NUMPAD6,,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11926 CommandAvailability:362 Menu:439 MenuDefs:240 Toolbar:2170,4,ad-hoc-monkey epub-theme-restyle
+CmdFacingView,37,Ctrl+7 Ctrl+NUMPAD7,,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11931 CommandAvailability:363 Menu:440 MenuDefs:244 Toolbar:2171,4,ad-hoc-monkey issue-1324
+CmdBookView,38,Ctrl+8 Ctrl+NUMPAD8,,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11936 CommandAvailability:364 Menu:441 MenuDefs:248 Toolbar:2172,4,ad-hoc-monkey issue-1324
+CmdToggleContinuousView,39,c,,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11941 CommandAvailability:365 Menu:442 MenuDefs:252 Toolbar:2173 CommandPalette:1496,3,ad-hoc-e98-anchored-popups ad-hoc-monkey
+CmdToggleMangaMode,40,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11949 CommandAvailability:1024 Menu:410 MenuDefs:257 CommandPalette:1502,2,ad-hoc-monkey issue-2258
+CmdRotateLeft,41,Ctrl+Shift+Subtract Ctrl+Shift+- [,,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12512 CommandAvailability:366 Menu:444 MenuDefs:301 Toolbar:2174,6,ad-hoc-monkey ad-hoc-pdfium-theme
+CmdRotateRight,42,Ctrl+Shift+Add Ctrl+Shift+= ],,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12518 CommandAvailability:367 Menu:445 MenuDefs:305 Toolbar:2175,15,ad-hoc-e130-measurement-hover ad-hoc-monkey
+CmdToggleBookmarks,43,F12,,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12221 CommandAvailability:1234 Menu:240 MenuDefs:337 SidebarPanel:84 CommandPalette:1437,12,ad-hoc-monkey ad-hoc-sidebar-tree-bars
+CmdToggleTableOfContents,44,,,1,0,hide/hide,show/hide,show/hide,show/hide,show/hide,SumatraPDF:12222 CommandAvailability:392 CommandPalette:1438,1,ad-hoc-monkey
+CmdToggleFullscreen,45,Ctrl+Shift+L F11 f,,1,1,show/show,show/show,show/show,show/show,show/show,SumatraPDF:12506 CommandAvailability:68 Menu:284 MenuDefs:321 CommandPalette:1412,13,fullscreen-session-restore issue-1106
+CmdPresentationWhiteBackground,46,w,,1,1,hide/hide,show/hide,show/hide,show/hide,show/hide,SumatraPDF:13236 CommandAvailability:413,0,
+CmdPresentationBlackBackground,47,.,,1,1,hide/hide,show/hide,show/hide,show/hide,show/hide,SumatraPDF:13228 CommandAvailability:414,0,
+CmdTogglePresentationMode,48,Ctrl+L F5 Shift+F11,,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12500 CommandAvailability:238 Menu:457 MenuDefs:317 CommandPalette:1449,6,ad-hoc-sidebar-tree-bars issue-1203
+CmdToggleToolbar,49,F8,,1,1,show/show,show/show,show/show,show/show,show/show,SumatraPDF:12019 CommandAvailability:70 Menu:248 MenuDefs:349 CommandPalette:1416,6,ad-hoc-e98-anchored-popups ad-hoc-monkey
+CmdChangeScrollbar,50,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:12050 CommandAvailability:67 Menu:429 SidebarPanel:590,8,ad-hoc-virtual-favorites-large ad-hoc-virtual-smart-scroll
+CmdToggleMenuBar,51,F9,,1,1,show/show,show/show,show/show,show/show,show/show,SumatraPDF:12180 CommandAvailability:69 Menu:431 MenuDefs:345 CommandPalette:1422,7,ad-hoc-b65-menu-owner favorites-menu
+CmdCopySelection,52,Ctrl+C Ctrl+Insert,,1,1,hide/hide,disable/hide,show/show,disable/hide,show/show,SumatraPDF:12865 CommandAvailability:165 Menu:134 MenuDefs:841 CommandPalette:512,15,ad-hoc-b67-clipboard ad-hoc-e144-focus-restores
+CmdTranslateSelectionWithGoogle,53,,,1,0,hide/hide,disable/hide,show/show,disable/hide,show/show,SumatraPDF:12799 CommandAvailability:173 MenuDefs:783,0,
+CmdTranslateSelectionWithDeepL,54,,,1,0,hide/hide,disable/hide,show/show,disable/hide,show/show,SumatraPDF:12803 CommandAvailability:172 MenuDefs:787,0,
+CmdSearchSelectionWithGoogle,55,,,1,0,hide/hide,disable/hide,show/show,disable/hide,show/show,SumatraPDF:12823 CommandAvailability:181 MenuDefs:816,0,
+CmdSearchSelectionWithBing,56,,,1,0,hide/hide,disable/hide,show/show,disable/hide,show/show,SumatraPDF:12853 CommandAvailability:180 MenuDefs:820,0,
+CmdSearchSelectionWithWikipedia,57,,,1,0,hide/hide,disable/hide,show/show,disable/hide,show/show,SumatraPDF:12857 CommandAvailability:178 MenuDefs:824,0,
+CmdSearchSelectionWithGoogleScholar,58,,,1,0,hide/hide,disable/hide,show/show,disable/hide,show/show,SumatraPDF:12861 CommandAvailability:179 MenuDefs:828,0,
+CmdSelectAll,59,Ctrl+A,,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12893 CommandAvailability:272 Menu:186 MenuDefs:857 CommandPalette:506,7,ad-hoc-b67-clipboard ad-hoc-monkey
+CmdNewWindow,60,Ctrl+N,,1,1,show/show,show/show,show/show,show/show,show/show,SumatraPDF:11495 CommandAvailability:42 Menu:394 MenuDefs:108 CommandPalette:210,11,ad-hoc-b65-last-tab ad-hoc-b68-window
+CmdDuplicateInNewWindow,61,Ctrl+Shift+N,,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11507 CommandAvailability:125 Menu:679 MenuDefs:1265 CommandPalette:211,9,ad-hoc-e128-busy-render ad-hoc-e98-anchored-popups
+CmdDuplicateInNewTab,62,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11515 Menu:680 MenuDefs:1269,6,ad-hoc-favorites-context-menu ad-hoc-monkey
+CmdCopyImage,63,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,CommandAvailability:277 Menu:580 MenuDefs:1051,4,ctx-menu-reload issue-6360
+CmdCopyLinkTarget,64,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,CommandAvailability:275 Menu:207,2,palette-command-availability solok-menu-layout
+CmdCopyComment,65,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,CommandAvailability:276 Menu:211,2,issue-5997 palette-command-availability
+CmdCopyFilePath,66,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11639 CommandAvailability:150 Menu:686 MenuDefs:1306,2,ad-hoc-home-context-menu solok-menu-layout
+CmdScrollUp,67,k UP,,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12325,3,ad-hoc-hotkeys ad-hoc-monkey
+CmdScrollDown,68,j DOWN,,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12324 AdvancedSettingsDialog:1276,12,ad-hoc-b70-tab-view ad-hoc-hotkeys
+CmdScrollLeft,69,h LEFT,,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12415,2,ad-hoc-monkey issue-6490
+CmdScrollRight,70,l RIGHT,,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12442,3,ad-hoc-monkey issue-5751
+CmdScrollLeftPage,71,Shift+LEFT,,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12438,0,
+CmdScrollRightPage,72,Shift+RIGHT,,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12464,0,
+CmdScrollUpPage,73,PageUp Shift+SPACE Shift+Return Ctrl+UP,Ctrl+B,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12304,5,ad-hoc-monkey ad-hoc-vim-keys
+CmdScrollDownPage,74,PageDown SPACE Return Ctrl+DOWN,Ctrl+F,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12395,9,ad-hoc-e131-link-hints ad-hoc-monkey
+CmdScrollDownHalfPage,75,Shift+DOWN,Ctrl+D,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12378,5,ad-hoc-e98-anchored-popups ad-hoc-hotkeys
+CmdScrollUpHalfPage,76,Shift+UP,Ctrl+U,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12287,2,ad-hoc-vim-keys issue-3862
+CmdGoToNextPage,77,n,,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11340 MenuDefs:410 Toolbar:3175,42,ad-hoc-caption-glyphs ad-hoc-chapters-settings
+CmdGoToPrevPage,78,p,,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12304 MenuDefs:414 Toolbar:3175,8,ad-hoc-chapters ad-hoc-monkey
+CmdGoToFirstPage,79,HOME Ctrl+HOME,,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12468 MenuDefs:418,14,ad-hoc-chapters ad-hoc-e131-link-hints
+CmdGoToLastPage,80,END Ctrl+END,Shift+G,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12481 MenuDefs:422,13,ad-hoc-chapters ad-hoc-e131-link-hints
+CmdGoToPage,81,Ctrl+G g,,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12496 MenuDefs:426,4,ad-hoc-e98-anchored-popups ad-hoc-vim-keys
+CmdFindFirst,82,Ctrl+F,/,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12525 CommandAvailability:485 Menu:1691 MenuDefs:454 Toolbar:564 AdvancedSettingsDialog:1097 FindBar:711,35,ad-hoc-b70-settings ad-hoc-e144-focus-restores
+CmdFindNext,83,F3,n,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12536 FindBar:49 FindWindow:170,4,ad-hoc-md-find ad-hoc-monkey
+CmdFindPrev,84,Shift+F3,Shift+N,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12552 FindBar:49 FindWindow:168,4,ad-hoc-md-find ad-hoc-monkey
+CmdFindNextSel,85,Ctrl+F3,,1,1,hide/hide,disable/disable,show/show,disable/disable,show/show,SumatraPDF:12564 CommandAvailability:169,1,ad-hoc-monkey
+CmdFindPrevSel,86,Ctrl+Shift+F3,,1,1,hide/hide,disable/disable,show/show,disable/disable,show/show,SumatraPDF:12568 CommandAvailability:170,0,
+CmdFindToggleMatchCase,87,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12556 CommandPalette:1544 FindBar:49 FindWindow:172,2,ad-hoc-monkey uia-names
+CmdSaveAnnotations,88,Ctrl+Shift+S,,1,1,hide/hide,disable/disable,disable/disable,disable/disable,disable/disable,SumatraPDF:12067 CommandAvailability:334 Menu:695 MenuDefs:1030 Toolbar:381,14,ad-hoc-monkey ad-hoc-pdfium-annots
+CmdSaveAnnotationsNewFile,89,,,1,0,hide/hide,disable/disable,disable/disable,disable/disable,disable/disable,SumatraPDF:12147 CommandAvailability:335 Menu:696 MenuDefs:1034 Toolbar:2144,5,annot-cut-paste atomic-pdf-save
+CmdDiscardChanges,90,,,1,0,hide/hide,disable/disable,disable/disable,disable/disable,disable/disable,SumatraPDF:13276 CommandAvailability:336 Menu:697 MenuDefs:1038 Toolbar:2145,11,ad-hoc-monkey annot-cut-paste
+CmdDeleteAnnotation,91,Ctrl+Del,,1,1,hide/hide,disable/hide,disable/hide,disable/hide,disable/hide,SumatraPDF:9910 CommandAvailability:341 Menu:629 MenuDefs:1014,5,ad-hoc-monkey annot-cut-paste
+CmdZoomFitPage,92,Ctrl+0 Ctrl+NUMPAD0,,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11903 CommandAvailability:369 Menu:82 MenuDefs:467 Toolbar:878,13,ad-hoc-e130-measurement-hover ad-hoc-e98-anchored-popups
+CmdZoomActualSize,93,Ctrl+1 Ctrl+NUMPAD1,,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11909 CommandAvailability:370 Menu:86 MenuDefs:471,4,ad-hoc-e130-measurement-hover ad-hoc-monkey
+CmdZoomFitWidth,94,Ctrl+2 Ctrl+NUMPAD2,,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11904 CommandAvailability:371 Menu:90 MenuDefs:475 Toolbar:879,8,ad-hoc-e98-anchored-popups ad-hoc-monkey
+CmdZoomFitByOrientation,95,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11906 CommandAvailability:375 Menu:98 MenuDefs:483,0,
+CmdZoom6400,96,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11890 CommandAvailability:378 Menu:308 MenuDefs:511,0,
+CmdZoom3200,97,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11891 CommandAvailability:379 Menu:309 MenuDefs:515,0,
+CmdZoom1600,98,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11892 CommandAvailability:380 Menu:310 MenuDefs:519,1,ad-hoc-monkey
+CmdZoom800,99,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11893 CommandAvailability:381 Menu:311 MenuDefs:523,1,issue-6151
+CmdZoom400,100,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11894 Menu:312 MenuDefs:527,1,ad-hoc-monkey
+CmdZoom200,101,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11895 Menu:313 MenuDefs:531,9,ad-hoc-b65-last-tab ad-hoc-e98-anchored-popups
+CmdZoom150,102,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11896 Menu:314 MenuDefs:535,2,ad-hoc-theme-keyboard issue-6113
+CmdZoom125,103,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11897 Menu:315 MenuDefs:539,3,ad-hoc-theme-keyboard issue-6113
+CmdZoom100,104,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11898 Menu:316 MenuDefs:543,2,issue-6337 toolbar-hover-dropdown
+CmdZoom50,105,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11899 Menu:317 MenuDefs:547,0,
+CmdZoom25,106,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11900 Menu:318 MenuDefs:551,2,ad-hoc-monkey issue-6080
+CmdZoom12_5,107,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11901 CommandAvailability:382 Menu:319 MenuDefs:555,0,
+CmdZoom8_33,108,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11902 CommandAvailability:383 Menu:320 MenuDefs:559,0,
+CmdZoomFitContent,109,Ctrl+3 Ctrl+NUMPAD3,,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11907 CommandAvailability:373 Menu:102 MenuDefs:487,3,ad-hoc-monkey issue-6241
+CmdZoomShrinkToFit,110,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11908 CommandAvailability:377 Menu:110 MenuDefs:495,1,ad-hoc-monkey
+CmdZoomCustom,111,Ctrl+Y,,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11913 Menu:114 MenuDefs:499 Toolbar:3621,9,ad-hoc-e98-anchored-popups ad-hoc-field-visibility
+CmdZoomIn,112,Ctrl+Add Ctrl+=,,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:9519 Toolbar:1938,20,ad-hoc-b70-settings ad-hoc-b70-tab-view
+CmdZoomOut,113,Ctrl+Subtract Ctrl+-,,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:9522 Toolbar:1938,7,ad-hoc-e101-physical-moves ad-hoc-monkey
+CmdZoomFitWidthAndContinuous,114,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11871 Toolbar:882,5,ad-hoc-monkey issue-4662
+CmdZoomFitPageAndSinglePage,115,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11875 Toolbar:886,8,ad-hoc-monkey comic-fit-page-relayout
+CmdContributeTranslation,116,,,0,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,SumatraPDF:12600 CommandAvailability:43,0,
+CmdOpenWithExplorer,117,,,1,0,hide/hide,show/show,show/show,show/show,show/show,Menu:357 MenuDefs:163 ExternalViewers:49,0,
+CmdOpenWithDirectoryOpus,118,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,Menu:358 MenuDefs:167 ExternalViewers:58,0,
+CmdOpenWithTotalCommander,119,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,Menu:359 MenuDefs:171 ExternalViewers:67,0,
+CmdOpenWithDoubleCommander,120,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,Menu:360 MenuDefs:175 ExternalViewers:76,0,
+CmdOpenWithAcrobat,121,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,Menu:301 MenuDefs:179 ExternalViewers:85,0,
+CmdOpenWithFoxit,122,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,Menu:302 MenuDefs:183 ExternalViewers:110,0,
+CmdOpenWithFoxitPhantom,123,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,ExternalViewers:120,0,
+CmdOpenWithPdfXchange,124,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,Menu:303 MenuDefs:187 ExternalViewers:129,1,issue-6184
+CmdOpenWithXpsViewer,125,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,Menu:364 MenuDefs:192 ExternalViewers:149,0,
+CmdOpenWithHtmlHelp,126,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,Menu:365 MenuDefs:197 ExternalViewers:158,1,file-menu-send-by-email
+CmdOpenWithPdfDjvuBookmarker,127,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,ExternalViewers:140,0,
+CmdOpenSelectedDocument,128,,,1,0,hide/hide,show/hide,show/hide,show/hide,show/hide,CommandAvailability:318 Menu:713 MenuDefs:1232,1,solok-menu-layout
+CmdPinSelectedDocument,129,,,1,0,hide/hide,show/hide,show/hide,show/hide,show/hide,CommandAvailability:248 Menu:715 MenuDefs:1240,1,solok-menu-layout
+CmdForgetSelectedDocument,130,,,1,0,hide/hide,show/hide,show/hide,show/hide,show/hide,CommandAvailability:249 Menu:716 MenuDefs:1248,2,ad-hoc-home-context-menu solok-menu-layout
+CmdExpandAll,131,,,1,0,hide/hide,show/hide,show/hide,show/hide,show/hide,CommandAvailability:403 MenuDefs:1361,3,ad-hoc-favorites-context-menu ad-hoc-monkey
+CmdCollapseAll,132,,,1,0,hide/hide,show/hide,show/hide,show/hide,show/hide,CommandAvailability:404 MenuDefs:1365,3,ad-hoc-favorites-context-menu ad-hoc-monkey
+CmdSaveEmbeddedFile,133,,,1,0,hide/hide,show/hide,show/hide,show/hide,show/hide,CommandAvailability:325 MenuDefs:1405,0,
+CmdOpenEmbeddedPDF,134,,,1,0,hide/hide,show/hide,show/hide,show/hide,show/hide,CommandAvailability:416 MenuDefs:1401,0,
+CmdSaveAttachment,135,,,1,0,hide/hide,show/hide,show/hide,show/hide,show/hide,CommandAvailability:417 Menu:219 MenuDefs:1413,0,
+CmdOpenAttachment,136,,,1,0,hide/hide,show/hide,show/hide,show/hide,show/hide,CommandAvailability:418 Menu:737 MenuDefs:1409,0,
+CmdOptions,137,"Ctrl+,",,1,1,show/show,show/show,show/show,show/show,show/show,SumatraPDF:12633 CommandAvailability:44 Menu:515 MenuDefs:580 Toolbar:3644 CommandPalette:199,6,ad-hoc-b70-settings ad-hoc-b70-tab-view
+CmdAdvancedSettings,138,,,1,0,show/hide,show/hide,show/hide,show/hide,show/hide,SumatraPDF:12634 CommandAvailability:46 MenuDefs:585,23,ad-hoc-b70-settings ad-hoc-e144-focus-restores
+CmdChangeLanguage,139,,,0,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,CommandAvailability:49 MenuDefs:606 CommandPalette:201,2,ad-hoc-b70-settings issue-6001
+CmdCheckUpdate,140,,,0,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,SumatraPDF:12608 CommandAvailability:53 MenuDefs:691,2,ad-hoc-no-update-check solok-menu-layout
+CmdInstallPrereleaseUpdate,141,,,0,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,SumatraPDF:12612 CommandAvailability:128,1,palette-command-availability
+CmdTogglePdfPreviewLogging,142,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,SumatraPDF:12616 CommandAvailability:769,0,
+CmdHelpOpenManual,143,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:12580 CommandAvailability:54 Menu:529 MenuDefs:675 CommandPalette:203,4,issue-6013 issue-6045
+CmdHelpOpenManualOnWebsite,144,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:12592 CommandAvailability:55 MenuDefs:683 CommandPalette:204,1,solok-menu-layout
+CmdHelpOpenKeyboardShortcuts,145,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:12584 CommandAvailability:56 MenuDefs:679 CommandPalette:205,1,solok-manual
+CmdToggleKeyboardHelp,146,F1 Shift+/,?,1,1,show/show,show/show,show/show,show/show,show/show,SumatraPDF:12588 CommandAvailability:57 Menu:528,6,ad-hoc-b70-settings ad-hoc-e98-anchored-popups
+CmdHelpVisitWebsite,147,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:12572 CommandAvailability:58 MenuDefs:687 CommandPalette:206,1,solok-menu-layout
+CmdHelpAbout,148,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:12604 CommandAvailability:59 Menu:530 MenuDefs:707 CommandPalette:202,3,ad-hoc-about-links solok-menu-layout
+CmdMoveFrameFocus,149,F6 Shift+F6,,1,1,hide/hide,show/hide,show/hide,show/hide,show/hide,SumatraPDF:12783 CommandAvailability:411,1,ad-hoc-vim-keys
+CmdFavoriteAdd,150,Ctrl+B,,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:13096 CommandAvailability:250 Menu:228 MenuDefs:638,6,ad-hoc-e98-anchored-popups ad-hoc-monkey
+CmdFavoriteDel,151,,,1,0,hide/hide,show/hide,show/hide,show/hide,show/hide,SumatraPDF:13100 CommandAvailability:251 Menu:232 MenuDefs:642,3,ad-hoc-favorites-context-menu ad-hoc-monkey
+CmdFavoriteToggle,152,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:13107 CommandAvailability:92 Menu:236 MenuDefs:646 SidebarPanel:94 CommandPalette:1552,17,ad-hoc-e98-anchored-popups ad-hoc-favorites-click
+CmdToggleLinks,153,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12948 CommandAvailability:820 Menu:1702 MenuDefs:720 CommandPalette:1453,4,ad-hoc-e120-busy-hover ad-hoc-monkey
+CmdToggleShowAnnotations,154,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:13009 CommandAvailability:344 CommandPalette:1489,3,ad-hoc-monkey form-text-cache
+CmdShowAnnotations,155,,,1,0,hide/hide,disable/hide,disable/hide,disable/hide,disable/hide,SumatraPDF:13015 CommandAvailability:342,1,palette-command-availability
+CmdHideAnnotations,156,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:13021 CommandAvailability:343,1,palette-command-availability
+CmdCreateAnnotText,157,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:13337 Menu:1316 MenuDefs:955 Toolbar:2202 Annotation:2570,12,ad-hoc-monkey ad-hoc-pdfium-annots
+CmdCreateAnnotLink,158,,,1,0,hide/hide,show/show,show/show,show/show,show/show,Annotation:2571,0,
+CmdCreateAnnotFreeText,159,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:13339 MenuDefs:1461 Toolbar:2202 Annotation:2572,15,ad-hoc-e144-focus-restores ad-hoc-monkey
+CmdCreateAnnotLine,160,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:13347 Menu:474 MenuDefs:1489 Toolbar:2202 Annotation:2573,5,ad-hoc-monkey ad-hoc-pdfium-annots
+CmdCreateAnnotSquare,161,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:13345 Menu:475 MenuDefs:1493 Toolbar:2203 Annotation:2574,7,ad-hoc-monkey ad-hoc-pdfium-annots
+CmdCreateAnnotCircle,162,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:13349 Menu:475 MenuDefs:1497 Toolbar:2203 Annotation:2575,5,ad-hoc-monkey ad-hoc-pdfium-annots
+CmdCreateAnnotPolygon,163,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:13351 Menu:476 MenuDefs:1501 Toolbar:2203 Annotation:2576,3,ad-hoc-monkey ad-hoc-pdfium-annots
+CmdCreateAnnotPolyLine,164,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:13353 Menu:474 MenuDefs:1505 Toolbar:2203 Annotation:2056,4,ad-hoc-monkey ad-hoc-pdfium-annots
+CmdCreateAnnotHighlight,165,a Shift+A,,1,1,hide/hide,disable/disable,disable/disable,disable/disable,disable/disable,SumatraPDF:13321 CommandAvailability:209 Menu:575 MenuDefs:959 Toolbar:2201 Annotation:2578,13,ad-hoc-monkey ad-hoc-pdfium-annots
+CmdCreateAnnotUnderline,166,u Shift+U,,1,1,hide/hide,disable/disable,disable/disable,disable/disable,disable/disable,SumatraPDF:13327 CommandAvailability:212 MenuDefs:963 Toolbar:2201 Annotation:2579,5,ad-hoc-monkey issue-6023
+CmdCreateAnnotSquiggly,167,,,1,0,hide/hide,disable/disable,disable/disable,disable/disable,disable/disable,SumatraPDF:13323 CommandAvailability:210 MenuDefs:971 Toolbar:2201 Annotation:2580,2,ad-hoc-monkey issue-6467
+CmdCreateAnnotStrikeOut,168,,,1,0,hide/hide,disable/disable,disable/disable,disable/disable,disable/disable,SumatraPDF:13325 CommandAvailability:211 MenuDefs:967 Toolbar:2202 Annotation:2581,2,ad-hoc-monkey issue-6467
+CmdCreateAnnotRedact,169,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:13357 Menu:485 MenuDefs:975 Toolbar:3077 Annotation:2582,4,ad-hoc-monkey annot-color-dropdown
+CmdCreateAnnotStamp,170,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:13341 Menu:481 MenuDefs:1469 Toolbar:2204 Annotation:2583,8,ad-hoc-monkey ad-hoc-pdfium-annots
+CmdCreateAnnotCaret,171,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:13343 Menu:482 MenuDefs:1485 Toolbar:2204 Annotation:2584,5,ad-hoc-monkey ad-hoc-pdfium-annots
+CmdCreateAnnotInk,172,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:13355 MenuDefs:1507 Toolbar:2204 Annotation:2585,9,ad-hoc-monkey ad-hoc-pdfium-annots
+CmdCreateAnnotPopup,173,,,1,0,hide/hide,show/show,show/show,show/show,show/show,Annotation:2587,0,
+CmdCreateAnnotFileAttachment,174,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:13359 Menu:483 MenuDefs:1508 Toolbar:2204 Annotation:2588,5,annot-color-dropdown issue-5933
+CmdInvertColors,175,Shift+I,,1,1,show/show,show/show,show/show,show/show,show/show,SumatraPDF:13148 CommandAvailability:90,4,ad-hoc-monkey issue-6050
+CmdTogglePageInfo,176,i,,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:13137 CommandPalette:1556,4,ad-hoc-monkey ad-hoc-theme-keyboard
+CmdToggleZoom,177,z,,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:13195 Toolbar:3172 CommandPalette:1587,3,ad-hoc-monkey issue-6241
+CmdNavigateBack,178,Backspace Alt+LEFT,Ctrl+O,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:13182 Menu:1671 MenuDefs:442 Toolbar:3156,10,ad-hoc-favorites-click ad-hoc-monkey
+CmdNavigateForward,179,Shift+Backspace Alt+RIGHT,Ctrl+I,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:13189 Menu:1672 MenuDefs:446 Toolbar:3156,7,ad-hoc-monkey ad-hoc-pdfium
+CmdToggleCursorPosition,180,m,,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:13199 CommandPalette:1598,0,
+CmdOpenNextFileInFolder,181,Ctrl+Shift+RIGHT,,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:7292 CommandAvailability:298 Menu:350 MenuDefs:73,8,ad-hoc-e98-anchored-popups ad-hoc-next-file-large-dir
+CmdOpenPrevFileInFolder,182,Ctrl+Shift+LEFT,,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11582 CommandAvailability:299 Menu:351 MenuDefs:77,2,issue-5780 issue-5917
+CmdCommandPalette,183,Ctrl+K >,,1,1,hide/hide,show/hide,show/hide,show/hide,show/hide,SumatraPDF:11647 CommandAvailability:390 Menu:502 MenuDefs:232 Toolbar:3354,34,ad-hoc-e128-busy-render ad-hoc-e144-focus-restores
+CmdShowLog,184,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:11737 CommandAvailability:97,1,ad-hoc-b69-shell-launch
+CmdShowErrors,185,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,SumatraPDF:2527 CommandAvailability:987 Menu:280,1,palette-command-availability
+CmdClearHistory,186,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:11721 CommandAvailability:100,0,
+CmdReopenLastClosedFile,187,Ctrl+Shift+T,,1,1,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,SumatraPDF:11733 CommandAvailability:103 Menu:384,5,ad-hoc-monkey issue-6464
+CmdNextTab,188,Ctrl+PageDown,,1,1,hide/hide,hide/hide,hide/hide,show/show,hide/hide,SumatraPDF:11810 CommandAvailability:764,21,ad-hoc-b70-tab-view ad-hoc-e98-anchored-popups
+CmdPrevTab,189,Ctrl+PageUp,,1,1,hide/hide,hide/hide,hide/hide,show/show,hide/hide,SumatraPDF:11811 CommandAvailability:764,31,ad-hoc-b70-tab-view ad-hoc-e120-busy-hover
+CmdNextTabSmart,190,Ctrl+TAB,,1,1,hide/hide,hide/hide,hide/hide,show/hide,hide/hide,SumatraPDF:11816 CommandAvailability:397 CommandPalette:499,2,ad-hoc-monkey ad-hoc-pdfium-palette-editor
+CmdPrevTabSmart,191,Ctrl+Shift+TAB,,1,1,hide/hide,hide/hide,hide/hide,show/hide,hide/hide,SumatraPDF:11817 CommandAvailability:398 CommandPalette:500,1,ad-hoc-pdfium-palette-editor
+CmdMoveTabLeft,192,Ctrl+Shift+PageUp,,1,1,hide/hide,hide/hide,hide/hide,show/show,hide/hide,SumatraPDF:11830 CommandAvailability:765,2,ad-hoc-monkey issue-6464
+CmdMoveTabRight,193,Ctrl+Shift+PageDown,,1,1,hide/hide,hide/hide,hide/hide,show/show,hide/hide,SumatraPDF:11829 CommandAvailability:765,2,ad-hoc-monkey tab-menu-close
+CmdInvokeInverseSearch,194,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12138 CommandAvailability:134,0,
+CmdExec,195,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:3713 CommandAvailability:136,2,security-ghsa-5wm7-225j-9qcj security-ghsa-p2ph-2rvm-q37m
+CmdViewWithExternalViewer,196,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11406 CommandAvailability:137 Menu:1035,0,
+CmdSelectionHandler,197,,,1,0,hide/hide,disable/hide,show/show,disable/hide,show/show,SumatraPDF:11435 CommandAvailability:833 Menu:1013,0,
+CmdSetTheme,198,,,1,0,hide/hide,show/hide,show/hide,show/hide,show/hide,SumatraPDF:11416 CommandAvailability:399 Menu:1007,14,ad-hoc-field-visibility ad-hoc-hotkeys
+CmdToggleInverseSearch,199,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:13513 CommandAvailability:85 CommandPalette:1408,0,
+CmdDebugCorruptMemory,200,,,0,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:10551 CommandAvailability:106,0,
+CmdDebugCrashMe,201,,,0,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:13087 CommandAvailability:105,0,
+CmdDebugShowNotif,202,,,0,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:13042 CommandAvailability:60 MenuDefs:736,0,
+CmdDebugStartStressTest,203,,,0,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:13028 CommandAvailability:61,0,
+CmdDebugTogglePredictiveRender,204,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:12934 CommandAvailability:62 CommandPalette:1568,0,
+CmdDebugToggleRtl,205,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:12923 CommandAvailability:65,6,ad-hoc-caption-close-edge ad-hoc-selection-outlines
+CmdListPrinters,206,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:11800 CommandAvailability:104 CommandPalette:214,0,
+CmdToggleWindowsPreviewer,207,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,SumatraPDF:12187 CommandAvailability:88 CommandPalette:1613,0,
+CmdToggleWindowsSearchFilter,208,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,SumatraPDF:12204 CommandAvailability:89 CommandPalette:1626,0,
+CmdScreenshot,209,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:11753 CommandAvailability:107,2,issue-5988 issue-5989
+CmdCropImage,210,,,1,0,hide/hide,show/hide,show/hide,show/hide,show/hide,SumatraPDF:11765 CommandAvailability:1094 Menu:593 MenuDefs:1063 CommandPalette:215,1,image-only-palette-items
+CmdResizeImage,211,,,1,0,hide/hide,show/hide,show/hide,show/hide,show/hide,SumatraPDF:11769 CommandAvailability:1094 Menu:594 MenuDefs:1067 CommandPalette:216,1,image-only-palette-items
+CmdSaveImage,212,,,1,0,hide/hide,show/hide,show/hide,show/hide,show/hide,SumatraPDF:11761 CommandAvailability:1094 Menu:581 MenuDefs:1059,3,dialog-dpi-restyle image-only-palette-items
+CmdPasteClipboardImage,213,Ctrl+V,,1,1,show/show,show/show,show/show,show/show,show/show,SumatraPDF:11778 CommandAvailability:108 Menu:1367,3,ad-hoc-png-optimize annot-copy-paste
+CmdTabGroupSave,214,,,1,0,disable/hide,show/show,show/show,show/show,show/show,SumatraPDF:11499 CommandAvailability:755 Menu:386 MenuDefs:623 CommandPalette:218,5,ad-hoc-pdfium-session ad-hoc-pdfium
+CmdTabGroupRestore,215,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:11503 CommandAvailability:109 Menu:387 MenuDefs:627 CommandPalette:219,5,ad-hoc-pdfium-session ad-hoc-pdfium
+CmdChangeBackgroundColor,216,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,SumatraPDF:12054 CommandAvailability:931,2,ad-hoc-color-context-menu theme-background-command
+CmdChangeEbookSettings,217,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,SumatraPDF:12063 CommandAvailability:926,2,ad-hoc-4600-dialog theme-control-background
+CmdSetTabColor,218,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:13285 Menu:687 MenuDefs:1314,0,
+CmdPdfCompress,219,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12751 CommandAvailability:461 MenuDefs:1169,6,ad-hoc-e98-anchored-popups ad-hoc-pdfium-tools
+CmdPdfDecompress,220,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12755 CommandAvailability:461 MenuDefs:1173,2,ad-hoc-pdfium-tools pdf-tools-encrypted
+CmdPdfDeletePages,221,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12759 CommandAvailability:462 MenuDefs:1143,3,ad-hoc-pdfium-tools pdf-tools-encrypted
+CmdPdfExtractPages,222,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12767 CommandAvailability:949 MenuDefs:1139,4,ad-hoc-pdfium-tools pdf-only-menu-items
+CmdPdfEncrypt,223,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12771 CommandAvailability:462 MenuDefs:1177,3,ad-hoc-pdfium-tools pdf-only-menu-items
+CmdPdfDecrypt,224,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,SumatraPDF:12775 CommandAvailability:462 MenuDefs:1181,2,pdf-decrypt-remembered-key pdf-tools-encrypted
+CmdPdfBake,225,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12731 CommandAvailability:461 MenuDefs:1185,3,ad-hoc-pdfium-tools pdf-tools-encrypted
+CmdPdfShowInfo,226,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12680 CommandAvailability:461 MenuDefs:1131 CommandPalette:212,3,ad-hoc-pdfium-tools pdf-only-menu-items
+CmdDocumentExtractText,227,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12779 CommandAvailability:995 Menu:493 MenuDefs:1162,3,ad-hoc-pdfium-tools atomic-pdf-save
+CmdDocumentShowOutline,228,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12707 CommandAvailability:974 MenuDefs:1135 CommandPalette:213,0,
+CmdSetScreenshotHotkey,229,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:11757 CommandAvailability:110,1,issue-6001
+CmdToggleReadAloud,230,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12072 CommandAvailability:1243 Toolbar:445,6,ad-hoc-e98-anchored-popups ad-hoc-toolbar-dropdown
+CmdPauseReadAloud,231,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,SumatraPDF:12088 CommandAvailability:1244 Toolbar:445,0,
+CmdContinueReadAloud,232,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,SumatraPDF:12094 CommandAvailability:1244,0,
+CmdStopReadAloud,233,,,1,0,disable/hide,disable/hide,disable/hide,disable/hide,disable/hide,SumatraPDF:12101 CommandAvailability:111 MenuDefs:873,5,issue-6053 issue-6106
+CmdReadAloudFromTopPage,234,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12105 CommandAvailability:1243 MenuDefs:877,4,read-aloud-close-during-speak read-aloud-lazy-chapters
+CmdReadAloudSelection,235,,,1,0,hide/hide,hide/hide,show/show,hide/hide,show/show,SumatraPDF:12116 CommandAvailability:1243,0,
+CmdToggleToolbarShowReadAloud,236,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12037 CommandAvailability:1238,0,
+CmdRemoveDeletedFilesFromHistory,237,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:11725 CommandAvailability:101,1,issue-5970
+CmdNavigateTableOfContents,238,% Shift+F12,,1,1,hide/hide,show/hide,show/hide,show/hide,show/hide,SumatraPDF:11655 CommandAvailability:391,1,ad-hoc-toc-palette-sync
+CmdDebugToggleRenderInfo,239,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:12940 CommandAvailability:63 Menu:521 MenuDefs:695,0,
+CmdConvertImageToPdf,240,,,1,0,hide/hide,show/hide,show/hide,show/hide,show/hide,SumatraPDF:11773 CommandAvailability:1095 Menu:597 MenuDefs:1079 CommandPalette:217,1,image-only-palette-items
+CmdExpandToCurrentPage,241,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12240 CommandAvailability:974 MenuDefs:1393,4,ad-hoc-toc-highlight-menu issue-1998
+CmdStartAutoScroll,242,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12254,0,
+CmdAIChatWithClaudeCode,243,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11697 CommandAvailability:685 MenuDefs:381 CommandPalette:1639,4,codex-provider issue-5979
+CmdAIChatWithGrokBuild,244,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11702 CommandAvailability:685 MenuDefs:385 CommandPalette:1642,2,codex-provider issue-6314
+CmdAIChatWithOpenAICodex,245,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11707 CommandAvailability:686 MenuDefs:389 CommandPalette:1645,4,ai-chat-codex-access ai-chat-page-text
+CmdTranslateSelectionWithGrokBuild,246,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,SumatraPDF:12807 CommandAvailability:174 MenuDefs:791,0,
+CmdTranslateSelectionWithClaudeCode,247,,,1,0,hide/hide,disable/hide,show/show,disable/hide,show/show,SumatraPDF:12811 CommandAvailability:175 MenuDefs:795,0,
+CmdTranslateSelectionWithOpenAICodex,248,,,1,0,hide/hide,disable/hide,show/show,disable/hide,show/show,SumatraPDF:12815 CommandAvailability:176 MenuDefs:799,0,
+CmdFindToggleMatchWholeWord,249,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12560 CommandPalette:1548 FindBar:49 FindWindow:174,0,
+CmdGoToNextFavorite,250,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,SumatraPDF:13129 CommandAvailability:256,2,ad-hoc-monkey palette-command-availability
+CmdGoToPrevFavorite,251,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,SumatraPDF:13133 CommandAvailability:257,2,ad-hoc-monkey palette-command-availability
+CmdCreateAnnotImageFromClipboard,252,,,1,0,hide/hide,disable/hide,disable/hide,disable/hide,disable/hide,SumatraPDF:13442 CommandAvailability:348 Menu:1284 MenuDefs:1473,1,ad-hoc-paste-image-annot
+CmdSetInverseSearch,253,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:12143 CommandAvailability:45 CommandPalette:200,2,issue-6001 theme-control-background
+CmdNavigateFavorites,254,$,,1,1,hide/hide,show/hide,show/hide,show/hide,show/hide,SumatraPDF:11660 CommandAvailability:393,0,
+CmdNavigateFilesInFolder,255,Ctrl+Shift+UP,,1,1,show/show,show/show,show/show,show/show,show/show,SumatraPDF:7265 CommandAvailability:40 Menu:352 MenuDefs:81,10,ad-hoc-e144-focus-restores ad-hoc-next-file-large-dir
+CmdDebugToggleCacheInfo,256,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:12944 CommandAvailability:64 Menu:522 MenuDefs:699,0,
+CmdToggleEngineeringDrawingEnhance,257,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,SumatraPDF:13163 CommandAvailability:954 CommandPalette:1572,2,ad-hoc-pdfium-cad ad-hoc-pdfium-commands
+CmdSetDocumentColorsFollowTheme,258,,,1,0,hide/hide,show/hide,show/hide,show/hide,show/hide,SumatraPDF:13150 CommandAvailability:420,2,ad-hoc-pdfium-theme theme-control-background
+CmdTogglePreservePdfImages,259,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:13172 CommandPalette:1564,2,ad-hoc-monkey pdfium-pattern-strokes
+CmdToggleLightDarkTheme,260,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:13499 CommandPalette:1605,12,ad-hoc-e88-home-focus-hover ad-hoc-f12-thumb-hover
+CmdChangeTheme,261,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:12662 CommandAvailability:50,5,ad-hoc-e144-focus-restores ad-hoc-theme-all
+CmdTranslateSelection,262,,,1,0,hide/hide,disable/hide,show/show,disable/hide,show/show,SumatraPDF:12795 CommandAvailability:171 MenuDefs:778,3,dialog-dpi-restyle issue-5934
+CmdFavoriteShowInTab,263,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:13110 CommandAvailability:93 Menu:540 MenuDefs:650,7,ad-hoc-favorites-context-menu ad-hoc-favorites-filter-scroll
+CmdTocExpandToLevel1,264,,,1,0,hide/hide,show/hide,show/hide,show/hide,show/hide,CommandAvailability:405 MenuDefs:1369,1,ad-hoc-monkey
+CmdTocExpandToLevel2,265,,,1,0,hide/hide,show/hide,show/hide,show/hide,show/hide,CommandAvailability:406 MenuDefs:1373,0,
+CmdTocExpandToLevel3,266,,,1,0,hide/hide,show/hide,show/hide,show/hide,show/hide,CommandAvailability:407 MenuDefs:1377,0,
+CmdTocCollapseSameLevel,267,,,1,0,hide/hide,show/hide,show/hide,show/hide,show/hide,CommandAvailability:408 MenuDefs:1381,0,
+CmdToggleFavoritesSort,268,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:13125 CommandAvailability:255 Menu:708 MenuDefs:1433 SidebarPanel:585,2,ad-hoc-favorites-context-menu lazy-tab-state-after-save
+CmdZoomFitHeight,269,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11905 CommandAvailability:372 Menu:94 MenuDefs:479,1,ad-hoc-monkey
+CmdDeleteFileAndOpenNext,270,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11616 CommandAvailability:307 Menu:299,1,issue-5845
+CmdShowGeneratedHTML,271,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,SumatraPDF:11578 CommandAvailability:329,0,
+CmdDeleteCachedFiles,272,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:11729 CommandAvailability:102,0,
+CmdToggleKeyboardLinkFollowing,273,Shift+F,f,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:13203 CommandAvailability:1016,5,ad-hoc-e131-link-hints ad-hoc-pdfium
+CmdDebugToggleDpiOverride,274,,,0,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:12930 CommandAvailability:66,4,ad-hoc-caption-close-edge find-bar-dpi
+CmdToggleImages,275,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12971 CommandAvailability:826 Menu:1709 MenuDefs:728 CommandPalette:1465,1,ad-hoc-e120-busy-hover
+CmdSelectTextViaKeyboard,276,F7,,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:13224 CommandAvailability:1005,24,ad-hoc-e98-anchored-popups ad-hoc-pdfium-annots
+CmdOpenFileWithOSFilePicker,277,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:11530 CommandAvailability:33 MenuDefs:51,1,palette-command-availability
+CmdToggleFilePicker,278,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:11540 CommandAvailability:35 Menu:1712 MenuDefs:63,0,
+CmdToggleBoolSetting,279,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:11547 CommandAvailability:36 CommandPalette:777,0,
+CmdFixDefaultApp,280,,,1,0,hide/hide,show/hide,show/hide,show/hide,show/hide,SumatraPDF:3326 CommandAvailability:139,1,palette-command-availability
+CmdAIChatWithAntiGravity,281,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11716 CommandAvailability:686 MenuDefs:393 CommandPalette:1648,2,codex-provider issue-6314
+CmdTranslateSelectionWithAntiGravity,282,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,SumatraPDF:12819 CommandAvailability:177 MenuDefs:803,0,
+CmdConvertToPDF,283,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,SumatraPDF:12735 CommandAvailability:1067 Menu:495 MenuDefs:128,0,
+CmdDebugShowFitContentArea,284,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:13003 CommandAvailability:376 Menu:1710 MenuDefs:732 CommandPalette:1485,0,
+CmdExtendSelectionCharLeft,285,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12907 CommandAvailability:1005,1,issue-5922
+CmdExtendSelectionCharRight,286,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12911 CommandAvailability:1006,1,issue-5922
+CmdExtendSelectionWordLeft,287,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12915 CommandAvailability:1006,1,issue-5922
+CmdExtendSelectionWordRight,288,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12919 CommandAvailability:1007,5,dialog-dpi-restyle issue-1699
+CmdToggleLaserPointer,289,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:13207 CommandPalette:1477,0,
+CmdZoomToSelection,290,Ctrl+4 Ctrl+NUMPAD4,,1,1,hide/hide,disable/hide,show/show,disable/hide,show/show,SumatraPDF:11922 CommandAvailability:167 Menu:118 MenuDefs:503,2,ad-hoc-monkey issue-1699
+CmdToggleHoverPreview,291,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:13212 CommandAvailability:87 CommandPalette:1481,0,
+CmdToggleDisableLinks,292,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:12958 CommandAvailability:86 CommandPalette:1461,0,
+CmdSignDocument,293,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12174 CommandAvailability:340 MenuDefs:1197,4,ad-hoc-pdfium-unsupported ad-hoc-sign-document
+CmdInsertImage,294,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:13457 CommandAvailability:349 MenuDefs:1189,1,insert-image-reload
+CmdToggleHighlightFormFields,295,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12953 CommandAvailability:830 Menu:420 MenuDefs:357 CommandPalette:1457,3,ad-hoc-e120-busy-hover ad-hoc-monkey
+CmdTogglePageBoxes,296,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:13143 CommandAvailability:463 Menu:1704 MenuDefs:724 CommandPalette:1560,3,ad-hoc-monkey issue-6005
+CmdConvertPdfToImages,297,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12747 CommandAvailability:936 Menu:494 MenuDefs:1206,5,ad-hoc-pdfium-tools convert-images-partial
+CmdToggleUniformPageWidth,298,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11957 CommandAvailability:1036 Menu:412 MenuDefs:265 CommandPalette:1509,2,ad-hoc-monkey issue-5512
+CmdToggleTransparencyGrid,299,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12978 CommandAvailability:819 Menu:421 MenuDefs:361 CommandPalette:1469,3,ad-hoc-monkey issue-1809
+CmdTogglePageGrid,300,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12990 CommandAvailability:819 Menu:467 MenuDefs:365 CommandPalette:1473,3,ad-hoc-monkey issue-4398
+CmdConfigurePageGrid,301,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12999 CommandAvailability:819 Menu:468 MenuDefs:369,3,dialog-dpi-restyle issue-4398
+CmdToggleEditPDF,302,,,0,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,CommandAvailability:345,3,annot-no-edit-mode issue-5095
+CmdApplyRedactions,303,,,1,0,hide/hide,disable/hide,disable/hide,disable/hide,disable/hide,SumatraPDF:12152 CommandAvailability:337 Menu:486 MenuDefs:1022 Toolbar:3078,10,ad-hoc-monkey ad-hoc-pdfium-fit-content
+CmdUndo,304,Ctrl+Z,,1,1,hide/hide,disable/hide,disable/hide,disable/hide,disable/hide,SumatraPDF:12873 CommandAvailability:356 Toolbar:3063,15,ad-hoc-monkey ad-hoc-pdfium-annots
+CmdRedo,305,Ctrl+Shift+Z,,1,1,hide/hide,disable/hide,disable/hide,disable/hide,disable/hide,SumatraPDF:12881 CommandAvailability:357 Toolbar:3064,11,ad-hoc-monkey ad-hoc-pdfium-annots
+CmdCutAnnotation,306,Ctrl+X,,1,1,hide/hide,disable/hide,disable/hide,disable/hide,disable/hide,SumatraPDF:9913 CommandAvailability:283 Menu:627 MenuDefs:1002,4,ad-hoc-monkey ad-hoc-pdfium-annots
+CmdCopyAnnotation,307,,,1,0,hide/hide,disable/hide,disable/hide,disable/hide,disable/hide,SumatraPDF:12869 CommandAvailability:284 Menu:626 MenuDefs:1006,4,ad-hoc-monkey ad-hoc-pdfium-annots
+CmdPasteAnnotation,308,,,1,0,hide/hide,disable/hide,disable/hide,disable/hide,disable/hide,SumatraPDF:11796 CommandAvailability:285 Menu:652 MenuDefs:1010,5,ad-hoc-monkey ad-hoc-pdfium-annots
+CmdSearchGoogleLens,309,,,1,0,hide/hide,disable/hide,show/show,disable/hide,show/show,SumatraPDF:12827 CommandAvailability:221 Menu:150 MenuDefs:757,1,palette-command-availability
+CmdNavigateThumbnail,310,&,,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12849 CommandAvailability:849 Menu:426 MenuDefs:236,2,ad-hoc-thumbnail-context-menu command-palette-thumbnails
+CmdShowAnnotationText,311,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,CommandAvailability:549 Menu:215,3,ad-hoc-e98-anchored-popups annot-text-popup-reload
+CmdAnnotationHighlightBrush,312,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:13293 CommandAvailability:351 Menu:1196 MenuDefs:1465 Toolbar:2201 Annotation:2586,6,ad-hoc-monkey annot-color-dropdown
+CmdFindAnnotation,313,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:13509 CommandAvailability:352 Menu:488 Toolbar:3082 SidebarPanel:88,8,annot-filter-close-tab annot-filter-close-window
+CmdOpenFileNoHistory,314,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:11526 CommandAvailability:32 CommandPalette:208,0,
+CmdCopySelectionAsImage,315,,,1,0,hide/hide,hide/hide,show/show,hide/hide,show/show,SumatraPDF:12839 CommandAvailability:278 Menu:138,1,solok-menu-layout
+CmdSearchGoogleLensPage,316,,,1,0,hide/hide,hide/show,hide/show,hide/show,hide/show,SumatraPDF:12831 CommandAvailability:222 Menu:656 MenuDefs:761,0,
+CmdSearchGoogleLensImage,317,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,SumatraPDF:12835 CommandAvailability:223 Menu:606 MenuDefs:765,0,
+CmdSaveSelectionAsImage,318,,,1,0,hide/hide,hide/hide,show/show,hide/hide,show/show,SumatraPDF:12845 CommandAvailability:279 Menu:142,1,solok-menu-layout
+CmdToggleTrimEmptyMargins,319,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:8622 CommandAvailability:1040 Menu:413 MenuDefs:269 Toolbar:566 CommandPalette:1516,10,ad-hoc-e130-measurement-hover ad-hoc-monkey
+CmdCopyLocationToClipboard,320,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11643,1,issue-6163
+CmdToggleAutomaticallyScroll,321,Ctrl+Shift+H,,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12259 CommandAvailability:1262 Menu:458 MenuDefs:325,8,ad-hoc-auto-scroll-vim-line ad-hoc-e105-leave-after-capture
+CmdAutomaticallyScrollFaster,322,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,SumatraPDF:12271 CommandAvailability:1262,0,
+CmdAutomaticallyScrollSlower,323,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,SumatraPDF:12275 CommandAvailability:1263,0,
+CmdToggleReadingBar,324,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12279 CommandAvailability:1271 Menu:419 MenuDefs:329,3,ai-chat-tab-focus issue-5771
+CmdToggleReadingBarInvert,325,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,SumatraPDF:12283 CommandAvailability:1271 Menu:1609,1,issue-5771
+CmdGoToHomePage,326,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:13117 CommandAvailability:95,9,issue-5771 issue-6169
+CmdToggleFreePan,327,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11987 CommandAvailability:1046 CommandPalette:1523,1,issue-6224
+CmdNone,328,,,1,0,hide/hide,show/hide,show/hide,show/hide,show/hide,CommandAvailability:389 AdvancedSettingsDialog:3170,3,ad-hoc-hotkeys issue-5867
+CmdFileHistory,329,,,1,0,hide/hide,show/hide,show/hide,show/hide,show/hide,SumatraPDF:11384 CommandAvailability:421,1,recent-files-menu
+CmdFavorite,330,,,1,0,hide/hide,show/hide,show/hide,show/hide,show/hide,SumatraPDF:11378 CommandAvailability:422,2,ad-hoc-favorites-context-menu favorites-menu
+CmdReadAloudFromCursorPosition,331,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12120 CommandAvailability:1244,0,
+CmdToggleGrayscale,332,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:13156 CommandAvailability:91,3,ad-hoc-monkey ad-hoc-pdfium-thumb-theme
+CmdPrintSelection,333,,,1,0,hide/hide,hide/hide,show/show,hide/hide,show/show,SumatraPDF:11629 CommandAvailability:1172 Menu:146,0,
+CmdAutoGenerateTOC,334,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12244 CommandAvailability:979,2,ad-hoc-pdfium-unsupported issue-6227
+CmdOpenSettingsFile,335,,,1,0,show/hide,show/hide,show/hide,show/hide,show/hide,SumatraPDF:12654 CommandAvailability:47 MenuDefs:598,1,ad-hoc-b70-settings
+CmdOpenFileWithSumatraFilePicker,336,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:11534 CommandAvailability:34 MenuDefs:55,1,palette-command-availability
+CmdSelectCurrentPage,337,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12901 CommandAvailability:188 Menu:182 MenuDefs:853,4,ad-hoc-monkey ai-chat-narrow-wrap
+CmdZoomFitVisible,338,,,1,0,hide/hide,show/show,show/show,show/show,show/show,CommandAvailability:374 Menu:106 MenuDefs:491,0,
+CmdSignWithImage,339,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:13456 CommandAvailability:350 Menu:1323 MenuDefs:1193,1,sign-with-image
+CmdInsertTextSnippet,340,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,SumatraPDF:13414 CommandAvailability:538 Menu:1020,0,
+CmdToggleThumbnails,341,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12226 CommandAvailability:849 Menu:244 MenuDefs:341 SidebarPanel:86 CommandPalette:1445,17,ad-hoc-e101-physical-moves ad-hoc-e128-busy-render
+CmdMergePDF,342,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12763 CommandAvailability:463 MenuDefs:1153,11,ad-hoc-e98-anchored-popups ad-hoc-pdfium-tools
+CmdToggleAutoRotateWidePages,343,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,SumatraPDF:11953 CommandAvailability:1032 Menu:411 MenuDefs:261,1,ad-hoc-monkey
+CmdNavigateTabs,344,@,,1,1,hide/hide,show/hide,show/hide,show/hide,show/hide,SumatraPDF:11665 CommandAvailability:394,0,
+CmdNavigateHistory,345,#,,1,1,hide/hide,show/hide,show/hide,show/hide,show/hide,SumatraPDF:11669 CommandAvailability:395,0,
+CmdQuickEditSettings,346,=,,1,1,hide/hide,show/hide,show/hide,show/hide,show/hide,SumatraPDF:11673 CommandAvailability:396,0,
+CmdConfigureRestrictedUse,347,,,1,0,show/hide,show/hide,show/hide,show/hide,show/hide,SumatraPDF:12646 CommandAvailability:48 MenuDefs:602 AdvancedSettingsDialog:2044,2,ad-hoc-b70-settings dialog-dpi-restyle
+CmdRunPDFScript,348,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12642 CommandAvailability:120 MenuDefs:1157,9,ad-hoc-e98-anchored-popups ad-hoc-pdfium-tools
+CmdToggleCaption,349,Shift+F8,,1,1,show/show,show/show,show/show,show/show,show/show,SumatraPDF:12011 CommandAvailability:71 Menu:252 MenuDefs:353 CommandPalette:1427,1,issue-6355
+CmdAdjustBrightness,350,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12058 CommandAvailability:1055,2,issue-4788 theme-open-windows
+CmdAdjustContrast,351,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12059 CommandAvailability:1055,1,issue-4788
+CmdToggleSidebarAutoHide,352,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12015 Menu:256 SidebarPanel:569 CommandPalette:1431,1,ad-hoc-monkey
+CmdDebugShowCrashMiniDumps,353,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:11741 CommandAvailability:98 MenuDefs:740,0,
+CmdCopyTemporaryFileToNonTemporary,354,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,SumatraPDF:6640 CommandAvailability:328,1,issue-6437
+CmdConvertEpubToPdf,355,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,SumatraPDF:12739 CommandAvailability:1059 Menu:496 MenuDefs:1210,1,convert-epub-to-pdf
+CmdConvertCajToPDF,356,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,SumatraPDF:12743 CommandAvailability:1063 Menu:497 MenuDefs:1214,1,issue-6459
+CmdFindHistory,357,Alt+DOWN,,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12524 CommandAvailability:845 FindBar:621,1,find-history-alt-down
+CmdSumatraPDFWeb,358,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:11635 CommandAvailability:112 Menu:378 MenuDefs:154,0,
+CmdDebugSaveSettings,359,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:11745 CommandAvailability:99,1,issue-6468
+CmdNewTab,360,Ctrl+T,,1,1,show/show,show/show,show/show,show/show,show/show,SumatraPDF:13121 CommandAvailability:96 Menu:383,11,ad-hoc-b70-settings ad-hoc-e120-busy-hover
+CmdShowSignatures,361,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,SumatraPDF:12157 CommandAvailability:646 Menu:427 SidebarPanel:90,3,ad-hoc-monkey ad-hoc-pdfium-sig-status
+CmdOpenFromURL,362,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11606 CommandAvailability:232 Menu:348 MenuDefs:59,1,issue-6477
+CmdGoToPrevChapter,363,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12371 CommandAvailability:975 MenuDefs:434,3,ad-hoc-monkey chapter-nav
+CmdGoToNextChapter,364,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12372 CommandAvailability:975 MenuDefs:430,3,ad-hoc-monkey chapter-nav
+CmdToggleLayers,365,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,SumatraPDF:12163 CommandAvailability:643 Menu:428 SidebarPanel:92,1,ad-hoc-monkey
+CmdToggleFacingStepOne,366,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11991 CommandAvailability:1046 CommandPalette:1530,2,ad-hoc-monkey issue-6487
+CmdCountWords,367,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11999 CommandAvailability:1051 Menu:162,2,issue-6489 solok-menu-layout
+CmdMinimizeWindow,368,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12007 CommandAvailability:122,1,issue-6491
+CmdShowSelectedText,369,,,1,0,hide/hide,disable/disable,show/show,disable/disable,show/show,SumatraPDF:12003 CommandAvailability:166 Menu:166,2,issue-6496 palette-command-availability
+CmdToggleMirror,370,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11995 CommandAvailability:1046 Menu:418 MenuDefs:309 CommandPalette:1537,2,ad-hoc-monkey issue-6221
+CmdTrimPagesToSelection,371,,,1,0,hide/hide,disable/disable,show/show,disable/disable,show/show,SumatraPDF:11965 CommandAvailability:168 Menu:158 MenuDefs:273,3,issue-3585 palette-command-availability
+CmdShowWholePages,372,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11969 CommandAvailability:1040 Menu:415 MenuDefs:277,4,ad-hoc-monkey issue-3585
+CmdMeasure,373,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12995 CommandAvailability:1280 Menu:469 MenuDefs:373,4,ad-hoc-e130-measurement-hover ad-hoc-pdfium-redaction-undo
+CmdReplaceImage,374,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,CommandAvailability:1074 Menu:595 MenuDefs:1071,1,ad-hoc-pdfium-commands
+CmdEditImageExternally,375,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,CommandAvailability:1074 Menu:596 MenuDefs:1075,1,ad-hoc-pdfium-commands
+CmdToggleReadColumns,376,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11977 CommandAvailability:1041 Menu:416 MenuDefs:285,1,read-columns
+CmdToggleColumnsWholePage,377,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11981 CommandAvailability:1041 Menu:417 MenuDefs:289,1,read-columns
+CmdDebugShowDownloadedFonts,378,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11749 CommandAvailability:233 MenuDefs:744,0,
+CmdTocExpandChapter,379,,,1,0,hide/hide,show/hide,show/hide,show/hide,show/hide,CommandAvailability:409 MenuDefs:1385,1,toc-expand-chapter
+CmdTocCollapseChapter,380,,,1,0,hide/hide,show/hide,show/hide,show/hide,show/hide,CommandAvailability:410 MenuDefs:1389,1,toc-expand-chapter
+CmdEditFavorites,381,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:13113 CommandAvailability:94 Menu:546 MenuDefs:654,2,ad-hoc-favorites-context-menu edit-favorites
+CmdCloseMissingTabs,382,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11839 CommandAvailability:739,1,issue-6506
+CmdViewAsHex,383,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11511 CommandAvailability:796 MenuDefs:293,2,hex-view palette-command-availability
+CmdAIChatWithCustomAPI,384,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:11712 CommandAvailability:687 MenuDefs:397,16,ad-hoc-aichat-rows ad-hoc-e98-anchored-popups
+CmdSaveTrimmedPagesAs,385,,,1,0,hide/hide,disable/disable,disable/disable,disable/disable,disable/disable,SumatraPDF:11973 CommandAvailability:464 Menu:1634 MenuDefs:281,5,ad-hoc-pdfium-d14 issue-6520
+CmdNextTheme,386,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:13504 CommandAvailability:51,7,ad-hoc-monkey ad-hoc-theme-all
+CmdPrevTheme,387,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:13505 CommandAvailability:52,3,ad-hoc-monkey ad-hoc-theme-keyboard
+CmdCustomizeShortcuts,388,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12638 Menu:516 MenuDefs:590,2,ad-hoc-hotkeys solok-menu-layout
+CmdVimPrefixG,389,,g,1,1,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,SumatraPDF:11565 CommandAvailability:570,0,
+CmdVimSetMark,390,,m,1,1,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,SumatraPDF:11566,0,
+CmdVimJumpMark,391,,' `,1,1,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,SumatraPDF:11567,0,
+CmdVimCommandLine,392,,:,1,1,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,SumatraPDF:11568,0,
+CmdVimScrollDownLine,393,,Ctrl+E,1,1,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,SumatraPDF:11569,1,ad-hoc-vim-keys
+CmdVimScrollUpLine,394,,Ctrl+Y,1,1,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,SumatraPDF:11570,1,ad-hoc-vim-keys
+CmdToggleVimKeys,395,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:11564 CommandAvailability:38 Menu:1703 MenuDefs:594 CommandPalette:1404,3,ad-hoc-vim-keys issue-6169
+CmdToggleAIChat,396,Ctrl+Shift+A,,1,1,show/show,show/show,show/show,show/show,show/show,SumatraPDF:7685 CommandAvailability:73 Menu:554 Toolbar:3173,3,issue-5095 solok-menu-layout
+CmdToggleSidebar,397,Ctrl+Shift+B,,1,1,show/show,show/show,show/show,show/show,show/show,SumatraPDF:7684 CommandAvailability:72 Toolbar:3176,3,issue-5095 toolbar-tab-switch-pos
+CmdToggleOutlineSearch,398,Ctrl+Shift+O,,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12230 CommandAvailability:1234 SidebarPanel:447,2,sidebar-outline-search uia-names
+CmdAIChatFocusInput,399,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:11682 CommandAvailability:74 AIChatPanel:5885,0,
+CmdAIChatNewConversation,400,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:11683 CommandAvailability:75 AIChatPanel:1363,2,ad-hoc-aichat-rows ai-chat-conversations
+CmdAIChatAddPdf,401,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:11684 CommandAvailability:76 AIChatPanel:5902,1,ai-chat-ui
+CmdAIChatSend,402,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:11687 CommandAvailability:77 AIChatPanel:1172,1,ad-hoc-aichat-rows
+CmdAIChatStop,403,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:11688 CommandAvailability:78 AIChatPanel:1172,1,ad-hoc-aichat-rows
+CmdToggleFindWindow,404,Ctrl+Shift+F,,1,1,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12540 FindBar:606 FindWindow:1015,2,find-history-alt-down uia-names
+CmdAIChatCheckCodexAccess,405,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:11689 CommandAvailability:79 AIChatPanel:3615,0,
+CmdAutoScrollPause,406,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,SumatraPDF:12263 CommandAvailability:1263,0,
+CmdAutoScrollReverse,407,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,SumatraPDF:12267 CommandAvailability:1263,0,
+CmdCloseFindBar,408,,,1,0,hide/hide,show/show,show/show,show/show,show/show,SumatraPDF:12544 FindBar:609,2,keyboard-input-targets uia-names
+CmdCloseNotification,409,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:12548 CommandAvailability:83,0,
+CmdAIChatRename,410,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:11690 CommandAvailability:80 AIChatPanel:2047,1,codex-provider
+CmdAIChatDetails,411,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:11691 CommandAvailability:81 AIChatPanel:2057,1,ai-chat-ui
+CmdAIChatPickModel,412,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:11692 CommandAvailability:82 AIChatPanel:5920,0,
+CmdSettingsHelp,413,,,1,0,show/show,show/show,show/show,show/show,show/show,SumatraPDF:12650 CommandAvailability:84 AdvancedSettingsDialog:2050,0,
+CmdAIChatAddQuote,414,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,SumatraPDF:11685 CommandAvailability:662 Menu:576 AIChatPanel:5872,1,ai-chat-narrow-wrap
+CmdAIChatAttachSelection,415,,,1,0,hide/hide,hide/hide,hide/hide,hide/hide,hide/hide,SumatraPDF:11686 CommandAvailability:662 Menu:559 AIChatPanel:5876,2,ai-chat-conversations codex-provider
