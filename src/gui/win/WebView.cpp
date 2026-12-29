@@ -489,7 +489,8 @@ class webview2_accel_handler : public ICoreWebView2AcceleratorKeyPressedEventHan
         if (FAILED(args->get_KeyEventKind(&kind))) {
             return S_OK;
         }
-        if (kind != COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN) {
+        bool systemKey = kind == COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN;
+        if (kind != COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN && !systemKey) {
             return S_OK;
         }
 
@@ -502,11 +503,17 @@ class webview2_accel_handler : public ICoreWebView2AcceleratorKeyPressedEventHan
             bool ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
             bool shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
             bool alt = (GetKeyState(VK_MENU) & 0x8000) != 0;
+            // WebView2 delivers Alt shortcuts as system keys. Leave bare F10 to the menu.
+            if (systemKey) {
+                COREWEBVIEW2_PHYSICAL_KEY_STATUS status{};
+                if (SUCCEEDED(args->get_PhysicalKeyStatus(&status))) alt = status.IsMenuKeyDown != FALSE;
+                if (!alt) return S_OK;
+            }
             // WindowBase closeOnEsc / closeOnCtrlW: WebView2 eats keys before
             // PreTranslate, so honor the flags here when the host window set them
             HWND root = GetAncestor(m_hwnd, GA_ROOT);
             WindowBase* wb = root ? WindowBaseFromHwnd(root) : nullptr;
-            if (wb) {
+            if (wb && !systemKey) {
                 if (wb->closeOnEsc && vk == VK_ESCAPE) {
                     args->put_Handled(TRUE);
                     wb->Close();
