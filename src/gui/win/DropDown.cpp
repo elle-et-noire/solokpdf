@@ -122,7 +122,7 @@ void DropDown::PaintCtrl(HDC hdc) {
     bool compact = !edit && compactItem.index >= 0 && CbGetCurrentSelection(this) == compactItem.index;
     if (compact) text = compactItem.label;
     u32 extra = MurmurHash2(text) ^ (u32)rtl ^ (u32)(uintptr_t)font;
-    if (compact) extra ^= (u32)compactItem.iconDx;
+    if (compact) extra ^= (u32)compactItem.iconDx ^ MurmurHash2(&compactItem.icon, sizeof(compactItem.icon));
     if (!edit) {
         float spacing = GfxCurrentLetterSpacing();
         extra ^= MurmurHash2(&spacing, sizeof(spacing));
@@ -147,9 +147,15 @@ void DropDown::PaintCtrl(HDC hdc) {
             }
             int dx = compact ? compactItem.iconDx : 0;
             Pixmap* icon = dx && compactItem.icon ? compactItem.icon(dx, textCol) : nullptr;
-            if (icon) {
+            if (icon && !len(text)) {
                 gfx->DrawPixmap(icon, {tr.x + (tr.dx - dx) / 2, (tr.dy - dx) / 2, dx, dx});
             } else {
+                if (icon) {
+                    gfx->DrawPixmap(icon, {rtl ? tr.Right() - dx : tr.x, (tr.dy - dx) / 2, dx, dx});
+                    int inset = dx + DpiScaleByDpi(m.dpi, kCtrlGapDip);
+                    if (!rtl) tr.x += inset;
+                    tr.dx = std::max(0, tr.dx - inset);
+                }
                 gfx->DrawText(text, tr, flags, font, textCol);
             }
         }
@@ -982,9 +988,12 @@ Size DropDown::GetIdealSize() {
         int dx;
         if (sel >= 0 && sel < len(items)) {
             bool compact = sel == compactItem.index;
-            int content = compact && compactItem.iconDx
-                              ? compactItem.iconDx
-                              : MeasureLabel(font, compact ? compactItem.label : items[sel]).dx;
+            Str label = compact ? compactItem.label : items[sel];
+            int content = MeasureLabel(font, label).dx;
+            if (compact && compactItem.iconDx) {
+                content += compactItem.iconDx;
+                if (label) content += DpiScaleByDpi(m.dpi, kCtrlGapDip);
+            }
             dx = content + m.padX * 2 + m.chevronDx;
         } else {
             dx = DropDownListWidth(this, m);

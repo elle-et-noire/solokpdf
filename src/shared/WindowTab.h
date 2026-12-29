@@ -188,6 +188,7 @@ struct AIChatTabState {
     u64 stopDeadline = 0;
     u64 stopKillAt = 0;
     u64 turnStartedAt = 0;
+    StrVec turnSettings;
     bool turnGenerating = false;
     bool stopStreamFinished = false;
 #endif

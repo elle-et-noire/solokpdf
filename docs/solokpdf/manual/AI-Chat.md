@@ -18,7 +18,9 @@ A conversation stays open while you switch or close PDF tabs, and works from Hom
 
 ## Pick a provider and model
 
-Choose the provider at the top of the panel and the model below the question field. To adjust how much reasoning the model uses, open the gear menu (**Chat options**) and choose **Reasoning effort**. A check mark shows the current level. The gear appears only when there are options to show.
+Choose the provider at the top of the panel and the model below the question field. When available, **Reasoning effort** sits beside the model. The selected Codex model can omit the `gpt-` prefix. Open the list to see the full name.
+
+While SolokPDF prepares attachments or waits for an answer, open the gear menu (**Chat options**) to review the settings sent with your question. You can change them after the turn ends.
 
 ### OpenAI Codex
 
@@ -83,7 +85,7 @@ Below each sent question, the attachment links show the PDFs' names, selected pa
 ## Send, stop and paste images
 
 - Send (arrow) and Stop (square) sit inside the input at its bottom right. The panel's keys: `CmdAIChatSend`, `CmdAIChatStop`, `CmdAIChatFocusInput`.
-- In a short window, **Chat options** opens provider settings and shows or hides the attached PDF rows. The question field uses one visible line and still accepts multiline drafts.
+- In a short window, **Chat options** lets you show or hide the attached PDF rows. The question field uses one visible line and still accepts multiline drafts.
 - With Codex or Claude Code, paste a screenshot with `Ctrl + V`. Up to four images per message, 3 MiB each. Images with an empty question ask the provider to describe them.
 - Tab moves through the panel's controls; `Space` flips a toggle.
 
@@ -102,7 +104,7 @@ A message's copy button, or `Ctrl + C` on selected text, copies the Markdown sou
 
 - Each new window starts a new conversation when you open AI Chat. Use the conversation drop-down to resume a saved one or start another. Conversations without a sent question aren't saved. Leaving one keeps what you typed for the next new conversation.
 - The title starts as a one-line excerpt from your first question. Claude Code uses Haiku and OpenAI Codex uses GPT-6 Luna to suggest a title in the background. Each gets one extra request with an excerpt from the first question. If it fails, the excerpt stays.
-- Choose **… → Rename** (`CmdAIChatRename`) beside the conversation title. Press `Enter` or click the check mark to save, or press `Esc` to cancel. Your title takes priority over automatic naming. Wait for the reply to finish before renaming.
+- Hover over the conversation title and click the pencil, or choose **… → Rename** (`CmdAIChatRename`). Press `Enter` or click the check mark to save, or press `Esc` to cancel. Your title takes priority over automatic naming. Wait for the reply to finish before renaming.
 - **New Session** starts in the folder of the open PDF. With no PDF open, it uses the conversation's own folder. The session list shows conversations in that working folder. Use **Show All Folders** to find others.
 - **… → Details…** (`CmdAIChatDetails`) shows the attachments, permissions, and working folder. It also lets you archive, unarchive, or delete a saved session. **Show Archived Sessions** appears at the bottom of the session list when the selected provider has an archived session in the folders shown. Use **Show All Folders** to include other working folders. Delete removes the SolokPDF history entry. The files in the working folder stay on disk.
 - For CLI providers, **Working folder…** in **Details…** opens the picker in the current PDF's folder. With no PDF open, it starts in the conversation's working folder.
@@ -111,7 +113,7 @@ A message's copy button, or `Ctrl + C` on selected text, copies the Markdown sou
 
 The permissions drop-down below the question shows both the Codex sandbox and the approval policy. Choose **Chat options → Sandbox** to change access. Use the permissions drop-down to change when Codex can ask for more access.
 
-In a narrow panel, **Read**, **Write** and **Full** mean read-only, workspace write and full access. Open the list or hover over the short label for the full names.
+The eye means **Read-only**, the folder with a pen means **Workspace write**, and **Full** means **Full access**. Open the list or hover over the control for the full names.
 
 - **Never ask** (default): it stays inside.
 - **Ask on request**: the chat shows the request with **Allow once** and **Deny**, and the reply waits. `Esc` denies and Stop cancels. If Codex can't confirm the approval policy, the question stays in the input so you can retry.

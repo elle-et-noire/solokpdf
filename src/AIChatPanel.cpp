@@ -576,21 +576,24 @@ constexpr int kChatTranscriptDip = 80;
 constexpr int kShortTranscriptDip = 24;
 constexpr int kChatInputLines = 3;
 
-struct ChatChoice {
-    DropDown* combo;
-    Str label;
-};
+static bool ChatIsWorking(AIChatTabState* st) {
+    return st && st->turnId != 0;
+}
 
-struct ChatChoices {
-    ChatChoice rows[2];
+static bool HasChatOptions(MainWindow* win) {
+    auto* chat = CurrentChat(win);
+    return ChatIsWorking(chat) || (chat && chat->provider == (int)AIChatBackend::Codex);
+}
 
-    bool HasMenu() const {
-        for (const auto& choice : rows) {
-            if (choice.combo && len(choice.combo->items) > 1) return true;
-        }
-        return false;
-    }
-};
+static Pixmap* ReadOnlyIcon(int dx, Color ink) {
+    return GetCachedPixmapForSvg(Str(gIconEye), dx, dx, ink);
+}
+
+static Pixmap* WorkspaceWriteIcon(int dx, Color ink) {
+    constexpr Str folderPen = StrL(
+        R"(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M8 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l3 3h8a2 2 0 0 1 2 2M11 22l1-4 7-7a2.12 2.12 0 0 1 3 3l-7 7z"/></svg>)");
+    return GetCachedPixmapForSvg(folderPen, dx, dx, ink);
+}
 
 static Pixmap* ApprovalIcon(int dx, Color ink) {
     constexpr Str shield = StrL(
@@ -608,34 +611,33 @@ struct ChatActions : Wrap {
         if (IsCollapsed(approval)) return;
         int selected = CbGetCurrentSelection(approval);
         if (selected < 0 || selected >= len(approval->items)) return;
+        int dpi = DpiGetForHwnd(approval->hwnd);
+        int glyph = GetReaderIconMetrics(ReaderIconRole::View, dpi).glyph;
+        if (win->aiChatProvider == (int)AIChatBackend::Codex) {
+            item = {};
+            bool ask = selected == (int)CodexApproval::OnRequest;
+            Str policy = ask ? StrL("Ask") : StrL("Never");
+            int sandbox = CbGetCurrentSelection(win->aiChatOptionCombo);
+            if (sandbox < 0) return;
+            Str access = CodexSandboxName(sandbox);
+            if (str::Eq(access, StrL("read-only"))) item = {selected, policy, ReadOnlyIcon, glyph};
+            if (str::Eq(access, StrL("workspace-write"))) item = {selected, policy, WorkspaceWriteIcon, glyph};
+            if (str::Eq(access, StrL("danger-full-access")))
+                item = {selected, ask ? StrL("Full · Ask") : StrL("Full · Never")};
+            return;
+        }
+        // Only the provider default can be replaced by a shield.
+        if (selected != item.index) return;
         int available = width;
         for (auto& child : children) {
             if (child.layout == approval || IsCollapsed(child.layout)) continue;
             available -= child.layout->MinIntrinsicWidth(Inf) + colGap;
         }
-        int dpi = DpiGetForHwnd(approval->hwnd);
         auto m = GetCtrlMetrics(CtrlRole::DropDown, approval->font, dpi);
         int room = available - m.padX * 2 - m.chevronDx;
-        if (win->aiChatProvider == (int)AIChatBackend::Codex) {
-            // Keep both Codex decisions legible when the full label would wrap.
-            constexpr Str labels[][2] = {{StrL("Read · Never"), StrL("Read · Ask")},
-                                         {StrL("Write · Never"), StrL("Write · Ask")},
-                                         {StrL("Full · Never"), StrL("Full · Ask")}};
-            item = {};
-            int index = CbGetCurrentSelection(win->aiChatOptionCombo);
-            if (index < 0 || index >= dimof(labels) || selected >= dimof(labels[0])) return;
-            Str text = labels[index][selected];
-            int full = MeasureLabel(approval->font, approval->items[selected]).dx;
-            if (full > room &&
-                (MeasureLabel(approval->font, text).dx <= room || full + 2 * m.padX + m.chevronDx > width)) {
-                item = {selected, text};
-            }
-            return;
-        }
-        // Only the provider default can be replaced by a shield.
-        if (selected != item.index) return;
-        int glyph = GetReaderIconMetrics(ReaderIconRole::View, dpi).glyph;
-        item.iconDx = room >= glyph && room < MeasureLabel(approval->font, item.label).dx ? glyph : 0;
+        Str label = StrL("Settings");
+        item.iconDx = room >= glyph && room < MeasureLabel(approval->font, label).dx ? glyph : 0;
+        item.label = item.iconDx ? Str{} : label;
     }
 
     int MinIntrinsicHeight(int width) override {
@@ -655,16 +657,6 @@ struct ChatActions : Wrap {
         return Wrap::Layout(bc);
     }
 };
-
-static ChatChoices OptionalChatChoices(MainWindow* win) {
-    auto* p = CurrentProvider(win);
-    if (!CurrentChat(win) || !p || p->backend == AIChatBackend::CustomAPI) return {};
-    bool codex = p->backend == AIChatBackend::Codex;
-    return {{
-        {codex ? win->aiChatEffortCombo : win->aiChatOptionCombo, Tr("Reasoning effort")},
-        {codex ? win->aiChatOptionCombo : nullptr, Tr("Sandbox")},
-    }};
-}
 
 static int ChatPdfCount(MainWindow* win) {
     auto* chat = CurrentChat(win);
@@ -691,7 +683,7 @@ static int ChatControlsDy(MainWindow* win, int dx, ChatDensity density) {
     };
 
     // Measure the candidate layout without changing any HWND's visibility or focus.
-    bool more = OptionalChatChoices(win).HasMenu() || (compact && ChatPdfCount(win) > 0);
+    bool more = HasChatOptions(win) || (compact && ChatPdfCount(win) > 0);
     win->aiChatMore->visibility = more ? Visibility::Visible : Visibility::Collapse;
     sources->visibility = !compact && ChatPdfCount(win) > 0 ? Visibility::Visible : Visibility::Collapse;
     auto* layout = (Padding*)win->aiChatLayout;
@@ -710,7 +702,7 @@ static void FitChatControls(MainWindow* win, Rect rc) {
     bool compact = win->aiChatCompact;
     int pdfs = ChatPdfCount(win);
     if (!compact || !pdfs) win->aiChatReviewSources = false;
-    bool more = OptionalChatChoices(win).HasMenu() || (compact && pdfs > 0);
+    bool more = HasChatOptions(win) || (compact && pdfs > 0);
     if (!more && AIChatVirtFocus(win) == win->aiChatMore) {
         HwndMoveFocus(win->hwndAiChatBox, win->aiChatInput->hwnd);
     }
@@ -785,10 +777,6 @@ static Str SourceIssueTemp(const AIChatAttachment& source, WindowTab* tab);
 static bool GetAIChatPages(Str range, int page, EngineBase* engine, PageRange& out);
 static void SendAIChatMessage(MainWindow* win);
 static void UpdateChatSources(MainWindow* win);
-
-static bool ChatIsWorking(AIChatTabState* st) {
-    return st && st->turnId != 0;
-}
 
 // no question sent and none on its way: listed only while a panel shows it
 static bool IsUnsentChat(AIChatTabState* chat) {
@@ -952,6 +940,7 @@ static void FinishChatProgress(MainWindow* win, AIChatTabState* st, Str label) {
     if (!st->turnStartedAt) return;
     u64 seconds = (GetTickCount64() - st->turnStartedAt) / 1000;
     st->turnStartedAt = 0;
+    st->turnSettings.Reset();
     st->turnGenerating = false;
     SYSTEMTIME now;
     GetLocalTime(&now);
@@ -1054,6 +1043,7 @@ static void PaintSendOverInput(MainWindow* win, HDC given) {
 static void UpdateChatIcons(MainWindow* win) {
     DpiSetFromHwnd(win->hwndAiChatBox);
     StyleChatButton(win->aiChatSessionBtn, win->aiChatRenaming ? kChatSaveNameIcon : gIconToolbarMore);
+    StyleChatButton(win->aiChatRenameBtn, gIconEditAnnotations);
     bool send = str::Eq(win->aiChatActionBtn->name, StrL("Send"));
     StyleChatButton(win->aiChatActionBtn, send ? gIconArrowUp : kChatStopIcon);
     StyleChatButton(win->aiChatAddSource, gIconPlus);
@@ -1244,6 +1234,13 @@ static void UpdateRenameSession(MainWindow* win) {
     bool editing = win->aiChatRenaming;
     win->aiChatSessionName->SetIsVisible(editing);
     win->aiChatSessionCombo->SetIsVisible(!editing);
+    auto* rename = win->aiChatRenameBtn;
+    if (editing || !CanRenameSession(st)) rename->SetIsVisible(false);
+    Str renameLabel = str::Eq(trans::GetCurrentLangCode(), StrL("ja")) ? StrL("会話名を変更") : Tr("Rename");
+    if (!str::Eq(rename->UiaName(), renameLabel)) {
+        rename->SetUiaName(renameLabel);
+        rename->SetTooltip(renameLabel);
+    }
     auto* button = win->aiChatSessionBtn;
     button->SetIsEnabled(editing ? CanRenameSession(st) : st != nullptr);
     Str name = editing ? kChatSaveName : kChatSessionMenu;
@@ -1259,6 +1256,30 @@ static void UpdateRenameSession(MainWindow* win) {
         StyleChatButton(button, editing ? kChatSaveNameIcon : gIconToolbarMore);
         button->Invalidate();
     }
+}
+
+static void UpdateRenameHover(MainWindow* win) {
+    auto* button = win->aiChatRenameBtn;
+    if (!button || win->aiChatRenaming || !CanRenameSession(CurrentChat(win))) return;
+    Point pt = HwndGetCursorPos(win->hwndAiChatBox);
+    Rect title = ChildPosWithinParent(win->aiChatSessionCombo->hwnd);
+    Rect actions = win->aiChatSessionBtn->BoundsInWindow();
+    // Keep the pencil visible while crossing the gap, without moving the arrow under the pointer.
+    if (button->IsVisible()) {
+        title = title.Union(button->BoundsInWindow());
+    } else {
+        title.dx = std::max(0, title.dx - actions.dx * 2);
+        if (IsUIRtl()) title.x += actions.dx * 2;
+    }
+    bool show = title.Contains(pt) || AIChatVirtFocus(win) == button;
+    if (show == button->IsVisible()) return;
+    button->SetIsVisible(show);
+    LayoutAIChatBox(win);
+}
+
+static LRESULT CALLBACK WndProcChatTitle(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR data) {
+    if (msg == WM_MOUSEMOVE || msg == WM_MOUSELEAVE) UpdateRenameHover((MainWindow*)data);
+    return DefSubclassProc(hwnd, msg, wp, lp);
 }
 
 static void ShowConversation(MainWindow* win);
@@ -1409,15 +1430,30 @@ static LRESULT CALLBACK WndProcChatSessionName(HWND hwnd, UINT msg, WPARAM wp, L
 
 // --- Settings <-> UI ---
 
+static void CompactChatModel(MainWindow* win) {
+    auto* combo = win->aiChatModelCombo;
+    combo->compactItem = {};
+    if (win->aiChatProvider != (int)AIChatBackend::Codex) return;
+    int i = CbGetCurrentSelection(combo);
+    if (i < 0 || i >= len(combo->items)) return;
+    Str model = combo->items[i];
+    constexpr Str prefix = StrL("gpt-");
+    if (!str::StartsWithI(model, prefix) || len(model) <= len(prefix)) return;
+    Str label(model.s + len(prefix), len(model) - len(prefix));
+    if (AIChatFindModelInList(combo->items, label) < 0) combo->compactItem = {i, label};
+}
+
 static void PopulateModelCombo(MainWindow* win, const StrVec& models, Str model) {
     StrVec items;
     for (int i = 0; i < len(models); i++) {
         items.Append(AIChatModelDisplayNameTemp(models[i], {}));
     }
+    win->aiChatModelCombo->compactItem = {};
     win->aiChatModelCombo->SetItems(items);
     if (len(items) > 0) {
         CbSetCurrentSelection(win->aiChatModelCombo, std::max(AIChatFindModelInList(models, model), 0));
     }
+    CompactChatModel(win);
 }
 
 static Str ResolveEffort(AIChatProvider* p, Str model) {
@@ -1443,13 +1479,16 @@ static void PopulateEffortCombo(MainWindow* win, AIChatProvider* p, Str model) {
     }
     win->aiChatEffortCombo->SetItems(items);
     CbSetCurrentSelection(win->aiChatEffortCombo, selected + 1);
+    win->aiChatEffortCombo->SetIsVisible(CurrentChat(win) && len(items) > 1);
 }
 
 static void OnCodexEffortChange(MainWindow* win) {
     AIChatProvider* p = CurrentProvider(win);
-    if (!p || p->backend != AIChatBackend::Codex) return;
+    if (!p || p->backend != AIChatBackend::Codex || CbIsDropped(win->aiChatEffortCombo)) return;
     int idx = CbGetCurrentSelection(win->aiChatEffortCombo) - 1;
-    p->SetEffort(idx >= 0 && idx < len(win->aiChatEfforts) ? win->aiChatEfforts[idx] : Str{});
+    Str effort = idx >= 0 && idx < len(win->aiChatEfforts) ? win->aiChatEfforts[idx] : Str{};
+    if (str::Eq(effort, p->GetEffort())) return;
+    p->SetEffort(effort);
     ScheduleSaveSettings();
     LayoutAIChatBox(win);
 }
@@ -1481,6 +1520,7 @@ static bool RefreshAPIChat(MainWindow* win, Str model) {
 }
 
 static void OnChatModelChange(MainWindow* win) {
+    CompactChatModel(win);
     OnCodexModelChange(win);
     if (win->aiChatProvider == (int)AIChatBackend::CustomAPI) {
         Str model = CustomModel(win);
@@ -1570,7 +1610,10 @@ static void OnChatOptionChange(MainWindow* win) {
     if (selected < 0 || selected == ChatOption(p)) return;
     p->SetOption(selected);
     ScheduleSaveSettings();
-    if (p->backend == AIChatBackend::Codex) RefreshChatPermissions(p);
+    if (p->backend == AIChatBackend::Codex)
+        RefreshChatPermissions(p);
+    else
+        LayoutAIChatBox(win);
 }
 
 // Apply persisted settings to the UI controls
@@ -2007,7 +2050,7 @@ static void RunSessionAction(MainWindow* win) {
     HMENU menu = CreatePopupMenu();
     if (!menu) return;
     bool ja = str::Eq(trans::GetCurrentLangCode(), StrL("ja"));
-    Str rename = ja ? StrL("会話名を変更") : Tr("Rename");
+    Str rename = win->aiChatRenameBtn->UiaName();
     Str details = ja ? StrL("詳細を表示…") : Tr("Details…");
     UINT flags = CanRenameSession(CurrentChat(win)) ? MF_ENABLED : MF_GRAYED;
     AppendMenuW(menu, MF_STRING | flags, CmdAIChatRename, ToWStrTemp(rename).s);
@@ -2034,27 +2077,23 @@ static void ShowChatOptions(MainWindow* win) {
         UINT flags = MF_STRING | (win->aiChatSourceScroll->IsVisible() ? MF_CHECKED : MF_UNCHECKED);
         AppendMenuW(menu, flags, kReviewPdfs, ToWStrTemp(label).s);
     }
-    struct Pick {
-        DropDown* combo;
-        int index;
-    };
-    Vec<Pick> picks;
-    StrVec labels;
-    auto choices = OptionalChatChoices(win);
-    for (const auto& choice : choices.rows) {
-        if (!choice.combo || len(choice.combo->items) <= 1) continue;
-        HMENU items = CreatePopupMenu();
-        if (!items) continue;
-        int selected = CbGetCurrentSelection(choice.combo);
-        for (int i = 0; i < len(choice.combo->items); i++) {
-            UINT flags = MF_STRING | (i == selected ? MF_CHECKED : MF_UNCHECKED);
-            Str label = choice.combo->items[i];
-            AppendMenuW(items, flags, kFirstChoice + len(picks), ToWStrTemp(label).s);
-            VecAppend(picks, Pick{choice.combo, i});
-            labels.Append(label);
+    auto* combo = win->aiChatOptionCombo;
+    bool working = ChatIsWorking(chat);
+    if (working) {
+        Str title =
+            str::Eq(trans::GetCurrentLangCode(), StrL("ja")) ? StrL("送信時の設定") : StrL("Submitted settings");
+        AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, ToWStrTemp(title).s);
+        for (Str label : chat->turnSettings) {
+            AppendMenuW(menu, MF_STRING | MF_CHECKED, 0, ToWStrTemp(MenuToSafeStringTemp(label)).s);
         }
-        UINT flags = MF_POPUP | (IsWindowEnabled(choice.combo->hwnd) ? MF_ENABLED : MF_GRAYED);
-        AppendMenuW(menu, flags, (UINT_PTR)items, ToWStrTemp(choice.label).s);
+    } else if (chat->provider == (int)AIChatBackend::Codex) {
+        if (GetMenuItemCount(menu)) AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+        AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, ToWStrTemp(Tr("Sandbox")).s);
+        int selected = CbGetCurrentSelection(combo);
+        for (int i = 0; i < len(combo->items); i++) {
+            UINT flags = MF_STRING | (i == selected ? MF_CHECKED : MF_UNCHECKED);
+            AppendMenuW(menu, flags, kFirstChoice + i, ToWStrTemp(combo->items[i]).s);
+        }
     }
     int cmd = TrackChatMenu(win, win->aiChatMore, menu);
     if (!cmd) return;
@@ -2065,11 +2104,9 @@ static void ShowChatOptions(MainWindow* win) {
         return;
     }
     int idx = cmd - kFirstChoice;
-    if (idx < 0 || idx >= len(picks) || ChatIsWorking(chat)) return;
-    auto [combo, item] = picks[idx];
-    if (!IsWindowEnabled(combo->hwnd) || item >= len(combo->items) || !str::Eq(combo->items[item], labels[idx])) return;
-    CbSetCurrentSelection(combo, item);
-    if (combo->onSelectionChanged.IsValid()) combo->onSelectionChanged.Call();
+    if (working || ChatIsWorking(chat) || idx < 0 || idx >= len(combo->items) || !IsWindowEnabled(combo->hwnd)) return;
+    CbSetCurrentSelection(combo, idx);
+    OnChatOptionChange(win);
 }
 
 static TempStr SourceItemsTemp(const AIChatAttachment& source) {
@@ -2437,10 +2474,13 @@ void UpdateAIChatPanelForCurrentTab(MainWindow* win) {
         win->aiChatModelCombo->SetIsVisible(supported);
         EnableWindow(win->aiChatModelCombo->hwnd, enableOptions);
     }
+    bool codex = win->aiChatProvider == (int)AIChatBackend::Codex;
     if (win->aiChatEffortCombo) {
+        win->aiChatEffortCombo->SetIsVisible(supported && codex && len(win->aiChatEffortCombo->items) > 1);
         EnableWindow(win->aiChatEffortCombo->hwnd, enableOptions);
     }
     if (win->aiChatOptionCombo) {
+        win->aiChatOptionCombo->SetIsVisible(supported && !codex && len(win->aiChatOptionCombo->items) > 1);
         EnableWindow(win->aiChatOptionCombo->hwnd, enableOptions);
     }
     win->aiChatApprovalCombo->SetIsVisible(supported && HasChatApproval(CurrentProvider(win)));
@@ -4219,6 +4259,32 @@ static bool StartChatPages(AIChatTabState* st, AIChatTurnDraft* draft) {
     return true;
 }
 
+// Other windows can change provider settings while a turn is running.
+static void CaptureTurnSettings(MainWindow* win, const AIChatCmdArgs& args) {
+    auto* p = CurrentProvider(win);
+    auto& rows = CurrentChat(win)->turnSettings;
+    rows.Reset();
+    rows.Append(fmt("%s\t%s", Tr("Model"), args.model));
+    if (p->backend == AIChatBackend::Codex) {
+        Str effort = args.effort ? AIChatModelDisplayNameTemp(args.effort, {}) : StrL("Default");
+        rows.Append(fmt("%s\t%s", Tr("Reasoning effort"), effort));
+        rows.Append(fmt("%s\t%s", Tr("Sandbox"), ChatSandboxLabel(args.permissions.sandbox)));
+        Str policy = args.permissions.approvalPolicy;
+        for (int i = 0; i < dimof(kCodexApprovalLabels); i++) {
+            if (str::Eq(policy, CodexApprovalPolicy((CodexApproval)i))) {
+                policy = kCodexApprovalLabels[i];
+                break;
+            }
+        }
+        rows.Append(fmt("%s\t%s", Tr("Approval policy"), policy));
+    } else {
+        if (p->optionCount > 1)
+            rows.Append(fmt("%s\t%s", Tr("Reasoning effort"), win->aiChatOptionCombo->items[args.option]));
+        if (HasChatApproval(p))
+            rows.Append(fmt("%s\t%s", Tr("Permissions"), ChatApprovalLabel(p, args.permissions.approval)));
+    }
+}
+
 static void SendAIChatMessage(MainWindow* win) {
     auto* p = CurrentProvider(win);
     auto* chat = CurrentChat(win);
@@ -4312,6 +4378,7 @@ static void SendAIChatMessage(MainWindow* win) {
         }
     }
 
+    CaptureTurnSettings(win, args);
     chat->turnId = AIChatNewTurnId();
     chat->turnStartedAt = GetTickCount64();
     chat->turnFailed = false;
@@ -4518,7 +4585,9 @@ static LRESULT CALLBACK WndProcAIChatBox(HWND hwnd, UINT msg, WPARAM wp, LPARAM 
             CbSetCurrentSelection(win->aiChatProviderCombo, win->aiChatProvider);
         } else if (HasChatApproval(p) && (HWND)lp == win->aiChatApprovalCombo->hwnd) {
             CbSetCurrentSelection(win->aiChatApprovalCombo, ChatApprovalIndex(p));
-        } else if (p && p->backend == AIChatBackend::Codex && (HWND)lp == win->aiChatOptionCombo->hwnd) {
+        } else if (p && p->backend == AIChatBackend::Codex && (HWND)lp == win->aiChatEffortCombo->hwnd) {
+            CbSetCurrentSelection(win->aiChatEffortCombo, win->aiChatEfforts.Find(p->GetEffort()) + 1);
+        } else if (p && (HWND)lp == win->aiChatOptionCombo->hwnd) {
             CbSetCurrentSelection(win->aiChatOptionCombo, ChatOption(p));
         }
     }
@@ -4527,6 +4596,7 @@ static LRESULT CALLBACK WndProcAIChatBox(HWND hwnd, UINT msg, WPARAM wp, LPARAM 
         return res;
     }
 
+    if ((msg == WM_MOUSEMOVE || msg == WM_MOUSELEAVE) && win->aiChatRenameBtn->IsVisible()) UpdateRenameHover(win);
     if (msg == WM_MOUSEWHEEL && ChatRowsWheel(win, wp, lp)) {
         return 0;
     }
@@ -5309,6 +5379,7 @@ static void CreateAIChatPanel(MainWindow* win, int providerId) {
         args.ctrlSurface = CtrlSurface::Chrome;
         win->aiChatSessionCombo = new DropDown();
         win->aiChatSessionCombo->Create(args);
+        SetWindowSubclass(win->aiChatSessionCombo->hwnd, WndProcChatTitle, NextSubclassId(), (DWORD_PTR)win);
         HwndSetUiaName(win->aiChatSessionCombo->hwnd, Tr("Conversation"));
         win->aiChatSessionCombo->onSelectionChanged = MkFunc0(OnSessionComboChange, win);
         win->aiChatSessionCombo->onCloseUp = MkFunc0(OnSessionComboClose, win);
@@ -5325,6 +5396,9 @@ static void CreateAIChatPanel(MainWindow* win, int providerId) {
         SetWindowSubclass(win->aiChatSessionName->hwnd, WndProcChatSessionName, NextSubclassId(), (DWORD_PTR)win);
 
         win->aiChatSessionBtn = NewChatButton(kChatSessionMenu, MkFunc0(RunSessionAction, win));
+        win->aiChatRenameBtn = NewChatButton(StrL("rename-conversation"), MkFunc0(RenameChatSession, win));
+        win->aiChatRenameBtn->SetFlag(vwfNoMouseFocus, true);
+        win->aiChatRenameBtn->SetIsVisible(false);
     }
     {
         DropDown::CreateArgs args;
@@ -5363,6 +5437,7 @@ static void CreateAIChatPanel(MainWindow* win, int providerId) {
         HwndSetUiaName(win->aiChatEffortCombo->hwnd, Tr("Reasoning effort"));
         win->aiChatEffortCombo->SetIsVisible(false);
         win->aiChatEffortCombo->onSelectionChanged = MkFunc0(OnCodexEffortChange, win);
+        win->aiChatEffortCombo->onCloseUp = MkFunc0(OnCodexEffortChange, win);
     }
 
     // effort / sandbox combo
@@ -5451,6 +5526,7 @@ static void CreateAIChatPanel(MainWindow* win, int providerId) {
         sessionRow->alignCross = CrossAxisAlign::Stretch;
         sessionRow->AddChild(win->aiChatSessionCombo, 1);
         sessionRow->AddChild(win->aiChatSessionName, 1);
+        sessionRow->AddChild(win->aiChatRenameBtn);
         sessionRow->AddChild(win->aiChatSessionBtn);
         vbox->AddChild(sessionRow);
         win->aiChatWebViewSlot = new Spacer(0, 0);
@@ -5953,6 +6029,7 @@ void DestroyAIChatPanel(MainWindow* win) {
     VecReset(win->aiChatSessions);
     win->aiChatSessionName = nullptr;
     win->aiChatSessionBtn = nullptr;
+    win->aiChatRenameBtn = nullptr;
     win->aiChatRenaming = false;
     win->aiChatModelCombo = nullptr;
     win->aiChatEffortCombo = nullptr;

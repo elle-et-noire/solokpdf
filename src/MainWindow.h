@@ -370,6 +370,7 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
     Vec<AIChatTabState*> aiChatSessions;
     AIChatTabState* aiChatConversation = nullptr;
     VirtIconButton* aiChatSessionBtn = nullptr;
+    VirtIconButton* aiChatRenameBtn = nullptr;
     Edit* aiChatSessionName = nullptr;
     bool aiChatRenaming = false;
     bool aiChatSessionTitlesDirty = false;

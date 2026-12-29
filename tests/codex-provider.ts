@@ -21,7 +21,6 @@ import {
   checkChatUsage,
   chooseChatAction,
   clickChatButton,
-  clickChatSourceButton,
   selectChatSession,
   toggleChatPdfOption,
 } from "./ai-chat-ui.ts";
@@ -45,16 +44,13 @@ import {
 } from "./util.ts";
 import {
   activateTestFrame,
-  choosePopupCommand,
   FRAME_CLASS,
   killAndWait,
   launchControlled,
-  openPopupSubmenu,
   pressEnter,
   pressKey,
   sendCommand,
   sendCommandSync,
-  waitForContextMenu,
   waitToolWindow,
 } from "./win-automation.ts";
 import {
@@ -63,11 +59,7 @@ import {
   enumChildWindows,
   getClassName,
   getControlText,
-  getMenuItemCount,
-  getMenuItemId,
-  getMenuItemText,
   getParentWindow,
-  getPopupMenuHandle,
   getWindowLong,
   getWindowRect,
   GWL_STYLE,
@@ -605,7 +597,7 @@ async function checkClaudePages(mockDir: string): Promise<void> {
     if (childPath.includes(pdftoppm.toLowerCase()) || !childPath.includes(bin.toLowerCase())) {
       throw new Error("Claude's PATH kept the pdftoppm folder or lost another one");
     }
-    await selectCompactEffort(run.client, run.frame, panel, efforts, "XHigh");
+    await selectCompactEffort(run.frame, panel, efforts, "XHigh");
     sendText(input, "hold claude turn");
     sendMessage(input, WM_KEYDOWN, VK_RETURN, 0);
     await waitForAnswer(chat, "Claude partial");
@@ -665,30 +657,14 @@ async function checkClaudePages(mockDir: string): Promise<void> {
   }
 }
 
-async function selectCompactEffort(client: ControlClient, frame: number, panel: number, combo: number, name: string) {
+async function selectCompactEffort(frame: number, panel: number, combo: number, name: string) {
   const { left, top, right, bottom } = getWindowRect(frame);
   try {
     moveWindow(frame, left, top, 560, 365);
-    await pollUntil(
-      () => isWindowVisible(combo),
-      (visible) => !visible,
-      {
-        error: "The short chat still shows the effort dropdown",
-      },
-    );
-    await clickChatSourceButton(client, panel, "chat-options");
-    const popup = await waitForContextMenu(3000, frame);
-    assert.ok(popup, "The compact chat options did not open");
-    const menu = getPopupMenuHandle(popup);
-    const effort = Array.from({ length: getMenuItemCount(menu) }, (_, i) => getMenuItemText(menu, i)).indexOf(
-      "Reasoning effort",
-    );
-    assert.ok(effort >= 0, "The compact menu has no reasoning-effort option");
-    const submenu = await openPopupSubmenu(popup, effort);
-    assert.ok(submenu, "The reasoning-effort submenu did not open");
-    const choices = getPopupMenuHandle(submenu);
-    const item = Array.from({ length: getMenuItemCount(choices) }, (_, i) => getMenuItemText(choices, i)).indexOf(name);
-    assert.ok(item >= 0 && choosePopupCommand(submenu, getMenuItemId(choices, item)));
+    await pollUntil(() => isWindowVisible(combo), Boolean, {
+      error: "The short chat has no effort dropdown",
+    });
+    selectCombo(panel, combo, name);
     await pollUntil(
       () => getControlText(combo),
       (current) => current === name,
