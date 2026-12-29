@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>SolokPDF ｜ 蛍光ペンを選ぶとどこが変わるか</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0 auto;
+        max-width: 1320px;
+        padding: 20px;
+        color: #182e38;
+        background: #f5f6f3;
+        font:
+          16px/1.6 system-ui,
+          sans-serif;
+      }
+      header,
+      .controls,
+      .bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      header {
+        color: #40635b;
+        font-weight: 600;
+        font-size: 0.92rem;
+      }
+      a {
+        color: #176358;
+      }
+      h1 {
+        font-size: clamp(1.3rem, 4vw, 1.8rem);
+        line-height: 1.35;
+        margin: 0.6em 0;
+      }
+      h2 {
+        font-size: 1rem;
+        margin: 0;
+      }
+      select {
+        font: inherit;
+        padding: 0.35rem;
+        background: white;
+        border: 1px solid #758883;
+        border-radius: 4px;
+        color: inherit;
+      }
+      strong {
+        color: #075a4c;
+      }
+      #path {
+        margin: 12px 0;
+        padding: 12px;
+        background: #d9eee5;
+      }
+      section {
+        background: white;
+        border: 1px solid #dce1df;
+        padding: 10px 12px;
+        margin-top: 8px;
+      }
+      .bar {
+        margin-bottom: 6px;
+      }
+      .bar span {
+        color: #8c3e0b;
+        font-weight: 600;
+      }
+      img {
+        display: block;
+        max-width: 100%;
+        height: auto;
+      }
+      .menus {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 20px;
+      }
+      figure {
+        margin: 0;
+        max-width: 100%;
+      }
+      figcaption {
+        padding-bottom: 6px;
+        font-weight: 600;
+      }
+      footer {
+        color: #465963;
+        font-size: 0.92rem;
+        margin-top: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>SolokPDF　/　閲覧操作の再評価　13 <a href="paths.csv">測定記録（CSV）</a></header>
+    <main>
+      <h1>蛍光ペンを選ぶとどこが変わるか</h1>
+      <div class="controls">
+        <label>表示倍率と窓幅　<select id="size"></select></label>
+        <span>150% の 660 px と 671 px でページ送りの矢印を比較できます。</span>
+      </div>
+      <div id="path" aria-live="polite"></div>
+      <section>
+        <div class="bar">
+          <h2>① 閲覧中</h2>
+          <span id="before"></span>
+        </div>
+        <img id="read" alt="蛍光ペン選択前のツールバー" />
+      </section>
+      <section>
+        <div class="bar">
+          <h2>② 蛍光ペンの使用中</h2>
+          <span id="after"></span>
+        </div>
+        <img id="brush" alt="蛍光ペン選択後のツールバー" />
+      </section>
+      <section class="menus">
+        <figure>
+          <figcaption id="first"></figcaption>
+          <img id="menuA" alt="選択前の More actions" />
+        </figure>
+        <figure id="changed">
+          <figcaption id="second"></figcaption>
+          <img id="menuB" alt="選択後の More actions" />
+        </figure>
+      </section>
+    </main>
+    <footer>
+      未保存の注釈がある 1 ページ目で撮影。ボタンの操作、メニューの展開、項目の選択を各 1
+      手と数えました。サブメニューの展開も 1 手です。画像は表示領域に応じて縮小します。
+    </footer>
+    <noscript>条件の切り替えには JavaScript が必要です。各条件は CSV からも確認できます。</noscript>
+    <script>
+      // DPI, width, menu sizes, steps to page before picking, then pick, page and save.
+      const cases = [
+        [100, 1280, 4, 4, 1, 1, 1, 1],
+        [100, 660, 4, 4, 1, 1, 1, 1],
+        [125, 550, 9, 11, 1, 2, 2, 1],
+        [150, 960, 4, 4, 1, 1, 1, 1],
+        [150, 671, 9, 9, 1, 1, 1, 1],
+        [150, 660, 9, 11, 1, 2, 2, 1],
+        [150, 520, 11, 12, 2, 2, 2, 1],
+        [200, 660, 12, 13, 2, 2, 2, 1],
+        [200, 430, 14, 14, 2, 3, 2, 3],
+      ];
+      const byId = (id) => document.getElementById(id);
+      const size = byId("size");
+      for (const [dpi, w] of cases) size.add(new Option(dpi + "% ・ " + w + " px", dpi + "-" + w));
+      function render() {
+        const [dpi, w, a, b, readPage, pick, page, save] = cases[size.selectedIndex];
+        const key = dpi + "-" + w;
+        byId("read").src = key + "-read.png";
+        byId("brush").src = key + "-brush.png";
+        byId("path").textContent =
+          "蛍光ペンを選択 " +
+          pick +
+          " 手　→　次ページ " +
+          page +
+          " 手　→　保存 " +
+          save +
+          " 手　｜　計 " +
+          (pick + page + save) +
+          " 手";
+        const via = (n) => (n === 2 ? "次ページは「…」の中" : "次ページは矢印から");
+        byId("before").textContent = via(readPage);
+        byId("after").textContent = via(page);
+        byId("menuA").src = "menu-" + a + ".png";
+        byId("menuB").src = "menu-" + b + ".png";
+        byId("first").textContent = (a === b ? "① ② 共通" : "① 閲覧中") + " の「…」　" + a + " 項目";
+        byId("changed").hidden = a === b;
+        byId("second").textContent = "② 蛍光ペン使用中の「…」　" + b + " 項目";
+      }
+      size.value = "150-660";
+      size.addEventListener("change", render);
+      render();
+    </script>
+  </body>
+</html>
