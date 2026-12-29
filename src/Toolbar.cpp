@@ -2977,11 +2977,11 @@ static void OnToolbarMouseLeave(MainWindow* win) {
 
 // The grouped layout (ADR-029): the icon in a square fill at least
 // kTbFillDip wide, centered in a cell that includes the control gap.
-// A gap kTbSepDxDip wide between groups of buttons, at least
-// kCtrlGroupGapDip between the left, center and right groups.
+// A gap kTbSepDxDip wide between groups of buttons.
 constexpr int kTbFillDip = 32;
 constexpr int kTbFillPadDip = 6;
 constexpr int kTbSepDxDip = 15;
+constexpr int kReaderGroupGapDip = 6;
 constexpr int kTbSepLineDyDip = 20;
 
 static void PaintToolbarSeparator(VirtCustom* sep, VirtPaintCtx* ctx) {
@@ -3006,7 +3006,8 @@ static VirtCtrl* MakeToolbarSeparator(ToolbarVirt* tb) {
 // the free width between two groups: flex in the row
 static VirtCtrl* MakeToolbarGroupGap(ToolbarVirt* tb) {
     auto* gap = new VirtCustom();
-    gap->idealSize = {DpiScale(kCtrlGroupGapDip), tb->rowDy};
+    int minGap = gUsesDefaultToolbarLayout ? kReaderGroupGapDip : kCtrlGroupGapDip;
+    gap->idealSize = {DpiScale(minGap), tb->rowDy};
     gap->SetFlag(vwfNoHitTest, true);
     return gap;
 }
@@ -3358,6 +3359,13 @@ static void FitReaderRow(ToolbarVirt* tb, int rowDx) {
     for (auto pair : compact) {
         if (fits()) return;
         YieldButtons(tb, pair);
+    }
+    if (fits()) return;
+
+    // Drop the remaining left spacer before folding the highlighter or page arrows.
+    for (VirtCtrl* w : tb->items) {
+        if (w->id == ToolbarGroupId) break;
+        if (w->id == 0 && TakesSpace(w)) YieldToAnnotTools(tb, w);
     }
     if (fits()) return;
     if (brush) {
