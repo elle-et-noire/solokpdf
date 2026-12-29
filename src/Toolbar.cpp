@@ -480,7 +480,7 @@ void ToolbarUpdateStateForWindow(MainWindow* win, bool setButtonsVisibility) {
         SetPdfAnnotationButtonSelectedByIdx(win, i, placing);
         if (saveButton) {
             TempStr tip = SaveAnnotationsLabel(win->CurrentTab());
-            SetPdfAnnotationButtonToolTipByIdx(win, i, ToolbarTipTemp(bi.cmdId, tip, false));
+            SetPdfAnnotationButtonToolTipByIdx(win, i, CommandTipTemp(tip, bi.cmdId));
         }
     }
 
@@ -2981,7 +2981,6 @@ static void OnToolbarMouseLeave(MainWindow* win) {
 constexpr int kTbFillDip = 32;
 constexpr int kTbFillPadDip = 6;
 constexpr int kTbSepDxDip = 15;
-constexpr int kReaderGroupGapDip = 6;
 constexpr int kTbSepLineDyDip = 20;
 
 static void PaintToolbarSeparator(VirtCustom* sep, VirtPaintCtx* ctx) {
@@ -3006,7 +3005,7 @@ static VirtCtrl* MakeToolbarSeparator(ToolbarVirt* tb) {
 // the free width between two groups: flex in the row
 static VirtCtrl* MakeToolbarGroupGap(ToolbarVirt* tb) {
     auto* gap = new VirtCustom();
-    int minGap = gUsesDefaultToolbarLayout ? kReaderGroupGapDip : kCtrlGroupGapDip;
+    int minGap = gUsesDefaultToolbarLayout ? kCtrlGapDip : kCtrlGroupGapDip;
     gap->idealSize = {DpiScale(minGap), tb->rowDy};
     gap->SetFlag(vwfNoHitTest, true);
     return gap;
@@ -3291,9 +3290,11 @@ static void SetOverflowStatus(VirtCtrl* w, Str status) {
         return;
     }
     button->SetSelected(len(status) > 0);
-    Str name = len(status) > 0 ? fmt("%s (%s)", button->tooltip, status) : Str{};
+    Str label = button->id == kToolbarMoreId ? Tr("More actions") : button->tooltip;
+    Str name = len(status) > 0 ? fmt("%s (%s)", label, status) : Str{};
     if (!str::Eq(name, button->UiaName())) {
         button->SetUiaName(name);
+        if (button->id == kToolbarMoreId) button->SetTooltip(name ? name : label);
     }
 }
 
@@ -3318,6 +3319,9 @@ static void MarkAnnotationMore(MainWindow* win, const Vec<int>& order) {
         status = Tr("active tool");
     }
     bool separate = IsShown(tb->annotationMore);
+    if (unsaved && !separate && tb->mainMore) {
+        status = fmt("%s · %s", status, SaveAnnotationsLabel(win->CurrentTab()));
+    }
     SetOverflowStatus(tb->annotationMore, separate ? status : Str{});
     SetOverflowStatus(tb->mainMore, separate ? Str{} : status);
 }
@@ -3381,9 +3385,12 @@ static void FitReaderRow(ToolbarVirt* tb, int rowDx) {
     if (fits()) return;
     SetShown(tb->annotationMore, false);
     if (fits()) return;
-    SetShown(save, false);
-    if (fits()) return;
-    for (auto* w : tb->annotationItems) SetShown(w, false);
+
+    // Keep the Save slot stable when only one annotation button fits.
+    for (auto* w : tb->annotationItems) {
+        if (w != save) SetShown(w, false);
+    }
+    if (!fits()) SetShown(save, false);
 }
 #endif
 
@@ -3573,9 +3580,14 @@ static void AddAnnotationOverflow(MainWindow* win, HMENU menu) {
         return;
     }
     for (const auto& item : items) {
+        if (item.cmdId == CmdSaveAnnotations && tb->grouped && gUsesDefaultToolbarLayout) {
+            AddOverflowAction(menu, item.cmdId, MenuToSafeStringTemp(item.text), item.enabled, false);
+            continue;
+        }
         AddOverflowAction(tools, item.cmdId, item.text, item.enabled, item.isCurrent);
     }
-    if (!AppendMenuW(menu, MF_POPUP, (UINT_PTR)tools, ToWStrTemp(Tr("Annotations")).s)) {
+    if (GetMenuItemCount(tools) == 0 ||
+        !AppendMenuW(menu, MF_POPUP, (UINT_PTR)tools, ToWStrTemp(Tr("Annotations")).s)) {
         DestroyMenu(tools);
     }
 }

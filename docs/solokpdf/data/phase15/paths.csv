@@ -1,0 +1,13 @@
+dpiPercent,widthPx,highlighter,next,save,steps,pageAfterNext,saved,finalMode
+200,430,submenu,menu,button,6,2,True,brush
+225,430,submenu,menu,menu,7,2,True,brush
+100,1280,button,button,button,3,2,True,brush
+100,660,button,button,button,3,2,True,brush
+125,550,button,button,button,3,2,True,brush
+150,960,button,button,button,3,2,True,brush
+150,671,button,button,button,3,2,True,brush
+150,660,button,button,button,3,2,True,brush
+150,520,picker,menu,button,5,2,True,brush
+200,660,picker,menu,button,5,2,True,brush
+200,449,submenu,menu,button,6,2,True,brush
+200,510,picker,menu,button,5,2,True,brush

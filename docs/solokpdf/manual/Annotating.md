@@ -53,7 +53,7 @@ Click the arrow next to Highlighter to open **Annotation Tools**. The tool you c
 ## Undo and save
 
 - `Ctrl + Z` undoes an edit, `Ctrl + Shift + Z` redoes it.
-- The Save button appears on the toolbar while there are edits; its tooltip names the file it writes. `Ctrl + Shift + S` saves to the same PDF.
+- While there are edits, hover over **Save** to check the destination file. If the button doesn't fit on the default toolbar, open **More actions** and choose the save command showing the filename. `Ctrl + Shift + S` saves to the same PDF.
 - `Ctrl + S` saves a copy with the edits instead.
 - Closing a document with unsaved edits asks before discarding them.
 

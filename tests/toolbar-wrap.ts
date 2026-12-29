@@ -47,7 +47,7 @@ import {
 const kWideDx = 1560;
 const kNarrowDx = 430;
 const kScalePercent = 125;
-const kMinWidthScale = 200;
+const kMinWidthScale = 225;
 const wideButtons = ["CmdNavigateBack", "CmdNavigateForward", "CmdToggleTrimEmptyMargins", "CmdCommandPalette"];
 const customLayout =
   "CmdOpenFile CmdPrint | PageInfo CmdGoToPrevPage CmdGoToNextPage | CmdNavigateBack CmdNavigateForward | " +
@@ -284,9 +284,9 @@ async function checkAnnotationOverflow(client: ControlClient, frame: number, hwn
     if (submenu === undefined) throw new Error("More actions did not include the Annotations submenu");
     const tools = getSubMenu(menu, submenu);
     const actions = Array.from({ length: getMenuItemCount(tools) }, (_, i) => getMenuItemId(tools, i));
-    const save = actions.indexOf(cmdId("CmdSaveAnnotations"));
+    const save = rows.findIndex((i) => getMenuItemId(menu, i) === cmdId("CmdSaveAnnotations"));
     const brush = actions.indexOf(cmdId("CmdAnnotationHighlightBrush"));
-    if (save < 0 || getMenuItemDisabled(tools, save) || brush < 0 || !getMenuItemChecked(tools, brush)) {
+    if (save < 0 || getMenuItemDisabled(menu, save) || brush < 0 || !getMenuItemChecked(tools, brush)) {
       throw new Error("Annotation overflow did not offer Save and the checked highlighter");
     }
   } finally {
