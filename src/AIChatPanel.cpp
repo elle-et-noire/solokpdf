@@ -4286,6 +4286,7 @@ static void CaptureTurnSettings(MainWindow* win, const AIChatCmdArgs& args) {
 }
 
 static void SendAIChatMessage(MainWindow* win) {
+    if (!win->uiState.aiChatVisible || !HwndIsVisible(win->hwndAiChatBox)) return;
     auto* p = CurrentProvider(win);
     auto* chat = CurrentChat(win);
     if (!p || !chat || !win->aiChatInput || ChatIsWorking(chat) || chat->capturingExcerpt) return;
@@ -4478,6 +4479,7 @@ static LRESULT CALLBACK WndProcAIChatInput(HWND hwnd, UINT msg, WPARAM wp, LPARA
         PaintSendOverInput(win, msg == WM_PRINTCLIENT ? (HDC)wp : nullptr);
         return result;
     }
+    if ((msg == WM_KEYDOWN || msg == WM_CHAR) && (!win->uiState.aiChatVisible || !HwndIsVisible(hwnd))) return 0;
     if (msg == WM_IME_STARTCOMPOSITION) {
         if (win->aiChatEditMode == ChatEditMode::Normal) return 0;
         win->aiChatComposing = true;
@@ -5868,6 +5870,11 @@ static void AttachChatSelection(MainWindow* win) {
 
 // CmdAIChat*: the panel's buttons run these too, so a key does what the click does
 void RunAIChatCommand(MainWindow* win, int cmdId) {
+    // A queued send must not reopen a closed panel and submit its draft.
+    if (cmdId == CmdAIChatSend) {
+        SendAIChatMessage(win);
+        return;
+    }
 #if defined(SOLOKPDF_PDFIUM)
     if (cmdId == CmdAIChatAddQuote) {
         AddChatQuoteFromSelection(win);
@@ -5901,9 +5908,6 @@ void RunAIChatCommand(MainWindow* win, int cmdId) {
         }
         case CmdAIChatAddPdf:
             AddChatSource(win);
-            break;
-        case CmdAIChatSend:
-            SendAIChatMessage(win);
             break;
         case CmdAIChatStop:
             if (ChatIsWorking(chat)) StopAIChat(win);

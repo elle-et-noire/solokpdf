@@ -7780,6 +7780,7 @@ static bool RelayoutFrame(MainWindow* win, bool updateToolbars, int sidebarDx) {
         // back does not SetViewPortSize with a 0x0 canvas
         HwndSetVisible(win->hwndCanvas, !favAsTab);
         if (win->hwndAiChatBox) {
+            if (!aiVis) HwndMoveFocus(win->hwndAiChatBox, win->hwndFrame);
             HwndSetVisible(win->hwndAiChatBox, aiVis);
             win->aiChatSplitter->SetIsVisible(aiVis && !win->aiChatBelow);
         }
