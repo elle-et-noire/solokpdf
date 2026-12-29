@@ -1,0 +1,160 @@
+line,layer,command,key,initial,remove,restart,reset,vim,expectedVim,status
+29,default,CmdScrollUp,k,CmdScrollUp,key unbound,key unbound,CmdScrollUp,CmdScrollUp,CmdScrollUp,合格
+30,default,CmdScrollDown,j,CmdScrollDown,key unbound,key unbound,CmdScrollDown,CmdScrollDown,CmdScrollDown,合格
+31,default,CmdScrollLeft,h,CmdScrollLeft,key unbound,key unbound,CmdScrollLeft,CmdScrollLeft,CmdScrollLeft,合格
+32,default,CmdScrollRight,l,CmdScrollRight,key unbound,key unbound,CmdScrollRight,CmdScrollRight,CmdScrollRight,合格
+33,default,CmdScrollUp,UP,CmdScrollUp,key unbound,key unbound,CmdScrollUp,CmdScrollUp,CmdScrollUp,合格
+34,default,CmdScrollDown,DOWN,CmdScrollDown,key unbound,key unbound,CmdScrollDown,CmdScrollDown,CmdScrollDown,合格
+35,default,CmdScrollLeft,LEFT,CmdScrollLeft,key unbound,key unbound,CmdScrollLeft,CmdScrollLeft,CmdScrollLeft,合格
+36,default,CmdScrollRight,RIGHT,CmdScrollRight,key unbound,key unbound,CmdScrollRight,CmdScrollRight,CmdScrollRight,合格
+38,default,CmdScrollUpHalfPage,Shift+UP,CmdScrollUpHalfPage,key unbound,key unbound,CmdScrollUpHalfPage,CmdScrollUpHalfPage,CmdScrollUpHalfPage,合格
+39,default,CmdScrollDownHalfPage,Shift+DOWN,CmdScrollDownHalfPage,key unbound,key unbound,CmdScrollDownHalfPage,CmdScrollDownHalfPage,CmdScrollDownHalfPage,合格
+41,default,CmdScrollLeftPage,Shift+LEFT,CmdScrollLeftPage,key unbound,key unbound,CmdScrollLeftPage,CmdScrollLeftPage,CmdScrollLeftPage,合格
+42,default,CmdScrollRightPage,Shift+RIGHT,CmdScrollRightPage,key unbound,key unbound,CmdScrollRightPage,CmdScrollRightPage,CmdScrollRightPage,合格
+44,default,CmdScrollDownPage,PageDown,CmdScrollDownPage,key unbound,key unbound,CmdScrollDownPage,CmdScrollDownPage,CmdScrollDownPage,合格
+45,default,CmdScrollUpPage,PageUp,CmdScrollUpPage,key unbound,key unbound,CmdScrollUpPage,CmdScrollUpPage,CmdScrollUpPage,合格
+47,default,CmdScrollDownPage,SPACE,CmdScrollDownPage,key unbound,key unbound,CmdScrollDownPage,CmdScrollDownPage,CmdScrollDownPage,合格
+48,default,CmdScrollDownPage,Return,CmdScrollDownPage,key unbound,key unbound,CmdScrollDownPage,CmdScrollDownPage,CmdScrollDownPage,合格
+49,default,CmdScrollDownPage,Ctrl+DOWN,CmdScrollDownPage,key unbound,key unbound,CmdScrollDownPage,CmdScrollDownPage,CmdScrollDownPage,合格
+51,default,CmdScrollUpPage,Shift+SPACE,CmdScrollUpPage,key unbound,key unbound,CmdScrollUpPage,CmdScrollUpPage,CmdScrollUpPage,合格
+52,default,CmdScrollUpPage,Shift+Return,CmdScrollUpPage,key unbound,key unbound,CmdScrollUpPage,CmdScrollUpPage,CmdScrollUpPage,合格
+53,default,CmdScrollUpPage,Ctrl+UP,CmdScrollUpPage,key unbound,key unbound,CmdScrollUpPage,CmdScrollUpPage,CmdScrollUpPage,合格
+55,default,CmdGoToNextPage,n,CmdGoToNextPage,key unbound,key unbound,CmdGoToNextPage,CmdFindNext,CmdFindNext,合格
+58,default,CmdGoToPrevPage,p,CmdGoToPrevPage,key unbound,key unbound,CmdGoToPrevPage,CmdGoToPrevPage,CmdGoToPrevPage,合格
+61,default,CmdGoToFirstPage,HOME,CmdGoToFirstPage,key unbound,key unbound,CmdGoToFirstPage,CmdGoToFirstPage,CmdGoToFirstPage,合格
+62,default,CmdGoToFirstPage,Ctrl+HOME,CmdGoToFirstPage,key unbound,key unbound,CmdGoToFirstPage,CmdGoToFirstPage,CmdGoToFirstPage,合格
+63,default,CmdGoToLastPage,END,CmdGoToLastPage,key unbound,key unbound,CmdGoToLastPage,CmdGoToLastPage,CmdGoToLastPage,合格
+64,default,CmdGoToLastPage,Ctrl+END,CmdGoToLastPage,key unbound,key unbound,CmdGoToLastPage,CmdGoToLastPage,CmdGoToLastPage,合格
+66,default,CmdNavigateBack,Backspace,CmdNavigateBack,key unbound,key unbound,CmdNavigateBack,CmdNavigateBack,CmdNavigateBack,合格
+67,default,CmdNavigateBack,Alt+LEFT,CmdNavigateBack,key unbound,key unbound,CmdNavigateBack,CmdNavigateBack,CmdNavigateBack,合格
+68,default,CmdNavigateForward,Shift+Backspace,CmdNavigateForward,key unbound,key unbound,CmdNavigateForward,CmdNavigateForward,CmdNavigateForward,合格
+69,default,CmdNavigateForward,Alt+RIGHT,CmdNavigateForward,key unbound,key unbound,CmdNavigateForward,CmdNavigateForward,CmdNavigateForward,合格
+71,default,CmdOpenFile,Ctrl+O,CmdOpenFile,key unbound,key unbound,CmdOpenFile,CmdNavigateBack,CmdNavigateBack,合格
+72,default,CmdOpenNextFileInFolder,Ctrl+Shift+RIGHT,CmdOpenNextFileInFolder,key unbound,key unbound,CmdOpenNextFileInFolder,CmdOpenNextFileInFolder,CmdOpenNextFileInFolder,合格
+73,default,CmdOpenPrevFileInFolder,Ctrl+Shift+LEFT,CmdOpenPrevFileInFolder,key unbound,key unbound,CmdOpenPrevFileInFolder,CmdOpenPrevFileInFolder,CmdOpenPrevFileInFolder,合格
+74,default,CmdNavigateFilesInFolder,Ctrl+Shift+UP,CmdNavigateFilesInFolder,key unbound,key unbound,CmdNavigateFilesInFolder,CmdNavigateFilesInFolder,CmdNavigateFilesInFolder,合格
+75,default,CmdRenameFile,F2,CmdRenameFile,key unbound,key unbound,CmdRenameFile,CmdRenameFile,CmdRenameFile,合格
+76,default,CmdClose,Ctrl+W,CmdClose,key unbound,key unbound,CmdClose,CmdClose,CmdClose,合格
+77,default,CmdNewWindow,Ctrl+N,CmdNewWindow,key unbound,key unbound,CmdNewWindow,CmdNewWindow,CmdNewWindow,合格
+78,default,CmdDuplicateInNewWindow,Ctrl+Shift+N,CmdDuplicateInNewWindow,key unbound,key unbound,CmdDuplicateInNewWindow,CmdDuplicateInNewWindow,CmdDuplicateInNewWindow,合格
+79,default,CmdSaveAs,Ctrl+S,CmdSaveAs,key unbound,key unbound,CmdSaveAs,CmdSaveAs,CmdSaveAs,合格
+82,default,CmdSelectAll,Ctrl+A,CmdSelectAll,key unbound,key unbound,CmdSelectAll,CmdSelectAll,CmdSelectAll,合格
+83,default,CmdFavoriteAdd,Ctrl+B,CmdFavoriteAdd,key unbound,key unbound,CmdFavoriteAdd,CmdScrollUpPage,CmdScrollUpPage,合格
+84,default,CmdCopySelection,Ctrl+C,CmdCopySelection,key unbound,key unbound,CmdCopySelection,CmdCopySelection,CmdCopySelection,合格
+85,default,CmdCopySelection,Ctrl+Insert,CmdCopySelection,key unbound,key unbound,CmdCopySelection,CmdCopySelection,CmdCopySelection,合格
+86,default,CmdPasteClipboardImage,Ctrl+V,CmdPasteClipboardImage,key unbound,key unbound,CmdPasteClipboardImage,CmdPasteClipboardImage,CmdPasteClipboardImage,合格
+87,default,CmdCutAnnotation,Ctrl+X,CmdCutAnnotation,key unbound,key unbound,CmdCutAnnotation,CmdCutAnnotation,CmdCutAnnotation,合格
+88,default,CmdUndo,Ctrl+Z,CmdUndo,key unbound,key unbound,CmdUndo,CmdUndo,CmdUndo,合格
+89,default,CmdRedo,Ctrl+Shift+Z,CmdRedo,key unbound,key unbound,CmdRedo,CmdRedo,CmdRedo,合格
+90,default,CmdProperties,Ctrl+D,CmdProperties,key unbound,key unbound,CmdProperties,CmdScrollDownHalfPage,CmdScrollDownHalfPage,合格
+91,default,CmdFindFirst,Ctrl+F,CmdFindFirst,key unbound,key unbound,CmdFindFirst,CmdScrollDownPage,CmdScrollDownPage,合格
+94,default,CmdFindHistory,Alt+DOWN,CmdFindHistory,key unbound,key unbound,CmdFindHistory,CmdFindHistory,CmdFindHistory,合格
+96,default,CmdGoToPage,Ctrl+G,CmdGoToPage,key unbound,key unbound,CmdGoToPage,CmdGoToPage,CmdGoToPage,合格
+97,default,CmdGoToPage,g,CmdGoToPage,key unbound,key unbound,CmdGoToPage,CmdVimPrefixG,CmdVimPrefixG,合格
+98,default,CmdCommandPalette,Ctrl+K,CmdCommandPalette,key unbound,key unbound,CmdCommandPalette,CmdCommandPalette,CmdCommandPalette,合格
+100,default,CmdOptions,"Ctrl+,",CmdOptions,key unbound,key unbound,CmdOptions,CmdOptions,CmdOptions,合格
+104,default,CmdCommandPalette,char:>,CmdCommandPalette,key unbound,key unbound,CmdCommandPalette,CmdCommandPalette,CmdCommandPalette,合格
+105,default,CmdNavigateTabs,char:@,CmdNavigateTabs,key unbound,key unbound,CmdNavigateTabs,CmdNavigateTabs,CmdNavigateTabs,合格
+106,default,CmdNavigateHistory,char:#,CmdNavigateHistory,key unbound,key unbound,CmdNavigateHistory,CmdNavigateHistory,CmdNavigateHistory,合格
+107,default,CmdNavigateFavorites,char:$,CmdNavigateFavorites,key unbound,key unbound,CmdNavigateFavorites,CmdNavigateFavorites,CmdNavigateFavorites,合格
+108,default,CmdNavigateTableOfContents,char:%,CmdNavigateTableOfContents,key unbound,key unbound,CmdNavigateTableOfContents,CmdNavigateTableOfContents,CmdNavigateTableOfContents,合格
+109,default,CmdNavigateThumbnail,char:&,CmdNavigateThumbnail,key unbound,key unbound,CmdNavigateThumbnail,CmdNavigateThumbnail,CmdNavigateThumbnail,合格
+110,default,CmdQuickEditSettings,char:=,CmdQuickEditSettings,key unbound,key unbound,CmdQuickEditSettings,CmdQuickEditSettings,CmdQuickEditSettings,合格
+111,default,CmdSaveAnnotations,Ctrl+Shift+S,CmdSaveAnnotations,key unbound,key unbound,CmdSaveAnnotations,CmdSaveAnnotations,CmdSaveAnnotations,合格
+112,default,CmdPrint,Ctrl+P,CmdPrint,key unbound,key unbound,CmdPrint,CmdPrint,CmdPrint,合格
+113,default,CmdExit,Ctrl+Q,CmdExit,key unbound,key unbound,CmdExit,CmdExit,CmdExit,合格
+114,default,CmdZoomCustom,Ctrl+Y,CmdZoomCustom,key unbound,key unbound,CmdZoomCustom,CmdVimScrollUpLine,CmdVimScrollUpLine,合格
+115,default,CmdZoomFitPage,Ctrl+0,CmdZoomFitPage,key unbound,key unbound,CmdZoomFitPage,CmdZoomFitPage,CmdZoomFitPage,合格
+116,default,CmdZoomFitPage,Ctrl+NUMPAD0,CmdZoomFitPage,key unbound,key unbound,CmdZoomFitPage,CmdZoomFitPage,CmdZoomFitPage,合格
+117,default,CmdZoomActualSize,Ctrl+1,CmdZoomActualSize,key unbound,key unbound,CmdZoomActualSize,CmdZoomActualSize,CmdZoomActualSize,合格
+118,default,CmdZoomActualSize,Ctrl+NUMPAD1,CmdZoomActualSize,key unbound,key unbound,CmdZoomActualSize,CmdZoomActualSize,CmdZoomActualSize,合格
+119,default,CmdZoomFitWidth,Ctrl+2,CmdZoomFitWidth,key unbound,key unbound,CmdZoomFitWidth,CmdZoomFitWidth,CmdZoomFitWidth,合格
+120,default,CmdZoomFitWidth,Ctrl+NUMPAD2,CmdZoomFitWidth,key unbound,key unbound,CmdZoomFitWidth,CmdZoomFitWidth,CmdZoomFitWidth,合格
+121,default,CmdZoomFitContent,Ctrl+3,CmdZoomFitContent,key unbound,key unbound,CmdZoomFitContent,CmdZoomFitContent,CmdZoomFitContent,合格
+122,default,CmdZoomFitContent,Ctrl+NUMPAD3,CmdZoomFitContent,key unbound,key unbound,CmdZoomFitContent,CmdZoomFitContent,CmdZoomFitContent,合格
+123,default,CmdZoomToSelection,Ctrl+4,CmdZoomToSelection,key unbound,key unbound,CmdZoomToSelection,CmdZoomToSelection,CmdZoomToSelection,合格
+124,default,CmdZoomToSelection,Ctrl+NUMPAD4,CmdZoomToSelection,key unbound,key unbound,CmdZoomToSelection,CmdZoomToSelection,CmdZoomToSelection,合格
+125,default,CmdZoomIn,Ctrl+Add,CmdZoomIn,key unbound,key unbound,CmdZoomIn,CmdZoomIn,CmdZoomIn,合格
+126,default,CmdZoomOut,Ctrl+Subtract,CmdZoomOut,key unbound,key unbound,CmdZoomOut,CmdZoomOut,CmdZoomOut,合格
+127,default,CmdZoomOut,Ctrl+-,CmdZoomOut,key unbound,key unbound,CmdZoomOut,CmdZoomOut,CmdZoomOut,合格
+128,default,CmdSinglePageView,Ctrl+6,CmdSinglePageView,key unbound,key unbound,CmdSinglePageView,CmdSinglePageView,CmdSinglePageView,合格
+129,default,CmdSinglePageView,Ctrl+NUMPAD6,CmdSinglePageView,key unbound,key unbound,CmdSinglePageView,CmdSinglePageView,CmdSinglePageView,合格
+130,default,CmdFacingView,Ctrl+7,CmdFacingView,key unbound,key unbound,CmdFacingView,CmdFacingView,CmdFacingView,合格
+131,default,CmdFacingView,Ctrl+NUMPAD7,CmdFacingView,key unbound,key unbound,CmdFacingView,CmdFacingView,CmdFacingView,合格
+132,default,CmdBookView,Ctrl+8,CmdBookView,key unbound,key unbound,CmdBookView,CmdBookView,CmdBookView,合格
+133,default,CmdBookView,Ctrl+NUMPAD8,CmdBookView,key unbound,key unbound,CmdBookView,CmdBookView,CmdBookView,合格
+134,default,CmdRotateRight,Ctrl+Shift+Add,CmdRotateRight,key unbound,key unbound,CmdRotateRight,CmdRotateRight,CmdRotateRight,合格
+135,default,CmdZoomIn,Ctrl+=,CmdZoomIn,key unbound,key unbound,CmdZoomIn,CmdZoomIn,CmdZoomIn,合格
+136,default,CmdRotateRight,Ctrl+Shift+=,CmdRotateRight,key unbound,key unbound,CmdRotateRight,CmdRotateRight,CmdRotateRight,合格
+137,default,CmdFindNext,F3,CmdFindNext,key unbound,key unbound,CmdFindNext,CmdFindNext,CmdFindNext,合格
+138,default,CmdFindPrev,Shift+F3,CmdFindPrev,key unbound,key unbound,CmdFindPrev,CmdFindPrev,CmdFindPrev,合格
+139,default,CmdFindNextSel,Ctrl+F3,CmdFindNextSel,key unbound,key unbound,CmdFindNextSel,CmdFindNextSel,CmdFindNextSel,合格
+140,default,CmdFindPrevSel,Ctrl+Shift+F3,CmdFindPrevSel,key unbound,key unbound,CmdFindPrevSel,CmdFindPrevSel,CmdFindPrevSel,合格
+141,default,CmdClose,Ctrl+F4,CmdClose,key unbound,key unbound,CmdClose,CmdClose,CmdClose,合格
+142,default,CmdMoveFrameFocus,F6,CmdMoveFrameFocus,key unbound,key unbound,CmdMoveFrameFocus,CmdMoveFrameFocus,CmdMoveFrameFocus,合格
+144,default,CmdMoveFrameFocus,Shift+F6,CmdMoveFrameFocus,key unbound,key unbound,CmdMoveFrameFocus,CmdMoveFrameFocus,CmdMoveFrameFocus,合格
+146,default,CmdSelectTextViaKeyboard,F7,CmdSelectTextViaKeyboard,key unbound,key unbound,CmdSelectTextViaKeyboard,CmdSelectTextViaKeyboard,CmdSelectTextViaKeyboard,合格
+147,default,CmdToggleToolbar,F8,CmdToggleToolbar,key unbound,key unbound,CmdToggleToolbar,CmdToggleToolbar,CmdToggleToolbar,合格
+148,default,CmdToggleCaption,Shift+F8,CmdToggleCaption,key unbound,key unbound,CmdToggleCaption,CmdToggleCaption,CmdToggleCaption,合格
+149,default,CmdToggleMenuBar,F9,CmdToggleMenuBar,key unbound,key unbound,CmdToggleMenuBar,CmdToggleMenuBar,CmdToggleMenuBar,合格
+150,default,CmdTogglePresentationMode,Ctrl+L,CmdTogglePresentationMode,key unbound,key unbound,CmdTogglePresentationMode,CmdTogglePresentationMode,CmdTogglePresentationMode,合格
+151,default,CmdTogglePresentationMode,F5,CmdTogglePresentationMode,key unbound,key unbound,CmdTogglePresentationMode,CmdTogglePresentationMode,CmdTogglePresentationMode,合格
+152,default,CmdTogglePresentationMode,Shift+F11,CmdTogglePresentationMode,key unbound,key unbound,CmdTogglePresentationMode,CmdTogglePresentationMode,CmdTogglePresentationMode,合格
+153,default,CmdToggleFullscreen,Ctrl+Shift+L,CmdToggleFullscreen,key unbound,key unbound,CmdToggleFullscreen,CmdToggleFullscreen,CmdToggleFullscreen,合格
+154,default,CmdToggleFullscreen,F11,CmdToggleFullscreen,key unbound,key unbound,CmdToggleFullscreen,CmdToggleFullscreen,CmdToggleFullscreen,合格
+155,default,CmdToggleAutomaticallyScroll,Ctrl+Shift+H,CmdToggleAutomaticallyScroll,key unbound,key unbound,CmdToggleAutomaticallyScroll,CmdToggleAutomaticallyScroll,CmdToggleAutomaticallyScroll,合格
+156,default,CmdToggleBookmarks,F12,CmdToggleBookmarks,key unbound,key unbound,CmdToggleBookmarks,CmdToggleBookmarks,CmdToggleBookmarks,合格
+157,default,CmdNavigateTableOfContents,Shift+F12,CmdNavigateTableOfContents,key unbound,key unbound,CmdNavigateTableOfContents,CmdNavigateTableOfContents,CmdNavigateTableOfContents,合格
+158,default,CmdRotateLeft,Ctrl+Shift+Subtract,CmdRotateLeft,key unbound,key unbound,CmdRotateLeft,CmdRotateLeft,CmdRotateLeft,合格
+159,default,CmdRotateLeft,Ctrl+Shift+-,CmdRotateLeft,key unbound,key unbound,CmdRotateLeft,CmdRotateLeft,CmdRotateLeft,合格
+160,default,CmdReopenLastClosedFile,Ctrl+Shift+T,CmdReopenLastClosedFile,key unbound,key unbound,CmdReopenLastClosedFile,CmdReopenLastClosedFile,CmdReopenLastClosedFile,合格
+161,default,CmdNewTab,Ctrl+T,CmdNewTab,key unbound,key unbound,CmdNewTab,CmdNewTab,CmdNewTab,合格
+162,default,CmdNextTab,Ctrl+PageDown,CmdNextTab,key unbound,key unbound,CmdNextTab,CmdNextTab,CmdNextTab,合格
+163,default,CmdPrevTab,Ctrl+PageUp,CmdPrevTab,key unbound,key unbound,CmdPrevTab,CmdPrevTab,CmdPrevTab,合格
+164,default,CmdMoveTabRight,Ctrl+Shift+PageDown,CmdMoveTabRight,key unbound,key unbound,CmdMoveTabRight,CmdMoveTabRight,CmdMoveTabRight,合格
+165,default,CmdMoveTabLeft,Ctrl+Shift+PageUp,CmdMoveTabLeft,key unbound,key unbound,CmdMoveTabLeft,CmdMoveTabLeft,CmdMoveTabLeft,合格
+166,default,CmdNextTabSmart,Ctrl+TAB,CmdNextTabSmart,key unbound,key unbound,CmdNextTabSmart,CmdNextTabSmart,CmdNextTabSmart,合格
+167,default,CmdPrevTabSmart,Ctrl+Shift+TAB,CmdPrevTabSmart,key unbound,key unbound,CmdPrevTabSmart,CmdPrevTabSmart,CmdPrevTabSmart,合格
+169,default,CmdToggleKeyboardHelp,F1,CmdToggleKeyboardHelp,key unbound,key unbound,CmdToggleKeyboardHelp,CmdToggleKeyboardHelp,CmdToggleKeyboardHelp,合格
+171,default,CmdToggleOutlineSearch,Ctrl+Shift+O,CmdToggleOutlineSearch,key unbound,key unbound,CmdToggleOutlineSearch,CmdToggleOutlineSearch,CmdToggleOutlineSearch,合格
+172,default,CmdToggleFindWindow,Ctrl+Shift+F,CmdToggleFindWindow,key unbound,key unbound,CmdToggleFindWindow,CmdToggleFindWindow,CmdToggleFindWindow,合格
+173,default,CmdToggleSidebar,Ctrl+Shift+B,CmdToggleSidebar,key unbound,key unbound,CmdToggleSidebar,CmdToggleSidebar,CmdToggleSidebar,合格
+174,default,CmdToggleAIChat,Ctrl+Shift+A,CmdToggleAIChat,key unbound,key unbound,CmdToggleAIChat,CmdToggleAIChat,CmdToggleAIChat,合格
+179,default,CmdToggleKeyboardHelp,Shift+Slash,CmdToggleKeyboardHelp,key unbound,key unbound,CmdToggleKeyboardHelp,CmdToggleKeyboardHelp,CmdToggleKeyboardHelp,合格
+181,default,CmdCreateAnnotHighlight,a,CmdCreateAnnotHighlight,key unbound,key unbound,CmdCreateAnnotHighlight,CmdCreateAnnotHighlight,CmdCreateAnnotHighlight,合格
+182,default,CmdCreateAnnotUnderline,u,CmdCreateAnnotUnderline,key unbound,key unbound,CmdCreateAnnotUnderline,CmdCreateAnnotUnderline,CmdCreateAnnotUnderline,合格
+184,default,CmdInvertColors,Shift+I,CmdInvertColors,key unbound,key unbound,CmdInvertColors,CmdInvertColors,CmdInvertColors,合格
+185,default,CmdTogglePageInfo,i,CmdTogglePageInfo,key unbound,key unbound,CmdTogglePageInfo,CmdTogglePageInfo,CmdTogglePageInfo,合格
+187,default,CmdDeleteAnnotation,Ctrl+Del,CmdDeleteAnnotation,key unbound,key unbound,CmdDeleteAnnotation,CmdDeleteAnnotation,CmdDeleteAnnotation,合格
+189,default,CmdCloseCurrentDocument,q,CmdCloseCurrentDocument,key unbound,key unbound,CmdCloseCurrentDocument,CmdCloseCurrentDocument,CmdCloseCurrentDocument,合格
+190,default,CmdReloadDocument,r,CmdReloadDocument,key unbound,key unbound,CmdReloadDocument,CmdReloadDocument,CmdReloadDocument,合格
+191,default,CmdToggleZoom,z,CmdToggleZoom,key unbound,key unbound,CmdToggleZoom,CmdToggleZoom,CmdToggleZoom,合格
+192,default,CmdToggleFullscreen,f,CmdToggleFullscreen,key unbound,key unbound,CmdToggleFullscreen,CmdToggleKeyboardLinkFollowing,CmdToggleKeyboardLinkFollowing,合格
+193,default,CmdToggleKeyboardLinkFollowing,Shift+F,CmdToggleKeyboardLinkFollowing,key unbound,key unbound,CmdToggleKeyboardLinkFollowing,CmdToggleKeyboardLinkFollowing,CmdToggleKeyboardLinkFollowing,合格
+195,default,CmdRotateLeft,[,CmdRotateLeft,key unbound,key unbound,CmdRotateLeft,CmdRotateLeft,CmdRotateLeft,合格
+197,default,CmdRotateRight,],CmdRotateRight,key unbound,key unbound,CmdRotateRight,CmdRotateRight,CmdRotateRight,合格
+198,default,CmdToggleCursorPosition,m,CmdToggleCursorPosition,key unbound,key unbound,CmdToggleCursorPosition,CmdVimSetMark,CmdVimSetMark,合格
+199,default,CmdPresentationWhiteBackground,w,CmdPresentationWhiteBackground,key unbound,key unbound,CmdPresentationWhiteBackground,CmdPresentationWhiteBackground,CmdPresentationWhiteBackground,合格
+203,default,CmdPresentationBlackBackground,char:.,CmdPresentationBlackBackground,key unbound,key unbound,CmdPresentationBlackBackground,CmdPresentationBlackBackground,CmdPresentationBlackBackground,合格
+204,default,CmdToggleContinuousView,c,CmdToggleContinuousView,key unbound,key unbound,CmdToggleContinuousView,CmdToggleContinuousView,CmdToggleContinuousView,合格
+208,default,CmdCreateAnnotHighlight,Shift+A,CmdCreateAnnotHighlight,key unbound,key unbound,CmdCreateAnnotHighlight,CmdCreateAnnotHighlight,CmdCreateAnnotHighlight,合格
+209,default,CmdCreateAnnotUnderline,Shift+U,CmdCreateAnnotUnderline,key unbound,key unbound,CmdCreateAnnotUnderline,CmdCreateAnnotUnderline,CmdCreateAnnotUnderline,合格
+213,vim,CmdVimPrefixG,g,,,,,CmdVimPrefixG,CmdVimPrefixG,合格
+214,vim,CmdGoToLastPage,Shift+G,,,,,CmdGoToLastPage,CmdGoToLastPage,合格
+215,vim,CmdVimSetMark,m,,,,,CmdVimSetMark,CmdVimSetMark,合格
+216,vim,CmdVimJumpMark,char:',,,,,CmdVimJumpMark,CmdVimJumpMark,合格
+217,vim,CmdVimJumpMark,char:`,,,,,CmdVimJumpMark,CmdVimJumpMark,合格
+218,vim,CmdVimCommandLine,char::,,,,,CmdVimCommandLine,CmdVimCommandLine,合格
+219,vim,CmdFindFirst,char:/,,,,,CmdFindFirst,CmdFindFirst,合格
+220,vim,CmdToggleKeyboardHelp,char:?,,,,,CmdToggleKeyboardHelp,CmdToggleKeyboardHelp,合格
+221,vim,CmdFindNext,n,,,,,CmdFindNext,CmdFindNext,合格
+222,vim,CmdFindPrev,Shift+N,,,,,CmdFindPrev,CmdFindPrev,合格
+223,vim,CmdNavigateBack,Ctrl+O,,,,,CmdNavigateBack,CmdNavigateBack,合格
+224,vim,CmdNavigateForward,Ctrl+I,,,,,CmdNavigateForward,CmdNavigateForward,合格
+225,vim,CmdToggleKeyboardLinkFollowing,f,,,,,CmdToggleKeyboardLinkFollowing,CmdToggleKeyboardLinkFollowing,合格
+226,vim,CmdScrollDownHalfPage,Ctrl+D,,,,,CmdScrollDownHalfPage,CmdScrollDownHalfPage,合格
+227,vim,CmdScrollUpHalfPage,Ctrl+U,,,,,CmdScrollUpHalfPage,CmdScrollUpHalfPage,合格
+228,vim,CmdScrollDownPage,Ctrl+F,,,,,CmdScrollDownPage,CmdScrollDownPage,合格
+229,vim,CmdScrollUpPage,Ctrl+B,,,,,CmdScrollUpPage,CmdScrollUpPage,合格
+230,vim,CmdVimScrollDownLine,Ctrl+E,,,,,CmdVimScrollDownLine,CmdVimScrollDownLine,合格
+231,vim,CmdVimScrollUpLine,Ctrl+Y,,,,,CmdVimScrollUpLine,CmdVimScrollUpLine,合格

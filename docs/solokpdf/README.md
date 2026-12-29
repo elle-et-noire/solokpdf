@@ -42,6 +42,7 @@ The [Phase 5A measurements](performance-5a.md) cover startup, reading latency an
 The [product audit](product-audit.md) covers the reader, recovery paths, external services and the Windows ZIP at `84fea19401`.
 The [interaction audit plan](interaction-audit-plan.md) covers shortcuts, focus changes and command behavior across windows and controls.
 The [first interaction audit](data/interaction-audit/abe229c5d1/findings.md) records hidden chat focus, shortcut persistence and outstanding checks.
+The [follow-up audit](data/interaction-audit/41809604b6/findings.md) checks the fixes, approval requests, focus changes and all default shortcut assignments.
 
 Current behavior and its limits are in [features.md](features.md) and
 [limitations.md](limitations.md). The last upstream merge incorporated

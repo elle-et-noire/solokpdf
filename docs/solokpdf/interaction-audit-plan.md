@@ -1,6 +1,6 @@
 # SolokPDF 操作の横断監査計画
 
-2026-12-29 作成。[初回の結果と残件](data/interaction-audit/abe229c5d1/findings.md)。対象は Windows 版 SolokPDF。最初に AI Chat とサイドバーで検証方法を確かめ、同じ方法を全画面に広げる。監査では調査、再現、反証、修正案の優先順位付けまで行う。製品の変更と恒久テストの追加は別に扱う。
+2026-12-29 作成。[初回の結果と残件](data/interaction-audit/abe229c5d1/findings.md) · [修正後の確認と Phase 5 の判定](data/interaction-audit/41809604b6/findings.md)。対象は Windows 版 SolokPDF。最初に AI Chat とサイドバーで検証方法を確かめ、同じ方法を全画面に広げる。監査では調査、再現、反証、修正案の優先順位付けまで行う。製品の変更と恒久テストの追加は別に扱う。
 
 ## 今回の見落としを検出できるか
 
