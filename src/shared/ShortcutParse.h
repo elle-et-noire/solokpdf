@@ -42,6 +42,7 @@ int TrimGlobalPrefix(Str& shortcut);
 bool ParseShortcutString(Str shortcut, KeyShortcut& sc);
 TempStr AppendAccelKeyToMenuStringTemp(TempStr menuStr, const KeyShortcut& sc);
 TempStr ShortcutToGpuiStroke(const KeyShortcut& sc);
+TempStr ShortcutToSetting(const KeyShortcut& sc);
 
 #if OS_WIN
 bool ParseShortcutString(Str shortcut, ACCEL& accel);

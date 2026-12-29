@@ -257,6 +257,13 @@ TempStr HotkeyKeysTemp(const HotkeyState& state, int cmdId, Str arg) {
     return ToStrTemp(b);
 }
 
+static TempStr StoredHotkey(const KeyShortcut& key) {
+    TempStr stroke = ShortcutToSetting(key);
+    KeyShortcut parsed;
+    if (!ParseEntryKey(stroke, parsed) || !parsed.SameKey(key)) return {};
+    return stroke;
+}
+
 // the key a key press records; false while only modifiers are down
 bool HotkeyFromKeyDown(int vkey, bool ctrl, bool shift, bool alt, KeyShortcut& out) {
     switch (vkey) {
@@ -284,7 +291,7 @@ bool HotkeyFromKeyDown(int vkey, bool ctrl, bool shift, bool alt, KeyShortcut& o
         mods |= KeyShortcut::kAltKey;
     }
     out = KeyShortcut(mods, (u16)vkey);
-    return len(ShortcutToGpuiStroke(out)) > 0;
+    return len(StoredHotkey(out)) > 0;
 }
 
 // the command the key runs now; 0 when none or removed
@@ -334,7 +341,7 @@ void HotkeySnapshot::Restore() {
 // command needs no entry: dropping the one that took it gives it back. With an
 // argument the entry is "CmdScrollDown 4".
 bool AddHotkey(int cmdId, const KeyShortcut& key, Str arg, HotkeyBinding binding) {
-    TempStr stroke = ShortcutToGpuiStroke(key);
+    TempStr stroke = StoredHotkey(key);
     if (!IsHotkeyCmd(cmdId) || len(stroke) == 0) {
         return false;
     }
@@ -395,7 +402,7 @@ static bool PromotePending(const KeyShortcut& key) {
 // A Shortcuts entry's key goes; a default key is bound to CmdNone
 bool RemoveHotkey(const HotkeyChip& chip) {
     if (!chip.isUser) {
-        TempStr stroke = ShortcutToGpuiStroke(chip.key);
+        TempStr stroke = StoredHotkey(chip.key);
         if (len(stroke) == 0) {
             return false;
         }

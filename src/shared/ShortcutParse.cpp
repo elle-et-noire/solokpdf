@@ -72,6 +72,8 @@ static SeqStrNum gVirtKeysNum =
     "Esc\0" "\x36" \
     "Escape\0" "\x36" \
     "Return\0" "\x1a" \
+    "Enter\0" "\x1a" \
+    "Menu\0" "\xba\x01" \
     "Convert\0" "\x38" \
     "NoConvert\0" "\x3a" \
     "Space\0" "\x40" \
@@ -82,6 +84,7 @@ static SeqStrNum gVirtKeysNum =
     "+\0" "\xf6\x02" \
     "Add\0" "\xd6\x01" \
     "-\0" "\xfa\x02" \
+    "Minus\0" "\xfa\x02" \
     "-\0" "\xda\x01" \
     "Subtract\0" "\xda\x01" \
     "Sub\0" "\xda\x01" \
@@ -106,6 +109,7 @@ static SeqStrNum gVirtKeysNum =
     "BrowserBack\0" "\xcc\x02" \
     "Browser Forward\0" "\xce\x02" \
     "BrowserForward\0" "\xce\x02" \
+    "Forward\0" "\xce\x02" \
     "XButton1\0" "\x0a" \
     "XButton2\0" "\x0c" \
     "F1\0" "\xe0\x01" \
@@ -145,6 +149,7 @@ static SeqStrNum gVirtKeysNum =
     "Scroll\0" "\xa2\x02" \
     ";\0" "\xf4\x02" \
     "/\0" "\xfe\x02" \
+    "Slash\0" "\xfe\x02" \
     "`\0" "\x80\x03" \
     "[\0" "\xb6\x03" \
     "]\0" "\xba\x03" \
@@ -163,7 +168,9 @@ static bool skipVirtKey(Str& s, Str key) {
     }
     s.s += key.len;
     s.len -= key.len;
-    str::TrimAny(s, " \t+-");
+    // Older recordings end in two hyphens for a modified minus key.
+    int skipped = str::TrimAny(s, " \t+-");
+    if (skipped >= 2 && !len(s) && s.s[-1] == '-') s = StrL("-");
     return true;
 }
 
@@ -229,6 +236,19 @@ static u8 PunctVk(char unshifted) {
 static bool ParseShortcut(Str shortcut, KeyShortcut& sc) {
     TempStr shortcutZ = str::DupTemp(shortcut);
     Str cursor = shortcutZ;
+
+    // A typed character and the physical key producing it can have distinct bindings.
+    str::TrimWs(cursor);
+    if (str::TrimPrefixI(cursor, StrL("char:"))) {
+        if (len(cursor) != 1 || cursor.s[0] < '!' || cursor.s[0] > '~') return false;
+        sc = KeyShortcut(0, (u16)cursor.s[0]);
+        return true;
+    }
+    if (str::TrimPrefixI(cursor, StrL("digit"))) {
+        if (len(cursor) != 1 || !str::IsDigit(cursor.s[0])) return false;
+        sc = KeyShortcut(kVirt, (u16)cursor.s[0]);
+        return true;
+    }
 
     u8 fVirt = 0;
 
@@ -573,20 +593,7 @@ static Str GpuiKeyName(u16 vk) {
     return {};
 }
 
-// A gpui KeyBinding stroke, e.g. "ctrl-shift-f5". Empty when gpui has no name
-// for the key, so the caller can skip the binding.
-TempStr ShortcutToGpuiStroke(const KeyShortcut& sc) {
-    Str key;
-    if (sc.isVirt) {
-        key = GpuiKeyName(sc.vk);
-    } else if (sc.vk >= ' ' && sc.vk < 127) {
-        // not a virtual key: vk is the character to match
-        char c = (char)sc.vk;
-        if (c >= 'A' && c <= 'Z') {
-            c += ('a' - 'A');
-        }
-        key = fmt("%c", c);
-    }
+static TempStr FormatStroke(const KeyShortcut& sc, Str key) {
     if (len(key) == 0) {
         return {};
     }
@@ -604,6 +611,33 @@ TempStr ShortcutToGpuiStroke(const KeyShortcut& sc) {
         res = str::JoinTemp(res, StrL("shift-"));
     }
     return str::JoinTemp(res, key);
+}
+
+TempStr ShortcutToGpuiStroke(const KeyShortcut& sc) {
+    if (sc.isVirt) return FormatStroke(sc, GpuiKeyName(sc.vk));
+    if (sc.vk < ' ' || sc.vk >= 127) return {};
+    char c = (char)sc.vk;
+    if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+    return FormatStroke(sc, fmt("%c", c));
+}
+
+TempStr ShortcutToSetting(const KeyShortcut& sc) {
+    if (!sc.isVirt) return fmt("char:%c", (char)sc.vk);
+    if (sc.Mods() == kVirt && sc.vk >= '0' && sc.vk <= '9') return fmt("digit%c", (char)sc.vk);
+    switch (sc.vk) {
+        case VK_RETURN:
+            return FormatStroke(sc, StrL("return"));
+        case VK_BROWSER_BACK:
+            return FormatStroke(sc, StrL("browserback"));
+        case VK_BROWSER_FORWARD:
+            return FormatStroke(sc, StrL("browserforward"));
+        case VK_OEM_MINUS:
+            return FormatStroke(sc, StrL("minus"));
+        case VK_OEM_2:
+            return FormatStroke(sc, StrL("slash"));
+        default:
+            return ShortcutToGpuiStroke(sc);
+    }
 }
 
 #if OS_WIN

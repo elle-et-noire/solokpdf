@@ -82,6 +82,7 @@ SolokPDF Win32 版のエンジンの役割分担、文書の所有権、互換�
 | [ADR-073 インストーラーが管理するファイルを限定する](073-installer-files.md)                                   | Proposed   |
 | [ADR-074 配布版のクラッシュ報告を端末内に留める](074-keep-crash-reports-local.md)                              | Proposed   |
 | [ADR-075 狭い閲覧画面でも注釈の保存を優先する](075-prioritize-annotation-save.md)                              | Proposed   |
+| [ADR-076 Hotkeys の保存時に同じキーへ復元できることを確かめる](076-preserve-shortcut-identity.md)              | Proposed   |
 
 既存判断の根拠、見送り理由、検証結果と残件は[設計判断の棚卸し](inventory.md)を参照してください。
 
