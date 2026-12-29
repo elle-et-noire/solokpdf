@@ -22,8 +22,8 @@ Debug and prerelease builds also show Debug.
   and AI Chat on the right. Home with history keeps Open in the page itself.
   Page View, Properties and Command Palette stay in More actions. Use Go To for
   reading history. Making the window narrower cannot bring back a hidden tool.
-  The page box and search stay on the row. Right-click Zoom In or Zoom Out
-  to open the zoom levels. Hovering shows the tooltip.
+  The page box and search stay on the row. Fit Page and Fit Width sit next
+  to Zoom In and move together to More actions when space is tight.
   Custom toolbars keep upstream's look and can wrap onto additional rows;
   `ToolbarCustomLayout` also takes `PageView` and `Spacer` (a flexible gap),
   and a layout with spacers takes the default's look and stays on one row.

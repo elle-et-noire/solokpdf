@@ -3,7 +3,7 @@
 // if it is not already shown, and does not run the button's command. The
 // annotation toolbar's Save button uses it for the three ways to end an editing
 // session, each row showing its keyboard shortcut; Save to a new PDF is no
-// longer its own button. The Zoom In / Zoom Out buttons use it for the zoom
+// longer its own button. Upstream's Zoom In / Zoom Out buttons use it for the zoom
 // levels, laid out as a pyramid: the widest row on top holding the middle of the
 // list, each row below it the levels further out and the last the extremes. The
 // levels above the middle sit on a slightly different background, so which way
@@ -775,30 +775,40 @@ async function checkCustomZoomLevels(dir: string, pdf: string): Promise<void> {
     const zx = zoomIn.x + Math.floor(zoomIn.dx / 2);
     const zy = zoomIn.y + Math.floor(zoomIn.dy / 2);
     await rightClickToolbar(client, toolbar, zx, zy);
-    const opened = await waitMenu(client, proc.pid!, true, "right-clicking Zoom In did not open the custom drop-down");
-    await sleep(200);
-    const items = await dropdownItems(client);
-    if (items.map((it) => it.text).join() !== CUSTOM_ZOOM_STRIP.join()) {
-      throw new Error(`toolbar-hover-dropdown: custom ZoomLevels give [${items.map((it) => it.text).join()}]`);
-    }
-    checkPyramid(items, CUSTOM_ZOOM_ROWS, CUSTOM_ZOOM_STRIP);
-    const dark = await shadingOf(client, items, CUSTOM_ZOOM_STRIP, opened);
-    if (channels(dark.bg).some((c) => c > 128)) {
-      throw new Error(`toolbar-hover-dropdown: the dark theme drop-down is not dark (${dark.bg})`);
-    }
-    // lighter than what it sits on, the way it is darker in a light theme
-    if (channels(dark.shade).every((c, i) => c <= channels(dark.bg)[i]!)) {
-      throw new Error("toolbar-hover-dropdown: the dark theme shades the larger half darker, not lighter");
-    }
-    checkCurrentBoxed(items, "100%");
-    const openedBox = await menuBounds(client, opened);
-    checkCentredOnButton(openedBox.left, openedBox.right, clientToScreen(toolbar, zx, zy).x);
+    if (APP_NAME === "SolokPDF") {
+      await clickAt(toolbar, zx, zy, 0, 0, client);
+      await waitZoom(client, "150", "Zoom In did not use the custom level");
+    } else {
+      const opened = await waitMenu(
+        client,
+        proc.pid!,
+        true,
+        "right-clicking Zoom In did not open the custom drop-down",
+      );
+      await sleep(200);
+      const items = await dropdownItems(client);
+      if (items.map((it) => it.text).join() !== CUSTOM_ZOOM_STRIP.join()) {
+        throw new Error(`toolbar-hover-dropdown: custom ZoomLevels give [${items.map((it) => it.text).join()}]`);
+      }
+      checkPyramid(items, CUSTOM_ZOOM_ROWS, CUSTOM_ZOOM_STRIP);
+      const dark = await shadingOf(client, items, CUSTOM_ZOOM_STRIP, opened);
+      if (channels(dark.bg).some((c) => c > 128)) {
+        throw new Error(`toolbar-hover-dropdown: the dark theme drop-down is not dark (${dark.bg})`);
+      }
+      // lighter than what it sits on, the way it is darker in a light theme
+      if (channels(dark.shade).every((c, i) => c <= channels(dark.bg)[i]!)) {
+        throw new Error("toolbar-hover-dropdown: the dark theme shades the larger half darker, not lighter");
+      }
+      checkCurrentBoxed(items, "100%");
+      const openedBox = await menuBounds(client, opened);
+      checkCentredOnButton(openedBox.left, openedBox.right, clientToScreen(toolbar, zx, zy).x);
 
-    // and they are real commands, not just labels
-    const menu = await hoverUntilMenu(client, toolbar, proc.pid!, zx, zy, "the zoom drop-down closed");
-    const cell150 = items.find((it) => it.text === "150%")!;
-    await clickDropCell(client, menu, cell150);
-    await waitZoom(client, "150", "clicking a custom level did not zoom to it");
+      // and they are real commands, not just labels
+      const menu = await hoverUntilMenu(client, toolbar, proc.pid!, zx, zy, "the zoom drop-down closed");
+      const cell150 = items.find((it) => it.text === "150%")!;
+      await clickDropCell(client, menu, cell150);
+      await waitZoom(client, "150", "clicking a custom level did not zoom to it");
+    }
     if (APP_NAME === "SolokPDF" && !USE_NG) {
       const rc = getClientRect(toolbar);
       const pt = clientToScreen(toolbar, rc.right - 4, rc.bottom - 2);
@@ -843,6 +853,12 @@ export async function testit(): Promise<void> {
   mkdirSync(dir, { recursive: true });
   const pdf = join(dir, "annots.pdf");
   writeFileSync(pdf, makePdf(), "latin1");
+  await checkDefaultToolbar(dir, pdf);
+  await checkCustomZoomLevels(dir, pdf);
+  console.log("toolbar-hover-dropdown: OK");
+}
+
+async function checkDefaultToolbar(dir: string, pdf: string): Promise<void> {
   const appdata = join(dir, "appdata");
   mkdirSync(appdata);
   writeFileSync(
@@ -999,7 +1015,7 @@ export async function testit(): Promise<void> {
       throw new Error("toolbar-hover-dropdown: clicking the Save icon did not save");
     }
 
-    // --- the zoom buttons list the zoom levels
+    // --- zoom buttons
     sendCommand(frame, cmdId("CmdZoom100"));
     await waitZoom(client, "100", "could not set the zoom to 100%");
 
@@ -1011,9 +1027,14 @@ export async function testit(): Promise<void> {
     const zy = zoomIn.y + Math.floor(zoomIn.dy / 2);
     const btnCentreX = clientToScreen(toolbar, zx, zy).x;
 
-    // right-click opens it at once and does not run Zoom In. ng lays the strip
-    // out on the next frame, which is still far short of the hover delay.
     await rightClickToolbar(client, toolbar, zx, zy);
+    if (APP_NAME === "SolokPDF") {
+      await waitMenu(client, pid, false, "right-click on Zoom In opened a drop-down");
+      await waitZoom(client, "100", "right-click on Zoom In ran Zoom In");
+      return;
+    }
+
+    // Upstream opens the strip immediately, before the hover delay.
     let zoomMenu = 0;
     {
       const openedBy = Date.now() + 250;
@@ -1196,10 +1217,6 @@ export async function testit(): Promise<void> {
     client.close();
     await killAndWait(proc);
   }
-
-  await checkCustomZoomLevels(dir, pdf);
-
-  console.log("toolbar-hover-dropdown: OK");
 }
 
 if (import.meta.main) {

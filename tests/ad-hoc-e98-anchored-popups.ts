@@ -5,7 +5,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSyn
 import { join } from "node:path";
 import { ControlCommand, type ControlClient, waitForHome } from "./control.ts";
 import { makePdf as makeRefPdf, waitFor as waitRefPopup } from "./issue-6252.ts";
-import { assemblePdf, cmdId, pollUntil, ROOT, runStandalone, SETTINGS_FILE, tmpPath } from "./util.ts";
+import { APP_NAME, assemblePdf, cmdId, pollUntil, ROOT, runStandalone, SETTINGS_FILE, tmpPath } from "./util.ts";
 import {
   clientToScreen,
   enumWindows,
@@ -240,16 +240,12 @@ function makeAppDir(): string {
   return dir;
 }
 
-async function mainButton(client: ControlClient, cmd: number): Promise<Box> {
+async function mainButton(client: ControlClient, cmd: number | "annotation-more"): Promise<Box> {
   const raw = String((await client.request(ControlCommand.TestToolbarButtons, []))[1] ?? "");
-  const re = /^idx=\d+ cmd=(\d+) hidden=(\d) rect=(-?\d+),(-?\d+),(-?\d+),(-?\d+)/gm;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(raw)) !== null) {
-    if (+m[1]! === cmd && m[2] === "0") {
-      return { x: +m[3]!, y: +m[4]!, dx: +m[5]! - +m[3]!, dy: +m[6]! - +m[4]! };
-    }
-  }
-  throw new Error(`no toolbar button for command ${cmd}`);
+  const button = cmd === "annotation-more" ? "annotation-more visible=1" : `idx=\\d+ cmd=${cmd} hidden=0`;
+  const m = new RegExp(`^${button} rect=(-?\\d+),(-?\\d+),(-?\\d+),(-?\\d+)`, "m").exec(raw);
+  if (!m) throw new Error(`no toolbar button for ${cmd}`);
+  return { x: +m[1]!, y: +m[2]!, dx: +m[3]! - +m[1]!, dy: +m[4]! - +m[2]! };
 }
 
 async function checkLinkTipLeave(pid: number, client: ControlClient, frame: number, canvas: number): Promise<void> {
@@ -278,16 +274,16 @@ async function checkToolbarDropdown(pid: number, client: ControlClient, frame: n
   const find = () => shownTopWindow(pid, MENU_CLASS);
   const cr = getClientRect(canvas);
 
-  // right-click the Zoom In button: a sticky drop-down, no close timer
+  // Right-click opens a sticky drop-down without a close timer.
   const openMenu = async () => {
-    const b = await mainButton(client, cmdId("CmdZoomIn"));
+    const b = await mainButton(client, APP_NAME === "SolokPDF" ? "annotation-more" : cmdId("CmdZoomIn"));
     const x = b.x + Math.floor(b.dx / 2);
     const y = b.y + Math.floor(b.dy / 2);
     const s = clientToScreen(toolbar, x, y);
     await moveTestCursor(s.x, s.y, client);
     sendMessage(toolbar, WM_RBUTTONDOWN, MK_RBUTTON, packCoords(x, y));
     sendMessage(toolbar, WM_RBUTTONUP, 0, packCoords(x, y));
-    return await waitShown(find, "zoom drop-down");
+    return await waitShown(find, "toolbar drop-down");
   };
   const cursorOnCanvas = async (x: number, y: number) => {
     const s = clientToScreen(canvas, x, y);

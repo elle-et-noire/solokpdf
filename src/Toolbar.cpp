@@ -269,10 +269,6 @@ void UpdateToolbarButtonsToolTipsForWindow(MainWindow* win) {
         }
         VirtCtrl* w = ToolbarItemAt(win, i);
         if (w) {
-            if (bi.cmdId == ZoomFieldId && gUsesDefaultToolbarLayout) {
-                w->SetTooltip(Tr("Zoom levels"));
-                continue;
-            }
             w->SetTooltip(ToolbarTipTemp(bi.cmdId, bi.toolTip, true));
         }
     }
@@ -842,7 +838,9 @@ void UpdateFindbox(MainWindow* win) {
     ToolbarUpdateFindEditCursor(win);
 }
 
+#if !defined(SOLOKPDF_PDFIUM)
 static void UpdateZoomHoverDropdown(MainWindow* win);
+#endif
 
 bool ToolbarShowsZoom(MainWindow* win) {
     if (!win->toolbarVirt) return false;
@@ -871,8 +869,9 @@ void UpdateToolbarState(MainWindow* win) {
     if (!win->IsDocLoaded()) {
         return;
     }
-    // the zoom buttons' strip may be up: the zoom just moved under it
+#if !defined(SOLOKPDF_PDFIUM)
     UpdateZoomHoverDropdown(win);
+#endif
     DisplayMode dm = win->ctrl->GetDisplayMode();
     float zoomVirtual = win->ctrl->GetZoomVirtual();
     SetToolbarButtonCheckedState(win, CmdZoomFitPage, zoomVirtual == kZoomFitPage);
@@ -1050,10 +1049,6 @@ static void RefreshToolbarIcons(MainWindow* win) {
             continue;
         }
         const ToolbarButtonInfo& bi = GetToolbarButtonInfoByIdx(i);
-        if (bi.cmdId == ZoomFieldId && gUsesDefaultToolbarLayout) {
-            SetToolbarIconPixmaps(ib, Str(gIconChevronDown), sz);
-            continue;
-        }
         if (!HasToolbarButtonContent(bi)) {
             continue;
         }
@@ -1309,7 +1304,7 @@ static void OnToolbarButtonClicked(MainWindow* win, VirtMouseEvent* ev) {
         ev->didHandle = true;
         return;
     }
-    if (cmdId == kAnnotMoreId || cmdId == PageViewMenuId || cmdId == ZoomFieldId) {
+    if (cmdId == kAnnotMoreId || cmdId == PageViewMenuId) {
         ev->didHandle = w->IsEnabled() && ShowToolbarButtonDropdown(win, cmdId);
         return;
     }
@@ -1934,10 +1929,6 @@ static bool ShowToolbarButtonDropdown(MainWindow* win, int cmdId) {
     return true;
 }
 
-static bool IsZoomControl(int id) {
-    return id == CmdZoomIn || id == CmdZoomOut || id == ZoomFieldId;
-}
-
 // The mouse moved over the toolbar (or left it): open, keep or close the
 // drop-down of whatever button it is resting on. clientPt is the move; null
 // on leave, which uses the real cursor so the drop-down stays up in it.
@@ -1960,12 +1951,6 @@ static void ToolbarHoverDropdownOnMouseMove(MainWindow* win, const Point* client
     if (w && FindHoverReg(tb, w->id)) {
         cmdId = w->id;
     }
-#if defined(SOLOKPDF_PDFIUM)
-    // Open zoom choices on demand and keep them open across the zoom group.
-    if (IsZoomControl(cmdId) && !IsZoomControl(tb->hoverCmdId)) {
-        cmdId = 0;
-    }
-#endif
     // except annotation buttons disabled by a placement mode
     if (w && w->id != CmdSaveAnnotations && IsPlacingAnnotation(win) && VecContains(tb->annotationItems, w)) {
         cmdId = 0;
@@ -2077,6 +2062,7 @@ static void OnHoverDropdownTimer(MainWindow* win, int timerId) {
     HideToolbarHoverDropdown(win);
 }
 
+#if !defined(SOLOKPDF_PDFIUM)
 // The zoom buttons' drop-down: the zoom levels as a compact pyramid centred on
 // the button, the one in use boxed, so it is a short trip from the button to
 // any of the levels.
@@ -2111,7 +2097,7 @@ static void UpdateZoomHoverDropdown(MainWindow* win) {
     if (!tb || !tb->hoverHost) {
         return;
     }
-    if (!IsZoomControl(tb->hoverCmdId)) {
+    if (tb->hoverCmdId != CmdZoomIn && tb->hoverCmdId != CmdZoomOut) {
         return;
     }
     Vec<ZoomHoverLevel> levels;
@@ -2132,6 +2118,8 @@ static void UpdateZoomHoverDropdown(MainWindow* win) {
         cell->Invalidate();
     }
 }
+
+#endif
 
 // The Save button's drop-down: the three ways to end an editing session.
 static void BuildSaveHoverMenu(MainWindow* win, ToolbarHoverBuildEvent* ev) {
@@ -3013,34 +3001,15 @@ static VirtCtrl* MakeToolbarGroupGap(ToolbarVirt* tb) {
 
 static Edit* ToolbarCreateLocationEdit(MainWindow* win, PlatformFont* font);
 
-struct ToolbarZoomField : VirtIconButton {
+struct ToolbarZoomField : VirtCtrl {
     MainWindow* win = nullptr;
     Edit edit;
 
     void Create(MainWindow*, PlatformFont*);
     void OnChar(Edit::CharEvent*);
-    int ArrowDx() const {
-        return onClick.IsValid() ? std::max(DpiScale(kReaderTargetDip), win->toolbarVirt->iconSize) : 0;
-    }
-    Size GetIdealSize() override {
-        Size sz = edit.GetIdealSize();
-        if (int dx = ArrowDx()) {
-            sz.dx += dx;
-            sz.dy = std::max(sz.dy, win->toolbarVirt->rowDy);
-        }
-        return sz;
-    }
+    Size GetIdealSize() override { return edit.GetIdealSize(); }
     void SetBounds(Rect r) override {
         VirtCtrl::SetBounds(r);
-        // Layout replays lastBounds. Only the arrow belongs to the virtual button.
-        if (int dx = ArrowDx()) {
-            r.dx = std::max(0, r.dx - dx);
-            bounds.x += r.dx;
-            bounds.dx -= r.dx;
-            int dy = edit.GetIdealSize().dy;
-            r.y += (r.dy - dy) / 2;
-            r.dy = dy;
-        }
         if (edit.hwnd) edit.SetBounds(r);
     }
     void SetVisibility(Visibility v) override {
@@ -3353,10 +3322,10 @@ static void FitReaderRow(ToolbarVirt* tb, int rowDx) {
     }
     YieldButtons(tb, {CmdProperties, CmdCommandPalette});
     YieldButtons(tb, {PageViewMenuId, 0});
-    YieldButtons(tb, {CmdZoomFitPage, CmdZoomFitWidth});
     static const YieldPair compact[] = {
         {CmdToggleReadAloud, CmdPauseReadAloud},
         {CmdOpenFile, 0},
+        {CmdZoomFitPage, CmdZoomFitWidth},
         {ZoomFieldId, 0},
         {CmdZoomOut, CmdZoomIn},
     };
@@ -3611,10 +3580,6 @@ static void ShowToolbarMore(MainWindow* win) {
         if (!yielded) {
             continue;
         }
-        if ((w->id == CmdZoomFitPage || w->id == CmdZoomFitWidth) && ToolbarShowsZoom(win) &&
-            gUsesDefaultToolbarLayout) {
-            continue;
-        }
         const ToolbarButtonInfo& button = GetToolbarButtonInfoByIdx(i);
         Str text = button.isCustom ? button.toolTip : trans::GetTranslation(button.toolTip);
         if (w->id == ZoomFieldId) {
@@ -3825,17 +3790,6 @@ static void BuildToolbarLayout(MainWindow* win) {
         if (bi.cmdId == ZoomFieldId) {
             auto* field = new ToolbarZoomField();
             field->Create(win, tb->platformFont);
-            field->uiaRole = VirtUiaRole::None;
-#if defined(SOLOKPDF_PDFIUM)
-            if (gUsesDefaultToolbarLayout) {
-                field->uiaRole = VirtUiaRole::Button;
-                SetToolbarIconPixmaps(field, Str(gIconChevronDown), tb->iconSize);
-                ApplyToolbarItemShape(tb, field);
-                field->SetTooltip(Tr("Zoom levels"));
-                field->onClick = MkFunc1(OnToolbarButtonClicked, win);
-                field->onRightClick = field->onClick;
-            }
-#endif
             if (field->edit.hwnd) VecAppend(tb->zoomEdits, &field->edit);
             VecAppend(tb->items, (VirtCtrl*)field);
             box->AddChild(field);
@@ -3942,14 +3896,12 @@ static void BuildToolbarLayout(MainWindow* win) {
     SetToolbarHoverDropdown(win, CmdSaveAnnotations, MkFunc1(BuildSaveHoverMenu, win));
 #if defined(SOLOKPDF_PDFIUM)
     SetToolbarHoverDropdown(win, PageViewMenuId, MkFunc1(BuildPageViewHoverMenu, win));
-    if (gUsesDefaultToolbarLayout) {
-        SetToolbarHoverDropdown(win, ZoomFieldId, MkFunc1(BuildZoomHoverMenu, win), CmdZoomIn);
-    }
-#endif
+#else
     // one strip for the two of them, so it doesn't jump when the mouse crosses
     // from one to the other
     SetToolbarHoverDropdown(win, CmdZoomIn, MkFunc1(BuildZoomHoverMenu, win), CmdZoomIn);
     SetToolbarHoverDropdown(win, CmdZoomOut, MkFunc1(BuildZoomHoverMenu, win), CmdZoomIn);
+#endif
     // no shared group: each of them shows the color it is set to
     for (int cmdId : kAnnotColorCmds) {
         SetToolbarHoverDropdown(win, cmdId, MkFunc1(BuildAnnotColorsHoverMenu, win));

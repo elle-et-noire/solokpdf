@@ -24,7 +24,7 @@ The default layout is **Default Layout** under **Settings → Commonly used**.
 
 - `Ctrl + +` and `Ctrl + -`, the toolbar's zoom buttons, or `Ctrl` + mouse wheel.
 - Type a percentage in the toolbar and press `Enter`. `Esc` restores the current value.
-- Click the arrow next to the percentage to choose a zoom level. **Fit Page** and **Fit Width** keep the current page layout. If the zoom field is hidden, find both under **More actions**.
+- Click **Fit Page** or **Fit Width** next to **Zoom In** to fit the page without changing the layout. In narrow windows, both buttons move to **More actions**.
 - Fit page `Ctrl + 0`, actual size `Ctrl + 1`, fit width `Ctrl + 2`, fit content `Ctrl + 3`, zoom to the selection `Ctrl + 4`.
 - `Z` cycles through fit page, fit width, fit height, fit content, fit visible and shrink to fit; `Ctrl + Y` enters a zoom level.
 - **View → Zoom** also has Fit Height, Fit by Orientation, Fit Visible and Shrink To Fit.
