@@ -9,7 +9,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { IS_WIN } from "./host.ts";
 import { SETTINGS_FILE, assemblePdf, runStandalone, tmpPath } from "./util.ts";
-import { killAndWait, killProcessesNamed, launchControlled } from "./win-automation.ts";
+import { killAndWait, launchControlled } from "./win-automation.ts";
 import { getWindowVirtualDesktopId } from "./winapi.ts";
 
 function makePdf(): string {
@@ -77,7 +77,6 @@ export async function testit(): Promise<void> {
     console.log("SKIP issue-6271: virtual desktops are a Windows shell feature");
     return;
   }
-  await killProcessesNamed("SumatraPDF.exe");
   const dir = tmpPath("issue-6271");
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });

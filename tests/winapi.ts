@@ -2603,12 +2603,6 @@ export function processEntries(): { pid: number; parentPid: number; exe: string 
   }
 }
 
-// PIDs whose image name matches (case-insensitive), e.g. "SumatraPDF.exe"
-export function listPidsByExeName(exeName: string): number[] {
-  const want = exeName.toLowerCase();
-  return (processEntries() ?? []).filter(({ exe }) => exe.toLowerCase() === want).map(({ pid }) => pid);
-}
-
 export function waitForProcessExit(pid: number, timeoutMs: number): boolean {
   const h = kernel32.symbols.OpenProcess(SYNCHRONIZE, false, pid);
   if (!h) {
@@ -2686,43 +2680,6 @@ export async function killAndWait(proc: KillableProc | undefined | null, timeout
     /* already gone */
   }
   return killPid(pid, timeoutMs);
-}
-
-// taskkill /F /IM <exe> replacement: terminate every matching process and wait
-export async function killProcessesNamed(exeName: string, timeoutMs = 5000): Promise<number> {
-  if (!IS_WIN) {
-    const name = exeName.replace(/\.exe$/i, "");
-    const listed = Bun.spawnSync(["pgrep", "-x", name]);
-    const pids = listed.stdout
-      .toString()
-      .trim()
-      .split(/\s+/)
-      .filter(Boolean)
-      .map((s) => parseInt(s, 10));
-    let n = 0;
-    for (const pid of pids) {
-      if (!pid || pid === process.pid) {
-        continue;
-      }
-      try {
-        process.kill(pid, "SIGKILL");
-        n++;
-      } catch {
-        /* already gone */
-      }
-    }
-    return n;
-  }
-  let n = 0;
-  for (const pid of listPidsByExeName(exeName)) {
-    if (pid === process.pid) {
-      continue;
-    }
-    if (killPid(pid, timeoutMs)) {
-      n++;
-    }
-  }
-  return n;
 }
 
 // --- menus

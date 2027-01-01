@@ -10,7 +10,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { EXE, tmpPath, SETTINGS_FILE } from "./util.ts";
 import { makeFixtures } from "./ad-hoc-issue-4600.ts";
-import { findCanvas, killAndWait, killProcessesNamed, launchSumatra, waitForFrame } from "./win-automation.ts";
+import { findCanvas, killAndWait, launchSumatra, waitForFrame } from "./win-automation.ts";
 import { captureWindowPixels, moveWindow, setForegroundWindow, showWindow, sleep, SW_RESTORE } from "./winapi.ts"; // desktop-input: foreground-import
 
 const EPUB_DIR = tmpPath("epub-font");
@@ -77,7 +77,6 @@ function prefs(fileBlock: string, epub: string): string {
 
 export async function testit(): Promise<void> {
   makeFixtures();
-  await killProcessesNamed("SumatraPDF.exe");
   const epub = join(EPUB_DIR, "none.epub");
 
   // baseline: global FontName only
@@ -121,12 +120,13 @@ export async function testit(): Promise<void> {
     stdout: "ignore",
     stderr: "ignore",
   });
-  const frame = await waitForFrame(proc.pid!);
-  if (!frame) {
-    throw new Error("no frame for the round-trip run");
+  try {
+    const frame = await waitForFrame(proc.pid!);
+    if (!frame) throw new Error("no frame for the round-trip run");
+    await sleep(2000);
+  } finally {
+    await killAndWait(proc);
   }
-  await sleep(2000);
-  await killAndWait(proc);
 
   const saved = readFileSync(settingsPath, "utf8");
   const forEpub = fileStateEntry(saved, "none.epub");

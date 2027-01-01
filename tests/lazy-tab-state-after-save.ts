@@ -15,7 +15,7 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { cmdId, pollUntil, runStandalone, SETTINGS_FILE, SLOW_BUILD_FACTOR, tmpPath } from "./util.ts";
-import { killAndWait, killProcessesNamed, launchControlled, sendCommandSync } from "./win-automation.ts";
+import { killAndWait, launchControlled, sendCommandSync } from "./win-automation.ts";
 import { sleep } from "./winapi.ts";
 
 const LAZY_PDF = resolve("tests/issue-1189.pdf");
@@ -74,7 +74,6 @@ function waitForLoads(n: number): Promise<number> {
 }
 
 export async function testit(): Promise<void> {
-  await killProcessesNamed("SumatraPDF.exe");
   rmSync(APPDATA, { recursive: true, force: true });
   mkdirSync(APPDATA, { recursive: true });
   writeFileSync(SETTINGS_PATH, settingsText(true), "utf8");
@@ -122,7 +121,6 @@ export async function testit(): Promise<void> {
       throw new Error(`lazy-tab-state-after-save: exit code ${exitCode}, want 0`);
     }
   } finally {
-    await killProcessesNamed("SumatraPDF.exe");
     rmSync(APPDATA, { recursive: true, force: true });
   }
 }

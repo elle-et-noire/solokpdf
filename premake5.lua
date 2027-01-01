@@ -1084,6 +1084,7 @@ workspace "SumatraPDF"
     defines { "_UCRT_NOISY_NAN", "CMARK_GFM_STATIC_DEFINE" }
 
   project "libsumatrapdf"
+    if _OPTIONS["with-pdfium"] then resdefines { "SOLOKPDF_PDFIUM" } end
     build_defines()
     dll_shared_lib_dirs()
     kind "SharedLib"

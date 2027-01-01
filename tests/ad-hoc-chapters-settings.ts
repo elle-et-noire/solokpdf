@@ -16,7 +16,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { join } from "node:path";
 import { ControlClient, ControlCommand } from "./control.ts";
 import { cmdId, runStandalone, tmpPath, SETTINGS_FILE } from "./util.ts";
-import { killAndWait, killProcessesNamed, launchControlled, sendCommandSync } from "./win-automation.ts";
+import { killAndWait, launchControlled, sendCommandSync } from "./win-automation.ts";
 
 const MOBI = String.raw`C:\Users\kjk\OneDrive\!sumatra\1000.mobi`;
 
@@ -187,8 +187,13 @@ async function testMobi(): Promise<void> {
   const { proc, client } = await launchControlled(["-appdata", APPDATA, "-log-to-file", relaunchLog, MOBI], {
     saveSettings: true,
   });
-  await client.waitForRenderIdle();
-  await client.quit();
+  try {
+    await client.waitForRenderIdle();
+    await client.quit();
+  } catch (e) {
+    await killAndWait(proc);
+    throw e;
+  }
   const exitCode = await proc.exited;
   assertEq("mobi relaunch: process exit code", exitCode, 0);
 
@@ -201,12 +206,10 @@ async function testMobi(): Promise<void> {
 }
 
 export async function testit(): Promise<void> {
-  await killProcessesNamed("SumatraPDF.exe");
   try {
     await testPdf();
     await testMobi();
   } finally {
-    await killProcessesNamed("SumatraPDF.exe");
     rmSync(APPDATA, { recursive: true, force: true });
   }
 }

@@ -7,7 +7,7 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { SETTINGS_FILE, assemblePdf, runStandalone, tmpPath } from "./util.ts";
-import { killAndWait, killProcessesNamed, launchControlled } from "./win-automation.ts";
+import { killAndWait, launchControlled } from "./win-automation.ts";
 
 const N_PAGES = 12;
 const WANT_PAGE = 7;
@@ -61,7 +61,6 @@ SessionData [
 }
 
 export async function testit(): Promise<void> {
-  await killProcessesNamed("SumatraPDF.exe");
   const dir = tmpPath("session-restore-tab-state");
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });

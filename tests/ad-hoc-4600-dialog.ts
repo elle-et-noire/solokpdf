@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { ControlClient, ControlCommand, uniquePipeName } from "./control.ts";
 import { cmdId, EXE, tmpPath, USE_NG, SETTINGS_FILE } from "./util.ts";
 import { makeFixtures } from "./ad-hoc-issue-4600.ts";
-import { captureWindowToPng, killAndWait, killProcessesNamed, waitForFrame } from "./win-automation.ts";
+import { captureWindowToPng, killAndWait, waitForFrame } from "./win-automation.ts";
 import {
   enumChildWindows,
   enumWindows,
@@ -140,7 +140,8 @@ async function launch(epub: string): Promise<Launched> {
   const proc = Bun.spawn([EXE, "-appdata", APPDATA, epub], { stdout: "ignore", stderr: "ignore" });
   const frame = await waitForFrame(proc.pid!);
   if (!frame) {
-    throw new Error("SumatraPDF window didn't open");
+    await killAndWait(proc);
+    throw new Error("The reader window did not open");
   }
   showWindow(frame, SW_RESTORE);
   moveWindow(frame, 40, 40, 900, 700);
@@ -260,7 +261,6 @@ export async function testit(): Promise<void> {
     console.log("  ng: the CSS box, Tab stops, Esc and Reset checks drive Win32 controls; skipped");
     return;
   }
-  await killProcessesNamed("SumatraPDF.exe");
 
   // --- both states of the CSS box ---------------------------------------
   writeSettings([]);

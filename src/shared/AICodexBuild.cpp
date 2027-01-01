@@ -15,6 +15,7 @@
 
 #include "gui/UIModels.h"
 
+#include "Version.h"
 #include "Settings.h"
 #include "AppSettings.h"
 #if !defined(SUMATRA_NG)
@@ -147,6 +148,9 @@ static bool ParseCodexModelsResponse(Str output, CodexCatalog& catalog) {
 }
 
 #if OS_WIN
+constexpr Str kCodexClientInfo =
+    StrL("\"clientInfo\":{\"name\":\"" kAppName "\",\"version\":\"" CURR_VERSION_STRA "\"}");
+
 // Ask the authenticated Codex CLI for the same model catalog used by its picker.
 // The app-server API is experimental, so every failure leaves the built-in list in use.
 static bool QueryCodexModels(Str exePath, CodexCatalog& catalog) {
@@ -202,11 +206,11 @@ static bool QueryCodexModels(Str exePath, CodexCatalog& catalog) {
     closeHandle(hStdinRead);
     closeHandle(hStdoutWrite);
 
-    Str request = StrL(
-        "{\"method\":\"initialize\",\"id\":1,\"params\":{\"clientInfo\":{\"name\":\"SumatraPDF\",\"version\":\"3.7\"}}}"
-        "\n"
-        "{\"method\":\"initialized\"}\n"
-        "{\"method\":\"model/list\",\"id\":2,\"params\":{\"limit\":100,\"includeHidden\":false}}\n");
+    Str request =
+        fmt("{\"method\":\"initialize\",\"id\":1,\"params\":{%s}}\n"
+            "{\"method\":\"initialized\"}\n"
+            "{\"method\":\"model/list\",\"id\":2,\"params\":{\"limit\":100,\"includeHidden\":false}}\n",
+            kCodexClientInfo);
 #if !defined(SUMATRA_NG)
     ChatStartupSpan protocol(StrL("codex-model-protocol"));
 #endif
@@ -456,8 +460,7 @@ TempStr CodexChatCommandTemp(const AIChatCmdArgs& args) {
 
 static bool InitCodexChat(CodexChatPipe& pipe) {
     if (!pipe.Request(CodexRequest::Initialize, StrL("initialize"),
-                      StrL("{\"clientInfo\":{\"name\":\"SolokPDF\",\"version\":\"1\"},"
-                           "\"capabilities\":{\"experimentalApi\":true}}")))
+                      fmt("{%s,\"capabilities\":{\"experimentalApi\":true}}", kCodexClientInfo)))
         return false;
     Str reply = ReadCodexReply(pipe, CodexRequest::Initialize);
     defer {

@@ -5,7 +5,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { makeMinimalPdf, tmpPath, SETTINGS_FILE } from "./util.ts";
 import { makeFixtures } from "./ad-hoc-issue-4600.ts";
-import { captureWindowToPng, killAndWait, killProcessesNamed, launchSumatra, waitForFrame } from "./win-automation.ts";
+import { captureWindowToPng, killAndWait, launchSumatra, waitForFrame } from "./win-automation.ts";
 import { moveWindow, setForegroundWindow, showWindow, sleep, SW_RESTORE } from "./winapi.ts"; // desktop-input: foreground-import
 
 async function shot(doc: string, fontName: string, tag: string): Promise<void> {
@@ -32,7 +32,6 @@ async function shot(doc: string, fontName: string, tag: string): Promise<void> {
 
 export async function testit(): Promise<void> {
   makeFixtures();
-  await killProcessesNamed("SumatraPDF.exe");
   const epub = join(tmpPath("epub-font"), "none.epub");
   const pdf = tmpPath("issue-4600.pdf");
   writeFileSync(pdf, makeMinimalPdf("font test"));

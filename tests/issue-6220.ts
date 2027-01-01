@@ -5,8 +5,8 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
 import { join } from "node:path";
-import { APP_NAME, SETTINGS_FILE, runStandalone, tmpPath, pngChunk, makeStoredZip } from "./util.ts";
-import { killAndWait, killProcessesNamed, launchControlled } from "./win-automation.ts";
+import { SETTINGS_FILE, runStandalone, tmpPath, pngChunk, makeStoredZip } from "./util.ts";
+import { killAndWait, launchControlled } from "./win-automation.ts";
 
 function makePng(w: number, h: number): Buffer {
   const raw = Buffer.alloc((w * 3 + 1) * h);
@@ -151,22 +151,17 @@ async function runVariant(name: string, v: Variant): Promise<void> {
 }
 
 export async function testit(): Promise<void> {
-  await killProcessesNamed(`${APP_NAME}.exe`);
-  try {
-    const only = process.env.ISSUE_6220_VARIANT;
-    // deep into the page, so the next page is the most visible one
-    const variants: [string, Variant][] = [
-      ["deep", { scrollY: 500 }],
-      ["big-varied", { big: true, varied: true, scrollY: 1300 }],
-    ];
-    for (const [name, v] of variants) {
-      if (only && only !== name) {
-        continue;
-      }
-      await runVariant(name, v);
+  const only = process.env.ISSUE_6220_VARIANT;
+  // deep into the page, so the next page is the most visible one
+  const variants: [string, Variant][] = [
+    ["deep", { scrollY: 500 }],
+    ["big-varied", { big: true, varied: true, scrollY: 1300 }],
+  ];
+  for (const [name, v] of variants) {
+    if (only && only !== name) {
+      continue;
     }
-  } finally {
-    await killProcessesNamed(`${APP_NAME}.exe`);
+    await runVariant(name, v);
   }
 }
 

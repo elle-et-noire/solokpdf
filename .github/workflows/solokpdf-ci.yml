@@ -52,6 +52,15 @@ jobs:
           key: pdfium-win-x64-${{ hashFiles('cmd/solok-pdfium-pin.json', 'cmd/solok-fetch-pdfium.ts') }}
       - name: Build debug
         run: bun cmd/solok-build.ts -dbg
+      - name: Check Windows product names
+        shell: pwsh
+        run: |
+          foreach ($file in 'SolokPDF.exe', 'libsumatrapdf.dll', 'PdfFilter.dll', 'PdfPreview.dll') {
+            $info = (Get-Item -LiteralPath "out/dbg64/$file").VersionInfo
+            if ($info.ProductName -cne 'SolokPDF' -or $info.FileDescription -match 'SumatraPDF') {
+              throw "$file has unexpected version info: $($info.ProductName), $($info.FileDescription)"
+            }
+          }
       - name: Run unit tests
         shell: pwsh
         run: |

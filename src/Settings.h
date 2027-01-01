@@ -442,8 +442,8 @@ struct TabState {
     Vec<int>* tocState;
 };
 
-// windows and tabs still open when SumatraPDF was last closed; reopened
-// at startup if RestoreSession is true
+// windows and tabs open at the last exit, reopened at startup if
+// RestoreSession is true
 struct SessionData {
     // a subset of FileState required for restoring the state of a single
     // tab (required for handling documents being opened twice)
@@ -837,7 +837,7 @@ struct HtmlUI {
     bool useFixedPageUI;
 };
 
-// Preferences are persisted in SumatraPDF-settings.txt
+// Preferences saved in the settings file
 struct Settings {
     // from settings with stacked sidebar panels: the view ShowFavorites
     // shows: favorites (the default), bookmarks (the outline) or
@@ -873,8 +873,8 @@ struct Settings {
     // history of opened files, most recently used first. A closed file
     // stays here until it drops off the list or the history is cleared
     Vec<FileState*>* fileStates;
-    // windows and tabs still open when SumatraPDF was last closed;
-    // reopened at startup if RestoreSession is true
+    // windows and tabs open at the last exit, reopened at startup if
+    // RestoreSession is true
     Vec<SessionData*>* sessionData;
     // a list of paths for files to be reopened at the next start or the
     // string "SessionData" if this data is saved in SessionData (needed
@@ -952,7 +952,7 @@ struct Settings {
     Str translateEngine;
     // ISO code of the current UI language
     Str uiLanguage;
-    // SumatraPDF won't offer to update to this version again
+    // version to skip when checking for updates
     Str versionToSkip;
     // customization options for CHM UI. UseFixedPageUI switches to the
     // PDF-style view; FontName applies to that view

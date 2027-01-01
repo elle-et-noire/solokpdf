@@ -8,7 +8,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { IS_WIN } from "./host.ts";
 import { assemblePdf, EXE, runStandalone, tmpPath, SETTINGS_FILE } from "./util.ts";
-import { FRAME_CLASS, killAndWait, killProcessesNamed } from "./win-automation.ts";
+import { FRAME_CLASS, killAndWait } from "./win-automation.ts";
 import { findTopWindow, sendCopyDataW, sleep } from "./winapi.ts";
 
 const kCopyDataDdeW = 0x44646557;
@@ -64,7 +64,6 @@ export async function testit(): Promise<void> {
     console.log("SKIP restore-session-close-reentry: virtual desktops are a Windows shell feature");
     return;
   }
-  await killProcessesNamed("SumatraPDF.exe");
   const dir = tmpPath("restore-session-close-reentry");
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });

@@ -82,7 +82,6 @@ import {
   getWindowText,
   getFocusedHwnd,
   killAndWait as killAndWaitProcess,
-  killProcessesNamed,
   getParentWindow,
   type MenuItem,
 } from "./winapi.ts";
@@ -90,7 +89,7 @@ import {
 export { ensureModifierKeysUp };
 import { ControlClient, ControlCommand, uniquePipeName } from "./control.ts";
 
-export { captureWindowToPng, killProcessesNamed };
+export { captureWindowToPng };
 
 type SharedControlledSession = {
   proc: Bun.Subprocess;

@@ -17,7 +17,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { cmdId, runStandalone, tmpPath, SETTINGS_FILE } from "./util.ts";
-import { killAndWait, killProcessesNamed, launchControlled, sendCommandSync } from "./win-automation.ts";
+import { killAndWait, launchControlled, sendCommandSync } from "./win-automation.ts";
 
 const PDF = resolve("tests/issue-1189.pdf");
 const EPUB = resolve("tests/issue-6095.epub");
@@ -92,7 +92,6 @@ async function withDeadline<T>(label: string, p: Promise<T>): Promise<T> {
 }
 
 export async function testit(): Promise<void> {
-  await killProcessesNamed("SumatraPDF.exe");
   seedSettings();
   const { proc, client, frame } = await launchControlled(["-appdata", APPDATA], { saveSettings: true });
   try {
@@ -117,7 +116,7 @@ export async function testit(): Promise<void> {
       throw new Error(`process exit code ${exitCode}, want 0`);
     }
   } finally {
-    await killProcessesNamed("SumatraPDF.exe");
+    await killAndWait(proc);
   }
   rmSync(APPDATA, { recursive: true, force: true });
   console.log("ad-hoc-lazy-tab-migrate-crash: OK");

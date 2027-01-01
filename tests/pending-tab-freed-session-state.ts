@@ -15,7 +15,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { ControlClient, ControlCommand } from "./control.ts";
 import { SETTINGS_FILE, cmdId, pollUntil, runStandalone, SLOW_BUILD_FACTOR, tmpPath } from "./util.ts";
-import { killAndWait, killProcessesNamed, launchControlled, sendCommand, takeStderr } from "./win-automation.ts";
+import { killAndWait, launchControlled, sendCommand, takeStderr } from "./win-automation.ts";
 import { sleep } from "./winapi.ts";
 
 const FIRST_PDF = resolve("tests/issue-1189.pdf");
@@ -71,7 +71,6 @@ async function currentPath(client: ControlClient): Promise<string> {
 }
 
 export async function testit(): Promise<void> {
-  await killProcessesNamed("SumatraPDF.exe");
   seedSettings();
   const { proc, client, frame } = await launchControlled(["-appdata", APPDATA], { saveSettings: true });
   try {
@@ -114,7 +113,6 @@ export async function testit(): Promise<void> {
       throw new Error(`pending-tab-freed-session-state: exit code ${exitCode}, want 0`);
     }
   } finally {
-    await killProcessesNamed("SumatraPDF.exe");
     rmSync(APPDATA, { recursive: true, force: true });
   }
 }

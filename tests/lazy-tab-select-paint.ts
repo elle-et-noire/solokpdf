@@ -14,7 +14,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { ControlClient, ControlCommand } from "./control.ts";
 import { SETTINGS_FILE, cmdId, pollUntil, runStandalone, SLOW_BUILD_FACTOR, tmpPath } from "./util.ts";
-import { killAndWait, killProcessesNamed, launchControlled, sendCommand, takeStderr } from "./win-automation.ts";
+import { killAndWait, launchControlled, sendCommand, takeStderr } from "./win-automation.ts";
 
 const LAZY_PDF = resolve("tests/issue-1189.pdf");
 const LOADED_PDF = resolve("tests/issue-1809.pdf");
@@ -77,7 +77,6 @@ async function placementActive(client: ControlClient): Promise<boolean> {
 }
 
 export async function testit(): Promise<void> {
-  await killProcessesNamed("SumatraPDF.exe");
   seedSettings();
   const { proc, client, frame } = await launchControlled(["-appdata", APPDATA], { saveSettings: true });
   try {
@@ -124,7 +123,6 @@ export async function testit(): Promise<void> {
       throw new Error(`lazy-tab-select-paint: exit code ${exitCode}, want 0`);
     }
   } finally {
-    await killProcessesNamed("SumatraPDF.exe");
     rmSync(APPDATA, { recursive: true, force: true });
   }
 }

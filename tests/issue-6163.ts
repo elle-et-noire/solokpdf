@@ -7,7 +7,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { assemblePdf, cmdId, runStandalone, tmpPath } from "./util.ts";
-import { killAndWait, killProcessesNamed, launchControlled, sendCommandSync } from "./win-automation.ts";
+import { killAndWait, launchControlled, sendCommandSync } from "./win-automation.ts";
 import { canTestClipboard, getTestClipboardText } from "./test-clipboard.ts";
 
 function makePdf(nPages: number): Buffer {
@@ -33,7 +33,6 @@ function splitArgs(s: string): string[] {
 
 // launch with `args`, scroll down `nScrolls` times, return what the command copies
 async function copyLocation(args: string[], nScrolls: number): Promise<string> {
-  await killProcessesNamed("SumatraPDF.exe");
   const { proc, client, frame } = await launchControlled(args);
   try {
     await client.setNotificationsEnabled(false);

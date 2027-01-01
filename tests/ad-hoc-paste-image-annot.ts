@@ -12,14 +12,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { cmdId, runStandalone, tmpPath } from "./util.ts";
 import { canUseRealClipboard } from "./test-clipboard.ts";
-import {
-  launchSumatra,
-  waitForFrame,
-  sendCommand,
-  findCanvas,
-  killAndWait,
-  killProcessesNamed,
-} from "./win-automation.ts";
+import { launchSumatra, waitForFrame, sendCommand, findCanvas, killAndWait } from "./win-automation.ts";
 import { sleep, captureWindowToPng } from "./winapi.ts";
 
 function makePdf(n: number): Buffer {
@@ -85,7 +78,6 @@ export async function testit(): Promise<void> {
     throw new Error(`failed to set clipboard image: ${set.stderr.toString()}`);
   }
 
-  await killProcessesNamed("SumatraPDF.exe");
   const proc = launchSumatra([pdf], { env: { SOLOKPDF_REAL_CLIPBOARD: "1" } });
   try {
     const frame = await waitForFrame(proc.pid!);

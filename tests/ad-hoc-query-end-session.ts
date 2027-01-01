@@ -7,14 +7,13 @@
 
 import { resolve } from "node:path";
 import { runStandalone } from "./util.ts";
-import { killAndWait, killProcessesNamed, launchControlled } from "./win-automation.ts";
+import { killAndWait, launchControlled } from "./win-automation.ts";
 import { sendMessage } from "./winapi.ts";
 
 const PDF = resolve("tests/issue-1189.pdf");
 const WM_QUERYENDSESSION = 0x0011;
 
 export async function testit(): Promise<void> {
-  await killProcessesNamed("SumatraPDF.exe");
   const { proc, client, frame } = await launchControlled([PDF]);
   try {
     await client.waitForRenderIdle();
@@ -26,11 +25,10 @@ export async function testit(): Promise<void> {
     // the query alone must not close anything
     await client.waitForRenderIdle();
     await client.quit();
+    await proc.exited;
   } catch (e) {
     await killAndWait(proc);
     throw e;
-  } finally {
-    await killProcessesNamed("SumatraPDF.exe");
   }
   console.log("ad-hoc-query-end-session: OK");
 }

@@ -10,17 +10,13 @@ const buildCommand = /\bbun(?:\.exe)?\s+(?:run\s+)?(?:\.\\|\.\/)?cmd[\\/](?:solo
 
 // Only exempt the specific attribution, compatibility name or protocol token in its own file.
 const reviewed: Record<string, RegExp> = {
-  "cmd/gen-settings.ts":
-    /SumatraPDF (?:won't offer to update|was last closed|last checked for updates|is not open)|SumatraPDF-settings\.txt|apptranslator\.org\/app\/SumatraPDF/g,
+  "cmd/gen-settings.ts": /apptranslator\.org\/app\/SumatraPDF/g,
   "src/HomePage.cpp": /based on SumatraPDF |SumatraPDF website/g,
   "src/SumatraPDF.cpp": /\/SumatraPDF-documentation|SumatraPDF-image-%d-%d\.png/g,
-  "src/Settings.cpp": /SumatraPDF (?:won't offer to update|was last closed|last checked for updates)/g,
   "src/SumatraPDF.h": /Contribute-to-SumatraPDF/g,
   "src/SumatraPDF.rc": /SumatraPDF\.exe\.manifest/g,
   "src/SumatraPDFWebDialog.cpp": /^SumatraPDF-web$/,
   "src/UpdateCheck.cpp": /^SumatraPDF\.exe$/,
-  "src/shared/AICodexBuild.cpp": /clientInfo\\":\{\\"name\\":\\"SumatraPDF\\"/g,
-  "src/shared/EmbeddedResources.cpp": /^SumatraPDF\.exe$/,
   "src/shared/GoogleLens.cpp": /SumatraPDF-Lens-%d\.html/g,
   "src/shared/HangDetector.cpp": /^SumatraPDF hang detector$/,
   "src/shared/HomePageCommon.cpp": /\(SumatraPDF v%s\)/g,
@@ -106,7 +102,7 @@ function* sources() {
     if (name.endsWith(".md")) yield manual + "/" + name;
   }
   for (const entry of readdirSync(join(root, "src"), { recursive: true, withFileTypes: true })) {
-    if (!entry.isFile() || (!/\.(cpp|h)$/.test(entry.name) && entry.name !== "SumatraPDF.rc")) continue;
+    if (!entry.isFile() || !/\.(cpp|h|rc)$/.test(entry.name)) continue;
     const file = relative(root, join(entry.parentPath, entry.name)).replaceAll("\\", "/");
     if (!/\/(tests|tools)\/|\/TestPlugin\.cpp$/.test(file)) yield file;
   }
@@ -123,8 +119,39 @@ function* references(file: string, src: string) {
   }
 }
 
+function checkLaunchers(errors: string[]) {
+  function check(file: string, pattern: RegExp, reason: string) {
+    const src = readFileSync(join(root, file), "utf8");
+    for (const m of src.matchAll(pattern)) {
+      const line = src.slice(0, m.index).split("\n").length;
+      errors.push(file + ":" + line + ": " + reason + " — " + m[0]);
+    }
+  }
+  for (const file of [
+    ".vscode/launch.json",
+    ".vscode/tasks.json",
+    "cmd/solok-build.ts",
+    "cmd/helper/solok-portable.ts",
+  ]) {
+    check(file, /\bSumatraPDF(?:-dll|-static)?\.(?:exe|pdb)\b/gi, "Use the SolokPDF build output");
+  }
+  check(".vscode/tasks.json", /\bSumatraPDF(?:-dll)?\.(?:slnx?|vcxproj)\b/gi, "Use cmd/solok-build.ts");
+
+  // A test must never terminate another reader instance, even with a computed executable name.
+  for (const entry of readdirSync(join(root, "tests"), { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith(".ts")) continue;
+    const file = relative(root, join(entry.parentPath, entry.name)).replaceAll("\\", "/");
+    check(
+      file,
+      /\bkillProcessesNamed\s*\(|\btaskkill\b[^\r\n]*\/im\b|\bStop-Process\s+-Name\b/gi,
+      "Stop only the process launched by the test",
+    );
+  }
+}
+
 export async function testit(): Promise<void> {
   const errors: string[] = [];
+  checkLaunchers(errors);
   for (const file of sources()) {
     const src = readFileSync(join(root, file), "utf8");
     if (!/SumatraPDF|sumatrapdfreader|bun\b/i.test(src)) continue;

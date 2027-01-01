@@ -1392,18 +1392,18 @@ const StructInfo gSettingsInfo = {
     "shortcuts.\0\0Your own color themes.\0\0saved groups of tabs\0\0Your screen's real resolution, to show documents "
     "at their physical size; 0 uses the one Windows reports.\0\0You're not expected to change those manually\0a "
     "whitespace separated list of passwords to try when opening a password protected document (passwords containing "
-    "spaces must be quoted)\0[ISO code](langs.html) of the current UI language\0SumatraPDF won't offer to update to "
-    "this version again\0default state of the window. 1 is normal, 2 is maximized, 3 is fullscreen, 4 is "
-    "minimized\0default position (x, y) and size (width, height) of the window\0position/size of the floating find "
-    "window (see SearchUIFloating)\0if true, the Annotations window shows the selected annotation's note under the "
+    "spaces must be quoted)\0[ISO code](langs.html) of the current UI language\0version to skip when checking for "
+    "updates\0default state of the window. 1 is normal, 2 is maximized, 3 is fullscreen, 4 is minimized\0default "
+    "position (x, y) and size (width, height) of the window\0position/size of the floating find window (see "
+    "SearchUIFloating)\0if true, the Annotations window shows the selected annotation's note under the "
     "list\0position/size of the in-app Help: Manual window\0history of opened files, most recently used first. A "
-    "closed file stays here until it drops off the list or the history is cleared\0windows and tabs still open when "
-    "SumatraPDF was last closed; reopened at startup if RestoreSession is true\0data required for reloading documents "
-    "after an auto-update\0data required to determine when SumatraPDF last checked for updates\0value required to "
-    "determine recency for the OpenCount value in FileStates\0position of the document properties window\0if true, "
-    "check once a day whether an update is available\0API key for SumatraPDF Web. Set from File / Link SumatraPDF Web. "
-    "Do not share the settings file.\0an empty value means the public SumatraPDF Web site. The dialog does not edit "
-    "it.\0\0Settings below are not recognized by the current version",
+    "closed file stays here until it drops off the list or the history is cleared\0windows and tabs open at the last "
+    "exit, reopened at startup if RestoreSession is true\0data required for reloading documents after an "
+    "auto-update\0data required to determine the last update check time\0value required to determine recency for the "
+    "OpenCount value in FileStates\0position of the document properties window\0if true, check once a day whether an "
+    "update is available\0API key for SumatraPDF Web. Set from File / Link SumatraPDF Web. Do not share the settings "
+    "file.\0an empty value means the public SumatraPDF Web site. The dialog does not edit it.\0\0Settings below are "
+    "not recognized by the current version",
     false};
 static_assert(dimof(gSettingsFields) == 200);
 static const FieldInfo gTheme_1_Fields[] = {

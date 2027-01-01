@@ -12,21 +12,18 @@
 import { existsSync, readFileSync } from "node:fs";
 import { ControlClient, ControlCommand } from "./control.ts";
 import { cmdId, runStandalone, tmpPath } from "./util.ts";
-import { killAndWait, killProcessesNamed, launchControlled, sendCommandSync } from "./win-automation.ts";
+import { killAndWait, launchControlled, sendCommandSync } from "./win-automation.ts";
 
 const MOBI = String.raw`C:\Users\kjk\OneDrive\!sumatra\1000.mobi`;
 const EPUB = String.raw`C:\Users\kjk\OneDrive\!sumatra\Dune - Frank Herbert.epub`;
 
-// whole-section hard timeout: kill the running SumatraPDF and fail loudly
-// rather than hang the session (see project memory gui-test-scripts-need-watchdog)
 const SECTION_TIMEOUT_MS = 120_000;
 
-async function withSectionWatchdog<T>(label: string, fn: () => Promise<T>): Promise<T> {
+async function withSectionWatchdog<T>(label: string, proc: Bun.Subprocess, fn: () => Promise<T>): Promise<T> {
   let timedOut = false;
   const timer = setTimeout(() => {
     timedOut = true;
-    console.error(`ad-hoc-chapters: ${label} exceeded ${SECTION_TIMEOUT_MS}ms, killing stray SumatraPDF`);
-    void killProcessesNamed("SumatraPDF.exe");
+    void killAndWait(proc);
   }, SECTION_TIMEOUT_MS);
   try {
     return await fn();
@@ -96,9 +93,9 @@ async function testMobi(): Promise<void> {
     return;
   }
 
-  await withSectionWatchdog("mobi", async () => {
-    const log = tmpPath("ad-hoc-chapters-mobi.log");
-    const { proc, client, frame } = await launchControlled(["-log-to-file", log, MOBI]);
+  const log = tmpPath("ad-hoc-chapters-mobi.log");
+  const { proc, client, frame } = await launchControlled(["-log-to-file", log, MOBI]);
+  await withSectionWatchdog("mobi", proc, async () => {
     try {
       await client.waitForRenderIdle();
 
@@ -251,9 +248,9 @@ async function testEpub(): Promise<void> {
     return;
   }
 
-  await withSectionWatchdog("epub", async () => {
-    const log = tmpPath("ad-hoc-chapters-epub.log");
-    const { proc, client, frame } = await launchControlled(["-log-to-file", log, EPUB]);
+  const log = tmpPath("ad-hoc-chapters-epub.log");
+  const { proc, client, frame } = await launchControlled(["-log-to-file", log, EPUB]);
+  await withSectionWatchdog("epub", proc, async () => {
     try {
       await client.waitForRenderIdle();
 
@@ -303,13 +300,8 @@ async function testEpub(): Promise<void> {
 }
 
 export async function testit(): Promise<void> {
-  await killProcessesNamed("SumatraPDF.exe");
-  try {
-    await testMobi();
-    await testEpub();
-  } finally {
-    await killProcessesNamed("SumatraPDF.exe");
-  }
+  await testMobi();
+  await testEpub();
 }
 
 if (import.meta.main) {

@@ -14,7 +14,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { runStandalone, SLOW_BUILD_FACTOR, tmpPath, SETTINGS_FILE } from "./util.ts";
 
-import { killAndWait, killProcessesNamed, launchControlled, takeStderr } from "./win-automation.ts";
+import { killAndWait, launchControlled, takeStderr } from "./win-automation.ts";
 import { sleep } from "./winapi.ts";
 
 const CHM = resolve("tests/issue-2737.chm");
@@ -58,7 +58,6 @@ ${tabState(MISSING_EPUB)}
 }
 
 export async function testit(): Promise<void> {
-  await killProcessesNamed("SumatraPDF.exe");
   seedSettings();
   const { proc, client } = await launchControlled(["-appdata", APPDATA], { saveSettings: true });
   try {
@@ -80,7 +79,6 @@ export async function testit(): Promise<void> {
       throw new Error(`restore-chm-missing-tab: exit code ${exitCode}, want 0`);
     }
   } finally {
-    await killProcessesNamed("SumatraPDF.exe");
     rmSync(APPDATA, { recursive: true, force: true });
   }
 }

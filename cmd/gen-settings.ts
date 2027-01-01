@@ -1665,7 +1665,7 @@ const globalPrefs: Field[] = [
     "Press Space in File Explorer to preview the selected file, like Quick Look on macOS.",
   )
     .docNote(
-      "Also works on the desktop. Esc or Space closes the preview; Left / Right open the previous / next file in the folder. Starts a small background helper at logon so it works even when SumatraPDF is not open.",
+      "Also works on the desktop. Esc or Space closes the preview; Left / Right open the previous / next file in the folder. A helper starts at logon so previews work even when the reader is closed.",
     )
     .ver("3.7"),
   field(
@@ -2086,7 +2086,7 @@ const globalPrefs: Field[] = [
   field("UiLanguage", Str, null, "ISO code of the current UI language").doc(
     "[ISO code](langs.html) of the current UI language",
   ),
-  field("VersionToSkip", Str, null, "SumatraPDF won't offer to update to this version again"),
+  field("VersionToSkip", Str, null, "version to skip when checking for updates"),
   field("WindowState", Int, 1, "default state of new windows (same as the last closed)").doc(
     "default state of the window. 1 is normal, 2 is maximized, " + "3 is fullscreen, 4 is minimized",
   ),
@@ -2118,7 +2118,7 @@ const globalPrefs: Field[] = [
   array(
     "SessionData",
     sessionData,
-    "windows and tabs still open when SumatraPDF was last closed; " + "reopened at startup if RestoreSession is true",
+    "windows and tabs open at the last exit, reopened at startup if RestoreSession is true",
   ).ver("3.1"),
 
   compactArray(
@@ -2133,7 +2133,7 @@ const globalPrefs: Field[] = [
     .doc("data required for reloading documents after an auto-update"),
   compactStruct("TimeOfLastUpdateCheck", fileTime, "timestamp of the last update check")
     .structName("FILETIME")
-    .doc("data required to determine when SumatraPDF last checked for updates"),
+    .doc("data required to determine the last update check time"),
 
   field("OpenCountWeek", Int, 0, 'week count since 2011-01-01 needed to "age" openCount values in file history').doc(
     "value required to determine recency for the OpenCount value in FileStates",
@@ -2335,7 +2335,7 @@ const globalPrefsLayout = [
   "OnlineServer",
 ];
 
-const globalPrefsStruct = struct("Settings", globalPrefs, "Preferences are persisted in SumatraPDF-settings.txt");
+const globalPrefsStruct = struct("Settings", globalPrefs, "Preferences saved in the settings file");
 
 const themes: Field[] = [array("Themes", theme, "color themes").ver("3.6")];
 const themesStruct = struct("Themes", themes, "for parsing themes");
