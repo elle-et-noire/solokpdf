@@ -152,7 +152,7 @@ static bool SaveConversation(AIChatTabState* chat) {
     Str path = AIChatSessionFileTemp(kChatStore, chat->conversationId, StrL(".json"));
     // Finish the list metadata before the potentially large API messages and events.
     Str data = fmt(
-        "{\"provider\":%d,\"used\":%d,\"title\":\"%s\",\"cwd\":\"%s\",\"archived\":%s,\"hasQuestion\":true,"
+        "{\"provider\":%d,\"used\":%lld,\"title\":\"%s\",\"cwd\":\"%s\",\"archived\":%s,\"hasQuestion\":true,"
         "\"session\":\"%s\",\"apiIdentity\":\"%s\",\"apiMessages\":\"%s\",\"apiHasPages\":%s,\"events\":[%s]}",
         chat->provider, chat->lastUsed, json::EscapeStrTemp(chat->sessionTitle), json::EscapeStrTemp(chat->workingDir),
         chat->archived ? StrL("true") : StrL("false"), json::EscapeStrTemp(chat->sessionId),
@@ -301,6 +301,44 @@ static AIChatTabState* ReadChatHistory(Str path, Str id, HistoryRead mode) {
     return ParseChatHistory(data, id, mode);
 }
 
+// Older builds saved only the low 32 bits of FILETIME. Estimate the start
+// from the final turn's local end time and elapsed seconds.
+static i64 LegacyChatTime(Str path, const DirIterEntry* entry, i64 used) {
+    i64 modified = (i64)FileTimeToU64(entry->modificationTime);
+    if (!used || entry->size <= 0) return modified;
+
+    // Keep history loading lazy even for large transcripts.
+    char buf[512];
+    int n = (int)std::min<i64>(entry->size, sizeof(buf));
+    auto h = file::OpenSharedRead(path);
+    if (h == file::kInvalidFileHandle) return modified;
+    bool ok = file::ReadAt(h, entry->size - n, buf, n);
+    file::Close(h);
+    if (!ok) return modified;
+
+    Str tail(buf, n), event;
+    if (!str::CutCharLast(tail, '{', &tail, &event)) return modified;
+    if (str::StartsWith(event, StrL("\"kind\":\"flush\""))) {
+        if (!str::CutCharLast(tail, '{', nullptr, &event)) return modified;
+    }
+    Str label;
+    uint elapsed, year, month, day, hour, minute, second;
+    Str rest = str::Parse(event, "\"kind\":\"turnStatus\",\"text\":\"%s\",\"details\":\"%u %4u-%2u-%2u %2u:%2u:%2u\"}",
+                          &label, &elapsed, &year, &month, &day, &hour, &minute, &second);
+    if (str::IsNull(rest)) return modified;
+
+    SYSTEMTIME local{(WORD)year, (WORD)month, 0, (WORD)day, (WORD)hour, (WORD)minute, (WORD)second, 0};
+    SYSTEMTIME utc{};
+    FILETIME end{};
+    if (!TzSpecificLocalTimeToSystemTime(nullptr, &local, &utc) || !SystemTimeToFileTime(&utc, &end)) return modified;
+
+    // Both fields round down to seconds. Restore subsecond order when the low bits agree.
+    constexpr i64 ticks = kFileTimeTicksPerSec;
+    i64 start = (i64)FileTimeToU64(end) - elapsed * ticks;
+    i64 delta = (i32)((u32)used - (u32)start);
+    return delta >= -ticks && delta <= ticks ? start + delta : start;
+}
+
 static void LoadConversations() {
     if (gChatConversationsLoaded || !HasPermission(Perm::DiskAccess)) return;
     ChatStartupSpan profile(StrL("history-read"));
@@ -314,8 +352,7 @@ static void LoadConversations() {
         if (len(path) == 0) continue;
         auto* chat = ReadChatHistory(path, id, HistoryRead::List);
         if (!chat) continue;
-        // files saved before "used" was stored
-        if (!chat->lastUsed) chat->lastUsed = (i64)FileTimeToU64(entry->modificationTime);
+        if (chat->lastUsed <= INT_MAX) chat->lastUsed = LegacyChatTime(path, entry, chat->lastUsed);
         VecAppend(gChatConversations, chat);
     }
 
@@ -338,7 +375,7 @@ static AIChatTabState* OpenChatHistory(AIChatTabState* entry) {
         delete chat;
         return nullptr;
     }
-    if (!chat->lastUsed) chat->lastUsed = entry->lastUsed;
+    if (chat->lastUsed <= INT_MAX) chat->lastUsed = entry->lastUsed;
     gChatConversations[index] = chat;
     for (auto* win : gWindows) {
         for (auto*& listed : win->aiChatSessions) {
