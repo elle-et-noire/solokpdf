@@ -24,8 +24,8 @@ The release wrapper creates `out/SolokPDF-experimental-x64.zip`. Recorded build
 and test results are in [history](https://github.com/elle-et-noire/solokpdf/blob/9410699ed8a24b24917bcc289a315586fcb7f290/docs/solokpdf/history.md).
 
 For local test builds, `bun cmd/solok-build.ts -quick` updates
-`out/dbg64/SumatraPDF.exe` and `pdfium.dll` without staging the portable folder.
-For ASan, `bun cmd/solok-build.ts -asan` builds `SumatraPDF-static.exe` and
+`out/dbg64/SolokPDF.exe` and `pdfium.dll` without staging the portable folder.
+For ASan, `bun cmd/solok-build.ts -asan` builds `SolokPDF.exe` and
 stages PDFium and the ASan runtime in `out/dbg64_asan/`; see the
 [ASan test procedure](docs/solokpdf/testing.md#asan-builds).
 Run app-launching tests through the [hidden-desktop runner](docs/solokpdf/testing.md).

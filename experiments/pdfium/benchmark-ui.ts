@@ -44,7 +44,7 @@ const results: unknown[] = [];
 const hiddenPdbs: [string, string][] = [];
 try {
   for (const file of new Set([
-    release ? "out/rel64/SumatraPDF.pdb" : "out/dbg64/SumatraPDF.pdb",
+    release ? "out/rel64/SolokPDF.pdb" : "out/dbg64/SolokPDF.pdb",
     ...variants.map((variant) => variant.exe.replace(/\.exe$/i, ".pdb")),
   ])) {
     const source = resolve(file);

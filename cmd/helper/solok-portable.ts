@@ -139,7 +139,7 @@ export function writeInstallerNotices(pdfium: string): void {
 
 export async function packageSolokPdf(out: string, pdfium: string, portable: string, zip: string): Promise<void> {
   const files = new Map<string, string>([
-    ["SolokPDF.exe", join(out, "SumatraPDF.exe")],
+    ["SolokPDF.exe", join(out, "SolokPDF.exe")],
     ["libsumatrapdf.dll", join(out, "libsumatrapdf.dll")],
     ["sumatrapdf-tool.exe", join(out, "sumatrapdf-tool.exe")],
     ["pdfium.dll", join(out, "pdfium.dll")],
@@ -152,7 +152,7 @@ export async function packageSolokPdf(out: string, pdfium: string, portable: str
 
   const readme = await portableReadme();
   mkdirSync(portable, { recursive: true });
-  const pdb = join(out, "SumatraPDF.pdb");
+  const pdb = join(out, "SolokPDF.pdb");
   const hasPdb = existsSync(pdb);
   const entries = [...files.keys(), "README.txt"].map((path) => path.replaceAll("\\", "/"));
   const stageFiles = new Set(entries);

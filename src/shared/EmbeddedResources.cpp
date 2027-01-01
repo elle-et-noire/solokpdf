@@ -46,22 +46,19 @@ static bool gEmbeddedTried = false;
 static Mutex gEmbeddedMutex;
 
 #if OS_WIN
-// PdfPreview.dll, PdfFilter.dll and sumatrapdf-tool.exe carry no archive of
-// their own: they read the one in SumatraPDF.exe installed next to them.
+// Shell extensions and the command-line tool read their app's archive.
 static HMODULE GetArchiveModule() {
     HMODULE self = (HMODULE)&__ImageBase;
     if (FindResourceW(self, MAKEINTRESOURCEW(IDR_EMBEDDED_PAK), RT_RCDATA)) {
         return self;
     }
+#if defined(SOLOKPDF_PDFIUM) || defined(SOLOKPDF_SHELL)
+    TempStr path = GetPathInExeDirTemp(StrL("SolokPDF.exe"));
+#else
     TempStr path = GetPathInExeDirTemp(StrL("SumatraPDF.exe"));
-    WStr wpath = ToWStrTemp(path);
-    HMODULE module = LoadLibraryExW(wpath.s, nullptr, LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_IMAGE_RESOURCE);
-    if (!module) {
-        path = GetPathInExeDirTemp(StrL("SolokPDF.exe"));
-        module = LoadLibraryExW(CWStrTemp(ToWStrTemp(path)), nullptr,
-                                LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_IMAGE_RESOURCE);
-    }
-    return module;
+#endif
+    return LoadLibraryExW(CWStrTemp(ToWStrTemp(path)), nullptr,
+                          LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_IMAGE_RESOURCE);
 }
 #endif
 

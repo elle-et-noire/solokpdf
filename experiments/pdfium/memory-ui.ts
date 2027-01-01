@@ -132,7 +132,7 @@ function save(): void {
 }
 try {
   for (const file of new Set([
-    resolve("out/rel64/SumatraPDF.pdb"),
+    resolve("out/rel64/SolokPDF.pdb"),
     ...variants.map((v) => v.exe.replace(/\.exe$/i, ".pdb")),
   ])) {
     if (!file.startsWith(resolve("out") + "\\")) throw new Error("PDB outside workspace output");

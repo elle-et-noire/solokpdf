@@ -76,12 +76,13 @@ function exeFromArgv(argv: string[]): string {
 // debug ASan build (out/dbg64_asan/SumatraPDF-static.exe), which is the same app
 // plus ASan. Both are read at import time, before any test runs.
 export const EXE_FROM_ARGV = exeFromArgv(process.argv);
+const solokDebug = !!process.env.SOLOKPDF_HIDDEN_DESKTOP && !EXE_FROM_ARGV && !process.env.SUMATRA_TEST_EXE;
 const SOURCE_EXE =
   EXE_FROM_ARGV ||
   (IS_MAC ? join(ROOT, "out", "mac", "dbg-asan", "SumatraPDF") : "") ||
   (USE_NG ? join(ROOT, "out", "win", "dbg", "SumatraPDF.exe") : "") ||
   process.env.SUMATRA_TEST_EXE ||
-  join(ROOT, "out", "dbg64", "SumatraPDF.exe");
+  join(ROOT, "out", "dbg64", solokDebug ? "SolokPDF.exe" : "SumatraPDF.exe");
 
 // A SolokPDF build (any file name) reads SolokPDF-settings.txt, not SumatraPDF's.
 function appNameFor(exe: string): string {
@@ -91,7 +92,7 @@ function appNameFor(exe: string): string {
   return /^solokpdf$/i.test(product) ? "SolokPDF" : "SumatraPDF";
 }
 
-export const APP_NAME = appNameFor(SOURCE_EXE);
+export const APP_NAME = solokDebug ? "SolokPDF" : appNameFor(SOURCE_EXE);
 export const SETTINGS_FILE = `${APP_NAME}-settings.txt`;
 
 // Keep the executable and its portable settings file in a fresh directory for
@@ -980,14 +981,14 @@ export async function runSuiteMain(testit: (opts: SuiteOptions) => Promise<void>
 // -ng builds the ng Windows app and its test_util target.
 // macOS builds the ng debug ASan app.
 export function buildApp(opts?: { silent?: boolean }): void {
-  const script = USE_NG ? "ng-build.ts" : "build.ts";
+  const script = solokDebug ? "solok-build.ts" : USE_NG ? "ng-build.ts" : "build.ts";
   const args = IS_MAC
     ? ["-dbg", "-asan", "SumatraPDF", "test_util"]
     : USE_NG
       ? ["-dbg", "SumatraPDF", "test_util"]
-      : ["-dbg"];
+      : [solokDebug ? "-quick" : "-dbg"];
   if (!opts?.silent) {
-    console.log(`• building ${IS_WIN ? "SumatraPDF.exe" : "SumatraPDF"} (cmd/${script}) ...`);
+    console.log(`• building ${basename(SOURCE_EXE)} (cmd/${script}) ...`);
   }
   const p = Bun.spawnSync({
     cmd: ["bun", join(ROOT, "cmd", script), ...args],

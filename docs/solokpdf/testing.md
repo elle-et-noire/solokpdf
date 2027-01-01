@@ -50,11 +50,11 @@ runner through the hidden desktop locally.
 
 ### Choose a Debug build
 
-| What to check                                        | Build                                                                 |
-| ---------------------------------------------------- | --------------------------------------------------------------------- |
-| App code and the pinned PDFium runtime               | `bun cmd/solok-build.ts -quick`, then test `out/dbg64/SumatraPDF.exe` |
-| Embedded manual, PDF examples or other staged assets | `bun cmd/solok-build.ts -dbg`, then check the asset in the app        |
-| Portable folder or ZIP                               | `bun cmd/solok-build.ts -dbg`, then use the ZIP smoke test below      |
+| What to check                                        | Build                                                               |
+| ---------------------------------------------------- | ------------------------------------------------------------------- |
+| App code and the pinned PDFium runtime               | `bun cmd/solok-build.ts -quick`, then test `out/dbg64/SolokPDF.exe` |
+| Embedded manual, PDF examples or other staged assets | `bun cmd/solok-build.ts -dbg`, then check the asset in the app      |
+| Portable folder or ZIP                               | `bun cmd/solok-build.ts -dbg`, then use the ZIP smoke test below    |
 
 Quick calls MSBuild directly. Its prebuild can pack existing staged files.
 Normal Debug runs asset generation first, then stages the portable folder and
@@ -565,7 +565,7 @@ edits or direct MSBuild workaround are needed.
 ```powershell
 . ./tools/solokpdf/env.ps1
 bun cmd/solok-build.ts -asan
-$env:SUMATRA_TEST_EXE = Join-Path $PWD 'out/dbg64_asan/SumatraPDF-static.exe'
+$env:SUMATRA_TEST_EXE = Join-Path $PWD 'out/dbg64_asan/SolokPDF.exe'
 $env:ASAN_OPTIONS = 'windows_hook_legacy_allocators=0:suppressions="' + (Join-Path $PWD 'asan.supp') + '"'
 bun tools/solokpdf/run-hidden.ts -- bun tests/ad-hoc-tree-lifetime.ts --no-build
 ```

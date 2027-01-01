@@ -25,7 +25,7 @@ async function testRestaging(work: string): Promise<void> {
   const portable = join(work, "loose");
   const zip = join(work, "restaged.zip");
   mkdirSync(out);
-  for (const name of ["SumatraPDF.exe", "libsumatrapdf.dll", "sumatrapdf-tool.exe", "pdfium.dll", "SumatraPDF.pdb"]) {
+  for (const name of ["SolokPDF.exe", "libsumatrapdf.dll", "sumatrapdf-tool.exe", "pdfium.dll", "SolokPDF.pdb"]) {
     writeFileSync(join(out, name), name);
   }
   mkdirSync(join(pdfium, "licenses", "sub"), { recursive: true });
@@ -40,7 +40,7 @@ async function testRestaging(work: string): Promise<void> {
   for (const name of userFiles) writeFileSync(join(portable, name), name);
   rmSync(join(pdfium, "licenses/sub/old.txt"));
   writeFileSync(join(pdfium, "licenses/sub/new.txt"), "new notice");
-  rmSync(join(out, "SumatraPDF.pdb"));
+  rmSync(join(out, "SolokPDF.pdb"));
 
   await packageSolokPdf(out, pdfium, portable, zip);
   assert(!existsSync(join(portable, "licenses/pdfium/sub/old.txt")), "retired notice remained in loose output");

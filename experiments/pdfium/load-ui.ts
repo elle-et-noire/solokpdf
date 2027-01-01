@@ -310,7 +310,7 @@ async function main() {
   const hidden: [string, string][] = [];
   try {
     for (const p of new Set([
-      resolve("out/rel64/SumatraPDF.pdb"),
+      resolve("out/rel64/SolokPDF.pdb"),
       ...variants.map((v) => v.exe.replace(/\.exe$/i, ".pdb")),
     ])) {
       const dst = p + ".load-hidden";

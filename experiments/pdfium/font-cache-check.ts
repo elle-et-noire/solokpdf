@@ -1,5 +1,5 @@
 // System font cache gate: app-rendered pages must match with the cache off, cold and warm.
-// Usage: bun experiments/pdfium/font-cache-check.ts [--exe out/rel64/SumatraPDF.exe] [--runs 3]
+// Usage: bun experiments/pdfium/font-cache-check.ts [--exe out/rel64/SolokPDF.exe] [--runs 3]
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -10,7 +10,7 @@ const opt = (name: string, def: string) => {
   const i = args.indexOf(name);
   return i >= 0 ? args[i + 1]! : def;
 };
-const exe = resolve(opt("--exe", "out/rel64/SumatraPDF.exe"));
+const exe = resolve(opt("--exe", "out/rel64/SolokPDF.exe"));
 const runs = Number(opt("--runs", "3"));
 const out = resolve("out/solok-font-cache");
 const inputs = [

@@ -198,7 +198,8 @@ async function buildWindows(config: Config, win32: boolean, clean: boolean, ninj
     const { msbuildPath } = detectVisualStudio2026();
     await buildApp(msbuildPath, configName, platform, "SumatraPDF");
   }
-  printBinaries(outDir, new Set(["SumatraPDF.exe"]));
+  const exe = process.env.SUMATRA_SLN && !ninja ? "SolokPDF.exe" : "SumatraPDF.exe";
+  printBinaries(outDir, new Set([exe]));
 }
 
 async function buildNinja(targets: string[]): Promise<void> {
@@ -209,13 +210,7 @@ async function buildNinja(targets: string[]): Promise<void> {
 
 function printBinaries(dir: string, targets: Set<string>): void {
   const paths: string[] = [];
-  const dynamicFiles = new Set([
-    "SumatraPDF.exe",
-    "libsumatrapdf.dll",
-    "PdfFilter.dll",
-    "PdfPreview.dll",
-    "sumatrapdf-tool.exe",
-  ]);
+  const dynamicFiles = new Set(["libsumatrapdf.dll", "PdfFilter.dll", "PdfPreview.dll", "sumatrapdf-tool.exe"]);
   const walk = (path: string): void => {
     for (const entry of readdirSync(path, { withFileTypes: true })) {
       const entryPath = join(path, entry.name);
@@ -224,7 +219,7 @@ function printBinaries(dir: string, targets: Set<string>): void {
         continue;
       }
       const relPath = relative(dir, entryPath).replaceAll("\\", "/");
-      const isDynamic = targets.has("SumatraPDF.exe") && dynamicFiles.has(relPath);
+      const isDynamic = (targets.has("SumatraPDF.exe") || targets.has("SolokPDF.exe")) && dynamicFiles.has(relPath);
       if (entry.isFile() && (targets.has(entry.name) || isDynamic)) {
         paths.push(entryPath);
       }
@@ -241,7 +236,8 @@ function printBinaries(dir: string, targets: Set<string>): void {
 async function buildWindowsAsan(config: Config, clean: boolean, ninja: boolean): Promise<void> {
   const configName = config === "release" ? "Release" : "Debug";
   const outDir = join("out", config === "release" ? "rel64_asan" : "dbg64_asan");
-  console.log(`${configName} ASan build (SumatraPDF-static.exe, x64_asan)`);
+  const exe = process.env.SUMATRA_SLN && !ninja ? "SolokPDF.exe" : "SumatraPDF-static.exe";
+  console.log(`${configName} ASan build (${exe}, x64_asan)`);
   if (clean) clearDirPreserveSettings(outDir);
   const toolsDir = process.env.SUMATRA_ASAN_TOOLS;
   if (toolsDir && ninja) throw new Error("SUMATRA_ASAN_TOOLS requires the MSBuild ASan build");
@@ -260,9 +256,9 @@ async function buildWindowsAsan(config: Config, clean: boolean, ninja: boolean):
       `/m:${asanBuildJobs}`,
     ]);
   }
-  printBinaries(outDir, new Set(["SumatraPDF-static.exe"]));
+  printBinaries(outDir, new Set([exe]));
   copyFileSync(asanDll, join(outDir, asanDllName));
-  console.log(`exe: ${join(outDir, "SumatraPDF-static.exe")}`);
+  console.log(`exe: ${join(outDir, exe)}`);
 }
 
 async function buildAll(clean: boolean, ninja: boolean): Promise<void> {

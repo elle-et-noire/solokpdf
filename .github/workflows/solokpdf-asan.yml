@@ -24,7 +24,7 @@ jobs:
     runs-on: windows-2025-vs2026
     timeout-minutes: 120
     env:
-      SUMATRA_TEST_EXE: ${{ github.workspace }}\out\dbg64_asan\SumatraPDF-static.exe
+      SUMATRA_TEST_EXE: ${{ github.workspace }}\out\dbg64_asan\SolokPDF.exe
       ASAN_OPTIONS: 'windows_hook_legacy_allocators=0:suppressions="${{ github.workspace }}\asan.supp"'
     steps:
       - uses: actions/checkout@v5

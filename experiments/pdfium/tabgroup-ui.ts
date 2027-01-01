@@ -382,7 +382,7 @@ function compare(a: any, b: any) {
 const hidden: [string, string][] = [];
 try {
   for (const pdb of new Set([
-    resolve("out/rel64/SumatraPDF.pdb"),
+    resolve("out/rel64/SolokPDF.pdb"),
     ...variants.map((v) => v.exe.replace(/\.exe$/i, ".pdb")),
   ])) {
     if (!pdb.startsWith(resolve("out") + "\\")) throw new Error("PDB outside output");

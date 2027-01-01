@@ -331,7 +331,7 @@ async function main() {
 
   const hidden: [string, string][] = [];
   try {
-    for (const path of new Set([resolve("out/rel64/SumatraPDF.pdb"), exe.replace(/\.exe$/i, ".pdb")])) {
+    for (const path of new Set([resolve("out/rel64/SolokPDF.pdb"), exe.replace(/\.exe$/i, ".pdb")])) {
       const dest = path + ".direct-startup-hidden";
       if (!path.startsWith(resolve("out") + "\\") || existsSync(dest)) throw new Error("PDB guard");
       if (existsSync(path)) {

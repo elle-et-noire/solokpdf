@@ -122,7 +122,8 @@ async function buildUpstream(kind: BuildKind, { platform, target, outDir }: Unit
 async function main() {
   const { kind, solok } = parseArgs();
   const config = configFor(kind);
-  const { exeName, outDir, logName } = config;
+  const { outDir, logName } = config;
+  const exeName = solok || process.env.SUMATRA_SLN ? "SolokPDF.exe" : config.exeName;
   if (solok) {
     if (kind === "dbg32") throw new Error("SolokPDF pins an x64 PDFium build. Use -dbg or -asan with -solok.");
     if (!process.env.SOLOKPDF_HIDDEN_DESKTOP) {

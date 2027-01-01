@@ -57,11 +57,9 @@ export async function captureStartupFailure(pid: number, pipe: string, dir: stri
       result += `\ncopy executable: ${error}`;
     }
   }
-  for (const name of process.env.GITHUB_ACTIONS ? ["SumatraPDF.pdb", "libsumatrapdf.pdb"] : []) {
-    let src = join(ROOT, "out", "dbg64", name);
-    if (!existsSync(src) && name === "SumatraPDF.pdb") {
-      src = join(dirname(EXE), basename(EXE).replace(/\.exe$/i, ".pdb"));
-    }
+  const appPdb = basename(EXE).replace(/\.exe$/i, ".pdb");
+  for (const name of process.env.GITHUB_ACTIONS ? [appPdb, "libsumatrapdf.pdb"] : []) {
+    const src = name === appPdb ? join(dirname(EXE), name) : join(ROOT, "out", "dbg64", name);
     if (existsSync(src)) {
       try {
         copyFileSync(src, join(dir, name));

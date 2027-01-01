@@ -74,7 +74,7 @@ const save = () =>
   );
 const hidden: [string, string][] = [];
 try {
-  for (const pdb of new Set([resolve("out/rel64/SumatraPDF.pdb"), exe.replace(/\.exe$/i, ".pdb")])) {
+  for (const pdb of new Set([resolve("out/rel64/SolokPDF.pdb"), exe.replace(/\.exe$/i, ".pdb")])) {
     if (!pdb.startsWith(resolve("out") + "\\")) throw new Error("PDB outside output directory");
     const dest = pdb + ".ownership-hidden";
     if (existsSync(dest)) throw new Error(`Restore interrupted PDB: ${dest}`);

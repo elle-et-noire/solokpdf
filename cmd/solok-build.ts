@@ -27,7 +27,7 @@ if (config === "-quick") {
   const sln = join("vs2026", "SumatraPDF.slnx");
   await runLogged(msbuildPath, [sln, "/t:SumatraPDF", "/p:Configuration=Debug;Platform=x64", "/m"]);
   copyFileSync(join(pdfium, "bin/pdfium.dll"), join("out", "dbg64", "pdfium.dll"));
-  console.log("SolokPDF quick build: out/dbg64/SumatraPDF.exe");
+  console.log("SolokPDF quick build: out/dbg64/SolokPDF.exe");
   process.exit(0);
 }
 console.log(`> bun cmd/build.ts ${config}`);
@@ -39,7 +39,7 @@ if ((await build.exited) !== 0) throw new Error("cmd/build.ts failed");
 const out = join("out", config === "-asan" ? "dbg64_asan" : config === "-rel" ? "rel64" : "dbg64");
 copyFileSync(join(pdfium, "bin/pdfium.dll"), join(out, "pdfium.dll"));
 if (config === "-asan") {
-  console.log(`SolokPDF ASan build: ${out}/SumatraPDF-static.exe. Use -for-testing for ad-hoc launches.`);
+  console.log(`SolokPDF ASan build: ${out}/SolokPDF.exe. Use -for-testing for ad-hoc launches.`);
   process.exit(0);
 }
 

@@ -1168,6 +1168,7 @@ workspace "SumatraPDF"
 ---- executables
 
   project "test_engines"
+    if _OPTIONS["with-pdfium"] then defines { "SOLOKPDF_SHELL" } end
     static_app_objdir()
     static_linker_intermediates()
     kind "ConsoleApp"
@@ -1295,6 +1296,7 @@ workspace "SumatraPDF"
   -- links libsumatrapdf.dll for everything, so the exe itself is tiny. It's embedded
   -- in SumatraPDF.exe's IDR_EMBEDDED_PAK (see the embedded.lzsa prebuild).
   project "sumatrapdf-tool"
+    if _OPTIONS["with-pdfium"] then defines { "SOLOKPDF_SHELL" } end
     build_defines()
     dll_app_objdir()
     dll_linker_intermediates()
@@ -1378,6 +1380,12 @@ workspace "SumatraPDF"
 
   -- a single static executable
   project "SumatraPDF-static"
+    if _OPTIONS["with-pdfium"] then
+      targetname "SolokPDF-static"
+      filter "platforms:x64_asan"
+        targetname "SolokPDF"
+      filter {}
+    end
     build_defines()
     static_app_objdir()
     static_linker_intermediates()
@@ -1483,6 +1491,13 @@ workspace "SumatraPDF"
 
   -- a dll version where most functionality is in libsumatrapdf.dll
   project "SumatraPDF"
+    if _OPTIONS["with-pdfium"] then
+      targetname "SolokPDF"
+      -- ASan ships the static target in the same output directory.
+      filter "platforms:x64_asan"
+        targetname "SolokPDF-dll"
+      filter {}
+    end
     build_defines()
     dll_app_objdir()
     dll_linker_intermediates()
