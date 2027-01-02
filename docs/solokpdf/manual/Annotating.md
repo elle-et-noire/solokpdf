@@ -36,6 +36,7 @@ Click the arrow next to Highlighter to open **Annotation Tools**. The tool you c
 - Over a link, a click goes to the annotation; `Ctrl` + click follows the link.
 - `Esc` deselects. With one selected, a click elsewhere only deselects.
 - Right-click an annotation to edit its comment, change its color or attach its text to AI Chat when available.
+- Right-click a text markup and choose **Change Type** to switch between **Highlight**, **Underline**, **Squiggly** and **Strike Out**. The check mark shows the current type. The text range, color, comment, author and creation date stay the same.
 - Delete the selected annotation with `Ctrl + Delete`, the annotation toolbar's Delete or the context menu.
 - `Ctrl + X` cuts an annotation; the context menu also copies it.
 

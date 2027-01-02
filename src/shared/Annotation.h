@@ -228,6 +228,7 @@ bool AnnotationIsLiveForEdit(Annotation*);
 void DeleteAnnotation(Annotation*);
 bool AnnotationCanBeMoved(AnnotationType);
 bool AnnotationIsTextMarkup(AnnotationType);
+bool SetTextMarkupType(Annotation*, AnnotationType);
 bool AnnotationCanBeResized(AnnotationType);
 bool AnnotationCanBeCopied(AnnotationType);
 bool AnnotationSupportsColor(AnnotationType);

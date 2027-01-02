@@ -33,6 +33,7 @@
 #include "Theme.h"
 #include "Annotation.h"
 #include "AnnotEditToolbar.h"
+#include "AnnotEditToolbarCommon.h"
 #include "AnnotFilterToolbar.h"
 #include "AnnotTextPopup.h"
 #include "SumatraConfig.h"
@@ -332,7 +333,11 @@ enum CanvasMenuAction {
     kCanvasAttachAnnotation,
     kCanvasCopyPageLink = 8,
     kCanvasCopySelectionLink = 16,
+    kCanvasMarkupFirst,
 };
+
+static constexpr AnnotationType kMarkupTypes[] = {AnnotationType::Highlight, AnnotationType::Underline,
+                                                  AnnotationType::Squiggly, AnnotationType::StrikeOut};
 
 enum HomeMenuAction {
     kHomeOpenNewTab = 1,
@@ -902,7 +907,16 @@ static void AddCanvasTarget(HMENU popup, IPageElement* elem, BuildMenuCtx* ctx) 
         Annotation* annot = ctx->annotationUnderCursor;
         InsertMenuW(popup, pos++, MF_BYPOSITION | MF_STRING, kCanvasEditComment, CWStrTemp(Tr("Edit Comment")));
         if (AnnotationSupportsColor(Type(annot)) || Type(annot) == AnnotationType::FreeText) {
-            InsertMenuW(popup, pos, MF_BYPOSITION | MF_STRING, kCanvasEditColor, CWStrTemp(Tr("Change Color...")));
+            InsertMenuW(popup, pos++, MF_BYPOSITION | MF_STRING, kCanvasEditColor, CWStrTemp(Tr("Change Color...")));
+        }
+        if (AnnotationIsTextMarkup(Type(annot))) {
+            HMENU types = CreatePopupMenu();
+            for (int i = 0; i < dimofi(kMarkupTypes); i++) {
+                AnnotationType type = kMarkupTypes[i];
+                UINT flags = MF_STRING | (type == Type(annot) ? MF_CHECKED : MF_UNCHECKED);
+                AppendMenuW(types, flags, kCanvasMarkupFirst + i, CWStrTemp(AnnotationReadableNameTemp(type)));
+            }
+            InsertMenuW(popup, pos, MF_BYPOSITION | MF_POPUP, (UINT_PTR)types, CWStrTemp(Tr("Change Type")));
         }
         if (AnnotationExcerptTemp(ctx->tab, annot)) {
             int last = GetMenuItemCount(popup);
@@ -2190,6 +2204,13 @@ void OnWindowContextMenu(MainWindow* win, int x, int y, CanvasMenuInput input) {
     }
 
 #ifdef SOLOKPDF_PDFIUM
+    if (cmdId >= kCanvasMarkupFirst && cmdId < kCanvasMarkupFirst + dimofi(kMarkupTypes)) {
+        Annotation* annot = ResolveAnnotationTarget(engine, annotTarget);
+        if (SetTextMarkupType(annot, kMarkupTypes[cmdId - kCanvasMarkupFirst])) {
+            AnnotChanged(tab);
+        }
+        return;
+    }
     switch (cmdId) {
         case kCanvasOpenLink:
         case kCanvasFollowLink:

@@ -241,6 +241,8 @@ Debug and prerelease builds also show Debug.
   near the bottom of the document gives the keys to finish or cancel.
   Shape tools are available under
   **Tools → Annotations → Shapes**.
+- Right-click a text markup and choose **Change Type** to switch between
+  highlight, underline, squiggly and strike-out in one undoable edit.
 - A click on an annotation selects it; a drag that starts on a highlight,
   underline, squiggly or strike-out selects text instead. Shapes, notes,
   stamps and ink are selected and moved by a drag. Over a link, the click

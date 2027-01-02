@@ -233,6 +233,7 @@ EXPORTS
 	pdf_dict_get_inheritable
 	pdf_dict_get_int
 	pdf_dict_put_int
+	pdf_dict_put_name
 	pdf_dict_put_dict
 	pdf_dict_put_array
 	pdf_dict_put_rect
@@ -1136,6 +1137,8 @@ EXPORTS
 	pdf_bound_annot
 
 	pdf_annot_type
+	pdf_string_from_annot_type
+	pdf_dirty_annot
 
 	pdf_annot_has_author
 
@@ -1492,6 +1495,7 @@ EXPORTS
 	pdf_array_put
 
 	pdf_array_push
+	pdf_array_push_real
 
 	pdf_array_push_drop
 

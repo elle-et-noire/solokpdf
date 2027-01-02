@@ -1147,6 +1147,27 @@ bool AnnotationIsTextMarkup(AnnotationType tp) {
     }
 }
 
+bool SetTextMarkupType(Annotation* annot, AnnotationType type) {
+    if (!AnnotationIsTextMarkup(Type(annot)) || !AnnotationIsTextMarkup(type) || Type(annot) == type) {
+        return false;
+    }
+    return UpdateAnnotIf(annot, [annot, type](fz_context* ctx, pdf_annot* a) {
+        pdf_obj* obj = pdf_annot_obj(ctx, a);
+        // Preserve the original text area when only /Rect was supplied. Each appearance has different margins.
+        if (!pdf_annot_quad_point_count(ctx, a)) {
+            fz_rect r = pdf_dict_get_rect(ctx, obj, PDF_NAME(Rect));
+            if (fz_is_empty_rect(r)) return false;
+            float points[] = {r.x0, r.y1, r.x1, r.y1, r.x0, r.y0, r.x1, r.y0};
+            pdf_obj* quads = pdf_dict_put_array(ctx, obj, PDF_NAME(QuadPoints), dimofi(points));
+            for (float v : points) pdf_array_push_real(ctx, quads, v);
+        }
+        pdf_dict_put_name(ctx, obj, PDF_NAME(Subtype), pdf_string_from_annot_type(ctx, (enum pdf_annot_type)type));
+        annot->type = type;
+        pdf_dirty_annot(ctx, a);
+        return true;
+    });
+}
+
 // return true if color changed
 bool SetColor(Annotation* annot, PdfColor c) {
     return UpdateAnnotIf(annot, [annot, c](fz_context* ctx, pdf_annot* a) {
