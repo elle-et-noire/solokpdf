@@ -79,10 +79,11 @@ Debug and prerelease builds also show Debug.
   (mirrored for right-to-left UI). Upstream used the top-left, bottom-left or
   bottom-right corner per kind. Progress and status bars stay along the
   bottom edge.
-- A conversation without a sent question shows in the drop-down only while
-  a panel shows it, as "New conversation", and is not saved. Leaving it
-  discards it with its PDFs; its input text and images go to the next new
-  conversation. **New conversation** on it keeps it.
+- The **+** beside the conversation title starts a new conversation.
+  The list contains only conversations. The folder and archive buttons
+  beside the provider filter the list. Unsent drafts have no history entry.
+  Leaving a draft discards its PDFs and keeps its text and images for the
+  next new conversation.
 - **+** below the input adds an open PDF to the next question. Each PDF gets
   one row above the input: its name, then icon toggles for **Path** (link),
   **Page no.** (#), **Text** and **Image**, and **×** to remove it. A toggle

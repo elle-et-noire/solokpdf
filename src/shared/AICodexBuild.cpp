@@ -967,7 +967,7 @@ static TempStr CodexSessionDateTemp(const FILETIME& ft) {
     FILETIME local;
     SYSTEMTIME time;
     if (!FileTimeToLocalFileTime(&ft, &local) || !FileTimeToSystemTime(&local, &time)) {
-        return StrL("Session date unavailable");
+        return StrL("Conversation date unavailable");
     }
     return fmt("%04d-%02d-%02d %02d:%02d", time.wYear, time.wMonth, time.wDay, time.wHour, time.wMinute);
 }

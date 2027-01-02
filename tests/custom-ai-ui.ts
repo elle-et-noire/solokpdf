@@ -12,6 +12,7 @@ import {
   clickChatPdfOption,
   openChatDetails,
   selectChatSession,
+  sessionCombo,
   toggleChatPdfOption,
 } from "./ai-chat-ui.ts";
 import { ControlClient, ControlCommand, withControlledSumatra } from "./control.ts";
@@ -207,12 +208,7 @@ export async function testit(): Promise<void> {
         const input = await pollUntil(() => chatInput(frame), Boolean, { error: "Custom AI input did not appear" });
         assert.ok(!existsSync(detailsLog), "Expired diagnostic file was retained on startup");
         const panel = getParentWindow(input);
-        let session = 0;
-        enumChildWindows(panel, (hwnd) => {
-          if (!session && getClassName(hwnd) === "ComboBox") session = hwnd;
-          return true;
-        });
-        if (!session) throw new Error("Missing Custom AI session controls");
+        const session = sessionCombo(panel);
         const tabs = await client.selectTab();
         const otherTab = tabs.idx === 0 ? 1 : 0;
         const later = async (count: number) =>
@@ -260,20 +256,20 @@ export async function testit(): Promise<void> {
         }
         sendText(input, "draft for first conversation");
         const firstTitle = chatSessions(panel).selected;
-        chooseCombo(panel, session, 0);
+        await clickChatButton(client, panel, "new-conversation");
         assert.equal(getControlText(input), "");
         sendMessage(input, WM_KEYDOWN, VK_UP, 0);
         assert.equal(getControlText(input), "");
         sendText(input, "draft for a new conversation");
         // The new session uses the PDF's folder. The first one has its own.
-        selectChatSession(panel, "Show All Folders");
+        await clickChatButton(client, panel, "all-folders");
         selectChatSession(panel, firstTitle);
         assert.equal(getControlText(input), "draft for first conversation");
         sendText(input, "");
         sendMessage(input, WM_KEYDOWN, VK_UP, 0);
         assert.equal(getControlText(input), "second message");
         // leaving the unsent conversation dropped it; the next new one gets its draft
-        chooseCombo(panel, session, 0);
+        await clickChatButton(client, panel, "new-conversation");
         assert.equal(getControlText(input), "draft for a new conversation");
         await send("new session", 3);
         await idle();
@@ -319,7 +315,7 @@ export async function testit(): Promise<void> {
         await idle();
         assert.equal(requests[6]!.messages.at(-1)!.content, "follow up without a new attachment");
         assert.match(requests[6]!.messages.at(-3)!.content, /PDF context from SolokPDF/);
-        chooseCombo(panel, session, 0);
+        await clickChatButton(client, panel, "new-conversation");
         await send("fresh without history", 8);
         await idle();
         assert.deepEqual(requests[7]!.messages, [{ role: "user", content: "fresh without history" }]);
@@ -333,17 +329,17 @@ export async function testit(): Promise<void> {
         sendText(input, "draft in the other tab");
         await client.selectTab(tabs.idx);
         assert.equal(getControlText(input), "draft in the other tab");
-        chooseCombo(panel, session, 0);
+        await clickChatButton(client, panel, "new-conversation");
         sendText(input, "check Send button");
         await clickChatButton(client, panel, "Send");
         await later(10);
         await idle();
         assert.deepEqual(requests[9]!.messages, [{ role: "user", content: "check Send button" }]);
 
-        chooseCombo(panel, session, 0);
+        await clickChatButton(client, panel, "new-conversation");
         await send("stop me in other tab", 11);
         await client.selectTab(tabs.idx);
-        chooseCombo(panel, session, 0);
+        await clickChatButton(client, panel, "new-conversation");
         await send("stop me in first tab", 12);
         sendCommandSync(frame, cmdId("CmdAIChatWithCustomAPI"));
         const background = await pollUntil(() => {
@@ -410,7 +406,7 @@ export async function testit(): Promise<void> {
         sendText(input, "draft tied to Fixture-Model");
         chooseCombo(panel, model, 1);
         assert.equal(getControlText(input), "");
-        assert.equal(getControlText(session), "New conversation");
+        assert.equal(getControlText(session), "");
         await send("new model question", 13);
         await idle();
         assert.equal(requests[12]!.model, "other-model");
@@ -419,7 +415,7 @@ export async function testit(): Promise<void> {
         writeFileSync(configPath, settings(endpoint, "replacement-fixture-secret"));
         await pollUntil(
           () => getControlText(session),
-          (text) => text === "New conversation",
+          (text) => text === "",
         );
         await send("question after credential change", 14);
         await idle();
@@ -548,7 +544,7 @@ export async function testit(): Promise<void> {
         await pollUntil(mode, (value) => value === "Normal");
         await pollUntil(
           () => getControlText(session),
-          (text) => text === "New conversation",
+          (text) => text === "",
         );
         sendText(input, "draft after invalid settings");
         sendMessage(input, WM_KEYDOWN, VK_RETURN, 0);

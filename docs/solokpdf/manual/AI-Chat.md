@@ -7,7 +7,7 @@ Ask an AI about your PDFs in a panel beside the document. SolokPDF runs a coding
 - **Open or close:** `Ctrl + Shift + A`, **AI Chat** in the menu bar or the toolbar's AI Chat button.
 - **Add a PDF:** **+** below the input.
 - **Send / stop:** the arrow and square buttons inside the input.
-- **New conversation:** the conversation drop-down's **New conversation**.
+- Click **+** beside the conversation title to start a new conversation.
 - Choose **… → Details…** beside the conversation title to see what the provider can access and do.
 
 ## Open the chat
@@ -102,11 +102,12 @@ A message's copy button, or `Ctrl + C` on selected text, copies the Markdown sou
 
 ## Manage conversations
 
-- Each new window starts a new conversation when you open AI Chat. Use the conversation drop-down to resume a saved one or start another. Conversations without a sent question aren't saved. Leaving one keeps what you typed for the next new conversation.
+- The title shows **New conversation** until you send the first question. Choose a title from the list to resume that conversation. If you switch away before sending, your draft is kept for the next new conversation.
 - The title starts as a one-line excerpt from your first question. Claude Code uses Haiku and OpenAI Codex uses GPT-6 Luna to suggest a title in the background. Each gets one extra request with an excerpt from the first question. If it fails, the excerpt stays.
 - Hover over the conversation title and click the pencil, or choose **… → Rename** (`CmdAIChatRename`). Press `Enter` or click the check mark to save, or press `Esc` to cancel. Your title takes priority over automatic naming. Wait for the reply to finish before renaming.
-- **New Session** starts in the folder of the open PDF. With no PDF open, it uses the conversation's own folder. The session list shows conversations in that working folder. Use **Show All Folders** to find others.
-- **… → Details…** (`CmdAIChatDetails`) shows the attachments, permissions, and working folder. It also lets you archive, unarchive, or delete a saved session. **Show Archived Sessions** appears at the bottom of the session list when the selected provider has an archived session in the folders shown. Use **Show All Folders** to include other working folders. Delete removes the SolokPDF history entry. The files in the working folder stay on disk.
+- **+** beside the title starts a conversation in the open PDF's folder. With no PDF open, it uses the conversation's own folder. When the list is limited to a working folder, click the folder button beside the provider to **Show All Folders**. Click it again to return to the current folder.
+- **… → Details…** (`CmdAIChatDetails`) shows the attachments, permissions, and working folder. It also lets you archive, unarchive, or delete a saved conversation. Delete removes the SolokPDF history entry. The files in the working folder stay on disk.
+- The archive button beside the provider appears when the current scope includes archived conversations. Click it to **Show Archived Conversations**. Click it again to return to active conversations.
 - For CLI providers, **Working folder…** in **Details…** opens the picker in the current PDF's folder. With no PDF open, it starts in the conversation's working folder.
 
 ## Let Codex outside its sandbox

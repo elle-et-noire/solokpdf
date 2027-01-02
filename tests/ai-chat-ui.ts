@@ -38,7 +38,6 @@ import {
 const BM_CLICK = 0x00f5;
 const TDM_CLICK_BUTTON = 0x0400 + 102;
 const IDCLOSE = 8;
-const kNewSession = "+ New Session";
 
 function comboItems(combo: number): string[] {
   return Array.from({ length: Number(sendMessage(combo, CB_GETCOUNT, 0, 0)) }, (_, i) => {
@@ -48,10 +47,10 @@ function comboItems(combo: number): string[] {
   });
 }
 
-function sessionCombo(panel: number): number {
+export function sessionCombo(panel: number): number {
   let combo = 0;
   enumChildWindows(panel, (hwnd) => {
-    if (getClassName(hwnd) !== "ComboBox" || comboItems(hwnd)[0] !== kNewSession) return true;
+    if (getClassName(hwnd) !== "ComboBox") return true;
     combo = hwnd;
     return false;
   });
@@ -59,13 +58,11 @@ function sessionCombo(panel: number): number {
   return combo;
 }
 
-// the conversation dropdown's items after its "+ New Session" entry, and the selected one
 export function chatSessions(panel: number): { items: string[]; selected: string } {
   const combo = sessionCombo(panel);
-  return { items: comboItems(combo).slice(1), selected: getControlText(combo) };
+  return { items: comboItems(combo), selected: getControlText(combo) };
 }
 
-// picks a conversation by name, or "+ New Session"
 export function selectChatSession(panel: number, name: string): void {
   const combo = sessionCombo(panel);
   const idx = comboItems(combo).indexOf(name);

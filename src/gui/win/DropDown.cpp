@@ -119,6 +119,7 @@ void DropDown::PaintCtrl(HDC hdc) {
 
     Color fill = (edit && !IsSpecialColor(bgColor)) ? bgColor : kColorUnset;
     Str text = edit ? Str() : GetTextTemp();
+    if (!edit && !len(text)) text = emptyLabel;
     bool compact = !edit && compactItem.index >= 0 && CbGetCurrentSelection(this) == compactItem.index;
     if (compact) text = compactItem.label;
     u32 extra = MurmurHash2(text) ^ (u32)rtl ^ (u32)(uintptr_t)font;

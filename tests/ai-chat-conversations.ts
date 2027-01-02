@@ -377,10 +377,9 @@ export async function testit(): Promise<void> {
         const frame = await waitForTopWindow(proc.pid!, FRAME_CLASS);
         const input = await openChat(client, frame);
         const panel = getParentWindow(input);
-        const newChat = { items: ["New conversation"], selected: "New conversation" };
-        // an unsent conversation shows while current, and New reuses it
+        const newChat = { items: [], selected: "" };
+        // New reuses the draft without adding a history entry.
         assert.deepEqual(chatSessions(panel), newChat);
-        await checkDropdownHover(client, panel, input);
         sendText(input, "Unsent draft");
         sendCommandSync(frame, cmdId("CmdAIChatNewConversation"));
         assert.deepEqual(chatSessions(panel), newChat);
@@ -393,11 +392,12 @@ export async function testit(): Promise<void> {
           error: "First response did not finish",
         });
         assert.deepEqual(chatSessions(panel), { items: [firstTitle], selected: firstTitle });
+        await checkDropdownHover(client, panel, input);
         // leaving an unsent conversation drops it; the next new one gets its input
         sendCommandSync(frame, cmdId("CmdAIChatNewConversation"));
         assert.deepEqual(chatSessions(panel), {
-          items: ["New conversation", firstTitle],
-          selected: "New conversation",
+          items: [firstTitle],
+          selected: "",
         });
         sendText(input, "Left draft");
         selectChatSession(panel, firstTitle);
@@ -417,7 +417,7 @@ export async function testit(): Promise<void> {
         await client.waitForRenderIdle();
         const input = await openChat(client, frame);
         const panel = getParentWindow(input);
-        assert.equal(chatSessions(panel).selected, "New conversation");
+        assert.equal(chatSessions(panel).selected, "");
         assert.equal(await chatResult(client, "document.querySelectorAll('.user').length"), 0);
         selectChatSession(panel, firstTitle);
         await pollUntil(
@@ -571,7 +571,7 @@ export async function testit(): Promise<void> {
             Boolean,
           );
           const secondPanel = getParentWindow(secondInput);
-          assert.equal(chatSessions(secondPanel).selected, "New conversation");
+          assert.equal(chatSessions(secondPanel).selected, "");
           assert.equal(getControlText(secondInput), "");
           sendText(secondInput, "Independent draft");
           assert.equal(getControlText(input), "Shared draft");

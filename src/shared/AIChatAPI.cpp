@@ -537,7 +537,7 @@ TempStr AIChatAPIIdentityTemp(Str model) {
 
 static AIChatAPIRequest* NewAPIRequest(const APIEndpoint& ep, Str model, Str history, Str input, Str& error) {
     if (len(history) + len(input) > kAPIHistoryLimit) {
-        error = str::Dup(StrL("This chat is too large. Start a new session."));
+        error = str::Dup(StrL("This chat is too large. Start a new conversation."));
         return nullptr;
     }
     auto* request = new AIChatAPIRequest();

@@ -815,7 +815,7 @@ static bool GetAIChatPages(Str range, int page, EngineBase* engine, PageRange& o
 static void SendAIChatMessage(MainWindow* win);
 static void UpdateChatSources(MainWindow* win);
 
-// no question sent and none on its way: listed only while a panel shows it
+// No question sent or in flight.
 static bool IsUnsentChat(AIChatTabState* chat) {
     return chat && !ChatIsWorking(chat) && !ChatHasQuestion(chat);
 }
@@ -1011,6 +1011,8 @@ static VirtIconButton* NewChatButton(Str label, const VirtMouseHandler& onClick)
 }
 
 constexpr Str kChatSessionMenu = StrL("conversation-actions");
+constexpr const char* kChatArchiveIcon =
+    R"(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v12h16V8M9 12h6"/></svg>)";
 constexpr const char* kChatOptionsIcon =
     R"(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M10 2h4l.6 2.7 2.1 1.2 2.6-.8 2 3.5-2 1.9v3l2 1.9-2 3.5-2.6-.8-2.1 1.2L14 22h-4l-.6-2.7-2.1-1.2-2.6.8-2-3.5 2-1.9v-3l-2-1.9 2-3.5 2.6.8 2.1-1.2Z"/><circle cx="12" cy="12" r="3.5"/></svg>)";
 constexpr const char* kChatSaveNameIcon =
@@ -1081,6 +1083,9 @@ static void UpdateChatIcons(MainWindow* win) {
     DpiSetFromHwnd(win->hwndAiChatBox);
     StyleChatButton(win->aiChatSessionBtn, win->aiChatRenaming ? kChatSaveNameIcon : gIconToolbarMore);
     StyleChatButton(win->aiChatRenameBtn, gIconEditAnnotations);
+    StyleChatButton(win->aiChatNewBtn, gIconPlus);
+    StyleChatButton(win->aiChatFoldersBtn, gIconShowInFolder);
+    StyleChatButton(win->aiChatArchiveBtn, kChatArchiveIcon);
     bool send = str::Eq(win->aiChatActionBtn->name, StrL("Send"));
     StyleChatButton(win->aiChatActionBtn, send ? gIconArrowUp : kChatStopIcon);
     StyleChatButton(win->aiChatAddSource, gIconPlus);
@@ -1271,6 +1276,7 @@ static void UpdateRenameSession(MainWindow* win) {
     bool editing = win->aiChatRenaming;
     win->aiChatSessionName->SetIsVisible(editing);
     win->aiChatSessionCombo->SetIsVisible(!editing);
+    win->aiChatNewBtn->SetIsVisible(!editing);
     auto* rename = win->aiChatRenameBtn;
     if (editing || !CanRenameSession(st)) rename->SetIsVisible(false);
     Str renameLabel = str::Eq(trans::GetCurrentLangCode(), StrL("ja")) ? StrL("会話名を変更") : Tr("Rename");
@@ -1321,10 +1327,15 @@ static LRESULT CALLBACK WndProcChatTitle(HWND hwnd, UINT msg, WPARAM wp, LPARAM 
 
 static void ShowConversation(MainWindow* win);
 
+static Str ChatTitleTemp(AIChatTabState* chat) {
+    if (chat->sessionTitle) return chat->sessionTitle;
+    if (len(chat->pendingQuestion) == 0) return Tr("Untitled");
+    return ShortenStringUtf8Temp(str::NormalizeWSTemp(chat->pendingQuestion), kChatTitleRunes);
+}
+
 static void PopulateSessionCombo(MainWindow* win) {
     if (!win->aiChatSessionCombo || !CurrentProvider(win)) return;
     StrVec items;
-    items.Append(StrL("+ New Session"));
     VecReset(win->aiChatSessions);
     auto* current = CurrentChat(win);
     Str folder;
@@ -1334,32 +1345,36 @@ static void PopulateSessionCombo(MainWindow* win) {
     }
     bool filterFolder = len(folder) > 0 && !win->aiChatAllFolders;
     bool hasArchived = false;
-    int selected = 0;
+    int selected = -1;
     // most recently used first
     for (int i = len(gChatConversations) - 1; i >= 0; i--) {
         auto* chat = gChatConversations[i];
         if (chat->provider != win->aiChatProvider) continue;
         if (filterFolder && !path::IsSame(chat->workingDir, folder)) continue;
         hasArchived |= chat->archived;
-        if (chat != current && (IsUnsentChat(chat) || chat->archived != win->aiChatShowArchived)) continue;
+        if (IsUnsentChat(chat)) continue;
+        if (chat != current && chat->archived != win->aiChatShowArchived) continue;
+        if (chat == current) selected = len(items);
         VecAppend(win->aiChatSessions, chat);
-        items.Append(chat->sessionTitle ? chat->sessionTitle : StrL("New conversation"));
-        if (chat == current) selected = len(win->aiChatSessions);
+        items.Append(ChatTitleTemp(chat));
     }
-    win->aiChatFoldersChoice = -1;
-    win->aiChatArchiveChoice = -1;
-    if (len(folder) > 0) {
-        win->aiChatFoldersChoice = len(items);
-        items.Append(filterFolder ? Tr("Show All Folders") : Tr("Show This Folder"));
-    }
-    if (hasArchived || win->aiChatShowArchived) {
-        win->aiChatArchiveChoice = len(items);
-        items.Append(win->aiChatShowArchived ? Tr("Show Active Sessions") : Tr("Show Archived Sessions"));
-    }
+    auto* folders = win->aiChatFoldersBtn;
+    auto* archive = win->aiChatArchiveBtn;
+    bool showFolders = len(folder) > 0;
+    bool showArchive = hasArchived || win->aiChatShowArchived;
+    bool relayout = folders->IsVisible() != showFolders || archive->IsVisible() != showArchive;
+    folders->SetIsVisible(showFolders);
+    folders->SetSelected(win->aiChatAllFolders);
+    folders->SetTooltip(filterFolder ? Tr("Show All Folders") : Tr("Show This Folder"));
+    archive->SetIsVisible(showArchive);
+    archive->SetSelected(win->aiChatShowArchived);
+    archive->SetTooltip(win->aiChatShowArchived ? Tr("Show Active Conversations") : Tr("Show Archived Conversations"));
     win->aiChatSessionCombo->SetItems(items);
     CbSetCurrentSelection(win->aiChatSessionCombo, selected);
+    EnableWindow(win->aiChatSessionCombo->hwnd, current && len(items) > 0);
     win->aiChatSessionTitlesDirty = false;
     UpdateRenameSession(win);
+    if (relayout) LayoutAIChatBox(win);
 }
 
 // An open drop-down is refilled when it closes.
@@ -1396,17 +1411,8 @@ static void SelectConversation(MainWindow* win, AIChatTabState* chat) {
 
 static void OnSessionComboChange(MainWindow* win) {
     int sel = CbGetCurrentSelection(win->aiChatSessionCombo);
-    if (sel == 0) {
-        HwndSendCommand(win->hwndFrame, CmdAIChatNewConversation);
-    } else if (sel > 0 && sel <= len(win->aiChatSessions)) {
-        if (auto* chat = win->aiChatSessions[sel - 1]) SelectConversation(win, chat);
-    } else if (sel >= 0 && sel == win->aiChatFoldersChoice) {
-        win->aiChatAllFolders = !win->aiChatAllFolders;
-        PopulateSessionCombo(win);
-    } else if (sel >= 0 && sel == win->aiChatArchiveChoice) {
-        win->aiChatShowArchived = !win->aiChatShowArchived;
-        PopulateSessionCombo(win);
-    }
+    if (sel < 0 || sel >= len(win->aiChatSessions)) return;
+    if (auto* chat = win->aiChatSessions[sel]) SelectConversation(win, chat);
 }
 
 static void RefreshSessionCombo(HWND frame) {
@@ -1443,9 +1449,7 @@ static void RenameChatSession(MainWindow* win) {
     }
 
     win->aiChatRenaming = true;
-    int sel = CbGetCurrentSelection(win->aiChatSessionCombo);
-    Str title = sel > 0 && sel < len(win->aiChatSessionCombo->items) ? win->aiChatSessionCombo->items[sel] : Str{};
-    HwndSetText(win->aiChatSessionName->hwnd, title);
+    HwndSetText(win->aiChatSessionName->hwnd, st->sessionTitle);
     UpdateRenameSession(win);
     LayoutAIChatBox(win);
     EditSetFocus(win->aiChatSessionName);
@@ -2505,7 +2509,8 @@ void UpdateAIChatPanelForCurrentTab(MainWindow* win) {
         }
     }
     if (win->aiChatSessionCombo) {
-        EnableWindow(win->aiChatSessionCombo->hwnd, supported);
+        EnableWindow(win->aiChatSessionCombo->hwnd, supported && len(win->aiChatSessions) > 0);
+        win->aiChatNewBtn->SetIsEnabled(supported);
     }
     if (win->aiChatModelCombo) {
         win->aiChatModelCombo->SetIsVisible(supported);
@@ -2635,7 +2640,7 @@ static void ShowBackgroundTurns(HWND frame) {
     Vec<BackgroundTurn> turns;
     for (auto* st : gChatConversations) {
         if (!IsBackgroundChat(win, st)) continue;
-        Str title = st->sessionTitle ? st->sessionTitle : StrL("New conversation");
+        Str title = ChatTitleTemp(st);
         Str name = GetAIChatProvider(st->provider)->TitleTemp();
         Str action = st->stopDeadline ? StrL("Stopping") : StrL("Stop");
         Str label = fmt("%s %s \u00B7 %s", action, name, title);
@@ -3642,9 +3647,9 @@ static void ShowChatDetails(MainWindow* win) {
         buttons[dialog.cButtons++] = {folder, L"Working folder\u2026"};
     if (st->provider == (int)AIChatBackend::Codex) buttons[dialog.cButtons++] = {access, L"Check Codex access\u2026"};
     if (CanManageChat(st)) {
-        buttons[dialog.cButtons++] = {archive,
-                                      CWStrTemp(st->archived ? Tr("Unarchive Session") : Tr("Archive Session"))};
-        buttons[dialog.cButtons++] = {remove, CWStrTemp(Tr("Delete Session…"))};
+        buttons[dialog.cButtons++] = {
+            archive, CWStrTemp(st->archived ? Tr("Unarchive Conversation") : Tr("Archive Conversation"))};
+        buttons[dialog.cButtons++] = {remove, CWStrTemp(Tr("Delete Conversation…"))};
     }
     int choice = 0;
     if (FAILED(TaskDialogIndirect(&dialog, &choice, nullptr, nullptr))) return;
@@ -5371,6 +5376,14 @@ static void StyleChatControls(MainWindow* win) {
     win->aiChatInput->SetCueColor(ThemeMutedTextOn(win->aiChatInput->bgColor));
     PlatformFont* font = GetAppFontForDpi(dpi);
     ApplyCtrlStyle(win->aiChatRemoveImage, CtrlSurface::Chrome, font, dpi);
+    // Let the header fields grow with the panel, but wrap buttons before the labels disappear.
+    constexpr int kHeaderFieldDip = 88;
+    int fieldDx = DpiScaleByDpi(dpi, kHeaderFieldDip);
+    for (auto* field : {win->aiChatProviderCombo, win->aiChatSessionCombo}) {
+        field->idealDx = fieldDx;
+        field->maxDx = fieldDx;
+    }
+    win->aiChatSessionName->maxDx = fieldDx;
     SetLayoutGaps(win->aiChatLayout, DpiScaleByDpi(dpi, kCtrlGapDip), DpiScaleByDpi(dpi, kCtrlRowGapDip));
     // the same on every side, beside the document or under it (ADR-042)
     int pad = DpiScaleByDpi(dpi, kSidebarPadX);
@@ -5417,6 +5430,8 @@ static void CreateAIChatPanel(MainWindow* win, int providerId) {
         args.isRtl = IsUIRtl();
         args.ctrlSurface = CtrlSurface::Chrome;
         win->aiChatSessionCombo = new DropDown();
+        win->aiChatSessionCombo->sizeToSelection = true;
+        win->aiChatSessionCombo->emptyLabel = StrL("New conversation");
         win->aiChatSessionCombo->Create(args);
         SetWindowSubclass(win->aiChatSessionCombo->hwnd, WndProcChatTitle, NextSubclassId(), (DWORD_PTR)win);
         HwndSetUiaName(win->aiChatSessionCombo->hwnd, Tr("Conversation"));
@@ -5434,6 +5449,23 @@ static void CreateAIChatPanel(MainWindow* win, int providerId) {
         win->aiChatSessionName->SetIsVisible(false);
         SetWindowSubclass(win->aiChatSessionName->hwnd, WndProcChatSessionName, NextSubclassId(), (DWORD_PTR)win);
 
+        auto start = [](MainWindow* win) { HwndSendCommand(win->hwndFrame, CmdAIChatNewConversation); };
+        auto folders = [](MainWindow* win) {
+            win->aiChatAllFolders = !win->aiChatAllFolders;
+            PopulateSessionCombo(win);
+        };
+        auto archive = [](MainWindow* win) {
+            win->aiChatShowArchived = !win->aiChatShowArchived;
+            PopulateSessionCombo(win);
+        };
+        win->aiChatNewBtn = NewChatButton(StrL("New conversation"), MkFunc0(+start, win));
+        win->aiChatNewBtn->name = StrL("new-conversation");
+        win->aiChatFoldersBtn = NewChatButton(StrL("all-folders"), MkFunc0(+folders, win));
+        win->aiChatFoldersBtn->SetUiaName(StrL("All folders"));
+        win->aiChatArchiveBtn = NewChatButton(StrL("archived-conversations"), MkFunc0(+archive, win));
+        win->aiChatArchiveBtn->SetUiaName(StrL("Archived conversations"));
+        win->aiChatFoldersBtn->isToggle = true;
+        win->aiChatArchiveBtn->isToggle = true;
         win->aiChatSessionBtn = NewChatButton(kChatSessionMenu, MkFunc0(RunSessionAction, win));
         win->aiChatRenameBtn = NewChatButton(StrL("rename-conversation"), MkFunc0(RenameChatSession, win));
         win->aiChatRenameBtn->SetFlag(vwfNoMouseFocus, true);
@@ -5446,6 +5478,7 @@ static void CreateAIChatPanel(MainWindow* win, int providerId) {
         args.isRtl = IsUIRtl();
         args.ctrlSurface = CtrlSurface::Chrome;
         win->aiChatProviderCombo = new DropDown();
+        win->aiChatProviderCombo->sizeToSelection = true;
         win->aiChatProviderCombo->Create(args);
         HwndSetUiaName(win->aiChatProviderCombo->hwnd, Tr("AI provider"));
         win->aiChatProviderCombo->onSelectionChanged = MkFunc0(OnChatProviderChange, win);
@@ -5560,13 +5593,23 @@ static void CreateAIChatPanel(MainWindow* win, int providerId) {
     {
         auto* vbox = new VBox();
         vbox->alignCross = CrossAxisAlign::Stretch;
-        vbox->AddChild(win->aiChatProviderCombo);
-        auto* sessionRow = new HBox();
+        auto* filters = new HBox();
+        filters->AddChild(win->aiChatFoldersBtn);
+        filters->AddChild(win->aiChatArchiveBtn);
+        auto* providerRow = new Wrap();
+        providerRow->alignCross = CrossAxisAlign::Stretch;
+        providerRow->AddChild(win->aiChatProviderCombo, 1);
+        providerRow->AddChild(filters);
+        vbox->AddChild(providerRow);
+        auto* chatButtons = new HBox();
+        chatButtons->AddChild(win->aiChatNewBtn);
+        chatButtons->AddChild(win->aiChatSessionBtn);
+        auto* sessionRow = new Wrap();
         sessionRow->alignCross = CrossAxisAlign::Stretch;
         sessionRow->AddChild(win->aiChatSessionCombo, 1);
         sessionRow->AddChild(win->aiChatSessionName, 1);
         sessionRow->AddChild(win->aiChatRenameBtn);
-        sessionRow->AddChild(win->aiChatSessionBtn);
+        sessionRow->AddChild(chatButtons);
         vbox->AddChild(sessionRow);
         win->aiChatWebViewSlot = new Spacer(0, 0);
         vbox->AddChild(win->aiChatWebViewSlot, 1);
@@ -6070,6 +6113,9 @@ void DestroyAIChatPanel(MainWindow* win) {
     VecReset(win->aiChatSessions);
     win->aiChatSessionName = nullptr;
     win->aiChatSessionBtn = nullptr;
+    win->aiChatNewBtn = nullptr;
+    win->aiChatFoldersBtn = nullptr;
+    win->aiChatArchiveBtn = nullptr;
     win->aiChatRenameBtn = nullptr;
     win->aiChatRenaming = false;
     win->aiChatModelCombo = nullptr;

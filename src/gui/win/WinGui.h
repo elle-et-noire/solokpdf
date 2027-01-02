@@ -1039,6 +1039,7 @@ struct DropDown : ControlBase {
     int idealDx = 0;
     int maxDx = 0;
     bool sizeToSelection = false;
+    Str emptyLabel;
     struct CompactItem {
         int index = -1;
         Str label;

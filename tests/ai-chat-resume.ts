@@ -112,7 +112,7 @@ export async function testit(): Promise<void> {
       sendCommandSync(frame, cmdId("CmdAIChatWithCustomAPI"));
       const input = await pollUntil(() => chatInput(frame), Boolean, { error: "Chat input did not open" });
       const panel = getParentWindow(input);
-      assert.equal(chatSessions(panel).selected, "New conversation");
+      assert.equal(chatSessions(panel).selected, "");
       selectChatSession(panel, kShort.title);
       await pollUntil(
         () => chatResult<string>(client, "document.querySelector('.user .message-body')?.markdown"),

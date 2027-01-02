@@ -787,7 +787,7 @@ async function checkFolderChats(mockDir: string): Promise<void> {
           }
           if (comboItems(combo).includes(title)) throw new Error(provider + " offered history from the old format");
           if (
-            selectedSession(combo) !== "New conversation" ||
+            selectedSession(combo) !== "" ||
             (await evalChat(chat, "document.body.textContent.includes('Question from a.pdf')"))
           ) {
             throw new Error(provider + " automatically opened a folder conversation");
