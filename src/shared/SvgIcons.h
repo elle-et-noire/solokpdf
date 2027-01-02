@@ -34,6 +34,7 @@ extern const char* gIconChevronUp;
 extern const char* gIconChevronDown;
 extern const char* gIconAnnotMore;
 extern const char* gIconToolbarMore;
+extern const char* gIconSettings;
 extern const char* gIconClose;
 extern const char* gIconArrowsDiagonal;
 extern const char* gIconArrowsDiagonalMinimize;

@@ -4,7 +4,7 @@ One page holds every setting, grouped by category. A change applies at once and 
 
 **Press `Ctrl + ,` to open Settings.** At a glance:
 
-- **Open:** `Ctrl + ,` or **Settings → Settings…**.
+- Click the gear on the toolbar, press `Ctrl + ,` or choose **Settings → Settings…**.
 - Use the search box above the categories to find a setting. Each matching setting appears once.
 - **Restore a default:** right-click the row.
 - **Keys:** the **Hotkeys** category; see [Hotkeys and command palette](Hotkeys-and-command-palette.md).

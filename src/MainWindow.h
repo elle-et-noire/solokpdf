@@ -402,6 +402,7 @@ struct MainWindow { // NOLINT(clang-analyzer-optin.performance.Padding)
     VirtText* aiChatPermissionNotice = nullptr;
     VirtIconButton* aiChatActionBtn = nullptr;
     Edit* aiChatInput = nullptr;
+    int aiChatInputMaxLines = 1;
     bool aiChatRestoreInputFocus = false;
     VirtText* aiChatEditLabel = nullptr;
     enum class ChatEditMode {

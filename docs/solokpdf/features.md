@@ -18,9 +18,10 @@ Debug and prerelease builds also show Debug.
   trimming and restoring the whole-page view. Window Layout
   contains other sidebar and toolbar controls. Outline titles wrap by default.
 - The default toolbar puts sidebar, zoom and page controls on the left,
-  Highlighter and Annotation Tools in the middle and Open, Find, More actions
+  Highlighter and Annotation Tools in the middle and Open, Find, Settings
   and AI Chat on the right. Home with history keeps Open in the page itself.
-  Page View, Properties and Command Palette stay in More actions. Use Go To for
+  More actions appears when controls don't fit. It also offers Page View,
+  Properties and Command Palette. Use Go To for
   reading history. Making the window narrower cannot bring back a hidden tool.
   The page box and search stay on the row. Fit Page and Fit Width sit next
   to Zoom In and move together to More actions when space is tight.
@@ -116,7 +117,8 @@ Debug and prerelease builds also show Debug.
   Markdown source: formulas and citations as written, not their rendering.
   Part of one paragraph copies without heading or quote markers.
 - Send (arrow) and Stop (square) sit inside the input at its bottom-right.
-  The text wraps before the button.
+  The input grows from one line to ten as text wraps or you add line breaks.
+  It scrolls sooner when space is limited.
 - `CustomAI.IncludeCurrentPage` selects **Text** by default when adding a PDF
   to a Custom AI question.
 - **Details…** shows the selected attachments, permissions, and CLI working

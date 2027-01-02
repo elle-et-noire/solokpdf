@@ -611,7 +611,8 @@ static bool HasChatApproval(AIChatProvider*);
 
 constexpr int kChatTranscriptDip = 80;
 constexpr int kShortTranscriptDip = 24;
-constexpr int kChatInputLines = 3;
+constexpr int kRegularInputReserve = 3;
+constexpr int kMaxChatInputLines = 10;
 
 static bool ChatIsWorking(AIChatTabState* st) {
     return st && st->turnId != 0;
@@ -729,13 +730,19 @@ static int ChatControlsDy(MainWindow* win, int dx, ChatDensity density) {
     win->aiChatModelCombo->maxDx = dx;
     win->aiChatApprovalCombo->maxDx = dx;
     sources->maxDy = ChatSourceHeight(win, innerDx);
-    input->idealSizeLines = compact ? 1 : kChatInputLines;
+    input->idealSizeLines = compact ? 1 : kRegularInputReserve;
     return layout->child->MinIntrinsicHeight(innerDx) + pad.top + pad.bottom;
+}
+
+static int ChatInputLines(MainWindow* win) {
+    int lines = (int)SendMessageW(win->aiChatInput->hwnd, EM_GETLINECOUNT, 0, 0);
+    return std::clamp(lines, 1, win->aiChatInputMaxLines);
 }
 
 static void FitChatControls(MainWindow* win, Rect rc) {
     int dpi = DpiGetForHwnd(win->hwndAiChatBox);
-    win->aiChatCompact = rc.dy < AIChatMinDy(win, rc.dx, ChatDensity::Regular);
+    int minDy = AIChatMinDy(win, rc.dx, ChatDensity::Regular);
+    win->aiChatCompact = rc.dy < minDy;
     bool compact = win->aiChatCompact;
     int pdfs = ChatPdfCount(win);
     if (!compact || !pdfs) win->aiChatReviewSources = false;
@@ -753,20 +760,28 @@ static void FitChatControls(MainWindow* win, Rect rc) {
         }
     }
 
-    win->aiChatInput->idealSizeLines = compact ? 1 : kChatInputLines;
     auto* sources = win->aiChatSourceScroll;
     const auto& pad = ((Padding*)win->aiChatLayout)->insets;
     int cap = ChatSourceHeight(win, std::max(rc.dx - pad.left - pad.right, 1));
     if (compact) {
         bool review = win->aiChatReviewSources || FocusedChatSource(win);
         int gap = DpiScaleByDpi(dpi, kCtrlRowGapDip);
-        int available = std::max(0, rc.dy - ChatControlsDy(win, rc.dx, ChatDensity::Compact) - gap);
+        int controlsDy = ChatControlsDy(win, rc.dx, ChatDensity::Compact);
+        int available = std::max(0, rc.dy - controlsDy - gap);
         int room = std::max(available - DpiScaleByDpi(dpi, kShortTranscriptDip),
                             std::min(available, DpiScaleByDpi(dpi, kReaderTargetDip)));
         cap = review ? std::min(cap, room) : 0;
+        minDy = controlsDy + DpiScaleByDpi(dpi, kShortTranscriptDip) + (cap ? cap + gap : 0);
     }
     sources->maxDy = cap;
     sources->SetIsVisible(cap > 0);
+
+    // Keep the transcript and attachments visible as the draft grows.
+    auto* input = win->aiChatInput;
+    int lineDy = std::max(1, PlatformFontMeasureText(input->font, StrL("Minimal")).dy);
+    int reserved = compact ? 1 : kRegularInputReserve;
+    win->aiChatInputMaxLines = std::clamp(reserved + (rc.dy - minDy) / lineDy, 1, kMaxChatInputLines);
+    input->idealSizeLines = ChatInputLines(win);
 }
 
 static void LayoutAIChatBox(MainWindow* win) {
@@ -784,6 +799,12 @@ static void LayoutAIChatBox(MainWindow* win) {
     int lines = win->aiChatInput->idealSizeLines;
     FitChatControls(win, rc);
     LayoutTreeToSize(win->hwndAiChatBox, win->aiChatLayout, {rc.dx, rc.dy}, &win->aiChatRoot);
+    // Win32 recalculates soft wraps only after the edit receives its new width.
+    int wrapped = ChatInputLines(win);
+    if (wrapped != win->aiChatInput->idealSizeLines) {
+        win->aiChatInput->idealSizeLines = wrapped;
+        LayoutTreeToSize(win->hwndAiChatBox, win->aiChatLayout, {rc.dx, rc.dy}, &win->aiChatRoot);
+    }
     EnableVirtUia(win->aiChatRoot);
     CutSendHole(win);
     ClipChatSourceEdits(win);
@@ -1013,8 +1034,6 @@ static VirtIconButton* NewChatButton(Str label, const VirtMouseHandler& onClick)
 constexpr Str kChatSessionMenu = StrL("conversation-actions");
 constexpr const char* kChatArchiveIcon =
     R"(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v12h16V8M9 12h6"/></svg>)";
-constexpr const char* kChatOptionsIcon =
-    R"(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M10 2h4l.6 2.7 2.1 1.2 2.6-.8 2 3.5-2 1.9v3l2 1.9-2 3.5-2.6-.8-2.1 1.2L14 22h-4l-.6-2.7-2.1-1.2-2.6.8-2-3.5 2-1.9v-3l-2-1.9 2-3.5 2.6.8 2.1-1.2Z"/><circle cx="12" cy="12" r="3.5"/></svg>)";
 constexpr const char* kChatSaveNameIcon =
     R"(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg>)";
 constexpr Str kChatAddPdf = StrL("Add PDF");
@@ -1036,7 +1055,8 @@ static void PlaceSendInInput(MainWindow* win) {
     auto* input = win->aiChatInput;
     auto* button = (ChatIconButton*)win->aiChatActionBtn;
     int gap = DpiScale(kSendInsetDip);
-    win->aiChatSendSlot->insets = Insets{0, input->CtrlInsetMarkSide() + gap, input->CtrlInsetBottom() + gap, 0};
+    int insetY = input->CtrlInsetBottom() + gap;
+    win->aiChatSendSlot->insets = Insets{insetY, input->CtrlInsetMarkSide() + gap, insetY, 0};
     input->textReserveDx = button->GetIdealSize().dx + gap;
     input->ApplyTextPadding();
     button->fill = input->bgColor;
@@ -1089,7 +1109,7 @@ static void UpdateChatIcons(MainWindow* win) {
     bool send = str::Eq(win->aiChatActionBtn->name, StrL("Send"));
     StyleChatButton(win->aiChatActionBtn, send ? gIconArrowUp : kChatStopIcon);
     StyleChatButton(win->aiChatAddSource, gIconPlus);
-    StyleChatButton(win->aiChatMore, kChatOptionsIcon);
+    StyleChatButton(win->aiChatMore, gIconSettings);
     for (auto* row : win->aiChatSourceRows) StyleChatSourceRow(row);
     PlaceSendInInput(win);
 }
@@ -1223,6 +1243,7 @@ static void OnChatInput(MainWindow* win) {
         st->promptIndex = -1;
     }
     UpdateChatAction(win);
+    if (ChatInputLines(win) != win->aiChatInput->idealSizeLines) LayoutAIChatBox(win);
 }
 
 void SyncChatViews(AIChatTabState* chat, MainWindow* origin, int from) {
@@ -5536,7 +5557,7 @@ static void CreateAIChatPanel(MainWindow* win, int providerId) {
         Edit::CreateArgs args;
         args.parent = win->hwndAiChatBox;
         args.isMultiLine = true;
-        args.idealSizeLines = kChatInputLines;
+        args.idealSizeLines = 1;
         args.ctrlSurface = CtrlSurface::Chrome;
         args.cueText = kChatInputCue;
         args.font = font;

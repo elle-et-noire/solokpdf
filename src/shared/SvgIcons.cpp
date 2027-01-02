@@ -20,6 +20,9 @@ extern "C" {
 #endif
 #include "SvgIcons.h"
 
+const char* gIconSettings =
+    R"(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M10 2h4l.6 2.7 2.1 1.2 2.6-.8 2 3.5-2 1.9v3l2 1.9-2 3.5-2.6-.8-2.1 1.2L14 22h-4l-.6-2.7-2.1-1.2-2.6.8-2-3.5 2-1.9v-3l-2-1.9 2-3.5 2.6.8 2.1-1.2Z"/><circle cx="12" cy="12" r="3.5"/></svg>)";
+
 // SolokPDF draws these from Lucide (ADR-029); the other builds keep the
 // Tabler icons
 #if defined(SOLOKPDF_PDFIUM)

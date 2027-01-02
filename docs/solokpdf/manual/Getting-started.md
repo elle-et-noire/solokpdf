@@ -63,8 +63,8 @@ All three are under **Settings → Files and history**.
 ## Find your way around the window
 
 - The menu bar: File, View, Go To, Favorites, Tools, Settings, Help and AI Chat. `F9` hides it.
-- The toolbar groups reading controls on the left, annotation tools in the middle, and Find, More actions and AI Chat on the right. `F8` hides it.
-- **More actions** offers Page View, Properties, the command palette and controls that do not fit. The page box and search stay visible in narrow windows.
+- The toolbar groups reading controls on the left, annotation tools in the middle, and Find, Settings and AI Chat on the right. Click the gear to open Settings. `F8` hides the toolbar.
+- **More actions** appears when controls do not fit. It also offers Page View, Properties and the command palette. The page box and search stay visible in narrow windows.
 - Use **File → Print** or **File → File Management → Show in folder**. You can [add buttons to the toolbar](Settings.md#customize-the-toolbar).
 - Notifications appear at the top right of the document. `Esc` closes one.
 

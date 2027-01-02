@@ -85,7 +85,8 @@ Below each sent question, the attachment links show the PDFs' names, selected pa
 ## Send, stop and paste images
 
 - Send (arrow) and Stop (square) sit inside the input at its bottom right. The panel's keys: `CmdAIChatSend`, `CmdAIChatStop`, `CmdAIChatFocusInput`.
-- In a short window, **Chat options** lets you show or hide the attached PDF rows. The question field uses one visible line and still accepts multiline drafts.
+- The input grows as text wraps or you press `Shift + Enter`. It scrolls after ten lines, or sooner in a short panel. It shrinks when you delete text or send the question.
+- In a short window, **Chat options** lets you show or hide the attached PDF rows.
 - With Codex or Claude Code, paste a screenshot with `Ctrl + V`. Up to four images per message, 3 MiB each. Images with an empty question ask the provider to describe them.
 - Tab moves through the panel's controls; `Space` flips a toggle.
 

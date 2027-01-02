@@ -3158,10 +3158,6 @@ static void UpdateMainMore(ToolbarVirt* tb) {
     if (!tb->mainMore) {
         return;
     }
-    if (tb->grouped && gUsesDefaultToolbarLayout) {
-        SetShown(tb->mainMore, true);
-        return;
-    }
     Visibility visibility = Visibility::Collapse;
     for (const ToolbarYielded& item : tb->yieldedItems) {
         if (IsOverflowAction(item)) {
@@ -3322,6 +3318,8 @@ static void FitReaderRow(ToolbarVirt* tb, int rowDx) {
     }
     YieldButtons(tb, {CmdProperties, CmdCommandPalette});
     YieldButtons(tb, {PageViewMenuId, 0});
+    // Secondary menu commands alone don't need a More button.
+    SetShown(tb->mainMore, false);
     static const YieldPair compact[] = {
         {CmdToggleReadAloud, CmdPauseReadAloud},
         {CmdOpenFile, 0},
@@ -3606,10 +3604,6 @@ static void ShowToolbarMore(MainWindow* win) {
         }
     }
     AddAnnotationOverflow(win, menu);
-    if (tb->grouped && gUsesDefaultToolbarLayout && IsCmdEnabled(win, CmdOptions, &ctx)) {
-        if (GetMenuItemCount(menu)) AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-        AddOverflowAction(menu, CmdOptions, Tr("Settings..."), true, false);
-    }
     Rect button = HwndMapLtrClientRectToScreen(win->hwndToolbar, tb->mainMore->BoundsInWindow());
     TPMPARAMS placement{sizeof(placement)};
     placement.rcExclude = ToRECT(button);
@@ -3781,7 +3775,7 @@ static void BuildToolbarLayout(MainWindow* win) {
     for (int i = 0; i < n; i++) {
         const ToolbarButtonInfo& bi = GetToolbarButtonInfoByIdx(i);
 #if defined(SOLOKPDF_PDFIUM)
-        if (gUsesDefaultToolbarLayout && bi.cmdId == CmdToggleAIChat && !tb->mainMore) {
+        if (gUsesDefaultToolbarLayout && bi.cmdId == CmdOptions && !tb->mainMore) {
             addMainMore();
         }
 #endif

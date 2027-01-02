@@ -499,6 +499,7 @@ static ToolbarButtonInfo gSolokToolbarButtons[] = {
     {nullptr, 0, {}},
     {gIconSearch, CmdFindFirst, TrN("Find")},
     {gIconCommandPalette, CmdCommandPalette, TrN("Command Palette")},
+    {gIconSettings, CmdOptions, TrN("Settings...")},
     {gIconSidebarRight, CmdToggleAIChat, TrN("AI Chat")},
 };
 #endif
