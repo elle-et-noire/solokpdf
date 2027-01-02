@@ -877,6 +877,7 @@ struct Edit : ControlBase {
     bool scrollMarkPosted = false;
     int scrollMarkFirst = -1;
     int scrollMarkLines = -1;
+    int wheelRest = 0;
     // dragging the scroll mark: the screen y and first line it started at
     bool scrollMarkDrag = false;
     int scrollMarkDragY = 0;

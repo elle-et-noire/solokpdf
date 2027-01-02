@@ -82,6 +82,7 @@ struct CtrlLook {
 };
 
 CtrlMetrics GetCtrlMetrics(CtrlRole, PlatformFont*, int dpi);
+int CtrlWheelTop(int delta, int top, int shown, int range, int& rest);
 ReaderIconMetrics GetReaderIconMetrics(ReaderIconRole, int dpi);
 const Color* CtrlPalette(CtrlSurface);
 Color CtrlFillColor(CtrlSurface, CtrlRole, CtrlLook);

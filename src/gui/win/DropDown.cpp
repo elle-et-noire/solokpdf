@@ -259,19 +259,12 @@ static void PaintListBar(DropDown* dd, HWND list, Gfx* gfx, Rect area) {
     gfx->FillRoundShape(thumb, (float)thumb.dx / 2, cols[kColCtrlThumb]);
 }
 
-// The wheel scrolls the rows by the system's lines per notch, keeping a part
-// of a notch for the next one; a list without WS_VSCROLL ignores it
 static void ListWheel(DropDown* dd, HWND list, int delta) {
     ListBar bar;
     if (!GetListBar(dd, list, &bar)) {
         return;
     }
-    UINT lines = 3;
-    SystemParametersInfoW(SPI_GETWHEELSCROLLLINES, 0, &lines, 0);
-    int step = lines == WHEEL_PAGESCROLL ? bar.shown : (int)lines;
-    int total = dd->listBar.wheelRest - delta * step;
-    dd->listBar.wheelRest = total % WHEEL_DELTA;
-    int top = std::clamp(bar.top + total / WHEEL_DELTA, 0, bar.range);
+    int top = CtrlWheelTop(delta, bar.top, bar.shown, bar.range, dd->listBar.wheelRest);
     if (top != bar.top) {
         SendMessageW(list, LB_SETTOPINDEX, top, 0);
     }

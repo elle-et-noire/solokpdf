@@ -16,6 +16,17 @@
 #include "gui/VirtCtrl.h"
 #include "gui/win/ChromeCtrl.h"
 
+// Controls without WS_VSCROLL handle the wheel themselves. Keep fractional rows between events.
+int CtrlWheelTop(int delta, int top, int shown, int range, int& rest) {
+    UINT lines = 3;
+    SystemParametersInfoW(SPI_GETWHEELSCROLLLINES, 0, &lines, 0);
+    i64 step = lines == WHEEL_PAGESCROLL ? shown : (i64)lines;
+    i64 total = rest - delta * step;
+    int next = (int)std::clamp<i64>(top + total / WHEEL_DELTA, 0, range);
+    rest = (next == 0 && total < 0) || (next == range && total > 0) ? 0 : (int)(total % WHEEL_DELTA);
+    return next;
+}
+
 // the metrics every role shares (DIP)
 constexpr int kCtrlEdgeDip = 1;
 constexpr int kCtrlRingDip = 2;

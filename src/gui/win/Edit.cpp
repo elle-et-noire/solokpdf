@@ -280,7 +280,6 @@ static bool MayScroll(UINT msg) {
     switch (msg) {
         case WM_KEYDOWN:
         case WM_CHAR:
-        case WM_MOUSEWHEEL:
         case WM_SETTEXT:
         case WM_SIZE:
         case WM_LBUTTONUP:
@@ -320,7 +319,9 @@ static bool GetScrollMark(Edit* e, ScrollMarkGeom* g) {
     }
     int lineDy = e->LineDy();
     g->lines = (int)SendMessageW(hwnd, EM_GETLINECOUNT, 0, 0);
-    g->shown = lineDy > 0 ? HwndClientRect(hwnd).dy / lineDy : 0;
+    RECT textRc{};
+    SendMessageW(hwnd, EM_GETRECT, 0, (LPARAM)&textRc);
+    g->shown = lineDy > 0 ? (textRc.bottom - textRc.top) / lineDy : 0;
     if (g->shown <= 0 || g->lines <= g->shown) {
         return false;
     }
@@ -354,6 +355,19 @@ static bool ScrollMarkMouse(Edit* e, ControlBase::WndProcEvent* ev) {
     HWND hwnd = ev->hwnd;
     ScrollMarkGeom g;
     switch (ev->msg) {
+        case WM_MOUSEWHEEL: {
+            if (!GetScrollMark(e, &g)) {
+                return false;
+            }
+            int delta = GET_WHEEL_DELTA_WPARAM(ev->wparam);
+            int top = CtrlWheelTop(delta, g.first, g.shown, g.lines - g.shown, e->wheelRest);
+            if (top != g.first) {
+                SendMessageW(hwnd, EM_LINESCROLL, 0, top - g.first);
+                e->UpdateScrollMark();
+            }
+            ev->result = 0;
+            return true;
+        }
         case WM_NCHITTEST: {
             if (!GetScrollMark(e, &g)) {
                 return false;
